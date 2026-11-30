@@ -12,6 +12,7 @@ module.exports = {
       max_memory_restart: "512M",
       env: {
         NODE_ENV: "production",
+        TZ: "Asia/Shanghai",
         HOST: "0.0.0.0",
         PORT: 8787
         // 建议生产环境设置固定签名密钥与兜底管理密码：

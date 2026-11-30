@@ -8,6 +8,7 @@ WorkingDirectory=/opt/quizsprint
 ExecStart=/usr/bin/env node server.mjs
 Restart=always
 RestartSec=2
+Environment=TZ=Asia/Shanghai
 Environment=NODE_ENV=production
 Environment=HOST=0.0.0.0
 Environment=PORT=8787

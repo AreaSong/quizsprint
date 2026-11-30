@@ -8,7 +8,7 @@
     "node": ">=22.5.0"
   },
   "scripts": {
-    "start": "node server.mjs",
+    "start": "TZ=Asia/Shanghai node server.mjs",
     "test": "node --test *.test.mjs",
     "check": "for f in server.mjs question-record.mjs lib/*.mjs public/exam-parse.js public/js/*.js public/js/views/*.js public/js/labs/*.js; do node --check \"$f\" || exit 1; done && echo SYNTAX_OK",
     "seed:demo": "node scripts/seed-demo.mjs"

@@ -1,15 +1,10 @@
 import { apiRequest, buildBankOptionsHtml, escapeHtml, fetchBankQuestionsSafe, showToast, TYPE_LABELS } from "../api.js";
+import { isoToShanghaiWall, shanghaiWallToIso } from "../shanghai-time.js";
 export { exportSubmissionsCsv, openMySubmissionsModal, openSubmissionsModal } from "./exam-submissions-modal.js";
 
 const round1 = (n) => Math.round(Number(n || 0) * 10) / 10;
-const localInputToIso = (val) => (val ? new Date(val).toISOString() : "");
-const isoToLocalInput = (iso) => {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const p = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-};
+const localInputToIso = shanghaiWallToIso;
+const isoToLocalInput = isoToShanghaiWall;
 
 const renderSwitchGridHtml = (prefix, opts = {}) => {
   const items = [

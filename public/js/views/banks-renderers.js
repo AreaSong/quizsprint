@@ -1,5 +1,6 @@
 import { BANK_CATEGORIES, escapeHtml, getBankPracticeState } from "../api.js";
 import { iconSvg } from "../icons.js";
+import { shanghaiToday } from "../shanghai-time.js";
 
 const IGNORED_DESCS = new Set(["暂无简介", "自动从历史题库迁移的默认题库"]);
 const RING_CIRCUMFERENCE = 2 * Math.PI * 16;
@@ -24,10 +25,9 @@ export const getBankStats = (bank) => {
 
 export const formatExamCountdown = (examDate) => {
   if (!examDate) return null;
-  const target = new Date(`${examDate}T00:00:00`);
-  if (Number.isNaN(target.getTime())) return null;
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const target = Date.parse(`${examDate}T00:00:00+08:00`);
+  if (!Number.isFinite(target)) return null;
+  const today = Date.parse(`${shanghaiToday()}T00:00:00+08:00`);
   const diffDays = Math.round((target - today) / 86400000);
   if (diffDays > 0) return { text: `距考试还有 ${diffDays} 天`, cls: diffDays <= 7 ? "warn" : "" };
   if (diffDays === 0) return { text: "今天考试", cls: "bad" };

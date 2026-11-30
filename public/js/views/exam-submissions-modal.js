@@ -1,12 +1,13 @@
 import { apiRequest, escapeHtml, showToast, TYPE_LABELS } from "../api.js";
 import { openConfirmDialog } from "../dialog.js";
+import { formatShanghaiDateTime } from "../shanghai-time.js";
 
 export const exportSubmissionsCsv = (examTitle, subs) => {
   const header = ["姓名", "学号", "得分", "是否及格", "阅卷状态", "答对题数", "总题数", "切屏次数", "用时(秒)", "交卷时间"];
   const rows = subs.map((s) => [
     s.studentName, s.studentNo, s.score, s.passed ? "及格" : "不及格",
     s.manualGraded ? "已阅卷" : "待阅卷", s.correctCount, s.totalCount,
-    s.tabSwitches, s.usedSeconds, s.submittedAt
+    s.tabSwitches, s.usedSeconds, formatShanghaiDateTime(s.submittedAt) || s.submittedAt
   ]);
   const csv = [header, ...rows].map((r) => r.map((c) => `"${String(c ?? "").replaceAll('"', '""')}"`).join(",")).join("\n");
   const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8;" });
@@ -91,7 +92,7 @@ const renderSubmissionsListHtml = (exam, subs) => `
                 <td data-label="得分/满分"><strong>${s.score}</strong> / ${exam.totalScore || 100}</td>
                 <td data-label="状态"><span class="badge ${s.passed ? "ok" : "bad"}">${s.passed ? "及格" : "不及格"}</span>${s.manualGraded ? "" : ' <span class="badge warn">待阅卷</span>'}</td>
                 <td data-label="切屏">${s.tabSwitches}</td>
-                <td data-label="交卷时间" class="muted-text">${escapeHtml(s.submittedAt.slice(0, 16).replace("T", " "))}</td>
+                <td data-label="交卷时间" class="muted-text">${escapeHtml(formatShanghaiDateTime(s.submittedAt) || "-")}</td>
                 <td data-label="操作" class="mobile-card-actions">
                   <div class="row-gap" style="gap:6px;flex-wrap:nowrap;">
                     <button class="btn ghost tiny js-grade-sub" data-sid="${escapeHtml(s.id)}">${s.manualGraded ? "查看/改分" : "去阅卷"}</button>
@@ -192,7 +193,7 @@ export const openMySubmissionsModal = async (modal) => {
                     <td data-label="考试名称">${escapeHtml(s.examTitle)}</td>
                     <td data-label="得分/满分"><strong>${s.score}</strong> / ${s.totalScore}</td>
                     <td data-label="状态"><span class="badge ${s.passed ? "ok" : "bad"}">${s.passed ? "及格" : "不及格"}</span>${s.manualGraded ? "" : ' <span class="badge warn">待阅卷</span>'}</td>
-                    <td data-label="交卷时间" class="muted-text">${escapeHtml(s.submittedAt.slice(0, 16).replace("T", " "))}</td>
+                    <td data-label="交卷时间" class="muted-text">${escapeHtml(formatShanghaiDateTime(s.submittedAt) || "-")}</td>
                     <td data-label="操作" class="mobile-card-actions"><button class="btn ghost tiny js-my-detail" data-sid="${escapeHtml(s.id)}">详情</button></td>
                   </tr>
                 `).join("") || '<tr><td colspan="5" class="muted-text">你还没有参加过在线考试。</td></tr>'}

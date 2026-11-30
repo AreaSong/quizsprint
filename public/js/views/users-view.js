@@ -1,6 +1,7 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../api.js";
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
+import { formatShanghaiDateTime } from "../shanghai-time.js";
 import { mountLoginLogsPanel } from "./login-logs-panel.js";
 import { openBatchCreateUsersModal } from "./users-batch-modal.js";
 
@@ -69,7 +70,7 @@ const buildUsersShellHtml = (regPolicy) => `
 
 const buildLastLoginHtml = (ll) => {
   if (!ll) return '<span class="muted-text" style="font-size:0.75rem;">暂无登录记录</span>';
-  const timeText = String(ll.createdAt || "").slice(0, 16).replace("T", " ");
+  const timeText = formatShanghaiDateTime(ll.createdAt) || "-";
   return `<div style="font-size:0.75rem;line-height:1.45;"><code>${escapeHtml(ll.ip)}</code> · <span>${escapeHtml(ll.location || "未知")}</span><div class="muted-text">${escapeHtml(ll.device || "")} · ${escapeHtml(timeText)}</div></div>`;
 };
 
@@ -83,7 +84,7 @@ const buildUsersRowsHtml = (filtered, me) => {
         <td data-label="昵称">${escapeHtml(u.nickname)}</td>
         <td data-label="角色"><span class="badge ${u.role === "admin" ? "warn" : ""}">${u.role === "admin" ? "管理员" : "学员"}</span></td>
         <td data-label="最近登录">${buildLastLoginHtml(u.lastLogin)}</td>
-        <td data-label="注册时间" class="muted-text">${escapeHtml((u.createdAt || "").slice(0, 16).replace("T", " "))}</td>
+        <td data-label="注册时间" class="muted-text">${escapeHtml(formatShanghaiDateTime(u.createdAt) || "-")}</td>
         <td data-label="操作" class="mobile-card-actions">
           <div class="row-gap" style="gap:6px;">
             <button type="button" class="btn ghost tiny js-usr-nick">改昵称</button>

@@ -1,4 +1,5 @@
 import { apiRequest, escapeHtml, showToast } from "../api.js";
+import { formatShanghaiDateTime } from "../shanghai-time.js";
 
 const formatSize = (bytes) => {
   const n = Number(bytes || 0);
@@ -45,7 +46,7 @@ export const buildAutoBackupListHtml = (backups = [], cfg = {}, resolvedDir = ""
     <div class="row-gap" style="gap:6px;">
       ${backups.slice(0, 8).map((b) => `
         <span class="badge" style="gap:6px;padding-right:6px;">
-          <a href="/api/admin/backups/${encodeURIComponent(b.name)}" style="color:inherit;text-decoration:none;" title="${escapeHtml(b.createdAt)}">${escapeHtml(b.name)} (${formatSize(b.sizeBytes)})</a>
+          <a href="/api/admin/backups/${encodeURIComponent(b.name)}" style="color:inherit;text-decoration:none;" title="${escapeHtml(formatShanghaiDateTime(b.createdAt))}">${escapeHtml(b.name)} (${formatSize(b.sizeBytes)})</a>
           <button type="button" class="js-del-auto-bak" data-name="${escapeHtml(b.name)}" title="删除此快照" style="border:0;background:transparent;color:inherit;cursor:pointer;padding:0 2px;font-weight:700;">×</button>
         </span>
       `).join("") || '<span class="muted-text" style="font-size:0.75rem;">该目录下暂无自动备份快照，点击右侧「立即生成快照」即可写入</span>'}
@@ -143,7 +144,7 @@ export const buildAuditLogsCardHtml = (logs = []) => `
         <tbody>
           ${logs.map((l) => `
             <tr>
-              <td data-label="时间" class="muted-text" style="white-space:nowrap;">${escapeHtml(String(l.createdAt || "").slice(0, 19).replace("T", " "))}</td>
+              <td data-label="时间" class="muted-text" style="white-space:nowrap;">${escapeHtml(formatShanghaiDateTime(l.createdAt) || "-")}</td>
               <td data-label="操作人">${escapeHtml(l.actor)}</td>
               <td data-label="动作"><code>${escapeHtml(l.action)}</code></td>
               <td data-label="对象">${escapeHtml(l.target || "-")}</td>

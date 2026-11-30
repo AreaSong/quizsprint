@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { shanghaiNowIso } from "./lib/shanghai-time.mjs";
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
@@ -88,7 +89,7 @@ export const addQuestion = (questions, body) => {
     analysis: body.analysis == null ? "" : String(body.analysis).trim(),
     chapter: body.chapter == null ? "" : String(body.chapter).trim(),
     difficulty: body.difficulty == null ? "中等" : String(body.difficulty).trim(),
-    updatedAt: new Date().toISOString()
+    updatedAt: shanghaiNowIso()
   };
   const skipIfExists = Boolean(body.skipIfExists);
   const existingIndex = questions.findIndex((item) => normalizeTitle(item.title) === normalizeTitle(title));

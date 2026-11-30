@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { getDb, withTx } from "../lib/db.mjs";
 import { createExamStore } from "../lib/exam-store.mjs";
 import { createStore } from "../lib/store.mjs";
+import { formatShanghaiDate, shanghaiNowIso } from "../lib/shanghai-time.mjs";
 import { createUserStore } from "../lib/user-store.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -54,7 +55,7 @@ const SE_FLOW_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="560" height=
   <path d="M65,132 L65,261 L204,261" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
 </svg>`;
 
-const futureDate = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+const futureDate = (days) => formatShanghaiDate(new Date(Date.now() + days * 86400000));
 
 const clearOldBusinessData = (db) => {
   withTx(db, () => {
@@ -203,7 +204,7 @@ const seedAll = () => {
     dailyStmt.run(demoUser.id, dayStr, ans, Math.max(1, Math.round(ans * 0.8)), ans * 45);
   }
 
-  const now = new Date().toISOString();
+  const now = shanghaiNowIso();
   const wrongStmt = db.prepare("INSERT INTO question_wrong_stats (bank_id, question_id, wrong_count, attempt_count, updated_at) VALUES (?, ?, ?, ?, ?)");
   wrongStmt.run(bank.id, "demo-1", 4, 7, now);
   wrongStmt.run(bank.id, "demo-6a", 3, 6, now);

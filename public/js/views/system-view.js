@@ -1,4 +1,5 @@
 import { apiRequest, escapeHtml, showToast } from "../api.js";
+import { formatShanghaiDate, formatShanghaiDateTime } from "../shanghai-time.js";
 import { openConfirmDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
 import {
@@ -30,7 +31,7 @@ const buildCurlExample = (key) =>
 const formatProbeStatus = (probe) => {
   if (!probe) return "";
   if (!probe.enabled) return "自动更新探测已关闭（可通过 AUTO_UPDATE_CHECK_MINUTES 开启）";
-  const timeText = probe.checkedAt ? probe.checkedAt.slice(11, 19) : "尚未完成首轮探测";
+  const timeText = probe.checkedAt ? (formatShanghaiDateTime(probe.checkedAt).slice(11) || "尚未完成首轮探测") : "尚未完成首轮探测";
   const errText = probe.error ? ` · 上次探测异常：${probe.error}` : "";
   return `后台每 ${probe.intervalMinutes || 3} 分钟自动探测 · 上次探测 ${timeText}${errText}`;
 };
@@ -42,7 +43,7 @@ const buildUpdateCardHtml = (st, checkResult, outputText) => {
     ? `<div class="commit-list">${checkResult.commits.map((c) => `
         <div class="row-gap" style="justify-content:space-between;">
           <span><code>${escapeHtml(c.hash)}</code> ${escapeHtml(c.message)}</span>
-          <span class="muted-text">${escapeHtml(c.date.slice(0, 10))}</span>
+          <span class="muted-text">${escapeHtml(formatShanghaiDate(c.date) || String(c.date || "").slice(0, 10))}</span>
         </div>`).join("")}</div>`
     : (checkResult ? `<p class="muted-text" style="margin:0;">${escapeHtml(checkResult.msg || "当前已是最新版本。")}</p>` : "");
 
@@ -63,7 +64,7 @@ const buildUpdateCardHtml = (st, checkResult, outputText) => {
         </div>
         ${st.isGitRepo ? `
           <div class="muted-text" style="margin-top:4px;">当前版本：<code>${escapeHtml(st.shortCommit)}</code> · ${escapeHtml(st.commitMessage)}</div>
-          <div class="muted-text">提交时间：${escapeHtml(st.commitDate.slice(0, 19).replace("T", " "))}</div>
+          <div class="muted-text">提交时间：${escapeHtml(formatShanghaiDateTime(st.commitDate) || String(st.commitDate || "").slice(0, 19).replace("T", " "))}</div>
         ` : ""}
         <div class="muted-text" style="margin-top:4px;">Node.js ${escapeHtml(st.nodeVersion || "-")} · 已运行 ${formatUptime(st.uptimeSeconds)}</div>
         ${probe ? `<div class="muted-text" style="margin-top:4px;font-size:0.75rem;">${escapeHtml(formatProbeStatus(probe))}</div>` : ""}

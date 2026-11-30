@@ -1,6 +1,7 @@
 import { aiRequest, escapeHtml, getCloudUser, showToast } from "../api.js";
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { renderRichMarkdown } from "../markdown.js";
+import { formatShanghaiDate, formatShanghaiDateTime } from "../shanghai-time.js";
 
 export { renderRichMarkdown as renderLightMarkdown };
 
@@ -9,13 +10,12 @@ const newSessionId = () => `s_${Date.now().toString(36)}_${Math.random().toStrin
 const getChatStorageKey = () => `qs_ai_chat_v1_${getCloudUser()?.id || "anon"}`;
 
 const formatChatTime = (ts) => {
-  if (!ts) return "";
-  const d = new Date(Number(ts));
-  if (Number.isNaN(d.getTime())) return "";
-  const p = (n) => String(n).padStart(2, "0");
-  const hhmm = `${p(d.getHours())}:${p(d.getMinutes())}`;
-  if (d.toDateString() === new Date().toDateString()) return hhmm;
-  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${hhmm}`;
+  const text = formatShanghaiDateTime(Number(ts));
+  if (!text) return "";
+  const [date, time] = text.split(" ");
+  const hhmm = time.slice(0, 5);
+  if (date === formatShanghaiDate()) return hhmm;
+  return `${date.slice(5)} ${hhmm}`;
 };
 
 const sessionTitleOf = (sess) => {

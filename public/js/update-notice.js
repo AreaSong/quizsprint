@@ -1,15 +1,12 @@
 import { apiRequest, escapeHtml } from "./api.js";
+import { formatShanghaiDateTime } from "./shanghai-time.js";
 
-const pad2 = (n) => String(n).padStart(2, "0");
-
-/** 将更新记录时间格式化为本地时区 YYYY-MM-DD HH:mm:ss */
+/** 将更新记录时间格式化为东八区 YYYY-MM-DD HH:mm:ss */
 export const formatUpdateDateTime = (item) => {
   const raw = item?.createdAt || item?.date || "";
   if (!raw) return "";
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(raw))) return String(raw);
-  const d = new Date(raw);
-  if (Number.isNaN(d.getTime())) return String(item?.date || raw);
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+  return formatShanghaiDateTime(raw) || String(item?.date || raw);
 };
 
 const localKeyFor = (user) => `qs_seen_updates_${user?.id || "guest"}`;

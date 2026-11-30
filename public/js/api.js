@@ -1,4 +1,5 @@
 import { openFormDialog } from "./dialog.js";
+import { shanghaiToday } from "./shanghai-time.js";
 
 export const BANK_CATEGORIES = {
   theory: "理论",
@@ -293,7 +294,7 @@ export const getBankPracticeState = (bankId) => {
 const recordLocalDailyDelta = (dailyDelta) => {
   if (!dailyDelta || (!dailyDelta.answered && !dailyDelta.seconds)) return;
   const stats = readJsonStorage("daily_stats", {});
-  const today = new Date().toISOString().slice(0, 10);
+  const today = shanghaiToday();
   const cur = stats[today] || { answered: 0, correct: 0, seconds: 0 };
   stats[today] = {
     answered: cur.answered + Number(dailyDelta.answered || 0),

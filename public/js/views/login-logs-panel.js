@@ -1,11 +1,12 @@
 import { apiRequest, escapeHtml, showToast } from "../api.js";
 import { openConfirmDialog } from "../dialog.js";
+import { formatShanghaiDateTime } from "../shanghai-time.js";
 
 const renderLoginRowsHtml = (logs) => {
   if (!logs.length) return '<tr><td colspan="6" class="muted-text">暂无匹配的登录记录</td></tr>';
   return logs.map((l) => `
     <tr>
-      <td data-label="登录时间" class="muted-text" style="white-space:nowrap;">${escapeHtml(String(l.createdAt || "").slice(0, 19).replace("T", " "))}</td>
+      <td data-label="登录时间" class="muted-text" style="white-space:nowrap;">${escapeHtml(formatShanghaiDateTime(l.createdAt) || "-")}</td>
       <td data-label="账号与角色">
         <code>${escapeHtml(l.username || "-")}</code>
         ${l.nickname ? `<span class="muted-text" style="margin-left:4px;">(${escapeHtml(l.nickname)})</span>` : ""}
