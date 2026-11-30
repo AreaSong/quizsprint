@@ -80,7 +80,7 @@ const renderLeaderboardHtml = (leaderboard, user) => {
   return `
     <div class="rank-list">
       ${leaderboard.map((u, i) => {
-        const isMe = Boolean(user && (u.id === user.id || u.username === user.username || u.nickname === user.nickname));
+        const isMe = Boolean(user?.id && u.id === user.id);
         const pct = Math.round((Number(u.totalAnswered || 0) / maxAns) * 100);
         return `
           <div class="rank-row ${isMe ? "is-me" : ""}">

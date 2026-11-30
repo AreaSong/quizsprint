@@ -11,9 +11,10 @@ import {
 } from "./api.js";
 import { applyAppearance, cycleTheme, initAppearanceControl } from "./appearance.js";
 import { initGlobalModalDismiss, openFormDialog } from "./dialog.js";
-import { applySiteInfo, ensureForceChangePasswordModal, exportMyProgressJson, maybeOpenSetupWizard, openChangelogModal, triggerImportMyProgress } from "./site-shell.js";
+import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, openChangelogModal } from "./site-shell.js";
 import { createAdminUpdateWatcher, initSystemAndDisclaimerModals } from "./system-modal.js";
 import { maybeShowUnreadUpdatesModal } from "./update-notice.js";
+import { renderAccountView } from "./views/account-view.js";
 import { renderBanksView } from "./views/banks-view.js";
 import { renderExamsView } from "./views/exams-view.js";
 import { renderImportView } from "./views/import-view.js";
@@ -30,6 +31,7 @@ const ROUTE_TITLES = {
   exams: "在线考试",
   search: "搜题中心",
   stats: "学习统计",
+  account: "个人中心",
   manage: "试题管理",
   import: "批量导题",
   users: "用户管理",
@@ -103,11 +105,9 @@ const renderUserMenu = () => {
       <span class="muted-text">▾</span>
     </button>
     <div id="user-dropdown" class="dropdown-menu" ${userDropdownOpen ? "" : "hidden"}>
-      <button type="button" class="dropdown-item js-menu-exams">我的成绩单</button>
-      <button type="button" class="dropdown-item js-menu-ai">AI 模型设置 ${hasAiKey ? "✓" : "(未填)"}</button>
-      ${user ? `<button type="button" class="dropdown-item js-menu-nick">修改个人昵称</button><button type="button" class="dropdown-item js-menu-pwd">修改登录密码</button><button type="button" class="dropdown-item js-menu-exp-prog">导出学习进度</button><button type="button" class="dropdown-item js-menu-imp-prog">导入学习进度</button>` : ""}
+      ${user ? `<button type="button" class="dropdown-item js-menu-account">个人中心</button>` : ""}
       ${appState.isAdmin ? `
-        <div class="dropdown-sep"></div>
+        ${user ? `<div class="dropdown-sep"></div>` : ""}
         <button type="button" class="dropdown-item js-menu-manage">试题管理</button>
         <button type="button" class="dropdown-item js-menu-import">批量导题</button>
         <button type="button" class="dropdown-item js-menu-users">用户与门禁</button>
@@ -128,18 +128,7 @@ const renderUserMenu = () => {
     e.stopPropagation();
     setUserDropdown(!userDropdownOpen);
   });
-  userMenuWrap.querySelector(".js-menu-exams").addEventListener("click", () => {
-    setUserDropdown(false);
-    navigate("exams", { openMySubs: true });
-  });
-  userMenuWrap.querySelector(".js-menu-ai").addEventListener("click", () => { setUserDropdown(false); openAiModal(); });
-  userMenuWrap.querySelector(".js-menu-nick")?.addEventListener("click", () => { setUserDropdown(false); openChangeNickDialog(); });
-  userMenuWrap.querySelector(".js-menu-pwd")?.addEventListener("click", () => { setUserDropdown(false); openChangePwdDialog(); });
-  userMenuWrap.querySelector(".js-menu-exp-prog")?.addEventListener("click", () => { setUserDropdown(false); exportMyProgressJson(); });
-  userMenuWrap.querySelector(".js-menu-imp-prog")?.addEventListener("click", () => {
-    setUserDropdown(false);
-    triggerImportMyProgress(async () => { await refreshAuth(); renderCurrentView(); });
-  });
+  userMenuWrap.querySelector(".js-menu-account")?.addEventListener("click", () => { setUserDropdown(false); navigate("account"); });
   userMenuWrap.querySelector(".js-menu-manage")?.addEventListener("click", () => { setUserDropdown(false); navigate("manage"); });
   userMenuWrap.querySelector(".js-menu-import")?.addEventListener("click", () => { setUserDropdown(false); navigate("import"); });
   userMenuWrap.querySelector(".js-menu-users")?.addEventListener("click", () => { setUserDropdown(false); navigate("users"); });
@@ -264,6 +253,9 @@ const renderCurrentView = () => {
     onSiteUpdated: (cfg) => { if (appState.siteInfo) { appState.siteInfo.siteConfig = cfg; applySiteInfo(appState.siteInfo); } },
     onRequireLogin: () => openAccountModal(true),
     onRequireUserLogin: () => openAccountModal(false),
+    onChangeNick: openChangeNickDialog,
+    onChangePwd: openChangePwdDialog,
+    onOpenAi: openAiModal,
     onToggleTheme: cycleTheme,
     onUpdateProbeChanged: (probe) => updateWatcher.setProbe(probe)
   };
@@ -279,6 +271,7 @@ const renderCurrentView = () => {
   else if (appState.route === "exams") renderExamsView(appMain, ctx);
   else if (appState.route === "search") renderSearchView(appMain, ctx);
   else if (appState.route === "stats") renderStatsView(appMain, ctx);
+  else if (appState.route === "account") renderAccountView(appMain, ctx);
   else if (appState.route === "manage") renderManageView(appMain, ctx);
   else if (appState.route === "import") renderImportView(appMain, ctx);
   else if (appState.route === "users") renderUsersView(appMain, ctx);

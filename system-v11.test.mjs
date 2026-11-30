@@ -466,3 +466,41 @@ test("v1.1 连续编号批量创建用户账号与考试时间通知信息看板
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("排行榜隐藏姓名只对其他人生效，管理列表仍显示真名", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "qb-v11-hide-"));
+  const uploadsDir = path.join(tmpDir, "uploads");
+  fs.mkdirSync(uploadsDir, { recursive: true });
+  try {
+    const store = createStore(tmpDir);
+    const userStore = createUserStore(tmpDir);
+    const examStore = createExamStore(tmpDir);
+    const call = makeCaller({ store, userStore, examStore, dataDir: tmpDir, uploadsDir });
+    const a = userStore.register({ username: "stuA", password: "pass1234", nickname: "甲同学" }).user;
+    const b = userStore.register({ username: "stuB", password: "pass1234", nickname: "乙同学" }).user;
+    const loginA = await call("POST", "/api/user/login", { username: "stuA", password: "pass1234" });
+    const loginB = await call("POST", "/api/user/login", { username: "stuB", password: "pass1234" });
+    const cookieA = String(loginA.headers["Set-Cookie"] || "").split(";")[0];
+    const cookieB = String(loginB.headers["Set-Cookie"] || "").split(";")[0];
+
+    const hide = await call("PUT", "/api/user/profile", { hideLeaderboard: true }, { cookie: cookieA, admin: false });
+    assert.equal(hide.status, 200);
+    assert.equal(hide.payload.user.nickname, "甲同学");
+    const me = await call("GET", "/api/user/me", {}, { cookie: cookieA, admin: false });
+    assert.equal(me.payload.user.hideLeaderboard, true);
+
+    const seenByB = (await call("GET", "/api/stats", {}, { cookie: cookieB, admin: false })).payload.leaderboard;
+    assert.equal(seenByB.find((x) => x.id === a.id).nickname, "同学");
+    assert.equal(seenByB.find((x) => x.id === a.id).username, undefined);
+    const seenByA = (await call("GET", "/api/stats", {}, { cookie: cookieA, admin: false })).payload.leaderboard;
+    assert.equal(seenByA.find((x) => x.id === a.id).nickname, "甲同学");
+    assert.equal(seenByA.find((x) => x.id === b.id).nickname, "乙同学");
+
+    const adminUsers = (await call("GET", "/api/admin/users")).payload.users;
+    assert.equal(adminUsers.find((x) => x.id === a.id).nickname, "甲同学");
+    assert.equal(adminUsers.find((x) => x.id === b.id).username, "stuB");
+  } finally {
+    closeAllDbs();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
