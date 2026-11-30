@@ -75,10 +75,13 @@ const renderChangelogHtml = (info) => {
 };
 
 const renderContentUpdatesHtml = (updates = [], isAdmin = false) => `
-  <div style="margin-bottom:12px;padding:10px 12px;border-radius:10px;background:var(--surface-soft);border:1px solid var(--line);">
-    <div class="row-gap" style="justify-content:space-between;margin-bottom:8px;">
-      <strong>题库与内容更新动态</strong>
-      <span class="badge">${updates.length} 条记录</span>
+  <section class="upd-pane is-question">
+    <div class="upd-pane-head">
+      <div>
+        <div class="upd-kicker">题目更新</div>
+        <div class="upd-hint">新题、题库和考试</div>
+      </div>
+      <span class="badge ok">${updates.length} 条</span>
     </div>
     ${isAdmin ? `
       <form id="cl-cu-form" class="row-gap" style="gap:6px;margin-bottom:8px;">
@@ -89,20 +92,20 @@ const renderContentUpdatesHtml = (updates = [], isAdmin = false) => `
         <button type="submit" class="btn primary tiny">发布动态</button>
       </form>
     ` : ""}
-    <div style="display:flex;flex-direction:column;gap:5px;max-height:170px;overflow-y:auto;">
+    <div class="upd-rows">
       ${updates.map((u) => `
-        <div class="row-gap" style="justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed var(--line);">
+        <div class="upd-row">
           <div style="min-width:0;flex:1;">
-            <span class="badge">${escapeHtml(u.category || "更新")}</span>
-            <span class="muted-text" style="font-size:0.7188rem;margin:0 4px;font-variant-numeric:tabular-nums;">${escapeHtml(formatUpdateDateTime(u))}</span>
+            <span class="badge ok">${escapeHtml(u.category || "题目")}</span>
+            <span class="upd-time" style="margin:0 4px;">${escapeHtml(formatUpdateDateTime(u))}</span>
             <span>${escapeHtml(u.title || "")}</span>
-            ${u.detail ? `<span class="muted-text" style="font-size:0.7188rem;"> · ${escapeHtml(u.detail)}</span>` : ""}
+            ${u.detail ? `<span class="upd-detail"> · ${escapeHtml(u.detail)}</span>` : ""}
           </div>
           ${isAdmin ? `<button type="button" class="btn ghost-danger tiny js-del-cu" data-cu-id="${escapeHtml(u.id)}" style="padding:1px 6px;">×</button>` : ""}
         </div>
-      `).join("") || '<span class="muted-text" style="font-size:0.75rem;">暂无内容更新记录，后续新建题库、批量导题、录入试题与发布考试将自动记入此处。</span>'}
+      `).join("") || '<span class="muted-text" style="font-size:0.75rem;">暂无题目更新。新建题库、批量导题、录入试题与发布考试会记在这里。</span>'}
     </div>
-  </div>
+  </section>
 `;
 
 let latestSiteInfo = null;
@@ -201,11 +204,17 @@ export const openChangelogModal = (info, isAdmin = latestIsAdmin) => {
         <button type="button" id="cl-close" class="btn ghost tiny" data-modal-close>关闭</button>
       </div>
       <div class="modal-body" style="font-size:0.8125rem;line-height:1.65;">
-        <div class="row-gap" style="margin-bottom:10px;">
-          <span class="badge ok">应用版本 v${escapeHtml(info?.version || "1.2.0")}</span>
-        </div>
         ${renderContentUpdatesHtml(info?.contentUpdates || [], isAdmin)}
-        ${parsedLog.html}
+        <section class="upd-pane is-project">
+          <div class="upd-pane-head">
+            <div>
+              <div class="upd-kicker">项目更新</div>
+              <div class="upd-hint">功能、修复和版本变化</div>
+            </div>
+            <span class="badge project">v${escapeHtml(info?.version || "1.2.0")}</span>
+          </div>
+          ${parsedLog.html}
+        </section>
       </div>
     </div>
     <div id="cl-float-pop" class="cl-float-pop" role="tooltip" hidden></div>

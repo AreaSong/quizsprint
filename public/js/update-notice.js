@@ -36,25 +36,28 @@ export const getUnreadUpdates = (siteInfo, user) => mergeUnreadUpdates(
 );
 
 const renderUpdateCard = (item) => `
-  <div style="padding:9px 11px;border-radius:10px;background:var(--surface-soft);border:1px solid var(--line);">
-    <div class="row-gap" style="justify-content:space-between;gap:8px;margin-bottom:4px;">
-      <span class="badge">${escapeHtml(item.category || "更新")}</span>
-      <span class="muted-text" style="font-size:0.7188rem;font-variant-numeric:tabular-nums;">${escapeHtml(formatUpdateDateTime(item))}</span>
+  <article class="upd-card">
+    <div class="upd-card-top">
+      <span class="badge ${item.kind === "project" ? "project" : "ok"}">${escapeHtml(item.category || (item.kind === "project" ? "项目" : "题目"))}</span>
+      <span class="upd-time">${escapeHtml(formatUpdateDateTime(item))}</span>
     </div>
-    <div style="font-weight:700;color:var(--ink);">${escapeHtml(item.title || "")}</div>
-    ${item.detail ? `<div class="muted-text" style="margin-top:3px;font-size:0.75rem;">${escapeHtml(item.detail)}</div>` : ""}
-  </div>
+    <div class="upd-title">${escapeHtml(item.title || "")}</div>
+    ${item.detail ? `<div class="upd-detail">${escapeHtml(item.detail)}</div>` : ""}
+  </article>
 `;
 
-const renderUpdateGroup = (title, items) => {
+const renderUpdateGroup = (kind, title, hint, items) => {
   if (!items.length) return "";
   return `
-    <section style="display:flex;flex-direction:column;gap:8px;">
-      <div class="row-gap" style="justify-content:space-between;">
-        <strong>${escapeHtml(title)}</strong>
-        <span class="badge">${items.length}</span>
+    <section class="upd-pane is-${kind}">
+      <div class="upd-pane-head">
+        <div>
+          <div class="upd-kicker">${escapeHtml(title)}</div>
+          <div class="upd-hint">${escapeHtml(hint)}</div>
+        </div>
+        <span class="badge ${kind === "project" ? "project" : "ok"}">${items.length}</span>
       </div>
-      ${items.map(renderUpdateCard).join("")}
+      <div class="upd-list">${items.map(renderUpdateCard).join("")}</div>
     </section>
   `;
 };
@@ -83,10 +86,10 @@ const renderUnreadModal = (unread, project, content) => `
       <button type="button" id="un-later-top" class="btn ghost tiny" data-modal-close>稍后查看</button>
     </div>
     <div class="modal-body" style="font-size:0.8125rem;line-height:1.6;">
-      <p class="muted-text" style="margin:0 0 10px;">上次访问后新增了这些项目功能和题库内容。点「我知道了」后不再重复提示，只对你本人生效。</p>
-      <div style="display:flex;flex-direction:column;gap:14px;max-height:360px;overflow-y:auto;">
-        ${renderUpdateGroup("项目更新", project)}
-        ${renderUpdateGroup("题库与内容", content)}
+      <p class="muted-text" style="margin:0 0 10px;">蓝色是项目更新，绿色是题目更新。点「我知道了」后不再重复提示，只对你本人生效。</p>
+      <div class="upd-stack">
+        ${renderUpdateGroup("project", "项目更新", "功能、修复和版本变化", project)}
+        ${renderUpdateGroup("question", "题目更新", "新题、题库和考试", content)}
       </div>
     </div>
     <div class="modal-foot" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
