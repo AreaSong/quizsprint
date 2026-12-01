@@ -476,8 +476,8 @@ test("排行榜隐藏姓名只对其他人生效，管理列表仍显示真名",
     const userStore = createUserStore(tmpDir);
     const examStore = createExamStore(tmpDir);
     const call = makeCaller({ store, userStore, examStore, dataDir: tmpDir, uploadsDir });
-    const a = userStore.register({ username: "stuA", password: "pass1234", nickname: "甲同学" }).user;
-    const b = userStore.register({ username: "stuB", password: "pass1234", nickname: "乙同学" }).user;
+    const a = userStore.register({ username: "stuA", password: "pass1234", nickname: "张三" }).user;
+    const b = userStore.register({ username: "stuB", password: "pass1234", nickname: "李四" }).user;
     const loginA = await call("POST", "/api/user/login", { username: "stuA", password: "pass1234" });
     const loginB = await call("POST", "/api/user/login", { username: "stuB", password: "pass1234" });
     const cookieA = String(loginA.headers["Set-Cookie"] || "").split(";")[0];
@@ -485,25 +485,25 @@ test("排行榜隐藏姓名只对其他人生效，管理列表仍显示真名",
 
     const hide = await call("PUT", "/api/user/profile", { hideLeaderboard: true }, { cookie: cookieA, admin: false });
     assert.equal(hide.status, 200);
-    assert.equal(hide.payload.user.nickname, "甲同学");
+    assert.equal(hide.payload.user.nickname, "张三");
     const me = await call("GET", "/api/user/me", {}, { cookie: cookieA, admin: false });
     assert.equal(me.payload.user.hideLeaderboard, true);
 
     const seenByB = (await call("GET", "/api/stats", {}, { cookie: cookieB, admin: false })).payload.leaderboard;
-    assert.equal(seenByB.find((x) => x.id === a.id).nickname, "同学");
+    assert.equal(seenByB.find((x) => x.id === a.id).nickname, "甲同学");
     assert.equal(seenByB.find((x) => x.id === a.id).username, undefined);
     const seenByA = (await call("GET", "/api/stats", {}, { cookie: cookieA, admin: false })).payload.leaderboard;
-    assert.equal(seenByA.find((x) => x.id === a.id).nickname, "甲同学");
-    assert.equal(seenByA.find((x) => x.id === b.id).nickname, "乙同学");
+    assert.equal(seenByA.find((x) => x.id === a.id).nickname, "张三");
+    assert.equal(seenByA.find((x) => x.id === b.id).nickname, "李四");
     assert.equal(seenByA.find((x) => x.id === a.id).hideLeaderboard, undefined);
 
     const adminBoard = (await call("GET", "/api/stats", {}, { headers: { "x-api-key": userStore.getApiKey() } })).payload.leaderboard;
-    assert.equal(adminBoard.find((x) => x.id === a.id).nickname, "甲同学");
+    assert.equal(adminBoard.find((x) => x.id === a.id).nickname, "张三");
     assert.equal(adminBoard.find((x) => x.id === a.id).hideLeaderboard, true);
     assert.equal(adminBoard.find((x) => x.id === b.id).hideLeaderboard, false);
 
     const adminUsers = (await call("GET", "/api/admin/users")).payload.users;
-    assert.equal(adminUsers.find((x) => x.id === a.id).nickname, "甲同学");
+    assert.equal(adminUsers.find((x) => x.id === a.id).nickname, "张三");
     assert.equal(adminUsers.find((x) => x.id === b.id).username, "stuB");
   } finally {
     closeAllDbs();

@@ -41,7 +41,7 @@ const renderAccountHtml = (user) => `
           <span>排行榜隐藏我的姓名</span>
           <input id="acct-hide" type="checkbox" ${user.hideLeaderboard ? "checked" : ""}>
         </label>
-        <p class="muted-text" style="margin:8px 0 0;">打开后，其他同学看到的是「同学」。你自己的榜单仍显示真名。</p>
+        <p class="muted-text" style="margin:8px 0 0;">打开后，其他同学看到的是「甲同学」「乙同学」。你自己的榜单仍显示真名。</p>
       </section>
     </div>
   </div>

@@ -75,29 +75,31 @@ const renderTrendChartHtml = (days, rangeDays, activeIdx) => {
 };
 
 const RANK_REVEAL_KEY = "qs_admin_rank_reveal";
+const RANK_STEMS = "甲乙丙丁戊己庚辛壬癸";
+const RANK_BRANCHES = "子丑寅卯辰巳午未申酉戌亥";
 const readRankReveal = () => { try { return localStorage.getItem(RANK_REVEAL_KEY) !== "0"; } catch { return true; } };
 const writeRankReveal = (on) => { try { localStorage.setItem(RANK_REVEAL_KEY, on ? "1" : "0"); } catch { /* ignore */ } };
-
-const displayRankName = (u, user, revealNames) => {
-  if (!revealNames && u.hideLeaderboard && u.id !== user?.id) return "同学";
-  return u.nickname;
-};
+const anonRankName = (i) => (i < 10 ? `${RANK_STEMS[i]}同学` : (i < 22 ? `${RANK_BRANCHES[i - 10]}同学` : `${i + 1}号同学`));
 
 const renderLeaderboardHtml = (leaderboard, user, revealNames) => {
   const maxAns = Math.max(1, ...leaderboard.map((u) => Number(u.totalAnswered || 0)));
   if (!leaderboard.length) return '<p class="muted-text" style="margin:0;">暂无排行数据，快去注册学员账号刷题吧！</p>';
+  let anonIdx = 0;
   return `
     <div class="rank-list">
       ${leaderboard.map((u, i) => {
         const isMe = Boolean(user?.id && u.id === user.id);
+        const masked = !revealNames && u.hideLeaderboard && !isMe;
+        const name = masked ? anonRankName(anonIdx++) : u.nickname;
         const pct = Math.round((Number(u.totalAnswered || 0) / maxAns) * 100);
         return `
           <div class="rank-row ${isMe ? "is-me" : ""}">
             <div class="row-gap" style="justify-content:space-between;">
               <span class="row-gap" style="gap:6px;">
                 <span class="badge ${i === 0 ? "warn" : (i < 3 ? "ok" : "")}">#${i + 1}</span>
-                <strong>${escapeHtml(displayRankName(u, user, revealNames))}</strong>
+                <strong>${escapeHtml(name)}</strong>
                 ${isMe ? '<span class="badge">我</span>' : ""}
+                ${revealNames && u.hideLeaderboard ? '<span class="badge">隐</span>' : ""}
               </span>
               <span class="muted-text" style="font-variant-numeric:tabular-nums;">${u.totalAnswered} 题 · ${u.rate}%</span>
             </div>
