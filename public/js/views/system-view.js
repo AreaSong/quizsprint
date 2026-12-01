@@ -9,6 +9,7 @@ import {
   buildAutoBackupListHtml,
   buildSiteConfigCardHtml
 } from "./system-extra-cards.js";
+import { bindApiExamples, buildApiKeyCardHtml } from "./system-api-examples.js";
 
 const formatUptime = (sec) => {
   const s = Number(sec || 0);
@@ -21,12 +22,6 @@ const formatBytes = (bytes) => {
   const n = Number(bytes || 0);
   return n >= 1024 * 1024 ? `${(n / (1024 * 1024)).toFixed(2)} MB` : `${(n / 1024).toFixed(1)} KB`;
 };
-
-const buildCurlExample = (key) =>
-`curl -X POST "${location.origin}/api/banks/default/questions" \\
-  -H "Content-Type: application/json" \\
-  -H "X-API-Key: ${key || ""}" \\
-  -d '{"title":"示例题目","type":"0","options":["A1","B1"],"answers":["A1"]}'`;
 
 const formatProbeStatus = (probe) => {
   if (!probe) return "";
@@ -111,23 +106,6 @@ const buildBackupCardHtml = (dbStats, maintainReport, autoBackups = [], backupCo
     </section>
   `;
 };
-
-const buildApiKeyCardHtml = (apiKey) => `
-  <section class="panel sys-card full-span">
-    <div class="row-gap" style="justify-content:space-between;">
-      <div>
-        <h3 style="margin:0;font-size:1rem;">外部调用 API 密钥（CRUD）</h3>
-        <span class="muted-text">外部脚本或油猴扩展可在请求头携带 <code>X-API-Key</code> 或 <code>Authorization: Bearer</code> 直接增删改查题库与试题。</span>
-      </div>
-    </div>
-    <div class="row-gap">
-      <input id="apikey-value" readonly value="${escapeHtml(apiKey)}" style="flex:1;min-width:220px;font-family:ui-monospace,Menlo,monospace;">
-      <button type="button" id="apikey-copy" class="btn primary tiny">${iconSvg("copy", 13)}<span>复制密钥</span></button>
-      <button type="button" id="apikey-rotate" class="btn ghost-danger tiny">重置密钥</button>
-    </div>
-    <pre id="apikey-example" style="margin:0;padding:12px;background:var(--surface-soft);border:1px solid var(--line);border-radius:8px;font-size:0.75rem;overflow-x:auto;">${escapeHtml(buildCurlExample(apiKey))}</pre>
-  </section>
-`;
 
 const pollUntilReady = async (outputEl) => {
   outputEl.hidden = false;
@@ -223,7 +201,7 @@ export const renderSystemView = async (container, ctx) => {
             ${buildUpdateCardHtml(statusData, checkResult, outputText)}
             ${buildBackupCardHtml(dbStats, maintainReport, autoBackups, backupConfig, backupResolvedDir)}
             ${buildSiteConfigCardHtml(siteConfig)}
-            ${buildApiKeyCardHtml(apiKey)}
+            ${buildApiKeyCardHtml(apiKey, location.origin)}
             ${buildAuditLogsCardHtml(auditLogs)}
           </div>
         </div>
@@ -318,6 +296,7 @@ export const renderSystemView = async (container, ctx) => {
         renderPage();
       } catch (err) { showToast(err.message, "bad"); }
     });
+    bindApiExamples(container, { onCopied: () => showToast("已复制调用范例", "ok") });
     container.querySelector("#apikey-copy").addEventListener("click", () => {
       navigator.clipboard?.writeText(apiKey).then(() => showToast("已复制 API Key", "ok")).catch(() => {});
     });

@@ -82,7 +82,7 @@ docker compose up -d --build
 
 ## 外部 CRUD API 与油猴联动
 
-管理员登录后可在「**系统与维护**」查看或重置 `X-API-Key`（也可通过环境变量 `API_KEY` 固定指定）。
+管理员登录后可在「**系统与维护**」查看或重置 `X-API-Key`（也可通过环境变量 `API_KEY` 固定指定）。密钥卡片内附油猴与题库 REST 的 curl 范例，可直接复制。
 
 ### 平台 REST API
 - `GET /api/site/info` / `PUT /api/admin/site` — 站点配置、考试安排通知、版本更新日志与内容更新动态
