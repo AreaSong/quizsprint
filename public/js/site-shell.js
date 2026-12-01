@@ -200,7 +200,7 @@ export const openChangelogModal = (info, isAdmin = latestIsAdmin) => {
   modal.innerHTML = `
     <div class="modal-card modal-shell" style="max-width:640px;">
       <div class="modal-head">
-        <h3>版本与更新日志 · v${escapeHtml(info?.version || "1.2.0")}</h3>
+        <h3>版本与更新日志 · v${escapeHtml(info?.version || "1.3.0")}</h3>
         <button type="button" id="cl-close" class="btn ghost tiny" data-modal-close>关闭</button>
       </div>
       <div class="modal-body" style="font-size:0.8125rem;line-height:1.65;">
@@ -211,7 +211,7 @@ export const openChangelogModal = (info, isAdmin = latestIsAdmin) => {
               <div class="upd-kicker">项目更新</div>
               <div class="upd-hint">功能、修复和版本变化</div>
             </div>
-            <span class="badge project">v${escapeHtml(info?.version || "1.2.0")}</span>
+            <span class="badge project">v${escapeHtml(info?.version || "1.3.0")}</span>
           </div>
           ${parsedLog.html}
         </section>
@@ -252,7 +252,7 @@ export const applySiteInfo = (info, isAdmin) => {
 
   const verBtn = document.getElementById("app-version-btn");
   if (verBtn) {
-    verBtn.textContent = `v${info.version || "1.2.0"}`;
+    verBtn.textContent = `v${info.version || "1.3.0"}`;
     verBtn.onclick = () => openChangelogModal(info, latestIsAdmin);
   }
 
