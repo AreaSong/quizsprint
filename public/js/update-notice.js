@@ -42,7 +42,6 @@ const renderUpdateCard = (item) => `
       <span class="upd-time">${escapeHtml(formatUpdateDateTime(item))}</span>
     </div>
     <div class="upd-title">${escapeHtml(item.title || "")}</div>
-    ${item.detail ? `<div class="upd-detail">${escapeHtml(item.detail)}</div>` : ""}
   </article>
 `;
 
