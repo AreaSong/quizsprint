@@ -115,6 +115,64 @@ export const createNotesController = ({ container, bankId, bankState, getList, o
   return { flush, append, bind, setQid };
 };
 
+const scrollingAncestor = (el) => {
+  let node = el?.parentElement || null;
+  while (node && node !== document.body) {
+    const oy = getComputedStyle(node).overflowY;
+    if ((oy === "auto" || oy === "scroll") && node.scrollHeight > node.clientHeight + 2) return node;
+    node = node.parentElement;
+  }
+  return null;
+};
+
+export const syncQuestionHead = (headEl, key, html) => {
+  if (!headEl || headEl.dataset.head === key) return;
+  headEl.dataset.head = key;
+  headEl.innerHTML = html;
+};
+
+export const captureQuestionScroll = (container) => {
+  const body = container.querySelector("#p-q-body");
+  const page = scrollingAncestor(body || container);
+  return { bodyTop: body ? body.scrollTop : 0, page, pageTop: page ? page.scrollTop : 0 };
+};
+
+const revealInScroller = (scroller, anchor) => {
+  if (!scroller || !anchor) return;
+  const scRect = scroller.getBoundingClientRect();
+  const aRect = anchor.getBoundingClientRect();
+  if (aRect.top >= scRect.top + 8 && aRect.bottom <= scRect.bottom - 8) return;
+  const delta = aRect.top < scRect.top ? aRect.top - scRect.top - 8 : aRect.bottom - scRect.bottom + 8;
+  scroller.scrollTop += delta;
+};
+
+export const restoreQuestionScroll = (container, snap, { changed, justAnswered }) => {
+  const body = container.querySelector("#p-q-body");
+  if (!body || !snap) return;
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && body.contains(active)) active.blur();
+  const page = snap.page && snap.page.isConnected ? snap.page : scrollingAncestor(body);
+  const apply = () => {
+    if (changed) {
+      body.scrollTop = 0;
+      const head = container.querySelector("#p-q-head");
+      if (page && head) {
+        const delta = head.getBoundingClientRect().top - page.getBoundingClientRect().top;
+        if (Math.abs(delta) > 2) page.scrollTop += delta;
+      }
+      return;
+    }
+    body.scrollTop = snap.bodyTop;
+    if (page) page.scrollTop = snap.pageTop;
+    if (!justAnswered) return;
+    const anchor = body.querySelector(".answer-box") || body.querySelector(".option-item.correct, .option-item.wrong");
+    const scroller = body.scrollHeight > body.clientHeight + 2 ? body : page;
+    revealInScroller(scroller, anchor);
+  };
+  apply();
+  requestAnimationFrame(() => { apply(); requestAnimationFrame(apply); });
+};
+
 export const bindSwipeNav = (el, onPrev, onNext) => {
   if (!el) return;
   let tx = 0; let ty = 0; let active = false;
