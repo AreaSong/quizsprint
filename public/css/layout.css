@@ -393,6 +393,10 @@ body.focus-mode .announcement-bar, body.immersive-mode .announcement-bar { displ
 .chart-col:hover .chart-bar.has-val, .chart-col.active .chart-bar.has-val { opacity: 1; transform: scaleY(1.03); transform-origin: bottom; }
 .chart-col.active .chart-bar:not(.has-val) { background: var(--line-strong); }
 .chart-axis { display: flex; justify-content: space-between; margin-top: 6px; font-size: 0.7188rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rank-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.rank-head-meta { display: inline-flex; align-items: center; gap: 4px; }
+.rank-reveal-btn { padding: 2px 5px; color: var(--muted); }
+.rank-reveal-btn.is-on { color: var(--accent-fg); }
 .rank-list { display: flex; flex-direction: column; gap: 6px; max-height: 224px; overflow-y: auto; padding-right: 2px; }
 .rank-row { padding: 7px 9px; border-radius: 8px; border: 1px solid transparent; display: flex; flex-direction: column; gap: 5px; }
 .rank-row.is-me { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 28%, transparent); }

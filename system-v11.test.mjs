@@ -495,6 +495,12 @@ test("排行榜隐藏姓名只对其他人生效，管理列表仍显示真名",
     const seenByA = (await call("GET", "/api/stats", {}, { cookie: cookieA, admin: false })).payload.leaderboard;
     assert.equal(seenByA.find((x) => x.id === a.id).nickname, "甲同学");
     assert.equal(seenByA.find((x) => x.id === b.id).nickname, "乙同学");
+    assert.equal(seenByA.find((x) => x.id === a.id).hideLeaderboard, undefined);
+
+    const adminBoard = (await call("GET", "/api/stats", {}, { headers: { "x-api-key": userStore.getApiKey() } })).payload.leaderboard;
+    assert.equal(adminBoard.find((x) => x.id === a.id).nickname, "甲同学");
+    assert.equal(adminBoard.find((x) => x.id === a.id).hideLeaderboard, true);
+    assert.equal(adminBoard.find((x) => x.id === b.id).hideLeaderboard, false);
 
     const adminUsers = (await call("GET", "/api/admin/users")).payload.users;
     assert.equal(adminUsers.find((x) => x.id === a.id).nickname, "甲同学");

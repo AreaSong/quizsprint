@@ -74,7 +74,16 @@ const renderTrendChartHtml = (days, rangeDays, activeIdx) => {
   `;
 };
 
-const renderLeaderboardHtml = (leaderboard, user) => {
+const RANK_REVEAL_KEY = "qs_admin_rank_reveal";
+const readRankReveal = () => { try { return localStorage.getItem(RANK_REVEAL_KEY) !== "0"; } catch { return true; } };
+const writeRankReveal = (on) => { try { localStorage.setItem(RANK_REVEAL_KEY, on ? "1" : "0"); } catch { /* ignore */ } };
+
+const displayRankName = (u, user, revealNames) => {
+  if (!revealNames && u.hideLeaderboard && u.id !== user?.id) return "同学";
+  return u.nickname;
+};
+
+const renderLeaderboardHtml = (leaderboard, user, revealNames) => {
   const maxAns = Math.max(1, ...leaderboard.map((u) => Number(u.totalAnswered || 0)));
   if (!leaderboard.length) return '<p class="muted-text" style="margin:0;">暂无排行数据，快去注册学员账号刷题吧！</p>';
   return `
@@ -87,7 +96,7 @@ const renderLeaderboardHtml = (leaderboard, user) => {
             <div class="row-gap" style="justify-content:space-between;">
               <span class="row-gap" style="gap:6px;">
                 <span class="badge ${i === 0 ? "warn" : (i < 3 ? "ok" : "")}">#${i + 1}</span>
-                <strong>${escapeHtml(u.nickname)}</strong>
+                <strong>${escapeHtml(displayRankName(u, user, revealNames))}</strong>
                 ${isMe ? '<span class="badge">我</span>' : ""}
               </span>
               <span class="muted-text" style="font-variant-numeric:tabular-nums;">${u.totalAnswered} 题 · ${u.rate}%</span>
@@ -178,6 +187,8 @@ export const renderStatsView = async (container, ctx = {}) => {
 
   let rangeDays = 30;
   let selectedHotBank = "";
+  const canRevealNames = Boolean(isAdmin || user?.userRole === "admin");
+  let revealNames = canRevealNames && readRankReveal();
 
   const startHotPractice = (bankId) => {
     const targetBank = bankId || hotList[0]?.bankId;
@@ -209,11 +220,14 @@ export const renderStatsView = async (container, ctx = {}) => {
               ${renderTrendChartHtml(days, rangeDays, activeIdx)}
             </section>
             <aside class="panel">
-              <div class="row-gap" style="justify-content:space-between;margin-bottom:10px;">
+              <div class="rank-head">
                 <h3 style="margin:0;font-size:1rem;">同学刷题排行榜</h3>
-                <span class="muted-text" style="font-size:0.75rem;">${(data.leaderboard || []).length} 人</span>
+                <span class="rank-head-meta muted-text" style="font-size:0.75rem;">
+                  ${canRevealNames ? `<button type="button" id="stats-rank-reveal" class="btn ghost tiny rank-reveal-btn ${revealNames ? "is-on" : ""}" title="${revealNames ? "隐藏真实姓名" : "显示真实姓名"}">${iconSvg(revealNames ? "eye" : "eyeOff", 14)}</button>` : ""}
+                  ${(data.leaderboard || []).length} 人
+                </span>
               </div>
-              ${renderLeaderboardHtml(data.leaderboard || [], user)}
+              ${renderLeaderboardHtml(data.leaderboard || [], user, revealNames)}
             </aside>
           </div>
           ${renderHotWrongSectionHtml(hotList, selectedHotBank, isAdmin)}
@@ -236,6 +250,9 @@ export const renderStatsView = async (container, ctx = {}) => {
       c.addEventListener("click", () => activateCol(c));
     });
     container.querySelector("#stats-go-subs")?.addEventListener("click", () => onNavigate?.("exams", { openMySubs: true }));
+    container.querySelector("#stats-rank-reveal")?.addEventListener("click", () => {
+      revealNames = !revealNames; writeRankReveal(revealNames); renderPage();
+    });
     container.querySelectorAll(".js-stats-range").forEach((b) => b.addEventListener("click", () => { rangeDays = Number(b.dataset.range || 30); renderPage(); }));
     container.querySelector("#stats-hot-bank")?.addEventListener("change", (e) => { selectedHotBank = e.target.value; renderPage(); });
     container.querySelector("#stats-hot-start")?.addEventListener("click", () => startHotPractice(selectedHotBank));
