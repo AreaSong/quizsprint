@@ -71,7 +71,7 @@
   transition: background-color 0.14s ease, color 0.14s ease;
 }
 .top-nav-btn:hover { background: var(--surface-soft); color: var(--ink); }
-.top-nav-btn.active { background: var(--surface-soft); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.top-nav-btn.active { background: var(--accent-soft); color: var(--accent-fg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent); }
 
 .admin-subbar {
   flex: none;
@@ -350,6 +350,7 @@ body.focus-mode .announcement-bar, body.immersive-mode .announcement-bar { displ
   cursor: pointer;
   text-align: center;
 }
+.sheet-cell:hover:not(.current):not(.ok):not(.bad) { border-color: var(--line-strong); background: var(--surface-soft); }
 .sheet-cell.current { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .sheet-cell.ok { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
 .sheet-cell.bad { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
