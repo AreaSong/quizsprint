@@ -163,6 +163,29 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
     examSession: null
   });
   assert.ok(selfEssayHtml.includes("我的思路"));
+  assert.ok(!selfEssayHtml.includes("readonly"));
+
+  const draftEssayHtml = buildInteractionHtml({
+    q: { id: "q4", type: "4", options: [], answers: ["#### 核心要点"] },
+    opts: [],
+    record: null,
+    multiDraft: new Set(),
+    showAnswerNow: false,
+    examSession: null,
+    essayDraft: "草稿内容"
+  });
+  assert.ok(draftEssayHtml.includes("草稿内容"));
+  assert.ok(!draftEssayHtml.includes("readonly"));
+
+  const submittedExamEssayHtml = buildInteractionHtml({
+    q: { id: "q4", type: "4", options: [], answers: ["#### 核心要点"] },
+    opts: [],
+    record: { selected: ["交卷作答"] },
+    multiDraft: new Set(),
+    showAnswerNow: true,
+    examSession: { submitted: true }
+  });
+  assert.ok(submittedExamEssayHtml.includes("readonly"));
 
   const recitePanel = buildAnswerPanelHtml({
     q: { id: "q4", type: "4", options: [], answers: ["统一战线、武装斗争、党的建设"], analysis: "课本重点" },

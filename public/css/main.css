@@ -128,6 +128,15 @@ select:focus, input:focus, textarea:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
+input[readonly], textarea[readonly] {
+  background: var(--surface-soft);
+  color: var(--muted);
+  cursor: default;
+}
+input[readonly]:focus, textarea[readonly]:focus {
+  border-color: var(--line-strong);
+  box-shadow: none;
+}
 
 .btn {
   display: inline-flex;

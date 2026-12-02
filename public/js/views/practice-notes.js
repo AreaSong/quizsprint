@@ -1,4 +1,4 @@
-import { saveBankPracticeState, showToast } from "../api.js";
+import { LETTERS, saveBankPracticeState, showToast } from "../api.js";
 import { buildNoteHistoryItemsHtml } from "./practice-templates.js";
 
 export const createNotesController = ({ container, bankId, bankState, getList, onJump }) => {
@@ -115,6 +115,53 @@ export const createNotesController = ({ container, bankId, bankState, getList, o
   return { flush, append, bind, setQid };
 };
 
+/** 简答/实操题作答草稿与翻看参考答案后的持续编辑持久化控制器 */
+export const createEssayController = ({ container, bankId, bankState, getActiveRecord, onSynced }) => {
+  const draftMap = new Map();
+  let saveTimer = null;
+  let pending = null;
+
+  const flush = () => {
+    if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+    if (!pending) return;
+    const { q, val } = pending;
+    pending = null;
+    const rec = getActiveRecord(q.id);
+    if (!rec) { draftMap.set(q.id, val); return; }
+    const nextSel = [String(val || "").trim() || "（已查看参考答案）"];
+    rec.selected = nextSel;
+    if (bankState.records?.[q.id] && bankState.records[q.id] !== rec) {
+      bankState.records[q.id].selected = nextSel;
+    }
+    saveBankPracticeState(bankId, bankState);
+    onSynced?.(q);
+  };
+
+  const clearDraft = (qid) => {
+    if (pending?.q?.id === qid) {
+      if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+      pending = null;
+    }
+    draftMap.delete(qid);
+  };
+
+  const bind = (q, showAnswerNow, examSession) => {
+    const el = container.querySelector("#essay-input");
+    if (!el || el.dataset.essayBound === "1" || examSession?.submitted) return;
+    el.dataset.essayBound = "1";
+    el.addEventListener("input", () => {
+      if (!showAnswerNow || examSession) { draftMap.set(q.id, el.value); return; }
+      pending = { q, val: el.value };
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = setTimeout(flush, 500);
+    });
+    el.addEventListener("change", () => { if (showAnswerNow && !examSession) flush(); });
+    el.addEventListener("blur", () => { if (showAnswerNow && !examSession) flush(); });
+  };
+
+  return { getDraft: (qid) => draftMap.get(qid) || "", clearDraft, flush, bind };
+};
+
 const scrollingAncestor = (el) => {
   let node = el?.parentElement || null;
   while (node && node !== document.body) {
@@ -149,8 +196,10 @@ const revealInScroller = (scroller, anchor) => {
 export const restoreQuestionScroll = (container, snap, { changed, justAnswered }) => {
   const body = container.querySelector("#p-q-body");
   if (!body || !snap) return;
-  const active = document.activeElement;
-  if (active instanceof HTMLElement && body.contains(active)) active.blur();
+  if (changed || justAnswered) {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && body.contains(active)) active.blur();
+  }
   const page = snap.page && snap.page.isConnected ? snap.page : scrollingAncestor(body);
   const apply = () => {
     if (changed) {
@@ -256,4 +305,34 @@ export const bindPaneResizers = ({ container, settings, onSave }) => {
       window.addEventListener("mouseup", onUp);
     });
   });
+};
+
+/** 创建刷题页键盘快捷键处理器（在输入框或弹窗内自动让位） */
+export const createPracticeKeydown = ({ container, getContext, onPrev, onNext, onCleanup }) => (e) => {
+  if (!document.body.contains(container) || (location.hash.startsWith("#") && location.hash !== "#practice")) {
+    onCleanup?.();
+    return;
+  }
+  if (document.querySelector(".modal-backdrop:not([hidden])") || e.isComposing) return;
+  const tag = e.target?.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) {
+    if (e.key === "Enter" && e.target.id === "fill-input") { e.preventDefault(); container.querySelector("#btn-confirm-fill")?.click(); }
+    return;
+  }
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "ArrowLeft") { e.preventDefault(); onPrev(); return; }
+  if (e.key === "ArrowRight") { e.preventDefault(); onNext(); return; }
+  const { opts, showAnswerNow, isSubj, isMulti } = getContext();
+  if (e.key === " " && !showAnswerNow && isSubj) { e.preventDefault(); container.querySelector("#btn-confirm-essay")?.click(); return; }
+  if (e.key === "Enter") {
+    if (!showAnswerNow && isMulti) { e.preventDefault(); container.querySelector("#btn-confirm-multi")?.click(); }
+    else if (showAnswerNow) { e.preventDefault(); onNext(); }
+    return;
+  }
+  if (!showAnswerNow && opts.length) {
+    const idx = LETTERS.indexOf(e.key.toUpperCase());
+    const numIdx = /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : -1;
+    const target = idx >= 0 && idx < opts.length ? idx : (numIdx >= 0 && numIdx < opts.length ? numIdx : -1);
+    if (target >= 0) { e.preventDefault(); container.querySelectorAll(".option-item")[target]?.click(); }
+  }
 };

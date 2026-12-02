@@ -43,7 +43,7 @@ export const isAnswerCorrect = (q, userSelected) => {
   return uniq.length === expSet.size && uniq.every((item) => expSet.has(item));
 };
 
-export const buildInteractionHtml = ({ q, opts, record, multiDraft, showAnswerNow, examSession, orderItems, matchState }) => {
+export const buildInteractionHtml = ({ q, opts, record, multiDraft, showAnswerNow, examSession, orderItems, matchState, essayDraft = "" }) => {
   if (String(q.type) === "9") return '<div id="interactive-lab-slot" class="embedded-lab-slot"></div>';
   if (isOrderType(q)) return buildOrderQuestionHtml({ q, items: orderItems || [], record, showAnswerNow });
   if (isMatchType(q)) return buildMatchQuestionHtml({ q, state: matchState, record, showAnswerNow });
@@ -78,7 +78,7 @@ export const buildInteractionHtml = ({ q, opts, record, multiDraft, showAnswerNo
       ` : ""}
     `;
   }
-  const val = (record?.selected || []).join(" | ");
+  const val = (record?.selected || []).join(" | ") || (!showAnswerNow ? String(essayDraft || "") : "");
   const recitePrefill = Boolean(showAnswerNow && !examSession && !val);
   const prefillStyle = recitePrefill ? "border-color:var(--ok);background:var(--ok-soft,rgba(22,163,74,.06));" : "";
   if (isSubjectiveType(q)) {
@@ -88,16 +88,17 @@ export const buildInteractionHtml = ({ q, opts, record, multiDraft, showAnswerNo
       : "在此输入你的简答作答思路（提交后可对照参考答案自评）...";
     return `
       <div class="stack-form">
-        <textarea id="essay-input" rows="5" placeholder="${ph}" ${showAnswerNow && !examSession ? "readonly" : ""}>${escapeHtml(val)}</textarea>
+        <textarea id="essay-input" rows="5" placeholder="${ph}" ${examSession?.submitted ? "readonly" : ""}>${escapeHtml(val)}</textarea>
         ${!showAnswerNow ? `<div><button type="button" id="btn-confirm-essay" class="btn primary">翻看参考答案 (Space)</button></div>` : ""}
       </div>
     `;
   }
   const fillVal = recitePrefill ? (q.answers || []).join(" | ") : val;
   const fillStyle = recitePrefill ? `${prefillStyle}color:var(--ok);font-weight:600;` : "";
+  const fillRo = (showAnswerNow && !examSession) || Boolean(examSession?.submitted);
   return `
     <div class="row-gap">
-      <input id="fill-input" type="text" value="${escapeHtml(fillVal)}" placeholder="输入答案（多空用 | 分隔，回车提交）" style="flex:1;${fillStyle}" ${showAnswerNow && !examSession ? "readonly" : ""}>
+      <input id="fill-input" type="text" value="${escapeHtml(fillVal)}" placeholder="输入答案（多空用 | 分隔，回车提交）" style="flex:1;${fillStyle}" ${fillRo ? 'readonly title="已提交核对，点击下方「重做」可重新作答"' : ""}>
       ${!showAnswerNow ? `<button type="button" id="btn-confirm-fill" class="btn primary">提交核对</button>` : ""}
     </div>
   `;
@@ -428,10 +429,10 @@ export const buildQuestionHeadHtml = ({ q, currentIndex, total, examSession, sco
   </div>
 `;
 
-export const buildQuestionBodyHtml = ({ q, opts, record, multiDraft, showAnswerNow, bankState, examSession, orderItems, matchState, reciteMode = false, bankCategory = "" }) => `
+export const buildQuestionBodyHtml = ({ q, opts, record, multiDraft, showAnswerNow, bankState, examSession, orderItems, matchState, reciteMode = false, bankCategory = "", essayDraft = "" }) => `
   <div class="q-title md-content">${renderRichMarkdown(q.title)}</div>
   ${(q.images || []).length ? `<div class="row-gap" style="margin-bottom:12px;">${q.images.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="试题配图" style="max-width:100%;max-height:300px;">`).join("")}</div>` : ""}
-  ${buildInteractionHtml({ q, opts, record, multiDraft, showAnswerNow, examSession, orderItems, matchState })}
+  ${buildInteractionHtml({ q, opts, record, multiDraft, showAnswerNow, examSession, orderItems, matchState, essayDraft })}
   ${buildAnswerPanelHtml({ q, record, showAnswerNow, bankState, examSession, reciteMode, bankCategory })}
 `;
 
