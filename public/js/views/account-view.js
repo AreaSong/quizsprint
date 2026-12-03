@@ -1,4 +1,4 @@
-import { apiRequest, escapeHtml, getCloudUser, showToast } from "../api.js";
+import { apiRequest, escapeHtml, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "../api.js";
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { formatShanghaiDateTime } from "../shanghai-time.js";
 import { exportMyProgressJson, triggerImportMyProgress } from "../site-shell.js";
@@ -12,7 +12,9 @@ const renderGuestHtml = () => `
   </div>
 `;
 
-const renderAccountHtml = (user) => `
+const renderAccountHtml = (user) => {
+  const autoPopupUpdates = Boolean(getGlobalSettings().autoPopupUpdates);
+  return `
   <div class="panel view-frame">
     <div class="view-head">
       <h2 style="margin:0;">个人中心</h2>
@@ -36,10 +38,15 @@ const renderAccountHtml = (user) => `
         </div>
       </section>
       <section class="panel" style="margin:0;">
-        <h3 style="margin:0 0 10px;font-size:1rem;">AI 与排行榜</h3>
+        <h3 style="margin:0 0 10px;font-size:1rem;">AI、通知与排行榜</h3>
         <div class="row-gap" style="margin-bottom:10px;">
           <button type="button" id="acct-ai" class="btn ghost tiny">AI 模型设置</button>
         </div>
+        <label class="switch-row">
+          <span>有版本或题目更新时自动弹出提示</span>
+          <input id="acct-auto-updates" type="checkbox" ${autoPopupUpdates ? "checked" : ""}>
+        </label>
+        <p class="muted-text" style="margin:6px 0 10px;">默认关闭（有新更新时仅在页脚版本号显示红点提醒）；开启后有新内容会自动弹窗。</p>
         <label class="switch-row">
           <span>排行榜隐藏我的姓名</span>
           <input id="acct-hide" type="checkbox" ${user.hideLeaderboard ? "checked" : ""}>
@@ -60,6 +67,7 @@ const renderAccountHtml = (user) => `
   </div>
   <div id="acct-modal" class="modal-backdrop" hidden></div>
 `;
+};
 
 const saveHideLeaderboard = async (input, ctx) => {
   const next = input.checked;
@@ -175,6 +183,12 @@ const bindAccountActions = (container, ctx) => {
     triggerImportMyProgress(async () => { await ctx.onAuthChanged?.(); });
   });
   container.querySelector("#acct-ai")?.addEventListener("click", () => ctx.onOpenAi?.());
+  container.querySelector("#acct-auto-updates")?.addEventListener("change", (e) => {
+    const s = getGlobalSettings();
+    s.autoPopupUpdates = Boolean(e.target.checked);
+    saveGlobalSettings(s);
+    showToast(s.autoPopupUpdates ? "已开启：有新更新时将自动弹出提示" : "已关闭：有新更新时仅显示红点提醒", "ok");
+  });
   container.querySelector("#acct-hide")?.addEventListener("change", (e) => saveHideLeaderboard(e.target, ctx));
   container.querySelector("#acct-revoke-others")?.addEventListener("click", async () => {
     const ok = await openConfirmDialog({ title: "退出其他设备", message: "确定强制退出除当前设备外的其他全部已登录会话吗？", confirmText: "确认退出", danger: true });

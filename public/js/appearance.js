@@ -4,6 +4,7 @@ import {
 } from "./accent-wheel.js";
 import { getGlobalSettings, saveGlobalSettings, showToast } from "./api.js";
 import { getEggSnapshot, hasUnlockedHiddenSkins, openEasterCatalogModal } from "./easter-catalog.js";
+import { syncUpdateRedDots } from "./update-notice.js";
 
 export const THEME_OPTIONS = [
   { id: "light", label: "明亮", swatch: "linear-gradient(135deg,#ffffff 48%,#cbd5e1 100%)", dark: false },
@@ -180,6 +181,7 @@ export const refreshAppearanceMenu = (menuEl = document.getElementById("appearan
   if (!menuEl) return;
   menuEl.innerHTML = buildMenuHtml();
   syncMenuHighlight(menuEl, getGlobalSettings());
+  syncUpdateRedDots();
 };
 
 const applyWheelPreview = (menuEl, hue, sat, commit = false) => {

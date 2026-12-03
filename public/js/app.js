@@ -9,7 +9,7 @@ import { initNiceSelects } from "./nice-select.js";
 import { buildHashForRoute, initGlobalHelpers, parseHashLocation } from "./router-helper.js";
 import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, openChangelogModal } from "./site-shell.js";
 import { createAdminUpdateWatcher, initSystemAndDisclaimerModals } from "./system-modal.js";
-import { maybeShowUnreadUpdatesModal } from "./update-notice.js";
+import { maybeShowUnreadUpdatesModal, syncUpdateRedDots } from "./update-notice.js";
 import { renderAboutView } from "./views/about-view.js";
 import { renderAccountView } from "./views/account-view.js";
 import { renderBanksView } from "./views/banks-view.js";
@@ -317,6 +317,7 @@ const renderCurrentView = () => {
     onChanged: async () => { await Promise.all([refreshAuth(), refreshSiteInfo()]); renderCurrentView(); checkUnreadUpdates(); },
     onLogout: doLogout
   });
+  syncUpdateRedDots(appState.siteInfo, getCloudUser());
 };
 
 const checkUnreadUpdates = () => maybeShowUnreadUpdatesModal(appState.siteInfo, getCloudUser(), {

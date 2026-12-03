@@ -1,4 +1,4 @@
-import { apiRequest, escapeHtml } from "./api.js";
+import { apiRequest, escapeHtml, getGlobalSettings } from "./api.js";
 import { formatShanghaiDateTime } from "./shanghai-time.js";
 import { mergeUnreadUpdates } from "./project-updates.js";
 
@@ -61,18 +61,51 @@ const renderUpdateGroup = (kind, title, hint, items) => {
   `;
 };
 
+let cachedSiteInfo = null;
+let cachedUser = null;
+
+const canShowUpdatesFor = (siteInfo, user) => {
+  if (!siteInfo || siteInfo.needsSetup || user?.mustChangePassword) return false;
+  if (siteInfo.siteConfig?.allowGuestBrowse === false && !user) return false;
+  return true;
+};
+
+/** 同步页脚版本号按钮与更新日志入口上的未读红点 */
+export const syncUpdateRedDots = (siteInfo = cachedSiteInfo, user = cachedUser) => {
+  if (siteInfo) cachedSiteInfo = siteInfo;
+  if (user !== undefined) cachedUser = user;
+  const count = canShowUpdatesFor(cachedSiteInfo, cachedUser)
+    ? getUnreadUpdates(cachedSiteInfo, cachedUser).length
+    : 0;
+  const hasUnread = count > 0;
+  const tip = hasUnread ? `有 ${count} 条新更新，点击查看` : "查看版本与更新日志";
+  document.querySelectorAll("#app-version-btn, .js-open-changelog, #about-open-log").forEach((el) => {
+    el.classList.toggle("has-unread-dot", hasUnread);
+    if (el.id === "app-version-btn") el.title = tip;
+  });
+  return count;
+};
+
 const commitUpdatesRead = async (siteInfo, user, ids) => {
   if (!ids.length) return;
   writeLocalSeen(user, ids);
   if (siteInfo) {
     siteInfo.seenUpdateIds = [...new Set([...ids, ...(siteInfo.seenUpdateIds || [])])];
   }
+  syncUpdateRedDots(siteInfo, user);
   if (user?.id) {
     await apiRequest("/api/user/updates/read", {
       method: "POST",
       body: JSON.stringify({ ids })
     }).catch(() => {});
   }
+};
+
+/** 将当前所有未读更新标记为已读并消除红点 */
+export const markAllUpdatesRead = (siteInfo, user) => {
+  if (!canShowUpdatesFor(siteInfo, user)) return Promise.resolve();
+  const ids = getUnreadUpdates(siteInfo, user).map((item) => item.id);
+  return commitUpdatesRead(siteInfo, user, ids);
 };
 
 const renderUnreadModal = (unread, project, content) => `
@@ -116,10 +149,11 @@ const bindUnreadModal = (modal, siteInfo, user, ids, onOpenChangelog) => {
   });
 };
 
-/** 存在未读更新时自动弹出提示公告；若已有更高优先级弹窗（首装/改密）则自动避让 */
+/** 同步未读红点；仅当用户开启「自动弹出更新提示」且存在未读更新时自动弹出公告 */
 export const maybeShowUnreadUpdatesModal = (siteInfo, user, { onOpenChangelog } = {}) => {
-  if (!siteInfo || siteInfo.needsSetup || user?.mustChangePassword) return false;
-  if (siteInfo.siteConfig?.allowGuestBrowse === false && !user) return false;
+  syncUpdateRedDots(siteInfo, user);
+  if (!canShowUpdatesFor(siteInfo, user)) return false;
+  if (!getGlobalSettings().autoPopupUpdates) return false;
   const modal = document.getElementById("site-modal");
   if (!modal || !modal.hidden) return false;
   const unread = getUnreadUpdates(siteInfo, user);

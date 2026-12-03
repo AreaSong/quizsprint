@@ -1,5 +1,5 @@
-import { apiRequest, escapeHtml, showToast } from "./api.js";
-import { formatUpdateDateTime } from "./update-notice.js";
+import { apiRequest, escapeHtml, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "./api.js";
+import { formatUpdateDateTime, markAllUpdatesRead, syncUpdateRedDots } from "./update-notice.js";
 
 const parseChangelogSections = (rawText) => {
   const lines = String(rawText || "").trim().split(/\r?\n/);
@@ -196,6 +196,8 @@ export const openChangelogModal = (info, isAdmin = latestIsAdmin) => {
   if (!modal) return;
   delete modal.dataset.lockDismiss;
   modal.hidden = false;
+  markAllUpdatesRead(info, getCloudUser());
+  const autoPopup = Boolean(getGlobalSettings().autoPopupUpdates);
   const parsedLog = renderChangelogHtml(info);
   modal.innerHTML = `
     <div class="modal-card modal-shell" style="max-width:640px;">
@@ -216,10 +218,25 @@ export const openChangelogModal = (info, isAdmin = latestIsAdmin) => {
           ${parsedLog.html}
         </section>
       </div>
+      <div class="modal-foot" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+        <label class="cl-auto-pop-toggle">
+          <input type="checkbox" id="cl-auto-pop" ${autoPopup ? "checked" : ""}>
+          <span>有新更新时自动弹出提示</span>
+        </label>
+        <button type="button" id="cl-close-foot" class="btn ghost tiny" data-modal-close>关闭</button>
+      </div>
     </div>
     <div id="cl-float-pop" class="cl-float-pop" role="tooltip" hidden></div>
   `;
-  modal.querySelector("#cl-close").addEventListener("click", () => { modal.hidden = true; });
+  const closeModal = () => { modal.hidden = true; };
+  modal.querySelector("#cl-close").addEventListener("click", closeModal);
+  modal.querySelector("#cl-close-foot").addEventListener("click", closeModal);
+  modal.querySelector("#cl-auto-pop").addEventListener("change", (e) => {
+    const s = getGlobalSettings();
+    s.autoPopupUpdates = Boolean(e.target.checked);
+    saveGlobalSettings(s);
+    showToast(s.autoPopupUpdates ? "已开启：有新更新时将自动弹出提示" : "已关闭：有新更新时仅显示红点提醒", "ok");
+  });
   bindChangelogPopover(modal, parsedLog.items);
   if (isAdmin) bindChangelogAdminEvents(modal, info, isAdmin);
 };
@@ -255,6 +272,7 @@ export const applySiteInfo = (info, isAdmin) => {
     verBtn.textContent = `v${info.version || "1.4.0"}`;
     verBtn.onclick = () => openChangelogModal(info, latestIsAdmin);
   }
+  syncUpdateRedDots(info, getCloudUser());
 
   const bar = document.getElementById("site-announcement-bar");
   const barText = document.getElementById("site-announcement-text");

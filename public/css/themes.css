@@ -336,3 +336,33 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+.has-unread-dot {
+  position: relative;
+}
+.has-unread-dot::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--bad, #ef4444);
+  box-shadow: 0 0 0 2px var(--surface, #fff);
+  pointer-events: none;
+}
+.cl-auto-pop-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.7813rem;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+.cl-auto-pop-toggle input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}

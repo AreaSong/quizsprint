@@ -249,13 +249,15 @@ export const getGlobalSettings = () => {
     notesCollapsed: null,
     strategy: "default",
     wrongClearStreak: 1,
-    eggMode: "full"
+    eggMode: "full",
+    autoPopupUpdates: false
   });
   if (!s.theme) s.theme = s.eyeCare ? "paper" : "light";
   if (!s.accent) s.accent = "indigo";
   if (!s.ambient) s.ambient = "soft";
   if (!s.fontScale) s.fontScale = "normal";
   if (!s.eggMode) s.eggMode = "full";
+  s.autoPopupUpdates = Boolean(s.autoPopupUpdates);
   return s;
 };
 
