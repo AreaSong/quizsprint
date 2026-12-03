@@ -7,7 +7,7 @@ import { initDiagnostics } from "./diagnostics.js";
 import { initEasterEggs } from "./easter-eggs.js";
 import { initNiceSelects } from "./nice-select.js";
 import { buildHashForRoute, initGlobalHelpers, parseHashLocation } from "./router-helper.js";
-import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, openChangelogModal } from "./site-shell.js";
+import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, openChangelogModal, renderAvatarCircle } from "./site-shell.js";
 import { createAdminUpdateWatcher, initSystemAndDisclaimerModals } from "./system-modal.js";
 import { maybeShowUnreadUpdatesModal, syncUpdateRedDots } from "./update-notice.js";
 import { renderAboutView } from "./views/about-view.js";
@@ -96,10 +96,9 @@ const renderUserMenu = () => {
   }
 
   const displayName = user ? (user.nickname || user.username) : "管理员";
-  const initial = displayName.slice(0, 1).toUpperCase();
   userMenuWrap.innerHTML = `
     <button type="button" id="user-avatar-btn" class="avatar-btn">
-      <span class="avatar-circle">${escapeHtml(initial)}</span>
+      ${renderAvatarCircle(user, { fallbackName: displayName })}
       <span>${escapeHtml(displayName)}${appState.isAdmin ? " · 超管" : (appState.isOrgManager ? " · 分级管理" : "")}</span>
       <span class="muted-text">▾</span>
     </button>

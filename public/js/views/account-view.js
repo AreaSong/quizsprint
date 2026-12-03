@@ -1,7 +1,7 @@
 import { apiRequest, escapeHtml, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "../api.js";
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { formatShanghaiDateTime } from "../shanghai-time.js";
-import { exportMyProgressJson, triggerImportMyProgress } from "../site-shell.js";
+import { exportMyProgressJson, renderAvatarCircle, triggerImportMyProgress } from "../site-shell.js";
 import { openMySubmissionsModal } from "./exam-submissions-modal.js";
 
 const renderGuestHtml = () => `
@@ -23,8 +23,19 @@ const renderAccountHtml = (user) => {
     </div>
     <div class="view-scroll" style="display:flex;flex-direction:column;gap:12px;">
       <section class="panel" style="margin:0;">
-        <h3 style="margin:0 0 10px;font-size:1rem;">账号与成绩</h3>
-        <div class="row-gap">
+        <h3 style="margin:0 0 10px;font-size:1rem;">个人头像与账号</h3>
+        <div class="acct-avatar-bar">
+          ${renderAvatarCircle(user, { cls: "avatar-circle acct-avatar-lg", fallbackName: user.nickname || user.username })}
+          <div class="acct-avatar-meta">
+            <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
+              <button type="button" id="acct-avatar-pick" class="btn primary tiny">${user.avatar ? "更换头像" : "上传头像"}</button>
+              ${user.avatar ? '<button type="button" id="acct-avatar-reset" class="btn ghost tiny">恢复默认</button>' : ""}
+              <input id="acct-avatar-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+            </div>
+            <span class="muted-text" style="font-size:0.75rem;">支持 PNG / JPG / WEBP / GIF（≤ 5MB），将自动居中裁剪为正方形。</span>
+          </div>
+        </div>
+        <div class="row-gap" style="margin-top:12px;">
           <button type="button" id="acct-nick" class="btn ghost tiny">修改昵称</button>
           <button type="button" id="acct-pwd" class="btn ghost tiny">修改密码</button>
           <button type="button" id="acct-scores" class="btn ghost tiny">我的成绩单</button>
@@ -172,7 +183,58 @@ const openChangePwdDialog = async () => {
   } catch (err) { showToast(err.message, "bad"); }
 };
 
+const readFileAsDataUrl = (file) => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result || ""));
+  reader.onerror = () => reject(new Error("读取图片失败"));
+  reader.readAsDataURL(file);
+});
+
+const readAvatarDataUrl = async (file) => {
+  if (!file) throw new Error("请选择图片文件");
+  if (file.size > 5 * 1024 * 1024) throw new Error("头像图片不能超过 5MB");
+  const rawUrl = await readFileAsDataUrl(file);
+  if (file.type === "image/gif" && file.size <= 2 * 1024 * 1024) return rawUrl;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const size = Math.min(img.width, img.height);
+      const sx = Math.max(0, Math.floor((img.width - size) / 2));
+      const sy = Math.max(0, Math.floor((img.height - size) / 2));
+      const canvas = document.createElement("canvas");
+      canvas.width = 256;
+      canvas.height = 256;
+      canvas.getContext("2d").drawImage(img, sx, sy, size, size, 0, 0, 256, 256);
+      resolve(canvas.toDataURL("image/png"));
+    };
+    img.onerror = () => resolve(rawUrl);
+    img.src = rawUrl;
+  });
+};
+
 const bindAccountActions = (container, ctx) => {
+  const avatarFile = container.querySelector("#acct-avatar-file");
+  container.querySelector("#acct-avatar-pick")?.addEventListener("click", () => avatarFile?.click());
+  avatarFile?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      const dataUrl = await readAvatarDataUrl(file);
+      await apiRequest("/api/user/avatar", { method: "POST", body: JSON.stringify({ dataUrl }) });
+      await ctx.onAuthChanged?.();
+      renderAccountView(container, ctx);
+      showToast("个人头像已更新", "ok");
+    } catch (err) { showToast(err.message || "头像上传失败", "bad"); }
+  });
+  container.querySelector("#acct-avatar-reset")?.addEventListener("click", async () => {
+    try {
+      await apiRequest("/api/user/profile", { method: "PUT", body: JSON.stringify({ avatar: "" }) });
+      await ctx.onAuthChanged?.();
+      renderAccountView(container, ctx);
+      showToast("已恢复默认首字母头像", "ok");
+    } catch (err) { showToast(err.message, "bad"); }
+  });
   container.querySelector("#acct-nick")?.addEventListener("click", () => openChangeNickDialog(ctx));
   container.querySelector("#acct-pwd")?.addEventListener("click", () => openChangePwdDialog());
   container.querySelector("#acct-scores")?.addEventListener("click", () => {

@@ -168,16 +168,21 @@ test("多场景学习时长记录、多维学情统计、跨库学习资产与�
 
     // 公开多维排行榜与隐身昵称兼容检查
     const stu2 = userStore.register({ username: "stu2", password: "pwd123", nickname: "隐身学霸" }).user;
-    userStore.updateProfile(stu2.id, { hideLeaderboard: true });
+    userStore.updateProfile(stu2.id, { hideLeaderboard: true, avatar: "/uploads/img_hidden_stu2.png" });
+    userStore.updateProfile(user.id, { avatar: "/uploads/img_user1_avatar.png" });
+    assert.ok(userStore.updateProfile(user.id, { avatar: "https://evil.example/a.png" }).error);
+    assert.equal(userStore.getUserById(user.id).avatar, "/uploads/img_user1_avatar.png");
     recordStudyTime(tmpDir, userStore, stu2.id, { mode: "practice", bankId: pubBank.id, seconds: 180, newSession: true });
     const boardAsUser1 = buildPublicLeaderboard(tmpDir, user.id, { revealAll: false });
     const hiddenEntry = boardAsUser1.find((x) => x.id === stu2.id);
     assert.equal(hiddenEntry.nickname, "甲同学");
+    assert.equal(hiddenEntry.avatar, "");
     assert.equal(hiddenEntry.totalSeconds, 180);
     assert.equal(hiddenEntry.username, undefined);
     assert.equal(hiddenEntry.hideLeaderboard, undefined);
     const selfEntry = boardAsUser1.find((x) => x.id === user.id);
     assert.equal(selfEntry.nickname, "测试同学");
+    assert.equal(selfEntry.avatar, "/uploads/img_user1_avatar.png");
     assert.equal(selfEntry.totalSeconds, 615);
     assert.equal(selfEntry.activeDays, 1);
     assert.equal(selfEntry.masteredCount, 1);

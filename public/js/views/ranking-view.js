@@ -2,6 +2,7 @@ import { apiRequest, escapeHtml, getCloudUser, showToast } from "../api.js";
 import { openConfirmDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
 import { mountCascadeOrgFilter } from "../org-picker.js";
+import { renderAvatarCircle } from "../site-shell.js";
 import { formatDuration } from "./stats-charts.js";
 
 const RANK_REVEAL_KEY = "qs_admin_rank_reveal";
@@ -133,7 +134,8 @@ export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = f
               <tr class="${isMe ? "is-me-row" : ""}">
                 <td data-label="排名"><span class="badge ${i === 0 ? "warn" : (i < 3 ? "ok" : "")}">#${i + 1}</span></td>
                 <td data-label="同学">
-                  <div class="row-gap" style="gap:6px;">
+                  <div class="row-gap" style="gap:7px;">
+                    ${renderAvatarCircle({ nickname: name, avatar: masked ? "" : u.avatar }, { size: 22, fallbackName: name })}
                     <strong>${escapeHtml(name)}</strong>
                     ${u.groupName ? `<span class="tag-pill" title="${escapeHtml(u.orgPath || u.groupName)}">${escapeHtml(u.groupName)}</span>` : ""}
                     ${isMe ? '<span class="badge">我</span>' : ""}

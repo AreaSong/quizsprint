@@ -1,6 +1,20 @@
 import { apiRequest, escapeHtml, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "./api.js";
 import { formatUpdateDateTime, markAllUpdatesRead, syncUpdateRedDots } from "./update-notice.js";
 
+const SAFE_AVATAR_RE = /^\/uploads\/[a-zA-Z0-9._-]+$/;
+
+/** 渲染用户圆形头像（有上传头像时显示图片，否则显示首字母） */
+export const renderAvatarCircle = (user, { cls = "avatar-circle", size = 0, fallbackName = "" } = {}) => {
+  const name = String(fallbackName || user?.nickname || user?.username || "用").trim() || "用";
+  const initial = name.slice(0, 1).toUpperCase();
+  const avatar = SAFE_AVATAR_RE.test(String(user?.avatar || "")) ? user.avatar : "";
+  const style = size > 0 ? ` style="width:${size}px;height:${size}px;font-size:${Math.max(11, Math.round(size * 0.44))}px;"` : "";
+  if (avatar) {
+    return `<span class="${cls} has-img"${style}><img src="${escapeHtml(avatar)}" alt="${escapeHtml(name)}"></span>`;
+  }
+  return `<span class="${cls}"${style}>${escapeHtml(initial)}</span>`;
+};
+
 const parseChangelogSections = (rawText) => {
   const lines = String(rawText || "").trim().split(/\r?\n/);
   const versions = [];
