@@ -1,6 +1,6 @@
 import { buildBankOptionsHtml, escapeHtml, LETTERS, parseMatchPair, TYPE_LABELS } from "../api.js";
 import { iconSvg } from "../icons.js";
-import { renderRichMarkdown } from "../markdown.js";
+import { renderInlineMarkdown, renderRichMarkdown } from "../markdown.js";
 import {
   buildMatchQuestionHtml,
   buildOrderQuestionHtml,
@@ -30,7 +30,9 @@ export const computeChapterStats = (questions, records) => {
   return [...map.values()];
 };
 
-export const normText = (v) => String(v || "").trim().toLowerCase();
+export const normText = (v) => String(v || "").trim().toLowerCase()
+  .replace(/[\uff01-\uff5e]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+  .replace(/\s+/g, " ");
 export const isMultiChoice = (q) => q.type === "1" || q.type === "5";
 
 export const isAnswerCorrect = (q, userSelected) => {
@@ -66,7 +68,7 @@ export const buildInteractionHtml = ({ q, opts, record, multiDraft, showAnswerNo
           return `
             <button type="button" class="${cls}" data-opt="${escapeHtml(opt)}">
               <span class="opt-key">${LETTERS[idx] || idx + 1}</span>
-              <span>${escapeHtml(opt)}</span>
+              <span>${renderInlineMarkdown(opt)}</span>
             </button>
           `;
         }).join("")}
@@ -96,9 +98,24 @@ export const buildInteractionHtml = ({ q, opts, record, multiDraft, showAnswerNo
   const fillVal = recitePrefill ? (q.answers || []).join(" | ") : val;
   const fillStyle = recitePrefill ? `${prefillStyle}color:var(--ok);font-weight:600;` : "";
   const fillRo = (showAnswerNow && !examSession) || Boolean(examSession?.submitted);
+  const blankCount = q.type === "2" ? (q.answers || []).length : 1;
+  if (blankCount > 1) {
+    const segVals = recitePrefill ? (q.answers || []) : (record?.selected || []);
+    return `
+      <div class="multi-blank-grid">
+        ${Array.from({ length: blankCount }, (_, i) => `
+          <div class="multi-blank-row">
+            <label>第 ${i + 1} 空</label>
+            <input class="js-fill-seg" data-blank-idx="${i}" type="text" value="${escapeHtml(segVals[i] || "")}" placeholder="请输入第 ${i + 1} 空答案" style="flex:1;${fillStyle}" ${fillRo ? "readonly" : ""}>
+          </div>
+        `).join("")}
+        ${!showAnswerNow ? `<div><button type="button" id="btn-confirm-fill" class="btn primary">提交核对 (Enter)</button></div>` : ""}
+      </div>
+    `;
+  }
   return `
     <div class="row-gap">
-      <input id="fill-input" type="text" value="${escapeHtml(fillVal)}" placeholder="输入答案（多空用 | 分隔，回车提交）" style="flex:1;${fillStyle}" ${fillRo ? 'readonly title="已提交核对，点击下方「重做」可重新作答"' : ""}>
+      <input id="fill-input" type="text" value="${escapeHtml(fillVal)}" placeholder="输入答案（回车提交）" style="flex:1;${fillStyle}" ${fillRo ? 'readonly title="已提交核对，点击下方「重做」可重新作答"' : ""}>
       ${!showAnswerNow ? `<button type="button" id="btn-confirm-fill" class="btn primary">提交核对</button>` : ""}
     </div>
   `;
@@ -121,19 +138,20 @@ const renderAnswerContentHtml = (q) => {
   return `<strong style="color:var(--ok);">正确答案：${escapeHtml(ansList.join(" | "))}</strong>`;
 };
 
-export const buildAnswerPanelHtml = ({ q, record, showAnswerNow, bankState, examSession, reciteMode = false, bankCategory = "" }) => {
+export const buildAnswerPanelHtml = ({ q, record, showAnswerNow, bankState, examSession, reciteMode = false, reciteMask = false, bankCategory = "" }) => {
   if (!showAnswerNow) return "";
   const isSubj = isSubjectiveType(q);
   const isRichAns = isSubj || String(q.type) === "9";
   const isRichHeader = isRichAns || isOrderType(q) || isMatchType(q);
   const isReciteClean = Boolean(reciteMode && !examSession);
   const inWrong = !examSession && (bankState?.wrongIds || []).includes(q.id);
-  const selfEvalHtml = isSubj && !examSession && !isReciteClean ? `
+  const inFuzzy = !examSession && (bankState?.fuzzyIds || []).includes(q.id);
+  const selfEvalHtml = !examSession && !isReciteClean ? `
     <div class="flashcard-bar">
       <span class="muted-text" style="font-size:0.7813rem;">掌握程度自评：</span>
-      <button type="button" id="btn-eval-master" class="btn ok tiny">✓ 秒会 · 斩题</button>
-      <button type="button" id="btn-eval-fuzzy" class="btn ghost tiny">? 模糊 · 留待再背</button>
-      <button type="button" id="btn-eval-bad" class="btn ghost-danger tiny">✕ 不会 · 入错题本</button>
+      <button type="button" id="btn-eval-master" class="btn ok tiny">✓ 秒会·斩题 (1)</button>
+      <button type="button" id="btn-eval-fuzzy" class="btn ghost tiny ${inFuzzy ? "soft-active" : ""}">? 模糊·12h再背 (2)</button>
+      <button type="button" id="btn-eval-bad" class="btn ghost-danger tiny">✕ 不会·入错题 (3)</button>
     </div>
   ` : "";
   const richLabel = isRichAns ? (bankCategory === "notes" ? "重点内容" : "参考答案") : "答案与解析";
@@ -143,13 +161,15 @@ export const buildAnswerPanelHtml = ({ q, record, showAnswerNow, bankState, exam
       <div class="row-gap">${q.answerImages.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="参考答案配图" style="max-width:100%;max-height:300px;">`).join("")}</div>
     </div>
   ` : "";
+  const maskCls = isReciteClean && reciteMask ? " recite-blur-mask" : "";
 
   return `
     <div class="answer-box${isReciteClean ? " is-recite-clean" : ""}">
       <div class="row-gap" style="justify-content:space-between;">
         <div class="row-gap">
-          ${!isRichHeader ? renderAnswerContentHtml(q) : `<strong style="color:var(--ok);">${richLabel}</strong>`}
+          ${!isRichHeader ? `<span class="${maskCls.trim()}" title="${maskCls ? "点击或按 Space 显示答案" : ""}">${renderAnswerContentHtml(q)}</span>` : `<strong style="color:var(--ok);">${richLabel}</strong>`}
           ${record ? `<span class="badge ${record.correct ? "ok" : "bad"}">${record.correct ? "回答正确" : "回答错误"}</span>` : ""}
+          ${inFuzzy ? `<span class="badge warn">模糊待复习</span>` : ""}
         </div>
         <div class="row-gap">
           ${isRichAns ? `<button type="button" id="btn-copy-ans" class="btn ghost tiny">${iconSvg("copy", 12)}<span>复制</span></button>` : ""}
@@ -159,9 +179,11 @@ export const buildAnswerPanelHtml = ({ q, record, showAnswerNow, bankState, exam
           <button type="button" id="btn-ai-explain" class="btn ghost tiny">${iconSvg("sparkles", 13)}<span>AI 解析</span></button>
         </div>
       </div>
-      ${isRichHeader ? renderAnswerContentHtml(q) : ""}
-      ${ansImgsHtml}
-      ${q.analysis ? `<div class="recite-analysis-sep"><strong class="recite-analysis-label">解析：</strong><div class="md-content" style="margin-top:4px;">${renderRichMarkdown(q.analysis)}</div></div>` : ""}
+      <div class="${maskCls.trim()}" title="${maskCls ? "点击或按 Space 显示答案" : ""}">
+        ${isRichHeader ? renderAnswerContentHtml(q) : ""}
+        ${ansImgsHtml}
+        ${q.analysis ? `<div class="recite-analysis-sep"><strong class="recite-analysis-label">解析：</strong><div class="md-content" style="margin-top:4px;">${renderRichMarkdown(q.analysis)}</div></div>` : ""}
+      </div>
       ${selfEvalHtml}
     </div>
   `;
@@ -191,7 +213,7 @@ export const buildSheetInnerHtml = ({ list, currentIndex, activeRecords, examSes
         const cls = ["sheet-cell"];
         if (idx === currentIndex) cls.push("current");
         if (rec && (!examSession || examSession.submitted)) cls.push(rec.correct ? "ok" : "bad");
-        else if (rec && examSession) cls.push("current");
+        else if (rec && examSession) cls.push("answered");
         return `<button type="button" class="${cls.join(" ")}" data-jump="${idx}">${idx + 1}</button>`;
       }).join("")}
     </div>
@@ -207,6 +229,7 @@ export const buildSheetInnerHtml = ({ list, currentIndex, activeRecords, examSes
       <summary>练习偏好设置 ▾</summary>
       <div style="margin-top:8px;">
         <label class="switch-row"><span>背题模式（直出答案）</span><input class="js-sw-recite" type="checkbox" ${settings.reciteMode ? "checked" : ""}></label>
+        <label class="switch-row"><span>背题遮罩自测（Space 翻卡）</span><input class="js-sw-recite-mask" type="checkbox" ${settings.reciteMask ? "checked" : ""}></label>
         <label class="switch-row"><span>答对自动下一题</span><input class="js-sw-auto" type="checkbox" ${settings.autoNext ? "checked" : ""}></label>
         <label class="switch-row"><span>选项乱序</span><input class="js-sw-shuffle" type="checkbox" ${settings.shuffleOptions ? "checked" : ""}></label>
         ${examSession ? "" : `
@@ -332,7 +355,7 @@ export const buildImmersiveBarHtml = (bankName, currentIndex, total, settings) =
 `;
 };
 
-export const buildModeBarHtml = ({ bank, banks = [], mode, bankState, typeFilter, chapterFilter, chapterStats, examSession, settings, notesCollapsed = false }) => `
+export const buildModeBarHtml = ({ bank, banks = [], mode, bankState, dueReviewCount = 0, typeFilter, chapterFilter, chapterStats, examSession, settings, notesCollapsed = false }) => `
   <div class="practice-toolbar">
     <div class="toolbar-left">
       ${banks.length > 1 ? `
@@ -346,6 +369,7 @@ export const buildModeBarHtml = ({ bank, banks = [], mode, bankState, typeFilter
           ["chapter", "章节"],
           ["random", "随机"],
           ["type", "题型"],
+          ["review", `待复习 ${dueReviewCount}`],
           ["wrong", `错题 ${(bankState.wrongIds || []).length}`],
           ["favorite", `收藏 ${(bankState.favoriteIds || []).length}`],
           ["exam", "模考"]
@@ -424,16 +448,17 @@ export const buildQuestionHeadHtml = ({ q, currentIndex, total, examSession, sco
     <span class="muted-text" style="font-variant-numeric:tabular-nums;">第 ${currentIndex + 1} / ${total} 题</span>
   </div>
   <div class="row-gap">
-    <button class="btn ghost tiny js-fav-btn">${iconSvg("star", 13)}<span>${isFav ? "已收藏" : "收藏"}</span></button>
-    <button id="btn-master" class="btn tiny ${isMastered ? "ok" : "ghost"}">${iconSvg("check", 13)}<span>${isMastered ? "已斩题" : "斩题"}</span></button>
+    <button class="btn ghost tiny js-copy-qlink" title="复制本题分享链接">${iconSvg("copy", 13)}<span>链接</span></button>
+    <button class="btn ghost tiny js-fav-btn" title="收藏 (F)">${iconSvg("star", 13)}<span>${isFav ? "已收藏" : "收藏"}</span></button>
+    <button id="btn-master" class="btn tiny ${isMastered ? "ok" : "ghost"}" title="斩题 (M)">${iconSvg("check", 13)}<span>${isMastered ? "已斩题" : "斩题"}</span></button>
   </div>
 `;
 
-export const buildQuestionBodyHtml = ({ q, opts, record, multiDraft, showAnswerNow, bankState, examSession, orderItems, matchState, reciteMode = false, bankCategory = "", essayDraft = "" }) => `
+export const buildQuestionBodyHtml = ({ q, opts, record, multiDraft, showAnswerNow, bankState, examSession, orderItems, matchState, reciteMode = false, reciteMask = false, bankCategory = "", essayDraft = "" }) => `
   <div class="q-title md-content">${renderRichMarkdown(q.title)}</div>
   ${(q.images || []).length ? `<div class="row-gap" style="margin-bottom:12px;">${q.images.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="试题配图" style="max-width:100%;max-height:300px;">`).join("")}</div>` : ""}
   ${buildInteractionHtml({ q, opts, record, multiDraft, showAnswerNow, examSession, orderItems, matchState, essayDraft })}
-  ${buildAnswerPanelHtml({ q, record, showAnswerNow, bankState, examSession, reciteMode, bankCategory })}
+  ${buildAnswerPanelHtml({ q, record, showAnswerNow, bankState, examSession, reciteMode, reciteMask, bankCategory })}
 `;
 
 export const buildPracticeLoginHtml = () => `
@@ -445,5 +470,11 @@ export const buildPracticeLoginHtml = () => `
 `;
 
 export const buildExamBannerHtml = (examRes, examSession, total) => examRes
-  ? `<div class="answer-box" style="margin-bottom:14px;border-color:var(--accent);"><strong>模拟考试成绩：${examRes.score} / ${examSession.totalScore} 分</strong>（答对 ${examRes.correctCount} / ${total}，及格线 ${examSession.passScore} 分）</div>`
+  ? `<div class="answer-box row-gap" style="margin-bottom:14px;border-color:var(--accent);justify-content:space-between;">
+      <div><strong>模拟考试成绩：${examRes.score} / ${examSession.totalScore} 分</strong>（答对 ${examRes.correctCount} / ${total}，及格线 ${examSession.passScore} 分）</div>
+      <div class="row-gap">
+        <button type="button" id="btn-exam-only-wrong" class="btn ghost tiny">${examSession.onlyWrong ? "查看全部题目" : "只看错题"}</button>
+        <button type="button" id="btn-exam-retake" class="btn primary tiny">再考一次</button>
+      </div>
+    </div>`
   : "";

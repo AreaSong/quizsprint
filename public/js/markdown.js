@@ -1,34 +1,59 @@
 import { escapeHtml } from "./api.js";
 
-const prettifyMath = (expr) => String(expr || "")
-  .replace(/\\(?:rightarrow|to)\b/g, "→")
-  .replace(/\\leftarrow\b/g, "←")
-  .replace(/\\leftrightarrow\b/g, "↔")
-  .replace(/\\(?:leq|le)\b/g, "≤")
-  .replace(/\\(?:geq|ge)\b/g, "≥")
-  .replace(/\\(?:neq|ne)\b/g, "≠")
-  .replace(/\\times\b/g, "×")
-  .replace(/\\cdot\b/g, "·")
-  .replace(/\\approx\b/g, "≈")
-  .replace(/\\infty\b/g, "∞")
-  .replace(/\\pm\b/g, "±")
-  .replace(/\\[,;! ]/g, " ")
-  .replace(/\\text\{([^}]*)\}/g, "$1")
-  .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, "($1)/($2)")
-  .trim();
+const GREEK_AND_SYMBOLS = [
+  [/\\(?:rightarrow|to)\b/g, "→"], [/\\leftarrow\b/g, "←"], [/\\leftrightarrow\b/g, "↔"],
+  [/\\Rightarrow\b/g, "⇒"], [/\\Leftarrow\b/g, "⇐"], [/\\Leftrightarrow\b/g, "⇔"],
+  [/\\(?:leq|le)\b/g, "≤"], [/\\(?:geq|ge)\b/g, "≥"], [/\\(?:neq|ne)\b/g, "≠"],
+  [/\\times\b/g, "×"], [/\\cdot\b/g, "·"], [/\\div\b/g, "÷"], [/\\approx\b/g, "≈"],
+  [/\\equiv\b/g, "≡"], [/\\infty\b/g, "∞"], [/\\pm\b/g, "±"], [/\\mp\b/g, "∓"],
+  [/\\sum\b/g, "∑"], [/\\prod\b/g, "∏"], [/\\int\b/g, "∫"], [/\\partial\b/g, "∂"],
+  [/\\in\b/g, "∈"], [/\\notin\b/g, "∉"], [/\\subset\b/g, "⊂"], [/\\subseteq\b/g, "⊆"],
+  [/\\cup\b/g, "∪"], [/\\cap\b/g, "∩"], [/\\emptyset\b/g, "∅"], [/\\forall\b/g, "∀"],
+  [/\\exists\b/g, "∃"], [/\\land\b/g, "∧"], [/\\lor\b/g, "∨"], [/\\(?:neg|lnot)\b/g, "¬"],
+  [/\\alpha\b/g, "α"], [/\\beta\b/g, "β"], [/\\gamma\b/g, "γ"], [/\\delta\b/g, "δ"],
+  [/\\epsilon\b/g, "ε"], [/\\theta\b/g, "θ"], [/\\lambda\b/g, "λ"], [/\\mu\b/g, "μ"],
+  [/\\pi\b/g, "π"], [/\\rho\b/g, "ρ"], [/\\sigma\b/g, "σ"], [/\\tau\b/g, "τ"],
+  [/\\phi\b/g, "φ"], [/\\omega\b/g, "ω"], [/\\Delta\b/g, "Δ"], [/\\Sigma\b/g, "Σ"],
+  [/\\Pi\b/g, "Π"], [/\\Omega\b/g, "Ω"], [/\\(?:cdots|dots|ldots)\b/g, "…"],
+  [/\\[,;! ]/g, " "], [/\\(?:left|right)\b/g, ""]
+];
+
+export const prettifyMath = (expr) => {
+  let out = String(expr || "").trim();
+  for (const [re, sym] of GREEK_AND_SYMBOLS) out = out.replace(re, sym);
+  out = out
+    .replace(/\\text\{([^}]*)\}/g, "$1")
+    .replace(/\\mathrm\{([^}]*)\}/g, "$1")
+    .replace(/\\mathbf\{([^}]*)\}/g, "<b>$1</b>")
+    .replace(/\\sqrt\{([^{}]+)\}/g, "√($1)")
+    .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, "<span class=\"md-frac\"><span class=\"md-frac-n\">$1</span><span class=\"md-frac-d\">$2</span></span>")
+    .replace(/\^\{([^{}]+)\}/g, "<sup>$1</sup>")
+    .replace(/_\{([^{}]+)\}/g, "<sub>$1</sub>")
+    .replace(/\^([a-zA-Z0-9+-])/g, "<sup>$1</sup>")
+    .replace(/_([a-zA-Z0-9])/g, "<sub>$1</sub>");
+  return out.trim();
+};
 
 const UPLOAD_IMG_LINE_RE = /^!\[([^\]]*)\]\((\/uploads\/[a-zA-Z0-9._-]+)\)$/;
 const UPLOAD_IMG_INLINE_RE = /!\[([^\]]*)\]\((\/uploads\/[a-zA-Z0-9._-]+)\)/g;
 const LAB_BTN_LINE_RE = /^::lab\[(pert|dfd|decision|blackbox|whitebox|os_sched|os_banker|os_paging|os_disk|os_mem)\|([^\]]+)\]$/;
 const LAB_BTN_INLINE_RE = /::lab\[(pert|dfd|decision|blackbox|whitebox|os_sched|os_banker|os_paging|os_disk|os_mem)\|([^\]]+)\]/g;
 
-const formatInlineMd = (text) =>
-  text
-    .replace(UPLOAD_IMG_INLINE_RE, (_m, alt, src) => `<img class="q-img md-img-inline" src="${src}" alt="${alt}" loading="lazy">`)
-    .replace(LAB_BTN_INLINE_RE, (_m, tab, label) => `<button type="button" class="btn soft-active tiny js-open-se-lab" data-lab="${tab}">🧪 ${label}</button>`)
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
-    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/\\\((.+?)\\\)/g, (_m, expr) => `<code>${prettifyMath(expr)}</code>`);
+const formatInlineMd = (text) => {
+  const tokens = [];
+  const stash = (html) => { const i = tokens.length; tokens.push(html); return `@@INL_${i}@@`; };
+  let out = text
+    .replace(UPLOAD_IMG_INLINE_RE, (_m, alt, src) => stash(`<img class="q-img md-img-inline" src="${src}" alt="${alt}" loading="lazy">`))
+    .replace(LAB_BTN_INLINE_RE, (_m, tab, label) => stash(`<button type="button" class="btn soft-active tiny js-open-se-lab" data-lab="${tab}">🧪 ${label}</button>`))
+    .replace(/`([^`]+)`/g, (_m, code) => stash(`<code>${code}</code>`))
+    .replace(/\\\((.+?)\\\)/g, (_m, expr) => stash(`<span class="md-math-inline">${prettifyMath(expr)}</span>`))
+    .replace(/(^|[^\\$])\$([^\n$]{1,160}?)\$/g, (_m, pre, expr) => `${pre}${stash(`<span class="md-math-inline">${prettifyMath(expr)}</span>`)}`)
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  return out.replace(/@@INL_(\d+)@@/g, (_m, i) => tokens[Number(i)] || "");
+};
+
+/** 安全渲染选项或标题中的行内 Markdown、代码与数学公式 */
+export const renderInlineMarkdown = (rawText) => formatInlineMd(escapeHtml(String(rawText || "")));
 
 /** 将题干中的内联图片标记替换为简洁占位符，供列表单行摘要展示 */
 export const stripInlineImages = (text) =>
@@ -49,7 +74,12 @@ const renderTableHtml = (rows) => {
   return `<div class="table-wrap"><table class="md-table"><thead><tr>${thHtml}</tr></thead><tbody>${trHtml}</tbody></table></div>`;
 };
 
-/** 将题干、答案与 AI 回复中的 Markdown（含代码块、表格与公式块）转为安全 HTML */
+const renderCodeBlock = (langRaw, code) => {
+  const lang = String(langRaw || "").trim().slice(0, 24);
+  return `<div class="md-code-block"><div class="md-code-head"><span>${lang || "code"}</span><button type="button" class="btn ghost tiny js-copy-code">复制代码</button></div><pre><code>${code.trimEnd()}</code></pre></div>`;
+};
+
+/** 将题干、答案与 AI 回复中的 Markdown（含代码块、表格与 $$/\[公式块）转为安全 HTML */
 export const renderRichMarkdown = (rawText) => {
   const safe = escapeHtml(String(rawText || ""));
   const blocks = [];
@@ -59,7 +89,8 @@ export const renderRichMarkdown = (rawText) => {
     return `\n@@BLOCK_${idx}@@\n`;
   };
   const withPlaceholders = safe
-    .replace(/```[^\n]*\n?([\s\S]*?)```/g, (_m, code) => pushBlock(`<pre><code>${code.trimEnd()}</code></pre>`))
+    .replace(/```([a-zA-Z0-9_+#.-]*)\n?([\s\S]*?)```/g, (_m, lang, code) => pushBlock(renderCodeBlock(lang, code)))
+    .replace(/\$\$([\s\S]*?)\$\$/g, (_m, expr) => pushBlock(`<div class="md-math">${prettifyMath(expr)}</div>`))
     .replace(/\\\[([\s\S]*?)\\\]/g, (_m, expr) => pushBlock(`<div class="md-math">${prettifyMath(expr)}</div>`))
     .split("\n")
     .map((line) => {

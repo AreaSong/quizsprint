@@ -171,3 +171,33 @@ body.is-resizing, body.is-resizing * { cursor: col-resize !important; user-selec
 .cl-chip-time { font-size: 0.6875rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 .cl-float-pop-title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .cl-float-pop-time { font-size: 0.7188rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* 数学公式、代码块头部与全局 AI 抽屉 */
+.md-math-inline { font-family: "Times New Roman", Georgia, serif; background: var(--surface-2, rgba(128,128,128,0.08)); padding: 1px 5px; border-radius: 4px; font-size: 0.96em; }
+.md-frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: 0.85em; margin: 0 3px; line-height: 1.1; }
+.md-frac-n { border-bottom: 1px solid currentColor; padding: 0 3px 1px; }
+.md-frac-d { padding: 1px 3px 0; }
+.md-code-block { margin: 8px 0; border: 1px solid var(--line); border-radius: var(--radius-sm, 8px); overflow: hidden; }
+.md-code-head { display: flex; justify-content: space-between; align-items: center; padding: 4px 10px; background: var(--surface-2, rgba(128,128,128,0.08)); font-size: 0.75rem; color: var(--muted); border-bottom: 1px solid var(--line); }
+.md-code-block pre { margin: 0; border: none; border-radius: 0; }
+
+.ai-drawer-card { max-width: 680px; width: min(94vw, 680px); max-height: 88vh; display: flex; flex-direction: column; }
+.aid-q-preview { background: var(--surface-2, rgba(128,128,128,0.06)); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 0.85rem; }
+.aid-log { flex: 1; min-height: 220px; max-height: 46vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; }
+.aid-input-row { display: flex; gap: 8px; align-items: flex-end; }
+.aid-input-row textarea { flex: 1; }
+.chat-msg.is-err .chat-bubble { border: 1px solid var(--bad, #dc2626); color: var(--bad, #dc2626); }
+
+/* 答题卡区分已答与当前、考场侧边答题卡与倒计时预警 */
+.sheet-dot.answered { background: var(--accent-soft, rgba(43,92,230,0.14)); border-color: var(--accent, #2b5ce6); color: var(--accent, #2b5ce6); font-weight: 600; }
+.sheet-dot.flagged { box-shadow: inset 0 0 0 2px #f59e0b; }
+.exam-room-layout { display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 14px; align-items: start; }
+.exam-room-aside { position: sticky; top: 68px; max-height: calc(100vh - 88px); overflow-y: auto; }
+.exam-timer-warn { color: #d97706 !important; font-weight: 700; }
+.exam-timer-danger { color: #dc2626 !important; font-weight: 800; }
+.recite-blur-mask { filter: blur(6px); user-select: none; cursor: pointer; transition: filter 0.2s; }
+.recite-blur-mask.is-revealed { filter: none; user-select: text; }
+.multi-blank-grid { display: grid; gap: 8px; margin-top: 8px; }
+.multi-blank-row { display: flex; align-items: center; gap: 8px; }
+.multi-blank-row label { font-size: 0.82rem; color: var(--muted); white-space: nowrap; }
+@media (max-width: 960px) { .exam-room-layout { grid-template-columns: 1fr; } .exam-room-aside { position: static; max-height: none; } }

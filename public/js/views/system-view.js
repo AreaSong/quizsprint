@@ -3,6 +3,7 @@ import { formatShanghaiDateTime } from "../shanghai-time.js";
 import { openConfirmDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
 import {
+  bindAuditLogsCard,
   bindAutoBackupConfig,
   bindSiteConfigCard,
   buildAuditLogsCardHtml,
@@ -75,13 +76,13 @@ const buildUpdateCardHtml = (st, checkResult, outputText) => {
   `;
 };
 
-const buildBackupCardHtml = (dbStats, maintainReport, autoBackups = [], backupConfig = {}, backupResolvedDir = "") => {
+const buildBackupCardHtml = (dbStats, maintainReport, autoBackups = [], backupConfig = {}, backupResolvedDir = "", showAllBackups = false) => {
   const c = dbStats?.counts || {};
   return `
     <section class="panel sys-card">
       <div class="row-gap" style="justify-content:space-between;">
         <h3 style="margin:0;font-size:1rem;">数据库全量灾备与维护</h3>
-        <span class="badge ok">${escapeHtml(dbStats?.journalMode || "WAL")} · Schema v${escapeHtml(String(dbStats?.schemaVersion || 3))} · ${formatBytes(dbStats?.dbSizeBytes)}</span>
+        <span class="badge ok">${escapeHtml(dbStats?.journalMode || "WAL")} · Schema v${escapeHtml(String(dbStats?.schemaVersion || 4))} · ${formatBytes(dbStats?.dbSizeBytes)}</span>
       </div>
       <div class="sys-meta-box">
         <div class="row-gap" style="font-size:0.75rem;">
@@ -93,7 +94,7 @@ const buildBackupCardHtml = (dbStats, maintainReport, autoBackups = [], backupCo
           <span class="badge">错题聚合 ${c.wrongStats ?? "-"}</span>
           <span class="badge">上传图片 ${dbStats?.uploadCount ?? "-"}</span>
         </div>
-        <p class="muted-text" style="margin:10px 0 0;font-size:0.7813rem;">推荐下载 <code>.qsbak</code> 全量包（同时含 SQLite 快照与上传配图）；恢复前会自动保存 <code>pre-restore.db</code> 快照。</p>
+        <p class="muted-text" style="margin:10px 0 0;font-size:0.7813rem;">推荐下载 <code>.qsbak</code> 全量包（二进制流直传恢复，支持 ≤ 64MB）；恢复前会自动保存 <code>pre-restore.db</code> 快照。</p>
       </div>
       ${maintainReport ? `<div class="muted-text" style="font-size:0.7813rem;color:var(--ok);">${escapeHtml(maintainReport)}</div>` : ""}
       <div class="row-gap" style="justify-content:flex-end;">
@@ -102,7 +103,7 @@ const buildBackupCardHtml = (dbStats, maintainReport, autoBackups = [], backupCo
         <a class="btn ghost tiny" href="/api/admin/backup.db" style="text-decoration:none;">导出纯库 (.db)</a>
         <a class="btn primary tiny" href="/api/admin/backup/full" style="text-decoration:none;">下载完整备份 (.qsbak)</a>
       </div>
-      ${buildAutoBackupListHtml(autoBackups, backupConfig, backupResolvedDir)}
+      ${buildAutoBackupListHtml(autoBackups, backupConfig, backupResolvedDir, showAllBackups)}
     </section>
   `;
 };
@@ -149,9 +150,20 @@ export const renderSystemView = async (container, ctx) => {
   let backupConfig = {};
   let backupResolvedDir = "";
   let auditLogs = [];
+  let auditFilter = { q: "", action: "" };
+  let showAllBackups = false;
   let checkResult = null;
   let outputText = "";
   let maintainReport = "";
+
+  const loadAuditLogs = async (filter = auditFilter) => {
+    const sp = new URLSearchParams({ limit: "200" });
+    if (filter.q) sp.set("q", filter.q);
+    if (filter.action) sp.set("action", filter.action);
+    const res = await apiRequest(`/api/admin/audit-logs?${sp.toString()}`, { fresh: true });
+    auditLogs = res.logs || [];
+    return auditLogs;
+  };
 
   const loadAll = async (fresh = false) => {
     const reqOpts = fresh ? { fresh: true } : {};
@@ -199,10 +211,10 @@ export const renderSystemView = async (container, ctx) => {
         <div class="view-scroll" style="margin-top:14px;padding-right:4px;">
           <div class="sys-grid">
             ${buildUpdateCardHtml(statusData, checkResult, outputText)}
-            ${buildBackupCardHtml(dbStats, maintainReport, autoBackups, backupConfig, backupResolvedDir)}
+            ${buildBackupCardHtml(dbStats, maintainReport, autoBackups, backupConfig, backupResolvedDir, showAllBackups)}
             ${buildSiteConfigCardHtml(siteConfig)}
             ${buildApiKeyCardHtml(apiKey, location.origin)}
-            ${buildAuditLogsCardHtml(auditLogs)}
+            ${buildAuditLogsCardHtml(auditLogs, auditFilter)}
           </div>
         </div>
       </div>
@@ -257,14 +269,19 @@ export const renderSystemView = async (container, ctx) => {
       if (!ok) return;
       try {
         showToast("正在校验并恢复数据库...");
-        const dataUrl = await new Promise((resolve, reject) => {
-          const r = new FileReader(); r.onload = () => resolve(String(r.result || "")); r.onerror = reject; r.readAsDataURL(file);
+        const rawRes = await fetch("/api/admin/db/restore", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: file
         });
-        const res = await apiRequest("/api/admin/db/restore", { method: "POST", body: JSON.stringify({ base64: dataUrl }) });
+        const res = await rawRes.json().catch(() => ({}));
+        if (!rawRes.ok) throw new Error(res.msg || `恢复失败 (${rawRes.status})`);
         dbStats = res.stats;
         maintainReport = `备份恢复成功（已保留 pre-restore 快照）：题库 ${res.stats?.counts?.banks ?? 0} 个 · 试题 ${res.stats?.counts?.questions ?? 0} 道${res.restoredUploads ? ` · 还原图片 ${res.restoredUploads} 张` : ""}`;
         showToast("数据库恢复完成", "ok");
         await ctx.onRefreshBanks?.();
+        await loadAll(true);
         renderPage();
       } catch (err) { showToast(err.message, "bad"); }
     });
@@ -273,13 +290,29 @@ export const renderSystemView = async (container, ctx) => {
         const res = await apiRequest("/api/admin/backups/run", { method: "POST" });
         autoBackups = res.backups || autoBackups;
         showToast(`已生成全量快照：${res.name}`, "ok");
-        await loadAll();
+        await loadAll(true);
         renderPage();
       } catch (err) { showToast(err.message, "bad"); }
     });
     bindAutoBackupConfig(container, {
-      onSaved: async () => { await loadAll(); renderPage(); },
-      onDelete: async () => { await loadAll(); renderPage(); }
+      onSaved: async () => { await loadAll(true); renderPage(); },
+      onDelete: async () => { await loadAll(true); renderPage(); },
+      onToggleShowAll: () => { showAllBackups = !showAllBackups; renderPage(); },
+      onRestore: async (res, name) => {
+        dbStats = res.stats || dbStats;
+        maintainReport = `已从快照「${name}」恢复：题库 ${res.stats?.counts?.banks ?? 0} 个 · 试题 ${res.stats?.counts?.questions ?? 0} 道${res.restoredUploads ? ` · 还原图片 ${res.restoredUploads} 张` : ""}`;
+        await ctx.onRefreshBanks?.();
+        await loadAll(true);
+        renderPage();
+      }
+    });
+    bindAuditLogsCard(container, {
+      getLogs: () => auditLogs,
+      onFilter: async (nextFilter) => {
+        auditFilter = nextFilter;
+        try { return await loadAuditLogs(nextFilter); }
+        catch (err) { showToast(err.message, "bad"); return auditLogs; }
+      }
     });
     bindSiteConfigCard(container, async (nextCfg) => {
       siteConfig = nextCfg;

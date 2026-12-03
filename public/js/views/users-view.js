@@ -3,7 +3,7 @@ import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
 import { formatShanghaiDateTime } from "../shanghai-time.js";
 import { mountLoginLogsPanel } from "./login-logs-panel.js";
-import { openBatchCreateUsersModal } from "./users-batch-modal.js";
+import { openBatchCreateUsersModal, renderAccountsReceiptModal } from "./users-batch-modal.js";
 
 const buildUsersShellHtml = (regPolicy) => `
   <div class="panel view-frame">
@@ -18,7 +18,7 @@ const buildUsersShellHtml = (regPolicy) => `
             <button type="button" class="btn tiny primary js-usr-tab" data-tab="accounts">账号与门禁</button>
             <button type="button" class="btn tiny ghost js-usr-tab" data-tab="logs">登录轨迹 / IP</button>
           </div>
-          <button id="usr-batch-btn" type="button" class="btn ghost tiny">批量生成</button>
+          <button id="usr-batch-btn" type="button" class="btn ghost tiny">批量开号 / 花名册</button>
           <button id="usr-add-btn" type="button" class="btn primary tiny">+ 新建账号</button>
         </div>
       </div>
@@ -47,21 +47,44 @@ const buildUsersShellHtml = (regPolicy) => `
         </div>
       </div>
 
-      <div class="row-gap" style="margin-top:10px;flex:none;">
+      <div class="row-gap" style="margin-top:10px;flex:none;flex-wrap:wrap;">
         <select id="usr-role-filter">
           <option value="">全部角色</option>
           <option value="student">学员</option>
           <option value="admin">管理员</option>
         </select>
-        <input id="usr-kw" type="search" placeholder="搜索用户名或昵称..." style="flex:1;min-width:180px;">
+        <select id="usr-group-filter"><option value="">全部班级</option></select>
+        <input id="usr-kw" type="search" placeholder="搜索用户名、昵称或班级..." style="flex:1;min-width:180px;">
+        <select id="usr-page-size" title="每页显示条数">
+          <option value="30" selected>30 条/页</option>
+          <option value="50">50 条/页</option>
+          <option value="100">100 条/页</option>
+        </select>
       </div>
 
-      <div class="admin-table-wrap view-scroll" style="margin-top:12px;">
+      <div id="usr-batch-bar" class="row-gap" style="margin-top:8px;padding:8px 12px;border-radius:10px;background:var(--accent-soft);border:1px solid var(--accent-border);justify-content:space-between;flex-wrap:wrap;" hidden>
+        <span id="usr-sel-count" style="font-size:0.8125rem;font-weight:700;">已选 0 个账号</span>
+        <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn ghost tiny js-ub-act" data-act="set_group">批量设班级</button>
+          <button type="button" class="btn ghost tiny js-ub-act" data-act="force_pwd">强制下次改密</button>
+          <button type="button" class="btn ghost tiny js-ub-act" data-act="reset_password">批量随机重置密码</button>
+          <button type="button" class="btn ghost tiny js-ub-act" data-act="disable">批量冻结</button>
+          <button type="button" class="btn ghost tiny js-ub-act" data-act="enable">批量解封</button>
+          <button type="button" class="btn ghost-danger tiny js-ub-act" data-act="delete">批量删除</button>
+          <button type="button" id="usr-sel-clear" class="btn ghost tiny">取消选择</button>
+        </div>
+      </div>
+
+      <div class="admin-table-wrap view-scroll" style="margin-top:10px;">
         <table class="data-table mobile-card-table">
-          <thead><tr><th>用户名</th><th>昵称</th><th>角色</th><th>最近登录（IP / 地区）</th><th>注册时间</th><th>操作</th></tr></thead>
+          <thead><tr>
+            <th style="width:32px;"><input id="usr-check-all" type="checkbox" title="全选当前页"></th>
+            <th>用户名</th><th>昵称</th><th>班级</th><th>角色</th><th>最近登录（IP / 地区）</th><th>操作</th>
+          </tr></thead>
           <tbody id="usr-tbody"></tbody>
         </table>
       </div>
+      <div id="usr-pager" class="row-gap" style="margin-top:8px;justify-content:flex-end;flex:none;"></div>
     </div>
 
     <div id="usr-tab-logs" style="display:flex;flex-direction:column;flex:1;min-height:0;margin-top:12px;" hidden></div>
@@ -74,20 +97,22 @@ const buildLastLoginHtml = (ll) => {
   return `<div style="font-size:0.75rem;line-height:1.45;"><code>${escapeHtml(ll.ip)}</code> · <span>${escapeHtml(ll.location || "未知")}</span><div class="muted-text">${escapeHtml(ll.device || "")} · ${escapeHtml(timeText)}</div></div>`;
 };
 
-const buildUsersRowsHtml = (filtered, me) => {
-  if (!filtered.length) return '<tr><td colspan="6" class="muted-text">没有匹配的账号</td></tr>';
-  return filtered.map((u) => {
+const buildUsersRowsHtml = (pageUsers, me, selectedIds) => {
+  if (!pageUsers.length) return '<tr><td colspan="7" class="muted-text">没有匹配的账号</td></tr>';
+  return pageUsers.map((u) => {
     const isMe = Boolean(me && (u.id === me.id || u.username === me.username));
+    const checked = selectedIds.has(u.id) ? "checked" : "";
     return `
       <tr data-uid="${escapeHtml(u.id)}">
-        <td data-label="用户名"><code>${escapeHtml(u.username)}</code> ${isMe ? '<span class="badge">当前账号</span>' : ""} ${u.mustChangePassword ? '<span class="badge warn">待改密</span>' : ""} ${u.disabled ? '<span class="badge bad">已冻结</span>' : ""}</td>
+        <td data-label="选择"><input type="checkbox" class="js-usr-chk" value="${escapeHtml(u.id)}" ${checked}></td>
+        <td data-label="用户名"><code>${escapeHtml(u.username)}</code> ${isMe ? '<span class="badge">当前</span>' : ""} ${u.mustChangePassword ? '<span class="badge warn">待改密</span>' : ""} ${u.disabled ? '<span class="badge bad">已冻结</span>' : ""}</td>
         <td data-label="昵称">${escapeHtml(u.nickname)}</td>
+        <td data-label="班级">${u.groupName ? `<span class="badge">${escapeHtml(u.groupName)}</span>` : '<span class="muted-text">-</span>'}</td>
         <td data-label="角色"><span class="badge ${u.role === "admin" ? "warn" : ""}">${u.role === "admin" ? "管理员" : "学员"}</span></td>
         <td data-label="最近登录">${buildLastLoginHtml(u.lastLogin)}</td>
-        <td data-label="注册时间" class="muted-text">${escapeHtml(formatShanghaiDateTime(u.createdAt) || "-")}</td>
         <td data-label="操作" class="mobile-card-actions">
-          <div class="row-gap" style="gap:6px;">
-            <button type="button" class="btn ghost tiny js-usr-nick">改昵称</button>
+          <div class="row-gap" style="gap:5px;">
+            <button type="button" class="btn ghost tiny js-usr-nick">改信息</button>
             <button type="button" class="btn ghost tiny js-usr-pwd">重置密码</button>
             <button type="button" class="btn ghost tiny js-usr-role" data-next="${u.role === "admin" ? "student" : "admin"}" ${isMe ? 'disabled title="不能降级当前登录账号"' : ""}>${u.role === "admin" ? "设为学员" : "设为管理"}</button>
             <button type="button" class="btn ghost tiny js-usr-clr">清进度</button>
@@ -98,6 +123,20 @@ const buildUsersRowsHtml = (filtered, me) => {
       </tr>
     `;
   }).join("");
+};
+
+const showResetReceipt = (res) => {
+  const backdrop = document.createElement("div");
+  backdrop.className = "modal-backdrop";
+  document.body.appendChild(backdrop);
+  const close = () => backdrop.remove();
+  backdrop._closeModal = close;
+  renderAccountsReceiptModal(backdrop, res, close, "批量重置密码回执（请及时保存）");
+};
+
+const randomPwd6 = () => {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+  return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
 };
 
 export const renderUsersView = async (container, ctx) => {
@@ -117,12 +156,15 @@ export const renderUsersView = async (container, ctx) => {
 
   let users = [];
   let regPolicy = { mode: "open", inviteCode: "" };
-  const state = { keyword: "", role: "" };
+  const state = { keyword: "", role: "", group: "", page: 1, pageSize: 30 };
+  const selectedIds = new Set();
 
   const loadUsers = async () => {
     const [uRes, pRes] = await Promise.all([apiRequest("/api/admin/users"), apiRequest("/api/admin/registration")]);
     users = uRes.users || [];
     regPolicy = { mode: pRes.mode || "open", inviteCode: pRes.inviteCode || "" };
+    const validIds = new Set(users.map((u) => u.id));
+    for (const id of [...selectedIds]) if (!validIds.has(id)) selectedIds.delete(id);
   };
 
   try { await loadUsers(); }
@@ -131,55 +173,125 @@ export const renderUsersView = async (container, ctx) => {
   container.innerHTML = buildUsersShellHtml(regPolicy);
   const statsEl = container.querySelector("#usr-stats");
   const tbodyEl = container.querySelector("#usr-tbody");
+  const groupFilterEl = container.querySelector("#usr-group-filter");
+  const batchBarEl = container.querySelector("#usr-batch-bar");
+  const selCountEl = container.querySelector("#usr-sel-count");
+  const checkAllEl = container.querySelector("#usr-check-all");
+  const pagerEl = container.querySelector("#usr-pager");
   const regInviteWrap = container.querySelector("#reg-invite-wrap");
   const regInviteInput = container.querySelector("#reg-invite-code");
   const getSelectedRegMode = () => container.querySelector('input[name="reg-mode-radio"]:checked')?.value || "open";
 
+  let currentPageIds = [];
+
+  const syncGroupFilterOptions = () => {
+    const groups = [...new Set(users.map((u) => u.groupName).filter(Boolean))].sort();
+    groupFilterEl.innerHTML = `<option value="">全部班级 (${groups.length})</option><option value="__NONE__">未分配班级</option>${groups.map((g) => `<option value="${escapeHtml(g)}" ${state.group === g ? "selected" : ""}>${escapeHtml(g)}</option>`).join("")}`;
+    if (state.group === "__NONE__") groupFilterEl.value = "__NONE__";
+  };
+
+  const syncBatchBar = () => {
+    batchBarEl.hidden = selectedIds.size === 0;
+    selCountEl.textContent = `已选 ${selectedIds.size} 个账号`;
+    checkAllEl.checked = currentPageIds.length > 0 && currentPageIds.every((id) => selectedIds.has(id));
+  };
+
   const renderListPart = () => {
+    syncGroupFilterOptions();
     const adminCnt = users.filter((u) => u.role === "admin").length;
     const studentCnt = users.length - adminCnt;
     const disabledCnt = users.filter((u) => u.disabled).length;
     const kw = state.keyword.trim().toLowerCase();
     const filtered = users.filter((u) => {
       if (state.role && u.role !== state.role) return false;
-      if (kw && !`${u.username} ${u.nickname}`.toLowerCase().includes(kw)) return false;
+      if (state.group === "__NONE__" && u.groupName) return false;
+      if (state.group && state.group !== "__NONE__" && u.groupName !== state.group) return false;
+      if (kw && !`${u.username} ${u.nickname} ${u.groupName || ""}`.toLowerCase().includes(kw)) return false;
       return true;
     });
+    const totalPages = Math.max(1, Math.ceil(filtered.length / state.pageSize));
+    state.page = Math.min(state.page, totalPages);
+    const start = (state.page - 1) * state.pageSize;
+    const pageUsers = filtered.slice(start, start + state.pageSize);
+    currentPageIds = pageUsers.map((u) => u.id);
+
     statsEl.innerHTML = `
       <span class="badge">总账号 ${users.length}</span>
       <span class="badge warn">管理员 ${adminCnt}</span>
       <span class="badge ok">学员 ${studentCnt}</span>
       ${disabledCnt ? `<span class="badge bad">已冻结 ${disabledCnt}</span>` : ""}
     `;
-    tbodyEl.innerHTML = buildUsersRowsHtml(filtered, getCloudUser());
+    tbodyEl.innerHTML = buildUsersRowsHtml(pageUsers, getCloudUser(), selectedIds);
+    syncBatchBar();
+    pagerEl.innerHTML = filtered.length > state.pageSize ? `
+      <span class="muted-text" style="font-size:0.75rem;">匹配 ${filtered.length} 人 · 第 ${state.page}/${totalPages} 页</span>
+      <button type="button" class="btn ghost tiny" id="usr-pg-prev" ${state.page <= 1 ? "disabled" : ""}>上一页</button>
+      <button type="button" class="btn ghost tiny" id="usr-pg-next" ${state.page >= totalPages ? "disabled" : ""}>下一页</button>
+    ` : `<span class="muted-text" style="font-size:0.75rem;">共 ${filtered.length} 人</span>`;
   };
 
-  container.querySelector("#usr-role-filter").addEventListener("change", (e) => { state.role = e.target.value; renderListPart(); });
+  pagerEl.addEventListener("click", (e) => {
+    if (e.target.closest("#usr-pg-prev") && state.page > 1) { state.page -= 1; renderListPart(); }
+    if (e.target.closest("#usr-pg-next")) { state.page += 1; renderListPart(); }
+  });
+  container.querySelector("#usr-role-filter").addEventListener("change", (e) => { state.role = e.target.value; state.page = 1; renderListPart(); });
+  groupFilterEl.addEventListener("change", (e) => { state.group = e.target.value; state.page = 1; renderListPart(); });
+  container.querySelector("#usr-page-size").addEventListener("change", (e) => { state.pageSize = Number(e.target.value || 30); state.page = 1; renderListPart(); });
+  container.querySelector("#usr-kw").addEventListener("input", (e) => { state.keyword = e.target.value; state.page = 1; renderListPart(); });
+
+  checkAllEl.addEventListener("change", () => {
+    for (const id of currentPageIds) { if (checkAllEl.checked) selectedIds.add(id); else selectedIds.delete(id); }
+    renderListPart();
+  });
+  container.querySelector("#usr-sel-clear").addEventListener("click", () => { selectedIds.clear(); renderListPart(); });
+  tbodyEl.addEventListener("change", (e) => {
+    const chk = e.target.closest(".js-usr-chk");
+    if (!chk) return;
+    if (chk.checked) selectedIds.add(chk.value); else selectedIds.delete(chk.value);
+    syncBatchBar();
+  });
+
+  batchBarEl.addEventListener("click", async (e) => {
+    const btn = e.target.closest(".js-ub-act");
+    if (!btn || !selectedIds.size) return;
+    const action = btn.dataset.act;
+    const ids = [...selectedIds];
+    const body = { ids, action };
+    if (action === "set_group") {
+      const form = await openFormDialog({ title: `批量设置班级（${ids.length} 人）`, fields: [{ name: "groupName", label: "班级名称（留空则清空班级）", placeholder: "如：计科2401班" }], submitText: "保存班级" });
+      if (!form) return;
+      body.groupName = form.groupName.trim();
+    } else if (action === "delete" || action === "disable" || action === "reset_password") {
+      const labels = { delete: "批量删除账号", disable: "批量冻结账号", reset_password: "批量随机重置密码" };
+      const ok = await openConfirmDialog({ title: labels[action], message: `确定对已勾选的 ${ids.length} 个账号执行「${labels[action]}」吗？（会自动跳过当前登录账号与最后一个管理员）`, confirmText: "确认执行", danger: action !== "reset_password" });
+      if (!ok) return;
+      if (action === "reset_password") { body.passwordMode = "random"; body.mustChangePassword = true; }
+    }
+    try {
+      const res = await apiRequest("/api/admin/users/batch-action", { method: "POST", body: JSON.stringify(body) });
+      showToast(`批量操作完成：已影响 ${res.affected || 0} 个账号`, "ok");
+      selectedIds.clear();
+      await loadUsers();
+      renderListPart();
+      if (res.accounts?.length) showResetReceipt(res);
+    } catch (err) { showToast(err.message, "bad"); }
+  });
+
   const accPane = container.querySelector("#usr-tab-accounts");
   const logsPane = container.querySelector("#usr-tab-logs");
   container.querySelectorAll(".js-usr-tab").forEach((btn) => btn.addEventListener("click", () => {
     const isLogs = btn.dataset.tab === "logs";
-    container.querySelectorAll(".js-usr-tab").forEach((b) => {
-      const act = b === btn;
-      b.classList.toggle("primary", act);
-      b.classList.toggle("ghost", !act);
-    });
-    accPane.hidden = isLogs;
-    logsPane.hidden = !isLogs;
+    container.querySelectorAll(".js-usr-tab").forEach((b) => { b.classList.toggle("primary", b === btn); b.classList.toggle("ghost", b !== btn); });
+    accPane.hidden = isLogs; logsPane.hidden = !isLogs;
     if (isLogs) mountLoginLogsPanel(logsPane);
   }));
-  container.querySelector("#usr-kw").addEventListener("input", (e) => { state.keyword = e.target.value; renderListPart(); });
-  container.querySelectorAll('input[name="reg-mode-radio"]').forEach((r) => {
-    r.addEventListener("change", () => { regInviteWrap.hidden = getSelectedRegMode() !== "invite"; });
-  });
+  container.querySelectorAll('input[name="reg-mode-radio"]').forEach((r) => r.addEventListener("change", () => { regInviteWrap.hidden = getSelectedRegMode() !== "invite"; }));
   container.querySelector("#reg-copy-invite").addEventListener("click", () => {
     const code = regInviteInput.value.trim();
     if (!code) return showToast("请先输入或生成邀请码", "bad");
     navigator.clipboard?.writeText(code).then(() => showToast("已复制邀请码", "ok")).catch(() => {});
   });
-  container.querySelector("#reg-gen-invite").addEventListener("click", () => {
-    regInviteInput.value = Math.random().toString(36).slice(2, 10).toUpperCase();
-  });
+  container.querySelector("#reg-gen-invite").addEventListener("click", () => { regInviteInput.value = Math.random().toString(36).slice(2, 10).toUpperCase(); });
   container.querySelector("#reg-save-btn").addEventListener("click", async () => {
     try {
       const res = await apiRequest("/api/admin/registration", { method: "PUT", body: JSON.stringify({ mode: getSelectedRegMode(), inviteCode: regInviteInput.value.trim() }) });
@@ -188,16 +300,14 @@ export const renderUsersView = async (container, ctx) => {
     } catch (err) { showToast(err.message, "bad"); }
   });
 
-  container.querySelector("#usr-batch-btn").addEventListener("click", () => {
-    openBatchCreateUsersModal({ onCreated: async () => { await loadUsers(); renderListPart(); } });
-  });
-
+  container.querySelector("#usr-batch-btn").addEventListener("click", () => openBatchCreateUsersModal({ onCreated: async () => { await loadUsers(); renderListPart(); } }));
   container.querySelector("#usr-add-btn").addEventListener("click", async () => {
     const form = await openFormDialog({
       title: "新建用户账号",
       fields: [
         { name: "username", label: "用户名", required: true, placeholder: "2-24位中英文、数字或下划线" },
         { name: "nickname", label: "昵称（可选）", placeholder: "排行榜展示昵称" },
+        { name: "groupName", label: "所属班级 / 分组（可选）", placeholder: "如：计科2401班" },
         { name: "password", label: "初始密码（至少 4 位）", type: "password", required: true },
         { name: "role", label: "账号角色", type: "select", value: "student", options: [{ value: "student", label: "学员" }, { value: "admin", label: "管理员" }] },
         { name: "mustChangePassword", label: "首次登录要求修改初始密码", type: "checkbox", value: true }
@@ -212,13 +322,14 @@ export const renderUsersView = async (container, ctx) => {
   tbodyEl.addEventListener("click", async (e) => {
     const uid = e.target.closest("tr")?.dataset.uid;
     if (!uid) return;
+    const targetUser = users.find((x) => x.id === uid);
     if (e.target.closest(".js-usr-nick")) {
-      const targetUser = users.find((x) => x.id === uid);
       const form = await openFormDialog({
         title: "修改账号信息",
         fields: [
           { name: "username", label: "登录用户名（2-24 位）", value: targetUser?.username || "", required: true },
-          { name: "nickname", label: "显示昵称", value: targetUser?.nickname || "", required: true }
+          { name: "nickname", label: "显示昵称", value: targetUser?.nickname || "", required: true },
+          { name: "groupName", label: "所属班级 / 分组（可选）", value: targetUser?.groupName || "" }
         ],
         submitText: "保存修改"
       });
@@ -226,12 +337,10 @@ export const renderUsersView = async (container, ctx) => {
       try {
         await apiRequest(`/api/admin/users/${encodeURIComponent(uid)}/profile`, {
           method: "PUT",
-          body: JSON.stringify({ username: form.username.trim(), nickname: form.nickname.trim() })
+          body: JSON.stringify({ username: form.username.trim(), nickname: form.nickname.trim(), groupName: form.groupName.trim() })
         });
         showToast("账号信息已更新", "ok");
-        await loadUsers();
-        renderListPart();
-        await ctx.onAuthChanged?.();
+        await loadUsers(); renderListPart(); await ctx.onAuthChanged?.();
       } catch (err) { showToast(err.message, "bad"); }
       return;
     }
@@ -243,10 +352,25 @@ export const renderUsersView = async (container, ctx) => {
       return;
     }
     if (e.target.closest(".js-usr-pwd")) {
-      const form = await openFormDialog({ title: "重置账号密码", fields: [{ name: "newPassword", label: "新密码（至少 4 位）", type: "password", required: true }], submitText: "保存新密码" });
+      const gen = randomPwd6();
+      const form = await openFormDialog({
+        title: `重置密码 · ${targetUser?.username || ""}`,
+        fields: [
+          { name: "newPassword", label: "新密码（已预填 6 位随机密码，可自行修改）", value: gen, required: true },
+          { name: "mustChangePassword", label: "要求下次登录时强制改密", type: "checkbox", value: true }
+        ],
+        submitText: "保存新密码"
+      });
       if (!form) return;
-      try { await apiRequest(`/api/admin/users/${encodeURIComponent(uid)}/password`, { method: "POST", body: JSON.stringify(form) }); showToast("密码已重置", "ok"); }
-      catch (err) { showToast(err.message, "bad"); }
+      try {
+        await apiRequest(`/api/admin/users/${encodeURIComponent(uid)}/password`, {
+          method: "POST",
+          body: JSON.stringify({ newPassword: form.newPassword, mustChangePassword: Boolean(form.mustChangePassword) })
+        });
+        navigator.clipboard?.writeText(`${targetUser?.username || ""}\t${form.newPassword}`).catch(() => {});
+        showToast(`密码已重置为 ${form.newPassword}（已尝试复制）`, "ok");
+        await loadUsers(); renderListPart();
+      } catch (err) { showToast(err.message, "bad"); }
       return;
     }
     const roleBtn = e.target.closest(".js-usr-role");
@@ -256,7 +380,6 @@ export const renderUsersView = async (container, ctx) => {
       return;
     }
     if (e.target.closest(".js-usr-status")) {
-      const targetUser = users.find((x) => x.id === uid);
       const nextDisabled = !targetUser?.disabled;
       if (nextDisabled) {
         const ok = await openConfirmDialog({ title: "冻结账号", message: `确定冻结账号「${targetUser?.username || uid}」吗？冻结后该账号所有已登录会话将立即失效并禁止登录。`, confirmText: "确认冻结", danger: true });

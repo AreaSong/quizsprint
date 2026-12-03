@@ -12,8 +12,8 @@ export const isMeaningfulDesc = (desc) => {
 
 export const getBankStats = (bank) => {
   const pState = getBankPracticeState(bank.id);
-  const done = Object.keys(pState.records || {}).length;
   const total = Number(bank.questionCount || 0);
+  const done = Math.min(total, Object.keys(pState.records || {}).length);
   const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
   return {
     done, total, pct,

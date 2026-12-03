@@ -308,26 +308,46 @@ export const bindPaneResizers = ({ container, settings, onSave }) => {
 };
 
 /** 创建刷题页键盘快捷键处理器（在输入框或弹窗内自动让位） */
-export const createPracticeKeydown = ({ container, getContext, onPrev, onNext, onCleanup }) => (e) => {
-  if (!document.body.contains(container) || (location.hash.startsWith("#") && location.hash !== "#practice")) {
+export const createPracticeKeydown = ({ container, getContext, onPrev, onNext, onCleanup, onShortcut }) => (e) => {
+  if (!document.body.contains(container) || (location.hash.startsWith("#") && !location.hash.startsWith("#practice"))) {
     onCleanup?.();
     return;
   }
-  if (document.querySelector(".modal-backdrop:not([hidden])") || e.isComposing) return;
+  if (document.querySelector(".modal-backdrop:not([hidden]), .modal-mask:not([hidden])") || e.isComposing) return;
   const tag = e.target?.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) {
-    if (e.key === "Enter" && e.target.id === "fill-input") { e.preventDefault(); container.querySelector("#btn-confirm-fill")?.click(); }
+    if (e.key === "Enter" && (e.target.id === "fill-input" || e.target.classList?.contains("js-fill-seg"))) {
+      e.preventDefault(); container.querySelector("#btn-confirm-fill")?.click();
+    } else if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && e.target.id === "essay-input") {
+      e.preventDefault(); container.querySelector("#btn-confirm-essay")?.click();
+    }
     return;
   }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === "ArrowLeft") { e.preventDefault(); onPrev(); return; }
   if (e.key === "ArrowRight") { e.preventDefault(); onNext(); return; }
-  const { opts, showAnswerNow, isSubj, isMulti } = getContext();
-  if (e.key === " " && !showAnswerNow && isSubj) { e.preventDefault(); container.querySelector("#btn-confirm-essay")?.click(); return; }
+  const { opts, showAnswerNow, isSubj, isMulti, reciteMask } = getContext();
+  if (e.key === " ") {
+    if (reciteMask && showAnswerNow) {
+      const mask = container.querySelector(".recite-blur-mask");
+      if (mask && !mask.classList.contains("is-revealed")) { e.preventDefault(); mask.classList.add("is-revealed"); return; }
+    }
+    if (!showAnswerNow && isSubj) { e.preventDefault(); container.querySelector("#btn-confirm-essay")?.click(); return; }
+  }
   if (e.key === "Enter") {
     if (!showAnswerNow && isMulti) { e.preventDefault(); container.querySelector("#btn-confirm-multi")?.click(); }
     else if (showAnswerNow) { e.preventDefault(); onNext(); }
     return;
+  }
+  const lower = e.key.toLowerCase();
+  if (lower === "f" && onShortcut?.("fav")) { e.preventDefault(); return; }
+  if (lower === "m" && onShortcut?.("master")) { e.preventDefault(); return; }
+  if (lower === "r" && onShortcut?.("recite")) { e.preventDefault(); return; }
+  if (lower === "i" && onShortcut?.("ai")) { e.preventDefault(); return; }
+  if (showAnswerNow && isSubj) {
+    if (e.key === "1") { e.preventDefault(); container.querySelector("#btn-eval-master")?.click(); return; }
+    if (e.key === "2") { e.preventDefault(); container.querySelector("#btn-eval-fuzzy")?.click(); return; }
+    if (e.key === "3") { e.preventDefault(); container.querySelector("#btn-eval-bad")?.click(); return; }
   }
   if (!showAnswerNow && opts.length) {
     const idx = LETTERS.indexOf(e.key.toUpperCase());
@@ -335,6 +355,53 @@ export const createPracticeKeydown = ({ container, getContext, onPrev, onNext, o
     const target = idx >= 0 && idx < opts.length ? idx : (numIdx >= 0 && numIdx < opts.length ? numIdx : -1);
     if (target >= 0) { e.preventDefault(); container.querySelectorAll(".option-item")[target]?.click(); }
   }
+};
+
+const SRS_INTERVAL_DAYS = [0.5, 1, 2, 4, 7, 15, 30];
+
+/** 按艾宾浩斯间隔重复规则更新题目下次复习时间与模糊标记 */
+export const applySrsReview = (st, qid, grade = "good") => {
+  st.srs = st.srs || {};
+  const fuzzySet = new Set(st.fuzzyIds || []);
+  const wrongSet = new Set(st.wrongIds || []);
+  const masterSet = new Set(st.masteredIds || []);
+  const curLevel = Number(st.srs[qid]?.level || 0);
+  const now = Date.now();
+  if (grade === "master") {
+    masterSet.add(qid);
+    wrongSet.delete(qid);
+    fuzzySet.delete(qid);
+    delete st.srs[qid];
+  } else if (grade === "fuzzy") {
+    const nextLv = Math.max(0, curLevel - 1);
+    fuzzySet.add(qid);
+    st.srs[qid] = { level: nextLv, dueAt: now + 12 * 3600 * 1000, status: "fuzzy" };
+  } else if (grade === "again") {
+    wrongSet.add(qid);
+    fuzzySet.delete(qid);
+    st.srs[qid] = { level: 0, dueAt: now, status: "again" };
+  } else {
+    const nextLv = Math.min(SRS_INTERVAL_DAYS.length - 1, curLevel + 1);
+    fuzzySet.delete(qid);
+    st.srs[qid] = { level: nextLv, dueAt: now + SRS_INTERVAL_DAYS[nextLv] * 86400 * 1000, status: "good" };
+  }
+  st.fuzzyIds = [...fuzzySet];
+  st.wrongIds = [...wrongSet];
+  st.masteredIds = [...masterSet];
+};
+
+/** 统计当前题库到期需复习的题目（含模糊标记与 SRS 到期题） */
+export const getDueReviewQuestions = (allQuestions, st) => {
+  const now = Date.now();
+  const fuzzySet = new Set(st?.fuzzyIds || []);
+  const masterSet = new Set(st?.masteredIds || []);
+  const srs = st?.srs || {};
+  return (allQuestions || []).filter((q) => {
+    if (masterSet.has(q.id)) return false;
+    if (fuzzySet.has(q.id)) return true;
+    const item = srs[q.id];
+    return Boolean(item && Number(item.dueAt || 0) <= now);
+  });
 };
 
 /** 更新指定题库状态的答题记录与错题连续巩固计数，并返回是否刚被移出错题本 */
@@ -359,5 +426,6 @@ export const applyPracticeAnswerToState = (st, qid, selectedArr, correct, needSt
     st.wrongStreaks[qid] = 0;
   }
   st.wrongIds = [...wrongSet];
+  applySrsReview(st, qid, correct ? "good" : "again");
   return clearedMsg;
 };

@@ -1,17 +1,9 @@
 import { initAiConfigModal } from "./ai-modal.js";
-import {
-  apiRequest,
-  escapeHtml,
-  fetchBankQuestionsSafe,
-  getCloudUser,
-  getGlobalSettings,
-  getLocalAiConfig,
-  setCloudSession,
-  showToast
-} from "./api.js";
+import { apiRequest, escapeHtml, fetchBankQuestionsSafe, getCloudUser, getLocalAiConfig, setCloudSession, showToast } from "./api.js";
 import { applyAppearance, cycleTheme, initAppearanceControl } from "./appearance.js";
 import { initGlobalModalDismiss, openFormDialog } from "./dialog.js";
 import { initNiceSelects } from "./nice-select.js";
+import { buildHashForRoute, initGlobalHelpers, parseHashLocation } from "./router-helper.js";
 import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, openChangelogModal } from "./site-shell.js";
 import { createAdminUpdateWatcher, initSystemAndDisclaimerModals } from "./system-modal.js";
 import { maybeShowUnreadUpdatesModal } from "./update-notice.js";
@@ -29,18 +21,9 @@ import { renderSystemView } from "./views/system-view.js";
 import { renderUsersView } from "./views/users-view.js";
 
 const ROUTE_TITLES = {
-  banks: "题库中心",
-  practice: "在线刷题",
-  exams: "在线考试",
-  search: "搜题中心",
-  learning: "我的学习",
-  stats: "学习统计",
-  ranking: "学习排行榜",
-  account: "个人中心",
-  manage: "试题管理",
-  import: "批量导题",
-  users: "用户管理",
-  system: "系统与维护"
+  banks: "题库中心", practice: "在线刷题", exams: "在线考试", search: "搜题中心",
+  learning: "我的学习", stats: "学习统计", ranking: "学习排行榜", account: "个人中心",
+  manage: "试题管理", import: "批量导题", users: "用户管理", system: "系统与维护"
 };
 const ADMIN_ROUTES = new Set(["manage", "import", "users", "system"]);
 
@@ -118,6 +101,7 @@ const renderUserMenu = () => {
         <div class="dropdown-sep mobile-only-menu-item"></div>
         <button type="button" class="dropdown-item js-menu-account">个人中心</button>
       ` : ""}
+      <button type="button" class="dropdown-item js-menu-ai">${hasAiKey ? "AI 设置（已配置）" : "AI 设置"}</button>
       ${appState.isAdmin ? `
         ${user ? `<div class="dropdown-sep"></div>` : ""}
         <button type="button" class="dropdown-item js-menu-manage">试题管理</button>
@@ -141,6 +125,7 @@ const renderUserMenu = () => {
     setUserDropdown(!userDropdownOpen);
   });
   userMenuWrap.querySelector(".js-menu-account")?.addEventListener("click", () => { setUserDropdown(false); navigate("account"); });
+  userMenuWrap.querySelector(".js-menu-ai")?.addEventListener("click", () => { setUserDropdown(false); openAiModal(); });
   userMenuWrap.querySelector(".js-menu-manage")?.addEventListener("click", () => { setUserDropdown(false); navigate("manage"); });
   userMenuWrap.querySelector(".js-menu-import")?.addEventListener("click", () => { setUserDropdown(false); navigate("import"); });
   userMenuWrap.querySelector(".js-menu-users")?.addEventListener("click", () => { setUserDropdown(false); navigate("users"); });
@@ -219,26 +204,37 @@ const syncShellMode = (nextRoute, params = {}) => {
 
 let hasNavigatedOnce = false;
 const preSyncRouteFromHash = () => {
-  const h = location.hash.replace(/^#/, "");
-  const r = location.hash.startsWith("#exam=") ? "exams" : (VALID_ROUTES.has(h) ? h : "banks");
+  const { route: r } = parseHashLocation(location.hash, VALID_ROUTES);
   appMain.classList.toggle("practice-full", r === "practice");
   document.querySelectorAll("[data-route]").forEach((btn) => btn.classList.toggle("active", btn.dataset.route === r));
 };
 preSyncRouteFromHash();
 
-const navigate = (route, params = {}) => {
+const navigate = async (route, params = {}, { fromHash = false } = {}) => {
   const nextRoute = VALID_ROUTES.has(route) ? route : "banks";
+  if (typeof window.__qsBeforeLeaveGuard === "function") {
+    const ok = await window.__qsBeforeLeaveGuard(nextRoute, params);
+    if (!ok) return;
+  }
+  if (params.bankId && appState.banks.some((b) => b.id === params.bankId)) {
+    appState.activeBankId = params.bankId;
+    localStorage.setItem("as_qb_active_bank", params.bankId);
+  }
   if (hasNavigatedOnce && nextRoute === appState.route && !Object.keys(params).length && !Object.keys(appState.routeParams || {}).length) {
     return;
   }
+  const prevRoute = appState.route;
   hasNavigatedOnce = true;
   appState.route = nextRoute;
   appState.routeParams = params;
   appMain.classList.toggle("practice-full", nextRoute === "practice");
   if (nextRoute !== "practice") document.body.classList.remove("immersive-mode");
-  if (!(nextRoute === "exams" && params.examId)) {
-    const targetHash = `#${nextRoute}`;
-    if (location.hash !== targetHash) history.replaceState(null, "", targetHash);
+  if (!fromHash) {
+    const targetHash = buildHashForRoute(nextRoute, { ...params, ...(nextRoute === "practice" && !params.bankId ? { bankId: appState.activeBankId } : {}) });
+    if (location.hash !== targetHash) {
+      if (prevRoute !== nextRoute && hasNavigatedOnce) history.pushState(null, "", targetHash);
+      else history.replaceState(null, "", targetHash);
+    }
   }
   document.querySelectorAll("[data-route]").forEach((btn) => btn.classList.toggle("active", btn.dataset.route === nextRoute));
   document.getElementById("learning-nav-btn")?.classList.toggle("active", ["learning", "stats", "ranking"].includes(nextRoute));
@@ -467,15 +463,14 @@ document.getElementById("user-form").addEventListener("submit", async (e) => {
 });
 
 const syncRouteFromHash = () => {
-  const examMatch = location.hash.match(/^#exam=([^&]+)/);
-  if (examMatch) return navigate("exams", { examId: decodeURIComponent(examMatch[1]) });
-  const hashRoute = location.hash.replace(/^#/, "");
-  navigate(VALID_ROUTES.has(hashRoute) ? hashRoute : "banks");
+  const { route, params } = parseHashLocation(location.hash, VALID_ROUTES);
+  navigate(route, params, { fromHash: true });
 };
 
 const bootstrap = async () => {
   initSystemAndDisclaimerModals();
   initGlobalModalDismiss();
+  initGlobalHelpers();
   initNiceSelects();
   initAppearanceControl(appearanceMenu);
   applyAppearance();

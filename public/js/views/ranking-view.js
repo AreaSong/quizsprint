@@ -32,7 +32,19 @@ const sortLeaderboard = (rows, sortBy) => [...rows].sort((a, b) => {
   return (compositeScore(b) - compositeScore(a)) || (b.totalAnswered - a.totalAnswered) || (b.totalSeconds - a.totalSeconds);
 });
 
-const renderMyRankBanner = (sorted, user, period) => {
+const buildGapHint = (me, prev, idx, sortBy) => {
+  if (idx === 0) return "当前稳居榜首";
+  if (!me || !prev) return "";
+  if (sortBy === "answered" && prev.totalAnswered > me.totalAnswered) return `距上一名还差 ${prev.totalAnswered - me.totalAnswered} 题`;
+  if (sortBy === "seconds" && prev.totalSeconds > me.totalSeconds) return `距上一名还差 ${formatDuration(prev.totalSeconds - me.totalSeconds)}`;
+  if (sortBy === "rate" && prev.rate > me.rate) return `距上一名正确率还差 ${prev.rate - me.rate}%`;
+  if (sortBy === "mastered" && prev.masteredCount > me.masteredCount) return `距上一名还差 ${prev.masteredCount - me.masteredCount} 道斩题`;
+  if (sortBy === "exam" && prev.avgExamScore > me.avgExamScore) return `距上一名考试均分还差 ${(prev.avgExamScore - me.avgExamScore).toFixed(1)} 分`;
+  const cGap = compositeScore(prev) - compositeScore(me);
+  return cGap > 0 ? `距上一名综合分还差 ${cGap}` : "";
+};
+
+const renderMyRankBanner = (sorted, user, period, sortBy = "composite") => {
   if (!user) {
     return `
       <div class="rank-self-banner">
@@ -45,9 +57,7 @@ const renderMyRankBanner = (sorted, user, period) => {
   const me = idx >= 0 ? sorted[idx] : null;
   const prev = idx > 0 ? sorted[idx - 1] : null;
   const periodLbl = period === "today" ? "今日" : (period === "week" ? "近 7 天" : "累计");
-  const gapHint = me && prev && prev.totalAnswered > me.totalAnswered
-    ? `距上一名还差 ${prev.totalAnswered - me.totalAnswered} 题`
-    : (me && prev && prev.totalSeconds > me.totalSeconds ? `距上一名还差 ${formatDuration(prev.totalSeconds - me.totalSeconds)}` : (idx === 0 ? "当前稳居榜首" : ""));
+  const gapHint = buildGapHint(me, prev, idx, sortBy);
 
   return `
     <div class="rank-self-banner is-logged">
@@ -124,6 +134,7 @@ export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = f
                 <td data-label="同学">
                   <div class="row-gap" style="gap:6px;">
                     <strong>${escapeHtml(name)}</strong>
+                    ${u.groupName ? `<span class="tag-pill">${escapeHtml(u.groupName)}</span>` : ""}
                     ${isMe ? '<span class="badge">我</span>' : ""}
                     ${revealNames && u.hideLeaderboard ? '<span class="badge">隐</span>' : ""}
                   </div>
@@ -156,14 +167,18 @@ export const renderRankingView = async (container, ctx = {}) => {
   const isAdmin = Boolean(ctx.isAdmin || user?.userRole === "admin");
   let period = "all";
   let sortBy = "composite";
+  let groupFilter = "";
+  let groups = [];
   let revealNames = isAdmin && readRankReveal();
   let rows = [];
   let adminSummary = null;
 
   const fetchBoard = async () => {
     try {
-      const res = await apiRequest(`/api/ranking?period=${encodeURIComponent(period)}`, { fresh: true });
+      const qs = new URLSearchParams({ period, ...(groupFilter ? { group: groupFilter } : {}) });
+      const res = await apiRequest(`/api/ranking?${qs.toString()}`, { fresh: true });
       rows = res.leaderboard || [];
+      groups = res.groups || [];
       adminSummary = res.adminSummary || null;
     } catch (err) {
       showToast(err.message, "bad");
@@ -195,7 +210,7 @@ export const renderRankingView = async (container, ctx = {}) => {
     const adminEl = container.querySelector("#rank-admin-slot");
     const tableEl = container.querySelector("#rank-table-slot");
     const countEl = container.querySelector("#rank-total-count");
-    if (bannerEl) bannerEl.innerHTML = renderMyRankBanner(sorted, user, period);
+    if (bannerEl) bannerEl.innerHTML = renderMyRankBanner(sorted, user, period, sortBy);
     if (adminEl) adminEl.innerHTML = isAdmin ? renderAdminSummaryBar(adminSummary) : "";
     if (tableEl) tableEl.innerHTML = renderRankingTableHtml({ rows, user, revealNames, sortBy, canManage: isAdmin });
     if (countEl) countEl.textContent = `共 ${sorted.length} 位同学`;
@@ -234,8 +249,11 @@ export const renderRankingView = async (container, ctx = {}) => {
           </div>
         </div>
         <div class="row-gap" style="justify-content:space-between;margin-top:12px;">
-          <div class="rank-sort-pills">
-            ${PERIODS.map(([k, lbl]) => `<button type="button" class="rank-sort-btn ${period === k ? "active" : ""} js-rk-period" data-period="${k}">${lbl}</button>`).join("")}
+          <div class="row-gap">
+            <div class="rank-sort-pills">
+              ${PERIODS.map(([k, lbl]) => `<button type="button" class="rank-sort-btn ${period === k ? "active" : ""} js-rk-period" data-period="${k}">${lbl}</button>`).join("")}
+            </div>
+            ${groups.length ? `<select id="rank-group-sel"><option value="">全部班级</option>${groups.map((g) => `<option value="${escapeHtml(g)}" ${groupFilter === g ? "selected" : ""}>${escapeHtml(g)}</option>`).join("")}</select>` : ""}
           </div>
           <div class="rank-sort-pills">
             ${SORTS.map(([k, lbl]) => `<button type="button" class="rank-sort-btn ${sortBy === k ? "active" : ""} js-rk-sort" data-sort="${k}">${lbl}</button>`).join("")}
@@ -251,6 +269,11 @@ export const renderRankingView = async (container, ctx = {}) => {
   updateBodyOnly();
   container.querySelector("#rank-top-learning")?.addEventListener("click", () => ctx.onNavigate?.("learning"));
   container.querySelector("#rank-top-stats")?.addEventListener("click", () => ctx.onNavigate?.("stats"));
+  container.querySelector("#rank-group-sel")?.addEventListener("change", async (e) => {
+    groupFilter = e.target.value;
+    await fetchBoard();
+    updateBodyOnly();
+  });
   container.querySelectorAll(".js-rk-period").forEach((b) => b.addEventListener("click", async () => {
     period = b.dataset.period || "all";
     container.querySelectorAll(".js-rk-period").forEach((x) => x.classList.toggle("active", x.dataset.period === period));

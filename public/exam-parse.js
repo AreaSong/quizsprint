@@ -13,7 +13,19 @@ const SECTION_TYPE = {
   名词解释: "4",
   计算题: "4",
   不定项选择题: "5",
-  不定项: "5"
+  不定项: "5",
+  实操题: "6",
+  实操: "6",
+  编程题: "6",
+  编程实操题: "6",
+  排序题: "7",
+  排序拖动题: "7",
+  排序: "7",
+  配对题: "8",
+  拖拽配对题: "8",
+  配对: "8",
+  交互实验题: "9",
+  实验题: "9"
 };
 
 const JUDGE_MAP = {
@@ -183,7 +195,22 @@ const parseBlock = (lines, sectionType, defaults = {}) => {
   let answers;
   let nextOptions = options;
 
-  if (letterAnswers?.length) {
+  if (sectionType === "9") {
+    type = "9";
+    answers = [answerRaw];
+  } else if (sectionType === "7") {
+    type = "7";
+    nextOptions = [];
+    answers = answerRaw.split(/[|｜]|->|→/).map((item) => item.trim()).filter(Boolean);
+  } else if (sectionType === "8" || (answerRaw.includes("=>") && !options.length)) {
+    type = "8";
+    nextOptions = [];
+    answers = answerRaw.split(/[|｜;；]/).map((item) => item.trim()).filter(Boolean);
+  } else if (sectionType === "6") {
+    type = "6";
+    nextOptions = [];
+    answers = [answerRaw];
+  } else if (letterAnswers?.length) {
     type = sectionType === "0" || sectionType === "1" || sectionType === "5"
       ? sectionType
       : (letterAnswers.length > 1 ? "1" : "0");

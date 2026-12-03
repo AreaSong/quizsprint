@@ -376,7 +376,8 @@ export const renderStatsView = async (container, ctx = {}) => {
       onNavigate?.("practice", { mode: "chapter", chapterFilter: b.dataset.chapter });
     }));
     container.querySelectorAll(".js-stat-type").forEach((b) => b.addEventListener("click", () => {
-      const targetBank = activeBankId || detail.bankMastery?.[0]?.bankId || "";
+      const sortedBanks = [...(detail.bankMastery || [])].filter((x) => !x.locked && x.total > 0).sort((a, b2) => b2.done - a.done || b2.total - a.total);
+      const targetBank = sortedBanks[0]?.bankId || activeBankId || "";
       if (targetBank) onSelectBank?.(targetBank);
       onNavigate?.("practice", { mode: "type", typeFilter: b.dataset.type });
     }));

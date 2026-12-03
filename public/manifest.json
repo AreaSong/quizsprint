@@ -1,6 +1,9 @@
 {
+  "id": "/#banks",
   "name": "QuizSprint · 自托管题库与在线考试平台",
   "short_name": "QuizSprint",
+  "description": "轻量自托管的在线刷题、间隔复习、交互实验与在线组卷考试平台",
+  "scope": "/",
   "start_url": "/#banks",
   "display": "standalone",
   "background_color": "#f8f9fa",
@@ -10,7 +13,7 @@
       "src": "/favicon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any"
+      "purpose": "any maskable"
     }
   ]
 }

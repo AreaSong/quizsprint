@@ -1,11 +1,12 @@
-import { escapeHtml, fetchBankQuestionsSafe, getBankPracticeState, getGlobalSettings, printQuestionsDocument, saveBankPracticeState, saveGlobalSettings, showToast } from "../api.js";
+import { escapeHtml, fetchBankQuestionsSafe, getBankPracticeState, getGlobalSettings, saveBankPracticeState, saveGlobalSettings, showToast } from "../api.js";
 import { openConfirmDialog } from "../dialog.js";
+import { mountPracticeInteractiveLab } from "../labs/practice-lab-host.js";
+import { buildHashForRoute } from "../router-helper.js";
 import { startStudyTracker } from "../study-tracker.js";
 import { mountAiChatWidget } from "./ai-chat-widget.js";
-import { mountPracticeInteractiveLab } from "../labs/practice-lab-host.js";
-import { bindPaneResizers, bindSwipeNav, captureQuestionScroll, createEssayController, createNotesController, createPracticeKeydown, restoreQuestionScroll, syncQuestionHead, applyPracticeAnswerToState } from "./practice-notes.js";
 import { bindDragQuestionEvents, initMatchState, initOrderItems, isMatchType, isOrderType, isSubjectiveType } from "./practice-drag.js";
-import { mountExamSetup } from "./practice-exam.js";
+import { bindPracticeSheetScope, calcMockExamScore, clearMockDraft, loadMockDraft, mountExamSetup, saveMockDraft, submitMockExam } from "./practice-exam.js";
+import { applyPracticeAnswerToState, applySrsReview, bindPaneResizers, bindSwipeNav, captureQuestionScroll, createEssayController, createNotesController, createPracticeKeydown, getDueReviewQuestions, restoreQuestionScroll, syncQuestionHead } from "./practice-notes.js";
 import { buildExamBannerHtml, buildImmersiveBarHtml, buildModeBarHtml, buildNotesPanelHtml, buildPracticeLoginHtml, buildPracticeShellHtml, buildQuestionBodyHtml, buildQuestionHeadHtml, buildSheetInnerHtml, computeChapterStats, isAnswerCorrect, isMultiChoice, shuffleArray } from "./practice-templates.js";
 
 let activePracticeCleanup = null;
@@ -28,10 +29,15 @@ export const renderPracticeView = async (container, ctx) => {
   const settings = getGlobalSettings();
   const bankState = getBankPracticeState(bank.id);
   bankState.wrongStreaks = bankState.wrongStreaks || {};
+  const resolveQStore = (q) => {
+    const bid = q?._bankId || bank.id;
+    return { bid, st: bid === bank.id ? bankState : getBankPracticeState(bid) };
+  };
+
   document.body.classList.toggle("immersive-mode", Boolean(settings.immersive));
   let mode = routeParams.mode || "order";
   if (mode === "recite") { settings.reciteMode = true; saveGlobalSettings(settings); mode = "order"; }
-  let typeFilter = String(routeParams.typeFilter || ""); let chapterFilter = String(routeParams.chapterFilter || ""); let asideTab = "sheet"; let list = []; let currentIndex = 0;
+  let typeFilter = String(routeParams.typeFilter || ""); let chapterFilter = String(routeParams.chapterFilter || ""); let asideTab = "sheet"; let list = []; let fullExamList = []; let currentIndex = 0;
   let multiDraft = new Set(); let drillRecords = {}; let examSession = null; let examTimer = null; let autoNextTimer = null; let keydownHandler = null;
   let aiWide = Number(settings.asideWidth || 332) >= 460; let pendingAiPrompt = "";
   let shellMounted = false; let lastRenderedQid = null; let lastRenderedAsideTab = "";
@@ -46,8 +52,11 @@ export const renderPracticeView = async (container, ctx) => {
   const stopAutoNext = () => { if (autoNextTimer) clearTimeout(autoNextTimer); autoNextTimer = null; };
   const stopTimer = () => { if (examTimer) clearInterval(examTimer); examTimer = null; };
   const clearKeydown = () => { if (keydownHandler) window.removeEventListener("keydown", keydownHandler); keydownHandler = null; };
-  const activeRecordsMap = () => (examSession ? examSession.answers : (mode === "wrong" || mode === "hotWrong" || mode === "crossMix" ? drillRecords : bankState.records));
-  const computeBodyKey = (q, rec, showAns, isJust = false) => [q.id, listVersion, showAns, Boolean(settings.reciteMode), !examSession && (bankState.wrongIds || []).includes(q.id), settings.shuffleOptions, Boolean(examSession), Boolean(examSession?.submitted), Boolean(rec), rec?.correct, (rec?.selected || []).join("\0"), isJust].join("|");
+  const activeRecordsMap = () => (examSession ? examSession.answers : (mode === "wrong" || mode === "hotWrong" || mode === "crossMix" || mode === "review" ? drillRecords : bankState.records));
+  const computeBodyKey = (q, rec, showAns, isJust = false) => {
+    const { st } = resolveQStore(q);
+    return [q.id, listVersion, showAns, Boolean(settings.reciteMode), Boolean(settings.reciteMask), !examSession && (st.wrongIds || []).includes(q.id), !examSession && (st.fuzzyIds || []).includes(q.id), settings.shuffleOptions, Boolean(examSession), Boolean(examSession?.submitted), Boolean(rec), rec?.correct, (rec?.selected || []).join("\0"), isJust].join("|");
+  };
   const notesCtrl = createNotesController({ container, bankId: bank.id, bankState, getList: () => list, onJump: (idx) => { essayCtrl.flush(); currentIndex = idx; multiDraft.clear(); renderMain(); } });
   const essayCtrl = createEssayController({
     container, bankId: bank.id, bankState,
@@ -59,7 +68,7 @@ export const renderPracticeView = async (container, ctx) => {
     }
   });
   const flushPendingNote = () => { notesCtrl.flush(); essayCtrl.flush(); };
-  const studyTracker = startStudyTracker({ container, isAlive: () => !location.hash.startsWith("#") || location.hash === "#practice", getMode: () => (examSession ? "exam" : (settings.reciteMode ? "recite" : "practice")), getBankId: () => bank.id });
+  const studyTracker = startStudyTracker({ container, isAlive: () => !location.hash.startsWith("#") || location.hash.startsWith("#practice"), getMode: () => (examSession ? "exam" : (settings.reciteMode ? "recite" : "practice")), getBankId: () => bank.id });
   activePracticeCleanup = () => { studyTracker.stop(); flushPendingNote(); stopAutoNext(); stopTimer(); clearKeydown(); document.body.classList.remove("lab-studio-mode"); };
 
   const cachedOptions = (q) => {
@@ -73,20 +82,20 @@ export const renderPracticeView = async (container, ctx) => {
   };
 
   const buildList = () => {
-    stopAutoNext(); stopTimer(); examSession = null; multiDraft.clear(); drillRecords = {};
+    stopAutoNext(); stopTimer(); examSession = null; fullExamList = []; multiDraft.clear(); drillRecords = {};
     listVersion += 1; sheetVersion += 1;
     const mastered = new Set(bankState.masteredIds || []);
     const wrong = new Set(bankState.wrongIds || []);
     const fav = new Set(bankState.favoriteIds || []);
 
     if (mode === "random") list = shuffleArray(allQuestions.filter((q) => !mastered.has(q.id)));
+    else if (mode === "review") list = getDueReviewQuestions(allQuestions, bankState);
     else if (mode === "wrong") list = allQuestions.filter((q) => wrong.has(q.id));
     else if (mode === "favorite") list = allQuestions.filter((q) => fav.has(q.id));
     else if (mode === "type") list = allQuestions.filter((q) => !typeFilter || String(q.type) === typeFilter);
     else if (mode === "chapter") list = allQuestions.filter((q) => !chapterFilter || (String(q.chapter || "").trim() || "未分章节") === chapterFilter);
-    else if (mode === "crossMix" && Array.isArray(routeParams.customQuestions)) {
-      list = routeParams.customQuestions;
-    } else if (mode === "hotWrong" && Array.isArray(routeParams.hotIds)) {
+    else if (mode === "crossMix" && Array.isArray(routeParams.customQuestions)) list = routeParams.customQuestions;
+    else if (mode === "hotWrong" && Array.isArray(routeParams.hotIds)) {
       const hotSet = new Set(routeParams.hotIds.map(String));
       list = allQuestions.filter((q) => hotSet.has(q.id));
     } else {
@@ -102,66 +111,51 @@ export const renderPracticeView = async (container, ctx) => {
 
   const recordAnswer = (q, selectedArr, correct, countDaily = true) => {
     sheetVersion += 1;
-    if (examSession) { examSession.answers[q.id] = { selected: selectedArr, correct }; return; }
+    if (examSession) { examSession.answers[q.id] = { selected: selectedArr, correct }; saveMockDraft(bank.id, examSession, fullExamList); return; }
     drillRecords[q.id] = { selected: selectedArr, correct };
     const needStreak = Math.max(1, Number(settings.wrongClearStreak || 1));
-    const targetBid = q._bankId || bank.id;
-    const targetSt = targetBid === bank.id ? bankState : getBankPracticeState(targetBid);
-    const msg = applyPracticeAnswerToState(targetSt, q.id, selectedArr, correct, needStreak);
+    const { bid, st } = resolveQStore(q);
+    const msg = applyPracticeAnswerToState(st, q.id, selectedArr, correct, needStreak);
     if (msg) showToast(msg, "ok");
-    if (targetBid === bank.id) bankState.lastIndex = currentIndex;
-    saveBankPracticeState(targetBid, targetSt, countDaily ? { answered: 1, correct: correct ? 1 : 0, questionId: q.id } : null);
+    if (bid === bank.id && mode === "order") bankState.lastIndex = currentIndex;
+    saveBankPracticeState(bid, st, countDaily ? { answered: 1, correct: correct ? 1 : 0, questionId: q.id } : null);
   };
 
-  const goPrev = () => { stopAutoNext(); if (currentIndex > 0) { flushPendingNote(); currentIndex -= 1; multiDraft.clear(); renderMain(); } };
-  const goNext = () => {
-    stopAutoNext();
-    if (currentIndex < list.length - 1) {
-      flushPendingNote();
-      currentIndex += 1; multiDraft.clear();
-      if (!examSession) { bankState.lastIndex = currentIndex; saveBankPracticeState(bank.id, bankState); }
-      renderMain();
-    }
+  const saveOrderIndexIfNeeded = () => {
+    if (!examSession && mode === "order") { bankState.lastIndex = currentIndex; saveBankPracticeState(bank.id, bankState); }
   };
+  const goPrev = () => { stopAutoNext(); if (currentIndex > 0) { flushPendingNote(); currentIndex -= 1; multiDraft.clear(); saveOrderIndexIfNeeded(); renderMain(); } };
+  const goNext = () => { stopAutoNext(); if (currentIndex < list.length - 1) { flushPendingNote(); currentIndex += 1; multiDraft.clear(); saveOrderIndexIfNeeded(); renderMain(); } };
   const scheduleAutoNext = (ok) => { stopAutoNext(); if (ok && settings.autoNext && !examSession && currentIndex < list.length - 1) autoNextTimer = setTimeout(goNext, 420); };
 
-  const calcExamScore = () => {
-    let earned = 0; let correctCount = 0;
-    for (const q of list) if (examSession.answers[q.id]?.correct) { correctCount += 1; earned += Number(examSession.scoreMap[q.id] || 0); }
-    return { score: round1(earned), correctCount };
+  const calcExamScore = () => calcMockExamScore(examSession, fullExamList);
+  const submitExam = (autoTriggered = false) => submitMockExam({ bank, bankState, session: examSession, fullList: fullExamList, autoTriggered, stopTimer, onDone: () => { sheetVersion += 1; renderMain(); } });
+  const startMockTimer = () => {
+    stopTimer();
+    examTimer = setInterval(() => {
+      if (!examSession || examSession.submitted || (location.hash && !location.hash.startsWith("#practice"))) return stopTimer();
+      examSession.remainSec -= 1;
+      if (examSession.remainSec % 10 === 0) saveMockDraft(bank.id, examSession, fullExamList);
+      const clock = container.querySelector("#exam-clock");
+      if (clock) clock.textContent = `${String(Math.floor(examSession.remainSec / 60)).padStart(2, "0")}:${String(examSession.remainSec % 60).padStart(2, "0")}`;
+      if (examSession.remainSec <= 0) submitExam(true);
+    }, 1000);
   };
-
-  const submitExam = () => {
-    if (!examSession) return;
-    stopTimer(); examSession.submitted = true; sheetVersion += 1;
-    const wrongSet = new Set(bankState.wrongIds || []);
-    for (const q of list) if (!examSession.answers[q.id]?.correct) { wrongSet.add(q.id); bankState.wrongStreaks[q.id] = 0; }
-    bankState.wrongIds = [...wrongSet];
-    saveBankPracticeState(bank.id, bankState);
-    const { score, correctCount } = calcExamScore();
-    showToast(`交卷完成：得分 ${score}/${examSession.totalScore} 分（${correctCount}/${list.length}）`, score >= examSession.passScore ? "ok" : "bad");
-    renderMain();
-  };
-
   const renderExamSetup = () => {
+    const savedDraft = loadMockDraft(bank.id, allQuestions);
+    if (savedDraft) {
+      fullExamList = savedDraft.list; list = savedDraft.list; currentIndex = 0; listVersion += 1; sheetVersion += 1;
+      examSession = savedDraft.session; showToast("已自动恢复上次未完成的模拟考试草稿", "ok"); startMockTimer(); return renderMain();
+    }
     document.body.classList.remove("immersive-mode");
     return mountExamSetup({
-      container,
-      bankName: bank.name,
-      allQuestions,
+      container, bankName: bank.name, allQuestions,
       onCancel: () => { mode = "order"; document.body.classList.toggle("immersive-mode", Boolean(settings.immersive)); buildList(); renderMain(); },
       onStart: ({ list: picked, scoreMap, totalScore, passScore, mins }) => {
         document.body.classList.toggle("immersive-mode", Boolean(settings.immersive));
-        list = picked; currentIndex = 0; listVersion += 1; sheetVersion += 1;
-        examSession = { answers: {}, scoreMap, totalScore, submitted: false, passScore, remainSec: mins * 60 };
-        examTimer = setInterval(() => {
-          if (!examSession || examSession.submitted || (location.hash && location.hash !== "#practice")) return stopTimer();
-          examSession.remainSec -= 1;
-          const clock = container.querySelector("#exam-clock");
-          if (clock) clock.textContent = `${String(Math.floor(examSession.remainSec / 60)).padStart(2, "0")}:${String(examSession.remainSec % 60).padStart(2, "0")}`;
-          if (examSession.remainSec <= 0) submitExam();
-        }, 1000);
-        renderMain();
+        fullExamList = picked; list = picked; currentIndex = 0; listVersion += 1; sheetVersion += 1;
+        examSession = { answers: {}, scoreMap, totalScore, submitted: false, onlyWrong: false, passScore, remainSec: mins * 60 };
+        saveMockDraft(bank.id, examSession, fullExamList); startMockTimer(); renderMain();
       }
     });
   };
@@ -170,61 +164,51 @@ export const renderPracticeView = async (container, ctx) => {
     clearKeydown();
     keydownHandler = createPracticeKeydown({
       container,
-      getContext: () => ({ opts, showAnswerNow, isSubj: isSubjectiveType(q), isMulti: isMultiChoice(q) }),
-      onPrev: goPrev, onNext: goNext, onCleanup: clearKeydown
+      getContext: () => ({ opts, showAnswerNow, isSubj: isSubjectiveType(q), isMulti: isMultiChoice(q), reciteMask: Boolean(settings.reciteMode && settings.reciteMask) }),
+      onPrev: goPrev, onNext: goNext, onCleanup: clearKeydown,
+      onShortcut: (act) => {
+        if (act === "fav") { container.querySelector(".js-fav-btn")?.click(); return true; }
+        if (act === "master") { container.querySelector("#btn-master")?.click(); return true; }
+        if (act === "recite") { container.querySelector("#btn-quick-recite")?.click(); return true; }
+        if (act === "ai") { container.querySelector("#btn-ai-explain")?.click(); return true; }
+        return false;
+      }
     });
     window.addEventListener("keydown", keydownHandler);
   };
 
-  const getAiOpts = (q, allowWide, autoPrompt = "") => ({
-    isWide: aiWide,
-    onToggleWide: allowWide ? () => { aiWide = !aiWide; settings.asideWidth = aiWide ? 520 : 332; saveGlobalSettings(settings); container.querySelector(".practice-shell")?.style.setProperty("--aside-w", `${settings.asideWidth}px`); renderMain({ forceAi: true }); } : null,
-    onAppendNote: (text) => notesCtrl.append(q.id, text),
-    initialState: bankState.aiChats?.[q.id] || null,
-    onHistoryChange: (st) => { bankState.aiChats = bankState.aiChats || {}; if (st) bankState.aiChats[q.id] = st; else delete bankState.aiChats[q.id]; saveBankPracticeState(bank.id, bankState); },
-    autoPrompt
-  });
+  const getAiOpts = (q, allowWide, autoPrompt = "") => {
+    const { bid, st } = resolveQStore(q);
+    return {
+      isWide: aiWide,
+      onToggleWide: allowWide ? () => { aiWide = !aiWide; settings.asideWidth = aiWide ? 520 : 332; saveGlobalSettings(settings); container.querySelector(".practice-shell")?.style.setProperty("--aside-w", `${settings.asideWidth}px`); renderMain({ forceAi: true }); } : null,
+      onAppendNote: (text) => notesCtrl.append(q.id, text),
+      initialState: st.aiChats?.[q.id] || null,
+      onHistoryChange: (chatSt) => { st.aiChats = st.aiChats || {}; if (chatSt) st.aiChats[q.id] = chatSt; else delete st.aiChats[q.id]; saveBankPracticeState(bid, st); },
+      autoPrompt
+    };
+  };
+  const enrichQuestionForAi = (q) => {
+    const { st } = resolveQStore(q);
+    return { ...q, userSelected: activeRecordsMap()[q.id]?.selected || st.records?.[q.id]?.selected || [], userNote: st.notes?.[q.id] || "" };
+  };
 
   const openNotesDesktop = () => { settings.notesCollapsed = false; saveGlobalSettings(settings); renderMain(); container.querySelector("#aside-note-input")?.focus(); };
-
   const syncNotesModalBody = () => {
     const q = list[currentIndex];
     if (!q) return;
-    container.querySelector("#modal-notes-body").innerHTML = buildNotesPanelHtml(list, q, bankState, "modal-note-input");
+    container.querySelector("#modal-notes-body").innerHTML = buildNotesPanelHtml(list, q, resolveQStore(q).st, "modal-note-input");
     notesCtrl.bind(q.id, openNotesDesktop);
   };
 
-  const clearBankList = async (field, title, message, toastMsg) => {
-    if (!(await openConfirmDialog({ title, message, confirmText: "确认清空", danger: true }))) return;
-    bankState[field] = []; if (field === "wrongIds") bankState.wrongStreaks = {};
-    sheetVersion += 1; saveBankPracticeState(bank.id, bankState);
-    if ((field === "wrongIds" && mode === "wrong") || (field === "masteredIds" && mode === "random")) buildList();
-    showToast(toastMsg, "ok"); renderMain();
-  };
-
-  const bindSheetScope = (scope) => {
-    if (!scope) return;
-    const sheetModal = container.querySelector("#sheet-modal");
-    scope.querySelectorAll("button[data-jump]").forEach((b) => b.addEventListener("click", () => {
-      flushPendingNote(); currentIndex = Number(b.dataset.jump); multiDraft.clear();
-      if (sheetModal) sheetModal.hidden = true;
-      renderMain();
-    }));
-    scope.querySelector(".js-reset-progress")?.addEventListener("click", async () => {
-      if (!(await openConfirmDialog({ title: "清空刷题记录", message: "确定清空本题库的刷题记录吗？清空后错题与已做统计需重新积累。", confirmText: "确认清空", danger: true }))) return;
-      bankState.records = {}; bankState.lastIndex = 0; drillRecords = {}; sheetVersion += 1;
-      saveBankPracticeState(bank.id, bankState); currentIndex = 0; renderMain();
-    });
-    scope.querySelector(".js-clear-wrong")?.addEventListener("click", () => clearBankList("wrongIds", "清空错题本", "确定清空本题库错题本标记吗？（不影响已完成记录）", "已清空错题本"));
-    scope.querySelector(".js-clear-fav")?.addEventListener("click", () => clearBankList("favoriteIds", "清空收藏夹", "确定清空本题库全部收藏标记吗？", "已清空收藏夹"));
-    scope.querySelector(".js-clear-mastered")?.addEventListener("click", () => clearBankList("masteredIds", "清空已斩题", "确定恢复全部已斩题以便重新练习吗？", "已重置斩题标记"));
-    scope.querySelector(".js-sw-recite")?.addEventListener("change", (e) => { settings.reciteMode = e.target.checked; saveGlobalSettings(settings); renderMain(); });
-    scope.querySelector(".js-sw-auto")?.addEventListener("change", (e) => { settings.autoNext = e.target.checked; saveGlobalSettings(settings); });
-    scope.querySelector(".js-sw-shuffle")?.addEventListener("change", (e) => { settings.shuffleOptions = e.target.checked; saveGlobalSettings(settings); renderMain(); });
-    scope.querySelector(".js-sw-strategy")?.addEventListener("change", (e) => { settings.strategy = e.target.value; saveGlobalSettings(settings); buildList(); renderMain(); });
-    scope.querySelector(".js-sw-streak")?.addEventListener("change", (e) => { settings.wrongClearStreak = Number(e.target.value || 1); saveGlobalSettings(settings); renderMain(); });
-    scope.querySelector(".js-export-wrong")?.addEventListener("click", () => printQuestionsDocument(`${bank.name} - 错题本`, list, true));
-  };
+  const bindSheetScope = (scope) => bindPracticeSheetScope({
+    scope, container, bank, bankState, settings, getMode: () => mode, getList: () => list,
+    onJump: (idx) => { flushPendingNote(); currentIndex = idx; multiDraft.clear(); saveOrderIndexIfNeeded(); renderMain(); },
+    onResetProgress: () => { bankState.records = {}; bankState.lastIndex = 0; drillRecords = {}; sheetVersion += 1; saveBankPracticeState(bank.id, bankState); currentIndex = 0; renderMain(); },
+    onListCleared: (field, curMode) => { sheetVersion += 1; if ((field === "wrongIds" && curMode === "wrong") || (field === "masteredIds" && curMode === "random")) buildList(); renderMain(); },
+    onSettingsChanged: () => renderMain(),
+    onStrategyChanged: () => { buildList(); renderMain(); }
+  });
 
   const handleShellClick = (e) => {
     const q = list[currentIndex];
@@ -232,23 +216,32 @@ export const renderPracticeView = async (container, ctx) => {
     if (e.target.closest("#btn-next")) return goNext();
     const tabBtn = e.target.closest("#p-aside-tabs .js-aside-tab");
     if (tabBtn) { asideTab = tabBtn.dataset.tab; return renderMain(); }
+    if (q && e.target.closest(".js-copy-qlink")) {
+      const shareHash = buildHashForRoute("practice", { bankId: q._bankId || bank.id, targetQid: q.id });
+      navigator.clipboard?.writeText(`${location.origin}/${shareHash}`).then(() => showToast("已复制本题链接", "ok")).catch(() => showToast("复制失败", "bad"));
+      return;
+    }
     if (q && e.target.closest(".js-fav-btn")) {
-      const targetBid = q._bankId || bank.id;
-      const targetSt = targetBid === bank.id ? bankState : getBankPracticeState(targetBid);
-      const set = new Set(targetSt.favoriteIds || []);
+      const { bid, st } = resolveQStore(q);
+      const set = new Set(st.favoriteIds || []);
       if (set.has(q.id)) set.delete(q.id); else set.add(q.id);
-      targetSt.favoriteIds = [...set];
-      if (targetBid !== bank.id) bankState.favoriteIds = targetSt.favoriteIds;
-      saveBankPracticeState(targetBid, targetSt); return renderMain();
+      st.favoriteIds = [...set];
+      saveBankPracticeState(bid, st); return renderMain();
     }
     if (q && e.target.closest("#btn-master")) {
-      const targetBid = q._bankId || bank.id;
-      const targetSt = targetBid === bank.id ? bankState : getBankPracticeState(targetBid);
-      const set = new Set(targetSt.masteredIds || []);
-      if (set.has(q.id)) set.delete(q.id); else { set.add(q.id); targetSt.wrongIds = (targetSt.wrongIds || []).filter((id) => id !== q.id); }
-      targetSt.masteredIds = [...set];
-      if (targetBid !== bank.id) { bankState.masteredIds = targetSt.masteredIds; bankState.wrongIds = targetSt.wrongIds; }
-      sheetVersion += 1; saveBankPracticeState(targetBid, targetSt); return renderMain();
+      const { bid, st } = resolveQStore(q);
+      const set = new Set(st.masteredIds || []);
+      if (set.has(q.id)) { set.delete(q.id); st.masteredIds = [...set]; }
+      else applySrsReview(st, q.id, "master");
+      sheetVersion += 1; saveBankPracticeState(bid, st); return renderMain();
+    }
+    if (e.target.closest("#btn-exam-only-wrong") && examSession?.submitted) {
+      examSession.onlyWrong = !examSession.onlyWrong;
+      list = examSession.onlyWrong ? fullExamList.filter((it) => !examSession.answers[it.id]?.correct) : fullExamList;
+      currentIndex = 0; listVersion += 1; sheetVersion += 1; return renderMain();
+    }
+    if (e.target.closest("#btn-exam-retake") && examSession?.submitted) {
+      clearMockDraft(bank.id); examSession = null; return renderMain();
     }
     if (e.target.closest("#btn-exit-immersive")) { settings.immersive = false; saveGlobalSettings(settings); document.body.classList.remove("immersive-mode"); return renderMain(); }
     if (e.target.closest("#btn-imm-recite")) { settings.reciteMode = !settings.reciteMode; saveGlobalSettings(settings); return renderMain(); }
@@ -265,7 +258,7 @@ export const renderPracticeView = async (container, ctx) => {
       if (m) m.hidden = false;
     } else if (q && e.target.closest(".js-open-ai-modal")) {
       const m = container.querySelector("#ai-chat-modal");
-      if (m) { mountAiChatWidget(container.querySelector("#modal-ai-chat"), q, getAiOpts(q, false)); m.hidden = false; }
+      if (m) { mountAiChatWidget(container.querySelector("#modal-ai-chat"), enrichQuestionForAi(q), getAiOpts(q, false)); m.hidden = false; }
     }
   };
 
@@ -276,11 +269,13 @@ export const renderPracticeView = async (container, ctx) => {
     shell?.addEventListener("click", handleShellClick);
     bindSwipeNav(container.querySelector(".question-box"), goPrev, goNext);
     container.querySelector("#sheet-modal-close")?.addEventListener("click", () => { const m = container.querySelector("#sheet-modal"); if (m) m.hidden = true; });
-    container.querySelector("#ai-chat-modal-close")?.addEventListener("click", () => {
-      const m = container.querySelector("#ai-chat-modal"); const root = container.querySelector("#aside-ai-chat"); const q = list[currentIndex];
-      if (m) m.hidden = true;
-      if (q && root && asideTab === "ai") mountAiChatWidget(root, q, getAiOpts(q, true));
-    });
+    const syncAsideAiAfterModal = () => {
+      const root = container.querySelector("#aside-ai-chat"); const q = list[currentIndex];
+      if (q && root && asideTab === "ai") mountAiChatWidget(root, enrichQuestionForAi(q), getAiOpts(q, true));
+    };
+    const aiChatModal = container.querySelector("#ai-chat-modal");
+    container.querySelector("#ai-chat-modal-close")?.addEventListener("click", () => { if (aiChatModal) aiChatModal.hidden = true; syncAsideAiAfterModal(); });
+    aiChatModal?.addEventListener("click", (e) => { if (e.target === aiChatModal) { aiChatModal.hidden = true; syncAsideAiAfterModal(); } });
   };
 
   const bindBarEvents = () => {
@@ -291,7 +286,7 @@ export const renderPracticeView = async (container, ctx) => {
     container.querySelectorAll("button[data-mode]").forEach((b) => b.addEventListener("click", () => { flushPendingNote(); mode = b.dataset.mode; buildList(); renderMain(); }));
     container.querySelector("#p-type-filter")?.addEventListener("change", (e) => { flushPendingNote(); typeFilter = e.target.value; buildList(); renderMain(); });
     container.querySelector("#p-chapter-filter")?.addEventListener("change", (e) => { flushPendingNote(); chapterFilter = e.target.value; buildList(); renderMain(); });
-    container.querySelector("#btn-submit-exam")?.addEventListener("click", submitExam);
+    container.querySelector("#btn-submit-exam")?.addEventListener("click", () => submitExam(false));
     container.querySelector("#btn-quick-recite")?.addEventListener("click", () => { settings.reciteMode = !settings.reciteMode; saveGlobalSettings(settings); renderMain(); });
     container.querySelector("#btn-toggle-notes")?.addEventListener("click", () => { settings.notesCollapsed = !isNotesCollapsed(); saveGlobalSettings(settings); renderMain(); });
     container.querySelector("#btn-toggle-aside")?.addEventListener("click", () => { settings.asideCollapsed = !settings.asideCollapsed; saveGlobalSettings(settings); renderMain(); });
@@ -299,38 +294,39 @@ export const renderPracticeView = async (container, ctx) => {
   };
 
   const bindAnswerActions = (q) => {
-    const curSel = () => activeRecordsMap()[q.id]?.selected || bankState.records[q.id]?.selected || ["已查看"];
-    const markSubj = (ok, msg, master = false) => {
+    const { bid, st } = resolveQStore(q);
+    container.querySelectorAll(".recite-blur-mask").forEach((m) => m.addEventListener("click", () => m.classList.toggle("is-revealed")));
+    const applyEval = (grade, msg) => {
       essayCtrl.flush();
-      justAnsweredQid = q.id; recordAnswer(q, curSel(), ok, false);
-      if (master) {
-        bankState.masteredIds = [...new Set([...(bankState.masteredIds || []), q.id])];
-        bankState.wrongIds = (bankState.wrongIds || []).filter((id) => id !== q.id);
-      }
-      saveBankPracticeState(bank.id, bankState); showToast(msg, master ? "ok" : "");
-      if (master && settings.autoNext && currentIndex < list.length - 1) goNext(); else renderMain();
+      justAnsweredQid = q.id;
+      applySrsReview(st, q.id, grade);
+      if (grade === "again") st.wrongStreaks = { ...(st.wrongStreaks || {}), [q.id]: 0 };
+      sheetVersion += 1;
+      saveBankPracticeState(bid, st);
+      showToast(msg, grade === "master" ? "ok" : "");
+      if (grade === "master" && settings.autoNext && currentIndex < list.length - 1) goNext(); else renderMain();
     };
     container.querySelector("#btn-rm-wrong")?.addEventListener("click", () => {
-      bankState.wrongIds = (bankState.wrongIds || []).filter((id) => id !== q.id); delete bankState.wrongStreaks[q.id];
-      sheetVersion += 1; saveBankPracticeState(bank.id, bankState); showToast("已移出错题本", "ok");
+      st.wrongIds = (st.wrongIds || []).filter((id) => id !== q.id); delete (st.wrongStreaks || {})[q.id];
+      sheetVersion += 1; saveBankPracticeState(bid, st); showToast("已移出错题本", "ok");
       const prevIdx = currentIndex;
       if (mode === "wrong") { buildList(); currentIndex = Math.min(prevIdx, Math.max(0, list.length - 1)); }
       renderMain();
     });
-    container.querySelector("#btn-eval-master")?.addEventListener("click", () => markSubj(true, "已标记秒会并斩题", true));
-    container.querySelector("#btn-eval-fuzzy")?.addEventListener("click", () => markSubj(true, "已记录为模糊，保留后续复习"));
-    container.querySelector("#btn-eval-bad")?.addEventListener("click", () => markSubj(false, "已加入错题本"));
+    container.querySelector("#btn-eval-master")?.addEventListener("click", () => applyEval("master", "已标记秒会并斩题"));
+    container.querySelector("#btn-eval-fuzzy")?.addEventListener("click", () => applyEval("fuzzy", "已标记模糊，已加入「待复习」队列（12h 后到期）"));
+    container.querySelector("#btn-eval-bad")?.addEventListener("click", () => applyEval("again", "已加入错题本与待复习队列"));
     container.querySelector("#btn-copy-ans")?.addEventListener("click", () => navigator.clipboard?.writeText((q.answers || []).join("\n")).then(() => showToast("已复制参考答案", "ok")).catch(() => {}));
     container.querySelector("#btn-redo-q")?.addEventListener("click", () => {
       essayCtrl.clearDraft(q.id);
-      delete drillRecords[q.id]; delete bankState.records[q.id]; multiDraft.clear(); orderDraftMap.delete(q.id); matchDraftMap.delete(q.id); labDraftMap.delete(q.id);
-      sheetVersion += 1; saveBankPracticeState(bank.id, bankState); renderMain();
+      delete drillRecords[q.id]; delete (st.records || {})[q.id]; multiDraft.clear(); orderDraftMap.delete(q.id); matchDraftMap.delete(q.id); labDraftMap.delete(q.id);
+      sheetVersion += 1; saveBankPracticeState(bid, st); renderMain();
     });
     container.querySelector("#btn-ai-explain")?.addEventListener("click", () => {
       const prompt = "请详细解析这道题：说明正确答案的核心依据，逐项分析错误选项，并提炼 1-2 条记忆要点。";
       if (window.innerWidth <= 960 || settings.immersive) {
         const m = container.querySelector("#ai-chat-modal");
-        if (m) { mountAiChatWidget(container.querySelector("#modal-ai-chat"), q, getAiOpts(q, false, prompt)); m.hidden = false; }
+        if (m) { mountAiChatWidget(container.querySelector("#modal-ai-chat"), enrichQuestionForAi(q), getAiOpts(q, false, prompt)); m.hidden = false; }
         return;
       }
       settings.asideCollapsed = false; saveGlobalSettings(settings); asideTab = "ai"; pendingAiPrompt = prompt; renderMain();
@@ -342,7 +338,8 @@ export const renderPracticeView = async (container, ctx) => {
       container.querySelectorAll(".option-item").forEach((optBtn) => optBtn.addEventListener("click", () => {
         const val = optBtn.dataset.opt;
         if (isMultiChoice(q)) {
-          if (showAnswerNow) { delete drillRecords[q.id]; delete bankState.records[q.id]; multiDraft.clear(); multiDraft.add(val); return renderMain({ forceBody: true }); }
+          const { st } = resolveQStore(q);
+          if (showAnswerNow) { delete drillRecords[q.id]; delete (st.records || {})[q.id]; multiDraft.clear(); multiDraft.add(val); return renderMain({ forceBody: true }); }
           if (multiDraft.has(val)) multiDraft.delete(val); else multiDraft.add(val);
           return void optBtn.classList.toggle("selected", multiDraft.has(val));
         }
@@ -364,9 +361,9 @@ export const renderPracticeView = async (container, ctx) => {
       justAnsweredQid = q.id; recordAnswer(q, picked, ok); multiDraft.clear(); renderMain(); scheduleAutoNext(ok);
     });
     container.querySelector("#btn-confirm-fill")?.addEventListener("click", () => {
-      const raw = container.querySelector("#fill-input").value.trim();
-      if (!raw) return showToast("请输入答案", "bad");
-      const sel = raw.split("|").map((s) => s.trim()).filter(Boolean);
+      const segs = [...container.querySelectorAll(".js-fill-seg")];
+      const sel = segs.length ? segs.map((i) => i.value.trim()) : container.querySelector("#fill-input").value.trim().split("|").map((s) => s.trim()).filter(Boolean);
+      if (!sel.length || sel.every((v) => !v)) return showToast("请输入答案", "bad");
       const ok = isAnswerCorrect(q, sel); justAnsweredQid = q.id; recordAnswer(q, sel, ok); renderMain(); scheduleAutoNext(ok);
     });
     container.querySelector("#btn-confirm-essay")?.addEventListener("click", () => {
@@ -377,12 +374,13 @@ export const renderPracticeView = async (container, ctx) => {
   };
 
   const updateNotesSlot = (q, wasMounted, qChanged) => {
+    const { st } = resolveQStore(q);
     if (!wasMounted || lastNotesListVer !== listVersion) {
-      container.querySelector("#p-notes-slot").innerHTML = buildNotesPanelHtml(list, q, bankState, "aside-note-input");
+      container.querySelector("#p-notes-slot").innerHTML = buildNotesPanelHtml(list, q, st, "aside-note-input");
       lastNotesListVer = listVersion;
     } else if (qChanged) {
       const inputEl = container.querySelector("#aside-note-input");
-      if (inputEl) inputEl.value = (bankState.notes || {})[q.id] || "";
+      if (inputEl) inputEl.value = (st.notes || {})[q.id] || "";
       container.querySelectorAll(".js-note-status").forEach((el) => { el.textContent = "自动保存"; });
       notesCtrl.setQid(q.id);
     }
@@ -397,10 +395,10 @@ export const renderPracticeView = async (container, ctx) => {
       const prompt = pendingAiPrompt; pendingAiPrompt = "";
       if (!wasMounted || qChanged || lastRenderedAsideTab !== "ai" || Boolean(prompt) || forceAi || !bodyEl.querySelector("#aside-ai-chat")) {
         bodyEl.innerHTML = '<div id="aside-ai-chat"></div>';
-        mountAiChatWidget(bodyEl.querySelector("#aside-ai-chat"), q, getAiOpts(q, true, prompt));
+        mountAiChatWidget(bodyEl.querySelector("#aside-ai-chat"), enrichQuestionForAi(q), getAiOpts(q, true, prompt));
       }
     } else {
-      const sheetKey = [mode, list.length, sheetVersion, (bankState.wrongIds || []).length, (bankState.masteredIds || []).length, settings.reciteMode, settings.shuffleOptions, settings.strategy, settings.wrongClearStreak, Boolean(examSession), Boolean(examSession?.submitted), examSession && !examSession.submitted ? currentIndex : ""].join("|");
+      const sheetKey = [mode, list.length, sheetVersion, (bankState.wrongIds || []).length, (bankState.masteredIds || []).length, settings.reciteMode, settings.reciteMask, settings.shuffleOptions, settings.strategy, settings.wrongClearStreak, Boolean(examSession), Boolean(examSession?.submitted), examSession && !examSession.submitted ? currentIndex : ""].join("|");
       if (wasMounted && lastRenderedAsideTab === "sheet" && sheetKey === lastSheetKey) {
         bodyEl.querySelectorAll(".sheet-cell.current").forEach((c) => c.classList.remove("current"));
         bodyEl.querySelector(`.sheet-cell[data-jump="${currentIndex}"]`)?.classList.add("current");
@@ -419,16 +417,17 @@ export const renderPracticeView = async (container, ctx) => {
   };
 
   const renderCenterQuestion = (q, wasMounted, qChanged, activeRecords, opts, showAnswerNow, forceBody = false) => {
+    const { st } = resolveQStore(q);
     const immEl = container.querySelector("#p-immbar-slot");
     if (settings.immersive) immEl.innerHTML = buildImmersiveBarHtml(bank.name, currentIndex, list.length, settings);
     else if (immEl.innerHTML) immEl.innerHTML = "";
     const examRes = examSession?.submitted ? calcExamScore() : null;
-    container.querySelector("#p-examres-slot").innerHTML = buildExamBannerHtml(examRes, examSession, list.length);
+    container.querySelector("#p-examres-slot").innerHTML = buildExamBannerHtml(examRes, examSession, fullExamList.length || list.length);
     const needStreak = Math.max(1, Number(settings.wrongClearStreak || 1));
-    const curStreak = Number((bankState.wrongStreaks || {})[q.id] || 0);
-    const streakBadge = needStreak > 1 && (bankState.wrongIds || []).includes(q.id) ? `<span class="badge warn">巩固 ${curStreak}/${needStreak}</span>` : "";
+    const curStreak = Number((st.wrongStreaks || {})[q.id] || 0);
+    const streakBadge = needStreak > 1 && (st.wrongIds || []).includes(q.id) ? `<span class="badge warn">巩固 ${curStreak}/${needStreak}</span>` : "";
     container.querySelector("#p-progress-fill").style.width = `${Math.round(((currentIndex + 1) / list.length) * 100)}%`;
-    const isFav = (bankState.favoriteIds || []).includes(q.id); const isMastered = (bankState.masteredIds || []).includes(q.id);
+    const isFav = (st.favoriteIds || []).includes(q.id); const isMastered = (st.masteredIds || []).includes(q.id);
     const scoreVal = examSession ? round1(examSession.scoreMap[q.id] || 0) : 0;
     syncQuestionHead(container.querySelector("#p-q-head"), [q.id, currentIndex, list.length, streakBadge, isFav, isMastered, scoreVal].join("|"), buildQuestionHeadHtml({ q, currentIndex, total: list.length, examSession, scoreVal, streakBadge, isFav, isMastered }));
     const rec = activeRecords[q.id];
@@ -439,7 +438,7 @@ export const renderPracticeView = async (container, ctx) => {
     const qBodyEl = container.querySelector("#p-q-body");
     if (document.activeElement instanceof HTMLElement && qBodyEl.contains(document.activeElement)) document.activeElement.blur();
     qBodyEl.classList.toggle("is-just-answered", isJustAns);
-    qBodyEl.innerHTML = buildQuestionBodyHtml({ q, opts, record: rec, multiDraft, showAnswerNow, bankState, examSession, reciteMode: settings.reciteMode, bankCategory: bank.category, orderItems: isOrderType(q) ? getOrderItems(q) : [], matchState: isMatchType(q) ? getMatchState(q) : null, essayDraft: essayCtrl.getDraft(q.id) });
+    qBodyEl.innerHTML = buildQuestionBodyHtml({ q, opts, record: rec, multiDraft, showAnswerNow, bankState: st, examSession, reciteMode: settings.reciteMode, reciteMask: Boolean(settings.reciteMask), bankCategory: bank.category, orderItems: isOrderType(q) ? getOrderItems(q) : [], matchState: isMatchType(q) ? getMatchState(q) : null, essayDraft: essayCtrl.getDraft(q.id) });
     return true;
   };
 
@@ -457,11 +456,12 @@ export const renderPracticeView = async (container, ctx) => {
     shell.classList.toggle("ai-wide", activeAsideTab === "ai" && aiWide);
 
     scrollSnap = captureQuestionScroll(container);
+    const dueReviewCount = getDueReviewQuestions(allQuestions, bankState).length;
     const chapterProg = mode === "chapter" ? Object.keys(bankState.records || {}).length : "";
-    const modeBarKey = [bank.id, mode, typeFilter, chapterFilter, (bankState.wrongIds || []).length, (bankState.favoriteIds || []).length, settings.reciteMode, notesCollapsed, settings.asideCollapsed, settings.immersive, Boolean(examSession), Boolean(examSession?.submitted), chapterProg].join("|");
+    const modeBarKey = [bank.id, mode, typeFilter, chapterFilter, dueReviewCount, (bankState.wrongIds || []).length, (bankState.favoriteIds || []).length, settings.reciteMode, notesCollapsed, settings.asideCollapsed, settings.immersive, Boolean(examSession), Boolean(examSession?.submitted), chapterProg].join("|");
     if (!wasMounted || modeBarKey !== lastModeBarKey) {
       const chapterStats = computeChapterStats(allQuestions, bankState.records || {});
-      container.querySelector("#p-modebar-slot").innerHTML = buildModeBarHtml({ bank, banks, mode, bankState, typeFilter, chapterFilter, chapterStats, examSession, settings, notesCollapsed });
+      container.querySelector("#p-modebar-slot").innerHTML = buildModeBarHtml({ bank, banks, mode, bankState, dueReviewCount, typeFilter, chapterFilter, chapterStats, examSession, settings, notesCollapsed });
       bindBarEvents(); lastModeBarKey = modeBarKey;
     }
 

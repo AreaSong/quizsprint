@@ -1,4 +1,6 @@
-import { apiRequest, escapeHtml, showToast, TYPE_LABELS } from "../api.js";
+import { apiRequest, escapeHtml, LETTERS, showToast, TYPE_LABELS } from "../api.js";
+import { LAB_KIND_META, parseLabSpec } from "../labs/lab-grader.js";
+import { renderInlineMarkdown, renderRichMarkdown } from "../markdown.js";
 
 const fileToDataUrl = (file) => new Promise((resolve, reject) => {
   const reader = new FileReader();
@@ -12,52 +14,91 @@ const ANS_HINTS = {
   "1": "多个选项用 | 分隔，也可直接填字母如 AB",
   "2": "多个空用 | 分隔，按空顺序判分",
   "3": "填 正确 或 错误",
-  "4": "支持多行与 Markdown（加粗/列表/代码块）",
+  "4": "支持多行与 Markdown / $LaTeX$ 公式 / 代码块",
   "5": "多个选项用 | 分隔，或填字母组合",
   "6": "支持多行与 Markdown 代码块（```）、表格（| col |），不拆 | 符号",
   "7": "每行一步，按【正确顺序】依次录入（刷题时自动打乱供拖动）",
   "8": "每行一组配对，格式：左侧项目 => 右侧对应项（刷题时自动打乱右侧）",
-  "9": "填写参考解析/答案说明（支持多行与 Markdown），并在上方填写实验规格 JSON"
+  "9": "填写参考解析/答案说明（支持 Markdown），并在上方通过向导或 JSON 配置交互实验"
+};
+
+const LAB_TEMPLATES = {
+  pert: { kind: "pert", preset: "fig92" },
+  dfd: { kind: "dfd", mode: "review", challengeId: "c1" },
+  decision: { kind: "decision", caseId: "d1" },
+  blackbox: { kind: "blackbox", caseId: "b1" },
+  whitebox: { kind: "whitebox", caseId: "w1" },
+  os_sched: { kind: "os_sched", caseId: "s1" },
+  os_banker: { kind: "os_banker", caseId: "bk1" },
+  os_paging: { kind: "os_paging", caseId: "p1" },
+  os_disk: { kind: "os_disk", caseId: "dk1" },
+  os_mem: { kind: "os_mem", caseId: "m1" }
+};
+
+const formatOptionTextForEditor = (item) => {
+  const t = item?.type || "0";
+  if (t === "9" && item?.options?.[0]) {
+    try { return JSON.stringify(JSON.parse(item.options[0]), null, 2); } catch { return item.options[0]; }
+  }
+  return (item?.options || []).join("\n");
 };
 
 const buildEditorShellHtml = (item, imageCount, ansImgCount) => {
   const t = item?.type || "0";
   const ansVal = (t === "4" || t === "6" || t === "9") ? (item?.answers || []).join("\n\n") : (t === "7" || t === "8" ? (item?.answers || []).join("\n") : (item?.answers || []).join(" | "));
   return `
-  <div class="modal-card modal-shell" style="max-width:640px;">
-    <div class="modal-head"><h3>${item ? "编辑试题" : "单题录入"}</h3><button id="ed-close" type="button" class="btn ghost tiny" data-modal-close>关闭</button></div>
+  <div class="modal-card modal-shell" style="max-width:680px;">
+    <div class="modal-head">
+      <h3>${item ? "编辑试题" : "单题录入"}</h3>
+      <div class="row-gap">
+        <button id="ed-toggle-preview" type="button" class="btn ghost tiny">实时预览</button>
+        <button id="ed-close" type="button" class="btn ghost tiny" data-modal-close>关闭</button>
+      </div>
+    </div>
     <form id="ed-form">
       <div class="modal-body stack-form">
-        <div class="row-gap">
-          <label style="flex:1;"><span>题型</span><select id="ed-type">${Object.entries(TYPE_LABELS).map(([k, v]) => `<option value="${k}" ${t === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
-          <label style="flex:1;"><span>章节</span><input id="ed-chapter" value="${escapeHtml(item?.chapter || "")}" placeholder="可选"></label>
-          <label style="flex:1;"><span>难度</span><select id="ed-diff">${["简单", "中等", "困难"].map((d) => `<option ${item?.difficulty === d ? "selected" : ""}>${d}</option>`).join("")}</select></label>
-        </div>
-        <label><span>题干（支持 Markdown 与直接 Ctrl/Cmd+V 粘贴题干截图）</span><textarea id="ed-title" rows="3" required>${escapeHtml(item?.title || "")}</textarea></label>
-        <div>
-          <div class="row-gap" style="justify-content:space-between;margin-bottom:6px;">
-            <span style="font-size:0.8125rem;font-weight:600;">题干配图（<span id="ed-img-cnt">${imageCount}</span> 张，看题可见）</span>
-            <label class="btn ghost tiny">上传题干图<input id="ed-img-file" type="file" accept="image/*" hidden></label>
+        <div id="ed-preview-box" class="panel" style="padding:12px;background:var(--surface-soft);" hidden></div>
+        <div id="ed-edit-fields" class="stack-form">
+          <div class="row-gap">
+            <label style="flex:1;"><span>题型</span><select id="ed-type">${Object.entries(TYPE_LABELS).map(([k, v]) => `<option value="${k}" ${t === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+            <label style="flex:1;"><span>章节</span><input id="ed-chapter" value="${escapeHtml(item?.chapter || "")}" placeholder="可选"></label>
+            <label style="flex:1;"><span>难度</span><select id="ed-diff">${["简单", "中等", "困难"].map((d) => `<option ${item?.difficulty === d ? "selected" : ""}>${d}</option>`).join("")}</select></label>
           </div>
-          <div id="ed-img-list" class="row-gap"></div>
-        </div>
-        <label id="ed-opt-wrap"><span id="ed-opt-label">选项（每行一个；填空/简答/实操/拖动题留空）</span><textarea id="ed-options" rows="3">${escapeHtml((item?.options || []).join("\n"))}</textarea></label>
-        <label>
-          <span id="ed-ans-label">答案</span>
-          <textarea id="ed-answers" rows="4" required placeholder="输入标准答案...">${escapeHtml(ansVal)}</textarea>
-          <span id="ed-ans-hint" class="muted-text" style="font-size:0.7188rem;font-weight:400;"></span>
-        </label>
-        <div>
-          <div class="row-gap" style="justify-content:space-between;margin-bottom:6px;">
-            <span style="font-size:0.8125rem;font-weight:600;">答案配图（<span id="ed-ans-img-cnt">${ansImgCount}</span> 张，流程图/运行图，翻看答案后显示 · 支持答案框粘贴截图）</span>
-            <label class="btn ghost tiny">上传答案图<input id="ed-ans-img-file" type="file" accept="image/*" hidden></label>
+          <label><span>题干（支持 Markdown / $公式$ 与 Ctrl/Cmd+V 粘贴截图）</span><textarea id="ed-title" rows="3" required>${escapeHtml(item?.title || "")}</textarea></label>
+          <div>
+            <div class="row-gap" style="justify-content:space-between;margin-bottom:6px;">
+              <span style="font-size:0.8125rem;font-weight:600;">题干配图（<span id="ed-img-cnt">${imageCount}</span> 张，看题可见）</span>
+              <label class="btn ghost tiny">上传题干图<input id="ed-img-file" type="file" accept="image/*" hidden></label>
+            </div>
+            <div id="ed-img-list" class="row-gap"></div>
           </div>
-          <div id="ed-ans-img-list" class="row-gap"></div>
+          <div id="ed-lab-helper" class="panel" style="padding:10px;background:var(--surface-soft);" hidden>
+            <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
+              <label style="flex:1;min-width:180px;"><span>交互实验引擎类型</span>
+                <select id="ed-lab-kind">${Object.entries(LAB_KIND_META).map(([k, m]) => `<option value="${k}">${escapeHtml(m.label)} (${k})</option>`).join("")}</select>
+              </label>
+              <button type="button" id="ed-lab-apply-tpl" class="btn soft-active tiny" style="align-self:flex-end;">套用预设 JSON 模板</button>
+              <button type="button" id="ed-lab-format" class="btn ghost tiny" style="align-self:flex-end;">格式化校验</button>
+            </div>
+          </div>
+          <label id="ed-opt-wrap"><span id="ed-opt-label">选项（每行一个；填空/简答/实操/拖动题留空）</span><textarea id="ed-options" rows="4">${escapeHtml(formatOptionTextForEditor(item))}</textarea></label>
+          <label>
+            <span id="ed-ans-label">答案</span>
+            <textarea id="ed-answers" rows="4" required placeholder="输入标准答案...">${escapeHtml(ansVal)}</textarea>
+            <span id="ed-ans-hint" class="muted-text" style="font-size:0.7188rem;font-weight:400;"></span>
+          </label>
+          <div>
+            <div class="row-gap" style="justify-content:space-between;margin-bottom:6px;">
+              <span style="font-size:0.8125rem;font-weight:600;">答案配图（<span id="ed-ans-img-cnt">${ansImgCount}</span> 张，翻看答案后显示）</span>
+              <label class="btn ghost tiny">上传答案图<input id="ed-ans-img-file" type="file" accept="image/*" hidden></label>
+            </div>
+            <div id="ed-ans-img-list" class="row-gap"></div>
+          </div>
+          <label><span>解析（支持 Markdown 代码、表格与 $公式$）</span><textarea id="ed-analysis" rows="2">${escapeHtml(item?.analysis || "")}</textarea></label>
         </div>
-        <label><span>解析（支持 Markdown 代码与表格）</span><textarea id="ed-analysis" rows="2">${escapeHtml(item?.analysis || "")}</textarea></label>
       </div>
       <div class="modal-foot">
-        <span class="muted-text">支持截图粘贴自动上传</span>
+        <span class="muted-text">支持截图粘贴自动上传与实时 Markdown/公式预览</span>
         <div class="row-gap">
           <button type="button" id="ed-cancel" class="btn ghost">取消</button>
           <button type="submit" class="btn primary">保存试题</button>
@@ -113,37 +154,77 @@ export const openQuestionEditorModal = (modal, { bankId, item, onSaved }) => {
   const isNew = !item;
   const images = [...(item?.images || [])];
   const answerImages = [...(item?.answerImages || [])];
+  let previewOn = false;
   modal.hidden = false;
   modal.innerHTML = buildEditorShellHtml(item, images.length, answerImages.length);
 
+  const optsEl = modal.querySelector("#ed-options");
+  const labHelper = modal.querySelector("#ed-lab-helper");
+  const labKindSel = modal.querySelector("#ed-lab-kind");
   const syncTypeHint = () => {
     const t = modal.querySelector("#ed-type").value;
     modal.querySelector("#ed-ans-hint").textContent = ANS_HINTS[t] || "";
-    modal.querySelector("#ed-opt-label").textContent = t === "9"
-      ? '交互实验配置 JSON（如 {"kind":"pert","preset":"fig92"}）'
-      : "选项（每行一个；填空/简答/实操/拖动题留空）";
+    modal.querySelector("#ed-opt-label").textContent = t === "9" ? "交互实验配置 JSON（支持下方格式化校验）" : "选项（每行一个；填空/简答/实操/拖动题留空）";
     modal.querySelector("#ed-opt-wrap").hidden = ["2", "3", "4", "6", "7", "8"].includes(t);
+    labHelper.hidden = t !== "9";
+    if (t === "9") {
+      try { const p = JSON.parse(optsEl.value.trim()); if (p?.kind && LAB_KIND_META[p.kind]) labKindSel.value = p.kind; } catch { /* ignore */ }
+    }
   };
   createEditorImageUploader(modal, images, answerImages);
   syncTypeHint();
+
   const closeModal = () => { modal.hidden = true; };
   modal.querySelector("#ed-close").addEventListener("click", closeModal);
   modal.querySelector("#ed-cancel").addEventListener("click", closeModal);
   modal.querySelector("#ed-type").addEventListener("change", syncTypeHint);
+  modal.querySelector("#ed-lab-apply-tpl").addEventListener("click", () => {
+    const k = labKindSel.value;
+    optsEl.value = JSON.stringify(LAB_TEMPLATES[k] || { kind: k }, null, 2);
+    showToast(`已填入 ${LAB_KIND_META[k]?.label || k} 模板`, "ok");
+  });
+  modal.querySelector("#ed-lab-format").addEventListener("click", () => {
+    try {
+      const parsed = JSON.parse(optsEl.value.trim());
+      const valid = parseLabSpec({ type: "9", options: [JSON.stringify(parsed)] });
+      if (!valid) return showToast(`实验类型 kind 无效，可选：${Object.keys(LAB_KIND_META).join(", ")}`, "bad");
+      optsEl.value = JSON.stringify(parsed, null, 2);
+      showToast("实验配置校验通过并已格式化", "ok");
+    } catch { showToast("JSON 语法错误，请检查括号与引号", "bad"); }
+  });
+  modal.querySelector("#ed-toggle-preview").addEventListener("click", (e) => {
+    previewOn = !previewOn;
+    const pBox = modal.querySelector("#ed-preview-box");
+    const fBox = modal.querySelector("#ed-edit-fields");
+    e.currentTarget.textContent = previewOn ? "返回编辑" : "实时预览";
+    pBox.hidden = !previewOn;
+    fBox.hidden = previewOn;
+    if (previewOn) {
+      const t = modal.querySelector("#ed-type").value;
+      const opts = ["0", "1", "5"].includes(t) ? optsEl.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean) : [];
+      pBox.innerHTML = `
+        <div class="row-gap" style="margin-bottom:8px;"><span class="type-pill">${TYPE_LABELS[t] || "试题"}</span><span class="tag-pill">${escapeHtml(modal.querySelector("#ed-chapter").value || "未分章节")}</span></div>
+        <div class="md-content" style="font-weight:600;margin-bottom:8px;">${renderRichMarkdown(modal.querySelector("#ed-title").value)}</div>
+        ${opts.map((o, i) => `<div style="margin:4px 0 4px 12px;">${LETTERS[i] || i + 1}. ${renderInlineMarkdown(o)}</div>`).join("")}
+        <div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);color:var(--ok);"><strong>参考答案：</strong><div class="md-content">${renderRichMarkdown(modal.querySelector("#ed-answers").value)}</div></div>
+        ${modal.querySelector("#ed-analysis").value.trim() ? `<div style="margin-top:8px;"><strong>解析：</strong><div class="md-content">${renderRichMarkdown(modal.querySelector("#ed-analysis").value)}</div></div>` : ""}
+      `;
+    }
+  });
 
   modal.querySelector("#ed-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const typeVal = modal.querySelector("#ed-type").value;
-    const rawOptText = modal.querySelector("#ed-options").value.trim();
+    const rawOptText = optsEl.value.trim();
     let options = [];
     if (typeVal === "9") {
       try {
         const parsed = JSON.parse(rawOptText);
-        if (!parsed || typeof parsed !== "object" || !parsed.kind) throw new Error("missing kind");
+        if (!parseLabSpec({ type: "9", options: [JSON.stringify(parsed)] })) {
+          return showToast(`交互实验 kind 不在白名单内，请从上方下拉选择引擎`, "bad");
+        }
         options = [JSON.stringify(parsed)];
-      } catch {
-        return showToast("交互实验配置必须是包含 kind 的合法 JSON 对象", "bad");
-      }
+      } catch { return showToast("交互实验配置必须是合法 JSON 对象", "bad"); }
     } else if (!["2", "3", "4", "6", "7", "8"].includes(typeVal)) {
       options = rawOptText.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
     }

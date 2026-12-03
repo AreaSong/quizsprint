@@ -1,21 +1,22 @@
-import { aiRequest, escapeHtml, getCloudUser, showToast } from "../api.js";
+import { aiStreamRequest } from "../api-ext.js";
+import { escapeHtml, getCloudUser, showToast } from "../api.js";
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { renderRichMarkdown } from "../markdown.js";
 import { formatShanghaiDate, formatShanghaiDateTime } from "../shanghai-time.js";
 
 export { renderRichMarkdown as renderLightMarkdown };
 
-const QUICK_PROMPTS = ["详细讲讲这题", "为什么不选其他项？", "通俗举例说明", "总结易错点"];
+const QUICK_PROMPTS = ["详细讲讲这题", "分析我的错因", "为什么不选其他项？", "出同类变式题"];
 const newSessionId = () => `s_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 const getChatStorageKey = () => `qs_ai_chat_v1_${getCloudUser()?.id || "anon"}`;
+let mountSeq = 0;
 
 const formatChatTime = (ts) => {
   const text = formatShanghaiDateTime(Number(ts));
   if (!text) return "";
   const [date, time] = text.split(" ");
   const hhmm = time.slice(0, 5);
-  if (date === formatShanghaiDate()) return hhmm;
-  return `${date.slice(5)} ${hhmm}`;
+  return date === formatShanghaiDate() ? hhmm : `${date.slice(5)} ${hhmm}`;
 };
 
 const sessionTitleOf = (sess) => {
@@ -71,14 +72,17 @@ const writeLocalStore = (store) => {
 
 const loadQuestionState = (qid, cloudFallback = null) => {
   const localRaw = readLocalStore()[qid];
+  if (localRaw && cloudFallback) {
+    const localSt = normalizeQuestionState(localRaw);
+    const cloudSt = normalizeQuestionState(cloudFallback);
+    return Number(cloudSt.updatedAt || 0) > Number(localSt.updatedAt || 0) ? cloudSt : localSt;
+  }
   if (localRaw) return normalizeQuestionState(localRaw);
   return normalizeQuestionState(cloudFallback);
 };
 
 const persistQuestionState = (qid, qState) => {
-  const kept = qState.sessions
-    .filter((s) => s.messages.length > 0 || s.id === qState.activeId)
-    .slice(0, 10);
+  const kept = qState.sessions.filter((s) => s.messages.length > 0 || s.id === qState.activeId).slice(0, 10);
   const saved = { activeId: qState.activeId, updatedAt: Date.now(), sessions: kept };
   const store = readLocalStore();
   if (saved.sessions.some((s) => s.messages.length > 0)) store[qid] = saved;
@@ -90,7 +94,13 @@ const compactForCloud = (qState) => {
   const nonEmpty = qState.sessions
     .filter((s) => s.messages.length > 0)
     .slice(0, 5)
-    .map((s) => ({ ...s, title: sessionTitleOf(s), customTitle: Boolean(s.customTitle), messages: s.messages.slice(-12) }));
+    .map((s) => ({
+      ...s,
+      title: sessionTitleOf(s),
+      customTitle: Boolean(s.customTitle),
+      messages: s.messages.filter((m) => !m.isError).slice(-12)
+    }))
+    .filter((s) => s.messages.length > 0);
   if (!nonEmpty.length) return null;
   const activeId = nonEmpty.some((s) => s.id === qState.activeId) ? qState.activeId : nonEmpty[0].id;
   return { activeId, updatedAt: Date.now(), sessions: nonEmpty };
@@ -101,7 +111,7 @@ const renderMessagesBodyHtml = (sess, sending, elapsedSec, hasNoteHook) => {
   if (!messages.length && !sending) {
     return `
       <div class="ai-empty-state">
-        <div class="muted-text" style="font-size:0.7813rem;">点击快捷问题，或直接在下方输入疑问</div>
+        <div class="muted-text" style="font-size:0.7813rem;">点击快捷问题，或直接在下方输入疑问（支持流式实时输出）</div>
         <div class="ai-quick-row">
           ${QUICK_PROMPTS.map((p) => `<button type="button" class="btn ghost tiny js-ai-quick" data-q="${escapeHtml(p)}">${escapeHtml(p)}</button>`).join("")}
         </div>
@@ -114,25 +124,26 @@ const renderMessagesBodyHtml = (sess, sending, elapsedSec, hasNoteHook) => {
   const items = messages.map((m, idx) => {
     const safeRole = m.role === "user" ? "user" : "assistant";
     const isUser = safeRole === "user";
-    const bodyHtml = isUser ? escapeHtml(m.content) : renderRichMarkdown(m.content);
+    const bodyHtml = isUser ? escapeHtml(m.content) : renderRichMarkdown(m.content || (sending ? "思考中..." : ""));
     const tLabel = formatChatTime(m.ts);
     const actionsHtml = `
       <div class="ai-msg-actions" style="justify-content:space-between;align-items:center;">
         <div class="row-gap" style="gap:10px;">
-          ${!isUser ? `<button type="button" class="ai-act-btn js-ai-copy" data-idx="${idx}">复制</button>` : ""}
-          ${!isUser && hasNoteHook ? `<button type="button" class="ai-act-btn js-ai-to-note" data-idx="${idx}">写入笔记</button>` : ""}
+          ${m.isError ? `<button type="button" class="ai-act-btn js-ai-retry" data-idx="${idx}">重试</button>` : ""}
+          ${!isUser && !m.isError ? `<button type="button" class="ai-act-btn js-ai-copy" data-idx="${idx}">复制</button>` : ""}
+          ${!isUser && !m.isError && hasNoteHook ? `<button type="button" class="ai-act-btn js-ai-to-note" data-idx="${idx}">写入笔记</button>` : ""}
           <button type="button" class="ai-act-btn js-ai-del-msg" data-idx="${idx}">删除</button>
         </div>
         ${tLabel ? `<span class="muted-text" style="font-size:0.6875rem;font-variant-numeric:tabular-nums;">${escapeHtml(tLabel)}</span>` : ""}
       </div>
     `;
-    return `<div class="ai-msg ${safeRole}"><div class="ai-msg-bubble">${bodyHtml}${actionsHtml}</div></div>`;
+    return `<div class="ai-msg ${safeRole}${m.isError ? " is-err" : ""}"><div class="ai-msg-bubble">${bodyHtml}${actionsHtml}</div></div>`;
   }).join("");
-  const thinkingHtml = sending ? `
+  const thinkingHtml = sending && !messages[messages.length - 1]?.content ? `
     <div class="ai-msg assistant"><div class="ai-msg-bubble">
       <div class="ai-thinking">
         <span class="ai-spinner" aria-hidden="true"></span>
-        <span>AI 正在思考</span>
+        <span>AI 正在生成</span>
         <span class="ai-dots" aria-hidden="true"><i></i><i></i><i></i></span>
         <span class="ai-elapsed">${elapsedSec}s</span>
       </div>
@@ -165,12 +176,18 @@ const buildAiHeadHtml = (qState, canWide) => {
 
 export const mountAiChatWidget = (rootEl, question, options = {}) => {
   if (!rootEl || !question) return;
+  mountSeq += 1;
+  const myToken = String(mountSeq);
+  rootEl.dataset.aiMount = myToken;
+  const isMounted = () => document.body.contains(rootEl) && rootEl.dataset.aiMount === myToken;
+
   const qid = question.id;
   const { isWide = false, onToggleWide = null, onAppendNote = null, autoPrompt = "", initialState = null, initialMessages = null, onHistoryChange = null } = options;
   const qState = loadQuestionState(qid, initialState || initialMessages);
   let sending = false;
   let elapsedSec = 0;
   let elapsedTimer = null;
+  let activeAbort = null;
 
   const stopElapsed = () => { if (elapsedTimer) clearInterval(elapsedTimer); elapsedTimer = null; };
   const getActiveSession = () => qState.sessions.find((s) => s.id === qState.activeId) || qState.sessions[0];
@@ -187,23 +204,48 @@ export const mountAiChatWidget = (rootEl, question, options = {}) => {
     if (!content || sending) return;
     const cur = getActiveSession();
     cur.messages.push({ role: "user", content, ts: Date.now() });
+    const aiMsg = { role: "assistant", content: "", ts: Date.now() };
+    cur.messages.push(aiMsg);
     syncHistory();
-    sending = true; elapsedSec = 0; stopElapsed(); render();
+    sending = true; elapsedSec = 0; stopElapsed();
+    activeAbort = new AbortController();
+    render();
     elapsedTimer = setInterval(() => {
-      if (!document.body.contains(rootEl) || !sending) return stopElapsed();
+      if (!isMounted() || !sending) { activeAbort?.abort(); return stopElapsed(); }
       elapsedSec += 1;
       const el = rootEl.querySelector(".ai-elapsed");
       if (el) el.textContent = `${elapsedSec}s`;
     }, 1000);
     try {
-      const apiMessages = cur.messages.map(({ role, content: c }) => ({ role, content: c }));
-      const res = await aiRequest("/api/ai/chat", { question, messages: apiMessages });
-      cur.messages.push({ role: "assistant", content: res.reply || "暂无回复", ts: Date.now() });
+      const apiMessages = cur.messages.slice(0, -1).filter((m) => !m.isError).map(({ role, content: c }) => ({ role, content: c }));
+      let lastPaint = 0;
+      const full = await aiStreamRequest("/api/ai/chat/stream", { question, messages: apiMessages }, {
+        signal: activeAbort.signal,
+        onDelta: (_delta, acc) => {
+          aiMsg.content = acc;
+          if (isMounted() && Date.now() - lastPaint > 60) {
+            lastPaint = Date.now();
+            const listEl = rootEl.querySelector(".ai-msg-list");
+            if (listEl) {
+              listEl.innerHTML = renderMessagesBodyHtml(cur, sending, elapsedSec, typeof onAppendNote === "function");
+              listEl.scrollTop = listEl.scrollHeight;
+            }
+          }
+        }
+      });
+      aiMsg.content = full || aiMsg.content || "暂无回复";
+      aiMsg.ts = Date.now();
     } catch (err) {
-      cur.messages.push({ role: "assistant", content: `请求失败：${err.message}`, ts: Date.now() });
-      showToast(err.message, "bad");
+      if (err?.name === "AbortError") {
+        aiMsg.content = aiMsg.content ? `${aiMsg.content}\n\n*（已停止生成）*` : "已停止生成";
+      } else {
+        aiMsg.isError = true;
+        aiMsg.content = `请求失败：${err.message}`;
+        if (isMounted()) showToast(err.message, "bad");
+      }
     } finally {
-      sending = false; stopElapsed(); syncHistory(); render();
+      sending = false; activeAbort = null; stopElapsed(); syncHistory();
+      if (isMounted()) render();
     }
   };
 
@@ -233,7 +275,7 @@ export const mountAiChatWidget = (rootEl, question, options = {}) => {
     cur.customTitle = Boolean(nextTitle);
     cur.title = nextTitle || sessionTitleOf({ ...cur, customTitle: false });
     syncHistory();
-    render();
+    if (isMounted()) render();
   };
 
   const deleteActiveSession = async () => {
@@ -250,10 +292,11 @@ export const mountAiChatWidget = (rootEl, question, options = {}) => {
       qState.sessions[0].customTitle = false;
     }
     syncHistory();
-    render();
+    if (isMounted()) render();
   };
 
   const render = () => {
+    if (!isMounted()) return;
     const cur = getActiveSession();
     const canWide = typeof onToggleWide === "function";
     const hasNoteHook = typeof onAppendNote === "function";
@@ -263,7 +306,7 @@ export const mountAiChatWidget = (rootEl, question, options = {}) => {
         <div class="ai-msg-list">${renderMessagesBodyHtml(cur, sending, elapsedSec, hasNoteHook)}</div>
         <form class="ai-input-row js-ai-form">
           <input class="js-ai-input" type="text" placeholder="针对本题向 AI 提问..." ${sending ? "disabled" : ""}>
-          <button type="submit" class="btn primary tiny" ${sending ? "disabled" : ""}>${sending ? "思考中" : "发送"}</button>
+          ${sending ? '<button type="button" class="btn danger tiny js-ai-stop">停止</button>' : '<button type="submit" class="btn primary tiny">发送</button>'}
         </form>
       </div>
     `;
@@ -275,7 +318,18 @@ export const mountAiChatWidget = (rootEl, question, options = {}) => {
     rootEl.querySelector(".js-ai-rename")?.addEventListener("click", renameActiveSession);
     rootEl.querySelector(".js-ai-del")?.addEventListener("click", deleteActiveSession);
     rootEl.querySelector(".js-ai-wide")?.addEventListener("click", () => onToggleWide?.());
+    rootEl.querySelector(".js-ai-stop")?.addEventListener("click", () => activeAbort?.abort());
     rootEl.querySelectorAll(".js-ai-quick").forEach((btn) => btn.addEventListener("click", () => sendQuestion(btn.dataset.q)));
+    rootEl.querySelectorAll(".js-ai-retry").forEach((btn) => btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.idx);
+      let prevUserIdx = -1;
+      for (let i = idx - 1; i >= 0; i -= 1) {
+        if (cur.messages[i]?.role === "user") { prevUserIdx = i; break; }
+      }
+      const prevContent = prevUserIdx >= 0 ? cur.messages[prevUserIdx].content : "";
+      cur.messages.splice(idx, 1);
+      if (prevUserIdx >= 0) { cur.messages.splice(prevUserIdx, 1); sendQuestion(prevContent); } else render();
+    }));
     rootEl.querySelectorAll(".js-ai-copy").forEach((btn) => btn.addEventListener("click", () => {
       const msg = cur.messages[Number(btn.dataset.idx)];
       if (msg) navigator.clipboard?.writeText(msg.content).then(() => showToast("已复制回答", "ok")).catch(() => {});

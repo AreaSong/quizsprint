@@ -299,6 +299,7 @@
         },
         questionBankMode: "both",
         archiveRemoteHits: true,
+        localBankId: "",
         queryApis: [
           {
             name: "题库",
@@ -481,13 +482,23 @@
     "3": "3",
     "4": "4",
     "5": "5",
-    "6": "4",
+    "6": "6",
+    "7": "7",
+    "8": "8",
+    "9": "9",
     单选题: "0",
     多选题: "1",
     填空题: "2",
     判断题: "3",
     简答题: "4",
-    不定项选择题: "5"
+    不定项选择题: "5",
+    实操题: "6",
+    编程题: "6",
+    排序题: "7",
+    配对题: "8",
+    匹配题: "8",
+    交互实验题: "9",
+    实验题: "9"
   };
   const toLocalBankOrigin = (url2) => {
     const raw = String(url2 || "").trim().replace(/\/$/, "");
@@ -584,6 +595,25 @@
       ontimeout: () => resolve(null)
     });
   });
+  const fetchLocalBanks = () => new Promise((resolve) => {
+    const { origin, key } = getLocalBankConfig();
+    _GM_xmlhttpRequest({
+      url: `${origin}/banks`,
+      method: "GET",
+      headers: key ? { "X-API-Key": key } : {},
+      timeout: 5e3,
+      onload: (response) => {
+        try {
+          const data = JSON.parse(response.responseText);
+          resolve(response.status >= 200 && response.status < 300 ? { ok: true, banks: Array.isArray(data.banks) ? data.banks : [] } : { ok: false, msg: data.msg || `HTTP ${response.status}` });
+        } catch (error) {
+          resolve({ ok: false, msg: "响应解析失败" });
+        }
+      },
+      onerror: () => resolve({ ok: false, msg: `无法连接 ${origin}` }),
+      ontimeout: () => resolve({ ok: false, msg: `连接超时 (${origin})` })
+    });
+  });
   const archiveRemoteHit = async (question, answers) => {
     const configStore = useConfigStore();
     if (!configStore.archiveRemoteHits)
@@ -591,13 +621,15 @@
     const payload = collectLocalQuestion(question, answers);
     if (!payload)
       return null;
-    const result = await postLocalBank("/questions", { ...payload, skipIfExists: true });
+    const bankId = String(configStore.localBankId || "").trim();
+    const result = await postLocalBank("/questions", { ...payload, ...(bankId ? { bankId } : {}), skipIfExists: true });
     return result && result.code === 200 ? result : null;
   };
   const getAnswerFrom = async (question, api, options = {}) => {
     var _a;
     const configStore = useConfigStore();
     const localRequest = isLocalQuestionBank(api);
+    const localBankId = localRequest ? String(configStore.localBankId || "").trim() : "";
     const headers = localRequest ? (api.token ? { "Content-Type": "application/json", "X-API-Key": api.token } : { "Content-Type": "application/json" }) : createApiHeaders(question.refer);
     let data = "";
     try {
@@ -608,6 +640,7 @@
         workType: question.workType,
         id: ((_a = question.refer.match(/courseId=(\d+)/)) == null ? void 0 : _a[1]) || "",
         key: api.token,
+        ...(localBankId ? { bankId: localBankId } : {}),
         ...localRequest ? {} : { questionData: question.element && question.element.outerHTML || "" }
       });
     } catch (error) {
@@ -625,7 +658,7 @@
         timeout: 15e3,
         onload: (response) => {
           if (response.status && (response.status < 200 || response.status >= 300)) {
-            resolve(handleError(localRequest ? `本地题库返回 ${response.status}` : `请求失败(${response.status})`));
+            resolve(handleError(localRequest ? `自建题库返回 ${response.status}` : `请求失败(${response.status})`));
             return;
           }
           try {
@@ -635,8 +668,8 @@
             resolve(handleError("解析出错"));
           }
         },
-        onerror: () => resolve(handleError(localRequest ? "连不上本地题库，请确认服务已启动，并允许油猴访问 127.0.0.1" : "请求出错")),
-        ontimeout: () => resolve(handleError(localRequest ? "本地题库超时" : "请求超时"))
+        onerror: () => resolve(handleError(localRequest ? `连不上自建题库（${toLocalBankOrigin(api.url)}），请确认服务已启动并允许油猴访问该域名` : "请求出错")),
+        ontimeout: () => resolve(handleError(localRequest ? "自建题库超时" : "请求超时"))
       });
     });
   };
@@ -811,7 +844,20 @@
     },
     setup(__props) {
       const isTokenEditing = vue.ref(false);
+      const isLocalTokenEditing = vue.ref(false);
+      const localBanks = vue.ref([]);
+      const localStatusMsg = vue.ref("");
       const configStore = useConfigStore();
+      const refreshLocalBanks = async () => {
+        localStatusMsg.value = "连接中...";
+        const res = await fetchLocalBanks();
+        if (res.ok) {
+          localBanks.value = res.banks;
+          localStatusMsg.value = `已连接（${res.banks.length} 个题库）`;
+        } else {
+          localStatusMsg.value = res.msg || "连接失败";
+        }
+      };
       return (_ctx, _cache) => {
         const _component_el_divider = vue.resolveComponent("el-divider");
         const _component_el_checkbox = vue.resolveComponent("el-checkbox");
@@ -923,7 +969,9 @@
               style: "margin-top:6px;",
               modelValue: vue.unref(configStore).queryApis[1] && vue.unref(configStore).queryApis[1].token,
               "onUpdate:modelValue": ($event) => vue.unref(configStore).queryApis[1] && (vue.unref(configStore).queryApis[1].token = $event),
-              type: isTokenEditing.value ? "text" : "password",
+              type: isLocalTokenEditing.value ? "text" : "password",
+              onFocus: () => isLocalTokenEditing.value = true,
+              onBlur: () => isLocalTokenEditing.value = false,
               placeholder: "自建题库 X-API-Key（本地免填，公网必填）"
             }, {
               prepend: vue.withCtx(() => [
@@ -936,6 +984,28 @@
               ]),
               _: 1
             }, 8, ["modelValue", "type"]), [
+              [vue.vShow, vue.unref(configStore).questionBankMode !== "remote"]
+            ]),
+            vue.withDirectives(vue.createElementVNode("div", {
+              style: "margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;"
+            }, [
+              vue.createElementVNode("select", {
+                style: "flex:1;min-width:120px;height:28px;border:1px solid #dcdfe6;border-radius:4px;padding:0 6px;font-size:12px;background:#fff;",
+                value: vue.unref(configStore).localBankId || "",
+                onChange: ($event) => vue.unref(configStore).localBankId = $event.target.value
+              }, [
+                vue.createElementVNode("option", { value: "" }, "默认全部/自动归档"),
+                ...(localBanks.value || []).map((b) => vue.createElementVNode("option", { key: b.id, value: b.id }, `${b.name} (${b.questionCount || 0})`))
+              ]),
+              vue.createVNode(_component_el_button, {
+                size: "small",
+                onClick: refreshLocalBanks
+              }, {
+                default: vue.withCtx(() => [vue.createTextVNode("测连/拉库")]),
+                _: 1
+              }),
+              localStatusMsg.value ? vue.createElementVNode("span", { style: "font-size:11px;color:#606266;" }, localStatusMsg.value) : null
+            ]), [
               [vue.vShow, vue.unref(configStore).questionBankMode !== "remote"]
             ])
           ]),

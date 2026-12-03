@@ -1,4 +1,5 @@
 import { apiRequest, escapeHtml, showToast } from "../api.js";
+import { openConfirmDialog } from "../dialog.js";
 import { formatShanghaiDateTime } from "../shanghai-time.js";
 
 const formatSize = (bytes) => {
@@ -6,11 +7,12 @@ const formatSize = (bytes) => {
   return n >= 1024 * 1024 ? `${(n / (1024 * 1024)).toFixed(2)} MB` : `${(n / 1024).toFixed(1)} KB`;
 };
 
-export const buildAutoBackupListHtml = (backups = [], cfg = {}, resolvedDir = "") => {
+export const buildAutoBackupListHtml = (backups = [], cfg = {}, resolvedDir = "", showAll = false) => {
   const enabled = cfg.enabled !== false;
   const interval = cfg.intervalHours ?? 24;
   const keep = cfg.keepCount ?? 7;
   const fmt = cfg.format === "db" ? "db" : "full";
+  const visible = showAll ? backups : backups.slice(0, 8);
   return `
   <div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);">
     <div class="row-gap" style="justify-content:space-between;margin-bottom:8px;">
@@ -43,19 +45,21 @@ export const buildAutoBackupListHtml = (backups = [], cfg = {}, resolvedDir = ""
         <button type="submit" id="sys-bak-cfg-save" class="btn primary tiny">保存备份策略</button>
       </div>
     </form>
-    <div class="row-gap" style="gap:6px;">
-      ${backups.slice(0, 8).map((b) => `
+    <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+      ${visible.map((b) => `
         <span class="badge" style="gap:6px;padding-right:6px;">
           <a href="/api/admin/backups/${encodeURIComponent(b.name)}" style="color:inherit;text-decoration:none;" title="${escapeHtml(formatShanghaiDateTime(b.createdAt))}">${escapeHtml(b.name)} (${formatSize(b.sizeBytes)})</a>
+          <button type="button" class="js-restore-auto-bak" data-name="${escapeHtml(b.name)}" title="从此快照一键恢复" style="border:0;background:transparent;color:var(--accent);cursor:pointer;padding:0 2px;font-weight:700;">恢复</button>
           <button type="button" class="js-del-auto-bak" data-name="${escapeHtml(b.name)}" title="删除此快照" style="border:0;background:transparent;color:inherit;cursor:pointer;padding:0 2px;font-weight:700;">×</button>
         </span>
       `).join("") || '<span class="muted-text" style="font-size:0.75rem;">该目录下暂无自动备份快照，点击右侧「立即生成快照」即可写入</span>'}
+      ${backups.length > 8 ? `<button type="button" id="sys-bak-toggle-all" class="btn ghost tiny">${showAll ? "收起快照" : `展开全部 (${backups.length})`}</button>` : ""}
     </div>
   </div>
 `;
 };
 
-export const bindAutoBackupConfig = (container, { onSaved, onDelete } = {}) => {
+export const bindAutoBackupConfig = (container, { onSaved, onDelete, onRestore, onToggleShowAll } = {}) => {
   container.querySelector("#sys-bak-cfg-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
@@ -73,9 +77,34 @@ export const bindAutoBackupConfig = (container, { onSaved, onDelete } = {}) => {
       await onSaved?.(res);
     } catch (err) { showToast(err.message, "bad"); }
   });
-  container.querySelectorAll(".js-del-auto-bak").forEach((btn) => btn.addEventListener("click", async () => {
+  container.querySelector("#sys-bak-toggle-all")?.addEventListener("click", () => onToggleShowAll?.());
+  container.querySelectorAll(".js-restore-auto-bak").forEach((btn) => btn.addEventListener("click", async () => {
+    const name = btn.dataset.name;
+    const ok = await openConfirmDialog({
+      title: "从服务器快照恢复",
+      message: `确定使用本地快照「${name}」覆盖当前数据库与配图吗？恢复前会自动保留一份 pre-restore 快照。`,
+      confirmText: "确认恢复",
+      danger: true
+    });
+    if (!ok) return;
     try {
-      await apiRequest(`/api/admin/backups/${encodeURIComponent(btn.dataset.name)}`, { method: "DELETE" });
+      showToast("正在从快照恢复数据...");
+      const res = await apiRequest(`/api/admin/backups/${encodeURIComponent(name)}/restore`, { method: "POST" });
+      showToast(res.msg || "数据库恢复完成", "ok");
+      await onRestore?.(res, name);
+    } catch (err) { showToast(err.message, "bad"); }
+  }));
+  container.querySelectorAll(".js-del-auto-bak").forEach((btn) => btn.addEventListener("click", async () => {
+    const name = btn.dataset.name;
+    const ok = await openConfirmDialog({
+      title: "删除备份快照",
+      message: `确定永久删除服务器快照「${name}」吗？删除后无法找回。`,
+      confirmText: "确认删除",
+      danger: true
+    });
+    if (!ok) return;
+    try {
+      await apiRequest(`/api/admin/backups/${encodeURIComponent(name)}`, { method: "DELETE" });
       showToast("已删除备份快照", "ok");
       await onDelete?.();
     } catch (err) { showToast(err.message, "bad"); }
@@ -133,34 +162,70 @@ export const buildSiteConfigCardHtml = (cfg = {}) => {
 `;
 };
 
-export const buildAuditLogsCardHtml = (logs = []) => `
+const buildAuditRowsHtml = (logs = []) => logs.map((l) => `
+  <tr>
+    <td data-label="时间" class="muted-text" style="white-space:nowrap;">${escapeHtml(formatShanghaiDateTime(l.createdAt) || "-")}</td>
+    <td data-label="操作人">${escapeHtml(l.actor)}</td>
+    <td data-label="动作"><code>${escapeHtml(l.action)}</code></td>
+    <td data-label="对象">${escapeHtml(l.target || "-")}</td>
+    <td data-label="详情" class="muted-text">${escapeHtml(l.detail || "-")}</td>
+    <td data-label="IP" class="muted-text">${escapeHtml(l.ip || "-")}</td>
+  </tr>
+`).join("") || '<tr><td colspan="6" class="muted-text">暂无匹配审计记录</td></tr>';
+
+export const buildAuditLogsCardHtml = (logs = [], filter = { q: "", action: "" }) => `
   <section class="panel sys-card full-span">
-    <div class="row-gap" style="justify-content:space-between;">
+    <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
       <div>
         <h3 style="margin:0;font-size:1rem;">高危操作审计日志</h3>
         <span class="muted-text">自动记录删题库、清空试题、权限变更、恢复备份与站点配置操作（保留最近 1000 条）</span>
       </div>
-      <span class="badge">${logs.length} 条记录</span>
+      <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+        <input id="aud-q" type="search" value="${escapeHtml(filter.q || "")}" placeholder="筛选操作人/对象/详情..." style="width:170px;">
+        <input id="aud-act" type="search" value="${escapeHtml(filter.action || "")}" placeholder="动作前缀如 user." style="width:130px;">
+        <button type="button" id="aud-search-btn" class="btn ghost tiny">筛选</button>
+        <button type="button" id="aud-export-btn" class="btn ghost tiny">导出 CSV</button>
+        <span id="aud-count" class="badge">${logs.length} 条记录</span>
+      </div>
     </div>
-    <div class="table-wrap" style="max-height:240px;overflow-y:auto;">
+    <div class="table-wrap" style="max-height:260px;overflow-y:auto;">
       <table class="data-table mobile-card-table" style="margin-top:0;">
         <thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>对象</th><th>详情</th><th>IP</th></tr></thead>
-        <tbody>
-          ${logs.map((l) => `
-            <tr>
-              <td data-label="时间" class="muted-text" style="white-space:nowrap;">${escapeHtml(formatShanghaiDateTime(l.createdAt) || "-")}</td>
-              <td data-label="操作人">${escapeHtml(l.actor)}</td>
-              <td data-label="动作"><code>${escapeHtml(l.action)}</code></td>
-              <td data-label="对象">${escapeHtml(l.target || "-")}</td>
-              <td data-label="详情" class="muted-text">${escapeHtml(l.detail || "-")}</td>
-              <td data-label="IP" class="muted-text">${escapeHtml(l.ip || "-")}</td>
-            </tr>
-          `).join("") || '<tr><td colspan="6" class="muted-text">暂无审计记录</td></tr>'}
-        </tbody>
+        <tbody id="aud-tbody">${buildAuditRowsHtml(logs)}</tbody>
       </table>
     </div>
   </section>
 `;
+
+export const bindAuditLogsCard = (container, { getLogs, onFilter }) => {
+  const runFilter = async () => {
+    const q = container.querySelector("#aud-q")?.value.trim() || "";
+    const action = container.querySelector("#aud-act")?.value.trim() || "";
+    const logs = await onFilter?.({ q, action });
+    if (Array.isArray(logs)) {
+      const tbody = container.querySelector("#aud-tbody");
+      const cnt = container.querySelector("#aud-count");
+      if (tbody) tbody.innerHTML = buildAuditRowsHtml(logs);
+      if (cnt) cnt.textContent = `${logs.length} 条记录`;
+    }
+  };
+  container.querySelector("#aud-search-btn")?.addEventListener("click", runFilter);
+  container.querySelector("#aud-q")?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); runFilter(); } });
+  container.querySelector("#aud-act")?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); runFilter(); } });
+  container.querySelector("#aud-export-btn")?.addEventListener("click", () => {
+    const rows = getLogs?.() || [];
+    if (!rows.length) return showToast("当前没有可导出的审计日志", "bad");
+    const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csv = ["时间,操作人,动作,对象,详情,IP", ...rows.map((l) => [formatShanghaiDateTime(l.createdAt), l.actor, l.action, l.target, l.detail, l.ip].map(esc).join(","))].join("\n");
+    const blob = new Blob([`\uFEFF${csv}\n`], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `quizsprint-audit-logs.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    showToast(`已导出 ${rows.length} 条审计日志`, "ok");
+  });
+};
 
 export const bindSiteConfigCard = (container, onUpdated) => {
   const listEl = container.querySelector("#site-exam-notices-list");

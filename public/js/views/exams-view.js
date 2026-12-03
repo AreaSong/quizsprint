@@ -1,31 +1,8 @@
-import { apiRequest, escapeHtml, getCloudUser, showToast, TYPE_LABELS } from "../api.js";
-import { openConfirmDialog, openFormDialog } from "../dialog.js";
+import { apiRequest, escapeHtml, printQuestionsDocument, showToast } from "../api.js";
+import { openConfirmDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
-import { renderRichMarkdown } from "../markdown.js";
-import { startStudyTracker } from "../study-tracker.js";
 import { openCreateExamModal, openEditExamModal, openMySubmissionsModal, openSubmissionsModal } from "./exam-modals.js";
-import { bindAndRestoreExamInputs, renderExamQuestionInputHtml } from "./exam-room-inputs.js";
-
-let activeExamCleanup = null;
-
-const getExamDraftKey = (examId) => `quizsprint_exam_draft_${examId}_${getCloudUser()?.id || "anon"}`;
-
-const loadExamDraft = (examId) => {
-  try {
-    const raw = localStorage.getItem(getExamDraftKey(examId));
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-};
-
-const saveExamDraft = (examId, draft) => {
-  try { localStorage.setItem(getExamDraftKey(examId), JSON.stringify(draft)); } catch { /* ignore */ }
-};
-
-const clearExamDraft = (examId) => {
-  try { localStorage.removeItem(getExamDraftKey(examId)); } catch { /* ignore */ }
-};
+import { cleanupActiveExamRoom, renderExamRoom } from "./exam-room-view.js";
 
 const getExamStatus = (ex) => {
   const now = Date.now();
@@ -39,6 +16,7 @@ const getExamStatus = (ex) => {
 const renderExamCardHtml = (ex, isAdmin) => {
   const st = getExamStatus(ex);
   const locked = ex.hasAccessCode ?? Boolean(ex.accessCode);
+  const groups = Array.isArray(ex.targetGroups) ? ex.targetGroups : [];
   return `
     <div class="bank-card" data-eid="${escapeHtml(ex.id)}">
       <div>
@@ -52,6 +30,7 @@ const renderExamCardHtml = (ex, isAdmin) => {
           <span class="badge">限切屏 ${ex.maxTabSwitches} 次</span>
           ${ex.maxAttempts > 0 ? `<span class="badge warn">限考 ${ex.maxAttempts} 次</span>` : ""}
           ${ex.startTime || ex.endTime ? '<span class="badge">限时窗口</span>' : ""}
+          ${groups.length ? `<span class="badge ok">限班：${escapeHtml(groups.join(" / "))}</span>` : ""}
         </div>
       </div>
       <div class="row-gap">
@@ -60,6 +39,7 @@ const renderExamCardHtml = (ex, isAdmin) => {
         ${isAdmin ? `
           <button class="btn ghost tiny" data-act="edit">编辑</button>
           <button class="btn ghost tiny" data-act="dup">复制</button>
+          <button class="btn ghost tiny" data-act="print">打印试卷</button>
           <button class="btn ghost tiny" data-act="subs">成绩单/阅卷</button>
           <button class="btn danger tiny" data-act="del">删除</button>
         ` : ""}
@@ -72,16 +52,13 @@ const renderEmptyExamsHtml = (isAdmin) => `
   <div class="empty-state">
     <div class="empty-state-icon">${iconSvg("clock", 22)}</div>
     <strong style="font-size:0.9375rem;">暂无在线考试</strong>
-    <p class="muted-text" style="margin:0;">管理员可发起在线考试，支持按题型配分、限时窗口、防切屏与简答题人工阅卷。</p>
+    <p class="muted-text" style="margin:0;">管理员可发起在线考试，支持按题型配分、定向班级、限时窗口、防切屏与按题批量阅卷。</p>
     ${isAdmin ? '<button type="button" id="ex-empty-create" class="btn primary tiny" style="margin-top:4px;">+ 发起新考试</button>' : ""}
   </div>
 `;
 
 export const renderExamsView = async (container, ctx) => {
-  if (activeExamCleanup) {
-    activeExamCleanup();
-    activeExamCleanup = null;
-  }
+  cleanupActiveExamRoom();
   const { banks, activeBankId, isAdmin, isLoggedIn, routeParams = {}, onRequireLogin, onRequireUserLogin } = ctx;
 
   if (routeParams.examId) {
@@ -114,7 +91,7 @@ export const renderExamsView = async (container, ctx) => {
         <div class="row-gap" style="justify-content:space-between;">
           <div>
             <h2 style="margin:0;">在线考试中心</h2>
-            <span class="muted-text">按题型抽题或固定组卷 · 时间窗与限考管控 · 防切屏与人工阅卷</span>
+            <span class="muted-text">服务端会话续考 · 按题型或固定组卷 · 定向班级与限考管控 · 按题阅卷与得分率分析</span>
           </div>
           <div class="row-gap">
             <button id="ex-my-subs-btn" class="btn ghost">${iconSvg("list", 15)}<span>我的成绩单</span></button>
@@ -147,11 +124,7 @@ export const renderExamsView = async (container, ctx) => {
   container.querySelector("#ex-create-btn").addEventListener("click", () => {
     if (!isAdmin) return onRequireLogin();
     if (!banks.length) return showToast("请先创建题库", "bad");
-    openCreateExamModal(modal, {
-      banks,
-      activeBankId,
-      onCreated: () => renderExamsView(container, ctx)
-    });
+    openCreateExamModal(modal, { banks, activeBankId, onCreated: () => renderExamsView(container, ctx) });
   });
 
   container.querySelectorAll(".bank-card").forEach((card) => {
@@ -162,36 +135,33 @@ export const renderExamsView = async (container, ctx) => {
       if (!btn) return;
       const act = btn.dataset.act;
       if (act === "enter") {
-        if (!isLoggedIn) {
-          showToast("请先登录账号后再进入考场", "bad");
-          return onRequireUserLogin();
-        }
+        if (!isLoggedIn) { showToast("请先登录账号后再进入考场", "bad"); return onRequireUserLogin(); }
         return renderExamRoom(container, eid, "", ctx);
       }
       if (act === "copy") {
         const link = `${location.origin}/#exam=${eid}`;
         navigator.clipboard?.writeText(link).catch(() => {});
-        showToast(`已复制考场链接：${link}`, "ok");
+        return showToast(`已复制考场链接：${link}`, "ok");
+      }
+      if (act === "print" && ex) {
+        try {
+          const res = await apiRequest(`/api/exams/${encodeURIComponent(eid)}`);
+          printQuestionsDocument(ex.title, res.exam?.questionsSnapshot || [], false, { paperHeader: true });
+        } catch (err) { showToast(err.message, "bad"); }
         return;
       }
       if (act === "del") {
-        const ok = await openConfirmDialog({ title: "删除考试", message: "确定删除该考试及其全部成绩记录吗？", confirmText: "确认删除", danger: true });
-        if (!ok) return;
+        if (!(await openConfirmDialog({ title: "删除考试", message: "确定删除该考试及其全部成绩记录吗？", confirmText: "确认删除", danger: true }))) return;
         try {
           await apiRequest(`/api/exams/${encodeURIComponent(eid)}`, { method: "DELETE" });
           showToast("已删除", "ok");
           renderExamsView(container, ctx);
-        } catch (err) {
-          showToast(err.message, "bad");
-        }
+        } catch (err) { showToast(err.message, "bad"); }
         return;
       }
-      if (act === "edit" && ex) {
-        return openEditExamModal(modal, { exam: ex, onUpdated: () => renderExamsView(container, ctx) });
-      }
+      if (act === "edit" && ex) return openEditExamModal(modal, { exam: ex, onUpdated: () => renderExamsView(container, ctx) });
       if (act === "dup" && ex) {
-        const ok = await openConfirmDialog({ title: "复制考试", message: `确定复制「${ex.title}」生成一场新考试吗？（含相同试题与规则，不含历史成绩）`, confirmText: "确认复制" });
-        if (!ok) return;
+        if (!(await openConfirmDialog({ title: "复制考试", message: `确定复制「${ex.title}」生成一场新考试吗？（含相同试题与规则，不含历史成绩）`, confirmText: "确认复制" }))) return;
         try {
           await apiRequest(`/api/exams/${encodeURIComponent(eid)}/duplicate`, { method: "POST" });
           showToast("已复制新考试场次", "ok");
@@ -211,198 +181,8 @@ export const renderExamsView = async (container, ctx) => {
               }
             }
           });
-        } catch (err) {
-          showToast(err.message, "bad");
-        }
+        } catch (err) { showToast(err.message, "bad"); }
       }
     });
-  });
-};
-
-const renderExamRoom = async (container, examId, code = "", ctx = {}) => {
-  const goBackExams = () => (ctx.onNavigate ? ctx.onNavigate("exams") : renderExamsView(container, { ...ctx, routeParams: {} }));
-  let exam;
-  try {
-    const res = await apiRequest(`/api/exams/${encodeURIComponent(examId)}?code=${encodeURIComponent(code)}`);
-    exam = res.exam;
-  } catch (err) {
-    if (err.status === 403 && err.data?.needCode) {
-      const form = await openFormDialog({
-        title: `进入考场：${err.data.title || ""}`,
-        description: "本场考试已加密，请输入考场密码：",
-        fields: [{ name: "code", label: "考试密码", type: "password", required: true }],
-        submitText: "进入考场"
-      });
-      if (!form) return goBackExams();
-      return renderExamRoom(container, examId, form.code, ctx);
-    }
-    container.innerHTML = `<div class="panel"><p class="muted-text">${escapeHtml(err.message)}</p></div>`;
-    return;
-  }
-  ctx.setFocusMode?.(true, exam.title || "在线考场", "exams");
-
-  const draft = loadExamDraft(examId);
-  if (draft && draft.endAt > Date.now() && draft.studentName) {
-    showToast("已自动恢复上次未交卷作答草稿", "ok");
-    return startExamSession(container, exam, {
-      studentName: draft.studentName,
-      studentNo: draft.studentNo || ""
-    }, draft, goBackExams, code || draft.code || "");
-  }
-  if (draft) clearExamDraft(examId);
-
-  container.innerHTML = `
-    <div class="view-scroll">
-      <div class="panel" style="max-width:480px;margin:20px auto;">
-        <h2 style="margin-top:0;">${escapeHtml(exam.title)}</h2>
-        <p class="muted-text">题数：${exam.questionsSnapshot.length} 题 · 满分：${exam.totalScore || 100} 分 · 及格：${exam.passScore} 分 · 时长：${exam.durationMinutes} 分钟 · 最多切屏 ${exam.maxTabSwitches} 次</p>
-        <form id="join-exam-form" class="stack-form">
-          <label><span>考生姓名</span><input id="stu-name" required placeholder="请输入真实姓名"></label>
-          <label><span>学号/工号（可选）</span><input id="stu-no" placeholder="可选"></label>
-          <button type="submit" class="btn primary">开始答题</button>
-        </form>
-      </div>
-    </div>
-  `;
-
-  container.querySelector("#join-exam-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    startExamSession(container, exam, {
-      studentName: container.querySelector("#stu-name").value.trim(),
-      studentNo: container.querySelector("#stu-no").value.trim()
-    }, null, goBackExams, code);
-  });
-};
-
-const startExamSession = (container, exam, student, restoredDraft = null, onBackExams = null, examCode = "") => {
-  const questions = exam.questionsSnapshot || [];
-  const answers = restoredDraft?.answers && typeof restoredDraft.answers === "object" ? { ...restoredDraft.answers } : {};
-  const fallbackScore = questions.length ? Math.round(((exam.totalScore || 100) / questions.length) * 10) / 10 : 0;
-  let tabSwitches = Number(restoredDraft?.tabSwitches || 0);
-  let finished = false;
-  const startTime = Number(restoredDraft?.startTime || Date.now());
-  const endAt = Number(restoredDraft?.endAt || (startTime + exam.durationMinutes * 60000));
-  const calcRemainSec = () => Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-  let remainSec = calcRemainSec();
-
-  const persistDraft = () => {
-    if (!finished) saveExamDraft(exam.id, { ...student, answers, tabSwitches, startTime, endAt, code: examCode });
-  };
-  persistDraft();
-
-  const submitNow = async () => {
-    if (finished) return;
-    finished = true;
-    studyTracker.stop();
-    clearInterval(timer);
-    document.removeEventListener("visibilitychange", onVis);
-    try {
-      const res = await apiRequest(`/api/exams/${encodeURIComponent(exam.id)}/submit`, {
-        method: "POST",
-        body: JSON.stringify({
-          ...student,
-          code: examCode,
-          answers,
-          tabSwitches,
-          usedSeconds: Math.round((Date.now() - startTime) / 1000)
-        })
-      });
-      clearExamDraft(exam.id);
-      const sub = res.submission;
-      container.innerHTML = `
-        <div class="view-scroll">
-          <div class="panel" style="max-width:720px;margin:0 auto;">
-            <div class="row-gap" style="justify-content:space-between;margin-bottom:10px;">
-              <h2 style="margin:0;">交卷成功 · ${escapeHtml(exam.title)}</h2>
-              <button type="button" id="er-back-exams" class="btn ghost tiny">返回考试中心</button>
-            </div>
-            <div class="row-gap" style="margin-bottom:14px;">
-              <span class="badge ${sub.passed ? "ok" : "bad"}" style="font-size:1rem;">得分：${sub.score} / ${exam.totalScore || 100} 分（${sub.passed ? "及格" : "不及格"}）</span>
-              <span class="badge">答对 ${sub.correctCount} / ${sub.totalCount}</span>
-              <span class="badge warn">切屏 ${sub.tabSwitches} 次</span>
-              ${sub.manualGraded ? "" : '<span class="badge warn">含主观题，待管理员最终阅卷核分</span>'}
-            </div>
-            ${sub.details.map((d, i) => `
-              <div class="panel" style="padding:10px;margin-bottom:8px;">
-                <div class="row-gap" style="justify-content:space-between;">
-                  <strong>${i + 1}. ${escapeHtml(d.title)}</strong>
-                  <span><span class="badge">${d.earnedScore ?? 0} / ${d.maxScore ?? fallbackScore} 分</span> <span class="badge ${d.correct ? "ok" : "bad"}">${d.correct ? "正确" : (d.needManual ? "待阅卷" : "错误")}</span></span>
-                </div>
-                ${(d.images || []).length ? `<div class="row-gap" style="margin:6px 0;">${d.images.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="试题配图" style="max-width:220px;max-height:140px;">`).join("")}</div>` : ""}
-                <div class="muted-text">你的答案：${escapeHtml(String(d.type) === "9" ? (d.selected?.length ? `已提交交互实验作答（得分率 ${Math.round(Number(d.ratio || 0) * 100)}%）` : "未答") : ((d.selected || []).join(" | ") || "未答"))}${d.answerHidden ? " · 管理员设置交卷后暂不公开参考答案" : ` · 正确答案：${escapeHtml((d.expected || []).join(" | "))}`}</div>
-              </div>
-            `).join("")}
-          </div>
-        </div>
-      `;
-      container.querySelector("#er-back-exams")?.addEventListener("click", () => onBackExams?.());
-    } catch (err) {
-      finished = false;
-      persistDraft();
-      showToast(err.message, "bad");
-    }
-  };
-
-  let timer = null;
-  const studyTracker = startStudyTracker({ container, isAlive: () => !finished && Boolean(container.querySelector("#er-submit")), getMode: () => "exam", getBankId: () => exam.bankId || "" });
-  const cleanupSession = () => {
-    finished = true;
-    studyTracker.stop();
-    if (timer) clearInterval(timer);
-    document.removeEventListener("visibilitychange", onVis);
-  };
-  const onVis = () => {
-    if (!container.querySelector("#er-submit")) return cleanupSession();
-    if (document.hidden && !finished) {
-      tabSwitches += 1;
-      persistDraft();
-      showToast(`警告：检测到切屏 (${tabSwitches}/${exam.maxTabSwitches})`, "bad");
-      if (exam.maxTabSwitches > 0 && tabSwitches > exam.maxTabSwitches) {
-        showToast("切屏次数超限，系统自动交卷！", "bad");
-        submitNow();
-      }
-    }
-  };
-  document.addEventListener("visibilitychange", onVis);
-  activeExamCleanup = cleanupSession;
-
-  const updateClock = () => {
-    remainSec = calcRemainSec();
-    const el = container.querySelector("#er-clock");
-    if (el) el.textContent = `${String(Math.floor(remainSec / 60)).padStart(2, "0")}:${String(remainSec % 60).padStart(2, "0")}`;
-    return remainSec;
-  };
-  timer = setInterval(() => {
-    if (finished || !container.querySelector("#er-submit")) return cleanupSession();
-    if (updateClock() <= 0) submitNow();
-  }, 1000);
-
-  container.innerHTML = `
-    <div class="panel view-frame exam-room-frame" style="${exam.disableCopy ? "user-select:none;" : ""}">
-      <div class="row-gap view-head" style="justify-content:space-between;padding-bottom:12px;border-bottom:1px solid var(--line);">
-        <div><strong>${escapeHtml(exam.title)}</strong> · ${escapeHtml(student.studentName)}</div>
-        <div class="row-gap">
-          <span class="badge warn">剩余 <span id="er-clock">${exam.durationMinutes}:00</span></span>
-          <button id="er-submit" class="btn primary tiny">交卷</button>
-        </div>
-      </div>
-      <div class="view-scroll" style="margin-top:14px;display:flex;flex-direction:column;gap:16px;padding-right:4px;">
-        ${questions.map((q, idx) => `
-          <div class="panel" data-qid="${escapeHtml(q.id)}">
-            <div class="row-gap" style="margin-bottom:6px;"><span class="type-pill" data-qtype="${escapeHtml(q.type)}">${TYPE_LABELS[q.type] || "其他"}</span> <span class="badge ok">${exam.questionScores?.[q.id] ?? fallbackScore} 分</span> <strong>第 ${idx + 1} 题</strong></div>
-            <div class="q-title md-content" style="margin:4px 0 8px;font-size:0.9375rem;">${renderRichMarkdown(q.title)}</div>
-            ${(q.images || []).length ? `<div class="row-gap" style="margin-top:8px;">${q.images.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="试题配图" style="max-width:100%;max-height:240px;">`).join("")}</div>` : ""}
-            ${renderExamQuestionInputHtml(q, answers[q.id] || [])}
-          </div>
-        `).join("")}
-      </div>
-    </div>
-  `;
-
-  bindAndRestoreExamInputs(container, questions, answers, persistDraft);
-  updateClock();
-  container.querySelector("#er-submit").addEventListener("click", async () => {
-    const ok = await openConfirmDialog({ title: "确认交卷", message: "提交后本次考试将立即结束并评分，确定现在交卷吗？", confirmText: "立即交卷" });
-    if (ok) submitNow();
   });
 };

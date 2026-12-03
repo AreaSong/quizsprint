@@ -1,5 +1,7 @@
-import { apiRequest, escapeHtml, showToast, TYPE_LABELS } from "../api.js";
+import { openQuestionAiDrawer } from "../ai-drawer.js";
+import { aiRequest, apiRequest, escapeHtml, replaceLocalBankCache, showToast, TYPE_LABELS } from "../api.js";
 import { openConfirmDialog } from "../dialog.js";
+import { renderRichMarkdown } from "../markdown.js";
 import { formatShanghaiDateTime } from "../shanghai-time.js";
 
 export const exportSubmissionsCsv = (examTitle, subs) => {
@@ -23,160 +25,347 @@ const formatDetailAnswer = (d) => (
     : ((d.selected || []).join(" | ") || "未作答")
 );
 
-const renderGradeDetail = (modal, { exam, sub, onBack, onSaved }) => {
-  modal.innerHTML = `
-    <div class="modal-card modal-shell" style="max-width:720px;">
-      <div class="modal-head">
-        <h3>阅卷：${escapeHtml(sub.studentName)}（当前 ${sub.score} 分）</h3>
-        <div class="row-gap">
-          <button id="gr-back" type="button" class="btn ghost tiny">← 返回成绩单</button>
-          <button id="gr-close" type="button" class="btn ghost tiny" data-modal-close>关闭</button>
+const renderGradeDetail = (modal, { exam, sub, subs, onBack, onSaved, onOpenSub }) => {
+  let onlySubj = sub.details.some((d) => d.type === "4" || d.type === "6" || d.needManual);
+  const draw = () => {
+    const items = onlySubj ? sub.details.filter((d) => d.type === "4" || d.type === "6" || d.needManual) : sub.details;
+    const curIdx = subs.findIndex((x) => x.id === sub.id);
+    const nextSub = curIdx >= 0 && curIdx + 1 < subs.length ? subs[curIdx + 1] : null;
+    modal.innerHTML = `
+      <div class="modal-card modal-shell" style="max-width:780px;">
+        <div class="modal-head">
+          <h3>阅卷：${escapeHtml(sub.studentName)}（当前 ${sub.score} 分）</h3>
+          <div class="row-gap">
+            <label class="row-gap" style="font-size:0.8rem;cursor:pointer;"><input id="gr-only-subj" type="checkbox" ${onlySubj ? "checked" : ""}> 仅看主观题</label>
+            <button id="gr-back" type="button" class="btn ghost tiny">← 返回成绩单</button>
+            <button id="gr-close" type="button" class="btn ghost tiny" data-modal-close>关闭</button>
+          </div>
         </div>
-      </div>
-      <form id="gr-form">
-        <div class="modal-body stack-form">
-          ${sub.details.map((d, idx) => `
-            <div class="panel" style="padding:10px;background:var(--surface-soft);">
-              <div class="row-gap" style="justify-content:space-between;">
-                <strong>${idx + 1}. [${TYPE_LABELS[d.type] || "题"}] ${escapeHtml(d.title)}</strong>
-                <label class="inline-field" style="font-weight:600;">
-                  得分 <input type="number" class="gr-score-inp" data-qid="${escapeHtml(d.questionId)}" min="0" max="${d.maxScore || 100}" step="0.5" value="${d.earnedScore ?? 0}" style="width:72px;"> / ${d.maxScore ?? "-"}
-                </label>
+        <form id="gr-form">
+          <div class="modal-body stack-form">
+            ${items.map((d, idx) => `
+              <div class="panel" style="padding:10px;background:var(--surface-soft);" data-gr-card="${escapeHtml(d.questionId)}">
+                <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
+                  <strong>${idx + 1}. [${TYPE_LABELS[d.type] || "题"}] ${escapeHtml(d.title)}</strong>
+                  <div class="row-gap" style="gap:4px;">
+                    <button type="button" class="btn ghost tiny js-quick-sc" data-qid="${escapeHtml(d.questionId)}" data-val="0">0分</button>
+                    <button type="button" class="btn ghost tiny js-quick-sc" data-qid="${escapeHtml(d.questionId)}" data-val="${Math.round((Number(d.maxScore || 0) / 2) * 10) / 10}">半分</button>
+                    <button type="button" class="btn ok tiny js-quick-sc" data-qid="${escapeHtml(d.questionId)}" data-val="${d.maxScore || 0}">满分</button>
+                    ${["4", "6"].includes(String(d.type)) ? `<button type="button" class="btn soft-active tiny js-ai-grade" data-qid="${escapeHtml(d.questionId)}">AI 预判分</button>` : ""}
+                    <input type="number" class="gr-score-inp" data-qid="${escapeHtml(d.questionId)}" min="0" max="${d.maxScore || 100}" step="0.5" value="${d.earnedScore ?? 0}" style="width:68px;"> / ${d.maxScore ?? "-"}
+                  </div>
+                </div>
+                <div class="muted-text" style="margin-top:6px;white-space:pre-wrap;"><strong>考生作答：</strong>${escapeHtml(formatDetailAnswer(d))}</div>
+                <div style="color:var(--ok);font-size:0.8125rem;margin-top:4px;"><strong>参考答案：</strong><div class="md-content">${renderRichMarkdown((d.expected || []).join("\n\n"))}</div></div>
+                <input type="text" class="gr-cmt-inp" data-qid="${escapeHtml(d.questionId)}" value="${escapeHtml(d.comment || "")}" placeholder="可选：输入教师评语或扣分说明..." style="margin-top:6px;width:100%;">
               </div>
-              <div class="muted-text" style="margin-top:4px;">考生作答：${escapeHtml(formatDetailAnswer(d))}</div>
-              <div style="color:var(--ok);font-size:0.8125rem;margin-top:2px;">参考答案：${escapeHtml((d.expected || []).join(" | "))}</div>
+            `).join("") || '<p class="muted-text">本卷无主观题，取消勾选「仅看主观题」可查看全部题目。</p>'}
+          </div>
+          <div class="modal-foot">
+            <span class="muted-text">支持快捷赋分、教师评语与 AI 预判分</span>
+            <div class="row-gap">
+              ${nextSub ? `<button type="button" id="gr-save-next" class="btn soft-active">保存并下一份</button>` : ""}
+              <button type="submit" class="btn primary">保存阅卷</button>
             </div>
-          `).join("")}
-        </div>
-        <div class="modal-foot">
-          <span class="muted-text">修改分值后将自动重算总分与及格状态</span>
-          <button type="submit" class="btn primary">保存阅卷并重算总分</button>
-        </div>
-      </form>
-    </div>`;
-  modal.querySelector("#gr-back").addEventListener("click", onBack);
-  modal.querySelector("#gr-close").addEventListener("click", () => { modal.hidden = true; });
-  modal.querySelector("#gr-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const itemScores = {};
-    modal.querySelectorAll(".gr-score-inp").forEach((inp) => { itemScores[inp.dataset.qid] = Number(inp.value || 0); });
-    try {
-      await apiRequest(`/api/exams/${encodeURIComponent(exam.id)}/submissions/${encodeURIComponent(sub.id)}/grade`, {
-        method: "POST", body: JSON.stringify({ itemScores })
-      });
-      showToast("阅卷已保存", "ok");
-      await onSaved();
-    } catch (err) { showToast(err.message, "bad"); }
-  });
+          </div>
+        </form>
+      </div>`;
+    modal.querySelector("#gr-only-subj")?.addEventListener("change", (e) => { onlySubj = e.target.checked; draw(); });
+    modal.querySelector("#gr-back").addEventListener("click", onBack);
+    modal.querySelector("#gr-close").addEventListener("click", () => { modal.hidden = true; });
+    modal.querySelectorAll(".js-quick-sc").forEach((b) => b.addEventListener("click", () => {
+      const inp = modal.querySelector(`.gr-score-inp[data-qid="${CSS.escape(b.dataset.qid)}"]`);
+      if (inp) inp.value = b.dataset.val;
+    }));
+    modal.querySelectorAll(".js-ai-grade").forEach((b) => b.addEventListener("click", async () => {
+      const qid = b.dataset.qid;
+      b.disabled = true; b.textContent = "评分中...";
+      try {
+        const res = await aiRequest(`/api/exams/${encodeURIComponent(exam.id)}/submissions/${encodeURIComponent(sub.id)}/ai-grade`, { questionId: qid });
+        const scInp = modal.querySelector(`.gr-score-inp[data-qid="${CSS.escape(qid)}"]`);
+        const cmtInp = modal.querySelector(`.gr-cmt-inp[data-qid="${CSS.escape(qid)}"]`);
+        if (scInp) scInp.value = String(res.score ?? 0);
+        if (cmtInp && res.comment) cmtInp.value = res.comment;
+        showToast(`AI 建议得分 ${res.score} 分`, "ok");
+      } catch (err) { showToast(err.message, "bad"); }
+      finally { b.disabled = false; b.textContent = "AI 预判分"; }
+    }));
+    const doSave = async (goNext) => {
+      const itemScores = {}; const itemComments = {};
+      modal.querySelectorAll(".gr-score-inp").forEach((inp) => { itemScores[inp.dataset.qid] = Number(inp.value || 0); });
+      modal.querySelectorAll(".gr-cmt-inp").forEach((inp) => { itemComments[inp.dataset.qid] = inp.value.trim(); });
+      try {
+        await apiRequest(`/api/exams/${encodeURIComponent(exam.id)}/submissions/${encodeURIComponent(sub.id)}/grade`, {
+          method: "POST", body: JSON.stringify({ itemScores, itemComments })
+        });
+        showToast("阅卷已保存", "ok");
+        const nextList = await onSaved();
+        if (goNext && nextSub) {
+          const freshNext = (nextList || subs).find((x) => x.id === nextSub.id);
+          if (freshNext) return onOpenSub(freshNext);
+        }
+      } catch (err) { showToast(err.message, "bad"); }
+    };
+    modal.querySelector("#gr-save-next")?.addEventListener("click", () => doSave(true));
+    modal.querySelector("#gr-form").addEventListener("submit", (e) => { e.preventDefault(); doSave(false); });
+  };
+  draw();
 };
 
-const renderSubmissionsListHtml = (exam, subs) => `
-  <div class="modal-card modal-shell" style="max-width:780px;">
-    <div class="modal-head">
-      <h3>${escapeHtml(exam.title || "")} · 成绩单 (${subs.length})</h3>
-      <div class="row-gap">
-        ${subs.length ? '<button id="sub-clear-all" type="button" class="btn ghost-danger tiny">清空记录</button>' : ""}
-        <button id="sub-csv" type="button" class="btn primary tiny">导出 CSV</button>
-        <button id="sub-close" type="button" class="btn ghost tiny" data-modal-close>关闭</button>
+const renderAnalyticsBodyHtml = (ana) => {
+  if (!ana) return '<p class="muted-text">正在加载考情分析...</p>';
+  const s = ana.summary || {};
+  return `
+    <div class="stack-form">
+      <div class="row-gap" style="flex-wrap:wrap;">
+        <span class="badge">参考 ${s.totalSubs || 0} 人</span>
+        <span class="badge ok">均分 ${s.avgScore || 0} / ${s.totalScore || 100}</span>
+        <span class="badge ok">及格率 ${s.passRate || 0}%</span>
+        <span class="badge">最高 ${s.maxScore || 0} · 最低 ${s.minScore || 0}</span>
+        ${s.pendingManualCount ? `<span class="badge warn">待阅 ${s.pendingManualCount} 份</span>` : ""}
       </div>
-    </div>
-    <div class="modal-body">
+      <div class="row-gap" style="flex-wrap:wrap;">
+        ${(ana.buckets || []).map((b) => `<span class="tag-pill">${escapeHtml(b.label)}：<strong>${b.count}</strong> 人</span>`).join("")}
+      </div>
       <div class="table-wrap">
-        <table class="data-table mobile-card-table" style="margin-top:0;">
-          <thead><tr><th>姓名</th><th>学号</th><th>得分/满分</th><th>状态</th><th>切屏</th><th>交卷时间</th><th>操作</th></tr></thead>
+        <table class="data-table" style="margin-top:0;">
+          <thead><tr><th>题号</th><th>题型</th><th>题干摘要</th><th>满分</th><th>平均分</th><th>得分率</th></tr></thead>
           <tbody>
-            ${subs.map((s) => `
+            ${(ana.questionStats || []).map((q) => `
               <tr>
-                <td data-label="姓名">${escapeHtml(s.studentName)}</td>
-                <td data-label="学号">${escapeHtml(s.studentNo || "-")}</td>
-                <td data-label="得分/满分"><strong>${s.score}</strong> / ${exam.totalScore || 100}</td>
-                <td data-label="状态"><span class="badge ${s.passed ? "ok" : "bad"}">${s.passed ? "及格" : "不及格"}</span>${s.manualGraded ? "" : ' <span class="badge warn">待阅卷</span>'}</td>
-                <td data-label="切屏">${s.tabSwitches}</td>
-                <td data-label="交卷时间" class="muted-text">${escapeHtml(formatShanghaiDateTime(s.submittedAt) || "-")}</td>
-                <td data-label="操作" class="mobile-card-actions">
-                  <div class="row-gap" style="gap:6px;flex-wrap:nowrap;">
-                    <button class="btn ghost tiny js-grade-sub" data-sid="${escapeHtml(s.id)}">${s.manualGraded ? "查看/改分" : "去阅卷"}</button>
-                    <button class="btn ghost-danger tiny js-del-sub" data-sid="${escapeHtml(s.id)}">删除</button>
-                  </div>
-                </td>
+                <td>#${q.index}</td>
+                <td><span class="type-pill">${TYPE_LABELS[q.type] || "题"}</span></td>
+                <td>${escapeHtml(String(q.title || "").slice(0, 56))}</td>
+                <td>${q.maxScore}</td>
+                <td>${q.avgEarned}</td>
+                <td><span class="badge ${q.scoreRate < 60 ? "bad" : (q.scoreRate < 80 ? "warn" : "ok")}">${q.scoreRate}%</span></td>
               </tr>
-            `).join("") || '<tr><td colspan="7" class="muted-text">暂无交卷记录</td></tr>'}
+            `).join("") || '<tr><td colspan="6" class="muted-text">暂无考题统计</td></tr>'}
           </tbody>
         </table>
       </div>
     </div>
-  </div>`;
+  `;
+};
 
 export const openSubmissionsModal = async (modal, { exam, onUpdated }) => {
   let subs = [];
+  let analytics = null;
+  let activeTab = "list";
+  let filterStatus = "";
+  let filterKw = "";
+  let selectedQid = "";
+
   const reload = async () => {
-    const res = await apiRequest(`/api/exams/${encodeURIComponent(exam.id)}/submissions`);
-    subs = res.submissions || [];
-    renderList();
+    const [subRes, anaRes] = await Promise.all([
+      apiRequest(`/api/exams/${encodeURIComponent(exam.id)}/submissions`, { fresh: true }),
+      apiRequest(`/api/exams/${encodeURIComponent(exam.id)}/analytics`, { fresh: true }).catch(() => null)
+    ]);
+    subs = subRes.submissions || [];
+    analytics = anaRes;
+    if (!selectedQid && subs[0]?.details?.length) {
+      const subjQ = subs[0].details.find((d) => d.type === "4" || d.type === "6") || subs[0].details[0];
+      selectedQid = subjQ?.questionId || "";
+    }
+    renderModal();
+    return subs;
   };
-  const renderList = () => {
+
+  const renderByQuestionBody = () => {
+    const qList = subs[0]?.details || [];
+    if (!qList.length) return '<p class="muted-text">暂无交卷记录可供按题批改。</p>';
+    const curQ = qList.find((d) => d.questionId === selectedQid) || qList[0];
+    selectedQid = curQ.questionId;
+    return `
+      <div class="stack-form">
+        <div class="row-gap">
+          <select id="bq-q-sel" style="flex:1;">
+            ${qList.map((d, i) => `<option value="${escapeHtml(d.questionId)}" ${d.questionId === selectedQid ? "selected" : ""}>第 ${i + 1} 题 [${TYPE_LABELS[d.type] || "题"}] ${escapeHtml(String(d.title || "").slice(0, 42))}</option>`).join("")}
+          </select>
+          <button type="button" id="bq-save-all" class="btn primary tiny">保存本题全部评分</button>
+        </div>
+        <div class="muted-text" style="font-size:0.8rem;">参考答案：${escapeHtml((curQ.expected || []).join(" | ").slice(0, 200))}</div>
+        ${subs.map((s) => {
+          const item = (s.details || []).find((d) => d.questionId === selectedQid);
+          if (!item) return "";
+          return `
+            <div class="panel" style="padding:10px;background:var(--surface-soft);">
+              <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
+                <strong>${escapeHtml(s.studentName)} ${s.studentNo ? `(${escapeHtml(s.studentNo)})` : ""}</strong>
+                <div class="row-gap" style="gap:4px;">
+                  <button type="button" class="btn ghost tiny js-bq-set" data-sid="${escapeHtml(s.id)}" data-val="0">0分</button>
+                  <button type="button" class="btn ghost tiny js-bq-set" data-sid="${escapeHtml(s.id)}" data-val="${Math.round((Number(item.maxScore || 0) / 2) * 10) / 10}">半分</button>
+                  <button type="button" class="btn ok tiny js-bq-set" data-sid="${escapeHtml(s.id)}" data-val="${item.maxScore || 0}">满分</button>
+                  <input type="number" class="bq-sc" data-sid="${escapeHtml(s.id)}" min="0" max="${item.maxScore || 100}" step="0.5" value="${item.earnedScore ?? 0}" style="width:68px;"> / ${item.maxScore}
+                </div>
+              </div>
+              <div class="muted-text" style="margin-top:4px;white-space:pre-wrap;">${escapeHtml(formatDetailAnswer(item))}</div>
+              <input type="text" class="bq-cmt" data-sid="${escapeHtml(s.id)}" value="${escapeHtml(item.comment || "")}" placeholder="评语（可选）" style="margin-top:4px;width:100%;">
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+  };
+
+  const renderModal = () => {
     modal.hidden = false;
-    modal.innerHTML = renderSubmissionsListHtml(exam, subs);
+    const filteredSubs = subs.filter((s) => {
+      if (filterStatus === "pending" && s.manualGraded) return false;
+      if (filterStatus === "fail" && s.passed) return false;
+      if (filterStatus === "cheat" && Number(s.tabSwitches || 0) === 0) return false;
+      if (filterKw && !`${s.studentName} ${s.studentNo}`.toLowerCase().includes(filterKw.toLowerCase())) return false;
+      return true;
+    });
+    modal.innerHTML = `
+      <div class="modal-card modal-shell" style="max-width:860px;">
+        <div class="modal-head">
+          <h3>${escapeHtml(exam.title || "")} · 成绩与阅卷 (${subs.length})</h3>
+          <div class="row-gap">
+            <a href="/api/exams/${encodeURIComponent(exam.id)}/export.xlsx" class="btn primary tiny" style="text-decoration:none;">导出 Excel 矩阵</a>
+            <button id="sub-csv" type="button" class="btn ghost tiny">导出 CSV</button>
+            ${subs.length ? '<button id="sub-clear-all" type="button" class="btn ghost-danger tiny">清空记录</button>' : ""}
+            <button id="sub-close" type="button" class="btn ghost tiny" data-modal-close>关闭</button>
+          </div>
+        </div>
+        <div style="padding:8px 16px 0;display:flex;gap:8px;border-bottom:1px solid var(--line);">
+          ${[["list", "成绩单"], ["byQuestion", "按题批量阅卷"], ["analytics", "考题得分率分析"]].map(([k, lbl]) => `<button type="button" class="btn tiny ${activeTab === k ? "primary" : "ghost"} js-sub-tab" data-tab="${k}">${lbl}</button>`).join("")}
+        </div>
+        <div class="modal-body">
+          ${activeTab === "analytics" ? renderAnalyticsBodyHtml(analytics) : (activeTab === "byQuestion" ? renderByQuestionBody() : `
+            <div class="row-gap" style="margin-bottom:10px;flex-wrap:wrap;">
+              <select id="sub-f-status">
+                <option value="">全部状态</option>
+                <option value="pending" ${filterStatus === "pending" ? "selected" : ""}>待阅卷</option>
+                <option value="fail" ${filterStatus === "fail" ? "selected" : ""}>不及格</option>
+                <option value="cheat" ${filterStatus === "cheat" ? "selected" : ""}>有切屏记录</option>
+              </select>
+              <input id="sub-f-kw" type="search" value="${escapeHtml(filterKw)}" placeholder="搜索姓名或学号..." style="flex:1;min-width:160px;">
+            </div>
+            <div class="table-wrap">
+              <table class="data-table mobile-card-table" style="margin-top:0;">
+                <thead><tr><th>姓名</th><th>学号</th><th>得分/满分</th><th>状态</th><th>切屏</th><th>交卷时间</th><th>操作</th></tr></thead>
+                <tbody>
+                  ${filteredSubs.map((s) => `
+                    <tr>
+                      <td data-label="姓名">${escapeHtml(s.studentName)}</td>
+                      <td data-label="学号">${escapeHtml(s.studentNo || "-")}</td>
+                      <td data-label="得分/满分"><strong>${s.score}</strong> / ${exam.totalScore || 100}</td>
+                      <td data-label="状态"><span class="badge ${s.passed ? "ok" : "bad"}">${s.passed ? "及格" : "不及格"}</span>${s.manualGraded ? "" : ' <span class="badge warn">待阅卷</span>'}</td>
+                      <td data-label="切屏">${s.tabSwitches}</td>
+                      <td data-label="交卷时间" class="muted-text">${escapeHtml(formatShanghaiDateTime(s.submittedAt) || "-")}</td>
+                      <td data-label="操作" class="mobile-card-actions">
+                        <div class="row-gap" style="gap:6px;flex-wrap:nowrap;">
+                          <button class="btn ghost tiny js-grade-sub" data-sid="${escapeHtml(s.id)}">${s.manualGraded ? "查看/改分" : "去阅卷"}</button>
+                          <button class="btn ghost-danger tiny js-del-sub" data-sid="${escapeHtml(s.id)}">删除</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `).join("") || '<tr><td colspan="7" class="muted-text">暂无符合条件的交卷记录</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          `)}
+        </div>
+      </div>`;
+
     modal.querySelector("#sub-close").addEventListener("click", () => { modal.hidden = true; });
     modal.querySelector("#sub-csv").addEventListener("click", () => exportSubmissionsCsv(exam.title || "考试", subs));
-    modal.querySelector("#sub-clear-all")?.addEventListener("click", async () => {
-      const ok = await openConfirmDialog({ title: "清空考试记录", message: `确定清空「${exam.title}」的全部 ${subs.length} 条交卷成绩吗？清空后学生可重新参加考试。`, confirmText: "确认清空", danger: true });
-      if (!ok) return;
+    modal.querySelectorAll(".js-sub-tab").forEach((b) => b.addEventListener("click", () => { activeTab = b.dataset.tab; renderModal(); }));
+    modal.querySelector("#sub-f-status")?.addEventListener("change", (e) => { filterStatus = e.target.value; renderModal(); });
+    modal.querySelector("#sub-f-kw")?.addEventListener("change", (e) => { filterKw = e.target.value; renderModal(); });
+    modal.querySelector("#bq-q-sel")?.addEventListener("change", (e) => { selectedQid = e.target.value; renderModal(); });
+    modal.querySelectorAll(".js-bq-set").forEach((b) => b.addEventListener("click", () => {
+      const inp = modal.querySelector(`.bq-sc[data-sid="${CSS.escape(b.dataset.sid)}"]`);
+      if (inp) inp.value = b.dataset.val;
+    }));
+    modal.querySelector("#bq-save-all")?.addEventListener("click", async () => {
+      const grades = [...modal.querySelectorAll(".bq-sc")].map((inp) => ({
+        submissionId: inp.dataset.sid,
+        score: Number(inp.value || 0),
+        comment: modal.querySelector(`.bq-cmt[data-sid="${CSS.escape(inp.dataset.sid)}"]`)?.value.trim() || ""
+      }));
       try {
-        await apiRequest(`/api/exams/${encodeURIComponent(exam.id)}/submissions`, { method: "DELETE" });
-        showToast("已清空全部交卷记录", "ok");
+        const res = await apiRequest(`/api/exams/${encodeURIComponent(exam.id)}/grade-question`, {
+          method: "POST", body: JSON.stringify({ questionId: selectedQid, grades })
+        });
+        showToast(`已批量保存 ${res.updatedCount} 份评分`, "ok");
         await reload();
         onUpdated?.(subs.length);
       } catch (err) { showToast(err.message, "bad"); }
     });
-    modal.querySelectorAll(".js-grade-sub").forEach((btn) => btn.addEventListener("click", () => {
-      const sub = subs.find((x) => x.id === btn.dataset.sid);
-      if (sub) renderGradeDetail(modal, { exam, sub, onBack: renderList, onSaved: async () => { await reload(); onUpdated?.(subs.length); } });
-    }));
+    modal.querySelector("#sub-clear-all")?.addEventListener("click", async () => {
+      if (!(await openConfirmDialog({ title: "清空考试记录", message: `确定清空「${exam.title}」的全部 ${subs.length} 条交卷成绩吗？`, confirmText: "确认清空", danger: true }))) return;
+      try { await apiRequest(`/api/exams/${encodeURIComponent(exam.id)}/submissions`, { method: "DELETE" }); showToast("已清空", "ok"); await reload(); onUpdated?.(subs.length); }
+      catch (err) { showToast(err.message, "bad"); }
+    });
+    const openSub = (sub) => renderGradeDetail(modal, { exam, sub, subs, onBack: renderModal, onOpenSub: openSub, onSaved: async () => { const list = await reload(); onUpdated?.(list.length); return list; } });
+    modal.querySelectorAll(".js-grade-sub").forEach((btn) => btn.addEventListener("click", () => { const sub = subs.find((x) => x.id === btn.dataset.sid); if (sub) openSub(sub); }));
     modal.querySelectorAll(".js-del-sub").forEach((btn) => btn.addEventListener("click", async () => {
       const sub = subs.find((x) => x.id === btn.dataset.sid);
-      if (!sub) return;
-      const ok = await openConfirmDialog({ title: "删除交卷记录", message: `确定删除「${sub.studentName}」的交卷记录吗？删除后该考生可释放限考次数。`, confirmText: "确认删除", danger: true });
-      if (!ok) return;
-      try {
-        await apiRequest(`/api/exams/${encodeURIComponent(exam.id)}/submissions/${encodeURIComponent(sub.id)}`, { method: "DELETE" });
-        showToast("已删除交卷记录", "ok");
-        await reload();
-        onUpdated?.(subs.length);
-      } catch (err) { showToast(err.message, "bad"); }
+      if (!sub || !(await openConfirmDialog({ title: "删除交卷记录", message: `确定删除「${sub.studentName}」的交卷记录吗？`, confirmText: "确认删除", danger: true }))) return;
+      try { await apiRequest(`/api/exams/${encodeURIComponent(exam.id)}/submissions/${encodeURIComponent(sub.id)}`, { method: "DELETE" }); showToast("已删除", "ok"); await reload(); onUpdated?.(subs.length); }
+      catch (err) { showToast(err.message, "bad"); }
     }));
   };
   await reload();
 };
 
 const renderMySubmissionDetail = (modal, sub, onBack) => {
-  modal.innerHTML = `
-    <div class="modal-card modal-shell" style="max-width:720px;">
-      <div class="modal-head">
-        <h3>${escapeHtml(sub.examTitle)} · 得分 ${sub.score}/${sub.totalScore}</h3>
-        <div class="row-gap">
-          <button id="my-sub-back" type="button" class="btn ghost tiny">← 返回列表</button>
-          <button id="my-sub-detail-close" type="button" class="btn ghost tiny" data-modal-close>关闭</button>
-        </div>
-      </div>
-      <div class="modal-body stack-form">
-        ${sub.details.map((d, idx) => `
-          <div class="panel" style="padding:10px;background:var(--surface-soft);">
-            <div class="row-gap" style="justify-content:space-between;">
-              <strong>${idx + 1}. ${escapeHtml(d.title)}</strong>
-              <span><span class="badge">${d.earnedScore ?? 0} / ${d.maxScore ?? "-"} 分</span> <span class="badge ${d.correct ? "ok" : "bad"}">${d.correct ? "正确" : (d.needManual ? "待阅卷" : "错误")}</span></span>
-            </div>
-            <div class="muted-text" style="margin-top:4px;">你的答案：${escapeHtml(formatDetailAnswer(d))}${d.answerHidden ? " · 暂不公开参考答案" : ` · 参考答案：${escapeHtml((d.expected || []).join(" | "))}`}</div>
+  let onlyWrong = false;
+  const draw = () => {
+    const list = onlyWrong ? (sub.details || []).filter((d) => !d.correct) : (sub.details || []);
+    const wrongCnt = (sub.details || []).filter((d) => !d.correct).length;
+    modal.innerHTML = `
+      <div class="modal-card modal-shell" style="max-width:760px;">
+        <div class="modal-head">
+          <h3>${escapeHtml(sub.examTitle)} · 得分 ${sub.score}/${sub.totalScore}</h3>
+          <div class="row-gap">
+            ${wrongCnt > 0 && sub.bankId ? `<button id="my-sub-sync-wrong" type="button" class="btn soft-active tiny">加入错题本 (${wrongCnt})</button>` : ""}
+            ${wrongCnt > 0 ? `<button id="my-sub-only-wrong" type="button" class="btn ghost tiny">${onlyWrong ? "看全部" : "只看错题"}</button>` : ""}
+            <button id="my-sub-back" type="button" class="btn ghost tiny">← 返回列表</button>
+            <button id="my-sub-detail-close" type="button" class="btn ghost tiny" data-modal-close>关闭</button>
           </div>
-        `).join("")}
-      </div>
-    </div>`;
-  modal.querySelector("#my-sub-back").addEventListener("click", onBack);
-  modal.querySelector("#my-sub-detail-close").addEventListener("click", () => { modal.hidden = true; });
+        </div>
+        <div class="modal-body stack-form">
+          ${list.map((d, idx) => `
+            <div class="panel" style="padding:10px;background:var(--surface-soft);">
+              <div class="row-gap" style="justify-content:space-between;align-items:flex-start;">
+                <div class="md-content" style="flex:1;"><strong>${idx + 1}. </strong>${renderRichMarkdown(d.title)}</div>
+                <div class="row-gap">
+                  <span class="badge">${d.earnedScore ?? 0} / ${d.maxScore ?? "-"} 分</span>
+                  <span class="badge ${d.correct ? "ok" : "bad"}">${d.correct ? "正确" : (d.needManual ? "待阅卷" : "错误")}</span>
+                  ${d.answerHidden ? "" : `<button type="button" class="btn ghost tiny js-my-sub-ai" data-idx="${idx}">问 AI</button>`}
+                </div>
+              </div>
+              <div class="muted-text" style="margin-top:4px;">你的答案：${escapeHtml(formatDetailAnswer(d))}${d.answerHidden ? " · 暂不公开参考答案" : `<br><span style="color:var(--ok);">参考答案：${escapeHtml((d.expected || []).join(" | "))}</span>`}</div>
+              ${!d.answerHidden && d.analysis ? `<div class="muted-text" style="margin-top:4px;padding-top:4px;border-top:1px dashed var(--line);"><strong>解析：</strong><div class="md-content">${renderRichMarkdown(d.analysis)}</div></div>` : ""}
+              ${d.comment ? `<div class="badge warn" style="margin-top:6px;">教师评语：${escapeHtml(d.comment)}</div>` : ""}
+            </div>
+          `).join("") || '<p class="muted-text">没有错题！</p>'}
+        </div>
+      </div>`;
+    modal.querySelector("#my-sub-back").addEventListener("click", onBack);
+    modal.querySelector("#my-sub-detail-close").addEventListener("click", () => { modal.hidden = true; });
+    modal.querySelector("#my-sub-only-wrong")?.addEventListener("click", () => { onlyWrong = !onlyWrong; draw(); });
+    modal.querySelector("#my-sub-sync-wrong")?.addEventListener("click", async () => {
+      try {
+        const res = await apiRequest(`/api/user/submissions/${encodeURIComponent(sub.id)}/sync-wrong`, { method: "POST" });
+        const prog = await apiRequest("/api/user/progress", { fresh: true }).catch(() => null);
+        if (prog?.progress?.banks?.[sub.bankId]) replaceLocalBankCache(sub.bankId, prog.progress.banks[sub.bankId]);
+        showToast(res.added ? `已新增 ${res.added} 道错题至错题本` : "本场错题均已在错题本中", "ok");
+      } catch (err) { showToast(err.message, "bad"); }
+    });
+    modal.querySelectorAll(".js-my-sub-ai").forEach((b) => b.addEventListener("click", () => {
+      const d = list[Number(b.dataset.idx)];
+      if (d) openQuestionAiDrawer({ title: d.title, options: d.options || [], answers: d.expected || [], analysis: d.analysis || "", userSelected: d.selected || [] });
+    }));
+  };
+  draw();
 };
 
 export const openMySubmissionsModal = async (modal, targetSubmissionId = "") => {
-  const res = await apiRequest("/api/user/submissions");
+  const res = await apiRequest("/api/user/submissions", { fresh: true });
   const subs = res.submissions || [];
   const renderMyList = () => {
     modal.hidden = false;

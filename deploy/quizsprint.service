@@ -10,9 +10,11 @@ Restart=always
 RestartSec=2
 Environment=TZ=Asia/Shanghai
 Environment=NODE_ENV=production
+# 前置本机 Nginx 反代时可改为 127.0.0.1；非 Cloudflare 环境建议开启 TRUST_CF_HEADER=0
 Environment=HOST=0.0.0.0
 Environment=PORT=8787
 Environment=AUTH_SECRET=replace-with-random-long-secret
+# Environment=TRUST_CF_HEADER=0
 
 [Install]
 WantedBy=multi-user.target

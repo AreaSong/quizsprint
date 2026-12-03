@@ -40,11 +40,12 @@ const renderCreateExamShell = (banks, activeBankId) => `
         </div>
         <div id="ex-type-cfg" class="exam-type-list" style="padding:10px;background:var(--surface-soft);border:1px solid var(--line);border-radius:10px;">正在加载题库题型分布...</div>
         <div id="ex-manual-cfg" class="stack-form" style="padding:10px;background:var(--surface-soft);border:1px solid var(--line);border-radius:10px;" hidden>
-          <div class="row-gap">
-            <input id="ex-manual-q" type="search" placeholder="筛选题目关键词..." style="flex:1;">
+          <div class="row-gap" style="flex-wrap:wrap;">
+            <select id="ex-manual-type"><option value="">全部题型</option>${Object.entries(TYPE_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
+            <input id="ex-manual-q" type="search" placeholder="筛选题目关键词或章节..." style="flex:1;min-width:140px;">
             <span class="muted-text" style="font-size:0.75rem;">已选 <strong id="ex-manual-cnt">0</strong> 题</span>
           </div>
-          <div id="ex-manual-list" style="max-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;"></div>
+          <div id="ex-manual-list" style="max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;"></div>
         </div>
         <div class="exam-section-title">考试规则与时间窗</div>
         <div class="row-gap">
@@ -59,6 +60,7 @@ const renderCreateExamShell = (banks, activeBankId) => `
         <div class="row-gap">
           <label style="flex:1;"><span>考试密码(可选)</span><input id="ex-code" placeholder="留空则免密"></label>
           <label style="flex:1;"><span>最大切屏次数</span><input id="ex-tab" type="number" min="0" value="3"></label>
+          <label style="flex:1.2;"><span>限定班级(可选，逗号分隔)</span><input id="ex-groups" placeholder="留空全员可见，如 计科1班,软工2班"></label>
         </div>
         <div class="exam-section-title">防作弊与判分策略</div>
         ${renderSwitchGridHtml("ex-")}
@@ -107,6 +109,7 @@ const collectCreateExamPayload = (modal, { isManual, selectedIds, manualScores, 
     startTime: localInputToIso(modal.querySelector("#ex-start").value),
     endTime: localInputToIso(modal.querySelector("#ex-end").value),
     accessCode: modal.querySelector("#ex-code").value.trim(),
+    targetGroups: modal.querySelector("#ex-groups")?.value.trim() || "",
     maxTabSwitches: Number(modal.querySelector("#ex-tab").value),
     disableCopy: modal.querySelector("#ex-nocopy").checked,
     showAnswerAfterSubmit: modal.querySelector("#ex-show-ans").checked,
@@ -169,7 +172,8 @@ export const openCreateExamModal = async (modal, { banks, activeBankId, onCreate
 
   const renderManualList = () => {
     const kw = modal.querySelector("#ex-manual-q").value.trim().toLowerCase();
-    const visible = pool.filter((q) => !kw || q.title.toLowerCase().includes(kw)).slice(0, 120);
+    const tf = modal.querySelector("#ex-manual-type")?.value || "";
+    const visible = pool.filter((q) => (!tf || String(q.type) === tf) && (!kw || `${q.title} ${q.chapter || ""}`.toLowerCase().includes(kw)));
     manualListEl.innerHTML = visible.map((q) => `
       <div class="row-gap" style="justify-content:space-between;padding:4px 6px;border-bottom:1px solid var(--line);">
         <label class="row-gap" style="flex:1;flex-direction:row;font-weight:400;cursor:pointer;">
@@ -197,6 +201,7 @@ export const openCreateExamModal = async (modal, { banks, activeBankId, onCreate
   bankSel.addEventListener("change", loadBankPool);
   typeBox.addEventListener("input", recalcTotal);
   modal.querySelector("#ex-manual-q").addEventListener("input", renderManualList);
+  modal.querySelector("#ex-manual-type")?.addEventListener("change", renderManualList);
   manualListEl.addEventListener("change", (e) => {
     const qid = e.target.dataset?.qid;
     if (!qid) return;
@@ -251,6 +256,7 @@ const renderEditExamBody = (exam) => `
         <div class="row-gap">
           <label style="flex:1;"><span>考试密码(留空即取消密码)</span><input id="ex-e-code" value="${escapeHtml(exam.accessCode || "")}" placeholder="留空表示免密"></label>
           <label style="flex:1;"><span>最大切屏次数</span><input id="ex-e-tab" type="number" min="0" value="${exam.maxTabSwitches}"></label>
+          <label style="flex:1.2;"><span>限定班级(可选，逗号分隔)</span><input id="ex-e-groups" value="${escapeHtml((exam.targetGroups || []).join(", "))}" placeholder="留空全员可见"></label>
         </div>
         ${renderSwitchGridHtml("ex-e-", {
           disableCopy: Boolean(exam.disableCopy),
@@ -286,6 +292,7 @@ export const openEditExamModal = (modal, { exam, onUpdated }) => {
       startTime: localInputToIso(modal.querySelector("#ex-e-start").value),
       endTime: localInputToIso(modal.querySelector("#ex-e-end").value),
       accessCode: modal.querySelector("#ex-e-code").value.trim(),
+      targetGroups: modal.querySelector("#ex-e-groups")?.value.trim() || "",
       maxTabSwitches: Number(modal.querySelector("#ex-e-tab").value),
       disableCopy: modal.querySelector("#ex-e-nocopy").checked,
       showAnswerAfterSubmit: modal.querySelector("#ex-e-show-ans").checked,

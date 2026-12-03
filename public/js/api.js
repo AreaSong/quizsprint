@@ -274,7 +274,7 @@ export const clearLocalAiConfig = () => {
 export const aiRequest = async (url, payload = {}) => {
   const aiConfig = getLocalAiConfig();
   if (!aiConfig.apiKey) {
-    throw new Error("请先点击右上角「AI 设置」填入你自己的 API Key（仅保存在你本地）");
+    throw new Error("请先在右上角菜单或个人中心「AI 设置」填入你自己的 API Key（仅保存在你本地）");
   }
   return apiRequest(url, {
     method: "POST",
@@ -284,12 +284,14 @@ export const aiRequest = async (url, payload = {}) => {
 
 export const getBankPracticeState = (bankId) => {
   if (currentCloudUser && cloudBanksCache[bankId]) {
-    return { wrongStreaks: {}, ...cloudBanksCache[bankId] };
+    return { wrongStreaks: {}, fuzzyIds: [], srs: {}, ...cloudBanksCache[bankId] };
   }
   return readJsonStorage(`bank_${bankId}`, {
     records: {},
     wrongIds: [],
     wrongStreaks: {},
+    fuzzyIds: [],
+    srs: {},
     favoriteIds: [],
     masteredIds: [],
     notes: {},
@@ -343,15 +345,56 @@ export const replaceLocalBankCache = (bankId, state) => {
   clearApiCache("/api/stats");
 };
 
+const syncPendingMap = new Map();
+let syncQueueTimer = null;
+let syncQueueBusy = false;
+let lastSyncWarnAt = 0;
+
+const mergeSyncDelta = (a, b) => (!a ? (b || null) : (!b ? a : {
+  answered: Number(a.answered || 0) + Number(b.answered || 0),
+  correct: Number(a.correct || 0) + Number(b.correct || 0),
+  seconds: Number(a.seconds || 0) + Number(b.seconds || 0),
+  mode: b.mode || a.mode,
+  questionId: b.questionId || a.questionId
+}));
+
+const flushProgressQueue = async () => {
+  if (syncQueueBusy || !syncPendingMap.size || !currentCloudUser) return;
+  syncQueueBusy = true;
+  const entries = [...syncPendingMap.entries()];
+  syncPendingMap.clear();
+  for (const [bid, item] of entries) {
+    try {
+      await apiRequest("/api/user/progress", {
+        method: "POST",
+        silent: true,
+        body: JSON.stringify({ bankId: bid, bankData: item.state, dailyDelta: item.dailyDelta })
+      });
+    } catch (err) {
+      const newer = syncPendingMap.get(bid);
+      syncPendingMap.set(bid, { state: newer ? newer.state : item.state, dailyDelta: mergeSyncDelta(item.dailyDelta, newer?.dailyDelta) });
+      if (Date.now() - lastSyncWarnAt > 15000 && err?.status !== 401) {
+        lastSyncWarnAt = Date.now();
+        showToast("云端进度同步暂未成功，已保存在本地稍后自动重试", "bad");
+      }
+    }
+  }
+  syncQueueBusy = false;
+  if (syncPendingMap.size && !syncQueueTimer) {
+    syncQueueTimer = setTimeout(() => { syncQueueTimer = null; flushProgressQueue(); }, 2000);
+  }
+};
+
 export const saveBankPracticeState = (bankId, state, dailyDelta = null) => {
   writeJsonStorage(`bank_${bankId}`, state);
   recordLocalDailyDelta(dailyDelta);
   if (currentCloudUser) {
     cloudBanksCache[bankId] = state;
-    apiRequest("/api/user/progress", {
-      method: "POST",
-      body: JSON.stringify({ bankId, bankData: state, dailyDelta })
-    }).catch(() => {});
+    const prev = syncPendingMap.get(bankId);
+    syncPendingMap.set(bankId, { state, dailyDelta: mergeSyncDelta(prev?.dailyDelta, dailyDelta) });
+    clearTimeout(syncQueueTimer);
+    const delay = dailyDelta && (dailyDelta.answered || dailyDelta.seconds) ? 100 : 400;
+    syncQueueTimer = setTimeout(() => { syncQueueTimer = null; flushProgressQueue(); }, delay);
   }
 };
 
@@ -420,28 +463,8 @@ export const downloadBankFileSafe = async (bank, format = "xlsx") => {
   setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 };
 
-const renderPrintMdImages = (escapedText) =>
-  String(escapedText || "").replace(
-    /!\[([^\]]*)\]\((\/uploads\/[a-zA-Z0-9._-]+)\)/g,
-    (_m, alt, src) => `<br><img src="${src}" alt="${alt}" style="max-width:300px;max-height:180px;margin:6px 6px 4px 0;background:#fff;padding:4px;border:1px solid #ddd;border-radius:4px;"><br>`
-  );
-
-export const printQuestionsDocument = (title, questions, withAnswers = true) => {
-  const win = window.open("", "_blank");
-  if (!win) return showToast("请允许弹窗以打印/导出 PDF", "bad");
-  const rows = questions.map((q, idx) => `
-    <div style="margin-bottom:14px;page-break-inside:avoid;">
-      <div style="font-weight:600;white-space:pre-wrap;">${idx + 1}. ${renderPrintMdImages(escapeHtml(q.title))}</div>
-      ${(q.images || []).map((src) => `<img src="${escapeHtml(src)}" style="max-width:260px;max-height:160px;margin:6px 6px 4px 0;background:#fff;padding:4px;border:1px solid #ddd;border-radius:4px;">`).join("")}
-      ${String(q.type) === "9" ? "" : (q.options || []).map((o, i) => `<div style="margin-left:16px;">${LETTERS[i] || i + 1}. ${escapeHtml(o)}</div>`).join("")}
-      ${withAnswers ? `<div style="color:#16a34a;margin-top:4px;white-space:pre-wrap;">答案：${escapeHtml((q.answers || []).join(" | "))}</div>` : ""}
-      ${withAnswers && (q.answerImages || []).length ? `<div style="margin-top:6px;"><div style="font-size:12px;color:#666;">参考答案配图：</div>${q.answerImages.map((src) => `<img src="${escapeHtml(src)}" style="max-width:300px;max-height:200px;margin:4px 6px 4px 0;background:#fff;padding:4px;border:1px solid #ddd;border-radius:4px;">`).join("")}</div>` : ""}
-      ${withAnswers && q.analysis ? `<div style="color:#555;font-size:13px;white-space:pre-wrap;margin-top:4px;">解析：${renderPrintMdImages(escapeHtml(q.analysis))}</div>` : ""}
-    </div>
-  `).join("");
-  win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
-    <style>body{font-family:sans-serif;padding:24px;line-height:1.6;color:#111;}h1{border-bottom:1px solid #ccc;padding-bottom:8px;}</style>
-    </head><body><h1>${escapeHtml(title)}（共 ${questions.length} 题）</h1>${rows}</body></html>`);
-  win.document.close();
-  setTimeout(() => win.print(), 300);
+export const printQuestionsDocument = (title, questions, withAnswers = true, opts = {}) => {
+  import("./api-ext.js")
+    .then(({ printQuestionsDocumentRich }) => printQuestionsDocumentRich(title, questions, withAnswers, opts))
+    .catch(() => showToast("打印组件加载失败，请刷新重试", "bad"));
 };

@@ -252,31 +252,34 @@ export const renderExamTrendTabHtml = (examTrend = [], user = null) => {
   const padB = 28;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
-  const maxScale = Math.max(100, ...examTrend.map((e) => e.totalScore || 100));
+  const rateOf = (e) => (Number(e.totalScore || 100) > 0 ? Math.round((Number(e.score || 0) / Number(e.totalScore || 100)) * 100) : 0);
   const xAt = (i) => (examTrend.length === 1 ? padL + plotW / 2 : padL + (i / (examTrend.length - 1)) * plotW);
-  const yAt = (v) => padT + plotH - (Math.max(0, Math.min(maxScale, v)) / maxScale) * plotH;
-  const pts = examTrend.map((e, i) => `${xAt(i).toFixed(1)},${yAt(e.score).toFixed(1)}`).join(" ");
-  const passY = yAt(examTrend[examTrend.length - 1].passScore || 60);
+  const yAt = (pct) => padT + plotH - (Math.max(0, Math.min(100, pct)) / 100) * plotH;
+  const pts = examTrend.map((e, i) => `${xAt(i).toFixed(1)},${yAt(rateOf(e)).toFixed(1)}`).join(" ");
+  const lastExam = examTrend[examTrend.length - 1];
+  const passPct = Number(lastExam.totalScore || 100) > 0 ? Math.round((Number(lastExam.passScore || 60) / Number(lastExam.totalScore || 100)) * 100) : 60;
+  const passY = yAt(passPct);
 
   return `
     <div style="display:flex;flex-direction:column;gap:14px;">
       <section class="panel">
         <div class="row-gap" style="justify-content:space-between;margin-bottom:8px;">
           <div>
-            <h3 style="margin:0;font-size:1rem;">历次考试成绩走势</h3>
-            <span class="muted-text">共 ${examTrend.length} 场 · 平均 ${avg} 分 · 最高 ${max} 分 · 及格率 ${passRate}%</span>
+            <h3 style="margin:0;font-size:1rem;">历次考试得分率走势</h3>
+            <span class="muted-text">共 ${examTrend.length} 场 · 平均 ${avg} 分 · 最高 ${max} 分 · 及格率 ${passRate}%（按百分比归一化对比不同满分试卷）</span>
           </div>
           <button type="button" id="stats-open-subs-modal" class="btn ghost tiny">打开详细成绩单</button>
         </div>
         <svg class="line-chart-svg" viewBox="0 0 ${W} ${H}">
-          ${[0, 50, 100].map((v) => `<line x1="${padL}" y1="${yAt(v)}" x2="${W - padR}" y2="${yAt(v)}" stroke="var(--line)" /><text x="4" y="${yAt(v) + 4}" font-size="11" fill="var(--muted)">${v}</text>`).join("")}
+          ${[0, 50, 100].map((v) => `<line x1="${padL}" y1="${yAt(v)}" x2="${W - padR}" y2="${yAt(v)}" stroke="var(--line)" /><text x="4" y="${yAt(v) + 4}" font-size="11" fill="var(--muted)">${v}%</text>`).join("")}
           <line x1="${padL}" y1="${passY}" x2="${W - padR}" y2="${passY}" stroke="#d97706" stroke-dasharray="4 3" />
-          <text x="${W - padR - 4}" y="${passY - 5}" text-anchor="end" font-size="11" fill="#d97706">及格线</text>
+          <text x="${W - padR - 4}" y="${passY - 5}" text-anchor="end" font-size="11" fill="#d97706">及格线 ${passPct}%</text>
           ${examTrend.length > 1 ? `<polyline fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />` : ""}
           ${examTrend.map((e, i) => {
             const cx = xAt(i);
-            const cy = yAt(e.score);
-            return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${e.passed ? "var(--accent)" : "var(--bad)"}" stroke="var(--surface)" stroke-width="2" /><text x="${cx.toFixed(1)}" y="${(cy - 8).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)">${e.score}</text><text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--muted)">#${i + 1}</text>`;
+            const pct = rateOf(e);
+            const cy = yAt(pct);
+            return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${e.passed ? "var(--accent)" : "var(--bad)"}" stroke="var(--surface)" stroke-width="2" /><text x="${cx.toFixed(1)}" y="${(cy - 8).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)">${e.score}/${e.totalScore}</text><text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--muted)">#${i + 1}</text>`;
           }).join("")}
         </svg>
       </section>

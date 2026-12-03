@@ -9,12 +9,13 @@ import {
   createSessionToken,
   getAdminPassword,
   getUserFromRequest,
+  initAuthSecret,
   isAdminRequest,
   isUsingGeneratedPassword,
   verifyPassword
 } from "./lib/auth.mjs";
 import { startAutoBackupScheduler } from "./lib/auto-backup.mjs";
-import { closeAllDbs } from "./lib/db.mjs";
+import { closeAllDbs, getDb } from "./lib/db.mjs";
 import { createExamStore } from "./lib/exam-store.mjs";
 import { handleExtraRoutes } from "./lib/extra-routes.mjs";
 import {
@@ -22,7 +23,7 @@ import {
   attachRequestLogger,
   createRateLimiter,
   getClientIp,
-  isRateLimitedEndpoint,
+  getRateLimitTier,
   registerGracefulShutdown,
   resolveCorsHeaders
 } from "./lib/http-guard.mjs";
@@ -41,8 +42,14 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
 const PUBLIC_DIR = path.join(__dirname, "public");
 const MAX_BODY_BYTES = 24 * 1024 * 1024;
-const rateLimiter = createRateLimiter();
+const MAX_RAW_BODY_BYTES = 64 * 1024 * 1024;
+const rateLimiters = {
+  auth: createRateLimiter(),
+  heavy: createRateLimiter({ max: Number(process.env.HEAVY_RATE_LIMIT_MAX || 60), windowMs: 5 * 60 * 1000 }),
+  study: createRateLimiter({ max: Number(process.env.STUDY_RATE_LIMIT_MAX || 120), windowMs: 5 * 60 * 1000 })
+};
 
+initAuthSecret(getDb(DATA_DIR));
 const store = createStore(DATA_DIR);
 const userStore = createUserStore(DATA_DIR);
 const examStore = createExamStore(DATA_DIR);
@@ -130,29 +137,30 @@ const serveSafeFile = (baseDir, relPath, res) => {
   return true;
 };
 
-const readBody = (req) => new Promise((resolve, reject) => {
+const readRawBody = (req, limit = MAX_RAW_BODY_BYTES) => new Promise((resolve, reject) => {
   let size = 0;
   const chunks = [];
   req.on("data", (chunk) => {
     size += chunk.length;
-    if (size > MAX_BODY_BYTES) {
-      reject(Object.assign(new Error("请求体过大（超过 24MB）"), { statusCode: 413 }));
+    if (size > limit) {
+      reject(Object.assign(new Error(`请求体过大（超过 ${Math.round(limit / 1024 / 1024)}MB）`), { statusCode: 413 }));
       req.destroy();
       return;
     }
     chunks.push(chunk);
   });
-  req.on("end", () => {
-    const text = Buffer.concat(chunks).toString("utf8").trim();
-    if (!text) return resolve({});
-    try {
-      resolve(JSON.parse(text));
-    } catch {
-      reject(Object.assign(new Error("JSON 格式无效"), { statusCode: 400 }));
-    }
-  });
+  req.on("end", () => resolve(Buffer.concat(chunks)));
   req.on("error", reject);
 });
+
+const readBody = async (req) => {
+  const buf = await readRawBody(req, MAX_BODY_BYTES);
+  const text = buf.toString("utf8").trim();
+  if (!text) return {};
+  try { return JSON.parse(text); } catch {
+    throw Object.assign(new Error("JSON 格式无效"), { statusCode: 400 });
+  }
+};
 
 const requireAdmin = (req, res) => {
   if (isAdminRequest(req, userStore.getApiKey(), userStore)) return true;
@@ -224,12 +232,15 @@ const handleApi = async (req, res, url) => {
   }
   if (method === "GET" && pathname === "/api/search") {
     if (!requireGuestAllowed(req, res)) return;
-    const items = store.searchQuestions({
+    const paged = store.searchQuestionsPaged({
       query: url.searchParams.get("q") || "",
       bankId: url.searchParams.get("bankId") || "",
-      type: url.searchParams.get("type") || ""
+      type: url.searchParams.get("type") || "",
+      chapter: url.searchParams.get("chapter") || "",
+      page: Number(url.searchParams.get("page") || 1),
+      pageSize: Number(url.searchParams.get("pageSize") || 50)
     });
-    return sendJson(res, 200, { code: 200, items, total: items.length });
+    return sendJson(res, 200, { code: 200, ...paged });
   }
 
   const audit = (action, target = "", detail = "") => {
@@ -245,17 +256,8 @@ const handleApi = async (req, res, url) => {
   };
 
   const handledExtra = await handleExtraRoutes(req, res, url, {
-    store,
-    userStore,
-    examStore,
-    uploadsDir: UPLOADS_DIR,
-    dataDir: DATA_DIR,
-    repoDir: __dirname,
-    readBody,
-    sendJson,
-    requireAdmin,
-    requireGuestAllowed,
-    audit,
+    store, userStore, examStore, uploadsDir: UPLOADS_DIR, dataDir: DATA_DIR, repoDir: __dirname,
+    readBody, readRawBody, sendJson, requireAdmin, requireGuestAllowed, audit,
     onRequestRestart: () => {
       setTimeout(() => {
         server.close(() => process.exit(0));
@@ -324,23 +326,16 @@ const handleApi = async (req, res, url) => {
     }
     if (action === "questions" && method === "GET") {
       const { password, ...safeBank } = bank;
-      let list = store.loadBankQuestions(bank.id);
-      const qFilter = (url.searchParams.get("q") || "").trim().toLowerCase();
-      const typeFilter = url.searchParams.get("type") || "";
-      const chapFilter = url.searchParams.get("chapter") || "";
-      if (typeFilter !== "") list = list.filter((item) => String(item.type) === typeFilter);
-      if (chapFilter !== "") list = list.filter((item) => item.chapter === chapFilter);
-      if (qFilter) {
-        list = list.filter((item) => `${item.title} ${(item.options || []).join(" ")} ${(item.answers || []).join(" ")}`.toLowerCase().includes(qFilter));
-      }
-      const total = list.length;
-      const page = Number(url.searchParams.get("page") || 0);
-      const pageSize = Number(url.searchParams.get("pageSize") || 50);
-      if (page > 0 && pageSize > 0) {
-        const start = (page - 1) * pageSize;
-        list = list.slice(start, start + pageSize);
-      }
-      return sendJson(res, 200, { code: 200, bank: safeBank, total, questions: list });
+      const paged = store.queryBankQuestionsPage(bank.id, {
+        q: url.searchParams.get("q") || "",
+        type: url.searchParams.get("type") || "",
+        chapter: url.searchParams.get("chapter") || "",
+        difficulty: url.searchParams.get("difficulty") || "",
+        quality: url.searchParams.get("quality") || "",
+        page: Number(url.searchParams.get("page") || 0),
+        pageSize: Number(url.searchParams.get("pageSize") || 50)
+      });
+      return sendJson(res, 200, { code: 200, bank: safeBank, total: paged.total, questions: paged.questions });
     }
     if (action === "questions" && method === "POST") {
       if (!requireAdmin(req, res)) return;
@@ -356,9 +351,14 @@ const handleApi = async (req, res, url) => {
       const body = await readBody(req);
       const items = Array.isArray(body) ? body : (Array.isArray(body.questions) ? body.questions : []);
       if (!items.length) return sendJson(res, 400, { code: 400, msg: "没有可导入的题目" });
+      if (body?.dryRun) {
+        const preview = store.previewImport(bank.id, items, Boolean(body.skipIfExists));
+        return sendJson(res, 200, { code: 200, dryRun: true, ...preview });
+      }
       const result = store.importQuestions(bank.id, items, Boolean(body.skipIfExists));
       if (result.status === 200 && (result.created > 0 || result.updated > 0)) {
         appendContentUpdate(DATA_DIR, { category: "导题", title: `题库「${bank.name}」新增 ${result.created} 题${result.updated ? ` / 更新 ${result.updated} 题` : ""}` });
+        audit("question.import", bank.id, `新增 ${result.created} / 更新 ${result.updated} / 跳过 ${result.skipped}`);
       }
       return sendJson(res, result.status, {
         code: result.status,
@@ -391,7 +391,7 @@ const handleApi = async (req, res, url) => {
       if (bank.password && bankPwd !== bank.password && !isAdminRequest(req, userStore.getApiKey(), userStore)) {
         return sendJson(res, 403, { code: 403, locked: true, msg: "该题库已加密" });
       }
-      const question = store.loadBankQuestions(bank.id).find((q) => q.id === qId);
+      const question = store.getSingleQuestion(bank.id, qId);
       if (!question) return sendJson(res, 404, { code: 404, msg: "试题不存在" });
       return sendJson(res, 200, { code: 200, question });
     }
@@ -399,7 +399,7 @@ const handleApi = async (req, res, url) => {
     if (method === "PUT" || method === "PATCH") {
       const body = await readBody(req);
       if (method === "PATCH") {
-        const cur = store.loadBankQuestions(bankId).find((q) => q.id === qId);
+        const cur = store.getSingleQuestion(bankId, qId);
         if (!cur) return sendJson(res, 404, { code: 404, msg: "试题不存在" });
         const result = store.updateQuestion(bankId, qId, { ...cur, ...body });
         return sendJson(res, result.status, { code: result.status, ...result });
@@ -425,8 +425,9 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 204, {});
       return;
     }
-    if (isRateLimitedEndpoint(req.method || "GET", url.pathname)) {
-      const rl = rateLimiter.check(`${getClientIp(req)}:${url.pathname}`);
+    const rlTier = getRateLimitTier(req.method || "GET", url.pathname);
+    if (rlTier && rateLimiters[rlTier]) {
+      const rl = rateLimiters[rlTier].check(`${getClientIp(req)}:${rlTier}:${url.pathname}`);
       if (!rl.allowed) {
         sendJson(res, 429, { code: 429, msg: `请求过于频繁，请 ${rl.retryAfterSec} 秒后重试` }, { "Retry-After": String(rl.retryAfterSec) });
         return;
