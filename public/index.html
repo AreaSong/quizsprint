@@ -98,10 +98,11 @@
       <div class="admin-subbar-inner">
         <div class="row-gap">
           <span class="side-label" style="padding:0 6px 0 0;">管理后台</span>
-          <button type="button" data-route="manage" class="admin-sub-btn">试题管理</button>
-          <button type="button" data-route="import" class="admin-sub-btn">批量导题</button>
-          <button type="button" data-route="users" class="admin-sub-btn">用户与门禁</button>
-          <button type="button" data-route="system" class="admin-sub-btn">系统与维护</button>
+          <button type="button" data-route="manage" data-super-only="1" class="admin-sub-btn">试题管理</button>
+          <button type="button" data-route="import" data-super-only="1" class="admin-sub-btn">批量导题</button>
+          <button type="button" data-route="users" class="admin-sub-btn">组织与学员</button>
+          <button type="button" data-route="exams" data-scoped-only="1" class="admin-sub-btn" hidden>考试管理</button>
+          <button type="button" data-route="system" data-super-only="1" class="admin-sub-btn">系统与维护</button>
         </div>
         <button type="button" class="btn ghost tiny" data-route="banks">← 返回学习空间</button>
       </div>

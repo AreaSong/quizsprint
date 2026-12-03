@@ -2,7 +2,7 @@ import { initAiConfigModal } from "./ai-modal.js";
 import { apiRequest, escapeHtml, fetchBankQuestionsSafe, getCloudUser, getLocalAiConfig, setCloudSession, showToast } from "./api.js";
 import { applyAppearance, cycleTheme, initAppearanceControl } from "./appearance.js";
 import { initClientTelemetry, syncSecurityWatermark } from "./client-telemetry.js";
-import { initGlobalModalDismiss, openFormDialog } from "./dialog.js";
+import { initGlobalModalDismiss } from "./dialog.js";
 import { initDiagnostics } from "./diagnostics.js";
 import { initNiceSelects } from "./nice-select.js";
 import { buildHashForRoute, initGlobalHelpers, parseHashLocation } from "./router-helper.js";
@@ -47,6 +47,9 @@ const appState = {
   subjects: [],
   activeBankId: localStorage.getItem("as_qb_active_bank") || "",
   isAdmin: false,
+  isOrgManager: false,
+  canAccessAdmin: false,
+  manageableOrgIds: [],
   registrationMode: "open",
   siteInfo: null
 };
@@ -72,7 +75,10 @@ const renderUserMenu = () => {
   const user = getCloudUser();
   const loggedIn = Boolean(user || appState.isAdmin);
   const hasAiKey = Boolean(getLocalAiConfig().apiKey);
-  if (topAdminBtn) topAdminBtn.hidden = !appState.isAdmin;
+  if (topAdminBtn) {
+    topAdminBtn.hidden = !appState.canAccessAdmin;
+    topAdminBtn.dataset.route = appState.isAdmin ? "manage" : "users";
+  }
 
   if (!loggedIn) {
     userMenuWrap.innerHTML = `
@@ -91,7 +97,7 @@ const renderUserMenu = () => {
   userMenuWrap.innerHTML = `
     <button type="button" id="user-avatar-btn" class="avatar-btn">
       <span class="avatar-circle">${escapeHtml(initial)}</span>
-      <span>${escapeHtml(displayName)}${appState.isAdmin ? " · 管理" : ""}</span>
+      <span>${escapeHtml(displayName)}${appState.isAdmin ? " · 超管" : (appState.isOrgManager ? " · 分级管理" : "")}</span>
       <span class="muted-text">▾</span>
     </button>
     <div id="user-dropdown" class="dropdown-menu" ${userDropdownOpen ? "" : "hidden"}>
@@ -108,9 +114,12 @@ const renderUserMenu = () => {
         ${user ? `<div class="dropdown-sep"></div>` : ""}
         <button type="button" class="dropdown-item js-menu-manage">试题管理</button>
         <button type="button" class="dropdown-item js-menu-import">批量导题</button>
-        <button type="button" class="dropdown-item js-menu-users">用户与门禁</button>
+        <button type="button" class="dropdown-item js-menu-users">组织与门禁</button>
         <button type="button" class="dropdown-item js-menu-system">系统与维护</button>
-      ` : ""}
+      ` : (appState.isOrgManager ? `
+        <div class="dropdown-sep"></div>
+        <button type="button" class="dropdown-item js-menu-users">组织与学员</button>
+      ` : "")}
       <div class="dropdown-sep"></div>
       <button type="button" class="dropdown-item danger js-menu-logout">退出登录</button>
     </div>
@@ -165,6 +174,9 @@ const refreshSiteInfo = async () => {
 const refreshAuth = async () => {
   const [adminRes, userRes] = await Promise.all([apiRequest("/api/auth/me"), apiRequest("/api/user/me")]);
   appState.isAdmin = Boolean(adminRes.admin);
+  appState.isOrgManager = Boolean(adminRes.isOrgManager);
+  appState.canAccessAdmin = Boolean(adminRes.canAccessAdmin ?? adminRes.admin);
+  appState.manageableOrgIds = adminRes.manageableOrgIds || [];
   appState.registrationMode = userRes.registrationMode || "open";
   applySiteInfo(appState.siteInfo, appState.isAdmin);
   if (userRes.user) {
@@ -200,7 +212,11 @@ const setFocusMode = (enabled, label = "", backRoute = "banks") => {
 
 const syncShellMode = (nextRoute, params = {}) => {
   const loggedIn = Boolean(appState.isAdmin || getCloudUser());
-  if (adminSubbar) adminSubbar.hidden = !(appState.isAdmin && ADMIN_ROUTES.has(nextRoute));
+  if (adminSubbar) {
+    adminSubbar.hidden = !(appState.canAccessAdmin && ADMIN_ROUTES.has(nextRoute));
+    adminSubbar.querySelectorAll("[data-super-only]").forEach((el) => { el.hidden = !appState.isAdmin; });
+    adminSubbar.querySelectorAll("[data-scoped-only]").forEach((el) => { el.hidden = appState.isAdmin || !appState.isOrgManager; });
+  }
   if (topAdminBtn) topAdminBtn.classList.toggle("active", ADMIN_ROUTES.has(nextRoute));
   if (nextRoute === "exams" && params.examId && loggedIn) setFocusMode(true, "在线考场", "exams");
   else setFocusMode(false);
@@ -253,6 +269,9 @@ const renderCurrentView = () => {
     subjects: appState.subjects,
     activeBankId: appState.activeBankId,
     isAdmin: appState.isAdmin,
+    isOrgManager: appState.isOrgManager,
+    canAccessAdmin: appState.canAccessAdmin,
+    manageableOrgIds: appState.manageableOrgIds,
     isLoggedIn: Boolean(appState.isAdmin || getCloudUser()),
     siteInfo: appState.siteInfo,
     routeParams: appState.routeParams,
@@ -267,8 +286,6 @@ const renderCurrentView = () => {
     onSiteUpdated: (cfg) => { if (appState.siteInfo) { appState.siteInfo.siteConfig = cfg; applySiteInfo(appState.siteInfo); } },
     onRequireLogin: () => openAccountModal(true),
     onRequireUserLogin: () => openAccountModal(false),
-    onChangeNick: openChangeNickDialog,
-    onChangePwd: openChangePwdDialog,
     onOpenAi: openAiModal,
     onToggleTheme: cycleTheme,
     onUpdateProbeChanged: (probe) => updateWatcher.setProbe(probe)
@@ -312,42 +329,6 @@ const doLogout = async () => {
   await refreshBanks(true);
   showToast("已退出账号");
   renderCurrentView();
-};
-
-const openChangeNickDialog = async () => {
-  const user = getCloudUser();
-  const form = await openFormDialog({
-    title: "修改个人昵称",
-    fields: [{ name: "nickname", label: "新昵称（1-24 个字符）", value: user?.nickname || "", required: true }],
-    submitText: "保存昵称"
-  });
-  if (!form || !form.nickname.trim()) return;
-  try {
-    await apiRequest("/api/user/profile", { method: "PUT", body: JSON.stringify({ nickname: form.nickname.trim() }) });
-    await refreshAuth();
-    showToast("昵称修改成功", "ok");
-    renderCurrentView();
-  } catch (err) {
-    showToast(err.message, "bad");
-  }
-};
-
-const openChangePwdDialog = async () => {
-  const form = await openFormDialog({
-    title: "修改登录密码",
-    fields: [
-      { name: "oldPassword", label: "当前密码", type: "password", required: true },
-      { name: "newPassword", label: "新密码（至少 4 位）", type: "password", required: true }
-    ],
-    submitText: "确认修改"
-  });
-  if (!form) return;
-  try {
-    await apiRequest("/api/user/password", { method: "POST", body: JSON.stringify(form) });
-    showToast("密码修改成功", "ok");
-  } catch (err) {
-    showToast(err.message, "bad");
-  }
 };
 
 const { openAiModal } = initAiConfigModal({ aiModal, onUpdated: renderUserMenu });

@@ -1,6 +1,7 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../api.js";
 import { openConfirmDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
+import { mountCascadeOrgFilter } from "../org-picker.js";
 import { formatDuration } from "./stats-charts.js";
 
 const RANK_REVEAL_KEY = "qs_admin_rank_reveal";
@@ -134,7 +135,7 @@ export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = f
                 <td data-label="同学">
                   <div class="row-gap" style="gap:6px;">
                     <strong>${escapeHtml(name)}</strong>
-                    ${u.groupName ? `<span class="tag-pill">${escapeHtml(u.groupName)}</span>` : ""}
+                    ${u.groupName ? `<span class="tag-pill" title="${escapeHtml(u.orgPath || u.groupName)}">${escapeHtml(u.groupName)}</span>` : ""}
                     ${isMe ? '<span class="badge">我</span>' : ""}
                     ${revealNames && u.hideLeaderboard ? '<span class="badge">隐</span>' : ""}
                   </div>
@@ -151,7 +152,7 @@ export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = f
                 <td data-label="今日动态" style="font-variant-numeric:tabular-nums;">
                   ${(u.todayAnswered > 0 || u.todaySeconds > 0) ? `<span class="badge ok">+${u.todayAnswered} 题 / ${formatDuration(u.todaySeconds)}</span>` : '<span class="muted-text">今日未学</span>'}
                 </td>
-                ${canManage ? `<td data-label="管理"><button type="button" class="btn ghost tiny js-rk-exclude" data-uid="${escapeHtml(u.id)}" data-name="${escapeHtml(u.nickname)}">屏蔽上榜</button></td>` : ""}
+                ${canManage ? `<td data-label="管理">${u.canManageRow !== false ? `<button type="button" class="btn ghost tiny js-rk-exclude" data-uid="${escapeHtml(u.id)}" data-name="${escapeHtml(u.nickname)}">屏蔽上榜</button>` : '<span class="muted-text">-</span>'}</td>` : ""}
               </tr>
             `;
           }).join("")}
@@ -164,21 +165,22 @@ export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = f
 /** 渲染独立全宽「学习排行榜」页面 */
 export const renderRankingView = async (container, ctx = {}) => {
   const user = getCloudUser();
-  const isAdmin = Boolean(ctx.isAdmin || user?.userRole === "admin");
+  const isSuper = Boolean(ctx.isAdmin || user?.userRole === "admin");
+  const isAdmin = Boolean(isSuper || ctx.isOrgManager);
   let period = "all";
   let sortBy = "composite";
-  let groupFilter = "";
-  let groups = [];
+  let orgFilter = "";
+  let orgs = [];
   let revealNames = isAdmin && readRankReveal();
   let rows = [];
   let adminSummary = null;
 
   const fetchBoard = async () => {
     try {
-      const qs = new URLSearchParams({ period, ...(groupFilter ? { group: groupFilter } : {}) });
+      const qs = new URLSearchParams({ period, ...(orgFilter ? { orgId: orgFilter } : {}) });
       const res = await apiRequest(`/api/ranking?${qs.toString()}`, { fresh: true });
       rows = res.leaderboard || [];
-      groups = res.groups || [];
+      orgs = res.orgs || [];
       adminSummary = res.adminSummary || null;
     } catch (err) {
       showToast(err.message, "bad");
@@ -249,11 +251,11 @@ export const renderRankingView = async (container, ctx = {}) => {
           </div>
         </div>
         <div class="row-gap" style="justify-content:space-between;margin-top:12px;">
-          <div class="row-gap">
+          <div class="row-gap" style="flex-wrap:wrap;">
             <div class="rank-sort-pills">
               ${PERIODS.map(([k, lbl]) => `<button type="button" class="rank-sort-btn ${period === k ? "active" : ""} js-rk-period" data-period="${k}">${lbl}</button>`).join("")}
             </div>
-            ${groups.length ? `<select id="rank-group-sel"><option value="">全部班级</option>${groups.map((g) => `<option value="${escapeHtml(g)}" ${groupFilter === g ? "selected" : ""}>${escapeHtml(g)}</option>`).join("")}</select>` : ""}
+            <div id="rank-org-filter"></div>
           </div>
           <div class="rank-sort-pills">
             ${SORTS.map(([k, lbl]) => `<button type="button" class="rank-sort-btn ${sortBy === k ? "active" : ""} js-rk-sort" data-sort="${k}">${lbl}</button>`).join("")}
@@ -267,13 +269,12 @@ export const renderRankingView = async (container, ctx = {}) => {
   `;
 
   updateBodyOnly();
+  mountCascadeOrgFilter(container.querySelector("#rank-org-filter"), orgs, {
+    value: orgFilter,
+    onChange: async (nextOrg) => { orgFilter = nextOrg; await fetchBoard(); updateBodyOnly(); }
+  });
   container.querySelector("#rank-top-learning")?.addEventListener("click", () => ctx.onNavigate?.("learning"));
   container.querySelector("#rank-top-stats")?.addEventListener("click", () => ctx.onNavigate?.("stats"));
-  container.querySelector("#rank-group-sel")?.addEventListener("change", async (e) => {
-    groupFilter = e.target.value;
-    await fetchBoard();
-    updateBodyOnly();
-  });
   container.querySelectorAll(".js-rk-period").forEach((b) => b.addEventListener("click", async () => {
     period = b.dataset.period || "all";
     container.querySelectorAll(".js-rk-period").forEach((x) => x.classList.toggle("active", x.dataset.period === period));

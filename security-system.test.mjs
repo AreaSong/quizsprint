@@ -411,6 +411,50 @@ test("安全边界回归：改资料保留 sid、防管理员自锁、注册防�
     assert.deepEqual(dupExam.payload.exam.allowedIps, ["10.0.0.0/8"]);
     assert.deepEqual(dupExam.payload.exam.allowedDevices, ["pc"]);
     assert.equal(dupExam.payload.exam.enableWatermark, true);
+
+    // 6. 可见性隔离：普通用户看不到 [仅管理] 更新日志、风控标签、设备指纹、GPU 与考场网段/交卷风险
+    const stuInfo = await call("GET", "/api/site/info", null, { cookie: cAfterProf, admin: false });
+    assert.equal(stuInfo.payload.changelog.includes("IP 防护"), false);
+    assert.equal(stuInfo.payload.changelog.includes("设备锁"), false);
+    assert.equal(stuInfo.payload.changelog.includes("补查归属地"), false);
+    assert.equal(stuInfo.payload.changelog.includes("Webhook"), false);
+    assert.equal(stuInfo.payload.changelog.includes("[仅管理]"), false);
+    assert.equal("clientIp" in (stuInfo.payload.securityPublic || {}), false);
+
+    const admInfo = await call("GET", "/api/site/info", null, { admin: true });
+    assert.equal(admInfo.payload.changelog.includes("IP 防护"), true);
+    assert.equal(admInfo.payload.changelog.includes("[仅管理]"), false);
+
+    const freshLogin = await call("POST", "/api/user/login", { username: "reg_u2", password: "Pass123" }, {
+      headers: {
+        "x-forwarded-for": "10.0.0.88",
+        "x-client-meta": Buffer.from(JSON.stringify({ deviceId: "DEV-PRIV99", gpu: "RTX 4090", timezone: "America/New_York" })).toString("base64")
+      }
+    });
+    const stuCookie2 = String(freshLogin.headers["Set-Cookie"] || "").split(";")[0];
+    const mySes = await call("GET", "/api/user/sessions", null, { cookie: stuCookie2 });
+    assert.equal("devices" in mySes.payload, false);
+    assert.equal("deviceId" in (mySes.payload.sessions[0] || {}), false);
+    assert.equal("clientMeta" in (mySes.payload.sessions[0] || {}), false);
+    assert.equal("netType" in (mySes.payload.sessions[0] || {}), false);
+
+    const myHist = await call("GET", "/api/user/login-history", null, { cookie: stuCookie2 });
+    assert.equal("riskFlags" in (myHist.payload.logs[0] || {}), false);
+    assert.equal("deviceId" in (myHist.payload.logs[0] || {}), false);
+    assert.equal("clientMeta" in (myHist.payload.logs[0] || {}), false);
+
+    const stuExams = await call("GET", "/api/exams", null, { cookie: stuCookie2 });
+    const targetEx = stuExams.payload.exams.find((e) => e.id === okExam.payload.exam.id);
+    assert.equal("allowedIps" in targetEx, false);
+    assert.equal("allowedDevices" in targetEx, false);
+
+    const stuSub = await call("POST", `/api/exams/${okExam.payload.exam.id}/submit`, { studentName: "普通生", answers: {} }, {
+      cookie: stuCookie2, headers: { "x-forwarded-for": "10.0.0.88", "user-agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/131.0" }
+    });
+    assert.equal(stuSub.status, 200);
+    assert.equal("submitIp" in stuSub.payload.submission, false);
+    assert.equal("deviceId" in stuSub.payload.submission, false);
+    assert.equal("riskFlags" in stuSub.payload.submission, false);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

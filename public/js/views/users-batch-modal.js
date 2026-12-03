@@ -1,9 +1,10 @@
 import { apiRequest, escapeHtml, showToast } from "../api.js";
+import { buildOrgSelectOptionsHtml, fetchOrgsTree } from "../org-picker.js";
 
 const NAME_RE = /^[a-zA-Z0-9_\u4e00-\u9fa5]{2,24}$/;
 const SEQ_RE = /^(.*?)(\d+)$/;
 
-const buildBatchFormHtml = () => `
+const buildBatchFormHtml = (orgUnits = [], isSuperAdmin = true) => `
   <div class="modal-card modal-shell" style="max-width:580px;">
     <div class="modal-head">
       <h3>批量开号（连续学号 / 花名册导入）</h3>
@@ -38,11 +39,13 @@ const buildBatchFormHtml = () => `
         </div>
 
         <div class="row-gap">
-          <label style="flex:1;min-width:140px;"><span>默认所属班级 / 分组（可选）</span><input id="bu-group" placeholder="如：计科2401班" maxlength="32"></label>
+          <label style="flex:1.2;min-width:160px;"><span>默认所属组织 / 班级${isSuperAdmin ? "（可选）" : "（必选）"}</span>
+            <select id="bu-org">${buildOrgSelectOptionsHtml(orgUnits, "", { emptyLabel: isSuperAdmin ? "不指定组织/班级" : "", onlyManageable: !isSuperAdmin })}</select>
+          </label>
           <label style="flex:0.8;min-width:100px;"><span>账号角色</span>
             <select id="bu-role">
               <option value="student" selected>学员</option>
-              <option value="admin">管理员</option>
+              ${isSuperAdmin ? '<option value="admin">超管</option>' : ""}
             </select>
           </label>
         </div>
@@ -219,7 +222,7 @@ const bindBatchModalEvents = (backdrop, close, onCreated) => {
     submitBtn.disabled = true;
     try {
       const common = {
-        groupName: backdrop.querySelector("#bu-group").value.trim(),
+        orgId: backdrop.querySelector("#bu-org")?.value || "",
         passwordMode: modeEl.value,
         fixedPassword: backdrop.querySelector("#bu-fixed-pwd").value,
         role: backdrop.querySelector("#bu-role").value,
@@ -252,10 +255,11 @@ const bindBatchModalEvents = (backdrop, close, onCreated) => {
   });
 };
 
-export const openBatchCreateUsersModal = ({ onCreated } = {}) => {
+export const openBatchCreateUsersModal = async ({ isSuperAdmin = true, orgUnits = null, onCreated } = {}) => {
+  const units = Array.isArray(orgUnits) ? orgUnits : ((await fetchOrgsTree({ admin: true, fresh: true })).units || []);
   const backdrop = document.createElement("div");
   backdrop.className = "modal-backdrop";
-  backdrop.innerHTML = buildBatchFormHtml();
+  backdrop.innerHTML = buildBatchFormHtml(units, isSuperAdmin);
   document.body.appendChild(backdrop);
 
   const close = () => {

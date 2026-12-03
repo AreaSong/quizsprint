@@ -1,4 +1,5 @@
-import { apiRequest, buildBankOptionsHtml, escapeHtml, fetchBankQuestionsSafe, showToast, TYPE_LABELS } from "../api.js";
+import { apiRequest, buildBankOptionsHtml, escapeHtml, fetchBankQuestionsSafe, getBankPassword, showToast, TYPE_LABELS } from "../api.js";
+import { fetchOrgsTree, mountOrgTreeMultiPicker } from "../org-picker.js";
 import { isoToShanghaiWall, shanghaiWallToIso } from "../shanghai-time.js";
 export { exportSubmissionsCsv, openMySubmissionsModal, openSubmissionsModal } from "./exam-submissions-modal.js";
 
@@ -62,7 +63,10 @@ const renderCreateExamShell = (banks, activeBankId) => `
         <div class="row-gap">
           <label style="flex:1;"><span>考试密码(可选)</span><input id="ex-code" placeholder="留空则免密"></label>
           <label style="flex:1;"><span>最大切屏次数</span><input id="ex-tab" type="number" min="0" value="3"></label>
-          <label style="flex:1.2;"><span>限定班级(可选，逗号分隔)</span><input id="ex-groups" placeholder="留空全员可见，如 计科1班,软工2班"></label>
+        </div>
+        <div>
+          <div style="font-size:0.8125rem;font-weight:600;margin-bottom:6px;">限定参与学院 / 专业 / 年级 / 班级（可选，选中上级自动覆盖所有下级）</div>
+          <div id="ex-orgs-picker">正在加载组织架构...</div>
         </div>
         <label><span>限定允许的 IP / CIDR 网段（可选，逗号分隔，如 192.168.1.0/24）</span><input id="ex-ips" placeholder="留空不限网络环境"></label>
         <div class="exam-section-title">防作弊与判分策略</div>
@@ -102,7 +106,7 @@ const buildTypeConfigRowsHtml = (pool) => {
     }).join("") || '<p class="muted-text" style="margin:0;">该题库暂无题目</p>';
 };
 
-const collectCreateExamPayload = (modal, { isManual, selectedIds, manualScores, bankSel, typeBox, passEl }) => {
+const collectCreateExamPayload = (modal, { isManual, selectedIds, manualScores, bankSel, typeBox, passEl, orgPicker }) => {
   const payload = {
     title: modal.querySelector("#ex-title").value.trim(),
     bankId: bankSel.value,
@@ -112,7 +116,7 @@ const collectCreateExamPayload = (modal, { isManual, selectedIds, manualScores, 
     startTime: localInputToIso(modal.querySelector("#ex-start").value),
     endTime: localInputToIso(modal.querySelector("#ex-end").value),
     accessCode: modal.querySelector("#ex-code").value.trim(),
-    targetGroups: modal.querySelector("#ex-groups")?.value.trim() || "",
+    targetOrgIds: orgPicker ? orgPicker.getSelectedIds() : [],
     allowedIps: modal.querySelector("#ex-ips")?.value.trim() || "",
     allowedDevices: modal.querySelector("#ex-pconly")?.checked ? ["pc"] : [],
     enableWatermark: Boolean(modal.querySelector("#ex-wm")?.checked),
@@ -153,6 +157,12 @@ export const openCreateExamModal = async (modal, { banks, activeBankId, onCreate
   const totalCntEl = modal.querySelector("#ex-total-cnt");
   const passEl = modal.querySelector("#ex-pass");
   const isManualMode = () => modal.querySelector('input[name="ex-pick-mode"]:checked')?.value === "manual";
+  let orgPicker = null;
+  fetchOrgsTree({ admin: true, fresh: true }).then((res) => {
+    orgPicker = mountOrgTreeMultiPicker(modal.querySelector("#ex-orgs-picker"), res.units || [], {
+      onlyManageable: !res.isSuperAdmin
+    });
+  });
 
   const recalcTotal = () => {
     let sum = 0; let cnt = 0;
@@ -229,9 +239,14 @@ export const openCreateExamModal = async (modal, { banks, activeBankId, onCreate
 
   modal.querySelector("#ex-m-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const payload = collectCreateExamPayload(modal, { isManual: isManualMode(), selectedIds, manualScores, bankSel, typeBox, passEl });
+    const payload = collectCreateExamPayload(modal, { isManual: isManualMode(), selectedIds, manualScores, bankSel, typeBox, passEl, orgPicker });
     try {
-      await apiRequest("/api/exams", { method: "POST", body: JSON.stringify(payload) });
+      const bPwd = getBankPassword(payload.bankId);
+      await apiRequest("/api/exams", {
+        method: "POST",
+        headers: bPwd ? { "x-bank-password": bPwd } : {},
+        body: JSON.stringify(payload)
+      });
       modal.hidden = true;
       showToast("考试已发布", "ok");
       onCreated?.();
@@ -262,7 +277,10 @@ const renderEditExamBody = (exam) => `
         <div class="row-gap">
           <label style="flex:1;"><span>考试密码(留空即取消密码)</span><input id="ex-e-code" value="${escapeHtml(exam.accessCode || "")}" placeholder="留空表示免密"></label>
           <label style="flex:1;"><span>最大切屏次数</span><input id="ex-e-tab" type="number" min="0" value="${exam.maxTabSwitches}"></label>
-          <label style="flex:1.2;"><span>限定班级(可选，逗号分隔)</span><input id="ex-e-groups" value="${escapeHtml((exam.targetGroups || []).join(", "))}" placeholder="留空全员可见"></label>
+        </div>
+        <div>
+          <div style="font-size:0.8125rem;font-weight:600;margin-bottom:6px;">限定参与学院 / 专业 / 年级 / 班级（可选，选中上级自动覆盖下级）</div>
+          <div id="ex-e-orgs-picker">正在加载组织架构...</div>
         </div>
         <label><span>限定允许的 IP / CIDR 网段（可选，逗号分隔）</span><input id="ex-e-ips" value="${escapeHtml((exam.allowedIps || []).join(", "))}" placeholder="留空不限网络环境"></label>
         ${renderSwitchGridHtml("ex-e-", {
@@ -288,6 +306,13 @@ const renderEditExamBody = (exam) => `
 export const openEditExamModal = (modal, { exam, onUpdated }) => {
   modal.hidden = false;
   modal.innerHTML = renderEditExamBody(exam);
+  let orgPicker = null;
+  fetchOrgsTree({ admin: true, fresh: true }).then((res) => {
+    orgPicker = mountOrgTreeMultiPicker(modal.querySelector("#ex-e-orgs-picker"), res.units || [], {
+      selectedIds: exam.targetOrgIds || [],
+      onlyManageable: !res.isSuperAdmin
+    });
+  });
   const closeModal = () => { modal.hidden = true; };
   modal.querySelector("#ex-e-close").addEventListener("click", closeModal);
   modal.querySelector("#ex-e-cancel").addEventListener("click", closeModal);
@@ -301,7 +326,7 @@ export const openEditExamModal = (modal, { exam, onUpdated }) => {
       startTime: localInputToIso(modal.querySelector("#ex-e-start").value),
       endTime: localInputToIso(modal.querySelector("#ex-e-end").value),
       accessCode: modal.querySelector("#ex-e-code").value.trim(),
-      targetGroups: modal.querySelector("#ex-e-groups")?.value.trim() || "",
+      targetOrgIds: orgPicker ? orgPicker.getSelectedIds() : (exam.targetOrgIds || []),
       allowedIps: modal.querySelector("#ex-e-ips")?.value.trim() || "",
       allowedDevices: modal.querySelector("#ex-e-pconly")?.checked ? ["pc"] : [],
       enableWatermark: Boolean(modal.querySelector("#ex-e-wm")?.checked),

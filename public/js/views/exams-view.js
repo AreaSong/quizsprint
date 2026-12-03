@@ -16,7 +16,10 @@ const getExamStatus = (ex) => {
 const renderExamCardHtml = (ex, isAdmin) => {
   const st = getExamStatus(ex);
   const locked = ex.hasAccessCode ?? Boolean(ex.accessCode);
-  const groups = Array.isArray(ex.targetGroups) ? ex.targetGroups : [];
+  const targetLabels = Array.isArray(ex.targetOrgLabels) && ex.targetOrgLabels.length
+    ? ex.targetOrgLabels
+    : (Array.isArray(ex.targetGroups) ? ex.targetGroups : []);
+  const canManage = Boolean(ex.canManage ?? isAdmin);
   return `
     <div class="bank-card" data-eid="${escapeHtml(ex.id)}">
       <div>
@@ -30,13 +33,13 @@ const renderExamCardHtml = (ex, isAdmin) => {
           <span class="badge">限切屏 ${ex.maxTabSwitches} 次</span>
           ${ex.maxAttempts > 0 ? `<span class="badge warn">限考 ${ex.maxAttempts} 次</span>` : ""}
           ${ex.startTime || ex.endTime ? '<span class="badge">限时窗口</span>' : ""}
-          ${groups.length ? `<span class="badge ok">限班：${escapeHtml(groups.join(" / "))}</span>` : ""}
+          ${targetLabels.length ? `<span class="badge ok">限范围：${escapeHtml(targetLabels.join(" / "))}</span>` : ""}
         </div>
       </div>
       <div class="row-gap">
         <button class="btn primary tiny" data-act="enter">进入考场</button>
         <button class="btn ghost tiny" data-act="copy">复制链接</button>
-        ${isAdmin ? `
+        ${canManage ? `
           <button class="btn ghost tiny" data-act="edit">编辑</button>
           <button class="btn ghost tiny" data-act="dup">复制</button>
           <button class="btn ghost tiny" data-act="print">打印试卷</button>
@@ -48,18 +51,19 @@ const renderExamCardHtml = (ex, isAdmin) => {
   `;
 };
 
-const renderEmptyExamsHtml = (isAdmin) => `
+const renderEmptyExamsHtml = (canCreate) => `
   <div class="empty-state">
     <div class="empty-state-icon">${iconSvg("clock", 22)}</div>
     <strong style="font-size:0.9375rem;">暂无在线考试</strong>
-    <p class="muted-text" style="margin:0;">管理员可发起在线考试，支持按题型配分、定向班级、限时窗口、防切屏与按题批量阅卷。</p>
-    ${isAdmin ? '<button type="button" id="ex-empty-create" class="btn primary tiny" style="margin-top:4px;">+ 发起新考试</button>' : ""}
+    <p class="muted-text" style="margin:0;">管理员可发起在线考试，支持按题型配分、定向学院/专业/年级/班级、限时窗口、防切屏与按题批量阅卷。</p>
+    ${canCreate ? '<button type="button" id="ex-empty-create" class="btn primary tiny" style="margin-top:4px;">+ 发起新考试</button>' : ""}
   </div>
 `;
 
 export const renderExamsView = async (container, ctx) => {
   cleanupActiveExamRoom();
-  const { banks, activeBankId, isAdmin, isLoggedIn, routeParams = {}, onRequireLogin, onRequireUserLogin } = ctx;
+  const { banks, activeBankId, isAdmin, isOrgManager, isLoggedIn, routeParams = {}, onRequireLogin, onRequireUserLogin } = ctx;
+  const canCreate = Boolean(isAdmin || isOrgManager);
 
   if (routeParams.examId) {
     if (!isLoggedIn) {
@@ -95,12 +99,12 @@ export const renderExamsView = async (container, ctx) => {
           </div>
           <div class="row-gap">
             <button id="ex-my-subs-btn" class="btn ghost">${iconSvg("list", 15)}<span>我的成绩单</span></button>
-            <button id="ex-create-btn" class="btn primary">${isAdmin ? "+ 发起新考试" : "管理员发考"}</button>
+            <button id="ex-create-btn" class="btn primary">${canCreate ? "+ 发起新考试" : "管理员发考"}</button>
           </div>
         </div>
       </div>
       <div class="view-scroll" style="margin-top:14px;">
-        ${exams.length ? `<div class="cards-grid">${exams.map((ex) => renderExamCardHtml(ex, isAdmin)).join("")}</div>` : renderEmptyExamsHtml(isAdmin)}
+        ${exams.length ? `<div class="cards-grid">${exams.map((ex) => renderExamCardHtml(ex, isAdmin)).join("")}</div>` : renderEmptyExamsHtml(canCreate)}
       </div>
     </div>
     <div id="ex-modal" class="modal-backdrop" hidden></div>
@@ -122,7 +126,7 @@ export const renderExamsView = async (container, ctx) => {
   });
 
   container.querySelector("#ex-create-btn").addEventListener("click", () => {
-    if (!isAdmin) return onRequireLogin();
+    if (!canCreate) return onRequireLogin();
     if (!banks.length) return showToast("请先创建题库", "bad");
     openCreateExamModal(modal, { banks, activeBankId, onCreated: () => renderExamsView(container, ctx) });
   });

@@ -18,6 +18,7 @@ import {
 } from "./lib/http-guard.mjs";
 import { handleLegacyRoutes } from "./lib/legacy-routes.mjs";
 import { recordLoginEvent } from "./lib/login-log.mjs";
+import { getActorContext, handleOrgRoutes } from "./lib/org-routes.mjs";
 import { enforceRequestSecurity } from "./lib/security-guard.mjs";
 import { evaluateBruteForceAfterFail, getSecurityPolicy, notifySecurityWebhook } from "./lib/security-policy.mjs";
 import { appendContentUpdate, getSiteConfig } from "./lib/site-store.mjs";
@@ -185,11 +186,16 @@ const handleApi = async (req, res, url) => {
     });
   }
   if (method === "GET" && pathname === "/api/auth/me") {
-    const admin = isAdminRequest(req, userStore.getApiKey(), userStore);
+    const actor = getActorContext(req, userStore, DATA_DIR);
     return sendJson(res, 200, {
       code: 200,
-      admin,
-      usingGeneratedPassword: admin ? isUsingGeneratedPassword() : false
+      admin: actor.isSuperAdmin,
+      isOrgManager: actor.isOrgManager,
+      canAccessAdmin: actor.canAccessAdmin,
+      directOrgIds: actor.scope.directOrgIds,
+      manageableOrgIds: actor.scope.manageableOrgIds,
+      strictDescendantOrgIds: actor.scope.strictDescendantOrgIds,
+      usingGeneratedPassword: actor.isSuperAdmin ? isUsingGeneratedPassword() : false
     });
   }
   if (method === "POST" && pathname === "/api/auth/login") {
@@ -242,7 +248,7 @@ const handleApi = async (req, res, url) => {
     }
   };
 
-  const handledExtra = await handleExtraRoutes(req, res, url, {
+  const extraCtx = {
     store, userStore, examStore, uploadsDir: UPLOADS_DIR, dataDir: DATA_DIR, repoDir: __dirname,
     readBody, readRawBody, sendJson, requireAdmin, requireGuestAllowed, audit,
     onRequestRestart: () => {
@@ -251,8 +257,9 @@ const handleApi = async (req, res, url) => {
         setTimeout(() => process.exit(0), 1500);
       }, 400);
     }
-  });
-  if (handledExtra) return;
+  };
+  if (await handleOrgRoutes(req, res, url, extraCtx)) return;
+  if (await handleExtraRoutes(req, res, url, extraCtx)) return;
 
   if (method === "GET" && pathname === "/api/banks") {
     if (!requireGuestAllowed(req, res)) return;

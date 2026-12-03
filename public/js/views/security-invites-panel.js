@@ -1,5 +1,6 @@
 import { apiRequest, escapeHtml, showToast } from "../api.js";
 import { openConfirmDialog } from "../dialog.js";
+import { buildOrgSelectOptionsHtml, fetchOrgsTree } from "../org-picker.js";
 import { formatShanghaiDateTime, shanghaiWallToIso } from "../shanghai-time.js";
 
 const renderInviteRowsHtml = (invites) => {
@@ -20,7 +21,7 @@ const renderInviteRowsHtml = (invites) => {
             <button type="button" class="btn ghost tiny js-inv-copy" data-code="${escapeHtml(inv.code)}" style="padding:1px 6px;">复制</button>
           </div>
         </td>
-        <td data-label="自动绑定班级">${inv.groupName ? `<span class="badge">${escapeHtml(inv.groupName)}</span>` : '<span class="muted-text">不绑班</span>'}</td>
+        <td data-label="自动绑定组织/班级">${inv.orgPath || inv.groupName ? `<span class="badge">${escapeHtml(inv.orgPath || inv.groupName)}</span>` : '<span class="muted-text">不绑班</span>'}</td>
         <td data-label="已用 / 上限">${inv.usedCount} / ${inv.maxUses > 0 ? inv.maxUses : "不限"}</td>
         <td data-label="状态与有效期">
           ${statusBadge}
@@ -38,21 +39,26 @@ const renderInviteRowsHtml = (invites) => {
   }).join("");
 };
 
-/** 挂载管理后台「多邀请码管理」面板（支持按班级发码、次数上限、有效期） */
+/** 挂载管理后台「多邀请码管理」面板（支持按组织/班级发码、次数上限、有效期） */
 export const mountSecurityInvitesPanel = async (host) => {
   if (!host) return;
+  const orgRes = await fetchOrgsTree({ admin: true, fresh: true });
+  const orgUnits = orgRes.units || [];
+  const isSuper = Boolean(orgRes.isSuperAdmin);
   host.innerHTML = `
     <form id="inv-create-form" class="sec-bar-card stack-form" style="margin-bottom:10px;gap:8px;">
       <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
         <div>
           <strong>新建注册邀请码</strong>
-          <span class="muted-text" style="font-size:0.75rem;margin-left:8px;">学员使用此码注册时自动加入对应班级并计数（支持同时管理多个班级邀请码）</span>
+          <span class="muted-text" style="font-size:0.75rem;margin-left:8px;">学员使用此码注册时自动加入对应组织/班级并计数</span>
         </div>
         <button type="submit" class="btn primary tiny">+ 生成邀请码</button>
       </div>
       <div class="row-gap" style="flex-wrap:wrap;">
         <label style="flex:1;min-width:130px;"><span>邀请码（留空随机）</span><input id="inv-code" placeholder="如：CS2026"></label>
-        <label style="flex:1;min-width:130px;"><span>自动绑定班级（可选）</span><input id="inv-group" placeholder="如：计科2401"></label>
+        <label style="flex:1.4;min-width:180px;"><span>自动绑定组织 / 班级${isSuper ? "（可选）" : "（必选）"}</span>
+          <select id="inv-org">${buildOrgSelectOptionsHtml(orgUnits, "", { emptyLabel: isSuper ? "不绑组织/班级" : "", onlyManageable: !isSuper })}</select>
+        </label>
         <label style="flex:0.7;min-width:100px;"><span>次数上限（0不限）</span><input id="inv-max" type="number" min="0" value="50"></label>
         <label style="flex:1.1;min-width:160px;"><span>过期时间（可选）</span><input id="inv-exp" type="datetime-local"></label>
         <label style="flex:1;min-width:130px;"><span>备注（可选）</span><input id="inv-note" placeholder="如：秋季班新生"></label>
@@ -60,7 +66,7 @@ export const mountSecurityInvitesPanel = async (host) => {
     </form>
     <div class="admin-table-wrap view-scroll" style="flex:1;min-height:0;">
       <table class="data-table mobile-card-table" style="margin-top:0;">
-        <thead><tr><th>邀请码</th><th>自动绑定班级</th><th>已用 / 上限</th><th>状态与有效期</th><th>备注</th><th>操作</th></tr></thead>
+        <thead><tr><th>邀请码</th><th>自动绑定组织/班级</th><th>已用 / 上限</th><th>状态与有效期</th><th>备注</th><th>操作</th></tr></thead>
         <tbody id="inv-tbody"><tr><td colspan="6" class="muted-text">加载中...</td></tr></tbody>
       </table>
     </div>
@@ -81,7 +87,7 @@ export const mountSecurityInvitesPanel = async (host) => {
         method: "POST",
         body: JSON.stringify({
           code: host.querySelector("#inv-code").value.trim(),
-          groupName: host.querySelector("#inv-group").value.trim(),
+          orgId: host.querySelector("#inv-org")?.value || "",
           maxUses: Number(host.querySelector("#inv-max").value || 0),
           expiresAt: shanghaiWallToIso(host.querySelector("#inv-exp").value),
           note: host.querySelector("#inv-note").value.trim()

@@ -1,9 +1,8 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../api.js";
-import { openConfirmDialog } from "../dialog.js";
+import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { formatShanghaiDateTime } from "../shanghai-time.js";
 import { exportMyProgressJson, triggerImportMyProgress } from "../site-shell.js";
 import { openMySubmissionsModal } from "./exam-submissions-modal.js";
-import { formatDetailedDeviceHtml, renderNetPillHtml, renderRiskPillsHtml } from "./login-logs-panel.js";
 
 const renderGuestHtml = () => `
   <div class="panel empty-state">
@@ -17,7 +16,8 @@ const renderAccountHtml = (user) => `
   <div class="panel view-frame">
     <div class="view-head">
       <h2 style="margin:0;">个人中心</h2>
-      <p class="muted-text" style="margin:6px 0 0;">${escapeHtml(user.nickname || user.username)} · ${escapeHtml(user.username)}${user.groupName ? ` · ${escapeHtml(user.groupName)}` : ""}</p>
+      <p class="muted-text" style="margin:6px 0 0;">${escapeHtml(user.nickname || user.username)} · ${escapeHtml(user.username)}${user.orgPath || user.groupName ? ` · ${escapeHtml(user.orgPath || user.groupName)}` : ""}</p>
+      ${user.isOrgManager && user.directOrgs?.length ? `<div class="row-gap" style="margin-top:8px;gap:6px;flex-wrap:wrap;"><span class="muted-text" style="font-size:0.75rem;">担任管理员：</span>${user.directOrgs.map((o) => `<span class="badge ok">${escapeHtml(o.pathLabel || o.name)}</span>`).join("")}</div>` : ""}
     </div>
     <div class="view-scroll" style="display:flex;flex-direction:column;gap:12px;">
       <section class="panel" style="margin:0;">
@@ -92,8 +92,8 @@ const loadMySecurityBox = async (container) => {
             <tbody>
               ${sessions.map((s) => `
                 <tr>
-                  <td>${formatDetailedDeviceHtml(s)} ${s.isCurrent ? '<span class="badge ok">当前设备</span>' : ""}</td>
-                  <td><code>${escapeHtml(s.ip)}</code> ${renderNetPillHtml(s.netType)}<div class="dev-meta-line">${escapeHtml(s.location || "未知")}</div></td>
+                  <td>${escapeHtml(s.device || "常用设备")} ${s.isCurrent ? '<span class="badge ok">当前设备</span>' : ""}</td>
+                  <td><code>${escapeHtml(s.ip || "-")}</code><div class="dev-meta-line">${escapeHtml(s.location || "未知")}</div></td>
                   <td class="muted-text">${escapeHtml(formatShanghaiDateTime(s.lastSeenAt) || "-")}</td>
                   <td>${s.isCurrent ? '<span class="muted-text">本机</span>' : `<button type="button" class="btn ghost-danger tiny js-my-kick" data-sid="${escapeHtml(s.id)}">下线</button>`}</td>
                 </tr>
@@ -111,9 +111,9 @@ const loadMySecurityBox = async (container) => {
               ${logs.map((l) => `
                 <tr>
                   <td class="muted-text" style="white-space:nowrap;">${escapeHtml(formatShanghaiDateTime(l.createdAt) || "-")}</td>
-                  <td><span class="badge ${l.status === "success" ? "ok" : "bad"}">${l.status === "success" ? "成功" : "失败"}</span> ${renderRiskPillsHtml(l.riskFlags)}</td>
-                  <td><code>${escapeHtml(l.ip)}</code> ${renderNetPillHtml(l.netType, l.ipVersion)} ${escapeHtml(l.location || "")}</td>
-                  <td>${formatDetailedDeviceHtml(l)}</td>
+                  <td><span class="badge ${l.status === "success" ? "ok" : "bad"}">${l.status === "success" ? "成功" : "失败"}</span></td>
+                  <td><code>${escapeHtml(l.ip || "-")}</code> <span class="muted-text">${escapeHtml(l.location || "")}</span></td>
+                  <td class="muted-text">${escapeHtml(l.device || "-")}</td>
                 </tr>
               `).join("") || '<tr><td colspan="4" class="muted-text">暂无登录记录</td></tr>'}
             </tbody>
@@ -133,9 +133,40 @@ const loadMySecurityBox = async (container) => {
   }
 };
 
+const openChangeNickDialog = async (ctx) => {
+  const user = getCloudUser();
+  const form = await openFormDialog({
+    title: "修改个人昵称",
+    fields: [{ name: "nickname", label: "新昵称（1-24 个字符）", value: user?.nickname || "", required: true }],
+    submitText: "保存昵称"
+  });
+  if (!form || !form.nickname.trim()) return;
+  try {
+    await apiRequest("/api/user/profile", { method: "PUT", body: JSON.stringify({ nickname: form.nickname.trim() }) });
+    await ctx.onAuthChanged?.();
+    showToast("昵称修改成功", "ok");
+  } catch (err) { showToast(err.message, "bad"); }
+};
+
+const openChangePwdDialog = async () => {
+  const form = await openFormDialog({
+    title: "修改登录密码",
+    fields: [
+      { name: "oldPassword", label: "当前密码", type: "password", required: true },
+      { name: "newPassword", label: "新密码（至少 4 位）", type: "password", required: true }
+    ],
+    submitText: "确认修改"
+  });
+  if (!form) return;
+  try {
+    await apiRequest("/api/user/password", { method: "POST", body: JSON.stringify(form) });
+    showToast("密码修改成功", "ok");
+  } catch (err) { showToast(err.message, "bad"); }
+};
+
 const bindAccountActions = (container, ctx) => {
-  container.querySelector("#acct-nick")?.addEventListener("click", () => ctx.onChangeNick?.());
-  container.querySelector("#acct-pwd")?.addEventListener("click", () => ctx.onChangePwd?.());
+  container.querySelector("#acct-nick")?.addEventListener("click", () => openChangeNickDialog(ctx));
+  container.querySelector("#acct-pwd")?.addEventListener("click", () => openChangePwdDialog());
   container.querySelector("#acct-scores")?.addEventListener("click", () => {
     openMySubmissionsModal(container.querySelector("#acct-modal")).catch((err) => showToast(err.message, "bad"));
   });
