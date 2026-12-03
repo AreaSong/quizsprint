@@ -1,5 +1,5 @@
 import { apiRequest, escapeHtml, showToast } from "../api.js";
-import { formatShanghaiDate, formatShanghaiDateTime } from "../shanghai-time.js";
+import { formatShanghaiDateTime } from "../shanghai-time.js";
 import { openConfirmDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
 import {
@@ -36,9 +36,9 @@ const buildUpdateCardHtml = (st, checkResult, outputText) => {
   const behind = Number(checkResult?.behindCount || 0);
   const commitsHtml = checkResult?.commits?.length
     ? `<div class="commit-list">${checkResult.commits.map((c) => `
-        <div class="row-gap" style="justify-content:space-between;">
-          <span><code>${escapeHtml(c.hash)}</code> ${escapeHtml(c.message)}</span>
-          <span class="muted-text">${escapeHtml(formatShanghaiDate(c.date) || String(c.date || "").slice(0, 10))}</span>
+        <div class="row-gap" style="justify-content:space-between;flex-wrap:nowrap;align-items:baseline;gap:12px;">
+          <span style="min-width:0;"><code>${escapeHtml(c.hash)}</code> ${escapeHtml(c.message)}</span>
+          <span class="muted-text" style="white-space:nowrap;flex-shrink:0;">${escapeHtml(formatShanghaiDateTime(c.date) || String(c.date || "").slice(0, 19).replace("T", " "))}</span>
         </div>`).join("")}</div>`
     : (checkResult ? `<p class="muted-text" style="margin:0;">${escapeHtml(checkResult.msg || "当前已是最新版本。")}</p>` : "");
 
@@ -66,7 +66,7 @@ const buildUpdateCardHtml = (st, checkResult, outputText) => {
       </div>
       ${checkResult ? `<div><div style="font-weight:600;font-size:0.8125rem;margin-bottom:6px;">${behind > 0 ? `发现 ${behind} 个待拉取补丁：` : "更新检查结果："}</div>${commitsHtml}</div>` : ""}
       <div id="sys-output" class="muted-text" style="font-size:0.75rem;white-space:pre-wrap;" ${outputText ? "" : "hidden"}>${escapeHtml(outputText)}</div>
-      <div class="row-gap" style="justify-content:flex-end;">
+      <div class="row-gap" style="justify-content:flex-end;margin-top:auto;">
         <button type="button" id="sys-check-btn" class="btn ghost tiny">立即探测</button>
         <button type="button" id="sys-pull-btn" class="btn primary tiny" ${!st.isGitRepo || st.dirty ? "disabled" : ""}>${behind > 0 ? `更新并重启 (${behind})` : "更新并重启"}</button>
         <button type="button" id="sys-restart-btn" class="btn ghost-danger tiny">重启服务</button>
@@ -196,7 +196,7 @@ export const renderSystemView = async (container, ctx) => {
             <button type="button" id="sys-refresh-btn" class="btn ghost tiny">${iconSvg("rotate", 14)}<span>刷新状态</span></button>
           </div>
         </div>
-        <div class="view-scroll" style="margin-top:14px;">
+        <div class="view-scroll" style="margin-top:14px;padding-right:4px;">
           <div class="sys-grid">
             ${buildUpdateCardHtml(statusData, checkResult, outputText)}
             ${buildBackupCardHtml(dbStats, maintainReport, autoBackups, backupConfig, backupResolvedDir)}

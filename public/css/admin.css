@@ -68,7 +68,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
-  align-items: start;
+  align-items: stretch;
 }
 .sys-card { display: flex; flex-direction: column; gap: 12px; }
 .sys-card.full-span { grid-column: 1 / -1; }

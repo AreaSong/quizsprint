@@ -97,7 +97,7 @@ const EN_EMPTY_HINT = '<div class="muted-text js-en-empty" style="font-size:0.75
 export const buildSiteConfigCardHtml = (cfg = {}) => {
   const notices = Array.isArray(cfg.examNotices) ? cfg.examNotices : [];
   return `
-  <section class="panel sys-card">
+  <section class="panel sys-card full-span">
     <div class="row-gap" style="justify-content:space-between;">
       <h3 style="margin:0;font-size:1rem;">站点基础设置与公告</h3>
       <span class="badge">${cfg.allowGuestBrowse === false ? "仅登录可见" : "允许访客浏览"}</span>
