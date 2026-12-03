@@ -4,8 +4,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { recordAuditLog } from "./lib/audit.mjs";
 import {
-  buildClearSessionCookie, buildSessionCookie, createSessionToken, getAdminPassword,
-  getUserFromRequest, initAuthSecret, isAdminRequest, isUsingGeneratedPassword, verifyPassword
+  buildClearSessionCookie, getAdminPassword,
+  getSessionIdFromRequest, getUserFromRequest, initAuthSecret, isAdminRequest, isUsingGeneratedPassword, verifyPassword
 } from "./lib/auth.mjs";
 import { startAutoBackupScheduler } from "./lib/auto-backup.mjs";
 import { closeAllDbs, getDb } from "./lib/db.mjs";
@@ -19,8 +19,9 @@ import {
 import { handleLegacyRoutes } from "./lib/legacy-routes.mjs";
 import { recordLoginEvent } from "./lib/login-log.mjs";
 import { getActorContext, handleOrgRoutes } from "./lib/org-routes.mjs";
-import { enforceRequestSecurity } from "./lib/security-guard.mjs";
-import { evaluateBruteForceAfterFail, getSecurityPolicy, notifySecurityWebhook } from "./lib/security-policy.mjs";
+import { createAdminPasswordSession, enforceRequestSecurity, ensureTrackedSession } from "./lib/security-guard.mjs";
+import { evaluateBruteForceAfterFail, notifySecurityWebhook } from "./lib/security-policy.mjs";
+import { revokeSession } from "./lib/session-store.mjs";
 import { appendContentUpdate, getSiteConfig } from "./lib/site-store.mjs";
 import { createStore } from "./lib/store.mjs";
 import { startUpdateProbeScheduler } from "./lib/system-updater.mjs";
@@ -187,6 +188,7 @@ const handleApi = async (req, res, url) => {
   }
   if (method === "GET" && pathname === "/api/auth/me") {
     const actor = getActorContext(req, userStore, DATA_DIR);
+    const tracked = ensureTrackedSession(DATA_DIR, req, userStore);
     return sendJson(res, 200, {
       code: 200,
       admin: actor.isSuperAdmin,
@@ -196,7 +198,7 @@ const handleApi = async (req, res, url) => {
       manageableOrgIds: actor.scope.manageableOrgIds,
       strictDescendantOrgIds: actor.scope.strictDescendantOrgIds,
       usingGeneratedPassword: actor.isSuperAdmin ? isUsingGeneratedPassword() : false
-    });
+    }, tracked.setCookie ? { "Set-Cookie": tracked.setCookie } : {});
   }
   if (method === "POST" && pathname === "/api/auth/login") {
     const body = await readBody(req);
@@ -205,17 +207,13 @@ const handleApi = async (req, res, url) => {
       evaluateBruteForceAfterFail(DATA_DIR, { ip: getClientIp(req), username: "admin", location: logged?.location || "" });
       return sendJson(res, 401, { code: 401, msg: "管理密码错误" });
     }
-    recordLoginEvent(DATA_DIR, req, { username: "admin", nickname: "管理口令", role: "admin", status: "success" });
-    const ttlMs = Math.max(1, getSecurityPolicy(DATA_DIR).sessions.adminSessionHours) * 60 * 60 * 1000;
-    const isHttps = req.headers["x-forwarded-proto"] === "https";
-    return sendJson(
-      res,
-      200,
-      { code: 200, admin: true, msg: "登录成功" },
-      { "Set-Cookie": buildSessionCookie(createSessionToken(ttlMs), isHttps, ttlMs) }
-    );
+    const ses = createAdminPasswordSession(DATA_DIR, req);
+    recordLoginEvent(DATA_DIR, req, { username: "admin", nickname: "管理口令", role: "admin", status: "success", sessionId: ses.sessionId });
+    return sendJson(res, 200, { code: 200, admin: true, msg: "登录成功" }, { "Set-Cookie": ses.setCookie });
   }
   if (method === "POST" && pathname === "/api/auth/logout") {
+    const sid = getSessionIdFromRequest(req);
+    if (sid) revokeSession(DATA_DIR, sid);
     return sendJson(res, 200, { code: 200, admin: false }, { "Set-Cookie": buildClearSessionCookie() });
   }
   if (method === "GET" && pathname === "/api/template.json") {

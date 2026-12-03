@@ -455,6 +455,19 @@ test("安全边界回归：改资料保留 sid、防管理员自锁、注册防�
     assert.equal("submitIp" in stuSub.payload.submission, false);
     assert.equal("deviceId" in stuSub.payload.submission, false);
     assert.equal("riskFlags" in stuSub.payload.submission, false);
+
+    // 7. 升级前遗留旧 Cookie（不含 sid）访问 /api/admin/sessions 或 /api/user/me 自动无感补登记并显示为本机当前
+    const { user: legAdm } = userStore.register({ username: "legacy_adm", password: "Pass123", role: "admin" });
+    const legacyCookie = buildUserCookie(createUserToken(legAdm)).split(";")[0];
+    const sesAuto = await call("GET", "/api/admin/sessions", null, {
+      admin: true, cookie: legacyCookie, headers: { "x-forwarded-for": "10.0.0.77", "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Safari/605.1" }
+    });
+    assert.equal(sesAuto.status, 200);
+    assert.ok(String(sesAuto.headers["Set-Cookie"] || "").includes("as_qb_user="));
+    const mine = sesAuto.payload.sessions.find((s) => s.username === "legacy_adm");
+    assert.ok(mine);
+    assert.equal(mine.isCurrent, true);
+    assert.equal(mine.ip, "10.0.0.77");
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
