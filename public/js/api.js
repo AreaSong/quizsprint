@@ -1,3 +1,4 @@
+import { getClientMetaHeaderValue } from "./client-telemetry.js";
 import { openFormDialog } from "./dialog.js";
 import { shanghaiToday } from "./shanghai-time.js";
 
@@ -139,9 +140,14 @@ const rawFetchJson = async (url, fetchOpts, silent) => {
       && !(fetchOpts.body instanceof URLSearchParams) && !(fetchOpts.body instanceof ArrayBuffer)
       ? JSON.stringify(fetchOpts.body)
       : fetchOpts.body;
+    const clientMeta = getClientMetaHeaderValue();
     const res = await fetch(url, {
       credentials: "same-origin",
-      headers: { "Content-Type": "application/json", ...(fetchOpts.headers || {}) },
+      headers: {
+        "Content-Type": "application/json",
+        ...(clientMeta ? { "X-Client-Meta": clientMeta } : {}),
+        ...(fetchOpts.headers || {})
+      },
       ...fetchOpts,
       ...(body !== undefined ? { body } : {})
     });

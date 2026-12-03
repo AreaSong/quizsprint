@@ -201,3 +201,38 @@ body.is-resizing, body.is-resizing * { cursor: col-resize !important; user-selec
 .multi-blank-row { display: flex; align-items: center; gap: 8px; }
 .multi-blank-row label { font-size: 0.82rem; color: var(--muted); white-space: nowrap; }
 @media (max-width: 960px) { .exam-room-layout { grid-template-columns: 1fr; } .exam-room-aside { position: static; max-height: none; } }
+
+/* AI 助教深色用户气泡底部操作栏对比度修复 */
+.ai-msg.user .ai-msg-actions { border-top-color: rgba(255, 255, 255, 0.24); }
+.ai-msg.user .ai-msg-actions .link-btn,
+.ai-msg.user .ai-msg-actions .muted-text { color: rgba(255, 255, 255, 0.88); }
+.ai-msg.user .ai-msg-actions .link-btn:hover { color: #ffffff; text-decoration: underline; }
+
+/* 30 秒问题复现录制悬浮状态条 */
+.diag-rec-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 54px;
+  transform: translateX(-50%);
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--bad, #dc2626);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  max-width: 92vw;
+}
+.diag-rec-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--bad, #dc2626);
+  flex: none;
+  animation: diagPulse 1.1s infinite ease-in-out;
+}
+@keyframes diagPulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }

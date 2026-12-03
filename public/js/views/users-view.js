@@ -2,7 +2,11 @@ import { apiRequest, escapeHtml, getCloudUser, showToast } from "../api.js";
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
 import { formatShanghaiDateTime } from "../shanghai-time.js";
-import { mountLoginLogsPanel } from "./login-logs-panel.js";
+import { mountLoginLogsPanel, renderNetPillHtml, renderRiskPillsHtml } from "./login-logs-panel.js";
+import { mountSecurityCenterPanel } from "./security-center-panel.js";
+import { mountSecurityInvitesPanel } from "./security-invites-panel.js";
+import { mountSecuritySessionsPanel } from "./security-sessions-panel.js";
+import { openUserHistoryModal } from "./user-history-modal.js";
 import { openBatchCreateUsersModal, renderAccountsReceiptModal } from "./users-batch-modal.js";
 
 const buildUsersShellHtml = (regPolicy) => `
@@ -17,6 +21,9 @@ const buildUsersShellHtml = (regPolicy) => `
           <div class="exam-seg" role="tablist">
             <button type="button" class="btn tiny primary js-usr-tab" data-tab="accounts">账号与门禁</button>
             <button type="button" class="btn tiny ghost js-usr-tab" data-tab="logs">登录轨迹 / IP</button>
+            <button type="button" class="btn tiny ghost js-usr-tab" data-tab="sessions">在线会话</button>
+            <button type="button" class="btn tiny ghost js-usr-tab" data-tab="security">IP 防护与策略</button>
+            <button type="button" class="btn tiny ghost js-usr-tab" data-tab="invites">邀请码</button>
           </div>
           <button id="usr-batch-btn" type="button" class="btn ghost tiny">批量开号 / 花名册</button>
           <button id="usr-add-btn" type="button" class="btn primary tiny">+ 新建账号</button>
@@ -88,13 +95,26 @@ const buildUsersShellHtml = (regPolicy) => `
     </div>
 
     <div id="usr-tab-logs" style="display:flex;flex-direction:column;flex:1;min-height:0;margin-top:12px;" hidden></div>
+    <div id="usr-tab-sessions" style="display:flex;flex-direction:column;flex:1;min-height:0;margin-top:12px;" hidden></div>
+    <div id="usr-tab-security" style="display:flex;flex-direction:column;flex:1;min-height:0;margin-top:12px;" hidden></div>
+    <div id="usr-tab-invites" style="display:flex;flex-direction:column;flex:1;min-height:0;margin-top:12px;" hidden></div>
   </div>
 `;
 
 const buildLastLoginHtml = (ll) => {
-  if (!ll) return '<span class="muted-text" style="font-size:0.75rem;">暂无登录记录</span>';
+  if (!ll) return '<button type="button" class="usr-login-trigger js-usr-hist"><span class="muted-text" style="font-size:0.75rem;">暂无登录记录（点击查详情）</span></button>';
   const timeText = formatShanghaiDateTime(ll.createdAt) || "-";
-  return `<div style="font-size:0.75rem;line-height:1.45;"><code>${escapeHtml(ll.ip)}</code> · <span>${escapeHtml(ll.location || "未知")}</span><div class="muted-text">${escapeHtml(ll.device || "")} · ${escapeHtml(timeText)}</div></div>`;
+  const devText = [ll.deviceModel, ll.osDetail, ll.browserDetail].filter(Boolean).join(" · ") || ll.device || "";
+  const riskHtml = (ll.riskFlags || []).length ? `<div style="margin-top:2px;">${renderRiskPillsHtml(ll.riskFlags)}</div>` : "";
+  return `
+    <button type="button" class="usr-login-trigger js-usr-hist" title="点击查看该账号完整登录轨迹与信任设备">
+      <div style="font-size:0.75rem;line-height:1.45;">
+        <code>${escapeHtml(ll.ip)}</code> ${renderNetPillHtml(ll.netType, ll.ipVersion)} <span>${escapeHtml(ll.location || "未知")}</span>
+        <div class="muted-text">${escapeHtml(devText)}${ll.deviceId ? ` · ${escapeHtml(ll.deviceId)}` : ""} · ${escapeHtml(timeText)}</div>
+        ${riskHtml}
+      </div>
+    </button>
+  `;
 };
 
 const buildUsersRowsHtml = (pageUsers, me, selectedIds) => {
@@ -105,15 +125,17 @@ const buildUsersRowsHtml = (pageUsers, me, selectedIds) => {
     return `
       <tr data-uid="${escapeHtml(u.id)}">
         <td data-label="选择"><input type="checkbox" class="js-usr-chk" value="${escapeHtml(u.id)}" ${checked}></td>
-        <td data-label="用户名"><code>${escapeHtml(u.username)}</code> ${isMe ? '<span class="badge">当前</span>' : ""} ${u.mustChangePassword ? '<span class="badge warn">待改密</span>' : ""} ${u.disabled ? '<span class="badge bad">已冻结</span>' : ""}</td>
+        <td data-label="用户名"><code>${escapeHtml(u.username)}</code> ${isMe ? '<span class="badge">当前</span>' : ""} ${u.totpEnabled ? '<span class="badge ok">2FA</span>' : ""} ${u.mustChangePassword ? '<span class="badge warn">待改密</span>' : ""} ${u.lockedUntil ? '<span class="badge bad">已锁定</span>' : ""} ${u.disabled ? '<span class="badge bad">已冻结</span>' : ""}</td>
         <td data-label="昵称">${escapeHtml(u.nickname)}</td>
         <td data-label="班级">${u.groupName ? `<span class="badge">${escapeHtml(u.groupName)}</span>` : '<span class="muted-text">-</span>'}</td>
         <td data-label="角色"><span class="badge ${u.role === "admin" ? "warn" : ""}">${u.role === "admin" ? "管理员" : "学员"}</span></td>
         <td data-label="最近登录">${buildLastLoginHtml(u.lastLogin)}</td>
         <td data-label="操作" class="mobile-card-actions">
-          <div class="row-gap" style="gap:5px;">
+          <div class="row-gap" style="gap:5px;flex-wrap:wrap;">
             <button type="button" class="btn ghost tiny js-usr-nick">改信息</button>
             <button type="button" class="btn ghost tiny js-usr-pwd">重置密码</button>
+            <button type="button" class="btn ghost tiny js-usr-kick" ${isMe ? 'disabled title="不能踢出当前自己"' : ""}>下线</button>
+            ${u.lockedUntil ? '<button type="button" class="btn ok tiny js-usr-unlock">解锁</button>' : ""}
             <button type="button" class="btn ghost tiny js-usr-role" data-next="${u.role === "admin" ? "student" : "admin"}" ${isMe ? 'disabled title="不能降级当前登录账号"' : ""}>${u.role === "admin" ? "设为学员" : "设为管理"}</button>
             <button type="button" class="btn ghost tiny js-usr-clr">清进度</button>
             <button type="button" class="btn ghost tiny js-usr-status" ${isMe ? 'disabled title="不能冻结当前登录账号"' : ""}>${u.disabled ? "解封" : "冻结"}</button>
@@ -277,13 +299,24 @@ export const renderUsersView = async (container, ctx) => {
     } catch (err) { showToast(err.message, "bad"); }
   });
 
-  const accPane = container.querySelector("#usr-tab-accounts");
-  const logsPane = container.querySelector("#usr-tab-logs");
+  const tabPanes = {
+    accounts: container.querySelector("#usr-tab-accounts"),
+    logs: container.querySelector("#usr-tab-logs"),
+    sessions: container.querySelector("#usr-tab-sessions"),
+    security: container.querySelector("#usr-tab-security"),
+    invites: container.querySelector("#usr-tab-invites")
+  };
+  const tabMount = {
+    logs: mountLoginLogsPanel,
+    sessions: mountSecuritySessionsPanel,
+    security: mountSecurityCenterPanel,
+    invites: mountSecurityInvitesPanel
+  };
   container.querySelectorAll(".js-usr-tab").forEach((btn) => btn.addEventListener("click", () => {
-    const isLogs = btn.dataset.tab === "logs";
+    const next = btn.dataset.tab;
     container.querySelectorAll(".js-usr-tab").forEach((b) => { b.classList.toggle("primary", b === btn); b.classList.toggle("ghost", b !== btn); });
-    accPane.hidden = isLogs; logsPane.hidden = !isLogs;
-    if (isLogs) mountLoginLogsPanel(logsPane);
+    Object.entries(tabPanes).forEach(([k, el]) => { if (el) el.hidden = k !== next; });
+    if (tabMount[next]) tabMount[next](tabPanes[next]);
   }));
   container.querySelectorAll('input[name="reg-mode-radio"]').forEach((r) => r.addEventListener("change", () => { regInviteWrap.hidden = getSelectedRegMode() !== "invite"; }));
   container.querySelector("#reg-copy-invite").addEventListener("click", () => {
@@ -323,6 +356,22 @@ export const renderUsersView = async (container, ctx) => {
     const uid = e.target.closest("tr")?.dataset.uid;
     if (!uid) return;
     const targetUser = users.find((x) => x.id === uid);
+    if (e.target.closest(".js-usr-hist") && targetUser) {
+      openUserHistoryModal(targetUser, { onChanged: async () => { await loadUsers(); renderListPart(); } });
+      return;
+    }
+    if (e.target.closest(".js-usr-kick") && targetUser) {
+      const ok = await openConfirmDialog({ title: "强制下线", message: `确定强制踢出「${targetUser.username}」的全部在线设备吗？`, confirmText: "确认下线", danger: true });
+      if (!ok) return;
+      try { const res = await apiRequest(`/api/admin/users/${encodeURIComponent(uid)}/kick`, { method: "POST" }); showToast(res.msg || "已强制下线", "ok"); }
+      catch (err) { showToast(err.message, "bad"); }
+      return;
+    }
+    if (e.target.closest(".js-usr-unlock") && targetUser) {
+      try { const res = await apiRequest(`/api/admin/users/${encodeURIComponent(uid)}/unlock`, { method: "POST" }); showToast(res.msg || "已解除锁定", "ok"); await loadUsers(); renderListPart(); }
+      catch (err) { showToast(err.message, "bad"); }
+      return;
+    }
     if (e.target.closest(".js-usr-nick")) {
       const form = await openFormDialog({
         title: "修改账号信息",

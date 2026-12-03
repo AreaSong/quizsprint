@@ -5,11 +5,13 @@ import { renderRichMarkdown } from "../markdown.js";
 import { formatShanghaiDateTime } from "../shanghai-time.js";
 
 export const exportSubmissionsCsv = (examTitle, subs) => {
-  const header = ["姓名", "学号", "得分", "是否及格", "阅卷状态", "答对题数", "总题数", "切屏次数", "用时(秒)", "交卷时间"];
+  const header = ["姓名", "学号", "得分", "是否及格", "阅卷状态", "答对题数", "总题数", "切屏次数", "用时(秒)", "交卷IP", "归属地", "终端设备", "异常标记", "交卷时间"];
   const rows = subs.map((s) => [
     s.studentName, s.studentNo, s.score, s.passed ? "及格" : "不及格",
     s.manualGraded ? "已阅卷" : "待阅卷", s.correctCount, s.totalCount,
-    s.tabSwitches, s.usedSeconds, formatShanghaiDateTime(s.submittedAt) || s.submittedAt
+    s.tabSwitches, s.usedSeconds, s.submitIp || "", s.ipLocation || "",
+    s.deviceSummary || "", (s.riskFlags || []).join("|"),
+    formatShanghaiDateTime(s.submittedAt) || s.submittedAt
   ]);
   const csv = [header, ...rows].map((r) => r.map((c) => `"${String(c ?? "").replaceAll('"', '""')}"`).join(",")).join("\n");
   const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8;" });
@@ -244,7 +246,7 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated }) => {
             </div>
             <div class="table-wrap">
               <table class="data-table mobile-card-table" style="margin-top:0;">
-                <thead><tr><th>姓名</th><th>学号</th><th>得分/满分</th><th>状态</th><th>切屏</th><th>交卷时间</th><th>操作</th></tr></thead>
+                <thead><tr><th>姓名</th><th>学号</th><th>得分/满分</th><th>状态</th><th>切屏 / IP 与风控</th><th>交卷时间</th><th>操作</th></tr></thead>
                 <tbody>
                   ${filteredSubs.map((s) => `
                     <tr>
@@ -252,7 +254,11 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated }) => {
                       <td data-label="学号">${escapeHtml(s.studentNo || "-")}</td>
                       <td data-label="得分/满分"><strong>${s.score}</strong> / ${exam.totalScore || 100}</td>
                       <td data-label="状态"><span class="badge ${s.passed ? "ok" : "bad"}">${s.passed ? "及格" : "不及格"}</span>${s.manualGraded ? "" : ' <span class="badge warn">待阅卷</span>'}</td>
-                      <td data-label="切屏">${s.tabSwitches}</td>
+                      <td data-label="切屏 / IP 与风控">
+                        <div>切屏 ${s.tabSwitches} 次${s.submitIp ? ` · <code>${escapeHtml(s.submitIp)}</code>` : ""}</div>
+                        ${s.deviceSummary || s.ipLocation ? `<div class="dev-meta-line">${escapeHtml([s.ipLocation, s.deviceSummary].filter(Boolean).join(" · "))}</div>` : ""}
+                        ${(s.riskFlags || []).length ? `<div style="margin-top:2px;">${s.riskFlags.map((f) => `<span class="risk-pill">${escapeHtml(f)}</span>`).join(" ")}</div>` : ""}
+                      </td>
                       <td data-label="交卷时间" class="muted-text">${escapeHtml(formatShanghaiDateTime(s.submittedAt) || "-")}</td>
                       <td data-label="操作" class="mobile-card-actions">
                         <div class="row-gap" style="gap:6px;flex-wrap:nowrap;">

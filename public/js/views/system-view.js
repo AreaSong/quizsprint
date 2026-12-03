@@ -5,9 +5,11 @@ import { iconSvg } from "../icons.js";
 import {
   bindAuditLogsCard,
   bindAutoBackupConfig,
+  bindServerErrorsCard,
   bindSiteConfigCard,
   buildAuditLogsCardHtml,
   buildAutoBackupListHtml,
+  buildServerErrorsCardHtml,
   buildSiteConfigCardHtml
 } from "./system-extra-cards.js";
 import { bindApiExamples, buildApiKeyCardHtml } from "./system-api-examples.js";
@@ -151,6 +153,8 @@ export const renderSystemView = async (container, ctx) => {
   let backupResolvedDir = "";
   let auditLogs = [];
   let auditFilter = { q: "", action: "" };
+  let serverErrors = [];
+  let serverErrQuery = "";
   let showAllBackups = false;
   let checkResult = null;
   let outputText = "";
@@ -167,13 +171,14 @@ export const renderSystemView = async (container, ctx) => {
 
   const loadAll = async (fresh = false) => {
     const reqOpts = fresh ? { fresh: true } : {};
-    const [st, db, keyRes, siteRes, bakRes, audRes] = await Promise.all([
+    const [st, db, keyRes, siteRes, bakRes, audRes, errRes] = await Promise.all([
       apiRequest("/api/admin/system/status", reqOpts),
       apiRequest("/api/admin/db/stats", reqOpts),
       apiRequest("/api/admin/apikey", reqOpts),
       apiRequest("/api/site/info", reqOpts),
       apiRequest("/api/admin/backups", reqOpts),
-      apiRequest("/api/admin/audit-logs?limit=50", reqOpts)
+      apiRequest("/api/admin/audit-logs?limit=50", reqOpts),
+      apiRequest("/api/admin/server-errors?limit=30", reqOpts)
     ]);
     statusData = st;
     if (st.updateProbe?.checkedAt) {
@@ -191,6 +196,7 @@ export const renderSystemView = async (container, ctx) => {
     backupConfig = bakRes.config || {};
     backupResolvedDir = bakRes.resolvedDir || "";
     auditLogs = audRes.logs || [];
+    serverErrors = errRes.errors || [];
   };
 
   try { await loadAll(); }
@@ -214,6 +220,7 @@ export const renderSystemView = async (container, ctx) => {
             ${buildBackupCardHtml(dbStats, maintainReport, autoBackups, backupConfig, backupResolvedDir, showAllBackups)}
             ${buildSiteConfigCardHtml(siteConfig)}
             ${buildApiKeyCardHtml(apiKey, location.origin)}
+            ${buildServerErrorsCardHtml(serverErrors, serverErrQuery)}
             ${buildAuditLogsCardHtml(auditLogs, auditFilter)}
           </div>
         </div>
@@ -304,6 +311,26 @@ export const renderSystemView = async (container, ctx) => {
         await ctx.onRefreshBanks?.();
         await loadAll(true);
         renderPage();
+      }
+    });
+    bindServerErrorsCard(container, {
+      onQuery: async (q) => {
+        serverErrQuery = q;
+        try {
+          const sp = new URLSearchParams({ limit: "50" });
+          if (q) sp.set("q", q);
+          const res = await apiRequest(`/api/admin/server-errors?${sp.toString()}`, { fresh: true });
+          serverErrors = res.errors || [];
+          return serverErrors;
+        } catch (err) { showToast(err.message, "bad"); return serverErrors; }
+      },
+      onClear: async () => {
+        try {
+          await apiRequest("/api/admin/server-errors", { method: "DELETE" });
+          serverErrors = [];
+          showToast("已清空服务端异常缓冲", "ok");
+          renderPage();
+        } catch (err) { showToast(err.message, "bad"); }
       }
     });
     bindAuditLogsCard(container, {

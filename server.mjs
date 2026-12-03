@@ -4,31 +4,22 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { recordAuditLog } from "./lib/audit.mjs";
 import {
-  buildClearSessionCookie,
-  buildSessionCookie,
-  createSessionToken,
-  getAdminPassword,
-  getUserFromRequest,
-  initAuthSecret,
-  isAdminRequest,
-  isUsingGeneratedPassword,
-  verifyPassword
+  buildClearSessionCookie, buildSessionCookie, createSessionToken, getAdminPassword,
+  getUserFromRequest, initAuthSecret, isAdminRequest, isUsingGeneratedPassword, verifyPassword
 } from "./lib/auth.mjs";
 import { startAutoBackupScheduler } from "./lib/auto-backup.mjs";
 import { closeAllDbs, getDb } from "./lib/db.mjs";
+import { createRequestId, recordServerError } from "./lib/error-tracker.mjs";
 import { createExamStore } from "./lib/exam-store.mjs";
 import { handleExtraRoutes } from "./lib/extra-routes.mjs";
 import {
-  applySecurityHeaders,
-  attachRequestLogger,
-  createRateLimiter,
-  getClientIp,
-  getRateLimitTier,
-  registerGracefulShutdown,
-  resolveCorsHeaders
+  applySecurityHeaders, attachRequestLogger, getClientIp,
+  registerGracefulShutdown, resolveCorsHeaders
 } from "./lib/http-guard.mjs";
 import { handleLegacyRoutes } from "./lib/legacy-routes.mjs";
 import { recordLoginEvent } from "./lib/login-log.mjs";
+import { enforceRequestSecurity } from "./lib/security-guard.mjs";
+import { evaluateBruteForceAfterFail, getSecurityPolicy, notifySecurityWebhook } from "./lib/security-policy.mjs";
 import { appendContentUpdate, getSiteConfig } from "./lib/site-store.mjs";
 import { createStore } from "./lib/store.mjs";
 import { startUpdateProbeScheduler } from "./lib/system-updater.mjs";
@@ -43,11 +34,6 @@ const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
 const PUBLIC_DIR = path.join(__dirname, "public");
 const MAX_BODY_BYTES = 24 * 1024 * 1024;
 const MAX_RAW_BODY_BYTES = 64 * 1024 * 1024;
-const rateLimiters = {
-  auth: createRateLimiter(),
-  heavy: createRateLimiter({ max: Number(process.env.HEAVY_RATE_LIMIT_MAX || 60), windowMs: 5 * 60 * 1000 }),
-  study: createRateLimiter({ max: Number(process.env.STUDY_RATE_LIMIT_MAX || 120), windowMs: 5 * 60 * 1000 })
-};
 
 initAuthSecret(getDb(DATA_DIR));
 const store = createStore(DATA_DIR);
@@ -88,6 +74,7 @@ const sendJson = (res, status, payload, extraHeaders = {}) => {
   res.writeHead(status, applySecurityHeaders({
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
+    ...(res._qsRequestId ? { "X-Request-Id": res._qsRequestId } : {}),
     ...(res._qsCors || {}),
     ...extraHeaders
   }));
@@ -208,16 +195,18 @@ const handleApi = async (req, res, url) => {
   if (method === "POST" && pathname === "/api/auth/login") {
     const body = await readBody(req);
     if (!verifyPassword(body.password)) {
-      recordLoginEvent(DATA_DIR, req, { username: "admin", nickname: "管理口令", role: "admin", status: "failed", reason: "管理密码错误" });
+      const logged = recordLoginEvent(DATA_DIR, req, { username: "admin", nickname: "管理口令", role: "admin", status: "failed", reason: "管理密码错误" });
+      evaluateBruteForceAfterFail(DATA_DIR, { ip: getClientIp(req), username: "admin", location: logged?.location || "" });
       return sendJson(res, 401, { code: 401, msg: "管理密码错误" });
     }
     recordLoginEvent(DATA_DIR, req, { username: "admin", nickname: "管理口令", role: "admin", status: "success" });
+    const ttlMs = Math.max(1, getSecurityPolicy(DATA_DIR).sessions.adminSessionHours) * 60 * 60 * 1000;
     const isHttps = req.headers["x-forwarded-proto"] === "https";
     return sendJson(
       res,
       200,
       { code: 200, admin: true, msg: "登录成功" },
-      { "Set-Cookie": buildSessionCookie(createSessionToken(), isHttps) }
+      { "Set-Cookie": buildSessionCookie(createSessionToken(ttlMs), isHttps, ttlMs) }
     );
   }
   if (method === "POST" && pathname === "/api/auth/logout") {
@@ -245,14 +234,12 @@ const handleApi = async (req, res, url) => {
 
   const audit = (action, target = "", detail = "") => {
     const u = getUserFromRequest(req, userStore);
-    recordAuditLog(DATA_DIR, {
-      actor: u ? `${u.nickname || u.username} (${u.username})` : "管理员",
-      actorRole: u?.userRole || "admin",
-      action,
-      target,
-      detail,
-      ip: getClientIp(req)
-    });
+    const actor = u ? `${u.nickname || u.username} (${u.username})` : "管理员";
+    const ip = getClientIp(req);
+    recordAuditLog(DATA_DIR, { actor, actorRole: u?.userRole || "admin", action, target, detail, ip });
+    if (/delete|clear|restore|kick_all|2fa|policy|rotate/i.test(action)) {
+      notifySecurityWebhook(DATA_DIR, { eventType: "high_audit", severity: "high", ip, username: actor, detail: `${action} ${target} ${detail}`.trim() });
+    }
   };
 
   const handledExtra = await handleExtraRoutes(req, res, url, {
@@ -417,22 +404,19 @@ const handleApi = async (req, res, url) => {
 };
 
 const server = http.createServer(async (req, res) => {
+  const requestId = createRequestId();
+  res._qsRequestId = requestId;
+  let reqPathname = "";
   try {
     const url = new URL(req.url || "/", `http://${req.headers.host || `${HOST}:${PORT}`}`);
+    reqPathname = url.pathname;
     res._qsCors = resolveCorsHeaders(req, url.pathname);
     attachRequestLogger(req, res, url.pathname);
     if (req.method === "OPTIONS") {
       sendJson(res, 204, {});
       return;
     }
-    const rlTier = getRateLimitTier(req.method || "GET", url.pathname);
-    if (rlTier && rateLimiters[rlTier]) {
-      const rl = rateLimiters[rlTier].check(`${getClientIp(req)}:${rlTier}:${url.pathname}`);
-      if (!rl.allowed) {
-        sendJson(res, 429, { code: 429, msg: `请求过于频繁，请 ${rl.retryAfterSec} 秒后重试` }, { "Retry-After": String(rl.retryAfterSec) });
-        return;
-      }
-    }
+    if (!enforceRequestSecurity(DATA_DIR, req, res, url, { userStore, sendJson })) return;
     const handledLegacy = await handleLegacyRoutes(req, res, url, {
       store,
       userStore,
@@ -461,9 +445,16 @@ const server = http.createServer(async (req, res) => {
   } catch (error) {
     const status = Number(error?.statusCode);
     const isClient = status >= 400 && status < 500;
-    if (!isClient) console.error("[server]", error);
+    if (!isClient) {
+      recordServerError({ requestId, method: req.method, pathname: reqPathname, status: 500, error });
+      console.error(`[server][${requestId}]`, error);
+    }
     if (!res.headersSent) {
-      sendJson(res, isClient ? status : 500, { code: isClient ? status : 500, msg: isClient ? error.message : "服务内部错误" });
+      sendJson(res, isClient ? status : 500, {
+        code: isClient ? status : 500,
+        requestId,
+        msg: isClient ? error.message : `服务内部错误（错误编号：${requestId}）`
+      });
     }
   }
 });

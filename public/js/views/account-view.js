@@ -1,11 +1,14 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../api.js";
+import { openConfirmDialog } from "../dialog.js";
+import { formatShanghaiDateTime } from "../shanghai-time.js";
 import { exportMyProgressJson, triggerImportMyProgress } from "../site-shell.js";
 import { openMySubmissionsModal } from "./exam-submissions-modal.js";
+import { formatDetailedDeviceHtml, renderNetPillHtml, renderRiskPillsHtml } from "./login-logs-panel.js";
 
 const renderGuestHtml = () => `
   <div class="panel empty-state">
     <strong style="font-size:1rem;">登录后使用个人中心</strong>
-    <p class="muted-text" style="margin:0;">昵称、密码、成绩单、学习进度和排行榜姓名都在这里。</p>
+    <p class="muted-text" style="margin:0;">昵称、密码、成绩单、学习进度、登录设备与安全轨迹都在这里。</p>
     <button type="button" id="acct-login" class="btn primary tiny">立即登录</button>
   </div>
 `;
@@ -14,7 +17,7 @@ const renderAccountHtml = (user) => `
   <div class="panel view-frame">
     <div class="view-head">
       <h2 style="margin:0;">个人中心</h2>
-      <p class="muted-text" style="margin:6px 0 0;">${escapeHtml(user.nickname || user.username)} · ${escapeHtml(user.username)}</p>
+      <p class="muted-text" style="margin:6px 0 0;">${escapeHtml(user.nickname || user.username)} · ${escapeHtml(user.username)}${user.groupName ? ` · ${escapeHtml(user.groupName)}` : ""}</p>
     </div>
     <div class="view-scroll" style="display:flex;flex-direction:column;gap:12px;">
       <section class="panel" style="margin:0;">
@@ -43,6 +46,16 @@ const renderAccountHtml = (user) => `
         </label>
         <p class="muted-text" style="margin:8px 0 0;">打开后，其他同学看到的是「甲同学」「乙同学」。你自己的榜单仍显示真名。</p>
       </section>
+      <section class="panel" style="margin:0;">
+        <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:1rem;">我的登录设备与近期轨迹</h3>
+            <span class="muted-text" style="font-size:0.75rem;">查看当前在线终端、IP/归属地与近期登录记录，发现异常可一键退出其他设备</span>
+          </div>
+          <button type="button" id="acct-revoke-others" class="btn ghost-danger tiny">退出其他全部设备</button>
+        </div>
+        <div id="acct-sec-body" class="muted-text" style="font-size:0.8125rem;">正在加载设备与安全轨迹...</div>
+      </section>
     </div>
   </div>
   <div id="acct-modal" class="modal-backdrop" hidden></div>
@@ -60,6 +73,66 @@ const saveHideLeaderboard = async (input, ctx) => {
   }
 };
 
+const loadMySecurityBox = async (container) => {
+  const box = container.querySelector("#acct-sec-body");
+  if (!box) return;
+  try {
+    const [sesRes, logRes] = await Promise.all([
+      apiRequest("/api/user/sessions", { fresh: true }),
+      apiRequest("/api/user/login-history", { fresh: true })
+    ]);
+    const sessions = sesRes.sessions || [];
+    const logs = (logRes.logs || []).slice(0, 10);
+    box.innerHTML = `
+      <div style="margin-bottom:10px;">
+        <strong style="font-size:0.8125rem;">当前在线会话 (${sessions.length})</strong>
+        <div class="table-wrap" style="margin-top:6px;">
+          <table class="data-table" style="margin-top:0;">
+            <thead><tr><th>设备 / 系统</th><th>IP 与归属地</th><th>最近活跃</th><th>操作</th></tr></thead>
+            <tbody>
+              ${sessions.map((s) => `
+                <tr>
+                  <td>${formatDetailedDeviceHtml(s)} ${s.isCurrent ? '<span class="badge ok">当前设备</span>' : ""}</td>
+                  <td><code>${escapeHtml(s.ip)}</code> ${renderNetPillHtml(s.netType)}<div class="dev-meta-line">${escapeHtml(s.location || "未知")}</div></td>
+                  <td class="muted-text">${escapeHtml(formatShanghaiDateTime(s.lastSeenAt) || "-")}</td>
+                  <td>${s.isCurrent ? '<span class="muted-text">本机</span>' : `<button type="button" class="btn ghost-danger tiny js-my-kick" data-sid="${escapeHtml(s.id)}">下线</button>`}</td>
+                </tr>
+              `).join("") || '<tr><td colspan="4" class="muted-text">暂无在线会话记录</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <strong style="font-size:0.8125rem;">近期登录记录（最近 10 条）</strong>
+        <div class="table-wrap" style="margin-top:6px;">
+          <table class="data-table" style="margin-top:0;">
+            <thead><tr><th>时间</th><th>状态</th><th>IP 与归属地</th><th>设备</th></tr></thead>
+            <tbody>
+              ${logs.map((l) => `
+                <tr>
+                  <td class="muted-text" style="white-space:nowrap;">${escapeHtml(formatShanghaiDateTime(l.createdAt) || "-")}</td>
+                  <td><span class="badge ${l.status === "success" ? "ok" : "bad"}">${l.status === "success" ? "成功" : "失败"}</span> ${renderRiskPillsHtml(l.riskFlags)}</td>
+                  <td><code>${escapeHtml(l.ip)}</code> ${renderNetPillHtml(l.netType, l.ipVersion)} ${escapeHtml(l.location || "")}</td>
+                  <td>${formatDetailedDeviceHtml(l)}</td>
+                </tr>
+              `).join("") || '<tr><td colspan="4" class="muted-text">暂无登录记录</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    box.querySelectorAll(".js-my-kick").forEach((btn) => btn.addEventListener("click", async () => {
+      try {
+        await apiRequest(`/api/user/sessions/${encodeURIComponent(btn.dataset.sid)}`, { method: "DELETE" });
+        showToast("已退出该设备", "ok");
+        await loadMySecurityBox(container);
+      } catch (err) { showToast(err.message, "bad"); }
+    }));
+  } catch (err) {
+    box.textContent = err.message || "加载失败";
+  }
+};
+
 const bindAccountActions = (container, ctx) => {
   container.querySelector("#acct-nick")?.addEventListener("click", () => ctx.onChangeNick?.());
   container.querySelector("#acct-pwd")?.addEventListener("click", () => ctx.onChangePwd?.());
@@ -72,6 +145,16 @@ const bindAccountActions = (container, ctx) => {
   });
   container.querySelector("#acct-ai")?.addEventListener("click", () => ctx.onOpenAi?.());
   container.querySelector("#acct-hide")?.addEventListener("change", (e) => saveHideLeaderboard(e.target, ctx));
+  container.querySelector("#acct-revoke-others")?.addEventListener("click", async () => {
+    const ok = await openConfirmDialog({ title: "退出其他设备", message: "确定强制退出除当前设备外的其他全部已登录会话吗？", confirmText: "确认退出", danger: true });
+    if (!ok) return;
+    try {
+      const res = await apiRequest("/api/user/sessions/revoke-others", { method: "POST" });
+      showToast(res.msg || "已退出其他设备", "ok");
+      await loadMySecurityBox(container);
+    } catch (err) { showToast(err.message, "bad"); }
+  });
+  loadMySecurityBox(container);
 };
 
 export const renderAccountView = (container, ctx = {}) => {

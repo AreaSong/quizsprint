@@ -269,3 +269,56 @@ export const bindSiteConfigCard = (container, onUpdated) => {
     }
   });
 };
+
+const buildServerErrorRowsHtml = (errors = []) => errors.map((e) => `
+  <div style="padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-soft);">
+    <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
+      <div class="row-gap" style="gap:6px;">
+        <code>${escapeHtml(e.requestId)}</code>
+        <span class="badge bad">${e.status || 500}</span>
+        <code>${escapeHtml(e.method)} ${escapeHtml(e.pathname)}</code>
+      </div>
+      <span class="muted-text" style="font-size:0.75rem;">${escapeHtml(formatShanghaiDateTime(e.time) || e.time)}</span>
+    </div>
+    <div style="margin-top:4px;font-size:0.8125rem;color:var(--bad);">${escapeHtml(e.message)}</div>
+    ${e.stack ? `<pre style="margin:6px 0 0;padding:6px 8px;font-size:0.72rem;overflow-x:auto;background:var(--surface);border-radius:6px;border:1px solid var(--line);">${escapeHtml(e.stack)}</pre>` : ""}
+  </div>
+`).join("") || '<div class="muted-text" style="font-size:0.8rem;">当前内存缓冲暂无服务端异常记录（遇到用户导出的 <code>req_xxx</code> 编号可在此快速核查堆栈）。</div>';
+
+export const buildServerErrorsCardHtml = (errors = [], q = "") => `
+  <section class="panel sys-card full-span">
+    <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
+      <div>
+        <h3 style="margin:0;font-size:1rem;">服务端异常排查（按错误编号检索）</h3>
+        <span class="muted-text">仅管理员可见；输入用户诊断日志中的 <code>req_xxx</code> 编号即可定位脱敏堆栈（内存保留最近 100 条）</span>
+      </div>
+      <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+        <input id="serr-q" type="search" value="${escapeHtml(q)}" placeholder="输入 req_xxx 或接口路径..." style="width:200px;">
+        <button type="button" id="serr-search-btn" class="btn ghost tiny">检索</button>
+        <button type="button" id="serr-clear-btn" class="btn ghost-danger tiny">清空</button>
+        <span id="serr-count" class="badge ${errors.length ? "bad" : "ok"}">${errors.length} 条</span>
+      </div>
+    </div>
+    <div id="serr-list" class="stack-form" style="gap:8px;max-height:260px;overflow-y:auto;">${buildServerErrorRowsHtml(errors)}</div>
+  </section>
+`;
+
+export const bindServerErrorsCard = (container, { onQuery, onClear } = {}) => {
+  const run = async () => {
+    const q = container.querySelector("#serr-q")?.value.trim() || "";
+    const list = await onQuery?.(q);
+    if (Array.isArray(list)) {
+      const wrap = container.querySelector("#serr-list");
+      const cnt = container.querySelector("#serr-count");
+      if (wrap) wrap.innerHTML = buildServerErrorRowsHtml(list);
+      if (cnt) { cnt.textContent = `${list.length} 条`; cnt.className = `badge ${list.length ? "bad" : "ok"}`; }
+    }
+  };
+  container.querySelector("#serr-search-btn")?.addEventListener("click", run);
+  container.querySelector("#serr-q")?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); run(); } });
+  container.querySelector("#serr-clear-btn")?.addEventListener("click", async () => {
+    const ok = await openConfirmDialog({ title: "清空服务端异常缓冲", message: "确定清空当前内存中的服务端异常记录吗？", confirmText: "确认清空", danger: true });
+    if (!ok) return;
+    await onClear?.();
+  });
+};

@@ -1,5 +1,6 @@
 import { openQuestionAiDrawer } from "../ai-drawer.js";
 import { apiRequest, escapeHtml, getCloudUser, replaceLocalBankCache, showToast, TYPE_LABELS } from "../api.js";
+import { syncSecurityWatermark } from "../client-telemetry.js";
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { renderRichMarkdown } from "../markdown.js";
 import { startStudyTracker } from "../study-tracker.js";
@@ -219,11 +220,13 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
   };
 
   let timer = null;
+  if (exam.enableWatermark) syncSecurityWatermark({ user: getCloudUser(), route: "exams", forceExamWatermark: true });
   const studyTracker = startStudyTracker({ container, isAlive: () => !finished && Boolean(container.querySelector("#er-submit")), getMode: () => "exam", getBankId: () => exam.bankId || "" });
   const onBeforeUnload = (e) => { if (!finished) { e.preventDefault(); e.returnValue = ""; } };
 
   const cleanupSession = () => {
     finished = true;
+    if (exam.enableWatermark) syncSecurityWatermark({ user: getCloudUser(), route: "", forceExamWatermark: false });
     clearTimeout(cloudDraftTimer);
     studyTracker.stop();
     if (timer) { clearInterval(timer); timer = null; }

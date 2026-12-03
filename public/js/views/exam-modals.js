@@ -11,7 +11,9 @@ const renderSwitchGridHtml = (prefix, opts = {}) => {
     [`${prefix}nocopy`, "禁止复制题目文本", opts.disableCopy !== false],
     [`${prefix}show-ans`, "交卷后公开参考答案", opts.showAnswerAfterSubmit !== false],
     [`${prefix}mpart`, "多选/不定项漏选按比例分", Boolean(opts.multiPartialScore ?? true)],
-    [`${prefix}fpart`, "填空题按空平均得分", Boolean(opts.fillPartialScore ?? true)]
+    [`${prefix}fpart`, "填空题按空平均得分", Boolean(opts.fillPartialScore ?? true)],
+    [`${prefix}pconly`, "仅限 PC 桌面端参加", Boolean(opts.pcOnly)],
+    [`${prefix}wm`, "开启考场防泄密水印", Boolean(opts.enableWatermark)]
   ];
   return `
     <div class="exam-switch-grid">
@@ -62,6 +64,7 @@ const renderCreateExamShell = (banks, activeBankId) => `
           <label style="flex:1;"><span>最大切屏次数</span><input id="ex-tab" type="number" min="0" value="3"></label>
           <label style="flex:1.2;"><span>限定班级(可选，逗号分隔)</span><input id="ex-groups" placeholder="留空全员可见，如 计科1班,软工2班"></label>
         </div>
+        <label><span>限定允许的 IP / CIDR 网段（可选，逗号分隔，如 192.168.1.0/24）</span><input id="ex-ips" placeholder="留空不限网络环境"></label>
         <div class="exam-section-title">防作弊与判分策略</div>
         ${renderSwitchGridHtml("ex-")}
       </div>
@@ -110,6 +113,9 @@ const collectCreateExamPayload = (modal, { isManual, selectedIds, manualScores, 
     endTime: localInputToIso(modal.querySelector("#ex-end").value),
     accessCode: modal.querySelector("#ex-code").value.trim(),
     targetGroups: modal.querySelector("#ex-groups")?.value.trim() || "",
+    allowedIps: modal.querySelector("#ex-ips")?.value.trim() || "",
+    allowedDevices: modal.querySelector("#ex-pconly")?.checked ? ["pc"] : [],
+    enableWatermark: Boolean(modal.querySelector("#ex-wm")?.checked),
     maxTabSwitches: Number(modal.querySelector("#ex-tab").value),
     disableCopy: modal.querySelector("#ex-nocopy").checked,
     showAnswerAfterSubmit: modal.querySelector("#ex-show-ans").checked,
@@ -258,11 +264,14 @@ const renderEditExamBody = (exam) => `
           <label style="flex:1;"><span>最大切屏次数</span><input id="ex-e-tab" type="number" min="0" value="${exam.maxTabSwitches}"></label>
           <label style="flex:1.2;"><span>限定班级(可选，逗号分隔)</span><input id="ex-e-groups" value="${escapeHtml((exam.targetGroups || []).join(", "))}" placeholder="留空全员可见"></label>
         </div>
+        <label><span>限定允许的 IP / CIDR 网段（可选，逗号分隔）</span><input id="ex-e-ips" value="${escapeHtml((exam.allowedIps || []).join(", "))}" placeholder="留空不限网络环境"></label>
         ${renderSwitchGridHtml("ex-e-", {
           disableCopy: Boolean(exam.disableCopy),
           showAnswerAfterSubmit: exam.showAnswerAfterSubmit !== false,
           multiPartialScore: Boolean(exam.multiPartialScore),
-          fillPartialScore: Boolean(exam.fillPartialScore)
+          fillPartialScore: Boolean(exam.fillPartialScore),
+          pcOnly: Array.isArray(exam.allowedDevices) && exam.allowedDevices.length === 1 && exam.allowedDevices[0] === "pc",
+          enableWatermark: Boolean(exam.enableWatermark)
         })}
       </div>
       <div class="modal-foot">
@@ -293,6 +302,9 @@ export const openEditExamModal = (modal, { exam, onUpdated }) => {
       endTime: localInputToIso(modal.querySelector("#ex-e-end").value),
       accessCode: modal.querySelector("#ex-e-code").value.trim(),
       targetGroups: modal.querySelector("#ex-e-groups")?.value.trim() || "",
+      allowedIps: modal.querySelector("#ex-e-ips")?.value.trim() || "",
+      allowedDevices: modal.querySelector("#ex-e-pconly")?.checked ? ["pc"] : [],
+      enableWatermark: Boolean(modal.querySelector("#ex-e-wm")?.checked),
       maxTabSwitches: Number(modal.querySelector("#ex-e-tab").value),
       disableCopy: modal.querySelector("#ex-e-nocopy").checked,
       showAnswerAfterSubmit: modal.querySelector("#ex-e-show-ans").checked,

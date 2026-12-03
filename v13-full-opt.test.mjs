@@ -8,6 +8,7 @@ import { buildUserCookie, createUserToken } from "./lib/auth.mjs";
 import { createBackupBuffer, getDb } from "./lib/db.mjs";
 import { restoreDatabaseFromBuffer } from "./lib/db-restore.mjs";
 import { parsePdfBase64 } from "./lib/doc-import.mjs";
+import { clearServerErrors, createRequestId, listServerErrors, recordServerError } from "./lib/error-tracker.mjs";
 import { createExamStore } from "./lib/exam-store.mjs";
 import { handleExtraRoutes } from "./lib/extra-routes.mjs";
 import { handleLegacyRoutes } from "./lib/legacy-routes.mjs";
@@ -16,6 +17,7 @@ import { getStatsDetail, recordStudyTime } from "./lib/stats-detail.mjs";
 import { createStore } from "./lib/store.mjs";
 import { createUserStore } from "./lib/user-store.mjs";
 import { parseExamText } from "./public/exam-parse.js";
+import { sanitizeDiagnosticText, sanitizeDiagnosticUrl } from "./public/js/diagnostics.js";
 import { renderRichMarkdown } from "./public/js/markdown.js";
 
 const makeRouteCaller = ({ store, userStore, examStore, dataDir }) =>
@@ -359,6 +361,57 @@ test("二进制流恢复数据库、AiError 状态码、公式渲染与 6~9 题�
     assert.equal(qs[0].type, "7");
     assert.equal(qs[1].type, "8");
   } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("诊断日志隐私脱敏、服务端 X-Request-Id 异常缓冲与管理员查询权限隔离", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "qs-v13-diag-"));
+  try {
+    clearServerErrors();
+    const store = createStore(tmpDir);
+    const userStore = createUserStore(tmpDir);
+    const examStore = createExamStore(tmpDir);
+    const callRoute = makeRouteCaller({ store, userStore, examStore, dataDir: tmpDir });
+
+    // 前端脱敏校验
+    const cleanText = sanitizeDiagnosticText("Authorization: Bearer secret_abc123 key=sk-live99887766 password=mySecret");
+    assert.equal(cleanText.includes("secret_abc123"), false);
+    assert.equal(cleanText.includes("sk-live99887766"), false);
+    assert.equal(cleanText.includes("mySecret"), false);
+    const cleanUrl = sanitizeDiagnosticUrl("/api/exams/ex_1?code=8899&page=2&token=xyz");
+    assert.equal(cleanUrl.includes("8899"), false);
+    assert.equal(cleanUrl.includes("xyz"), false);
+    assert.ok(cleanUrl.includes("page=2"));
+
+    // 服务端错误缓冲脱敏与按编号查询
+    const rid = createRequestId();
+    assert.ok(rid.startsWith("req_"));
+    recordServerError({
+      requestId: rid,
+      method: "POST",
+      pathname: "/api/ai/chat",
+      status: 502,
+      error: new Error("Upstream failed with sk-abcd12345678")
+    });
+    const matched = listServerErrors({ requestId: rid });
+    assert.equal(matched.length, 1);
+    assert.equal(matched[0].message.includes("sk-abcd12345678"), false);
+    assert.ok(matched[0].message.includes("[REDACTED]"));
+
+    // 仅管理员可查/清空服务端异常缓冲
+    const guestDenied = await callRoute("GET", `/api/admin/server-errors?requestId=${rid}`, {}, { admin: false });
+    assert.equal(guestDenied.status, 401);
+    const adminOk = await callRoute("GET", `/api/admin/server-errors?requestId=${rid}`, {}, { admin: true });
+    assert.equal(adminOk.status, 200);
+    assert.equal(adminOk.payload.errors.length, 1);
+    assert.equal(adminOk.payload.errors[0].requestId, rid);
+
+    const cleared = await callRoute("DELETE", "/api/admin/server-errors", {}, { admin: true });
+    assert.equal(cleared.status, 200);
+    assert.equal(listServerErrors().length, 0);
+  } finally {
+    clearServerErrors();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

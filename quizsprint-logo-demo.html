@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuizSprint · Logo 主题联动演示</title>
+<link rel="icon" type="image/svg+xml" id="site-favicon">
+<style>
+:root {
+  --qs-logo-start: #2b5ce6;
+  --qs-logo-end: #6366f1;
+  --qs-logo-foreground: #ffffff;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Microsoft YaHei", sans-serif;
+  color: #182236;
+  background: #f5f7fa;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px 20px; }
+main { max-width: 800px; margin: auto; }
+h1 { font-size: 25px; margin: 0 0 8px; letter-spacing: -.04em; }
+p { color: #64748b; font-size: 14px; line-height: 1.7; }
+.panel { border: 1px solid #e2e8f0; background: white; border-radius: 18px; padding: 24px; margin: 22px 0; }
+.preview { min-height: 250px; display: flex; flex-wrap: wrap; gap: 24px; align-items: center; justify-content: center; }
+.quizsprint-logo { display: block; width: 164px; height: 164px; flex-shrink: 0; }
+.wordmark strong { font-size: clamp(26px, 5vw, 42px); font-weight: 800; font-style: italic; letter-spacing: -.06em; }
+.wordmark small { display: block; font-size: 14px; letter-spacing: .22em; color: #64748b; }
+.controls { display: flex; flex-wrap: wrap; gap: 18px; }
+label { display: flex; align-items: center; gap: 9px; font-size: 13px; }
+input[type=color] { width: 44px; height: 34px; padding: 2px; border: 1px solid #d5dce8; border-radius: 6px; background: white; cursor: pointer; }
+.presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+button { padding: 8px 12px; border: 1px solid #e2e8f0; border-radius: 8px; background: white; font: inherit; font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.swatch { width: 16px; height: 16px; border-radius: 4px; display: inline-block; }
+pre { overflow-x: auto; font: 12px/1.65 ui-monospace, Menlo, monospace; background: #f1f5f9; border-radius: 10px; padding: 14px; }
+</style>
+</head>
+<body><main>
+<h1>QuizSprint Logo</h1>
+<p>SVG 纯矢量 · 主题色实时联动 · 浏览器标签页图标同步更新</p>
+<div class="panel preview">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" class="quizsprint-logo" role="img" aria-label="QuizSprint">
+  <!-- True vector artwork: no embedded bitmap. Use inline SVG to inherit CSS custom properties. -->
+  <defs>
+    <linearGradient id="qs-logo-background" x1="0%" y1="65%" x2="100%" y2="25%">
+      <stop offset="0%" stop-color="#2b5ce6" style="stop-color:var(--qs-logo-start,#2b5ce6)"/>
+      <stop offset="100%" stop-color="#6366f1" style="stop-color:var(--qs-logo-end,#6366f1)"/>
+    </linearGradient>
+    <radialGradient id="qs-logo-highlight" cx="0%" cy="100%" r="76%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity=".18"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="qs-logo-speed" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#ffffff" style="stop-color:var(--qs-logo-foreground,#ffffff)" stop-opacity=".10"/>
+      <stop offset="80%" stop-color="#ffffff" style="stop-color:var(--qs-logo-foreground,#ffffff)" stop-opacity="1"/>
+    </linearGradient>
+  </defs>
+  <!-- Rounded app-icon tile; outside the tile remains transparent. -->
+  <rect width="256" height="256" rx="71" fill="url(#qs-logo-background)"/>
+  <rect width="256" height="256" rx="71" fill="url(#qs-logo-highlight)"/>
+  <!-- Continuous Q + forward checkmark silhouette. -->
+  <path fill="#ffffff" style="fill:var(--qs-logo-foreground,#ffffff)" d="M202 124 C204 80 169 43.5 124.5 43.5 C80.5 43.5 44.5 79.5 44.5 124 C44.5 148.5 55.8 169.5 75 184 C76 185 77.2 184.8 79 184.3 L126 169.5 Q128 168.7 129.3 170.5 L151.7 199 Q156 203.8 160.4 198.6 L234 115.2 L159.8 158.7 Q158.1 160 156.5 158.1 L144.7 144.5 Q141.1 139.9 136 142.8 L98.6 162.8 Q97.4 163.4 96 162.5 C82.3 153.8 74.5 139.5 74.5 123 C74.5 94.9 96.9 73 124.5 73 C152.3 73 173 94.8 173 122 C173 130.7 171 137.9 167 144 Z"/>
+  <!-- Tapered speed trails. -->
+  <path fill="url(#qs-logo-speed)" d="M49 201.4 Q47 202.1 47.1 203.5 Q47.3 205.2 51.5 204.7 L117.5 197.6 Q120.2 197.4 122 194.8 L125.1 190.5 Q129 184.3 122 185.3 Z"/>
+  <path fill="url(#qs-logo-speed)" d="M68 214.9 Q65 215.8 66.4 218 Q67.1 219.1 70.5 218.6 L104.9 215.2 Q107.4 214.9 109.2 212.4 L111.9 208.5 Q114.1 204.5 109 205.7 Z"/>
+</svg>
+
+<div class="wordmark"><strong>QuizSprint</strong><small>Question Bank</small></div>
+</div>
+<div class="panel">
+<h2 style="font-size:16px;margin-top:0">主题配色</h2>
+<div class="presets" id="presets"></div>
+<div class="controls">
+<label>渐变起点 <input id="start" type="color" value="#2b5ce6"></label>
+<label>渐变终点 <input id="end" type="color" value="#6366f1"></label>
+<label>前景图形 <input id="foreground" type="color" value="#ffffff"></label>
+</div>
+<pre id="code"></pre>
+<p>将 SVG 文件的源码内联到网页中，并将这三个 CSS 变量绑定到现有主题变量，即可随主题切换自动变色。外部 &lt;img&gt; 不继承页面 CSS 变量；此演示额外通过 JavaScript 更新 favicon。</p>
+</div>
+</main>
+<script>
+const root = document.documentElement;
+const logo = document.querySelector('.quizsprint-logo');
+const fields = ['start', 'end', 'foreground'].map(id => document.getElementById(id));
+const vars = ['--qs-logo-start', '--qs-logo-end', '--qs-logo-foreground'];
+const presets = [
+ ['靛蓝', '#2b5ce6', '#6366f1', '#ffffff'],
+ ['青绿', '#087f76', '#1ebc91', '#ffffff'],
+ ['橙红', '#e85b22', '#f0a229', '#ffffff'],
+ ['玫红', '#c02674', '#ec699a', '#ffffff'],
+ ['午夜蓝', '#182649', '#425d9b', '#ffffff'],
+ ['石墨黑', '#22242b', '#59616f', '#ffffff'],
+ ['浅色', '#dbeafe', '#ede9fe', '#3749a2']
+];
+for (const [name, a, b, c] of presets) {
+ const btn = document.createElement('button');
+ const swatch = document.createElement('span');
+ swatch.className = 'swatch';
+ swatch.style.background = `linear-gradient(135deg, ${a}, ${b})`;
+ btn.append(swatch, name);
+ btn.addEventListener('click', () => { [a,b,c].forEach((v,i)=>fields[i].value=v); applyTheme(); });
+ document.getElementById('presets').append(btn);
+}
+// Inline SVG inherits the current site's CSS. An independent favicon does not.
+// Resolve CSS values into a static copy before serializing the favicon.
+function syncFavicon() {
+ const copy = logo.cloneNode(true);
+ const sourceNodes = logo.querySelectorAll('[style]');
+ const copyNodes = copy.querySelectorAll('[style]');
+ sourceNodes.forEach((node,i) => {
+   const prop = node.localName === 'stop' ? 'stop-color' : 'fill';
+   copyNodes[i].setAttribute(prop, getComputedStyle(node).getPropertyValue(prop).trim());
+   copyNodes[i].removeAttribute('style');
+ });
+ const svgText = new XMLSerializer().serializeToString(copy);
+ document.getElementById('site-favicon').href = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
+}
+function applyTheme() {
+ vars.forEach((key,i) => root.style.setProperty(key, fields[i].value));
+ document.getElementById('code').textContent = ':root {\n' + vars.map((key,i)=>'  '+key+': '+fields[i].value+';').join('\n') + '\n}';
+ syncFavicon();
+}
+fields.forEach(el => el.addEventListener('input', applyTheme));
+applyTheme();
+</script></body></html>

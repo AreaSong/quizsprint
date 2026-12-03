@@ -1,7 +1,9 @@
 import { initAiConfigModal } from "./ai-modal.js";
 import { apiRequest, escapeHtml, fetchBankQuestionsSafe, getCloudUser, getLocalAiConfig, setCloudSession, showToast } from "./api.js";
 import { applyAppearance, cycleTheme, initAppearanceControl } from "./appearance.js";
+import { initClientTelemetry, syncSecurityWatermark } from "./client-telemetry.js";
 import { initGlobalModalDismiss, openFormDialog } from "./dialog.js";
+import { initDiagnostics } from "./diagnostics.js";
 import { initNiceSelects } from "./nice-select.js";
 import { buildHashForRoute, initGlobalHelpers, parseHashLocation } from "./router-helper.js";
 import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, openChangelogModal } from "./site-shell.js";
@@ -181,6 +183,8 @@ const openAccountModal = (requireAdmin = false) => {
   syncUserModalMode();
   document.getElementById("u-pass").value = "";
   document.getElementById("u-invite").value = "";
+  const totpWrap = document.getElementById("u-totp-wrap");
+  if (totpWrap) { totpWrap.hidden = true; document.getElementById("u-totp").value = ""; }
   userModal.hidden = false;
   document.getElementById("u-name").focus();
 };
@@ -243,6 +247,7 @@ const navigate = async (route, params = {}, { fromHash = false } = {}) => {
 
 const renderCurrentView = () => {
   syncShellMode(appState.route, appState.routeParams);
+  syncSecurityWatermark({ siteInfo: appState.siteInfo, user: getCloudUser(), route: appState.route });
   const ctx = {
     banks: appState.banks,
     subjects: appState.subjects,
@@ -444,12 +449,13 @@ document.getElementById("user-form").addEventListener("submit", async (e) => {
         body: JSON.stringify({ username, password, nickname: document.getElementById("u-nick").value.trim(), inviteCode: document.getElementById("u-invite").value.trim() })
       });
     } else {
+      const totpCode = document.getElementById("u-totp")?.value.trim() || "";
       try {
-        await apiRequest("/api/user/login", { method: "POST", body: JSON.stringify({ username, password }) });
+        await apiRequest("/api/user/login", { method: "POST", body: JSON.stringify({ username, password, ...(totpCode ? { totpCode } : {}) }) });
       } catch (loginErr) {
-        if (loginErr.status === 401 && username.toLowerCase() === "admin") {
-          await apiRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ password }) });
-        } else throw loginErr;
+        if (loginErr.data?.needTotp) { document.getElementById("u-totp-wrap").hidden = false; document.getElementById("u-totp")?.focus(); throw loginErr; }
+        if (loginErr.status === 401 && username.toLowerCase() === "admin") await apiRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ password }) });
+        else throw loginErr;
       }
     }
     await Promise.all([refreshAuth(), refreshSiteInfo()]);
@@ -462,30 +468,16 @@ document.getElementById("user-form").addEventListener("submit", async (e) => {
   } catch (err) { showToast(err.message, "bad"); }
 });
 
-const syncRouteFromHash = () => {
-  const { route, params } = parseHashLocation(location.hash, VALID_ROUTES);
-  navigate(route, params, { fromHash: true });
-};
+const syncRouteFromHash = () => { const { route, params } = parseHashLocation(location.hash, VALID_ROUTES); navigate(route, params, { fromHash: true }); };
 
 const bootstrap = async () => {
-  initSystemAndDisclaimerModals();
-  initGlobalModalDismiss();
-  initGlobalHelpers();
-  initNiceSelects();
-  initAppearanceControl(appearanceMenu);
-  applyAppearance();
+  initClientTelemetry(); initDiagnostics(); initSystemAndDisclaimerModals(); initGlobalModalDismiss(); initGlobalHelpers(); initNiceSelects();
+  initAppearanceControl(appearanceMenu); applyAppearance();
   await Promise.all([refreshBanks(), refreshAuth(), refreshSiteInfo()]);
   window.addEventListener("hashchange", syncRouteFromHash);
-  syncRouteFromHash();
-  prefetchActiveBank();
-  maybeOpenSetupWizard(appState.siteInfo, async () => {
-    await Promise.all([refreshAuth(), refreshSiteInfo()]);
-    await refreshBanks(true);
-    renderCurrentView();
-  });
+  syncRouteFromHash(); prefetchActiveBank();
+  maybeOpenSetupWizard(appState.siteInfo, async () => { await Promise.all([refreshAuth(), refreshSiteInfo()]); await refreshBanks(true); renderCurrentView(); });
   checkUnreadUpdates();
 };
 
-bootstrap().catch((err) => {
-  appMain.innerHTML = `<div class="panel"><p class="muted-text">初始化失败：${escapeHtml(err.message)}</p></div>`;
-});
+bootstrap().catch((err) => { appMain.innerHTML = `<div class="panel"><p class="muted-text">初始化失败：${escapeHtml(err.message)}</p></div>`; });

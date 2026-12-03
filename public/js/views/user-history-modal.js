@@ -1,0 +1,106 @@
+import { apiRequest, escapeHtml, showToast } from "../api.js";
+import { formatShanghaiDateTime } from "../shanghai-time.js";
+import { formatDetailedDeviceHtml, quickBanIpDialog, renderNetPillHtml, renderRiskPillsHtml } from "./login-logs-panel.js";
+
+/** 打开单账号安全轨迹、在线会话与已绑定设备管理弹窗 */
+export const openUserHistoryModal = async (user, { onChanged } = {}) => {
+  const backdrop = document.createElement("div");
+  backdrop.className = "modal-backdrop";
+  document.body.appendChild(backdrop);
+  const close = () => backdrop.remove();
+  backdrop._closeModal = close;
+
+  const loadAndDraw = async () => {
+    backdrop.innerHTML = `<div class="modal-card modal-shell" style="max-width:780px;"><div class="modal-head"><h3>账号安全轨迹：${escapeHtml(user.username)}</h3><button type="button" class="btn ghost tiny js-uh-close">关闭</button></div><div class="modal-body muted-text">加载中...</div></div>`;
+    backdrop.querySelector(".js-uh-close").addEventListener("click", close);
+    let data;
+    try {
+      data = await apiRequest(`/api/admin/users/${encodeURIComponent(user.id)}/login-history`, { fresh: true });
+    } catch (err) {
+      backdrop.querySelector(".modal-body").textContent = err.message;
+      return;
+    }
+    const { logs = [], devices = [], sessions = [] } = data;
+    backdrop.innerHTML = `
+      <div class="modal-card modal-shell" style="max-width:820px;">
+        <div class="modal-head">
+          <div>
+            <h3 style="margin:0;">账号安全画像 · ${escapeHtml(user.nickname || user.username)} (<code>${escapeHtml(user.username)}</code>)</h3>
+            <div class="dev-meta-line">活跃会话 ${sessions.length} · 已登记设备 ${devices.length} · 近期登录记录 ${logs.length} 条</div>
+          </div>
+          <div class="row-gap">
+            <button type="button" class="btn ghost-danger tiny js-uh-kick-user">强制全部下线</button>
+            <button type="button" class="btn ghost tiny js-uh-close" data-modal-close>关闭</button>
+          </div>
+        </div>
+        <div class="modal-body stack-form" style="gap:12px;">
+          <section class="sec-card">
+            <div class="sec-card-head"><h3>已登记 / 信任设备（设备锁管理）</h3><span class="badge">${devices.length} 台</span></div>
+            <div class="table-wrap" style="max-height:170px;overflow-y:auto;">
+              <table class="data-table" style="margin-top:0;">
+                <thead><tr><th>设备 ID</th><th>设备 / 系统</th><th>最近 IP</th><th>最近活跃</th><th>操作</th></tr></thead>
+                <tbody>
+                  ${devices.map((d) => `
+                    <tr>
+                      <td><code>${escapeHtml(d.deviceId)}</code></td>
+                      <td>${escapeHtml(d.label || d.osDetail || "-")}</td>
+                      <td><code>${escapeHtml(d.lastIp || "-")}</code></td>
+                      <td class="muted-text">${escapeHtml(formatShanghaiDateTime(d.lastSeenAt) || "-")}</td>
+                      <td><button type="button" class="btn ghost-danger tiny js-uh-unbind" data-did="${escapeHtml(d.id)}">解绑设备</button></td>
+                    </tr>
+                  `).join("") || '<tr><td colspan="5" class="muted-text">暂无已登记设备</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="sec-card">
+            <div class="sec-card-head"><h3>近期完整登录轨迹（IP / 公私网 / 机型 / 风险）</h3><span class="badge">${logs.length} 条</span></div>
+            <div class="table-wrap" style="max-height:280px;overflow-y:auto;">
+              <table class="data-table" style="margin-top:0;">
+                <thead><tr><th>时间</th><th>状态与风险</th><th>IP 与归属地</th><th>设备与环境</th><th>操作</th></tr></thead>
+                <tbody>
+                  ${logs.map((l) => `
+                    <tr>
+                      <td class="muted-text" style="white-space:nowrap;">${escapeHtml(formatShanghaiDateTime(l.createdAt) || "-")}</td>
+                      <td>
+                        <span class="badge ${l.status === "success" ? "ok" : "bad"}">${l.status === "success" ? "成功" : "失败"}</span>
+                        ${renderRiskPillsHtml(l.riskFlags)}
+                        ${l.reason ? `<div class="dev-meta-line">${escapeHtml(l.reason)}</div>` : ""}
+                      </td>
+                      <td>
+                        <div><code>${escapeHtml(l.ip)}</code> ${renderNetPillHtml(l.netType, l.ipVersion)}</div>
+                        <div class="dev-meta-line">${escapeHtml(l.location || "未知")}</div>
+                      </td>
+                      <td>${formatDetailedDeviceHtml(l)}</td>
+                      <td>${l.ip && l.ip !== "unknown" ? `<button type="button" class="btn ghost-danger tiny js-uh-ban" data-ip="${escapeHtml(l.ip)}">封 IP</button>` : "-"}</td>
+                    </tr>
+                  `).join("") || '<tr><td colspan="5" class="muted-text">暂无历史登录轨迹</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+    `;
+    backdrop.querySelector(".js-uh-close").addEventListener("click", close);
+    backdrop.querySelector(".js-uh-kick-user").addEventListener("click", async () => {
+      try {
+        const res = await apiRequest(`/api/admin/users/${encodeURIComponent(user.id)}/kick`, { method: "POST" });
+        showToast(res.msg || "已强制下线", "ok");
+        await onChanged?.();
+        await loadAndDraw();
+      } catch (err) { showToast(err.message, "bad"); }
+    });
+    backdrop.querySelectorAll(".js-uh-unbind").forEach((b) => b.addEventListener("click", async () => {
+      try {
+        await apiRequest(`/api/admin/users/${encodeURIComponent(user.id)}/devices/${encodeURIComponent(b.dataset.did)}`, { method: "DELETE" });
+        showToast("已解绑该设备", "ok");
+        await loadAndDraw();
+      } catch (err) { showToast(err.message, "bad"); }
+    }));
+    backdrop.querySelectorAll(".js-uh-ban").forEach((b) => b.addEventListener("click", () => quickBanIpDialog(b.dataset.ip)));
+  };
+
+  await loadAndDraw();
+};
