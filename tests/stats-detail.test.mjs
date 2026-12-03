@@ -182,6 +182,7 @@ test("多场景学习时长记录、多维学情统计、跨库学习资产与�
     assert.equal(hiddenEntry.hideLeaderboard, undefined);
     const selfEntry = boardAsUser1.find((x) => x.id === user.id);
     assert.equal(selfEntry.nickname, "测试同学");
+    assert.equal(selfEntry.username, "stu1");
     assert.equal(selfEntry.avatar, "/uploads/img_user1_avatar.png");
     assert.equal(selfEntry.totalSeconds, 615);
     assert.equal(selfEntry.activeDays, 1);

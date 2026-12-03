@@ -127,6 +127,7 @@ export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = f
             const isMe = Boolean(user?.id && u.id === user.id);
             const masked = !revealNames && u.hideLeaderboard && !isMe;
             const name = masked ? anonRankName(anonIdx++) : u.nickname;
+            const showUsername = !masked && u.username && u.username !== name;
             const curVal = sortBy === "seconds" ? u.totalSeconds : (sortBy === "rate" ? u.rate : (sortBy === "mastered" ? u.masteredCount : (sortBy === "exam" ? u.avgExamScore : (sortBy === "answered" ? u.totalAnswered : compositeScore(u)))));
             const pct = Math.min(100, Math.round((Number(curVal || 0) / maxRef) * 100));
             const modeDetail = `刷题 ${formatDuration(u.practiceSeconds)} · 背题 ${formatDuration(u.reciteSeconds)} · 考试 ${formatDuration(u.examSeconds)} · 搜题 ${formatDuration(u.searchSeconds)}`;
@@ -137,6 +138,7 @@ export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = f
                   <div class="row-gap" style="gap:7px;">
                     ${renderAvatarCircle({ nickname: name, avatar: masked ? "" : u.avatar }, { size: 22, fallbackName: name })}
                     <strong>${escapeHtml(name)}</strong>
+                    ${showUsername ? `<span class="muted-text" style="font-size:0.75rem;font-variant-numeric:tabular-nums;">(${escapeHtml(u.username)})</span>` : ""}
                     ${u.groupName ? `<span class="tag-pill" title="${escapeHtml(u.orgPath || u.groupName)}">${escapeHtml(u.groupName)}</span>` : ""}
                     ${isMe ? '<span class="badge">我</span>' : ""}
                     ${revealNames && u.hideLeaderboard ? '<span class="badge">隐</span>' : ""}
