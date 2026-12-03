@@ -175,7 +175,7 @@ const renderMySubmissionDetail = (modal, sub, onBack) => {
   modal.querySelector("#my-sub-detail-close").addEventListener("click", () => { modal.hidden = true; });
 };
 
-export const openMySubmissionsModal = async (modal) => {
+export const openMySubmissionsModal = async (modal, targetSubmissionId = "") => {
   const res = await apiRequest("/api/user/submissions");
   const subs = res.submissions || [];
   const renderMyList = () => {
@@ -208,5 +208,9 @@ export const openMySubmissionsModal = async (modal) => {
       if (sub) renderMySubmissionDetail(modal, sub, renderMyList);
     }));
   };
+  if (targetSubmissionId) {
+    const hit = subs.find((x) => x.id === targetSubmissionId);
+    if (hit) { modal.hidden = false; return renderMySubmissionDetail(modal, hit, renderMyList); }
+  }
   renderMyList();
 };

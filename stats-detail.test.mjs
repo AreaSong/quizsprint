@@ -5,16 +5,26 @@ import path from "node:path";
 import test from "node:test";
 import { buildUserCookie, createUserToken } from "./lib/auth.mjs";
 import { createExamStore } from "./lib/exam-store.mjs";
-import { getStatsDetail, getUserLearningItems, handleStatsDetailRoutes, recordStudyTime } from "./lib/stats-detail.mjs";
+import {
+  batchMutateLearningItems,
+  getUserLearningSettings,
+  resetUserBankProgress,
+  resetUserDailyStats,
+  saveUserDailyGoal,
+  setUserRankingExcluded
+} from "./lib/learning-crud.mjs";
+import { exportUserProgressBundle, importUserProgressBundle, saveSiteConfig } from "./lib/site-store.mjs";
+import { buildPublicLeaderboard, getClassRankingSummary, getStatsDetail, getUserLearningItems, handleStatsDetailRoutes, recordStudyTime } from "./lib/stats-detail.mjs";
 import { createStore } from "./lib/store.mjs";
 import { createUserStore } from "./lib/user-store.mjs";
+import { renderRankingTableHtml } from "./public/js/views/ranking-view.js";
 import {
   formatDuration,
   renderBankMasteryTabHtml,
+  renderDailyGoalBarHtml,
   renderDualTrendSvgHtml,
   renderExamTrendTabHtml,
   renderHeatmapCardHtml,
-  renderTimeBreakdownCardHtml,
   renderTypeMasteryHtml
 } from "./public/js/views/stats-charts.js";
 
@@ -117,20 +127,25 @@ test("多场景学习时长记录、多维学情统计、跨库学习资产与�
     const singleType = detailUser.typeMastery.find((t) => t.type === "0");
     assert.equal(singleType.done, 2);
 
-    // 管理员可见全班学情
-    const detailAdmin = getStatsDetail(tmpDir, userStore, user.id, { isAdmin: true });
-    assert.ok(detailAdmin.classOverview);
-    assert.equal(detailAdmin.classOverview.totalUsers, 1);
-    assert.equal(detailAdmin.classOverview.activeUsers7d, 1);
+    // 个人学习目标读取与更新（已移除重复全班学情字段）
+    assert.equal(detailUser.classOverview, undefined);
+    assert.equal(detailUser.dailyGoal.enabled, false);
+    const savedGoal = saveUserDailyGoal(tmpDir, user.id, { enabled: true, questions: 40, minutes: 25 });
+    assert.equal(savedGoal.ok, true);
+    assert.equal(getUserLearningSettings(tmpDir, user.id).dailyGoal.questions, 40);
 
-    // 跨库学习资产汇总与加密题库标题脱敏
+    // 跨库学习资产汇总、明文题干附带与加密题库标题脱敏
     const learning = getUserLearningItems(tmpDir, userStore, user.id);
     assert.equal(learning.counts.wrong, 3);
     assert.equal(learning.counts.favorite, 1);
     assert.equal(learning.counts.notes, 2);
+    const pubWrong = learning.wrongItems.find((w) => w.bankId === pubBank.id);
+    assert.equal(pubWrong.locked, false);
+    assert.ok(Array.isArray(pubWrong.options) && Array.isArray(pubWrong.answers));
     const maskedWrong = learning.wrongItems.find((w) => w.bankId === lockedBank.id);
     assert.equal(maskedWrong.locked, true);
     assert.ok(!maskedWrong.title.includes("加密题库真实题干"));
+    assert.equal(maskedWrong.answers, undefined);
 
     // 路由鉴权校验
     const sendJson = (res, status, data) => {
@@ -151,14 +166,98 @@ test("多场景学习时长记录、多维学情统计、跨库学习资产与�
     assert.equal(r200.out.status, 200);
     assert.equal(JSON.parse(r200.out.body).counts.notes, 2);
 
+    // 公开多维排行榜与隐身昵称兼容检查
+    const stu2 = userStore.register({ username: "stu2", password: "pwd123", nickname: "隐身学霸" }).user;
+    userStore.updateProfile(stu2.id, { hideLeaderboard: true });
+    recordStudyTime(tmpDir, userStore, stu2.id, { mode: "practice", bankId: pubBank.id, seconds: 180, newSession: true });
+    const boardAsUser1 = buildPublicLeaderboard(tmpDir, user.id, { revealAll: false });
+    const hiddenEntry = boardAsUser1.find((x) => x.id === stu2.id);
+    assert.equal(hiddenEntry.nickname, "甲同学");
+    assert.equal(hiddenEntry.totalSeconds, 180);
+    assert.equal(hiddenEntry.username, undefined);
+    assert.equal(hiddenEntry.hideLeaderboard, undefined);
+    const selfEntry = boardAsUser1.find((x) => x.id === user.id);
+    assert.equal(selfEntry.nickname, "测试同学");
+    assert.equal(selfEntry.totalSeconds, 615);
+    assert.equal(selfEntry.activeDays, 1);
+    assert.equal(selfEntry.masteredCount, 1);
+    assert.equal(selfEntry.examCount, 1);
+    assert.equal(selfEntry.avgExamScore, 100);
+    const boardAsAdmin = buildPublicLeaderboard(tmpDir, "", { revealAll: true });
+    assert.equal(boardAsAdmin.find((x) => x.id === stu2.id).nickname, "隐身学霸");
+
+    const rkRes = mockRes();
+    await handleStatsDetailRoutes({ method: "GET", headers: {} }, rkRes, new URL("http://localhost/api/ranking?period=today"), {
+      dataDir: tmpDir, userStore, readBody: async () => ({}), sendJson, isAdminSession: () => false
+    });
+    assert.equal(rkRes.out.status, 200);
+    const rkPayload = JSON.parse(rkRes.out.body);
+    assert.equal(rkPayload.period, "today");
+    assert.equal(rkPayload.leaderboard.find((x) => x.id === stu2.id).nickname, "甲同学");
+    assert.equal(rkPayload.adminSummary, undefined);
+
+    // 管理员屏蔽/恢复上榜 & 排行榜班级概览
+    assert.equal(setUserRankingExcluded(tmpDir, stu2.id, true).excludeFromRanking, true);
+    assert.equal(buildPublicLeaderboard(tmpDir, "", { revealAll: true }).some((x) => x.id === stu2.id), false);
+    const clsSum = getClassRankingSummary(tmpDir);
+    assert.equal(clsSum.totalUsers, 2);
+    assert.equal(clsSum.excludedUsers.length, 1);
+    assert.equal(setUserRankingExcluded(tmpDir, stu2.id, false).excludeFromRanking, false);
+    assert.equal(buildPublicLeaderboard(tmpDir, "", { revealAll: true }).some((x) => x.id === stu2.id), true);
+
+    // 学习进度导入保留分场景有效学时 + 跨库批量删除/单库重置/每日统计重置
+    const exported = exportUserProgressBundle(userStore, user);
+    userStore.adminClearUserProgress(user.id);
+    importUserProgressBundle(tmpDir, userStore, user, exported);
+    const restoredDetail = getStatsDetail(tmpDir, userStore, user.id);
+    assert.equal(restoredDetail.timeSummary.today.practiceSeconds, 420);
+    assert.equal(restoredDetail.timeSummary.today.reciteSeconds, 60);
+    assert.equal(restoredDetail.timeSummary.today.examSeconds, 90);
+    assert.equal(restoredDetail.timeSummary.today.searchSeconds, 45);
+
+    const batchOut = batchMutateLearningItems(tmpDir, userStore, user.id, {
+      tab: "wrong",
+      items: [{ bankId: pubBank.id, questionId: q3.id }]
+    });
+    assert.equal(batchOut.ok, true);
+    assert.equal(batchOut.removed, 1);
+
+    const bankReset = resetUserBankProgress(tmpDir, user.id, pubBank.id, { keepNotes: true, keepFavorites: true, resetStudyTime: false });
+    assert.equal(bankReset.ok, true);
+    assert.deepEqual(bankReset.bankData.wrongIds, []);
+    assert.equal(bankReset.bankData.notes[q3.id], "注意区分白盒和黑盒");
+    assert.equal(bankReset.bankData.favoriteIds.length, 1);
+    assert.equal(bankReset.bankData.studySeconds, 480);
+
+    assert.equal(detailUser.allowUserClearStats, false);
+    const denyClearRes = mockRes();
+    await handleStatsDetailRoutes({ method: "DELETE", headers: { cookie } }, denyClearRes, new URL("http://localhost/api/user/daily-stats?scope=today"), {
+      dataDir: tmpDir, userStore, readBody: async () => ({}), sendJson, requireAdmin: () => false
+    });
+    assert.equal(denyClearRes.out.status, 403);
+
+    saveSiteConfig(tmpDir, { allowUserClearStats: true });
+    assert.equal(getStatsDetail(tmpDir, userStore, user.id).allowUserClearStats, true);
+    const allowClearRes = mockRes();
+    await handleStatsDetailRoutes({ method: "DELETE", headers: { cookie } }, allowClearRes, new URL("http://localhost/api/user/daily-stats?scope=today"), {
+      dataDir: tmpDir, userStore, readBody: async () => ({}), sendJson, requireAdmin: () => false
+    });
+    assert.equal(allowClearRes.out.status, 200);
+
+    resetUserDailyStats(tmpDir, user.id, { scope: "today" });
+    assert.equal(getStatsDetail(tmpDir, userStore, user.id).timeSummary.today.seconds, 0);
+
     // 前端图表纯模板渲染检查
     assert.equal(formatDuration(3600), "1 小时");
-    assert.ok(renderTimeBreakdownCardHtml(detailUser.timeSummary, "today").includes("刷题时长"));
+    assert.equal(renderDailyGoalBarHtml(savedGoal.dailyGoal, detailUser.timeSummary.today).includes("stats-reset-daily"), false);
+    assert.ok(renderDailyGoalBarHtml(savedGoal.dailyGoal, detailUser.timeSummary.today, { canClearStats: true }).includes("stats-reset-daily"));
     assert.ok(renderHeatmapCardHtml(detailUser.heatmapDays).includes("180 天"));
     assert.ok(renderDualTrendSvgHtml(detailUser.heatmapDays.slice(-14), 14, 13).includes("<svg"));
     assert.ok(renderBankMasteryTabHtml(detailUser.bankMastery, new Set([pubBank.id])).includes("第3章 数据流图"));
     assert.ok(renderTypeMasteryHtml(detailUser.typeMastery).includes("单选题"));
     assert.ok(renderExamTrendTabHtml(detailUser.examTrend, user).includes("阶段测试一"));
+    const rkHtml = renderRankingTableHtml({ rows: boardAsUser1, user, revealNames: false, sortBy: "seconds", canManage: true });
+    assert.ok(rkHtml.includes("甲同学") && rkHtml.includes("测试同学") && rkHtml.includes("屏蔽上榜"));
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

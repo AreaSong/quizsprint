@@ -3,7 +3,7 @@ import { openConfirmDialog } from "../dialog.js";
 import { startStudyTracker } from "../study-tracker.js";
 import { mountAiChatWidget } from "./ai-chat-widget.js";
 import { mountPracticeInteractiveLab } from "../labs/practice-lab-host.js";
-import { bindPaneResizers, bindSwipeNav, captureQuestionScroll, createEssayController, createNotesController, createPracticeKeydown, restoreQuestionScroll, syncQuestionHead } from "./practice-notes.js";
+import { bindPaneResizers, bindSwipeNav, captureQuestionScroll, createEssayController, createNotesController, createPracticeKeydown, restoreQuestionScroll, syncQuestionHead, applyPracticeAnswerToState } from "./practice-notes.js";
 import { bindDragQuestionEvents, initMatchState, initOrderItems, isMatchType, isOrderType, isSubjectiveType } from "./practice-drag.js";
 import { mountExamSetup } from "./practice-exam.js";
 import { buildExamBannerHtml, buildImmersiveBarHtml, buildModeBarHtml, buildNotesPanelHtml, buildPracticeLoginHtml, buildPracticeShellHtml, buildQuestionBodyHtml, buildQuestionHeadHtml, buildSheetInnerHtml, computeChapterStats, isAnswerCorrect, isMultiChoice, shuffleArray } from "./practice-templates.js";
@@ -46,7 +46,7 @@ export const renderPracticeView = async (container, ctx) => {
   const stopAutoNext = () => { if (autoNextTimer) clearTimeout(autoNextTimer); autoNextTimer = null; };
   const stopTimer = () => { if (examTimer) clearInterval(examTimer); examTimer = null; };
   const clearKeydown = () => { if (keydownHandler) window.removeEventListener("keydown", keydownHandler); keydownHandler = null; };
-  const activeRecordsMap = () => (examSession ? examSession.answers : (mode === "wrong" || mode === "hotWrong" ? drillRecords : bankState.records));
+  const activeRecordsMap = () => (examSession ? examSession.answers : (mode === "wrong" || mode === "hotWrong" || mode === "crossMix" ? drillRecords : bankState.records));
   const computeBodyKey = (q, rec, showAns, isJust = false) => [q.id, listVersion, showAns, Boolean(settings.reciteMode), !examSession && (bankState.wrongIds || []).includes(q.id), settings.shuffleOptions, Boolean(examSession), Boolean(examSession?.submitted), Boolean(rec), rec?.correct, (rec?.selected || []).join("\0"), isJust].join("|");
   const notesCtrl = createNotesController({ container, bankId: bank.id, bankState, getList: () => list, onJump: (idx) => { essayCtrl.flush(); currentIndex = idx; multiDraft.clear(); renderMain(); } });
   const essayCtrl = createEssayController({
@@ -84,7 +84,9 @@ export const renderPracticeView = async (container, ctx) => {
     else if (mode === "favorite") list = allQuestions.filter((q) => fav.has(q.id));
     else if (mode === "type") list = allQuestions.filter((q) => !typeFilter || String(q.type) === typeFilter);
     else if (mode === "chapter") list = allQuestions.filter((q) => !chapterFilter || (String(q.chapter || "").trim() || "未分章节") === chapterFilter);
-    else if (mode === "hotWrong" && Array.isArray(routeParams.hotIds)) {
+    else if (mode === "crossMix" && Array.isArray(routeParams.customQuestions)) {
+      list = routeParams.customQuestions;
+    } else if (mode === "hotWrong" && Array.isArray(routeParams.hotIds)) {
       const hotSet = new Set(routeParams.hotIds.map(String));
       list = allQuestions.filter((q) => hotSet.has(q.id));
     } else {
@@ -102,26 +104,13 @@ export const renderPracticeView = async (container, ctx) => {
     sheetVersion += 1;
     if (examSession) { examSession.answers[q.id] = { selected: selectedArr, correct }; return; }
     drillRecords[q.id] = { selected: selectedArr, correct };
-    bankState.records[q.id] = { selected: selectedArr, correct };
-    const wrongSet = new Set(bankState.wrongIds || []);
     const needStreak = Math.max(1, Number(settings.wrongClearStreak || 1));
-
-    if (correct && wrongSet.has(q.id)) {
-      const nextStreak = Number(bankState.wrongStreaks[q.id] || 0) + 1;
-      if (nextStreak >= needStreak) {
-        wrongSet.delete(q.id); delete bankState.wrongStreaks[q.id];
-        if (needStreak > 1) showToast(`已连续答对 ${needStreak} 次，移出错题本！`, "ok");
-      } else {
-        bankState.wrongStreaks[q.id] = nextStreak;
-        showToast(`错题巩固进度：${nextStreak}/${needStreak}`, "ok");
-      }
-    } else if (!correct) {
-      wrongSet.add(q.id);
-      bankState.wrongStreaks[q.id] = 0;
-    }
-    bankState.wrongIds = [...wrongSet];
-    bankState.lastIndex = currentIndex;
-    saveBankPracticeState(bank.id, bankState, countDaily ? { answered: 1, correct: correct ? 1 : 0, questionId: q.id } : null);
+    const targetBid = q._bankId || bank.id;
+    const targetSt = targetBid === bank.id ? bankState : getBankPracticeState(targetBid);
+    const msg = applyPracticeAnswerToState(targetSt, q.id, selectedArr, correct, needStreak);
+    if (msg) showToast(msg, "ok");
+    if (targetBid === bank.id) bankState.lastIndex = currentIndex;
+    saveBankPracticeState(targetBid, targetSt, countDaily ? { answered: 1, correct: correct ? 1 : 0, questionId: q.id } : null);
   };
 
   const goPrev = () => { stopAutoNext(); if (currentIndex > 0) { flushPendingNote(); currentIndex -= 1; multiDraft.clear(); renderMain(); } };
@@ -244,14 +233,22 @@ export const renderPracticeView = async (container, ctx) => {
     const tabBtn = e.target.closest("#p-aside-tabs .js-aside-tab");
     if (tabBtn) { asideTab = tabBtn.dataset.tab; return renderMain(); }
     if (q && e.target.closest(".js-fav-btn")) {
-      const set = new Set(bankState.favoriteIds || []);
+      const targetBid = q._bankId || bank.id;
+      const targetSt = targetBid === bank.id ? bankState : getBankPracticeState(targetBid);
+      const set = new Set(targetSt.favoriteIds || []);
       if (set.has(q.id)) set.delete(q.id); else set.add(q.id);
-      bankState.favoriteIds = [...set]; saveBankPracticeState(bank.id, bankState); return renderMain();
+      targetSt.favoriteIds = [...set];
+      if (targetBid !== bank.id) bankState.favoriteIds = targetSt.favoriteIds;
+      saveBankPracticeState(targetBid, targetSt); return renderMain();
     }
     if (q && e.target.closest("#btn-master")) {
-      const set = new Set(bankState.masteredIds || []);
-      if (set.has(q.id)) set.delete(q.id); else { set.add(q.id); bankState.wrongIds = (bankState.wrongIds || []).filter((id) => id !== q.id); }
-      bankState.masteredIds = [...set]; sheetVersion += 1; saveBankPracticeState(bank.id, bankState); return renderMain();
+      const targetBid = q._bankId || bank.id;
+      const targetSt = targetBid === bank.id ? bankState : getBankPracticeState(targetBid);
+      const set = new Set(targetSt.masteredIds || []);
+      if (set.has(q.id)) set.delete(q.id); else { set.add(q.id); targetSt.wrongIds = (targetSt.wrongIds || []).filter((id) => id !== q.id); }
+      targetSt.masteredIds = [...set];
+      if (targetBid !== bank.id) { bankState.masteredIds = targetSt.masteredIds; bankState.wrongIds = targetSt.wrongIds; }
+      sheetVersion += 1; saveBankPracticeState(targetBid, targetSt); return renderMain();
     }
     if (e.target.closest("#btn-exit-immersive")) { settings.immersive = false; saveGlobalSettings(settings); document.body.classList.remove("immersive-mode"); return renderMain(); }
     if (e.target.closest("#btn-imm-recite")) { settings.reciteMode = !settings.reciteMode; saveGlobalSettings(settings); return renderMain(); }

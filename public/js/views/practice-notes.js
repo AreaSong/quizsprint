@@ -336,3 +336,28 @@ export const createPracticeKeydown = ({ container, getContext, onPrev, onNext, o
     if (target >= 0) { e.preventDefault(); container.querySelectorAll(".option-item")[target]?.click(); }
   }
 };
+
+/** 更新指定题库状态的答题记录与错题连续巩固计数，并返回是否刚被移出错题本 */
+export const applyPracticeAnswerToState = (st, qid, selectedArr, correct, needStreak) => {
+  st.records = st.records || {};
+  st.records[qid] = { selected: selectedArr, correct };
+  st.wrongStreaks = st.wrongStreaks || {};
+  const wrongSet = new Set(st.wrongIds || []);
+  let clearedMsg = "";
+  if (correct && wrongSet.has(qid)) {
+    const nextStreak = Number(st.wrongStreaks[qid] || 0) + 1;
+    if (nextStreak >= needStreak) {
+      wrongSet.delete(qid);
+      delete st.wrongStreaks[qid];
+      if (needStreak > 1) clearedMsg = `已连续答对 ${needStreak} 次，移出错题本！`;
+    } else {
+      st.wrongStreaks[qid] = nextStreak;
+      clearedMsg = `错题巩固进度：${nextStreak}/${needStreak}`;
+    }
+  } else if (!correct) {
+    wrongSet.add(qid);
+    st.wrongStreaks[qid] = 0;
+  }
+  st.wrongIds = [...wrongSet];
+  return clearedMsg;
+};

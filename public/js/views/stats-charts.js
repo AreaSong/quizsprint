@@ -21,42 +21,49 @@ export const formatDaySummary = (d) => {
 
 const fillColorClass = (pct) => (pct >= 80 ? "ok" : (pct >= 60 ? "" : (pct > 0 ? "bad" : "")));
 
-export const renderTimeBreakdownCardHtml = (timeSummary, rangeKey = "month") => {
-  const bucket = timeSummary?.[rangeKey] || timeSummary?.month || {};
-  const total = Number(bucket.seconds || 0);
-  const parts = [
-    ["刷题时长", Number(bucket.practiceSeconds || 0), "#2b5ce6"],
-    ["背题专注", Number(bucket.reciteSeconds || 0), "#16a34a"],
-    ["考试作答", Number(bucket.examSeconds || 0), "#d97706"],
-    ["搜题查阅", Number(bucket.searchSeconds || 0), "#7c3aed"]
-  ];
-  const sumParts = parts.reduce((s, p) => s + p[1], 0) || total || 1;
+export const renderDailyGoalBarHtml = (dailyGoal = {}, todayBucket = {}, { canClearStats = false } = {}) => {
+  const ans = Number(todayBucket.answered || 0);
+  const mins = Math.floor(Number(todayBucket.seconds || 0) / 60);
+  const clearBtn = canClearStats ? '<button type="button" id="stats-reset-daily" class="btn ghost tiny">清空学情统计</button>' : "";
+  if (!dailyGoal?.enabled) {
+    return `
+      <section class="panel rank-self-banner">
+        <div><strong>每日学习目标</strong> <span class="muted-text" style="margin-left:8px;">尚未设定每日刷题与学时目标，设定后可追踪每日达成进度。</span></div>
+        <div class="row-gap">
+          <button type="button" id="stats-edit-goal" class="btn primary tiny">设定每日目标</button>
+          ${clearBtn}
+        </div>
+      </section>
+    `;
+  }
+  const qTarget = Math.max(1, Number(dailyGoal.questions || 30));
+  const mTarget = Math.max(1, Number(dailyGoal.minutes || 30));
+  const qPct = Math.min(100, Math.round((ans / qTarget) * 100));
+  const mPct = Math.min(100, Math.round((mins / mTarget) * 100));
   return `
     <section class="panel">
-      <div class="row-gap" style="justify-content:space-between;">
+      <div class="row-gap" style="justify-content:space-between;margin-bottom:8px;">
+        <div class="row-gap">
+          <h3 style="margin:0;font-size:0.95rem;">今日学习目标</h3>
+          ${qPct >= 100 && mPct >= 100 ? '<span class="badge ok">今日已达标</span>' : ""}
+        </div>
+        <div class="row-gap">
+          <button type="button" id="stats-edit-goal" class="btn ghost tiny">调整目标</button>
+          ${clearBtn}
+        </div>
+      </div>
+      <div class="goal-grid">
         <div>
-          <h3 style="margin:0;font-size:1rem;">有效学习时长分布</h3>
-          <span class="muted-text">仅在页面可见且持续交互时计时，自动过滤挂机</span>
+          <div class="row-gap" style="justify-content:space-between;font-size:0.7813rem;margin-bottom:4px;">
+            <span>刷题进度</span><strong style="font-variant-numeric:tabular-nums;">${ans} / ${qTarget} 题 (${qPct}%)</strong>
+          </div>
+          <div class="progress-track"><div class="progress-fill ${qPct >= 100 ? "ok" : ""}" style="width:${qPct}%;"></div></div>
         </div>
-        <div class="seg-row cols-3" style="width:auto;min-width:210px;">
-          ${[["today", "今日"], ["week", "近7天"], ["month", "近30天"]].map(([k, lbl]) => `
-            <button type="button" class="theme-seg-btn ${rangeKey === k ? "active" : ""} js-time-bucket" data-bucket="${k}">${lbl}</button>
-          `).join("")}
-        </div>
-      </div>
-      <div class="time-split-bar">
-        ${total > 0
-          ? parts.filter((p) => p[1] > 0).map(([lbl, v, col]) => `<div class="time-split-seg" style="width:${Math.max(2, Math.round((v / sumParts) * 100))}%;background:${col};" title="${lbl}：${formatDuration(v)}"></div>`).join("")
-          : '<div class="time-split-seg" style="width:100%;background:var(--surface-soft);"></div>'}
-      </div>
-      <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
-        <div class="time-legend">
-          ${parts.map(([lbl, v, col]) => `
-            <span class="time-legend-item"><span class="time-dot" style="background:${col};"></span>${lbl} <strong>${formatDuration(v)}</strong></span>
-          `).join("")}
-        </div>
-        <div class="muted-text" style="font-size:0.7813rem;font-variant-numeric:tabular-nums;">
-          累计 ${bucket.sessions || 0} 次学习 · 单题均耗 ${timeSummary?.avgSecPerQuestion || 0} 秒 · 单次均长 ${formatDuration(timeSummary?.avgSessionSeconds || 0)}
+        <div>
+          <div class="row-gap" style="justify-content:space-between;font-size:0.7813rem;margin-bottom:4px;">
+            <span>有效学时</span><strong style="font-variant-numeric:tabular-nums;">${mins} / ${mTarget} 分钟 (${mPct}%)</strong>
+          </div>
+          <div class="progress-track"><div class="progress-fill ${mPct >= 100 ? "ok" : ""}" style="width:${mPct}%;"></div></div>
         </div>
       </div>
     </section>
@@ -101,17 +108,17 @@ export const renderHeatmapCardHtml = (heatmapDays = []) => {
 export const renderDualTrendSvgHtml = (days, rangeDays, activeIdx) => {
   const slice = days.slice(-rangeDays);
   if (!slice.length) return '<p class="muted-text">暂无趋势数据</p>';
-  const W = 560;
-  const H = 160;
-  const padL = 26;
-  const padR = 28;
-  const padT = 14;
-  const padB = 22;
+  const W = 960;
+  const H = 190;
+  const padL = 38;
+  const padR = 40;
+  const padT = 16;
+  const padB = 26;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
   const maxAns = Math.max(4, ...slice.map((d) => Number(d.answered || 0)));
   const step = plotW / slice.length;
-  const barW = Math.max(4, Math.min(20, step * 0.56));
+  const barW = Math.max(6, Math.min(26, step * 0.52));
   const xAt = (i) => padL + i * step + step / 2;
   const yAcc = (rate) => padT + plotH - (Math.max(0, Math.min(100, rate)) / 100) * plotH;
 
@@ -124,13 +131,13 @@ export const renderDualTrendSvgHtml = (days, rangeDays, activeIdx) => {
   const xLabels = [0, Math.floor(slice.length / 2), slice.length - 1];
 
   return `
-    <svg class="dual-chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="每日刷题量与正确率双轴图">
+    <svg class="dual-chart-svg" viewBox="0 0 ${W} ${H}" aria-label="每日刷题量与正确率双轴图">
       ${[0, 50, 100].map((pct) => {
         const y = yAcc(pct);
-        return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--line)" stroke-dasharray="3 3" /><text x="${W - padR + 4}" y="${y + 3}" font-size="9" fill="var(--muted)">${pct}%</text>`;
+        return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--line)" stroke-dasharray="3 3" /><text x="${W - padR + 6}" y="${y + 4}" font-size="11" fill="var(--muted)">${pct}%</text>`;
       }).join("")}
-      <text x="2" y="${padT + 4}" font-size="9" fill="var(--muted)">${maxAns}题</text>
-      <text x="2" y="${padT + plotH}" font-size="9" fill="var(--muted)">0</text>
+      <text x="2" y="${padT + 4}" font-size="11" fill="var(--muted)">${maxAns} 题</text>
+      <text x="2" y="${padT + plotH}" font-size="11" fill="var(--muted)">0</text>
       ${slice.map((d, i) => {
         const ans = Number(d.answered || 0);
         const h = ans ? Math.max(3, (ans / maxAns) * plotH) : 2;
@@ -140,8 +147,8 @@ export const renderDualTrendSvgHtml = (days, rangeDays, activeIdx) => {
         return `<rect class="js-dual-col" data-idx="${i}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${ans ? (isAct ? "var(--accent)" : "color-mix(in srgb, var(--accent) 55%, var(--surface))") : "var(--surface-soft)"}" style="cursor:pointer;"><title>${escapeHtml(formatDaySummary(d))}</title></rect>`;
       }).join("")}
       ${linePts.length > 1 ? `<polyline fill="none" stroke="#16a34a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />` : ""}
-      ${linePts.map((p) => `<circle class="js-dual-col" data-idx="${p.i}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.i === activeIdx ? 4.2 : 2.8}" fill="#16a34a" stroke="var(--surface)" stroke-width="1.5" style="cursor:pointer;" />`).join("")}
-      ${xLabels.map((idx) => `<text x="${xAt(idx).toFixed(1)}" y="${H - 4}" text-anchor="middle" font-size="9" fill="var(--muted)">${escapeHtml(slice[idx]?.date?.slice(5) || "")}</text>`).join("")}
+      ${linePts.map((p) => `<circle class="js-dual-col" data-idx="${p.i}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.i === activeIdx ? 4.5 : 3}" fill="#16a34a" stroke="var(--surface)" stroke-width="1.5" style="cursor:pointer;" />`).join("")}
+      ${xLabels.map((idx) => `<text x="${xAt(idx).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--muted)">${escapeHtml(slice[idx]?.date?.slice(5) || "")}</text>`).join("")}
     </svg>
   `;
 };
@@ -175,6 +182,7 @@ export const renderBankMasteryTabHtml = (bankMastery = [], expandedBankIds = new
                 ${b.wrongCount > 0 ? `<button type="button" class="btn ghost tiny js-stat-practice" data-bank="${escapeHtml(b.bankId)}" data-mode="wrong">刷错题 (${b.wrongCount})</button>` : ""}
                 <button type="button" class="btn primary tiny js-stat-practice" data-bank="${escapeHtml(b.bankId)}" data-mode="order">继续刷题</button>
                 <button type="button" class="btn ghost tiny js-toggle-chapters" data-bank="${escapeHtml(b.bankId)}">${isOpen ? "收起章节 ▴" : `章节 (${b.chapters.length}) ▾`}</button>
+                <button type="button" class="btn ghost-danger tiny js-stat-reset-bank" data-bank="${escapeHtml(b.bankId)}" data-name="${escapeHtml(b.bankName)}">重置进度</button>
               </div>
             </div>
             ${isOpen ? `
@@ -206,7 +214,7 @@ export const renderTypeMasteryHtml = (typeMastery = []) => {
   const weakest = practiced.length ? practiced.reduce((m, t) => (t.accuracy < m.accuracy ? t : m), practiced[0]) : null;
   return `
     ${weakest && weakest.accuracy < 80 ? `<div class="answer-box" style="margin-top:0;margin-bottom:12px;border-color:color-mix(in srgb, var(--bad) 35%, transparent);">薄弱题型提醒：<strong>${escapeHtml(weakest.label)}</strong> 当前正确率仅 <strong>${weakest.accuracy}%</strong>（已做 ${weakest.done} 题，待巩固错题 ${weakest.wrongCount} 道）</div>` : ""}
-    <div class="rank-list">
+    <div class="type-mastery-list">
       ${typeMastery.map((t) => `
         <div class="rank-row">
           <div class="row-gap" style="justify-content:space-between;">
@@ -236,12 +244,12 @@ export const renderExamTrendTabHtml = (examTrend = [], user = null) => {
   const avg = Math.round((examTrend.reduce((s, e) => s + e.score, 0) / examTrend.length) * 10) / 10;
   const max = Math.max(...examTrend.map((e) => e.score));
   const passRate = Math.round((examTrend.filter((e) => e.passed).length / examTrend.length) * 100);
-  const W = 580;
-  const H = 180;
-  const padL = 32;
-  const padR = 20;
-  const padT = 18;
-  const padB = 26;
+  const W = 960;
+  const H = 200;
+  const padL = 36;
+  const padR = 24;
+  const padT = 20;
+  const padB = 28;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
   const maxScale = Math.max(100, ...examTrend.map((e) => e.totalScore || 100));
@@ -260,15 +268,15 @@ export const renderExamTrendTabHtml = (examTrend = [], user = null) => {
           </div>
           <button type="button" id="stats-open-subs-modal" class="btn ghost tiny">打开详细成绩单</button>
         </div>
-        <svg class="line-chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
-          ${[0, 50, 100].map((v) => `<line x1="${padL}" y1="${yAt(v)}" x2="${W - padR}" y2="${yAt(v)}" stroke="var(--line)" /><text x="4" y="${yAt(v) + 3}" font-size="9" fill="var(--muted)">${v}</text>`).join("")}
+        <svg class="line-chart-svg" viewBox="0 0 ${W} ${H}">
+          ${[0, 50, 100].map((v) => `<line x1="${padL}" y1="${yAt(v)}" x2="${W - padR}" y2="${yAt(v)}" stroke="var(--line)" /><text x="4" y="${yAt(v) + 4}" font-size="11" fill="var(--muted)">${v}</text>`).join("")}
           <line x1="${padL}" y1="${passY}" x2="${W - padR}" y2="${passY}" stroke="#d97706" stroke-dasharray="4 3" />
-          <text x="${W - padR - 4}" y="${passY - 4}" text-anchor="end" font-size="9" fill="#d97706">及格线</text>
+          <text x="${W - padR - 4}" y="${passY - 5}" text-anchor="end" font-size="11" fill="#d97706">及格线</text>
           ${examTrend.length > 1 ? `<polyline fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />` : ""}
           ${examTrend.map((e, i) => {
             const cx = xAt(i);
             const cy = yAt(e.score);
-            return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${e.passed ? "var(--accent)" : "var(--bad)"}" stroke="var(--surface)" stroke-width="2" /><text x="${cx.toFixed(1)}" y="${(cy - 8).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--ink)">${e.score}</text><text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="9" fill="var(--muted)">#${i + 1}</text>`;
+            return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.5" fill="${e.passed ? "var(--accent)" : "var(--bad)"}" stroke="var(--surface)" stroke-width="2" /><text x="${cx.toFixed(1)}" y="${(cy - 8).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)">${e.score}</text><text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--muted)">#${i + 1}</text>`;
           }).join("")}
         </svg>
       </section>
@@ -277,7 +285,7 @@ export const renderExamTrendTabHtml = (examTrend = [], user = null) => {
         <div class="search-list">
           ${[...examTrend].reverse().map((e) => `
             <div class="hot-row">
-              <div>
+              <div style="flex:1;min-width:220px;">
                 <div class="row-gap" style="gap:6px;">
                   <strong>${escapeHtml(e.title)}</strong>
                   <span class="badge ${e.passed ? "ok" : "bad"}">${e.score} / ${e.totalScore} 分 (${e.passed ? "及格" : "不及格"})</span>
@@ -287,41 +295,7 @@ export const renderExamTrendTabHtml = (examTrend = [], user = null) => {
                   答对 ${e.correctCount}/${e.totalCount} 题 (${e.accuracy}%) · 用时 ${formatDuration(e.usedSeconds)} · 切屏 ${e.tabSwitches} 次 · ${escapeHtml(String(e.submittedAt || "").slice(0, 16).replace("T", " "))}
                 </div>
               </div>
-            </div>
-          `).join("")}
-        </div>
-      </section>
-    </div>
-  `;
-};
-
-export const renderClassOverviewTabHtml = (ov) => {
-  if (!ov) return '<div class="panel"><p class="muted-text">仅管理员可查看全班学情统计。</p></div>';
-  return `
-    <div style="display:flex;flex-direction:column;gap:14px;">
-      <div class="kpi-grid">
-        <div class="kpi-card"><div class="kpi-head"><span class="muted-text">注册学员</span></div><div class="kpi-val">${ov.totalUsers} <span class="muted-text" style="font-size:0.8125rem;">人</span></div><div class="kpi-sub">近 7 天活跃 ${ov.activeUsers7d} 人 · 30 天 ${ov.activeUsers30d} 人</div></div>
-        <div class="kpi-card"><div class="kpi-head"><span class="muted-text">近30天全班刷题</span></div><div class="kpi-val">${ov.totalAnswered30d} <span class="muted-text" style="font-size:0.8125rem;">题</span></div><div class="kpi-sub">累计有效投入 ${formatDuration(ov.totalStudySeconds30d)}</div></div>
-      </div>
-      <section class="panel">
-        <h3 style="margin:0 0 10px;font-size:1rem;">近 14 天全班每日练习汇总</h3>
-        <div class="search-list">
-          ${[...ov.dailyClassTrend].reverse().map((d) => {
-            const rate = d.answered ? Math.round((d.correct / d.answered) * 100) : 0;
-            return `<div class="chapter-row"><div><strong>${escapeHtml(d.date)}</strong></div><div>活跃 ${d.activeUsers} 人</div><div style="font-variant-numeric:tabular-nums;">${d.answered} 题 (${rate}%)</div><div class="muted-text">${formatDuration(d.seconds)}</div></div>`;
-          }).join("")}
-        </div>
-      </section>
-      <section class="panel">
-        <h3 style="margin:0 0 10px;font-size:1rem;">公开题库全班掌握概况</h3>
-        <div class="mastery-list">
-          ${ov.bankOverview.map((b) => `
-            <div class="mastery-card">
-              <div class="mastery-head">
-                <div><strong>${escapeHtml(b.bankName)}</strong> <span class="tag-pill">${escapeHtml(b.subjectName)}</span> <span class="muted-text" style="font-size:0.7813rem;">共 ${b.totalQuestions} 题 · ${b.learners} 人参与 · 总学时 ${formatDuration(b.totalStudySeconds)}</span></div>
-                <div style="font-variant-numeric:tabular-nums;font-size:0.8125rem;">平均覆盖 <strong>${b.avgCompletionRate}%</strong> · 平均正确率 <strong>${b.avgAccuracy}%</strong></div>
-              </div>
-              <div class="progress-track" style="margin-top:8px;"><div class="progress-fill ${fillColorClass(b.avgAccuracy)}" style="width:${b.avgCompletionRate}%;"></div></div>
+              <button type="button" class="btn ghost tiny js-stat-exam-detail" data-sid="${escapeHtml(e.submissionId)}">查看答卷明细</button>
             </div>
           `).join("")}
         </div>

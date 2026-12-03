@@ -1,0 +1,180 @@
+const CHEVRON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;opacity:.62;"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+const CHECK_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+
+const triggerMap = new WeakMap();
+let activeState = null;
+
+const shouldSkip = (sel) =>
+  !(sel instanceof HTMLSelectElement) || sel.multiple || Number(sel.size || 0) > 1 || sel.dataset.nativeSelect !== undefined;
+
+const copyInlineStyle = (sel, btn) => {
+  btn.style.cssText = "";
+  ["width", "minWidth", "maxWidth", "flex", "padding", "fontSize"].forEach((k) => {
+    if (sel.style[k]) btn.style[k] = sel.style[k];
+  });
+};
+
+const syncTrigger = (sel) => {
+  const btn = triggerMap.get(sel);
+  if (!btn) return;
+  const opt = sel.options[sel.selectedIndex] || sel.options[0];
+  const label = opt ? opt.textContent.trim() : "请选择";
+  const labelEl = btn.firstElementChild;
+  if (labelEl) labelEl.textContent = label;
+  const classes = [...sel.classList].filter((c) => c !== "qs-native-select");
+  if (activeState?.sel === sel) classes.push("is-open");
+  btn.className = `qs-select-trigger ${classes.join(" ")}`.trim();
+  copyInlineStyle(sel, btn);
+  btn.disabled = Boolean(sel.disabled);
+  btn.hidden = Boolean(sel.hidden || sel.style.display === "none");
+  btn.setAttribute("aria-label", sel.getAttribute("aria-label") || label);
+};
+
+const closeMenu = () => {
+  if (!activeState) return;
+  const { menu, sel, btn } = activeState;
+  menu.remove();
+  activeState = null;
+  if (sel.isConnected) syncTrigger(sel);
+  btn?.setAttribute("aria-expanded", "false");
+};
+
+const positionMenu = (btn, menu) => {
+  const rect = btn.getBoundingClientRect();
+  const minW = Math.min(Math.max(Math.round(rect.width), 148), window.innerWidth - 20);
+  menu.style.minWidth = `${minW}px`;
+  menu.style.maxWidth = `${Math.min(360, window.innerWidth - 20)}px`;
+  const mh = Math.min(280, menu.scrollHeight || 180);
+  const spaceBelow = window.innerHeight - rect.bottom - 10;
+  const openUp = spaceBelow < mh && rect.top > mh + 12;
+  const top = openUp ? Math.max(8, rect.top - mh - 6) : Math.min(window.innerHeight - mh - 8, rect.bottom + 6);
+  const left = Math.max(10, Math.min(rect.left, window.innerWidth - Math.max(minW, menu.offsetWidth || minW) - 10));
+  menu.style.top = `${Math.round(top)}px`;
+  menu.style.left = `${Math.round(left)}px`;
+  menu.style.transformOrigin = openUp ? "bottom left" : "top left";
+};
+
+const openMenu = (sel, btn) => {
+  if (activeState?.sel === sel) return closeMenu();
+  closeMenu();
+  if (sel.disabled || !sel.options.length) return;
+
+  const menu = document.createElement("div");
+  menu.className = "dropdown-menu qs-select-menu";
+  menu.setAttribute("role", "listbox");
+
+  [...sel.children].forEach((child) => {
+    const appendOpt = (opt) => {
+      if (opt.hidden) return;
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = `dropdown-item qs-select-option${opt.selected ? " is-selected" : ""}`;
+      item.disabled = Boolean(opt.disabled);
+      item.setAttribute("role", "option");
+      item.setAttribute("aria-selected", opt.selected ? "true" : "false");
+      const text = document.createElement("span");
+      text.textContent = opt.textContent.trim();
+      item.appendChild(text);
+      if (opt.selected) item.insertAdjacentHTML("beforeend", CHECK_SVG);
+      item.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const prev = sel.value;
+        sel.value = opt.value;
+        closeMenu();
+        syncTrigger(sel);
+        if (prev !== opt.value) sel.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      menu.appendChild(item);
+    };
+    if (child.tagName === "OPTGROUP") {
+      if (child.label) {
+        const grp = document.createElement("div");
+        grp.className = "qs-select-group";
+        grp.textContent = child.label;
+        menu.appendChild(grp);
+      }
+      [...child.children].forEach((o) => { if (o.tagName === "OPTION") appendOpt(o); });
+    } else if (child.tagName === "OPTION") {
+      appendOpt(child);
+    }
+  });
+
+  document.body.appendChild(menu);
+  activeState = { sel, btn, menu };
+  btn.setAttribute("aria-expanded", "true");
+  syncTrigger(sel);
+  positionMenu(btn, menu);
+  menu.querySelector(".qs-select-option.is-selected")?.scrollIntoView({ block: "nearest" });
+};
+
+const enhanceSelect = (sel) => {
+  if (shouldSkip(sel)) return;
+  if (triggerMap.has(sel)) return syncTrigger(sel);
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.setAttribute("aria-haspopup", "listbox");
+  btn.setAttribute("aria-expanded", "false");
+  btn.innerHTML = `<span class="qs-select-label"></span>${CHEVRON_SVG}`;
+  sel.classList.add("qs-native-select");
+  sel.tabIndex = -1;
+  sel.after(btn);
+  triggerMap.set(sel, btn);
+  syncTrigger(sel);
+
+  btn.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    openMenu(sel, btn);
+  });
+  sel.addEventListener("change", () => syncTrigger(sel));
+};
+
+const scanRoot = (root) => {
+  if (!(root instanceof Element || root instanceof Document)) return;
+  if (root instanceof HTMLSelectElement) enhanceSelect(root);
+  else root.querySelectorAll?.("select").forEach(enhanceSelect);
+};
+
+let initialized = false;
+
+/** 将站内全部普通 select 控件统一升级为与主题一致的弹出菜单 */
+export const initNiceSelects = () => {
+  if (initialized) return;
+  initialized = true;
+  scanRoot(document.body);
+
+  const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+  if (desc?.set && desc?.get) {
+    Object.defineProperty(HTMLSelectElement.prototype, "value", {
+      configurable: true,
+      get() { return desc.get.call(this); },
+      set(v) { desc.set.call(this, v); queueMicrotask(() => syncTrigger(this)); }
+    });
+  }
+
+  const mo = new MutationObserver((muts) => {
+    for (const m of muts) {
+      if (m.type === "attributes" && m.target instanceof HTMLSelectElement) syncTrigger(m.target);
+      else if (m.type === "childList") {
+        if (m.target instanceof HTMLSelectElement) syncTrigger(m.target);
+        m.addedNodes.forEach((n) => scanRoot(n));
+      }
+    }
+    if (activeState && !activeState.sel.isConnected) closeMenu();
+  });
+  mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "disabled", "class", "style"] });
+
+  document.addEventListener("mousedown", (e) => {
+    if (!activeState) return;
+    if (!activeState.menu.contains(e.target) && !activeState.btn.contains(e.target)) closeMenu();
+  });
+  window.addEventListener("resize", closeMenu);
+  window.addEventListener("hashchange", closeMenu);
+  window.addEventListener("scroll", (e) => {
+    if (activeState && e.target !== activeState.menu && !activeState.menu.contains(e.target)) closeMenu();
+  }, true);
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && activeState) { e.stopPropagation(); closeMenu(); }
+  });
+};

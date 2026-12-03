@@ -134,10 +134,16 @@ const syncLoadBar = (delta) => {
 const rawFetchJson = async (url, fetchOpts, silent) => {
   if (!silent) syncLoadBar(1);
   try {
+    const body = fetchOpts.body && typeof fetchOpts.body === "object"
+      && !(fetchOpts.body instanceof FormData) && !(fetchOpts.body instanceof Blob)
+      && !(fetchOpts.body instanceof URLSearchParams) && !(fetchOpts.body instanceof ArrayBuffer)
+      ? JSON.stringify(fetchOpts.body)
+      : fetchOpts.body;
     const res = await fetch(url, {
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", ...(fetchOpts.headers || {}) },
-      ...fetchOpts
+      ...fetchOpts,
+      ...(body !== undefined ? { body } : {})
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -329,6 +335,12 @@ export const recordStudyTime = ({ mode = "practice", bankId = "", seconds = 0, n
     body: JSON.stringify({ mode, bankId, seconds: sec, newSession }),
     keepalive: Boolean(opts.keepalive)
   }).catch(() => {});
+};
+
+export const replaceLocalBankCache = (bankId, state) => {
+  writeJsonStorage(`bank_${bankId}`, state);
+  if (currentCloudUser) cloudBanksCache[bankId] = state;
+  clearApiCache("/api/stats");
 };
 
 export const saveBankPracticeState = (bankId, state, dailyDelta = null) => {

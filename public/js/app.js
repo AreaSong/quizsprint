@@ -11,6 +11,7 @@ import {
 } from "./api.js";
 import { applyAppearance, cycleTheme, initAppearanceControl } from "./appearance.js";
 import { initGlobalModalDismiss, openFormDialog } from "./dialog.js";
+import { initNiceSelects } from "./nice-select.js";
 import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, openChangelogModal } from "./site-shell.js";
 import { createAdminUpdateWatcher, initSystemAndDisclaimerModals } from "./system-modal.js";
 import { maybeShowUnreadUpdatesModal } from "./update-notice.js";
@@ -21,6 +22,7 @@ import { renderImportView } from "./views/import-view.js";
 import { renderLearningView } from "./views/learning-view.js";
 import { renderManageView } from "./views/manage-view.js";
 import { renderPracticeView } from "./views/practice-view.js";
+import { renderRankingView } from "./views/ranking-view.js";
 import { renderSearchView } from "./views/search-view.js";
 import { renderStatsView } from "./views/stats-view.js";
 import { renderSystemView } from "./views/system-view.js";
@@ -33,6 +35,7 @@ const ROUTE_TITLES = {
   search: "搜题中心",
   learning: "我的学习",
   stats: "学习统计",
+  ranking: "学习排行榜",
   account: "个人中心",
   manage: "试题管理",
   import: "批量导题",
@@ -108,10 +111,11 @@ const renderUserMenu = () => {
     </button>
     <div id="user-dropdown" class="dropdown-menu" ${userDropdownOpen ? "" : "hidden"}>
       ${user ? `
-        <button type="button" class="dropdown-item" data-learning-tab="wrong">我的错题本</button>
-        <button type="button" class="dropdown-item" data-learning-tab="favorite">我的收藏夹</button>
-        <button type="button" class="dropdown-item" data-learning-tab="notes">我的笔记</button>
-        <div class="dropdown-sep"></div>
+        <button type="button" class="dropdown-item mobile-only-menu-item" data-learning-tab="wrong">我的错题本</button>
+        <button type="button" class="dropdown-item mobile-only-menu-item" data-learning-tab="favorite">我的收藏夹</button>
+        <button type="button" class="dropdown-item mobile-only-menu-item" data-learning-tab="notes">我的笔记</button>
+        <button type="button" class="dropdown-item mobile-only-menu-item" data-route="ranking">学习排行榜</button>
+        <div class="dropdown-sep mobile-only-menu-item"></div>
         <button type="button" class="dropdown-item js-menu-account">个人中心</button>
       ` : ""}
       ${appState.isAdmin ? `
@@ -237,7 +241,7 @@ const navigate = (route, params = {}) => {
     if (location.hash !== targetHash) history.replaceState(null, "", targetHash);
   }
   document.querySelectorAll("[data-route]").forEach((btn) => btn.classList.toggle("active", btn.dataset.route === nextRoute));
-  document.getElementById("learning-nav-btn")?.classList.toggle("active", nextRoute === "learning" || nextRoute === "account");
+  document.getElementById("learning-nav-btn")?.classList.toggle("active", ["learning", "stats", "ranking"].includes(nextRoute));
   renderCurrentView();
 };
 
@@ -281,6 +285,7 @@ const renderCurrentView = () => {
   else if (appState.route === "search") renderSearchView(appMain, ctx);
   else if (appState.route === "learning") renderLearningView(appMain, ctx);
   else if (appState.route === "stats") renderStatsView(appMain, ctx);
+  else if (appState.route === "ranking") renderRankingView(appMain, ctx);
   else if (appState.route === "account") renderAccountView(appMain, ctx);
   else if (appState.route === "manage") renderManageView(appMain, ctx);
   else if (appState.route === "import") renderImportView(appMain, ctx);
@@ -373,7 +378,14 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("#learning-nav-btn")) {
     e.stopPropagation();
     const nextOpen = Boolean(learnMenu?.hidden);
-    if (learnMenu) learnMenu.hidden = !nextOpen;
+    if (learnMenu) {
+      if (nextOpen && learnBtn) {
+        const rect = learnBtn.getBoundingClientRect();
+        learnMenu.style.top = `${Math.round(rect.bottom + 6)}px`;
+        learnMenu.style.left = `${Math.max(8, Math.min(Math.round(rect.left), window.innerWidth - 192))}px`;
+      }
+      learnMenu.hidden = !nextOpen;
+    }
     learnBtn?.setAttribute("aria-expanded", String(nextOpen));
     return;
   }
@@ -401,6 +413,10 @@ document.addEventListener("click", (e) => {
   const routeBtn = e.target.closest("[data-route]");
   if (routeBtn) {
     if (learnMenu) learnMenu.hidden = true;
+    learnBtn?.setAttribute("aria-expanded", "false");
+    userDropdownOpen = false;
+    const dd = document.getElementById("user-dropdown");
+    if (dd) dd.hidden = true;
     navigate(routeBtn.dataset.route);
   }
 });
@@ -460,6 +476,7 @@ const syncRouteFromHash = () => {
 const bootstrap = async () => {
   initSystemAndDisclaimerModals();
   initGlobalModalDismiss();
+  initNiceSelects();
   initAppearanceControl(appearanceMenu);
   applyAppearance();
   await Promise.all([refreshBanks(), refreshAuth(), refreshSiteInfo()]);

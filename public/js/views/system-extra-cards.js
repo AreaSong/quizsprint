@@ -121,6 +121,10 @@ export const buildSiteConfigCardHtml = (cfg = {}) => {
         <input id="site-cfg-guest" type="checkbox" ${cfg.allowGuestBrowse !== false ? "checked" : ""}>
         <span>允许未登录访客浏览公开题库与搜题</span>
       </label>
+      <label class="row-gap" style="flex-direction:row;cursor:pointer;font-weight:500;">
+        <input id="site-cfg-clear-stats" type="checkbox" ${cfg.allowUserClearStats ? "checked" : ""}>
+        <span>允许学员在「学习统计」自行清空学情统计与学习时长（默认隐藏，关闭后仅管理员可在「用户与门禁」清理）</span>
+      </label>
       <div class="row-gap" style="justify-content:flex-end;">
         <button type="submit" class="btn primary tiny">保存站点设置</button>
       </div>
@@ -189,6 +193,7 @@ export const bindSiteConfigCard = (container, onUpdated) => {
           subtitle: container.querySelector("#site-cfg-sub").value.trim(),
           announcement: container.querySelector("#site-cfg-ann").value.trim(),
           allowGuestBrowse: container.querySelector("#site-cfg-guest").checked,
+          allowUserClearStats: Boolean(container.querySelector("#site-cfg-clear-stats")?.checked),
           examNotices
         })
       });
