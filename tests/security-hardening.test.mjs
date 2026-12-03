@@ -4,18 +4,18 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import zlib from "node:zlib";
-import { resolveSafeAiUrl } from "./lib/ai.mjs";
-import { buildUserCookie, createUserToken, getUserFromRequest, isAdminRequest } from "./lib/auth.mjs";
-import { saveAutoBackupConfig } from "./lib/auto-backup.mjs";
-import { createFullBackupBundleBuffer, restoreDatabaseFromBase64 } from "./lib/db-restore.mjs";
-import { closeAllDbs } from "./lib/db.mjs";
-import { createExamStore } from "./lib/exam-store.mjs";
-import { handleExtraRoutes } from "./lib/extra-routes.mjs";
-import { getClientIp, isRateLimitedEndpoint } from "./lib/http-guard.mjs";
-import { handleLegacyRoutes } from "./lib/legacy-routes.mjs";
-import { appendContentUpdate, getSiteConfig } from "./lib/site-store.mjs";
-import { createStore } from "./lib/store.mjs";
-import { createUserStore } from "./lib/user-store.mjs";
+import { resolveSafeAiUrl } from "../lib/ai.mjs";
+import { buildUserCookie, createUserToken, getUserFromRequest, isAdminRequest } from "../lib/auth.mjs";
+import { saveAutoBackupConfig } from "../lib/auto-backup.mjs";
+import { createFullBackupBundleBuffer, restoreDatabaseFromBase64 } from "../lib/db-restore.mjs";
+import { closeAllDbs } from "../lib/db.mjs";
+import { createExamStore } from "../lib/exam-store.mjs";
+import { handleExtraRoutes } from "../lib/extra-routes.mjs";
+import { getClientIp, isRateLimitedEndpoint } from "../lib/http-guard.mjs";
+import { handleLegacyRoutes } from "../lib/legacy-routes.mjs";
+import { appendContentUpdate, getSiteConfig } from "../lib/site-store.mjs";
+import { createStore } from "../lib/store.mjs";
+import { createUserStore } from "../lib/user-store.mjs";
 
 const makeRouteCaller = ({ store, userStore, examStore, dataDir, uploadsDir }) =>
   async (method, urlPath, body = {}, opts = {}) => {

@@ -1,4 +1,4 @@
-const CACHE_NAME = "quizsprint-shell-v2";
+const CACHE_NAME = "quizsprint-shell-v3";
 const DATA_CACHE = "quizsprint-data-v1";
 const SHELL_ASSETS = ["/", "/index.html", "/favicon.svg", "/logo.svg", "/manifest.json"];
 

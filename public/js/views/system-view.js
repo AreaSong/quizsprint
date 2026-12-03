@@ -13,6 +13,7 @@ import {
   buildSiteConfigCardHtml
 } from "./system-extra-cards.js";
 import { bindApiExamples, buildApiKeyCardHtml } from "./system-api-examples.js";
+import { bindFeedbackInboxCard, buildFeedbackInboxCardHtml } from "./system-feedback-card.js";
 
 const formatUptime = (sec) => {
   const s = Number(sec || 0);
@@ -155,10 +156,23 @@ export const renderSystemView = async (container, ctx) => {
   let auditFilter = { q: "", action: "" };
   let serverErrors = [];
   let serverErrQuery = "";
+  let feedbackItems = [];
+  let feedbackUnread = 0;
+  let feedbackFilter = { status: "", kind: "", q: "" };
   let showAllBackups = false;
   let checkResult = null;
   let outputText = "";
   let maintainReport = "";
+
+  const loadFeedback = async (filter = feedbackFilter) => {
+    const sp = new URLSearchParams({ limit: "80" });
+    if (filter.status) sp.set("status", filter.status);
+    if (filter.kind) sp.set("kind", filter.kind);
+    if (filter.q) sp.set("q", filter.q);
+    const res = await apiRequest(`/api/admin/feedback?${sp.toString()}`, { fresh: true });
+    feedbackItems = res.items || [];
+    feedbackUnread = Number(res.unreadCount || 0);
+  };
 
   const loadAuditLogs = async (filter = auditFilter) => {
     const sp = new URLSearchParams({ limit: "200" });
@@ -171,14 +185,15 @@ export const renderSystemView = async (container, ctx) => {
 
   const loadAll = async (fresh = false) => {
     const reqOpts = fresh ? { fresh: true } : {};
-    const [st, db, keyRes, siteRes, bakRes, audRes, errRes] = await Promise.all([
+    const [st, db, keyRes, siteRes, bakRes, audRes, errRes, fbRes] = await Promise.all([
       apiRequest("/api/admin/system/status", reqOpts),
       apiRequest("/api/admin/db/stats", reqOpts),
       apiRequest("/api/admin/apikey", reqOpts),
       apiRequest("/api/site/info", reqOpts),
       apiRequest("/api/admin/backups", reqOpts),
       apiRequest("/api/admin/audit-logs?limit=50", reqOpts),
-      apiRequest("/api/admin/server-errors?limit=30", reqOpts)
+      apiRequest("/api/admin/server-errors?limit=30", reqOpts),
+      apiRequest("/api/admin/feedback?limit=80", reqOpts)
     ]);
     statusData = st;
     if (st.updateProbe?.checkedAt) {
@@ -197,6 +212,8 @@ export const renderSystemView = async (container, ctx) => {
     backupResolvedDir = bakRes.resolvedDir || "";
     auditLogs = audRes.logs || [];
     serverErrors = errRes.errors || [];
+    feedbackItems = fbRes.items || [];
+    feedbackUnread = Number(fbRes.unreadCount || 0);
   };
 
   try { await loadAll(); }
@@ -218,6 +235,7 @@ export const renderSystemView = async (container, ctx) => {
           <div class="sys-grid">
             ${buildUpdateCardHtml(statusData, checkResult, outputText)}
             ${buildBackupCardHtml(dbStats, maintainReport, autoBackups, backupConfig, backupResolvedDir, showAllBackups)}
+            ${buildFeedbackInboxCardHtml(feedbackItems, feedbackUnread, feedbackFilter)}
             ${buildSiteConfigCardHtml(siteConfig)}
             ${buildApiKeyCardHtml(apiKey, location.origin)}
             ${buildServerErrorsCardHtml(serverErrors, serverErrQuery)}
@@ -311,6 +329,17 @@ export const renderSystemView = async (container, ctx) => {
         await ctx.onRefreshBanks?.();
         await loadAll(true);
         renderPage();
+      }
+    });
+    bindFeedbackInboxCard(container, {
+      onFilter: async (nextFilter) => {
+        feedbackFilter = nextFilter;
+        try { await loadFeedback(nextFilter); renderPage(); }
+        catch (err) { showToast(err.message, "bad"); }
+      },
+      onRefresh: async () => {
+        try { await loadFeedback(feedbackFilter); renderPage(); }
+        catch (err) { showToast(err.message, "bad"); }
       }
     });
     bindServerErrorsCard(container, {

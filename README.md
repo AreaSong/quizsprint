@@ -6,7 +6,7 @@
 
 轻量、自托管的在线刷题、背题与防作弊组卷考试学习平台（支持个人自用、班级共享刷题、桌面与移动端手势交互，并原生兼容本地与公网油猴脚本搜题归档）。
 
-> 📘 **新手与全功能手册**：完整操作说明、全题型规则、AI 助教配置、批量学号建号与部署指南请查看 **[QuizSprint 完整使用指南 (USER_GUIDE.md)](./USER_GUIDE.md)**。
+> 📘 **新手与全功能手册**：完整操作说明、全题型规则、AI 助教配置、批量学号建号与部署指南请查看 **[QuizSprint 完整使用指南 (docs/USER_GUIDE.md)](./docs/USER_GUIDE.md)**。
 
 ## 核心特性
 
@@ -31,10 +31,11 @@
 ```text
 .
 ├── server.mjs               # HTTP 入口与核心 REST 路由（含题库/内容更新日志记录）
-├── question-record.mjs      # 题干清洗与答案标准化核心
-├── lib/                     # 认证、SQLite、用户批建、考试、文档导入、AI、定时备份与更新探测
+├── lib/                     # 认证、题干清洗、SQLite、用户批建、考试、文档导入、AI、定时备份与更新探测
 ├── public/                  # 前端 SPA（无构建依赖，原生 ES Modules + SWR 内存缓存）
-├── scripts/                 # 演示样例初始化脚本 (npm run seed:demo)
+├── tests/                   # 自动化回归测试用例（npm test）
+├── docs/                    # 完整使用指南（Markdown / PDF / Word）
+├── scripts/                 # 演示样例初始化与端到端冒烟脚本 (npm run seed:demo)
 ├── deploy/                  # PM2 (ecosystem.config.cjs) 与 systemd (quizsprint.service) 托管模板
 ├── data/                    # SQLite 数据库、自动备份与上传图片目录（运行期文件已忽略）
 ├── userscript/              # 配套浏览器油猴脚本 AreaSong.user.js
@@ -80,7 +81,7 @@ docker compose up -d --build
 
 ## 文档与变更日志
 
-- 📘 **[完整使用指南 (USER_GUIDE.md)](./USER_GUIDE.md)** — 涵盖全角色操作、9 种题型/背题、AI 助教、学号批建、灾备与生产部署 FAQ
+- 📘 **[完整使用指南 (docs/USER_GUIDE.md)](./docs/USER_GUIDE.md)** — 涵盖全角色操作、9 种题型/背题、AI 助教、学号批建、灾备与生产部署 FAQ
 - 📋 **[更新日志 (CHANGELOG.md)](./CHANGELOG.md)** — 完整语义化版本记录与功能/安全变更追踪
 - 🛠 **[协作开发规范 (AGENTS.md)](./AGENTS.md)** — 代码结构限制、更新日志规范与提交前强制验证门禁
 - 📄 **[开源协议 (LICENSE)](./LICENSE)** — MIT License

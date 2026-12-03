@@ -10,6 +10,7 @@ import { buildHashForRoute, initGlobalHelpers, parseHashLocation } from "./route
 import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, openChangelogModal } from "./site-shell.js";
 import { createAdminUpdateWatcher, initSystemAndDisclaimerModals } from "./system-modal.js";
 import { maybeShowUnreadUpdatesModal } from "./update-notice.js";
+import { renderAboutView } from "./views/about-view.js";
 import { renderAccountView } from "./views/account-view.js";
 import { renderBanksView } from "./views/banks-view.js";
 import { renderExamsView } from "./views/exams-view.js";
@@ -26,6 +27,7 @@ import { renderUsersView } from "./views/users-view.js";
 const ROUTE_TITLES = {
   banks: "题库中心", practice: "在线刷题", exams: "在线考试", search: "搜题中心",
   learning: "我的学习", stats: "学习统计", ranking: "学习排行榜", account: "个人中心",
+  about: "关于我们",
   manage: "试题管理", import: "批量导题", users: "用户管理", system: "系统与维护"
 };
 const ADMIN_ROUTES = new Set(["manage", "import", "users", "system"]);
@@ -292,7 +294,7 @@ const renderCurrentView = () => {
     onUpdateProbeChanged: (probe) => updateWatcher.setProbe(probe)
   };
 
-  if (appState.siteInfo?.siteConfig?.allowGuestBrowse === false && !ctx.isLoggedIn) {
+  if (appState.siteInfo?.siteConfig?.allowGuestBrowse === false && !ctx.isLoggedIn && appState.route !== "about") {
     appMain.innerHTML = `<div class="panel empty-state"><strong style="font-size:1rem;">站点已开启仅登录访问</strong><p class="muted-text" style="margin:0;">管理员关闭了访客浏览，请先登录账号后查看题库与练习。</p><button type="button" id="guest-go-login" class="btn primary tiny">立即登录</button></div>`;
     appMain.querySelector("#guest-go-login")?.addEventListener("click", () => openAccountModal(false));
     return;
@@ -306,6 +308,7 @@ const renderCurrentView = () => {
   else if (appState.route === "stats") renderStatsView(appMain, ctx);
   else if (appState.route === "ranking") renderRankingView(appMain, ctx);
   else if (appState.route === "account") renderAccountView(appMain, ctx);
+  else if (appState.route === "about") renderAboutView(appMain, ctx);
   else if (appState.route === "manage") renderManageView(appMain, ctx);
   else if (appState.route === "import") renderImportView(appMain, ctx);
   else if (appState.route === "users") renderUsersView(appMain, ctx);

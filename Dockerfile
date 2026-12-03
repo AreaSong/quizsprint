@@ -8,7 +8,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
-COPY server.mjs question-record.mjs ./
+COPY server.mjs ./
 COPY CHANGELOG.md LICENSE ./
 COPY lib ./lib
 COPY public ./public

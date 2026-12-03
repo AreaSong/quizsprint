@@ -3,14 +3,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { getDb } from "./lib/db.mjs";
+import { getDb } from "../lib/db.mjs";
 import {
   formatShanghaiDate,
   formatShanghaiDateTime,
   formatShanghaiIso,
   migrateStoredTimesToShanghai,
   shanghaiRecentDates
-} from "./lib/shanghai-time.mjs";
+} from "../lib/shanghai-time.mjs";
 
 test("东八区时间把 UTC 瞬时换算成 +08:00", () => {
   const instant = new Date("2026-11-28T11:18:20.391Z");

@@ -1,4 +1,4 @@
-import { escapeHtml, getCloudUser, showToast } from "./api.js";
+import { apiRequest, escapeHtml, getCloudUser, showToast } from "./api.js";
 import { formatShanghaiDateTime, shanghaiNowIso } from "./shanghai-time.js";
 
 const MAX_RING = 100;
@@ -242,8 +242,7 @@ export const openDiagnosticsModal = ({ recordedReport = null } = {}) => {
           ${report.summary.recentRequestIds.length ? `<span class="badge warn">编号 ${escapeHtml(report.summary.recentRequestIds.slice(-1)[0])}</span>` : ""}
         </div>
         <p class="muted-text" style="margin:0;font-size:0.8rem;">
-          系统已在本地内存无感记录最近的异常与慢/失败请求。若遇到「服务内部错误」或页面异常，可直接导出发给开发者；若问题无报错，可点击「开始复现录制」后再操作一次。
-          导出内容已自动剔除密码、登录态、API Key 与题干正文。
+          系统已在本地内存无感记录最近的异常与慢/失败请求。遇到异常可直接点击<strong>「直接上报给管理员」</strong>一键提交到后台收件箱，无需手动下载发送；若问题无报错，可先「开始录制」复现一次。内容已自动剔除密码、登录态、API Key 与题干正文。
         </p>
         <label><span>问题描述 / 补充说明（可选，会一并写入诊断包）</span>
           <textarea id="diag-user-note" rows="2" placeholder="例如：在刷题页点击 AI 助教「继续」后提示失败...">${escapeHtml(report.userNote || "")}</textarea>
@@ -277,8 +276,9 @@ export const openDiagnosticsModal = ({ recordedReport = null } = {}) => {
       <div class="modal-foot" style="justify-content:space-between;flex-wrap:wrap;">
         <button type="button" id="diag-clear-btn" class="btn ghost tiny">清空本地缓冲</button>
         <div class="row-gap">
-          <button type="button" id="diag-copy-btn" class="btn ghost tiny">复制排查摘要</button>
-          <button type="button" id="diag-dl-btn" class="btn primary tiny">导出诊断日志 (.json)</button>
+          <button type="button" id="diag-copy-btn" class="btn ghost tiny">复制摘要</button>
+          <button type="button" id="diag-dl-btn" class="btn ghost tiny">导出 JSON</button>
+          <button type="button" id="diag-send-btn" class="btn primary tiny">直接上报给管理员</button>
         </div>
       </div>
     </div>
@@ -294,6 +294,29 @@ export const openDiagnosticsModal = ({ recordedReport = null } = {}) => {
       ? { ...recordedReport, userNote: sanitizeDiagnosticText(note, 500) }
       : buildDiagnosticReport({ note });
   };
+  backdrop.querySelector("#diag-send-btn")?.addEventListener("click", async () => {
+    const btn = backdrop.querySelector("#diag-send-btn");
+    const latest = getLatestReport();
+    btn.disabled = true;
+    btn.textContent = "正在上报...";
+    try {
+      await apiRequest("/api/feedback", {
+        method: "POST",
+        body: JSON.stringify({
+          kind: "diagnostics",
+          content: latest.userNote || "",
+          route: latest.app?.route || location.hash || "#banks",
+          diagnosticReport: latest
+        })
+      });
+      showToast("诊断报告已直接发送给管理员，感谢反馈！", "ok");
+      close();
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = "直接上报给管理员";
+      showToast(err.message || "上报失败，可先导出 JSON", "bad");
+    }
+  });
   backdrop.querySelector("#diag-dl-btn")?.addEventListener("click", () => {
     downloadReportJson(getLatestReport());
     showToast("已导出脱敏诊断日志 (.json)", "ok");

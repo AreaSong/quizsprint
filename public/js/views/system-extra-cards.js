@@ -137,6 +137,7 @@ export const buildSiteConfigCardHtml = (cfg = {}) => {
         <label style="flex:1;"><span>副标题</span><input id="site-cfg-sub" value="${escapeHtml(cfg.subtitle ?? "Question Bank")}" maxlength="60"></label>
       </div>
       <label><span>顶部通知公告栏（留空则隐藏）</span><input id="site-cfg-ann" value="${escapeHtml(cfg.announcement || "")}" placeholder="如：期末模拟考将于本周五 20:00 开放" maxlength="300"></label>
+      <label><span>关于我们页自定义简介（留空则展示默认共学介绍）</span><textarea id="site-cfg-about" rows="2" maxlength="1200" placeholder="例如：把笔记、题库与经验收集起来，让大家一起用、一起学习、一起进步...">${escapeHtml(cfg.aboutIntro || "")}</textarea></label>
       <div class="exam-notice-editor">
         <div class="row-gap" style="justify-content:space-between;margin-bottom:6px;">
           <span style="font-size:0.8125rem;font-weight:600;">考试时间与通知信息（展示在题库首页顶部）</span>
@@ -257,6 +258,7 @@ export const bindSiteConfigCard = (container, onUpdated) => {
           siteName: container.querySelector("#site-cfg-name").value.trim(),
           subtitle: container.querySelector("#site-cfg-sub").value.trim(),
           announcement: container.querySelector("#site-cfg-ann").value.trim(),
+          aboutIntro: container.querySelector("#site-cfg-about")?.value.trim() || "",
           allowGuestBrowse: container.querySelector("#site-cfg-guest").checked,
           allowUserClearStats: Boolean(container.querySelector("#site-cfg-clear-stats")?.checked),
           examNotices

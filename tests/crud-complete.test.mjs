@@ -3,13 +3,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { buildUserCookie, createUserToken } from "./lib/auth.mjs";
-import { createBackupBuffer, maintainDatabase } from "./lib/db.mjs";
-import { exportBankToExcelBuffer, parseExcelBase64 } from "./lib/doc-import.mjs";
-import { createExamStore, scoreQuestionAnswer } from "./lib/exam-store.mjs";
-import { handleExtraRoutes } from "./lib/extra-routes.mjs";
-import { createStore } from "./lib/store.mjs";
-import { createUserStore } from "./lib/user-store.mjs";
+import { buildUserCookie, createUserToken } from "../lib/auth.mjs";
+import { createBackupBuffer, maintainDatabase } from "../lib/db.mjs";
+import { exportBankToExcelBuffer, parseExcelBase64 } from "../lib/doc-import.mjs";
+import { createExamStore, scoreQuestionAnswer } from "../lib/exam-store.mjs";
+import { handleExtraRoutes } from "../lib/extra-routes.mjs";
+import { createStore } from "../lib/store.mjs";
+import { createUserStore } from "../lib/user-store.mjs";
 
 const makeRouteCaller = ({ store, userStore, examStore, dataDir }) =>
   async (method, urlPath, body = {}, opts = {}) => {

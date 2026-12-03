@@ -3,6 +3,9 @@ node_modules
 userscript
 .git
 .cursor
+.workbuddy
+tests
+docs
 *.log
 *.test.mjs
 .DS_Store

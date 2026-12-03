@@ -24,6 +24,8 @@ data/backups/
 .env.*.local
 !.env.example
 
-# 临时目录
+# 临时目录与本地编辑器状态
 output/
 tmp/
+.cursor/
+.workbuddy/

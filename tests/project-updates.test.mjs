@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { listProjectUpdates, mergeUnreadUpdates } from "./public/js/project-updates.js";
+import { listProjectUpdates, mergeUnreadUpdates } from "../public/js/project-updates.js";
 
 const SAMPLE = `
 ## [1.2.0] - 2026-11-28 19:12:00
@@ -35,7 +35,7 @@ test("未读公告同时保留项目更新和题库动态，并跳过已读", ()
 });
 
 test("当前更新日志里的项目更新能被识别", () => {
-  const changelog = fs.readFileSync(new URL("./CHANGELOG.md", import.meta.url), "utf8");
+  const changelog = fs.readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
   const titles = listProjectUpdates(changelog).map((item) => item.title);
   assert.ok(titles.includes("个人中心与排行榜姓名隐藏"));
   assert.ok(titles.includes("全站时间统一为东八区（Asia/Shanghai）"));

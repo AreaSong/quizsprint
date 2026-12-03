@@ -7,7 +7,7 @@
   - 前端入口：[public/index.html](file:///Users/as/Ai-Project/project/TampermonkeyScript/public/index.html)、[public/js/app.js](file:///Users/as/Ai-Project/project/TampermonkeyScript/public/js/app.js)、[public/js/api.js](file:///Users/as/Ai-Project/project/TampermonkeyScript/public/js/api.js)
 
 ## 质量门槛与结构上限
-- 非打包源码文件（`server.mjs`、`question-record.mjs`、`lib/*.mjs`、`public/exam-parse.js`、`public/js/*.js`、`public/js/views/*.js`、`public/css/*.css`）单个文件**严禁超过 `500` 行**，超出时主动拆分为高内聚子模块。
+- 非打包源码文件（`server.mjs`、`lib/*.mjs`、`public/exam-parse.js`、`public/js/*.js`、`public/js/views/*.js`、`public/css/*.css`）单个文件**严禁超过 `500` 行**，超出时主动拆分为高内聚子模块。
 - 单函数/方法尽量保持 **`≤ 50` 行**，嵌套不超过 `3` 层。
 - 严禁使用原生 `alert` / `confirm` / `prompt`，统一使用 `dialog.js` 与 `showToast`。
 - **全站统一东八区（北京时间 `UTC+08:00`）**：前后端所有业务时间、展示时间、导出文件名与日期计算统一复用 [lib/shanghai-time.mjs](file:///Users/as/Ai-Project/project/TampermonkeyScript/lib/shanghai-time.mjs) 与 [public/js/shanghai-time.js](file:///Users/as/Ai-Project/project/TampermonkeyScript/public/js/shanghai-time.js)，禁止直接用 `new Date().toISOString()`、`toLocaleDateString()`、`getHours()`/`getDay()` 等拼接或换算业务展示时间。
@@ -24,6 +24,6 @@
 每次提交或交付前必须运行并全部通过：
 ```bash
 npm run check
-wc -l server.mjs question-record.mjs lib/*.mjs public/exam-parse.js public/js/*.js public/js/views/*.js public/css/*.css | sort -n | tail -n 15
+wc -l server.mjs lib/*.mjs public/exam-parse.js public/js/*.js public/js/views/*.js public/css/*.css | sort -n | tail -n 15
 NODE_ENV=test npm test
 ```

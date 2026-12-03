@@ -3,8 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { buildUserCookie, createUserToken } from "./lib/auth.mjs";
-import { createExamStore } from "./lib/exam-store.mjs";
+import { buildUserCookie, createUserToken } from "../lib/auth.mjs";
+import { createExamStore } from "../lib/exam-store.mjs";
 import {
   batchMutateLearningItems,
   getUserLearningSettings,
@@ -12,12 +12,12 @@ import {
   resetUserDailyStats,
   saveUserDailyGoal,
   setUserRankingExcluded
-} from "./lib/learning-crud.mjs";
-import { exportUserProgressBundle, importUserProgressBundle, saveSiteConfig } from "./lib/site-store.mjs";
-import { buildPublicLeaderboard, getClassRankingSummary, getStatsDetail, getUserLearningItems, handleStatsDetailRoutes, recordStudyTime } from "./lib/stats-detail.mjs";
-import { createStore } from "./lib/store.mjs";
-import { createUserStore } from "./lib/user-store.mjs";
-import { renderRankingTableHtml } from "./public/js/views/ranking-view.js";
+} from "../lib/learning-crud.mjs";
+import { exportUserProgressBundle, importUserProgressBundle, saveSiteConfig } from "../lib/site-store.mjs";
+import { buildPublicLeaderboard, getClassRankingSummary, getStatsDetail, getUserLearningItems, handleStatsDetailRoutes, recordStudyTime } from "../lib/stats-detail.mjs";
+import { createStore } from "../lib/store.mjs";
+import { createUserStore } from "../lib/user-store.mjs";
+import { renderRankingTableHtml } from "../public/js/views/ranking-view.js";
 import {
   formatDuration,
   renderBankMasteryTabHtml,
@@ -26,7 +26,7 @@ import {
   renderExamTrendTabHtml,
   renderHeatmapCardHtml,
   renderTypeMasteryHtml
-} from "./public/js/views/stats-charts.js";
+} from "../public/js/views/stats-charts.js";
 
 const mockRes = () => {
   const out = { status: 0, headers: {}, body: "" };

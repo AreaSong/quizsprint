@@ -3,17 +3,17 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { buildUserCookie, createUserToken, getUserFromRequest, isAdminRequest } from "./lib/auth.mjs";
-import { closeAllDbs, getDb } from "./lib/db.mjs";
-import { handleAiExamRoutes } from "./lib/ai-exam-routes.mjs";
-import { handleExamRoutes } from "./lib/exam-routes.mjs";
-import { createExamStore } from "./lib/exam-store.mjs";
-import { handleExtraRoutes } from "./lib/extra-routes.mjs";
-import { handleOrgRoutes } from "./lib/org-routes.mjs";
-import { createOrgUnit, deleteOrgUnit, listOrgsTree, setOrgManagers, updateOrgUnit } from "./lib/org-store.mjs";
-import { getSiteConfig } from "./lib/site-store.mjs";
-import { createStore } from "./lib/store.mjs";
-import { createUserStore } from "./lib/user-store.mjs";
+import { buildUserCookie, createUserToken, getUserFromRequest, isAdminRequest } from "../lib/auth.mjs";
+import { closeAllDbs, getDb } from "../lib/db.mjs";
+import { handleAiExamRoutes } from "../lib/ai-exam-routes.mjs";
+import { handleExamRoutes } from "../lib/exam-routes.mjs";
+import { createExamStore } from "../lib/exam-store.mjs";
+import { handleExtraRoutes } from "../lib/extra-routes.mjs";
+import { handleOrgRoutes } from "../lib/org-routes.mjs";
+import { createOrgUnit, deleteOrgUnit, listOrgsTree, setOrgManagers, updateOrgUnit } from "../lib/org-store.mjs";
+import { getSiteConfig } from "../lib/site-store.mjs";
+import { createStore } from "../lib/store.mjs";
+import { createUserStore } from "../lib/user-store.mjs";
 
 const makeServerCaller = ({ store, userStore, examStore, dataDir, uploadsDir }) =>
   async (method, urlPath, body = {}, opts = {}) => {

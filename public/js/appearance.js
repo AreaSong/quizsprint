@@ -6,17 +6,17 @@ import { getGlobalSettings, saveGlobalSettings, showToast } from "./api.js";
 import { getEggSnapshot, hasUnlockedHiddenSkins, openEasterCatalogModal } from "./easter-catalog.js";
 
 export const THEME_OPTIONS = [
-  { id: "light", label: "明亮", swatch: "#f8f9fa", dark: false },
-  { id: "mist", label: "雾蓝", swatch: "#eef3f9", dark: false },
-  { id: "paper", label: "暖纸", swatch: "#f4f1ea", dark: false },
-  { id: "sage", label: "豆沙", swatch: "#eaf1ec", dark: false },
-  { id: "midnight", label: "深蓝", swatch: "#0b1220", dark: true },
-  { id: "dark", label: "深黑", swatch: "#090a0d", dark: true }
+  { id: "light", label: "明亮", swatch: "linear-gradient(135deg,#ffffff 48%,#cbd5e1 100%)", dark: false },
+  { id: "mist", label: "雾蓝", swatch: "linear-gradient(135deg,#dbeafe 0%,#60a5fa 100%)", dark: false },
+  { id: "paper", label: "暖纸", swatch: "linear-gradient(135deg,#fef3c7 0%,#d9a96a 100%)", dark: false },
+  { id: "sage", label: "豆沙", swatch: "linear-gradient(135deg,#d1fae5 0%,#68b891 100%)", dark: false },
+  { id: "midnight", label: "深蓝", swatch: "linear-gradient(135deg,#1d4ed8 0%,#0b1220 75%)", dark: true },
+  { id: "dark", label: "深黑", swatch: "linear-gradient(135deg,#475569 0%,#090a0d 78%)", dark: true }
 ];
 
 export const SECRET_THEME_OPTIONS = [
-  { id: "chalkboard", label: "黑板粉笔", swatch: "#182b22", dark: true, secret: true },
-  { id: "terminal", label: "终端极客", swatch: "#0c1611", dark: true, secret: true }
+  { id: "chalkboard", label: "黑板粉笔", swatch: "linear-gradient(135deg,#3b7a57 0%,#12211a 82%)", dark: true, secret: true },
+  { id: "terminal", label: "终端极客", swatch: "linear-gradient(135deg,#10b981 0%,#070d0a 80%)", dark: true, secret: true }
 ];
 
 export const ACCENT_OPTIONS = [
@@ -171,7 +171,7 @@ const buildMenuHtml = () => {
     </div>
     <div class="appearance-mobile-links">
       <button type="button" class="btn ghost tiny js-open-changelog">版本更新日志</button>
-      <button type="button" class="btn ghost tiny js-open-disclaimer">免责声明</button>
+      <button type="button" class="btn ghost tiny" data-route="about">关于我们</button>
     </div>
   `;
 };
@@ -207,6 +207,10 @@ const handleAppearanceMenuClick = (e, menuEl, liveWheel) => {
   if (e.target.closest(".js-open-egg-catalog")) {
     menuEl.hidden = true;
     openEasterCatalogModal();
+    return;
+  }
+  if (e.target.closest("[data-route]")) {
+    menuEl.hidden = true;
     return;
   }
   if (e.target.closest("[data-toggle-wheel]")) {

@@ -3,9 +3,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { createExamStore } from "./lib/exam-store.mjs";
-import { createStore } from "./lib/store.mjs";
-import { buildSolutionPayload, describeLabSpec, gradeInteractiveLab } from "./public/js/labs/lab-grader.js";
+import { createExamStore } from "../lib/exam-store.mjs";
+import { createStore } from "../lib/store.mjs";
+import { buildSolutionPayload, describeLabSpec, gradeInteractiveLab } from "../public/js/labs/lab-grader.js";
 import {
   gradeBankerAttempt,
   OS_BANKER_CASES,
@@ -16,11 +16,11 @@ import {
   solveOsDisk,
   solveOsPaging,
   solveOsScheduling
-} from "./public/js/labs/os-lab-core.js";
-import { OS_MEM_CASES, solveOsMem } from "./public/js/labs/os-mem-core.js";
+} from "../public/js/labs/os-lab-core.js";
+import { OS_MEM_CASES, solveOsMem } from "../public/js/labs/os-mem-core.js";
 
 globalThis.document = globalThis.document || { createElement: () => ({}) };
-const { renderRichMarkdown } = await import("./public/js/markdown.js");
+const { renderRichMarkdown } = await import("../public/js/markdown.js");
 
 test("OS 调度与银行家算法：甘特图、周转时间、多安全序列兼容与请求试探正确", () => {
   const rrSol = solveOsScheduling(OS_SCHED_CASES[3]);

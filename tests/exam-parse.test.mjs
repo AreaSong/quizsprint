@@ -4,17 +4,17 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { buildExcelTemplateBuffer, parseExcelBase64 } from "./lib/doc-import.mjs";
-import { createUserToken, isAdminRequest } from "./lib/auth.mjs";
-import { createBackupBuffer, getDatabaseStats, getDb, maintainDatabase } from "./lib/db.mjs";
-import { createExamStore, scoreQuestionAnswer } from "./lib/exam-store.mjs";
-import { handleExtraRoutes } from "./lib/extra-routes.mjs";
-import { handleLegacyRoutes } from "./lib/legacy-routes.mjs";
-import { createStore } from "./lib/store.mjs";
-import { checkRemoteUpdate, getSystemStatus, pullRemoteUpdate } from "./lib/system-updater.mjs";
-import { createUserStore } from "./lib/user-store.mjs";
-import { CLEAN_TOOLS, parseExamTextDetailed } from "./public/exam-parse.js";
-import { buildAnswerPanelHtml, buildInteractionHtml, isAnswerCorrect, isMultiChoice } from "./public/js/views/practice-templates.js";
+import { buildExcelTemplateBuffer, parseExcelBase64 } from "../lib/doc-import.mjs";
+import { createUserToken, isAdminRequest } from "../lib/auth.mjs";
+import { createBackupBuffer, getDatabaseStats, getDb, maintainDatabase } from "../lib/db.mjs";
+import { createExamStore, scoreQuestionAnswer } from "../lib/exam-store.mjs";
+import { handleExtraRoutes } from "../lib/extra-routes.mjs";
+import { handleLegacyRoutes } from "../lib/legacy-routes.mjs";
+import { createStore } from "../lib/store.mjs";
+import { checkRemoteUpdate, getSystemStatus, pullRemoteUpdate } from "../lib/system-updater.mjs";
+import { createUserStore } from "../lib/user-store.mjs";
+import { CLEAN_TOOLS, parseExamTextDetailed } from "../public/exam-parse.js";
+import { buildAnswerPanelHtml, buildInteractionHtml, isAnswerCorrect, isMultiChoice } from "../public/js/views/practice-templates.js";
 
 test("parseExamTextDetailed 支持括号答案、选项内标正确答案与解析提取", () => {
   const raw = `单选题
@@ -465,7 +465,7 @@ test("system-updater 支持状态读取、检查远端更新、ff-only 拉取及
 test("学员改密码、我的成绩单、管理员账号管理、数据库备份与 PM2 路径配置正常", async () => {
   const ecoMod = await import("node:module");
   const require = ecoMod.createRequire(import.meta.url);
-  const eco = require("./deploy/ecosystem.config.cjs");
+  const eco = require("../deploy/ecosystem.config.cjs");
   assert.equal(fs.existsSync(path.resolve(eco.apps[0].cwd, eco.apps[0].script)), true);
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "qh-polish-"));

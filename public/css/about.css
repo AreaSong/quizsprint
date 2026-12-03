@@ -1,0 +1,217 @@
+/* 关于我们页面（#about）与管理后台反馈收件箱样式 */
+.about-shell {
+  max-width: 960px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 18px;
+}
+
+.about-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 28px 28px 24px;
+  border-radius: 16px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent-soft) 52%, var(--surface)) 0%,
+    var(--surface) 62%,
+    color-mix(in srgb, var(--accent-2, var(--accent)) 8%, var(--surface)) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
+  box-shadow: var(--shadow-sm);
+}
+
+.about-hero-top {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.about-logo-badge {
+  width: 82px;
+  height: 82px;
+  flex: none;
+  border-radius: 22px;
+  padding: 2px;
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--qs-logo-start, var(--accent)) 28%, transparent);
+}
+.about-logo-badge svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.about-hero-meta {
+  flex: 1;
+  min-width: 240px;
+}
+.about-hero-title {
+  margin: 0;
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.about-hero-sub {
+  margin-top: 4px;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+.about-hero-intro {
+  margin: 14px 0 0;
+  font-size: 0.94rem;
+  line-height: 1.75;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+.about-hero-actions {
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.about-pillars {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.about-pillar {
+  padding: 16px 18px;
+  border-radius: 13px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.about-pillar-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+.about-pillar-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.about-pillar p {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+.about-section {
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.about-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.about-section-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--ink);
+}
+
+.fb-kind-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fb-kind-pill {
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 0.7813rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+.fb-kind-pill:hover {
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+.fb-kind-pill.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+}
+
+.about-disclaimer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.about-disclaimer-item {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  color: var(--ink);
+}
+.about-disclaimer-item strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--accent-fg);
+}
+
+.fb-inbox-item {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fb-inbox-item.is-unread {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+  background: color-mix(in srgb, var(--accent-soft) 36%, var(--surface));
+}
+.fb-inbox-msg {
+  font-size: 0.83rem;
+  line-height: 1.6;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+@media (max-width: 720px) {
+  .about-hero { padding: 18px 16px; }
+  .about-logo-badge { width: 64px; height: 64px; border-radius: 18px; }
+  .about-pillars, .about-disclaimer-grid { grid-template-columns: 1fr; }
+}

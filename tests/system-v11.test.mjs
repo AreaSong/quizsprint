@@ -3,19 +3,19 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { listAuditLogs, recordAuditLog } from "./lib/audit.mjs";
-import { buildUserCookie, createUserToken, getUserFromRequest, isAdminRequest } from "./lib/auth.mjs";
-import { listAutoBackups, runAutoBackup } from "./lib/auto-backup.mjs";
-import { createFullBackupBundleBuffer, restoreDatabaseFromBase64 } from "./lib/db-restore.mjs";
-import { closeAllDbs, getDatabaseStats, getDb } from "./lib/db.mjs";
-import { createExamStore } from "./lib/exam-store.mjs";
-import { handleExtraRoutes } from "./lib/extra-routes.mjs";
-import { createRateLimiter } from "./lib/http-guard.mjs";
-import { classifyIpLocal, parseUserAgent } from "./lib/login-log.mjs";
-import { getSiteConfig } from "./lib/site-store.mjs";
-import { createStore } from "./lib/store.mjs";
-import { createUserStore } from "./lib/user-store.mjs";
-import { APP_VERSION, DB_SCHEMA_VERSION } from "./lib/version.mjs";
+import { listAuditLogs, recordAuditLog } from "../lib/audit.mjs";
+import { buildUserCookie, createUserToken, getUserFromRequest, isAdminRequest } from "../lib/auth.mjs";
+import { listAutoBackups, runAutoBackup } from "../lib/auto-backup.mjs";
+import { createFullBackupBundleBuffer, restoreDatabaseFromBase64 } from "../lib/db-restore.mjs";
+import { closeAllDbs, getDatabaseStats, getDb } from "../lib/db.mjs";
+import { createExamStore } from "../lib/exam-store.mjs";
+import { handleExtraRoutes } from "../lib/extra-routes.mjs";
+import { createRateLimiter } from "../lib/http-guard.mjs";
+import { classifyIpLocal, parseUserAgent } from "../lib/login-log.mjs";
+import { getSiteConfig } from "../lib/site-store.mjs";
+import { createStore } from "../lib/store.mjs";
+import { createUserStore } from "../lib/user-store.mjs";
+import { APP_VERSION, DB_SCHEMA_VERSION } from "../lib/version.mjs";
 
 const makeCaller = ({ store, userStore, examStore, dataDir, uploadsDir }) =>
   async (method, urlPath, body = {}, opts = {}) => {
