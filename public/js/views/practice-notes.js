@@ -1,5 +1,8 @@
 import { LETTERS, saveBankPracticeState, showToast } from "../api.js";
+import { notifyPracticeAnswer, resetPracticeEggStreak } from "../easter-eggs.js";
 import { buildNoteHistoryItemsHtml } from "./practice-templates.js";
+
+export { resetPracticeEggStreak };
 
 export const createNotesController = ({ container, bankId, bankState, getList, onJump }) => {
   let saveTimer = null;
@@ -410,6 +413,7 @@ export const applyPracticeAnswerToState = (st, qid, selectedArr, correct, needSt
   st.records[qid] = { selected: selectedArr, correct };
   st.wrongStreaks = st.wrongStreaks || {};
   const wrongSet = new Set(st.wrongIds || []);
+  const prevWrongCount = wrongSet.size;
   let clearedMsg = "";
   if (correct && wrongSet.has(qid)) {
     const nextStreak = Number(st.wrongStreaks[qid] || 0) + 1;
@@ -427,5 +431,6 @@ export const applyPracticeAnswerToState = (st, qid, selectedArr, correct, needSt
   }
   st.wrongIds = [...wrongSet];
   applySrsReview(st, qid, correct ? "good" : "again");
+  notifyPracticeAnswer({ correct, prevWrongCount, nextWrongCount: st.wrongIds.length });
   return clearedMsg;
 };

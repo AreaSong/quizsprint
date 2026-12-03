@@ -6,7 +6,7 @@ import { startStudyTracker } from "../study-tracker.js";
 import { mountAiChatWidget } from "./ai-chat-widget.js";
 import { bindDragQuestionEvents, initMatchState, initOrderItems, isMatchType, isOrderType, isSubjectiveType } from "./practice-drag.js";
 import { bindPracticeSheetScope, calcMockExamScore, clearMockDraft, loadMockDraft, mountExamSetup, saveMockDraft, submitMockExam } from "./practice-exam.js";
-import { applyPracticeAnswerToState, applySrsReview, bindPaneResizers, bindSwipeNav, captureQuestionScroll, createEssayController, createNotesController, createPracticeKeydown, getDueReviewQuestions, restoreQuestionScroll, syncQuestionHead } from "./practice-notes.js";
+import { applyPracticeAnswerToState, applySrsReview, bindPaneResizers, bindSwipeNav, captureQuestionScroll, createEssayController, createNotesController, createPracticeKeydown, getDueReviewQuestions, resetPracticeEggStreak, restoreQuestionScroll, syncQuestionHead } from "./practice-notes.js";
 import { buildExamBannerHtml, buildImmersiveBarHtml, buildModeBarHtml, buildNotesPanelHtml, buildPracticeLoginHtml, buildPracticeShellHtml, buildQuestionBodyHtml, buildQuestionHeadHtml, buildSheetInnerHtml, computeChapterStats, isAnswerCorrect, isMultiChoice, shuffleArray } from "./practice-templates.js";
 
 let activePracticeCleanup = null;
@@ -14,6 +14,7 @@ const round1 = (n) => Math.round(Number(n || 0) * 10) / 10;
 
 export const renderPracticeView = async (container, ctx) => {
   if (activePracticeCleanup) { activePracticeCleanup(); activePracticeCleanup = null; }
+  resetPracticeEggStreak();
   const { activeBankId, banks, isLoggedIn, onRequireUserLogin, onToggleTheme, routeParams = {} } = ctx;
   if (!isLoggedIn) {
     container.innerHTML = buildPracticeLoginHtml();

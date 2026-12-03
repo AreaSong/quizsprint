@@ -158,7 +158,9 @@ export const openCreateExamModal = async (modal, { banks, activeBankId, onCreate
   const passEl = modal.querySelector("#ex-pass");
   const isManualMode = () => modal.querySelector('input[name="ex-pick-mode"]:checked')?.value === "manual";
   let orgPicker = null;
+  let isSuperOrg = true;
   fetchOrgsTree({ admin: true, fresh: true }).then((res) => {
+    isSuperOrg = Boolean(res.isSuperAdmin);
     orgPicker = mountOrgTreeMultiPicker(modal.querySelector("#ex-orgs-picker"), res.units || [], {
       onlyManageable: !res.isSuperAdmin
     });
@@ -240,6 +242,9 @@ export const openCreateExamModal = async (modal, { banks, activeBankId, onCreate
   modal.querySelector("#ex-m-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const payload = collectCreateExamPayload(modal, { isManual: isManualMode(), selectedIds, manualScores, bankSel, typeBox, passEl, orgPicker });
+    if (!isSuperOrg && !payload.targetOrgIds?.length) {
+      return showToast("分级管理员发布考试请至少勾选 1 个管辖组织或班级", "bad");
+    }
     try {
       const bPwd = getBankPassword(payload.bankId);
       await apiRequest("/api/exams", {

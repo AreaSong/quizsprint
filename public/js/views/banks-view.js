@@ -9,6 +9,7 @@ import {
 } from "../api.js";
 import { openConfirmDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
+import { formatShanghaiDateTime } from "../shanghai-time.js";
 import { openBankConfigModal, openBankCreateModal, openBankMergeModal, openSubjectModal } from "./banks-modals.js";
 import {
   renderExamNoticeBoardHtml,
@@ -22,6 +23,31 @@ const VIEW_MODE_KEY = "qs_banks_view_mode";
 const ACTIVE_TERM_KEY = "qs_banks_term";
 const ACTIVE_SUBJECT_KEY = "qs_banks_subject";
 let banksAbortCtrl = null;
+
+const parseExamTimeMs = (v) => {
+  const s = String(v || "").trim();
+  if (!s) return NaN;
+  const iso = s.includes("T") ? s : s.replace(" ", "T");
+  return Date.parse(iso.includes("+") || iso.endsWith("Z") ? iso : `${iso}+08:00`);
+};
+
+const renderUpcomingExamsStripHtml = (exams) => {
+  if (!exams.length) return "";
+  const now = Date.now();
+  return `
+    <div class="sec-bar-card row-gap" style="justify-content:space-between;flex-wrap:wrap;padding:8px 12px;border-color:var(--accent);">
+      <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
+        <span class="badge warn">在线考试提醒</span>
+        ${exams.slice(0, 3).map((ex) => {
+          const st = parseExamTimeMs(ex.startTime);
+          const live = !Number.isFinite(st) || st <= now;
+          return `<button type="button" class="btn ghost tiny js-go-exam-item" data-eid="${escapeHtml(ex.id)}"><span class="badge ${live ? "ok" : "warn"}">${live ? "进行中" : "即将开始"}</span><strong>${escapeHtml(ex.title)}</strong>${ex.endTime ? `<span class="muted-text" style="font-size:0.72rem;">截止 ${escapeHtml(formatShanghaiDateTime(ex.endTime) || ex.endTime)}</span>` : ""}</button>`;
+        }).join("")}
+      </div>
+      <button type="button" id="banks-go-exams" class="btn primary tiny">进入在线考试 →</button>
+    </div>
+  `;
+};
 
 export const renderBanksView = (container, ctx) => {
   banksAbortCtrl?.abort();
@@ -38,6 +64,12 @@ export const renderBanksView = (container, ctx) => {
   let keyword = "";
   let openMenuBankId = "";
   let viewMode = localStorage.getItem(VIEW_MODE_KEY) === "grid" ? "grid" : "list";
+  let upcomingExams = [];
+
+  const renderExamsStrip = () => {
+    const el = container.querySelector("#banks-upcoming-exams");
+    if (el) el.innerHTML = renderUpcomingExamsStripHtml(upcomingExams);
+  };
 
   const closeMenus = () => {
     if (!openMenuBankId) return;
@@ -87,6 +119,7 @@ export const renderBanksView = (container, ctx) => {
 
     container.innerHTML = `
       <div class="view-frame banks-view-frame">
+        <div id="banks-upcoming-exams">${renderUpcomingExamsStripHtml(upcomingExams)}</div>
         ${renderExamNoticeBoardHtml(siteInfo?.siteConfig?.examNotices || [], isAdmin)}
         ${renderSubjectBarHtml({ terms, activeTerm, termSubjects, activeSubjectId, banks, isAdmin })}
         <div class="banks-split">
@@ -197,6 +230,9 @@ export const renderBanksView = (container, ctx) => {
       container.querySelectorAll("[data-bank-id]").forEach((el) => { const m = el.querySelector(".js-card-menu"); if (m) m.hidden = el.dataset.bankId !== openMenuBankId; });
       return;
     }
+    const examJumpBtn = e.target.closest(".js-go-exam-item");
+    if (examJumpBtn) { onNavigate("exams", { examId: examJumpBtn.dataset.eid }); return; }
+    if (e.target.closest("#banks-go-exams")) { onNavigate("exams"); return; }
     const actionEl = e.target.closest("[data-action]");
     if (actionEl) { const bid = actionEl.closest("[data-bank-id]")?.dataset.bankId; closeMenus(); if (bid) handleBankAction(actionEl.dataset.action, bid, actionEl); return; }
     const selectEl = e.target.closest("[data-select-bank]");
@@ -220,4 +256,15 @@ export const renderBanksView = (container, ctx) => {
 
   document.addEventListener("click", (e) => { if (!e.target.closest(".card-more-wrap")) closeMenus(); }, { signal });
   render();
+  if (isLoggedIn) {
+    apiRequest("/api/exams").then((res) => {
+      if (signal.aborted) return;
+      const now = Date.now();
+      upcomingExams = (res.exams || []).filter((ex) => {
+        const end = parseExamTimeMs(ex.endTime);
+        return !Number.isFinite(end) || end > now;
+      });
+      renderExamsStrip();
+    }).catch(() => {});
+  }
 };

@@ -1,0 +1,230 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+
+const findFreePort = () => new Promise((resolve, reject) => {
+  const srv = net.createServer();
+  srv.listen(0, "127.0.0.1", () => {
+    const port = srv.address().port;
+    srv.close(() => resolve(port));
+  });
+  srv.on("error", reject);
+});
+
+const findChromeBin = () => {
+  const candidates = [
+    process.env.CHROME_PATH,
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "/usr/bin/google-chrome",
+    "/usr/bin/chromium"
+  ].filter(Boolean);
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  throw new Error("未找到 Chrome/Chromium 可执行文件，请通过 CHROME_PATH 指定");
+};
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const waitForHttp = async (url, timeoutMs = 15000) => {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return res;
+    } catch {}
+    await sleep(120);
+  }
+  throw new Error(`Timed out waiting for ${url}`);
+};
+
+const connectCdp = async (cdpPort) => {
+  const targets = await (await waitForHttp(`http://127.0.0.1:${cdpPort}/json/list`)).json();
+  const page = targets.find((t) => t.type === "page") || targets[0];
+  if (!page?.webSocketDebuggerUrl) throw new Error("CDP page target unavailable");
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    ws.addEventListener("open", resolve, { once: true });
+    ws.addEventListener("error", reject, { once: true });
+  });
+  let seq = 0;
+  const pending = new Map();
+  const pageErrors = [];
+  ws.addEventListener("message", (ev) => {
+    const msg = JSON.parse(String(ev.data));
+    if (msg.id && pending.has(msg.id)) {
+      const { resolve, reject } = pending.get(msg.id);
+      pending.delete(msg.id);
+      if (msg.error) reject(new Error(msg.error.message || "CDP error"));
+      else resolve(msg.result);
+    } else if (msg.method === "Runtime.exceptionThrown") {
+      pageErrors.push(msg.params?.exceptionDetails?.text || "Runtime exception");
+    }
+  });
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    const id = ++seq;
+    pending.set(id, { resolve, reject });
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+  await send("Page.enable");
+  await send("Runtime.enable");
+  const evalJs = async (expr) => {
+    const r = await send("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true });
+    if (r?.exceptionDetails) {
+      throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text || "Eval failed");
+    }
+    return r?.result?.value;
+  };
+  const waitSelector = async (sel, timeoutMs = 8000) => {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      const ok = await evalJs(`Boolean(document.querySelector(${JSON.stringify(sel)}))`);
+      if (ok) return true;
+      await sleep(80);
+    }
+    throw new Error(`Selector timeout: ${sel}`);
+  };
+  return { ws, send, evalJs, waitSelector, pageErrors };
+};
+
+const run = async () => {
+  const chromeBin = findChromeBin();
+  const appPort = await findFreePort();
+  const cdpPort = await findFreePort();
+  const tmpDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "qs-e2e-data-"));
+  const tmpProfileDir = fs.mkdtempSync(path.join(os.tmpdir(), "qs-e2e-chrome-"));
+  let serverProc = null;
+  let chromeProc = null;
+
+  try {
+    serverProc = spawn(process.execPath, ["server.mjs"], {
+      env: { ...process.env, PORT: String(appPort), DATA_DIR: tmpDataDir, TZ: "Asia/Shanghai", NODE_ENV: "test" },
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+    const baseUrl = `http://127.0.0.1:${appPort}`;
+    await waitForHttp(`${baseUrl}/api/site/info`);
+
+    chromeProc = spawn(chromeBin, [
+      "--headless=new",
+      `--remote-debugging-port=${cdpPort}`,
+      `--user-data-dir=${tmpProfileDir}`,
+      "--no-sandbox",
+      "--disable-gpu",
+      "--window-size=1280,860",
+      "about:blank"
+    ], { stdio: "ignore" });
+
+    const cdp = await connectCdp(cdpPort);
+    await cdp.send("Page.navigate", { url: `${baseUrl}/` });
+    await cdp.waitSelector("#auth-btn, .app-shell");
+
+    // 1. 完成首装向导并登录超管
+    await cdp.evalJs(`(async () => {
+      const r = await fetch("/api/setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: "e2e_admin", password: "pw123456", nickname: "测试超管", siteName: "QuizSprint E2E" })
+      });
+      if (!r.ok) throw new Error("Setup failed");
+      location.hash = "#users";
+      location.reload();
+    })()`);
+    await cdp.waitSelector(".js-usr-tab[data-tab='orgs']");
+
+    // 2. 在 UI 中切换「组织架构」-> 批量建树 -> 签发分级 API Key -> 校验成员弹窗
+    await cdp.evalJs(`document.querySelector(".js-usr-tab[data-tab='orgs']").click()`);
+    await cdp.waitSelector("#org-batch-btn");
+    await cdp.evalJs(`document.querySelector("#org-batch-btn").click()`);
+    await cdp.waitSelector("#ob-paths");
+    await cdp.evalJs(`
+      document.querySelector("#ob-paths").value = "计算机学院/软件工程/2024级/1班\\n计算机学院/软件工程/2024级/2班";
+      document.querySelector("#ob-submit").click();
+    `);
+    await sleep(300);
+    await cdp.waitSelector("#org-tbody tr[data-oid]");
+    const orgRowsText = await cdp.evalJs(`document.querySelector("#org-tbody").innerText`);
+    assert.ok(orgRowsText.includes("计算机学院") && orgRowsText.includes("1班"));
+
+    await cdp.evalJs(`document.querySelector("#org-scoped-keys-btn").click()`);
+    await cdp.waitSelector("#sk-org-picker .js-org-pick");
+    await cdp.evalJs(`
+      document.querySelector("#sk-new-name").value = "E2E学院Key";
+      document.querySelector("#sk-org-picker .js-org-pick").click();
+      document.querySelector("#sk-create-btn").click();
+    `);
+    await cdp.waitSelector("#sk-raw-val");
+    const rawKeyText = await cdp.evalJs(`document.querySelector("#sk-raw-val").textContent.trim()`);
+    const skTableText = await cdp.evalJs(`document.querySelector("#sk-tbody").innerText`);
+    assert.ok(rawKeyText.startsWith("ak_org_"));
+    assert.ok(skTableText.includes("计算机学院"));
+    await cdp.evalJs(`document.querySelector("#sk-close").click()`);
+
+    // 3. 验证「账号管理」服务端分页与组织级联筛选 + 造学员、题库与定向考试
+    await cdp.evalJs(`document.querySelector(".js-usr-tab[data-tab='accounts']").click()`);
+    await cdp.waitSelector("#usr-org-filter select.js-org-lvl");
+    await cdp.evalJs(`(async () => {
+      const orgs = (await (await fetch("/api/admin/orgs")).json()).units;
+      const cls1 = orgs.find((u) => u.name === "1班");
+      await fetch("/api/admin/users", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: "e2e_stu1", nickname: "李同学", password: "pw123456", orgId: cls1.id, mustChangePassword: false })
+      });
+      const bRes = await (await fetch("/api/banks", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "E2E软件测试题库" })
+      })).json();
+      await fetch("/api/banks/" + bRes.bank.id + "/questions", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "1", title: "软件工程经典题", options: ["A", "B"], answers: ["A"] })
+      });
+      await fetch("/api/exams", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: "软件24级1班期中测试", bankId: bRes.bank.id, durationMinutes: 30, targetOrgIds: [cls1.id] })
+      });
+      await fetch("/api/user/logout", { method: "POST" });
+      await fetch("/api/user/login", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: "e2e_stu1", password: "pw123456" })
+      });
+      location.hash = "#banks";
+      location.reload();
+    })()`);
+
+    // 4. 学员首页应展示在线考试提醒条，排行页支持学院/班级级联筛选
+    await cdp.waitSelector("#banks-upcoming-exams #banks-go-exams");
+    const stripText = await cdp.evalJs(`document.querySelector("#banks-upcoming-exams").innerText`);
+    assert.ok(stripText.includes("软件24级1班期中测试"));
+
+    await cdp.evalJs(`location.hash = "#ranking"`);
+    await cdp.waitSelector(".js-org-lvl");
+    await cdp.evalJs(`location.hash = "#stats"`);
+    await cdp.waitSelector(".stats-tab-btn");
+
+    // 5. 移动端视口 390x844 无横向溢出检查
+    await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    for (const h of ["#banks", "#ranking", "#stats"]) {
+      await cdp.evalJs(`location.hash = ${JSON.stringify(h)}`);
+      await sleep(220);
+      const overflow = await cdp.evalJs(`document.documentElement.scrollWidth - window.innerWidth`);
+      assert.ok(overflow <= 4, `Mobile overflow on ${h}: ${overflow}px`);
+    }
+
+    assert.equal(cdp.pageErrors.length, 0, `Page runtime errors: ${cdp.pageErrors.join("; ")}`);
+    console.log("E2E_SMOKE_OK");
+  } finally {
+    try { chromeProc?.kill("SIGKILL"); } catch {}
+    try { serverProc?.kill("SIGTERM"); } catch {}
+    await sleep(150);
+    fs.rmSync(tmpDataDir, { recursive: true, force: true });
+    fs.rmSync(tmpProfileDir, { recursive: true, force: true });
+  }
+};
+
+run().catch((err) => {
+  console.error("E2E_SMOKE_FAILED:", err);
+  process.exit(1);
+});

@@ -2,7 +2,7 @@ import { apiRequest, escapeHtml, getCloudUser, showToast } from "../api.js";
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
 import { formatShanghaiDateTime } from "../shanghai-time.js";
-import { buildOrgSelectOptions, collectSubtreeOrgIds, mountCascadeOrgFilter } from "../org-picker.js";
+import { buildOrgSelectOptions, mountCascadeOrgFilter } from "../org-picker.js";
 import { mountLoginLogsPanel, renderNetPillHtml, renderRiskPillsHtml } from "./login-logs-panel.js";
 import { mountOrgPanel } from "./org-panel.js";
 import { mountSecurityCenterPanel } from "./security-center-panel.js";
@@ -192,20 +192,38 @@ export const renderUsersView = async (container, ctx) => {
   let users = [];
   let orgUnits = [];
   let regPolicy = { mode: "open", inviteCode: "" };
+  let totalMatched = 0;
+  let totalPages = 1;
+  let serverStats = { total: 0, adminCount: 0, studentCount: 0, disabledCount: 0 };
   const state = { keyword: "", role: "", orgId: "", page: 1, pageSize: 30 };
   const selectedIds = new Set();
 
-  const loadUsers = async () => {
+  const buildUsersUrl = () => {
+    const p = new URLSearchParams({ paged: "1", page: String(state.page), pageSize: String(state.pageSize) });
+    if (state.role) p.set("role", state.role);
+    if (state.orgId) p.set("orgId", state.orgId);
+    if (state.keyword.trim()) p.set("kw", state.keyword.trim());
+    return `/api/admin/users?${p.toString()}`;
+  };
+
+  const loadUsers = async ({ withMeta = true } = {}) => {
     const [uRes, oRes, pRes] = await Promise.all([
-      apiRequest("/api/admin/users"),
-      apiRequest("/api/admin/orgs").catch(() => ({ units: [] })),
-      isAdmin ? apiRequest("/api/admin/registration").catch(() => ({ mode: "open", inviteCode: "" })) : Promise.resolve({ mode: "open", inviteCode: "" })
+      apiRequest(buildUsersUrl(), { fresh: true }),
+      withMeta ? apiRequest("/api/admin/orgs", { fresh: true }).catch(() => ({ units: [] })) : Promise.resolve(null),
+      withMeta && isAdmin ? apiRequest("/api/admin/registration").catch(() => ({ mode: "open", inviteCode: "" })) : Promise.resolve(null)
     ]);
     users = uRes.users || [];
-    orgUnits = oRes.units || [];
-    regPolicy = { mode: pRes.mode || "open", inviteCode: pRes.inviteCode || "" };
-    const validIds = new Set(users.map((u) => u.id));
-    for (const id of [...selectedIds]) if (!validIds.has(id)) selectedIds.delete(id);
+    totalMatched = Number(uRes.total ?? users.length);
+    state.page = Number(uRes.page || state.page || 1);
+    totalPages = Math.max(1, Number(uRes.totalPages || 1));
+    serverStats = uRes.stats || {
+      total: totalMatched,
+      adminCount: users.filter((u) => u.role === "admin").length,
+      studentCount: users.filter((u) => u.role !== "admin").length,
+      disabledCount: users.filter((u) => u.disabled).length
+    };
+    if (oRes) orgUnits = oRes.units || [];
+    if (pRes) regPolicy = { mode: pRes.mode || "open", inviteCode: pRes.inviteCode || "" };
   };
 
   try { await loadUsers(); }
@@ -225,11 +243,16 @@ export const renderUsersView = async (container, ctx) => {
 
   let currentPageIds = [];
   let orgFilterCtrl = null;
+  let kwTimer = null;
+  const reloadList = async () => {
+    try { await loadUsers({ withMeta: false }); renderListPart(); }
+    catch (err) { showToast(err.message, "bad"); }
+  };
   const syncOrgFilterMount = () => {
     orgFilterCtrl = mountCascadeOrgFilter(orgFilterEl, orgUnits, {
       value: state.orgId,
       includeUnassigned: isAdmin,
-      onChange: (nextOrgId) => { state.orgId = nextOrgId; state.page = 1; renderListPart(); }
+      onChange: (nextOrgId) => { state.orgId = nextOrgId; state.page = 1; reloadList(); }
     });
   };
   syncOrgFilterMount();
@@ -241,46 +264,34 @@ export const renderUsersView = async (container, ctx) => {
   };
 
   const renderListPart = () => {
-    const adminCnt = users.filter((u) => u.role === "admin").length;
-    const studentCnt = users.length - adminCnt;
-    const disabledCnt = users.filter((u) => u.disabled).length;
-    const kw = state.keyword.trim().toLowerCase();
-    const subOrgSet = state.orgId && state.orgId !== "__NONE__" ? collectSubtreeOrgIds(orgUnits, state.orgId) : null;
-    const filtered = users.filter((u) => {
-      if (state.role && u.role !== state.role) return false;
-      if (state.orgId === "__NONE__" && (u.orgId || u.groupName)) return false;
-      if (subOrgSet && (!u.orgId || !subOrgSet.has(u.orgId))) return false;
-      if (kw && !`${u.username} ${u.nickname} ${u.orgPath || u.groupName || ""}`.toLowerCase().includes(kw)) return false;
-      return true;
-    });
-    const totalPages = Math.max(1, Math.ceil(filtered.length / state.pageSize));
-    state.page = Math.min(state.page, totalPages);
-    const start = (state.page - 1) * state.pageSize;
-    const pageUsers = filtered.slice(start, start + state.pageSize);
-    currentPageIds = pageUsers.map((u) => u.id);
-
+    currentPageIds = users.map((u) => u.id);
     statsEl.innerHTML = `
-      <span class="badge">管辖账号 ${users.length}</span>
-      ${isAdmin ? `<span class="badge warn">超管 ${adminCnt}</span>` : ""}
-      <span class="badge ok">学员 ${studentCnt}</span>
-      ${disabledCnt ? `<span class="badge bad">已冻结 ${disabledCnt}</span>` : ""}
+      <span class="badge">管辖账号 ${serverStats.total ?? 0}</span>
+      ${isAdmin ? `<span class="badge warn">超管 ${serverStats.adminCount ?? 0}</span>` : ""}
+      <span class="badge ok">学员 ${serverStats.studentCount ?? 0}</span>
+      ${serverStats.disabledCount ? `<span class="badge bad">已冻结 ${serverStats.disabledCount}</span>` : ""}
     `;
-    tbodyEl.innerHTML = buildUsersRowsHtml(pageUsers, getCloudUser(), selectedIds, isAdmin);
+    tbodyEl.innerHTML = buildUsersRowsHtml(users, getCloudUser(), selectedIds, isAdmin);
     syncBatchBar();
-    pagerEl.innerHTML = filtered.length > state.pageSize ? `
-      <span class="muted-text" style="font-size:0.75rem;">匹配 ${filtered.length} 人 · 第 ${state.page}/${totalPages} 页</span>
+    pagerEl.innerHTML = totalMatched > state.pageSize ? `
+      <span class="muted-text" style="font-size:0.75rem;">匹配 ${totalMatched} 人 · 第 ${state.page}/${totalPages} 页</span>
       <button type="button" class="btn ghost tiny" id="usr-pg-prev" ${state.page <= 1 ? "disabled" : ""}>上一页</button>
       <button type="button" class="btn ghost tiny" id="usr-pg-next" ${state.page >= totalPages ? "disabled" : ""}>下一页</button>
-    ` : `<span class="muted-text" style="font-size:0.75rem;">共 ${filtered.length} 人</span>`;
+    ` : `<span class="muted-text" style="font-size:0.75rem;">共 ${totalMatched} 人</span>`;
   };
 
   pagerEl.addEventListener("click", (e) => {
-    if (e.target.closest("#usr-pg-prev") && state.page > 1) { state.page -= 1; renderListPart(); }
-    if (e.target.closest("#usr-pg-next")) { state.page += 1; renderListPart(); }
+    if (e.target.closest("#usr-pg-prev") && state.page > 1) { state.page -= 1; reloadList(); }
+    if (e.target.closest("#usr-pg-next") && state.page < totalPages) { state.page += 1; reloadList(); }
   });
-  container.querySelector("#usr-role-filter")?.addEventListener("change", (e) => { state.role = e.target.value; state.page = 1; renderListPart(); });
-  container.querySelector("#usr-page-size").addEventListener("change", (e) => { state.pageSize = Number(e.target.value || 30); state.page = 1; renderListPart(); });
-  container.querySelector("#usr-kw").addEventListener("input", (e) => { state.keyword = e.target.value; state.page = 1; renderListPart(); });
+  container.querySelector("#usr-role-filter")?.addEventListener("change", (e) => { state.role = e.target.value; state.page = 1; reloadList(); });
+  container.querySelector("#usr-page-size").addEventListener("change", (e) => { state.pageSize = Number(e.target.value || 30); state.page = 1; reloadList(); });
+  container.querySelector("#usr-kw").addEventListener("input", (e) => {
+    state.keyword = e.target.value;
+    state.page = 1;
+    clearTimeout(kwTimer);
+    kwTimer = setTimeout(reloadList, 220);
+  });
 
   checkAllEl.addEventListener("change", () => {
     for (const id of currentPageIds) { if (checkAllEl.checked) selectedIds.add(id); else selectedIds.delete(id); }

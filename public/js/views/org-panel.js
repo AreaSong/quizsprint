@@ -1,6 +1,7 @@
 import { apiRequest, escapeHtml, showToast } from "../api.js";
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { buildOrgHierarchy, ORG_TYPE_BADGE } from "../org-picker.js";
+import { openOrgBatchModal, openOrgMembersModal, openScopedKeysModal } from "./org-modals.js";
 
 const NEXT_CHILD_TYPES = {
   college: [
@@ -126,6 +127,7 @@ const renderOrgRowsHtml = (ordered) => {
         <td data-label="管理员（可多人）"><div class="row-gap" style="gap:4px;flex-wrap:wrap;">${mgrHtml}</div></td>
         <td data-label="操作">
           <div class="row-gap" style="gap:5px;flex-wrap:wrap;">
+            ${u.inScope ? '<button type="button" class="btn ghost tiny js-org-members">成员</button>' : ""}
             ${u.canCreateChild ? '<button type="button" class="btn ghost tiny js-org-add-child">+ 下级</button>' : ""}
             ${u.canManageManagers ? '<button type="button" class="btn ghost tiny js-org-mgr">指派管理员</button>' : ""}
             ${u.canEdit ? '<button type="button" class="btn ghost tiny js-org-edit">编辑</button>' : ""}
@@ -168,12 +170,14 @@ export const mountOrgPanel = async (host, { onOrgChanged } = {}) => {
           <span class="badge ok">班级 ${counts.class}</span>
           <span class="muted-text" style="font-size:0.75rem;">上级管理员自动继承管辖所有下级；同级可指定多个或 0 个管理员</span>
         </div>
-        ${isSuperAdmin ? `
-          <div class="row-gap">
+        <div class="row-gap">
+          ${(isSuperAdmin || units.some((u) => u.inScope && u.canCreateChild)) ? '<button type="button" id="org-batch-btn" class="btn ghost tiny">+ 批量建树</button>' : ""}
+          ${isSuperAdmin ? `
+            <button type="button" id="org-scoped-keys-btn" class="btn ghost tiny">分级 API Key</button>
             <button type="button" id="org-add-college" class="btn primary tiny">+ 新建学院</button>
             <button type="button" id="org-add-root-class" class="btn ghost tiny">+ 新建独立班级</button>
-          </div>
-        ` : ""}
+          ` : ""}
+        </div>
       </div>
       <div class="admin-table-wrap view-scroll" style="flex:1;min-height:0;">
         <table class="data-table mobile-card-table" style="margin-top:0;">
@@ -204,11 +208,14 @@ export const mountOrgPanel = async (host, { onOrgChanged } = {}) => {
 
     host.querySelector("#org-add-college")?.addEventListener("click", () => createNode({ title: "新建学院", type: "college" }));
     host.querySelector("#org-add-root-class")?.addEventListener("click", () => createNode({ title: "新建独立班级（暂不归属学院）", type: "class" }));
+    host.querySelector("#org-batch-btn")?.addEventListener("click", () => openOrgBatchModal({ units, isSuperAdmin, onCreated: async () => { await reload(); await onOrgChanged?.(); } }));
+    host.querySelector("#org-scoped-keys-btn")?.addEventListener("click", () => openScopedKeysModal(units));
 
     host.querySelector("#org-tbody")?.addEventListener("click", async (e) => {
       const oid = e.target.closest("tr")?.dataset.oid;
       const unit = units.find((x) => x.id === oid);
       if (!unit) return;
+      if (e.target.closest(".js-org-members")) return openOrgMembersModal(unit);
       if (e.target.closest(".js-org-add-child")) {
         const opts = NEXT_CHILD_TYPES[unit.type] || [{ value: "class", label: "班级" }];
         return createNode({ title: `在「${unit.name}」下新建节点`, type: opts[0].value, parentId: unit.id, typeOptions: opts });

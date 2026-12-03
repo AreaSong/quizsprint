@@ -13,7 +13,11 @@ test("API 调用范例覆盖油猴与题库 REST 常用方法", () => {
     "GET /api/banks/default/questions",
     "PATCH /api/banks/default/questions/:qid",
     "DELETE /api/banks/default/questions/:qid",
-    "POST /api/banks/default/import"
+    "POST /api/banks/default/import",
+    "GET /api/admin/orgs",
+    "POST /api/admin/orgs",
+    "PUT /api/admin/orgs/:orgId/managers",
+    "PUT /api/admin/users/:uid/profile"
   ]);
   for (const item of items) {
     assert.match(item.curl, /X-API-Key: test-key/);
@@ -23,4 +27,5 @@ test("API 调用范例覆盖油猴与题库 REST 常用方法", () => {
   assert.match(items.find((i) => i.id === "rest-import").curl, /skipIfExists/);
   assert.equal(items.filter((i) => i.group === "油猴兼容").length, 3);
   assert.equal(items.filter((i) => i.group === "题库 REST").length, 5);
+  assert.equal(items.filter((i) => i.group === "组织与用户 API").length, 4);
 });

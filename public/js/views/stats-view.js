@@ -1,6 +1,7 @@
 import { apiRequest, escapeHtml, getCloudUser, getLocalDailyStats, replaceLocalBankCache, showToast, TYPE_LABELS } from "../api.js";
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
+import { mountCascadeOrgFilter } from "../org-picker.js";
 import { openMySubmissionsModal } from "./exam-submissions-modal.js";
 import {
   formatDaySummary,
@@ -76,23 +77,22 @@ const renderHotWrongSectionHtml = (hotList, selectedBankId, isAdmin = false) => 
 
   return `
     <section class="panel">
-      <div class="row-gap" style="justify-content:space-between;">
+      <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
         <div>
-          <h3 style="margin:0;font-size:1rem;">全班高频易错题 Top ${hotList.length || 20}</h3>
-          <span class="muted-text">汇总公开题库中答错最多的题目，建议按题库集中攻克</span>
+          <h3 style="margin:0;font-size:1rem;">全班高频易错题 Top ${hotList.length || 0}</h3>
+          <span class="muted-text">汇总公开题库中答错最多的题目，可按学院/专业/年级/班级筛选</span>
         </div>
-        ${hotList.length ? `
-          <div class="row-gap">
-            ${bankMap.size > 1 ? `
-              <select id="stats-hot-bank">
-                <option value="">全部题库 (${hotList.length})</option>
-                ${[...bankMap.entries()].map(([id, name]) => `<option value="${escapeHtml(id)}" ${id === selectedBankId ? "selected" : ""}>${escapeHtml(name)}</option>`).join("")}
-              </select>
-            ` : ""}
-            ${isAdmin ? '<button type="button" id="stats-hot-clear" class="btn ghost-danger tiny">重置错题榜</button>' : ""}
-            <button type="button" id="stats-hot-start" class="btn primary tiny">${iconSvg("play", 13)}<span>专项攻克高频错题</span></button>
-          </div>
-        ` : ""}
+        <div class="row-gap" style="flex-wrap:wrap;">
+          <div id="stats-hot-org-filter"></div>
+          ${hotList.length && bankMap.size > 1 ? `
+            <select id="stats-hot-bank">
+              <option value="">全部题库 (${hotList.length})</option>
+              ${[...bankMap.entries()].map(([id, name]) => `<option value="${escapeHtml(id)}" ${id === selectedBankId ? "selected" : ""}>${escapeHtml(name)}</option>`).join("")}
+            </select>
+          ` : ""}
+          ${isAdmin && hotList.length ? '<button type="button" id="stats-hot-clear" class="btn ghost-danger tiny">重置错题榜</button>' : ""}
+          ${hotList.length ? `<button type="button" id="stats-hot-start" class="btn primary tiny">${iconSvg("play", 13)}<span>专项攻克高频错题</span></button>` : ""}
+        </div>
       </div>
       ${body}
     </section>
@@ -128,7 +128,9 @@ export const renderStatsView = async (container, ctx = {}) => {
   const { isAdmin, activeBankId, onSelectBank, onNavigate, onRequireUserLogin } = ctx;
   const { data, detail } = await loadAllStatsData(user, isAdmin);
   const days = detail.heatmapDays?.length ? detail.heatmapDays.slice(-30) : (data.days || []);
-  const hotList = data.hotWrongQuestions || [];
+  let hotList = data.hotWrongQuestions || [];
+  const orgUnits = data.orgs || [];
+  let selectedOrgId = "";
   const total30 = days.reduce((s, d) => s + Number(d.answered || 0), 0);
   const correct30 = days.reduce((s, d) => s + Number(d.correct || 0), 0);
   const summary = {
@@ -294,6 +296,23 @@ export const renderStatsView = async (container, ctx = {}) => {
   };
 
   const bindHotWrongEvents = () => {
+    const orgHost = container.querySelector("#stats-hot-org-filter");
+    if (orgHost && orgUnits.length) {
+      mountCascadeOrgFilter(orgHost, orgUnits, {
+        value: selectedOrgId,
+        onChange: async (nextOrgId) => {
+          selectedOrgId = nextOrgId || "";
+          selectedHotBank = "";
+          try {
+            const q = selectedOrgId ? `?orgId=${encodeURIComponent(selectedOrgId)}` : "";
+            const next = await apiRequest(`/api/stats${q}`, { fresh: true });
+            hotList = next.hotWrongQuestions || [];
+            const slot = container.querySelector("#stats-hot-slot");
+            if (slot) { slot.innerHTML = renderHotWrongSectionHtml(hotList, selectedHotBank, isAdmin); bindHotWrongEvents(); }
+          } catch (err) { showToast(err.message, "bad"); }
+        }
+      });
+    }
     container.querySelector("#stats-hot-bank")?.addEventListener("change", (e) => {
       selectedHotBank = e.target.value;
       const slot = container.querySelector("#stats-hot-slot");

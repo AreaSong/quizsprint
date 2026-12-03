@@ -5,9 +5,9 @@ import { renderRichMarkdown } from "../markdown.js";
 import { formatShanghaiDateTime } from "../shanghai-time.js";
 
 export const exportSubmissionsCsv = (examTitle, subs) => {
-  const header = ["姓名", "学号", "得分", "是否及格", "阅卷状态", "答对题数", "总题数", "切屏次数", "用时(秒)", "交卷IP", "归属地", "终端设备", "异常标记", "交卷时间"];
+  const header = ["姓名", "学号", "所属组织/班级", "得分", "是否及格", "阅卷状态", "答对题数", "总题数", "切屏次数", "用时(秒)", "交卷IP", "归属地", "终端设备", "异常标记", "交卷时间"];
   const rows = subs.map((s) => [
-    s.studentName, s.studentNo, s.score, s.passed ? "及格" : "不及格",
+    s.studentName, s.studentNo, s.orgPath || s.groupName || "", s.score, s.passed ? "及格" : "不及格",
     s.manualGraded ? "已阅卷" : "待阅卷", s.correctCount, s.totalCount,
     s.tabSwitches, s.usedSeconds, s.submitIp || "", s.ipLocation || "",
     s.deviceSummary || "", (s.riskFlags || []).join("|"),
@@ -146,6 +146,16 @@ const renderAnalyticsBodyHtml = (ana) => {
           </tbody>
         </table>
       </div>
+      ${Array.isArray(ana.orgBreakdown) && ana.orgBreakdown.length ? `
+        <h4 style="margin:6px 0 4px;font-size:0.9rem;">按班级 / 组织成绩分布</h4>
+        <div class="table-wrap">
+          <table class="data-table" style="margin-top:0;">
+            <thead><tr><th>所属组织 / 班级</th><th>人数</th><th>均分</th><th>及格率</th><th>最高/最低</th></tr></thead>
+            <tbody>
+              ${ana.orgBreakdown.map((o) => `<tr><td>${escapeHtml(o.orgLabel || "未分配")}</td><td>${o.total ?? 0}</td><td>${o.avgScore}</td><td><span class="badge ${o.passRate < 60 ? "bad" : (o.passRate < 80 ? "warn" : "ok")}">${o.passRate}%</span></td><td>${o.maxScore} / ${o.minScore}</td></tr>`).join("")}
+            </tbody>
+          </table>
+        </div>` : ""}
     </div>
   `;
 };
@@ -155,6 +165,7 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated }) => {
   let analytics = null;
   let activeTab = "list";
   let filterStatus = "";
+  let filterOrg = "";
   let filterKw = "";
   let selectedQid = "";
 
@@ -212,15 +223,18 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated }) => {
 
   const renderModal = () => {
     modal.hidden = false;
+    const orgNames = [...new Set(subs.map((s) => s.orgPath || s.groupName || "未分配"))];
     const filteredSubs = subs.filter((s) => {
       if (filterStatus === "pending" && s.manualGraded) return false;
       if (filterStatus === "fail" && s.passed) return false;
       if (filterStatus === "cheat" && Number(s.tabSwitches || 0) === 0) return false;
-      if (filterKw && !`${s.studentName} ${s.studentNo}`.toLowerCase().includes(filterKw.toLowerCase())) return false;
+      const orgLabel = s.orgPath || s.groupName || "未分配";
+      if (filterOrg && orgLabel !== filterOrg) return false;
+      if (filterKw && !`${s.studentName} ${s.studentNo} ${orgLabel}`.toLowerCase().includes(filterKw.toLowerCase())) return false;
       return true;
     });
     modal.innerHTML = `
-      <div class="modal-card modal-shell" style="max-width:860px;">
+      <div class="modal-card modal-shell" style="max-width:920px;">
         <div class="modal-head">
           <h3>${escapeHtml(exam.title || "")} · 成绩与阅卷 (${subs.length})</h3>
           <div class="row-gap">
@@ -242,16 +256,18 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated }) => {
                 <option value="fail" ${filterStatus === "fail" ? "selected" : ""}>不及格</option>
                 <option value="cheat" ${filterStatus === "cheat" ? "selected" : ""}>有切屏记录</option>
               </select>
-              <input id="sub-f-kw" type="search" value="${escapeHtml(filterKw)}" placeholder="搜索姓名或学号..." style="flex:1;min-width:160px;">
+              ${orgNames.length > 1 ? `<select id="sub-f-org"><option value="">全部班级/组织</option>${orgNames.map((o) => `<option value="${escapeHtml(o)}" ${filterOrg === o ? "selected" : ""}>${escapeHtml(o)}</option>`).join("")}</select>` : ""}
+              <input id="sub-f-kw" type="search" value="${escapeHtml(filterKw)}" placeholder="搜索姓名、学号或班级..." style="flex:1;min-width:160px;">
             </div>
             <div class="table-wrap">
               <table class="data-table mobile-card-table" style="margin-top:0;">
-                <thead><tr><th>姓名</th><th>学号</th><th>得分/满分</th><th>状态</th><th>切屏 / IP 与风控</th><th>交卷时间</th><th>操作</th></tr></thead>
+                <thead><tr><th>姓名</th><th>学号</th><th>所属组织/班级</th><th>得分/满分</th><th>状态</th><th>切屏 / IP 与风控</th><th>交卷时间</th><th>操作</th></tr></thead>
                 <tbody>
                   ${filteredSubs.map((s) => `
                     <tr>
                       <td data-label="姓名">${escapeHtml(s.studentName)}</td>
                       <td data-label="学号">${escapeHtml(s.studentNo || "-")}</td>
+                      <td data-label="所属组织/班级" class="muted-text" style="font-size:0.78rem;">${escapeHtml(s.orgPath || s.groupName || "-")}</td>
                       <td data-label="得分/满分"><strong>${s.score}</strong> / ${exam.totalScore || 100}</td>
                       <td data-label="状态"><span class="badge ${s.passed ? "ok" : "bad"}">${s.passed ? "及格" : "不及格"}</span>${s.manualGraded ? "" : ' <span class="badge warn">待阅卷</span>'}</td>
                       <td data-label="切屏 / IP 与风控">
@@ -267,7 +283,7 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated }) => {
                         </div>
                       </td>
                     </tr>
-                  `).join("") || '<tr><td colspan="7" class="muted-text">暂无符合条件的交卷记录</td></tr>'}
+                  `).join("") || '<tr><td colspan="8" class="muted-text">暂无符合条件的交卷记录</td></tr>'}
                 </tbody>
               </table>
             </div>
@@ -276,9 +292,10 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated }) => {
       </div>`;
 
     modal.querySelector("#sub-close").addEventListener("click", () => { modal.hidden = true; });
-    modal.querySelector("#sub-csv").addEventListener("click", () => exportSubmissionsCsv(exam.title || "考试", subs));
+    modal.querySelector("#sub-csv").addEventListener("click", () => exportSubmissionsCsv(exam.title || "考试", filteredSubs));
     modal.querySelectorAll(".js-sub-tab").forEach((b) => b.addEventListener("click", () => { activeTab = b.dataset.tab; renderModal(); }));
     modal.querySelector("#sub-f-status")?.addEventListener("change", (e) => { filterStatus = e.target.value; renderModal(); });
+    modal.querySelector("#sub-f-org")?.addEventListener("change", (e) => { filterOrg = e.target.value; renderModal(); });
     modal.querySelector("#sub-f-kw")?.addEventListener("change", (e) => { filterKw = e.target.value; renderModal(); });
     modal.querySelector("#bq-q-sel")?.addEventListener("change", (e) => { selectedQid = e.target.value; renderModal(); });
     modal.querySelectorAll(".js-bq-set").forEach((b) => b.addEventListener("click", () => {

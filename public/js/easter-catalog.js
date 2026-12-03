@@ -1,0 +1,225 @@
+import { escapeHtml, showToast } from "./api.js";
+import { playEggSound } from "./easter-audio.js";
+import { playSparkBurst } from "./easter-fx.js";
+
+const EGG_STORE_KEY = "as_qb_v2_eggs";
+const SKIN_UNLOCK_THRESHOLD = 5;
+
+export const EGG_DEFINITIONS = [
+  { id: "streak_10", icon: "🔥", name: "手感发烫", desc: "练习模式连续答对 10 题", hint: "一口气连对 10 题试试看" },
+  { id: "streak_25", icon: "👑", name: "遇见真大神", desc: "练习模式连续答对 25 题", hint: "把连对纪录推到 25 题" },
+  { id: "streak_50", icon: "🏆", name: "题库收割机", desc: "练习模式连续答对 50 题", hint: "连对 50 题，让题库怀疑人生" },
+  { id: "perfect_exam", icon: "💯", name: "满贯通关", desc: "模拟考 ≥ 5 题且 100% 全对", hint: "在一场不少于 5 题的模拟考里拿下全对" },
+  { id: "wrong_5", icon: "🌧️", name: "温柔警报", desc: "练习模式连续答错 5 题", hint: "连续踩坑 5 次时会收到温柔提醒" },
+  { id: "wrong_10", icon: "🛡️", name: "逆风不屈", desc: "练习模式连续答错 10 题", hint: "就算连错 10 题也有专属护盾加油" },
+  { id: "comeback", icon: "⚡", name: "绝地反杀", desc: "连错 ≥ 5 题后立刻答对下一题", hint: "经历连错低谷后亲手止损翻盘" },
+  { id: "wrong_cleared", icon: "🧹", name: "功德圆满", desc: "清空某题库的全部错题本", hint: "把任意题库里的最后一道错题拿下" },
+  { id: "score_60", icon: "🎯", name: "60 分万岁", desc: "模拟考恰好考出 60~62 分", hint: "多一分浪费，少一分受罪的神奇分数" },
+  { id: "logo_tap", icon: "🌀", name: "好奇宝宝", desc: "短时间连点左上角 Logo 7 次", hint: "试着快速戳一戳左上角的图标" },
+  { id: "search_cipher", icon: "🔑", name: "接头暗号", desc: "在搜题中心输入隐藏暗号", hint: "去搜题框试试「不挂科」「42」或「抽签」" },
+  { id: "konami_skin", icon: "🕹️", name: "经典秘籍", desc: "键盘输入 ↑↑↓↓←→←→BA 解锁隐藏皮肤", hint: "键盘敲出游戏史最著名的十键秘籍" }
+];
+
+const DAILY_FORTUNES = [
+  { rank: "上上签", yi: "攻克多选题、顺手清空错题本", ji: "临交卷改掉第一直觉", tip: "今天手感在线，趁热刷一组最划算。" },
+  { rank: "上吉签", yi: "背题遮罩翻卡、整理易混概念", ji: "跳过题干里的「不正确」三个字", tip: "慢审题两秒，正确率直接起飞。" },
+  { rank: "中吉签", yi: "随机抽题检验薄弱点、用 AI 问懂错因", ji: "三长一短选最长", tip: "搞懂一道卡壳题，胜过盲刷十道熟题。" },
+  { rank: "稳过签", yi: "来一场 20 题模拟考找节奏", ji: "熬夜透支还不喝水", tip: "稳扎稳打，考场见真章。" },
+  { rank: "灵光签", yi: "回头重刷昨天标了模糊的题", ji: "眼高手低只看不选", tip: "今天记忆曲线很给力，复盘事半功倍。" },
+  { rank: "翻盘签", yi: "直面最不想碰的那章重点题", ji: "一连错几道就心态爆炸", tip: "现在踩的坑，都是在帮正式考试排雷。" }
+];
+
+const readEggStore = () => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(EGG_STORE_KEY) || "null");
+    if (raw && typeof raw === "object") {
+      return {
+        unlocked: raw.unlocked && typeof raw.unlocked === "object" ? raw.unlocked : {},
+        skinsUnlocked: Boolean(raw.skinsUnlocked),
+        muyuCount: Math.max(0, Number(raw.muyuCount || 0)),
+        lastNightNotice: String(raw.lastNightNotice || "")
+      };
+    }
+  } catch { /* ignore */ }
+  return { unlocked: {}, skinsUnlocked: false, muyuCount: 0, lastNightNotice: "" };
+};
+
+const writeEggStore = (data) => {
+  try { localStorage.setItem(EGG_STORE_KEY, JSON.stringify(data)); } catch { /* ignore */ }
+};
+
+export const getEggSnapshot = () => {
+  const store = readEggStore();
+  const count = EGG_DEFINITIONS.filter((d) => Boolean(store.unlocked[d.id])).length;
+  return {
+    ...store,
+    unlockedCount: count,
+    totalCount: EGG_DEFINITIONS.length,
+    skinsUnlocked: store.skinsUnlocked || count >= SKIN_UNLOCK_THRESHOLD
+  };
+};
+
+export const hasUnlockedHiddenSkins = () => getEggSnapshot().skinsUnlocked;
+
+export const getNightNoticeDate = () => readEggStore().lastNightNotice;
+
+export const markNightNoticeDate = (dateStr) => {
+  const store = readEggStore();
+  store.lastNightNotice = String(dateStr || "");
+  writeEggStore(store);
+};
+
+export const incrementMuyuCount = () => {
+  const store = readEggStore();
+  store.muyuCount = Math.max(0, Number(store.muyuCount || 0)) + 1;
+  writeEggStore(store);
+  return store.muyuCount;
+};
+
+let skinsUnlockedHook = null;
+export const setSkinsUnlockedHook = (fn) => { skinsUnlockedHook = fn; };
+
+/** 记录解锁一枚彩蛋；返回是否首次解锁以及是否刚刚解锁隐藏皮肤 */
+export const unlockEgg = (id, { silent = false } = {}) => {
+  const def = EGG_DEFINITIONS.find((d) => d.id === id);
+  if (!def) return { isNew: false, newlyUnlockedSkins: false };
+  const store = readEggStore();
+  const prevSkins = store.skinsUnlocked || Object.keys(store.unlocked).length >= SKIN_UNLOCK_THRESHOLD;
+  const isNew = !store.unlocked[id];
+  if (isNew) {
+    store.unlocked[id] = new Date().toISOString().slice(0, 16).replace("T", " ");
+  }
+  const nextCount = EGG_DEFINITIONS.filter((d) => Boolean(store.unlocked[d.id])).length;
+  if (id === "konami_skin" || nextCount >= SKIN_UNLOCK_THRESHOLD) store.skinsUnlocked = true;
+  writeEggStore(store);
+
+  const newlyUnlockedSkins = !prevSkins && store.skinsUnlocked;
+  if (newlyUnlockedSkins) skinsUnlockedHook?.();
+  if (isNew && !silent) {
+    const extra = newlyUnlockedSkins ? " · 已解锁 2 套隐藏皮肤！" : "";
+    showToast(`${def.icon} 解锁彩蛋「${def.name}」(${nextCount}/${EGG_DEFINITIONS.length})${extra}`, "ok");
+  }
+  return { isNew, newlyUnlockedSkins, count: nextCount, total: EGG_DEFINITIONS.length };
+};
+
+/** 计算今日固定运势签（同一天稳定一致，次日自动换签） */
+export const getTodayFortune = () => {
+  const d = new Date();
+  const key = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  let hash = 0;
+  for (let i = 0; i < key.length; i += 1) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  return { dateStr: key, ...DAILY_FORTUNES[hash % DAILY_FORTUNES.length] };
+};
+
+const renderMiniMuyuHtml = (count) => `
+  <div class="egg-toy-card" id="egg-modal-muyu">
+    <div class="egg-toy-head">
+      <div>
+        <strong>考前电子木鱼</strong>
+        <span class="muted-text" style="font-size:0.75rem;margin-left:6px;">点一下攒一点考前好运</span>
+      </div>
+      <span class="badge ok">功德 <span class="js-muyu-count">${count}</span></span>
+    </div>
+    <div class="egg-muyu-stage">
+      <button type="button" class="egg-muyu-btn js-muyu-tap" aria-label="敲击电子木鱼">
+        <span class="egg-muyu-emoji" aria-hidden="true">🪵</span>
+        <span>敲一下 · 期末必过</span>
+      </button>
+      <span class="egg-muyu-float-wrap" aria-hidden="true"></span>
+    </div>
+  </div>
+`;
+
+const renderMiniFortuneHtml = (f) => `
+  <div class="egg-toy-card">
+    <div class="egg-toy-head">
+      <strong>今日刷题运势签</strong>
+      <span class="badge project">${escapeHtml(f.rank)} · ${escapeHtml(f.dateStr)}</span>
+    </div>
+    <div class="egg-fortune-grid">
+      <div><span class="egg-ft-tag is-yi">宜</span> ${escapeHtml(f.yi)}</div>
+      <div><span class="egg-ft-tag is-ji">忌</span> ${escapeHtml(f.ji)}</div>
+    </div>
+    <p class="muted-text" style="margin:6px 0 0;font-size:0.78rem;">${escapeHtml(f.tip)}</p>
+  </div>
+`;
+
+export const bindMuyuInteraction = (rootEl) => {
+  const btn = rootEl?.querySelector(".js-muyu-tap");
+  const countEl = rootEl?.querySelector(".js-muyu-count");
+  const floatWrap = rootEl?.querySelector(".egg-muyu-float-wrap");
+  if (!btn) return;
+  const phrases = ["功德 +1", "逢考必过 +1", "蒙题全对 +1", "不挂科 +1", "稳住稳住 +1"];
+  btn.addEventListener("click", () => {
+    const next = incrementMuyuCount();
+    if (countEl) countEl.textContent = String(next);
+    playEggSound("muyu");
+    btn.classList.remove("is-hit");
+    void btn.offsetWidth;
+    btn.classList.add("is-hit");
+    if (floatWrap) {
+      const tip = document.createElement("span");
+      tip.className = "egg-muyu-float";
+      tip.textContent = next % 10 === 0 ? `✨ 功德 +${next}！` : phrases[next % phrases.length];
+      floatWrap.appendChild(tip);
+      setTimeout(() => tip.remove(), 820);
+    }
+    if (next === 20 || next === 108) {
+      const rect = btn.getBoundingClientRect();
+      playSparkBurst({ x: rect.left + rect.width / 2, y: rect.top, palette: "gold", count: 24 });
+      showToast(next === 108 ? "敲满 108 下啦！功德圆满，祝你门门高分过 ✨" : "连敲 20 下，考前心态稳稳拿捏 ✨", "ok");
+    }
+  });
+};
+
+/** 打开隐藏「彩蛋图鉴」弹窗（复用全局 #site-modal） */
+export const openEasterCatalogModal = () => {
+  const modal = document.getElementById("site-modal");
+  if (!modal) return;
+  delete modal.dataset.lockDismiss;
+  const snap = getEggSnapshot();
+  const fortune = getTodayFortune();
+  const pct = Math.round((snap.unlockedCount / snap.totalCount) * 100);
+  modal.hidden = false;
+  modal.innerHTML = `
+    <div class="modal-card modal-shell" style="max-width:680px;">
+      <div class="modal-head">
+        <div class="row-gap" style="gap:8px;">
+          <h3>彩蛋图鉴</h3>
+          <span class="badge ok">${snap.unlockedCount} / ${snap.totalCount}</span>
+        </div>
+        <button type="button" id="egg-cat-close" class="btn ghost tiny" data-modal-close>关闭</button>
+      </div>
+      <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+        <div class="egg-cat-summary">
+          <div class="row-gap" style="justify-content:space-between;font-size:0.8125rem;">
+            <span>已点亮 <strong>${snap.unlockedCount}</strong> 枚隐藏彩蛋${snap.skinsUnlocked ? " · 已解锁隐藏皮肤「黑板粉笔」「终端极客」" : ` · 集齐 ${SKIN_UNLOCK_THRESHOLD} 枚或输入秘籍可解锁隐藏皮肤`}</span>
+            <span class="muted-text">${pct}%</span>
+          </div>
+          <div class="progress-bar" style="margin-top:6px;"><span style="width:${pct}%"></span></div>
+        </div>
+        <div class="egg-cat-grid">
+          ${EGG_DEFINITIONS.map((def) => {
+            const unlockedAt = snap.unlocked[def.id];
+            return `
+              <div class="egg-cat-item ${unlockedAt ? "is-unlocked" : "is-locked"}">
+                <div class="egg-cat-icon">${unlockedAt ? def.icon : "❔"}</div>
+                <div class="egg-cat-info">
+                  <div class="egg-cat-name">${unlockedAt ? escapeHtml(def.name) : "未发现彩蛋"}</div>
+                  <div class="egg-cat-desc">${escapeHtml(unlockedAt ? def.desc : def.hint)}</div>
+                  ${unlockedAt ? `<div class="egg-cat-time">点亮于 ${escapeHtml(unlockedAt)}</div>` : ""}
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+        <div class="egg-toys-row">
+          ${renderMiniFortuneHtml(fortune)}
+          ${renderMiniMuyuHtml(snap.muyuCount)}
+        </div>
+      </div>
+    </div>
+  `;
+  modal.querySelector("#egg-cat-close")?.addEventListener("click", () => { modal.hidden = true; });
+  bindMuyuInteraction(modal.querySelector("#egg-modal-muyu"));
+};

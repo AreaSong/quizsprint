@@ -1,9 +1,10 @@
 import { initAiConfigModal } from "./ai-modal.js";
 import { apiRequest, escapeHtml, fetchBankQuestionsSafe, getCloudUser, getLocalAiConfig, setCloudSession, showToast } from "./api.js";
-import { applyAppearance, cycleTheme, initAppearanceControl } from "./appearance.js";
+import { applyAppearance, cycleTheme, initAppearanceControl, refreshAppearanceMenu } from "./appearance.js";
 import { initClientTelemetry, syncSecurityWatermark } from "./client-telemetry.js";
 import { initGlobalModalDismiss } from "./dialog.js";
 import { initDiagnostics } from "./diagnostics.js";
+import { initEasterEggs } from "./easter-eggs.js";
 import { initNiceSelects } from "./nice-select.js";
 import { buildHashForRoute, initGlobalHelpers, parseHashLocation } from "./router-helper.js";
 import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, openChangelogModal } from "./site-shell.js";
@@ -410,7 +411,10 @@ goHomeEl.addEventListener("keydown", (e) => {
 focusBackBtn?.addEventListener("click", () => navigate(focusBackTarget));
 document.getElementById("appearance-btn")?.addEventListener("click", (e) => {
   e.stopPropagation();
-  if (appearanceMenu) appearanceMenu.hidden = !appearanceMenu.hidden;
+  if (appearanceMenu) {
+    if (appearanceMenu.hidden) refreshAppearanceMenu(appearanceMenu);
+    appearanceMenu.hidden = !appearanceMenu.hidden;
+  }
 });
 
 document.getElementById("user-close").addEventListener("click", () => { userModal.hidden = true; });
@@ -454,6 +458,7 @@ const syncRouteFromHash = () => { const { route, params } = parseHashLocation(lo
 const bootstrap = async () => {
   initClientTelemetry(); initDiagnostics(); initSystemAndDisclaimerModals(); initGlobalModalDismiss(); initGlobalHelpers(); initNiceSelects();
   initAppearanceControl(appearanceMenu); applyAppearance();
+  initEasterEggs({ onSkinsUnlocked: () => refreshAppearanceMenu(appearanceMenu), onApplyTheme: () => applyAppearance(true, appearanceMenu) });
   await Promise.all([refreshBanks(), refreshAuth(), refreshSiteInfo()]);
   window.addEventListener("hashchange", syncRouteFromHash);
   syncRouteFromHash(); prefetchActiveBank();

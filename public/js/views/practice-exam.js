@@ -1,5 +1,6 @@
 import { printQuestionsDocument, saveBankPracticeState, saveGlobalSettings, showToast } from "../api.js";
 import { openConfirmDialog } from "../dialog.js";
+import { notifyMockExamResult } from "../easter-eggs.js";
 import { applySrsReview } from "./practice-notes.js";
 import { buildExamSetupHtml, shuffleArray } from "./practice-templates.js";
 
@@ -121,6 +122,7 @@ export const submitMockExam = async ({ bank, bankState, session, fullList, autoT
   saveBankPracticeState(bank.id, bankState, answeredCnt ? { answered: answeredCnt, correct: correctCnt, mode: "exam" } : null);
   const { score, correctCount } = calcMockExamScore(session, fullList);
   showToast(`交卷完成：得分 ${score}/${session.totalScore} 分（${correctCount}/${fullList.length}）`, score >= session.passScore ? "ok" : "bad");
+  notifyMockExamResult({ score, totalScore: session.totalScore, passScore: session.passScore, correctCount, totalCount: fullList.length });
   onDone?.();
 };
 

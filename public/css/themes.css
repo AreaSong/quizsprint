@@ -57,6 +57,49 @@
   --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.65);
 }
 
+/* 彩蛋解锁隐藏底色：黑板粉笔 & 终端极客 */
+:root[data-theme="chalkboard"] {
+  color-scheme: dark;
+  --bg: #12211a;
+  --surface: #182b22;
+  --surface-soft: #1f362b;
+  --surface-hover: #264235;
+  --ink: #f3f1e6;
+  --muted: #a6b9ad;
+  --line: rgba(243, 241, 230, 0.13);
+  --line-strong: rgba(243, 241, 230, 0.24);
+  --ok: #6ee7b7;
+  --ok-soft: rgba(110, 231, 183, 0.14);
+  --bad: #fda4af;
+  --bad-soft: rgba(253, 164, 175, 0.14);
+  --warn: #fde68a;
+  --warn-soft: rgba(253, 230, 138, 0.14);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 10px 26px rgba(0, 0, 0, 0.48);
+  --shadow-lg: 0 20px 46px rgba(0, 0, 0, 0.62);
+}
+
+:root[data-theme="terminal"] {
+  color-scheme: dark;
+  --bg: #070d0a;
+  --surface: #0c1611;
+  --surface-soft: #112019;
+  --surface-hover: #172b21;
+  --ink: #d7fbe8;
+  --muted: #76a98f;
+  --line: rgba(52, 211, 153, 0.16);
+  --line-strong: rgba(52, 211, 153, 0.32);
+  --ok: #34d399;
+  --ok-soft: rgba(52, 211, 153, 0.16);
+  --bad: #f87171;
+  --bad-soft: rgba(248, 113, 113, 0.16);
+  --warn: #fbbf24;
+  --warn-soft: rgba(251, 191, 36, 0.16);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.52);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 20px 52px rgba(0, 0, 0, 0.72);
+}
+
 /* 8 套双色渐变强调色（浅色系） */
 :root[data-accent="indigo"] { --accent: #2b5ce6; --accent-2: #4f46e5; --accent-hover: #1e4ad1; --accent-soft: #ebf1ff; --accent-fg: #2b5ce6; --accent-ink: #ffffff; }
 :root[data-accent="cyan"] { --accent: #0369a1; --accent-2: #0284c7; --accent-hover: #075985; --accent-soft: #e0f2fe; --accent-fg: #0369a1; --accent-ink: #ffffff; }

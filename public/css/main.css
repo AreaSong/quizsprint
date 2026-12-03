@@ -400,7 +400,8 @@ mark { background: #fef08a; color: #111827; padding: 0 2px; border-radius: 3px; 
   line-height: 1.6;
   word-break: break-word;
 }
-.ai-msg.user .ai-msg-bubble { background: var(--accent); color: var(--accent-ink); white-space: pre-wrap; }
+.ai-msg.user .ai-msg-bubble { background: var(--accent); color: var(--accent-ink); }
+.ai-msg.user .ai-msg-text { white-space: pre-wrap; }
 .ai-msg.assistant .ai-msg-bubble { max-width: 96%; background: var(--surface); border: 1px solid var(--line); color: var(--ink); }
 .ai-msg-bubble p { margin: 0 0 6px; }
 .ai-msg-bubble p:last-of-type { margin-bottom: 0; }
@@ -410,7 +411,7 @@ mark { background: #fef08a; color: #111827; padding: 0 2px; border-radius: 3px; 
 .ai-msg-bubble code { padding: 1px 5px; border-radius: 4px; background: var(--surface-soft); font-family: ui-monospace, Menlo, monospace; font-size: 0.75rem; }
 .ai-msg-bubble pre { margin: 6px 0; padding: 8px 10px; border-radius: 7px; background: var(--surface-soft); border: 1px solid var(--line); overflow-x: auto; }
 .ai-msg-bubble pre code { padding: 0; background: transparent; }
-.ai-msg-actions { display: flex; gap: 10px; margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--line); }
+.ai-msg-actions { display: flex; gap: 10px; margin-top: 6px; padding-top: 5px; border-top: 1px solid var(--line); white-space: normal; }
 .ai-act-btn { border: 0; background: transparent; padding: 0; font: inherit; font-size: 0.7188rem; color: var(--muted); cursor: pointer; }
 .ai-act-btn:hover { color: var(--accent-fg); }
 .ai-input-row { flex: none; display: flex; gap: 6px; }

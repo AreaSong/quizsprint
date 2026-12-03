@@ -205,8 +205,10 @@ body.is-resizing, body.is-resizing * { cursor: col-resize !important; user-selec
 /* AI 助教深色用户气泡底部操作栏对比度修复 */
 .ai-msg.user .ai-msg-actions { border-top-color: rgba(255, 255, 255, 0.24); }
 .ai-msg.user .ai-msg-actions .link-btn,
+.ai-msg.user .ai-msg-actions .ai-act-btn,
 .ai-msg.user .ai-msg-actions .muted-text { color: rgba(255, 255, 255, 0.88); }
-.ai-msg.user .ai-msg-actions .link-btn:hover { color: #ffffff; text-decoration: underline; }
+.ai-msg.user .ai-msg-actions .link-btn:hover,
+.ai-msg.user .ai-msg-actions .ai-act-btn:hover { color: #ffffff; text-decoration: underline; }
 
 /* 30 秒问题复现录制悬浮状态条 */
 .diag-rec-bar {

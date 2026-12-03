@@ -124,7 +124,7 @@ const renderMessagesBodyHtml = (sess, sending, elapsedSec, hasNoteHook) => {
   const items = messages.map((m, idx) => {
     const safeRole = m.role === "user" ? "user" : "assistant";
     const isUser = safeRole === "user";
-    const bodyHtml = isUser ? escapeHtml(m.content) : renderRichMarkdown(m.content || (sending ? "思考中..." : ""));
+    const bodyHtml = isUser ? `<div class="ai-msg-text">${escapeHtml(m.content)}</div>` : renderRichMarkdown(m.content || (sending ? "思考中..." : ""));
     const tLabel = formatChatTime(m.ts);
     const actionsHtml = `
       <div class="ai-msg-actions" style="justify-content:space-between;align-items:center;">

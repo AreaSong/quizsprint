@@ -82,6 +82,38 @@ export const listApiCurlExamples = (origin, key) => [
     path: "/api/banks/default/import",
     title: "批量导入",
     curl: curl(origin, key, "POST", "/api/banks/default/import", `{"skipIfExists":true,"questions":[${SAMPLE_Q}]}`)
+  },
+  {
+    group: "组织与用户 API",
+    id: "org-tree",
+    method: "GET",
+    path: "/api/admin/orgs",
+    title: "获取四级组织树与管理员",
+    curl: curl(origin, key, "GET", "/api/admin/orgs")
+  },
+  {
+    group: "组织与用户 API",
+    id: "org-create",
+    method: "POST",
+    path: "/api/admin/orgs",
+    title: "新建学院/专业/年级/班级",
+    curl: curl(origin, key, "POST", "/api/admin/orgs", '{"name":"计算机学院","type":"college","parentId":""}')
+  },
+  {
+    group: "组织与用户 API",
+    id: "org-managers",
+    method: "PUT",
+    path: "/api/admin/orgs/:orgId/managers",
+    title: "指派节点管理员（可多人）",
+    curl: curl(origin, key, "PUT", "/api/admin/orgs/组织ID/managers", '{"userIds":["用户ID1","用户ID2"]}')
+  },
+  {
+    group: "组织与用户 API",
+    id: "user-bind-org",
+    method: "PUT",
+    path: "/api/admin/users/:uid/profile",
+    title: "绑定/调整用户所属组织",
+    curl: curl(origin, key, "PUT", "/api/admin/users/用户ID/profile", '{"orgId":"组织ID"}')
   }
 ];
 

@@ -31,10 +31,10 @@ const buildBatchFormHtml = (orgUnits = [], isSuperAdmin = true) => `
 
         <div id="bu-pane-roster" class="stack-form" hidden>
           <div class="row-gap" style="justify-content:space-between;">
-            <span class="muted-text" style="font-size:0.75rem;">每行 1 人：<code>用户名,姓名,班级,初始密码(可选)</code>，支持逗号或 Tab 分隔（单次 ≤ 300 人）</span>
+            <span class="muted-text" style="font-size:0.75rem;">每行 1 人：<code>用户名,姓名,组织路径或班级,初始密码(可选)</code>，支持 <code>学院/专业/年级/班级</code> 斜杠路径与逗号/Tab 分隔（单次 ≤ 300 人）</span>
             <label class="btn ghost tiny">导入 CSV<input id="bu-csv-file" type="file" accept=".csv,.txt" hidden></label>
           </div>
-          <textarea id="bu-roster-text" rows="6" placeholder="20240101,张三,软工2401&#10;20240102,李四,软工2401,abc123"></textarea>
+          <textarea id="bu-roster-text" rows="6" placeholder="20240101,张三,计算机学院/软件工程/2024级/1班&#10;20240102,李四,计算机学院/软件工程/2024级/1班,abc123"></textarea>
           <div id="bu-roster-preview" class="muted-text" style="font-size:0.7813rem;">已识别 0 条有效记录</div>
         </div>
 
@@ -141,9 +141,9 @@ export const renderAccountsReceiptModal = (backdrop, res, close, title = "批量
         ${accounts.length ? `
           <div class="admin-table-wrap" style="max-height:300px;overflow-y:auto;">
             <table class="data-table" style="margin-top:0;">
-              <thead><tr><th>用户名</th><th>昵称</th><th>班级</th><th>初始密码</th></tr></thead>
+              <thead><tr><th>用户名</th><th>昵称</th><th>所属组织/班级</th><th>初始密码</th></tr></thead>
               <tbody>
-                ${previewRows.map((a) => `<tr><td><code>${escapeHtml(a.username)}</code></td><td>${escapeHtml(a.nickname || "-")}</td><td>${escapeHtml(a.groupName || "-")}</td><td><code>${escapeHtml(a.password)}</code></td></tr>`).join("")}
+                ${previewRows.map((a) => `<tr><td><code>${escapeHtml(a.username)}</code></td><td>${escapeHtml(a.nickname || "-")}</td><td>${escapeHtml(a.orgPath || a.groupName || "-")}</td><td><code>${escapeHtml(a.password)}</code></td></tr>`).join("")}
               </tbody>
             </table>
           </div>
@@ -165,7 +165,7 @@ export const renderAccountsReceiptModal = (backdrop, res, close, title = "批量
     showToast("已导出账号表格 (.csv)", "ok");
   });
   backdrop.querySelector("#bu-copy-all")?.addEventListener("click", () => {
-    const text = accounts.map((a) => `${a.username}\t${a.password}\t${a.nickname || ""}\t${a.groupName || ""}`).join("\n");
+    const text = accounts.map((a) => `${a.username}\t${a.password}\t${a.nickname || ""}\t${a.orgPath || a.groupName || ""}`).join("\n");
     navigator.clipboard?.writeText(text).then(() => showToast("已复制全部账号与密码", "ok")).catch(() => showToast("复制失败，请使用导出 CSV", "bad"));
   });
 };

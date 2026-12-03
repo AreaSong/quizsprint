@@ -1,6 +1,7 @@
 import { openQuestionAiDrawer } from "../ai-drawer.js";
 import { aiRequest, apiRequest, buildBankOptionsHtml, escapeHtml, getBankPracticeState, LETTERS, saveBankPracticeState, showToast, TYPE_LABELS } from "../api.js";
 import { openConfirmDialog } from "../dialog.js";
+import { renderSearchEasterCard } from "../easter-eggs.js";
 import { iconSvg } from "../icons.js";
 import { describeLabSpec } from "../labs/lab-grader.js";
 import { renderRichMarkdown, stripInlineImages } from "../markdown.js";
@@ -114,6 +115,7 @@ const buildSearchViewShell = (banks, activeBankId) => `
       </div>
     </div>
     <div class="view-scroll" style="margin-top:10px;">
+      <div id="search-egg-box" hidden></div>
       <div id="search-ai-box" class="search-ai-card" hidden></div>
       <div id="search-results"></div>
     </div>
@@ -134,6 +136,7 @@ export const renderSearchView = (container, ctx) => {
   const pagerEl = container.querySelector("#search-pager");
   const histEl = container.querySelector("#search-history-row");
   const toggleAllBtn = container.querySelector("#search-toggle-all");
+  const eggBox = container.querySelector("#search-egg-box");
   const aiBox = container.querySelector("#search-ai-box");
   const listEl = container.querySelector("#search-results");
 
@@ -158,6 +161,7 @@ export const renderSearchView = (container, ctx) => {
     if (resetPage) page = 1;
     const seq = ++searchSeq;
     const q = inputEl.value.trim();
+    renderSearchEasterCard(eggBox, q);
     if (q) { pushSearchHistory(q); renderHistory(); }
     const params = new URLSearchParams({ q, bankId: bankEl.value, type: typeEl.value, page: String(page), pageSize: String(pageSize) });
     try {
