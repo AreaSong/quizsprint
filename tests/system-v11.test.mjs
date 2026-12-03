@@ -72,7 +72,7 @@ test("v1.1 版本与 Schema 版本、滑动窗口限流、首装向导、站点�
     const info0 = await call("GET", "/api/site/info");
     assert.equal(info0.status, 200);
     assert.equal(info0.payload.version, APP_VERSION);
-    assert.equal(APP_VERSION, "1.3.0");
+    assert.equal(APP_VERSION, "1.4.0");
     assert.equal(info0.payload.needsSetup, true);
     assert.ok(Array.isArray(info0.payload.contentUpdates));
 

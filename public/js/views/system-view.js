@@ -57,7 +57,7 @@ const buildUpdateCardHtml = (st, checkResult, outputText) => {
       </div>
       <div class="sys-meta-box">
         <div class="row-gap" style="margin-bottom:4px;">
-          <span class="badge ok">版本 v${escapeHtml(st.appVersion || "1.3.0")}</span>
+          <span class="badge ok">版本 v${escapeHtml(st.appVersion || "1.4.0")}</span>
           <span class="badge">Schema v${escapeHtml(String(st.schemaVersion || 4))}</span>
           <strong>${st.isGitRepo ? `分支：${escapeHtml(st.branch)}` : "非 Git 仓库运行"}</strong>
         </div>
