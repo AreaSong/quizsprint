@@ -104,7 +104,7 @@ export const clearApiCache = (prefix = "") => {
 const invalidateCacheOnWrite = (url) => {
   const pathOnly = String(url || "").split("?")[0];
   if (pathOnly.startsWith("/api/ai/")) return;
-  if (pathOnly === "/api/user/progress") { clearApiCache("/api/stats"); return; }
+  if (pathOnly === "/api/user/progress" || pathOnly === "/api/user/study-time") { clearApiCache("/api/stats"); return; }
   clearApiCache();
 };
 
@@ -292,19 +292,44 @@ export const getBankPracticeState = (bankId) => {
 };
 
 const recordLocalDailyDelta = (dailyDelta) => {
-  if (!dailyDelta || (!dailyDelta.answered && !dailyDelta.seconds)) return;
+  if (!dailyDelta || (!dailyDelta.answered && !dailyDelta.seconds && !dailyDelta.newSession)) return;
   const stats = readJsonStorage("daily_stats", {});
   const today = shanghaiToday();
-  const cur = stats[today] || { answered: 0, correct: 0, seconds: 0 };
+  const cur = stats[today] || { answered: 0, correct: 0, seconds: 0, practiceSeconds: 0, reciteSeconds: 0, examSeconds: 0, searchSeconds: 0, sessions: 0 };
+  const sec = Number(dailyDelta.seconds || 0);
+  const modeKey = { recite: "reciteSeconds", exam: "examSeconds", search: "searchSeconds" }[dailyDelta.mode] || "practiceSeconds";
   stats[today] = {
     answered: cur.answered + Number(dailyDelta.answered || 0),
     correct: cur.correct + Number(dailyDelta.correct || 0),
-    seconds: cur.seconds + Number(dailyDelta.seconds || 0)
+    seconds: cur.seconds + sec,
+    practiceSeconds: (cur.practiceSeconds || 0) + (modeKey === "practiceSeconds" ? sec : 0),
+    reciteSeconds: (cur.reciteSeconds || 0) + (modeKey === "reciteSeconds" ? sec : 0),
+    examSeconds: (cur.examSeconds || 0) + (modeKey === "examSeconds" ? sec : 0),
+    searchSeconds: (cur.searchSeconds || 0) + (modeKey === "searchSeconds" ? sec : 0),
+    sessions: (cur.sessions || 0) + (dailyDelta.newSession ? 1 : 0)
   };
   writeJsonStorage("daily_stats", stats);
 };
 
 export const getLocalDailyStats = () => readJsonStorage("daily_stats", {});
+
+export const recordStudyTime = ({ mode = "practice", bankId = "", seconds = 0, newSession = false } = {}, opts = {}) => {
+  const sec = Math.min(300, Math.max(0, Math.trunc(Number(seconds) || 0)));
+  if (!sec && !newSession) return;
+  recordLocalDailyDelta({ seconds: sec, mode, newSession });
+  if (!currentCloudUser) return;
+  if (bankId && cloudBanksCache[bankId] && sec > 0) {
+    cloudBanksCache[bankId].studySeconds = Number(cloudBanksCache[bankId].studySeconds || 0) + sec;
+  }
+  clearApiCache("/api/stats");
+  fetch("/api/user/study-time", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mode, bankId, seconds: sec, newSession }),
+    keepalive: Boolean(opts.keepalive)
+  }).catch(() => {});
+};
 
 export const saveBankPracticeState = (bankId, state, dailyDelta = null) => {
   writeJsonStorage(`bank_${bankId}`, state);

@@ -3,6 +3,7 @@ import { openConfirmDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
 import { describeLabSpec } from "../labs/lab-grader.js";
 import { renderRichMarkdown, stripInlineImages } from "../markdown.js";
+import { startStudyTracker } from "../study-tracker.js";
 import { openQuestionEditorModal } from "./question-editor-modal.js";
 
 const highlightText = (text, keyword) => {
@@ -265,6 +266,7 @@ export const renderSearchView = (container, ctx) => {
     if (e.target.closest("#search-empty-ai")) runAiSolve();
   });
   listEl.addEventListener("toggle", syncToggleLabel, true);
+  startStudyTracker({ container, isAlive: () => !location.hash.startsWith("#") || location.hash === "#search", getMode: () => "search", getBankId: () => bankEl.value || "" });
 
   runSearch();
 };

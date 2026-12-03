@@ -2,6 +2,7 @@ import { apiRequest, escapeHtml, getCloudUser, showToast, TYPE_LABELS } from "..
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
 import { renderRichMarkdown } from "../markdown.js";
+import { startStudyTracker } from "../study-tracker.js";
 import { openCreateExamModal, openEditExamModal, openMySubmissionsModal, openSubmissionsModal } from "./exam-modals.js";
 import { bindAndRestoreExamInputs, renderExamQuestionInputHtml } from "./exam-room-inputs.js";
 
@@ -292,6 +293,7 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
   const submitNow = async () => {
     if (finished) return;
     finished = true;
+    studyTracker.stop();
     clearInterval(timer);
     document.removeEventListener("visibilitychange", onVis);
     try {
@@ -342,8 +344,10 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
   };
 
   let timer = null;
+  const studyTracker = startStudyTracker({ container, isAlive: () => !finished && Boolean(container.querySelector("#er-submit")), getMode: () => "exam", getBankId: () => exam.bankId || "" });
   const cleanupSession = () => {
     finished = true;
+    studyTracker.stop();
     if (timer) clearInterval(timer);
     document.removeEventListener("visibilitychange", onVis);
   };

@@ -38,6 +38,7 @@
   <link rel="stylesheet" href="/css/themes.css">
   <link rel="stylesheet" href="/css/mobile.css">
   <link rel="stylesheet" href="/css/motion.css">
+  <link rel="stylesheet" href="/css/stats.css">
 </head>
 <body>
   <div id="top-load-bar" class="top-load-bar" aria-hidden="true"></div>
@@ -65,6 +66,16 @@
           <button type="button" data-route="practice" class="top-nav-btn">在线刷题</button>
           <button type="button" data-route="exams" class="top-nav-btn">在线考试</button>
           <button type="button" data-route="search" class="top-nav-btn">搜题中心</button>
+          <div id="learning-nav-wrap" class="nav-dropdown-wrap">
+            <button type="button" id="learning-nav-btn" class="top-nav-btn" aria-expanded="false">我的学习 ▾</button>
+            <div id="learning-dropdown" class="dropdown-menu" hidden>
+              <button type="button" class="dropdown-item" data-learning-tab="wrong">我的错题本</button>
+              <button type="button" class="dropdown-item" data-learning-tab="favorite">我的收藏夹</button>
+              <button type="button" class="dropdown-item" data-learning-tab="notes">我的笔记</button>
+              <div class="dropdown-sep"></div>
+              <button type="button" class="dropdown-item" data-route="account">个人中心</button>
+            </div>
+          </div>
           <button type="button" data-route="stats" class="top-nav-btn">学习统计</button>
           <button type="button" id="top-admin-btn" data-route="manage" class="top-nav-btn" hidden>管理后台</button>
         </nav>

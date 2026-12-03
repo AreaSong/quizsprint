@@ -18,6 +18,7 @@ import { renderAccountView } from "./views/account-view.js";
 import { renderBanksView } from "./views/banks-view.js";
 import { renderExamsView } from "./views/exams-view.js";
 import { renderImportView } from "./views/import-view.js";
+import { renderLearningView } from "./views/learning-view.js";
 import { renderManageView } from "./views/manage-view.js";
 import { renderPracticeView } from "./views/practice-view.js";
 import { renderSearchView } from "./views/search-view.js";
@@ -30,6 +31,7 @@ const ROUTE_TITLES = {
   practice: "在线刷题",
   exams: "在线考试",
   search: "搜题中心",
+  learning: "我的学习",
   stats: "学习统计",
   account: "个人中心",
   manage: "试题管理",
@@ -105,7 +107,13 @@ const renderUserMenu = () => {
       <span class="muted-text">▾</span>
     </button>
     <div id="user-dropdown" class="dropdown-menu" ${userDropdownOpen ? "" : "hidden"}>
-      ${user ? `<button type="button" class="dropdown-item js-menu-account">个人中心</button>` : ""}
+      ${user ? `
+        <button type="button" class="dropdown-item" data-learning-tab="wrong">我的错题本</button>
+        <button type="button" class="dropdown-item" data-learning-tab="favorite">我的收藏夹</button>
+        <button type="button" class="dropdown-item" data-learning-tab="notes">我的笔记</button>
+        <div class="dropdown-sep"></div>
+        <button type="button" class="dropdown-item js-menu-account">个人中心</button>
+      ` : ""}
       ${appState.isAdmin ? `
         ${user ? `<div class="dropdown-sep"></div>` : ""}
         <button type="button" class="dropdown-item js-menu-manage">试题管理</button>
@@ -229,6 +237,7 @@ const navigate = (route, params = {}) => {
     if (location.hash !== targetHash) history.replaceState(null, "", targetHash);
   }
   document.querySelectorAll("[data-route]").forEach((btn) => btn.classList.toggle("active", btn.dataset.route === nextRoute));
+  document.getElementById("learning-nav-btn")?.classList.toggle("active", nextRoute === "learning" || nextRoute === "account");
   renderCurrentView();
 };
 
@@ -270,6 +279,7 @@ const renderCurrentView = () => {
   else if (appState.route === "practice") renderPracticeView(appMain, ctx);
   else if (appState.route === "exams") renderExamsView(appMain, ctx);
   else if (appState.route === "search") renderSearchView(appMain, ctx);
+  else if (appState.route === "learning") renderLearningView(appMain, ctx);
   else if (appState.route === "stats") renderStatsView(appMain, ctx);
   else if (appState.route === "account") renderAccountView(appMain, ctx);
   else if (appState.route === "manage") renderManageView(appMain, ctx);
@@ -358,6 +368,28 @@ const syncUserModalMode = () => {
 };
 
 document.addEventListener("click", (e) => {
+  const learnMenu = document.getElementById("learning-dropdown");
+  const learnBtn = document.getElementById("learning-nav-btn");
+  if (e.target.closest("#learning-nav-btn")) {
+    e.stopPropagation();
+    const nextOpen = Boolean(learnMenu?.hidden);
+    if (learnMenu) learnMenu.hidden = !nextOpen;
+    learnBtn?.setAttribute("aria-expanded", String(nextOpen));
+    return;
+  }
+  const ltabBtn = e.target.closest("[data-learning-tab]");
+  if (ltabBtn) {
+    if (learnMenu) learnMenu.hidden = true;
+    learnBtn?.setAttribute("aria-expanded", "false");
+    userDropdownOpen = false;
+    const dd = document.getElementById("user-dropdown");
+    if (dd) dd.hidden = true;
+    return navigate("learning", { tab: ltabBtn.dataset.learningTab });
+  }
+  if (learnMenu && !learnMenu.hidden && !e.target.closest("#learning-nav-wrap")) {
+    learnMenu.hidden = true;
+    learnBtn?.setAttribute("aria-expanded", "false");
+  }
   if (userDropdownOpen && !e.target.closest("#user-menu-wrap")) {
     userDropdownOpen = false;
     const dd = document.getElementById("user-dropdown");
@@ -367,7 +399,10 @@ document.addEventListener("click", (e) => {
     appearanceMenu.hidden = true;
   }
   const routeBtn = e.target.closest("[data-route]");
-  if (routeBtn) navigate(routeBtn.dataset.route);
+  if (routeBtn) {
+    if (learnMenu) learnMenu.hidden = true;
+    navigate(routeBtn.dataset.route);
+  }
 });
 const goHomeEl = document.getElementById("go-home");
 goHomeEl.addEventListener("click", () => navigate("banks"));

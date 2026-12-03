@@ -1,5 +1,6 @@
 import { escapeHtml, fetchBankQuestionsSafe, getBankPracticeState, getGlobalSettings, printQuestionsDocument, saveBankPracticeState, saveGlobalSettings, showToast } from "../api.js";
 import { openConfirmDialog } from "../dialog.js";
+import { startStudyTracker } from "../study-tracker.js";
 import { mountAiChatWidget } from "./ai-chat-widget.js";
 import { mountPracticeInteractiveLab } from "../labs/practice-lab-host.js";
 import { bindPaneResizers, bindSwipeNav, captureQuestionScroll, createEssayController, createNotesController, createPracticeKeydown, restoreQuestionScroll, syncQuestionHead } from "./practice-notes.js";
@@ -30,7 +31,7 @@ export const renderPracticeView = async (container, ctx) => {
   document.body.classList.toggle("immersive-mode", Boolean(settings.immersive));
   let mode = routeParams.mode || "order";
   if (mode === "recite") { settings.reciteMode = true; saveGlobalSettings(settings); mode = "order"; }
-  let typeFilter = ""; let chapterFilter = ""; let asideTab = "sheet"; let list = []; let currentIndex = 0;
+  let typeFilter = String(routeParams.typeFilter || ""); let chapterFilter = String(routeParams.chapterFilter || ""); let asideTab = "sheet"; let list = []; let currentIndex = 0;
   let multiDraft = new Set(); let drillRecords = {}; let examSession = null; let examTimer = null; let autoNextTimer = null; let keydownHandler = null;
   let aiWide = Number(settings.asideWidth || 332) >= 460; let pendingAiPrompt = "";
   let shellMounted = false; let lastRenderedQid = null; let lastRenderedAsideTab = "";
@@ -46,10 +47,7 @@ export const renderPracticeView = async (container, ctx) => {
   const stopTimer = () => { if (examTimer) clearInterval(examTimer); examTimer = null; };
   const clearKeydown = () => { if (keydownHandler) window.removeEventListener("keydown", keydownHandler); keydownHandler = null; };
   const activeRecordsMap = () => (examSession ? examSession.answers : (mode === "wrong" || mode === "hotWrong" ? drillRecords : bankState.records));
-  const computeBodyKey = (q, rec, showAnswerNow, isJustAns = false) => {
-    const inWrong = !examSession && (bankState.wrongIds || []).includes(q.id);
-    return [q.id, listVersion, showAnswerNow, Boolean(settings.reciteMode), inWrong, settings.shuffleOptions, Boolean(examSession), Boolean(examSession?.submitted), Boolean(rec), rec?.correct, (rec?.selected || []).join("\0"), isJustAns].join("|");
-  };
+  const computeBodyKey = (q, rec, showAns, isJust = false) => [q.id, listVersion, showAns, Boolean(settings.reciteMode), !examSession && (bankState.wrongIds || []).includes(q.id), settings.shuffleOptions, Boolean(examSession), Boolean(examSession?.submitted), Boolean(rec), rec?.correct, (rec?.selected || []).join("\0"), isJust].join("|");
   const notesCtrl = createNotesController({ container, bankId: bank.id, bankState, getList: () => list, onJump: (idx) => { essayCtrl.flush(); currentIndex = idx; multiDraft.clear(); renderMain(); } });
   const essayCtrl = createEssayController({
     container, bankId: bank.id, bankState,
@@ -57,12 +55,12 @@ export const renderPracticeView = async (container, ctx) => {
     onSynced: (q) => {
       if (lastRenderedQid !== q.id) return;
       const rec = activeRecordsMap()[q.id];
-      const showAns = (!examSession && settings.reciteMode) || (examSession ? examSession.submitted : Boolean(rec));
-      lastBodyKey = computeBodyKey(q, rec, showAns, false);
+      lastBodyKey = computeBodyKey(q, rec, (!examSession && settings.reciteMode) || (examSession ? examSession.submitted : Boolean(rec)), false);
     }
   });
   const flushPendingNote = () => { notesCtrl.flush(); essayCtrl.flush(); };
-  activePracticeCleanup = () => { flushPendingNote(); stopAutoNext(); stopTimer(); clearKeydown(); document.body.classList.remove("lab-studio-mode"); };
+  const studyTracker = startStudyTracker({ container, isAlive: () => !location.hash.startsWith("#") || location.hash === "#practice", getMode: () => (examSession ? "exam" : (settings.reciteMode ? "recite" : "practice")), getBankId: () => bank.id });
+  activePracticeCleanup = () => { studyTracker.stop(); flushPendingNote(); stopAutoNext(); stopTimer(); clearKeydown(); document.body.classList.remove("lab-studio-mode"); };
 
   const cachedOptions = (q) => {
     const key = `${q.id}_${settings.shuffleOptions}`;
@@ -493,5 +491,7 @@ export const renderPracticeView = async (container, ctx) => {
     if (bodyRebuilt) { bindAnswerActions(q); bindInputControls(q, showAnswerNow); }
     bindKeyboardAndTouch(q, opts, showAnswerNow);
   };
-  buildList(); renderMain();
+  buildList();
+  if (routeParams.targetQid) { const idx = list.findIndex((q) => q.id === String(routeParams.targetQid)); if (idx >= 0) currentIndex = idx; }
+  renderMain();
 };
