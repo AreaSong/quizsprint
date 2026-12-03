@@ -104,7 +104,8 @@ const buildUsersShellHtml = (regPolicy, isSuperAdmin) => `
   </div>
 `;
 
-const buildLastLoginHtml = (ll) => {
+const buildLastLoginHtml = (ll, isSuperAdmin = false) => {
+  if (!isSuperAdmin) return '<span class="muted-text" style="font-size:0.75rem;">仅超管可见</span>';
   if (!ll) return '<button type="button" class="usr-login-trigger js-usr-hist"><span class="muted-text" style="font-size:0.75rem;">暂无登录记录（点击查详情）</span></button>';
   const timeText = formatShanghaiDateTime(ll.createdAt) || "-";
   const devText = [ll.deviceModel, ll.osDetail, ll.browserDetail].filter(Boolean).join(" · ") || ll.device || "";
@@ -139,7 +140,7 @@ const buildUsersRowsHtml = (pageUsers, me, selectedIds, isSuperAdmin) => {
             ${mgrPills}
           </div>
         </td>
-        <td data-label="最近登录">${buildLastLoginHtml(u.lastLogin)}</td>
+        <td data-label="最近登录">${buildLastLoginHtml(u.lastLogin, isSuperAdmin)}</td>
         <td data-label="操作" class="mobile-card-actions">
           <div class="row-gap" style="gap:5px;flex-wrap:wrap;">
             <button type="button" class="btn ghost tiny js-usr-nick">改信息</button>

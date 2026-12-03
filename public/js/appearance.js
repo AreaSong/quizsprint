@@ -1,3 +1,7 @@
+import {
+  applyCustomAccentVars, bindAccentWheelEvents, buildAccentWheelHtml, clampHue, clampSat,
+  clearCustomAccentVars, DEFAULT_CUSTOM_HUE, DEFAULT_CUSTOM_SAT, syncAccentWheelUi, syncFaviconAndThemeColor
+} from "./accent-wheel.js";
 import { getGlobalSettings, saveGlobalSettings, showToast } from "./api.js";
 import { getEggSnapshot, hasUnlockedHiddenSkins, openEasterCatalogModal } from "./easter-catalog.js";
 
@@ -16,14 +20,14 @@ export const SECRET_THEME_OPTIONS = [
 ];
 
 export const ACCENT_OPTIONS = [
-  { id: "indigo", label: "靛蓝", grad: "linear-gradient(135deg,#2b5ce6,#6366f1)" },
-  { id: "cyan", label: "天青", grad: "linear-gradient(135deg,#0284c7,#06b6d4)" },
-  { id: "emerald", label: "翠绿", grad: "linear-gradient(135deg,#0f766e,#10b981)" },
-  { id: "amber", label: "暖橙", grad: "linear-gradient(135deg,#d97706,#f59e0b)" },
-  { id: "rose", label: "樱粉", grad: "linear-gradient(135deg,#e11d48,#f472b6)" },
-  { id: "violet", label: "紫罗兰", grad: "linear-gradient(135deg,#6d28d9,#a855f7)" },
-  { id: "crimson", label: "赤陶", grad: "linear-gradient(135deg,#c2410c,#ef4444)" },
-  { id: "slate", label: "石墨", grad: "linear-gradient(135deg,#1e293b,#475569)" }
+  { id: "indigo", label: "靛蓝", hue: 224, grad: "linear-gradient(135deg,#2b5ce6,#6366f1)" },
+  { id: "cyan", label: "天青", hue: 199, grad: "linear-gradient(135deg,#0284c7,#06b6d4)" },
+  { id: "emerald", label: "翠绿", hue: 168, grad: "linear-gradient(135deg,#0f766e,#10b981)" },
+  { id: "amber", label: "暖橙", hue: 32, grad: "linear-gradient(135deg,#d97706,#f59e0b)" },
+  { id: "rose", label: "樱粉", hue: 344, grad: "linear-gradient(135deg,#e11d48,#f472b6)" },
+  { id: "violet", label: "紫罗兰", hue: 263, grad: "linear-gradient(135deg,#6d28d9,#a855f7)" },
+  { id: "crimson", label: "赤陶", hue: 14, grad: "linear-gradient(135deg,#c2410c,#ef4444)" },
+  { id: "slate", label: "石墨", hue: 215, grad: "linear-gradient(135deg,#1e293b,#475569)" }
 ];
 
 export const PRESET_BUNDLES = [
@@ -36,13 +40,14 @@ export const PRESET_BUNDLES = [
 const ALL_THEMES = [...THEME_OPTIONS, ...SECRET_THEME_OPTIONS];
 const THEME_IDS = ALL_THEMES.map((t) => t.id);
 const BASE_THEME_IDS = THEME_OPTIONS.map((t) => t.id);
-const ACCENT_IDS = new Set(ACCENT_OPTIONS.map((a) => a.id));
+const ACCENT_IDS = new Set([...ACCENT_OPTIONS.map((a) => a.id), "custom"]);
 const DARK_THEMES = new Set(ALL_THEMES.filter((t) => t.dark).map((t) => t.id));
 const FONT_SCALES = [["compact", "紧凑"], ["normal", "标准"], ["large", "大字"]];
 const AMBIENTS = [["soft", "柔光渐变"], ["flat", "纯净素面"]];
 const EGG_MODES = [["full", "动效+音效"], ["visual", "仅动效"], ["off", "关闭"]];
 
 let themeSwitchTimer = null;
+let wheelPanelOpen = false;
 
 export const resolveEffectiveTheme = (pref) => {
   if (pref === "auto") {
@@ -67,9 +72,14 @@ const syncMenuHighlight = (menuEl, s) => {
     const p = PRESET_BUNDLES.find((x) => x.id === b.dataset.setPreset);
     b.classList.toggle("active", Boolean(p && p.theme === themePref && p.accent === accent && p.ambient === ambient));
   });
+  const hue = clampHue(s.customHue ?? DEFAULT_CUSTOM_HUE);
+  const sat = clampSat(s.customSat ?? DEFAULT_CUSTOM_SAT);
+  syncAccentWheelUi(menuEl, hue, sat, accent === "custom");
+  const panel = menuEl.querySelector("#accent-wheel-panel");
+  if (panel) panel.hidden = !wheelPanelOpen;
 };
 
-export const applyAppearance = (animate = false, menuEl = document.getElementById("appearance-menu")) => {
+export const applyAppearance = (animate = false, menuEl = document.getElementById("appearance-menu"), immediateFavicon = true) => {
   const root = document.documentElement;
   if (animate) {
     root.classList.add("theme-switching");
@@ -88,7 +98,13 @@ export const applyAppearance = (animate = false, menuEl = document.getElementByI
   root.dataset.ambient = ambient;
   root.dataset.fontScale = fontScale;
   root.style.colorScheme = scheme;
+  if (accent === "custom") {
+    applyCustomAccentVars(root, clampHue(s.customHue ?? DEFAULT_CUSTOM_HUE), clampSat(s.customSat ?? DEFAULT_CUSTOM_SAT), scheme === "dark");
+  } else {
+    clearCustomAccentVars(root);
+  }
   syncMenuHighlight(menuEl, s);
+  syncFaviconAndThemeColor(immediateFavicon);
 };
 
 export const cycleTheme = () => {
@@ -107,7 +123,10 @@ export const cycleTheme = () => {
 
 const buildMenuHtml = () => {
   const snap = getEggSnapshot();
+  const s = getGlobalSettings();
   const visibleThemes = snap.skinsUnlocked ? ALL_THEMES : THEME_OPTIONS;
+  const hue = clampHue(s.customHue ?? DEFAULT_CUSTOM_HUE);
+  const sat = clampSat(s.customSat ?? DEFAULT_CUSTOM_SAT);
   return `
     <div>
       <div class="appearance-label">精选皮肤套装</div>
@@ -129,8 +148,15 @@ const buildMenuHtml = () => {
       <div class="seg-row cols-2">${AMBIENTS.map(([k, lbl]) => `<button type="button" class="theme-seg-btn" data-set-ambient="${k}">${lbl}</button>`).join("")}</div>
     </div>
     <div>
-      <div class="appearance-label">主题渐变色</div>
-      <div class="accent-dots-grid">${ACCENT_OPTIONS.map((a) => `<button type="button" class="accent-dot" data-set-accent="${a.id}" title="${a.label}" style="background:${a.grad}"></button>`).join("")}</div>
+      <div class="appearance-head">
+        <span class="appearance-label">主题渐变色</span>
+        <button type="button" class="theme-seg-btn" style="padding:2px 8px;" data-toggle-wheel="1">环形色轮</button>
+      </div>
+      <div class="accent-dots-grid">
+        ${ACCENT_OPTIONS.map((a) => `<button type="button" class="accent-dot" data-set-accent="${a.id}" title="${a.label}" style="background:${a.grad}"></button>`).join("")}
+        <button type="button" class="accent-dot accent-wheel-trigger" data-toggle-wheel="1" title="自定义环形调色盘"></button>
+      </div>
+      ${buildAccentWheelHtml(hue, sat, wheelPanelOpen)}
     </div>
     <div>
       <div class="appearance-label">阅读字号</div>
@@ -156,41 +182,100 @@ export const refreshAppearanceMenu = (menuEl = document.getElementById("appearan
   syncMenuHighlight(menuEl, getGlobalSettings());
 };
 
+const applyWheelPreview = (menuEl, hue, sat, commit = false) => {
+  const root = document.documentElement;
+  const isDark = root.dataset.colorScheme === "dark";
+  root.dataset.accent = "custom";
+  const palette = applyCustomAccentVars(root, hue, sat, isDark);
+  menuEl.querySelectorAll("[data-set-accent], [data-set-preset]").forEach((b) => b.classList.remove("active"));
+  syncAccentWheelUi(menuEl, hue, sat, true);
+  syncFaviconAndThemeColor(commit);
+  if (!commit) return;
+  const s = getGlobalSettings();
+  s.accent = "custom";
+  s.customHue = hue;
+  s.customSat = sat;
+  s.customCss = {
+    accent: palette.accent, accent2: palette.accent2, accentHover: palette.accentHover,
+    accentSoft: palette.accentSoft, accentFg: palette.accentFg,
+    logoStart: palette.logoStart, logoEnd: palette.logoEnd
+  };
+  saveGlobalSettings(s);
+};
+
+const handleAppearanceMenuClick = (e, menuEl, liveWheel) => {
+  if (e.target.closest(".js-open-egg-catalog")) {
+    menuEl.hidden = true;
+    openEasterCatalogModal();
+    return;
+  }
+  if (e.target.closest("[data-toggle-wheel]")) {
+    const s = getGlobalSettings();
+    wheelPanelOpen = !wheelPanelOpen;
+    if (wheelPanelOpen && s.accent !== "custom") {
+      const presetMeta = ACCENT_OPTIONS.find((a) => a.id === s.accent);
+      liveWheel.hue = clampHue(s.customHue ?? presetMeta?.hue ?? DEFAULT_CUSTOM_HUE);
+      liveWheel.sat = clampSat(s.customSat ?? DEFAULT_CUSTOM_SAT);
+      applyWheelPreview(menuEl, liveWheel.hue, liveWheel.sat, true);
+    }
+    const panel = menuEl.querySelector("#accent-wheel-panel");
+    if (panel) panel.hidden = !wheelPanelOpen;
+    return;
+  }
+  const presetBtn = e.target.closest("[data-set-preset]");
+  const themeBtn = e.target.closest("[data-set-theme]");
+  const accentBtn = e.target.closest("[data-set-accent]");
+  const ambientBtn = e.target.closest("[data-set-ambient]");
+  const scaleBtn = e.target.closest("[data-set-scale]");
+  const eggBtn = e.target.closest("[data-set-egg]");
+  if (!presetBtn && !themeBtn && !accentBtn && !ambientBtn && !scaleBtn && !eggBtn) return;
+  const s = getGlobalSettings();
+  if (presetBtn) {
+    const p = PRESET_BUNDLES.find((x) => x.id === presetBtn.dataset.setPreset);
+    if (p) Object.assign(s, { theme: p.theme, accent: p.accent, ambient: p.ambient });
+    wheelPanelOpen = false;
+  }
+  if (themeBtn) s.theme = themeBtn.dataset.setTheme;
+  if (accentBtn) { s.accent = accentBtn.dataset.setAccent; wheelPanelOpen = false; }
+  if (ambientBtn) s.ambient = ambientBtn.dataset.setAmbient;
+  if (scaleBtn) s.fontScale = scaleBtn.dataset.setScale;
+  if (eggBtn) {
+    s.eggMode = eggBtn.dataset.setEgg;
+    const tip = s.eggMode === "off" ? "已关闭彩蛋反馈" : (s.eggMode === "visual" ? "彩蛋已切换为静音动效" : "彩蛋动效与轻音效已开启");
+    showToast(tip);
+  }
+  s.eyeCare = s.theme === "paper" || s.theme === "sage";
+  if (s.accent === "custom") {
+    const effDark = DARK_THEMES.has(resolveEffectiveTheme(s.theme));
+    const p = applyCustomAccentVars(document.documentElement, clampHue(s.customHue ?? liveWheel.hue), clampSat(s.customSat ?? liveWheel.sat), effDark);
+    s.customCss = {
+      accent: p.accent, accent2: p.accent2, accentHover: p.accentHover,
+      accentSoft: p.accentSoft, accentFg: p.accentFg, logoStart: p.logoStart, logoEnd: p.logoEnd
+    };
+  }
+  saveGlobalSettings(s);
+  applyAppearance(true, menuEl, true);
+};
+
 export const initAppearanceControl = (menuEl) => {
   if (!menuEl) return;
+  const initSettings = getGlobalSettings();
+  wheelPanelOpen = initSettings.accent === "custom";
+  const liveWheel = {
+    hue: clampHue(initSettings.customHue ?? DEFAULT_CUSTOM_HUE),
+    sat: clampSat(initSettings.customSat ?? DEFAULT_CUSTOM_SAT)
+  };
   refreshAppearanceMenu(menuEl);
-  applyAppearance(false, menuEl);
-  menuEl.addEventListener("click", (e) => {
-    if (e.target.closest(".js-open-egg-catalog")) {
-      menuEl.hidden = true;
-      openEasterCatalogModal();
-      return;
+  applyAppearance(false, menuEl, true);
+  bindAccentWheelEvents(menuEl, {
+    getState: () => liveWheel,
+    onChange: (hue, sat, commit) => {
+      liveWheel.hue = hue;
+      liveWheel.sat = sat;
+      applyWheelPreview(menuEl, hue, sat, commit);
     }
-    const presetBtn = e.target.closest("[data-set-preset]");
-    const themeBtn = e.target.closest("[data-set-theme]");
-    const accentBtn = e.target.closest("[data-set-accent]");
-    const ambientBtn = e.target.closest("[data-set-ambient]");
-    const scaleBtn = e.target.closest("[data-set-scale]");
-    const eggBtn = e.target.closest("[data-set-egg]");
-    if (!presetBtn && !themeBtn && !accentBtn && !ambientBtn && !scaleBtn && !eggBtn) return;
-    const s = getGlobalSettings();
-    if (presetBtn) {
-      const p = PRESET_BUNDLES.find((x) => x.id === presetBtn.dataset.setPreset);
-      if (p) Object.assign(s, { theme: p.theme, accent: p.accent, ambient: p.ambient });
-    }
-    if (themeBtn) s.theme = themeBtn.dataset.setTheme;
-    if (accentBtn) s.accent = accentBtn.dataset.setAccent;
-    if (ambientBtn) s.ambient = ambientBtn.dataset.setAmbient;
-    if (scaleBtn) s.fontScale = scaleBtn.dataset.setScale;
-    if (eggBtn) {
-      s.eggMode = eggBtn.dataset.setEgg;
-      const tip = s.eggMode === "off" ? "已关闭彩蛋反馈" : (s.eggMode === "visual" ? "彩蛋已切换为静音动效" : "彩蛋动效与轻音效已开启");
-      showToast(tip);
-    }
-    s.eyeCare = s.theme === "paper" || s.theme === "sage";
-    saveGlobalSettings(s);
-    applyAppearance(true, menuEl);
   });
+  menuEl.addEventListener("click", (e) => handleAppearanceMenuClick(e, menuEl, liveWheel));
   const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
-  mq?.addEventListener?.("change", () => { if (getGlobalSettings().theme === "auto") applyAppearance(true, menuEl); });
+  mq?.addEventListener?.("change", () => { if (getGlobalSettings().theme === "auto") applyAppearance(true, menuEl, true); });
 };

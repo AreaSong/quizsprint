@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { recordAuditLog } from "./lib/audit.mjs";
 import {
   buildClearSessionCookie, getAdminPassword,
-  getSessionIdFromRequest, getUserFromRequest, initAuthSecret, isAdminRequest, isUsingGeneratedPassword, verifyPassword
+  getAdminSessionIdFromRequest, getUserFromRequest, initAuthSecret, isAdminRequest, isUsingGeneratedPassword, verifyPassword
 } from "./lib/auth.mjs";
 import { startAutoBackupScheduler } from "./lib/auto-backup.mjs";
 import { closeAllDbs, getDb } from "./lib/db.mjs";
@@ -212,7 +212,7 @@ const handleApi = async (req, res, url) => {
     return sendJson(res, 200, { code: 200, admin: true, msg: "登录成功" }, { "Set-Cookie": ses.setCookie });
   }
   if (method === "POST" && pathname === "/api/auth/logout") {
-    const sid = getSessionIdFromRequest(req);
+    const sid = getAdminSessionIdFromRequest(req);
     if (sid) revokeSession(DATA_DIR, sid);
     return sendJson(res, 200, { code: 200, admin: false }, { "Set-Cookie": buildClearSessionCookie() });
   }

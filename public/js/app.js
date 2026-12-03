@@ -164,8 +164,8 @@ const prefetchActiveBank = () => {
   }, 320);
 };
 
-const refreshSiteInfo = async () => {
-  const info = await apiRequest("/api/site/info").catch(() => null);
+const refreshSiteInfo = async (fresh = false) => {
+  const info = await apiRequest("/api/site/info", { fresh }).catch(() => null);
   if (info) {
     appState.siteInfo = info;
     applySiteInfo(info, appState.isAdmin);
@@ -460,6 +460,7 @@ const bootstrap = async () => {
   initAppearanceControl(appearanceMenu); applyAppearance();
   initEasterEggs({ onSkinsUnlocked: () => refreshAppearanceMenu(appearanceMenu), onApplyTheme: () => applyAppearance(true, appearanceMenu) });
   await Promise.all([refreshBanks(), refreshAuth(), refreshSiteInfo()]);
+  window.addEventListener("qs-site-info-refresh", async () => { await refreshSiteInfo(true); syncSecurityWatermark({ siteInfo: appState.siteInfo, user: getCloudUser(), route: appState.route }); });
   window.addEventListener("hashchange", syncRouteFromHash);
   syncRouteFromHash(); prefetchActiveBank();
   maybeOpenSetupWizard(appState.siteInfo, async () => { await Promise.all([refreshAuth(), refreshSiteInfo()]); await refreshBanks(true); renderCurrentView(); });

@@ -1,4 +1,5 @@
 /** 前端非侵入式终端画像采集（Client Hints + 常规环境特征）与防外泄动态水印 */
+import { shanghaiToday } from "./shanghai-time.js";
 
 const DEV_ID_KEY = "qs_client_device_id";
 let cachedMeta = null;
@@ -134,7 +135,7 @@ export const syncSecurityWatermark = ({ siteInfo, user, route = "", forceExamWat
 
   const who = user ? `${user.nickname || user.username} (${user.username})` : "未登录访客";
   const ip = pub.clientIp || "";
-  const nowStr = new Date().toLocaleDateString("zh-CN");
+  const nowStr = shanghaiToday();
   const line1 = `${who}${wm.customText ? ` · ${wm.customText}` : ""}`;
   const line2 = `${ip || "QuizSprint"} · ${getOrCreateDeviceId() || ""} · ${nowStr}`;
   const key = `${line1}|${line2}`;

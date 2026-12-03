@@ -260,11 +260,16 @@ export const applySiteInfo = (info, isAdmin) => {
   const barText = document.getElementById("site-announcement-text");
   const barClose = document.getElementById("site-announcement-close");
   if (bar && barText) {
+    const maint = info.securityPublic?.maintenance || {};
+    const maintMsg = maint.enabled
+      ? `🛠️ 维护模式：${maint.message || "系统正在维护升级，请稍后再试"}${latestIsAdmin ? "（当前为管理员视角，不受限制）" : ""}`
+      : (maint.readonly ? `🔒 只读保护模式：当前暂不允许修改或提交${latestIsAdmin ? "（管理员不受限制）" : ""}` : "");
     const ann = String(cfg.announcement || "").trim();
-    const dismissed = sessionStorage.getItem("qs_dismiss_ann") === ann;
-    barText.textContent = ann ? `📢 ${ann}` : "";
-    bar.hidden = !ann || dismissed;
+    const dismissed = !maintMsg && sessionStorage.getItem("qs_dismiss_ann") === ann;
+    barText.textContent = maintMsg || (ann ? `📢 ${ann}` : "");
+    bar.hidden = (!maintMsg && !ann) || dismissed;
     if (barClose) {
+      barClose.hidden = Boolean(maintMsg);
       barClose.onclick = () => {
         if (ann) sessionStorage.setItem("qs_dismiss_ann", ann);
         bar.hidden = true;

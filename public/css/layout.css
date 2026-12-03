@@ -16,18 +16,16 @@
 }
 .brand-logo:hover { background: var(--surface-soft); }
 .brand-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
 }
-.brand-text strong { display: block; font-size: 0.9375rem; line-height: 1.15; color: var(--ink); }
-.brand-text span { display: block; font-size: 0.6875rem; color: var(--muted); }
+.brand-text strong { display: block; font-size: 0.9688rem; font-weight: 800; letter-spacing: -0.025em; line-height: 1.15; color: var(--ink); }
+.brand-text span { display: block; font-size: 0.6875rem; letter-spacing: 0.04em; color: var(--muted); }
 .side-label {
   font-size: 0.6875rem;
   font-weight: 700;

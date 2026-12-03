@@ -13,7 +13,9 @@ Environment=NODE_ENV=production
 # 前置本机 Nginx 反代时可改为 127.0.0.1；非 Cloudflare 环境建议开启 TRUST_CF_HEADER=0
 Environment=HOST=0.0.0.0
 Environment=PORT=8787
-Environment=AUTH_SECRET=replace-with-random-long-secret
+# 留空时系统会自动生成并持久化 32 字节随机签名密钥；如需固定请替换为高强度随机串
+# Environment=AUTH_SECRET=replace-with-32-plus-char-random-secret
+# Environment=TRUST_PROXY=1
 # Environment=TRUST_CF_HEADER=0
 
 [Install]

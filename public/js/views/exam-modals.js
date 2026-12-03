@@ -323,6 +323,9 @@ export const openEditExamModal = (modal, { exam, onUpdated }) => {
   modal.querySelector("#ex-e-cancel").addEventListener("click", closeModal);
   modal.querySelector("#ex-e-form").addEventListener("submit", async (e) => {
     e.preventDefault();
+    const pcOnlyChk = Boolean(modal.querySelector("#ex-e-pconly")?.checked);
+    const wasPcOnly = Array.isArray(exam.allowedDevices) && exam.allowedDevices.length === 1 && exam.allowedDevices[0] === "pc";
+    const nextAllowedDevices = pcOnlyChk ? ["pc"] : (wasPcOnly ? [] : (exam.allowedDevices || []));
     const payload = {
       title: modal.querySelector("#ex-e-title").value.trim(),
       durationMinutes: Number(modal.querySelector("#ex-e-dur").value),
@@ -333,7 +336,7 @@ export const openEditExamModal = (modal, { exam, onUpdated }) => {
       accessCode: modal.querySelector("#ex-e-code").value.trim(),
       targetOrgIds: orgPicker ? orgPicker.getSelectedIds() : (exam.targetOrgIds || []),
       allowedIps: modal.querySelector("#ex-e-ips")?.value.trim() || "",
-      allowedDevices: modal.querySelector("#ex-e-pconly")?.checked ? ["pc"] : [],
+      allowedDevices: nextAllowedDevices,
       enableWatermark: Boolean(modal.querySelector("#ex-e-wm")?.checked),
       maxTabSwitches: Number(modal.querySelector("#ex-e-tab").value),
       disableCopy: modal.querySelector("#ex-e-nocopy").checked,

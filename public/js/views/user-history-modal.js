@@ -1,4 +1,5 @@
-import { apiRequest, escapeHtml, showToast } from "../api.js";
+import { apiRequest, escapeHtml, getCloudUser, showToast } from "../api.js";
+import { openConfirmDialog } from "../dialog.js";
 import { formatShanghaiDateTime } from "../shanghai-time.js";
 import { formatDetailedDeviceHtml, quickBanIpDialog, renderNetPillHtml, renderRiskPillsHtml } from "./login-logs-panel.js";
 
@@ -21,6 +22,8 @@ export const openUserHistoryModal = async (user, { onChanged } = {}) => {
       return;
     }
     const { logs = [], devices = [], sessions = [] } = data;
+    const me = getCloudUser();
+    const isMe = Boolean(me && (me.id === user.id || me.username === user.username));
     backdrop.innerHTML = `
       <div class="modal-card modal-shell" style="max-width:820px;">
         <div class="modal-head">
@@ -29,7 +32,7 @@ export const openUserHistoryModal = async (user, { onChanged } = {}) => {
             <div class="dev-meta-line">活跃会话 ${sessions.length} · 已登记设备 ${devices.length} · 近期登录记录 ${logs.length} 条</div>
           </div>
           <div class="row-gap">
-            <button type="button" class="btn ghost-danger tiny js-uh-kick-user">强制全部下线</button>
+            <button type="button" class="btn ghost-danger tiny js-uh-kick-user" ${isMe ? 'disabled title="不能踢出当前登录的自己"' : ""}>强制全部下线</button>
             <button type="button" class="btn ghost tiny js-uh-close" data-modal-close>关闭</button>
           </div>
         </div>
@@ -85,6 +88,9 @@ export const openUserHistoryModal = async (user, { onChanged } = {}) => {
     `;
     backdrop.querySelector(".js-uh-close").addEventListener("click", close);
     backdrop.querySelector(".js-uh-kick-user").addEventListener("click", async () => {
+      if (isMe) return;
+      const ok = await openConfirmDialog({ title: "强制全部下线", message: `确定强制踢出「${user.username}」的全部在线设备吗？`, confirmText: "确认下线", danger: true });
+      if (!ok) return;
       try {
         const res = await apiRequest(`/api/admin/users/${encodeURIComponent(user.id)}/kick`, { method: "POST" });
         showToast(res.msg || "已强制下线", "ok");

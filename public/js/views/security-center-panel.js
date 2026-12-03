@@ -163,7 +163,7 @@ const buildPolicyFormHtml = (p, selfInfo, totpState) => {
           <button type="button" id="sp-wh-test" class="btn ghost tiny">测试推送</button>
         </div>
         <div class="sec-check-row">
-          ${[["brute_force_ban", "防爆破封IP"], ["account_locked", "账号锁定"], ["admin_login", "管理员登录"], ["high_audit", "高危审计"], ["exam_risk", "考场异常"]].map(([k, lbl]) => `
+          ${[["brute_force_ban", "防爆破封IP"], ["account_locked", "账号锁定"], ["ip_blocked", "IP拦截"], ["device_blocked", "设备拦截"], ["admin_login", "管理员登录"], ["high_audit", "高危审计"], ["exam_risk", "考场异常"]].map(([k, lbl]) => `
             <label class="sec-check-chip"><input class="js-sp-wh-ev" type="checkbox" value="${k}" ${checked(hasEv(k))}><span>${lbl}</span></label>
           `).join("")}
         </div>
@@ -349,6 +349,7 @@ export const mountSecurityCenterPanel = async (host) => {
     }
     try {
       await apiRequest("/api/admin/security/policy", { method: "PUT", body: JSON.stringify(payload) });
+      window.dispatchEvent(new CustomEvent("qs-site-info-refresh"));
       showToast("全部安全与风控策略已保存生效", "ok");
     } catch (err) { showToast(err.message, "bad"); }
   });

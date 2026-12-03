@@ -1,4 +1,5 @@
 import { escapeHtml, getCloudUser, showToast } from "./api.js";
+import { formatShanghaiDateTime, shanghaiNowIso } from "./shanghai-time.js";
 
 const MAX_RING = 100;
 const MAX_REC_EVENTS = 300;
@@ -30,7 +31,7 @@ export const sanitizeDiagnosticUrl = (rawUrl) => {
 };
 
 const pushEvent = (ev, { ringOnly = false } = {}) => {
-  const item = { time: new Date().toISOString(), route: location.hash || "#banks", ...ev };
+  const item = { time: shanghaiNowIso(), route: location.hash || "#banks", ...ev };
   if (!ringOnly && recording) {
     recording.events.push(item);
     if (recording.events.length > MAX_REC_EVENTS) recording.events.shift();
@@ -103,7 +104,7 @@ export const buildDiagnosticReport = ({ note = "", mode = "snapshot", events = r
   const errCount = events.filter((e) => e.kind !== "route" && e.kind !== "click" && e.kind !== "http").length;
   return {
     schema: "quizsprint-diagnostics-v1",
-    exportedAt: new Date().toISOString(),
+    exportedAt: shanghaiNowIso(),
     mode,
     ...(durationSec ? { durationSec } : {}),
     userNote: sanitizeDiagnosticText(note, 500),
@@ -129,7 +130,7 @@ export const buildDiagnosticReport = ({ note = "", mode = "snapshot", events = r
 };
 
 const downloadReportJson = (report) => {
-  const ts = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const ts = formatShanghaiDateTime(new Date()).replace(/[: ]/g, "-");
   const blob = new Blob([`${JSON.stringify(report, null, 2)}\n`], { type: "application/json;charset=utf-8;" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);

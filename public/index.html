@@ -4,16 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="QuizSprint 自托管在线题库、背题与防作弊组卷考试学习平台">
-  <meta name="theme-color" content="#2b5ce6">
+  <meta id="site-theme-color" name="theme-color" content="#2b5ce6">
   <title>QuizSprint · 自托管题库与在线考试学习平台</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link id="site-favicon" rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="manifest" href="/manifest.json">
   <style>html[data-theme="dark"]{background:#090a0d;color-scheme:dark}html[data-theme="midnight"]{background:#0b1220;color-scheme:dark}html[data-theme="chalkboard"]{background:#12211a;color-scheme:dark}html[data-theme="terminal"]{background:#070d0a;color-scheme:dark}html[data-theme="paper"]{background:#f4f1ea;color-scheme:light}html[data-theme="sage"]{background:#eaf1ec;color-scheme:light}html[data-theme="mist"]{background:#eef3f9;color-scheme:light}html[data-theme="light"]{background:#f8f9fa;color-scheme:light}</style>
   <script>
     try {
       var s = JSON.parse(localStorage.getItem("as_qb_v2_settings") || "null");
       var validT = { light: 1, mist: 1, paper: 1, sage: 1, midnight: 1, dark: 1, chalkboard: 1, terminal: 1 };
-      var validA = { indigo: 1, cyan: 1, emerald: 1, amber: 1, rose: 1, violet: 1, crimson: 1, slate: 1 };
+      var validA = { indigo: 1, cyan: 1, emerald: 1, amber: 1, rose: 1, violet: 1, crimson: 1, slate: 1, custom: 1 };
       var prefT = s && s.theme;
       var t = prefT === "auto"
         ? (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "midnight" : "light")
@@ -26,6 +26,10 @@
       root.dataset.theme = t; root.dataset.colorScheme = sch;
       root.dataset.accent = a; root.dataset.ambient = amb; root.dataset.fontScale = fs;
       root.style.colorScheme = sch;
+      if (a === "custom" && s && s.customCss) {
+        var cc = s.customCss;
+        [["--accent", cc.accent], ["--accent-2", cc.accent2], ["--accent-hover", cc.accentHover], ["--accent-soft", cc.accentSoft], ["--accent-fg", cc.accentFg], ["--accent-ink", "#ffffff"], ["--qs-logo-start", cc.logoStart], ["--qs-logo-end", cc.logoEnd], ["--qs-logo-foreground", "#ffffff"]].forEach(function (kv) { if (kv[1]) root.style.setProperty(kv[0], kv[1]); });
+      }
     } catch (e) {}
   </script>
   <link rel="stylesheet" href="/css/main.css">
@@ -50,7 +54,27 @@
         <div class="topbar-left">
           <div class="brand-logo" id="go-home" role="button" tabindex="0">
             <span class="brand-icon" aria-hidden="true">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" class="quizsprint-logo" role="img" aria-label="QuizSprint">
+                <defs>
+                  <linearGradient id="qs-logo-background" x1="0%" y1="65%" x2="100%" y2="25%">
+                    <stop offset="0%" stop-color="#2b5ce6" style="stop-color:var(--qs-logo-start,#2b5ce6)"/>
+                    <stop offset="100%" stop-color="#6366f1" style="stop-color:var(--qs-logo-end,#6366f1)"/>
+                  </linearGradient>
+                  <radialGradient id="qs-logo-highlight" cx="0%" cy="100%" r="76%">
+                    <stop offset="0%" stop-color="#ffffff" stop-opacity=".18"/>
+                    <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+                  </radialGradient>
+                  <linearGradient id="qs-logo-speed" x1="0%" y1="50%" x2="100%" y2="50%">
+                    <stop offset="0%" stop-color="#ffffff" style="stop-color:var(--qs-logo-foreground,#ffffff)" stop-opacity=".10"/>
+                    <stop offset="80%" stop-color="#ffffff" style="stop-color:var(--qs-logo-foreground,#ffffff)" stop-opacity="1"/>
+                  </linearGradient>
+                </defs>
+                <rect width="256" height="256" rx="71" fill="url(#qs-logo-background)"/>
+                <rect width="256" height="256" rx="71" fill="url(#qs-logo-highlight)"/>
+                <path fill="#ffffff" style="fill:var(--qs-logo-foreground,#ffffff)" d="M202 124 C204 80 169 43.5 124.5 43.5 C80.5 43.5 44.5 79.5 44.5 124 C44.5 148.5 55.8 169.5 75 184 C76 185 77.2 184.8 79 184.3 L126 169.5 Q128 168.7 129.3 170.5 L151.7 199 Q156 203.8 160.4 198.6 L234 115.2 L159.8 158.7 Q158.1 160 156.5 158.1 L144.7 144.5 Q141.1 139.9 136 142.8 L98.6 162.8 Q97.4 163.4 96 162.5 C82.3 153.8 74.5 139.5 74.5 123 C74.5 94.9 96.9 73 124.5 73 C152.3 73 173 94.8 173 122 C173 130.7 171 137.9 167 144 Z"/>
+                <path fill="url(#qs-logo-speed)" d="M49 201.4 Q47 202.1 47.1 203.5 Q47.3 205.2 51.5 204.7 L117.5 197.6 Q120.2 197.4 122 194.8 L125.1 190.5 Q129 184.3 122 185.3 Z"/>
+                <path fill="url(#qs-logo-speed)" d="M68 214.9 Q65 215.8 66.4 218 Q67.1 219.1 70.5 218.6 L104.9 215.2 Q107.4 214.9 109.2 212.4 L111.9 208.5 Q114.1 204.5 109 205.7 Z"/>
+              </svg>
             </span>
             <span class="brand-text">
               <strong id="site-brand-name">QuizSprint</strong>

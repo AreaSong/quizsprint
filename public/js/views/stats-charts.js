@@ -1,4 +1,5 @@
 import { escapeHtml } from "../api.js";
+import { shanghaiDayOfWeek } from "../shanghai-time.js";
 import { iconSvg } from "../icons.js";
 
 export const formatDuration = (sec) => {
@@ -72,7 +73,7 @@ export const renderDailyGoalBarHtml = (dailyGoal = {}, todayBucket = {}, { canCl
 
 export const renderHeatmapCardHtml = (heatmapDays = []) => {
   if (!heatmapDays.length) return "";
-  const firstDow = new Date(`${heatmapDays[0].date}T00:00:00+08:00`).getDay();
+  const firstDow = shanghaiDayOfWeek(heatmapDays[0].date);
   const padCount = (firstDow + 6) % 7;
   const cells = [...Array(padCount).fill(null), ...heatmapDays];
   const scoreOf = (d) => Number(d?.answered || 0) * 40 + Number(d?.seconds || 0);

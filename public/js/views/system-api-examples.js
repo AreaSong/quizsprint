@@ -162,7 +162,7 @@ export const buildApiKeyCardHtml = (apiKey, origin = "") => {
     <div class="row-gap" style="justify-content:space-between;">
       <div>
         <h3 style="margin:0;font-size:1rem;">外部调用 API 密钥（CRUD）</h3>
-        <span class="muted-text">请求头带 <code>X-API-Key</code> 或 <code>Authorization: Bearer</code>，等同管理员。type：0 单选 / 1 多选 / 2 填空 / 3 判断 / 4 简答 / 5 不定项。本机写默认库可免密。范例只覆盖油猴与题库读写。</span>
+        <span class="muted-text">请求头带 <code>X-API-Key</code> 或 <code>Authorization: Bearer</code>，等同超级管理员。type：0 单选 / 1 多选 / 2 填空 / 3 判断 / 4 简答 / 5 不定项 / 6 实操 / 7 排序 / 8 配对 / 9 实验。本机写默认库可免密，范例覆盖油猴、题库与组织/学员接口。</span>
       </div>
     </div>
     <div class="row-gap">

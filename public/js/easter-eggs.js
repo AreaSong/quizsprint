@@ -11,6 +11,7 @@ import {
   unlockEgg
 } from "./easter-catalog.js";
 import { playConfetti, playGentleRain, playSparkBurst, pulseQuestionCard, showEggBanner } from "./easter-fx.js";
+import { shanghaiNowParts } from "./shanghai-time.js";
 
 const KONAMI_SEQ = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
 
@@ -333,17 +334,15 @@ const bindKonamiEgg = () => {
 const maybeShowLateNightCare = () => {
   setTimeout(() => {
     if (!isEggsEnabled()) return;
-    const now = new Date();
-    const hour = now.getHours();
+    const { hour, hm, date: today } = shanghaiNowParts();
     if (hour >= 5) return;
-    const today = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
     if (getNightNoticeDate() === today) return;
     markNightNoticeDate(today);
     const curTheme = getGlobalSettings().theme || "light";
     const needDarkHint = curTheme !== "midnight" && curTheme !== "dark" && curTheme !== "chalkboard" && curTheme !== "terminal";
     showEggBanner({
       badge: "🌙 深夜陪伴",
-      title: `都 ${String(hour).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")} 啦还在卷？`,
+      title: `都 ${hm} 啦还在卷？`,
       subtitle: "记得喝口水、保护眼睛，早点睡记忆效果反而更好哦",
       tone: "rain",
       actionLabel: needDarkHint ? "切换星夜护眼" : "",

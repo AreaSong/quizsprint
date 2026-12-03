@@ -1,6 +1,7 @@
 import { escapeHtml, showToast } from "./api.js";
 import { playEggSound } from "./easter-audio.js";
 import { playSparkBurst } from "./easter-fx.js";
+import { formatShanghaiDateTime, shanghaiToday } from "./shanghai-time.js";
 
 const EGG_STORE_KEY = "as_qb_v2_eggs";
 const SKIN_UNLOCK_THRESHOLD = 5;
@@ -29,19 +30,39 @@ const DAILY_FORTUNES = [
   { rank: "翻盘签", yi: "直面最不想碰的那章重点题", ji: "一连错几道就心态爆炸", tip: "现在踩的坑，都是在帮正式考试排雷。" }
 ];
 
+const migrateEggUnlockTimesToShanghai = (unlocked) => {
+  const next = { ...unlocked };
+  for (const [k, v] of Object.entries(next)) {
+    const text = String(v || "").trim();
+    if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(text)) {
+      const converted = formatShanghaiDateTime(`${text.replace(" ", "T")}:00Z`).slice(0, 16);
+      if (converted) next[k] = converted;
+    }
+  }
+  return next;
+};
+
 const readEggStore = () => {
   try {
     const raw = JSON.parse(localStorage.getItem(EGG_STORE_KEY) || "null");
     if (raw && typeof raw === "object") {
+      let unlocked = raw.unlocked && typeof raw.unlocked === "object" ? raw.unlocked : {};
+      let tzVersion = Number(raw.tzVersion || 0);
+      if (tzVersion < 1 && Object.keys(unlocked).length) {
+        unlocked = migrateEggUnlockTimesToShanghai(unlocked);
+        tzVersion = 1;
+        writeEggStore({ ...raw, unlocked, tzVersion });
+      }
       return {
-        unlocked: raw.unlocked && typeof raw.unlocked === "object" ? raw.unlocked : {},
+        unlocked,
+        tzVersion: Math.max(1, tzVersion),
         skinsUnlocked: Boolean(raw.skinsUnlocked),
         muyuCount: Math.max(0, Number(raw.muyuCount || 0)),
         lastNightNotice: String(raw.lastNightNotice || "")
       };
     }
   } catch { /* ignore */ }
-  return { unlocked: {}, skinsUnlocked: false, muyuCount: 0, lastNightNotice: "" };
+  return { unlocked: {}, tzVersion: 1, skinsUnlocked: false, muyuCount: 0, lastNightNotice: "" };
 };
 
 const writeEggStore = (data) => {
@@ -87,7 +108,7 @@ export const unlockEgg = (id, { silent = false } = {}) => {
   const prevSkins = store.skinsUnlocked || Object.keys(store.unlocked).length >= SKIN_UNLOCK_THRESHOLD;
   const isNew = !store.unlocked[id];
   if (isNew) {
-    store.unlocked[id] = new Date().toISOString().slice(0, 16).replace("T", " ");
+    store.unlocked[id] = formatShanghaiDateTime(new Date()).slice(0, 16);
   }
   const nextCount = EGG_DEFINITIONS.filter((d) => Boolean(store.unlocked[d.id])).length;
   if (id === "konami_skin" || nextCount >= SKIN_UNLOCK_THRESHOLD) store.skinsUnlocked = true;
@@ -102,10 +123,9 @@ export const unlockEgg = (id, { silent = false } = {}) => {
   return { isNew, newlyUnlockedSkins, count: nextCount, total: EGG_DEFINITIONS.length };
 };
 
-/** 计算今日固定运势签（同一天稳定一致，次日自动换签） */
+/** 计算今日固定运势签（按东八区北京时间日期稳定一致，次日自动换签） */
 export const getTodayFortune = () => {
-  const d = new Date();
-  const key = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  const key = shanghaiToday();
   let hash = 0;
   for (let i = 0; i < key.length; i += 1) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
   return { dateStr: key, ...DAILY_FORTUNES[hash % DAILY_FORTUNES.length] };

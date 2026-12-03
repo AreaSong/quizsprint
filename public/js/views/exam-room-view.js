@@ -220,13 +220,16 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
   };
 
   let timer = null;
-  if (exam.enableWatermark) syncSecurityWatermark({ user: getCloudUser(), route: "exams", forceExamWatermark: true });
+  if (exam.enableWatermark) {
+    const wmSite = { securityPublic: { watermark: { enabled: true, customText: exam.watermarkMeta?.customText || "" }, clientIp: exam.watermarkMeta?.clientIp || "" } };
+    syncSecurityWatermark({ siteInfo: wmSite, user: getCloudUser(), route: "exams", forceExamWatermark: true });
+  }
   const studyTracker = startStudyTracker({ container, isAlive: () => !finished && Boolean(container.querySelector("#er-submit")), getMode: () => "exam", getBankId: () => exam.bankId || "" });
   const onBeforeUnload = (e) => { if (!finished) { e.preventDefault(); e.returnValue = ""; } };
 
-  const cleanupSession = () => {
+  const cleanupSession = ({ keepWatermark = false } = {}) => {
     finished = true;
-    if (exam.enableWatermark) syncSecurityWatermark({ user: getCloudUser(), route: "", forceExamWatermark: false });
+    if (exam.enableWatermark && !keepWatermark) syncSecurityWatermark({ user: getCloudUser(), route: "", forceExamWatermark: false });
     clearTimeout(cloudDraftTimer);
     studyTracker.stop();
     if (timer) { clearInterval(timer); timer = null; }
@@ -257,7 +260,7 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
           usedSeconds: Math.round((Date.now() - startTime) / 1000)
         })
       });
-      cleanupSession();
+      cleanupSession({ keepWatermark: true });
       clearExamDraft(exam.id);
       renderSubmitResultView(container, exam, res.submission, fallbackScore, onBackExams);
     } catch (err) {

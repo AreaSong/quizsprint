@@ -1,6 +1,6 @@
-const CACHE_NAME = "quizsprint-shell-v1";
+const CACHE_NAME = "quizsprint-shell-v2";
 const DATA_CACHE = "quizsprint-data-v1";
-const SHELL_ASSETS = ["/", "/index.html", "/favicon.svg", "/manifest.json"];
+const SHELL_ASSETS = ["/", "/index.html", "/favicon.svg", "/logo.svg", "/manifest.json"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

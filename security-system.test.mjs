@@ -3,14 +3,18 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { buildUserCookie, createUserToken } from "./lib/auth.mjs";
+import { buildUserCookie, createSessionToken, createUserToken, isAdminRequest } from "./lib/auth.mjs";
+import { createBackupBuffer, getDb } from "./lib/db.mjs";
+import { restoreDatabaseFromBuffer } from "./lib/db-restore.mjs";
 import { checkDevicePolicy, inspectClientTelemetry } from "./lib/device-telemetry.mjs";
 import { createExamStore } from "./lib/exam-store.mjs";
 import { handleExtraRoutes } from "./lib/extra-routes.mjs";
 import { classifyIpNetwork, extractCloudflareGeoHint, isLikelyProxyIsp, isValidIpOrCidr, matchIpOrCidr, normalizeIspName } from "./lib/ip-intel.mjs";
 import { aggregateLoginLogsByIp, listLoginLogs } from "./lib/login-log.mjs";
-import { enforceRequestSecurity } from "./lib/security-guard.mjs";
-import { addIpRule, saveSecurityPolicy } from "./lib/security-policy.mjs";
+import { createOrgUnit, deleteOrgUnit, setOrgManagers } from "./lib/org-store.mjs";
+import { createAdminPasswordSession, enforceRequestSecurity } from "./lib/security-guard.mjs";
+import { addIpRule, getSecurityPolicy, listIpRules, saveSecurityPolicy } from "./lib/security-policy.mjs";
+import { listActiveSessions, listInviteCodes, revokeSession } from "./lib/session-store.mjs";
 import { createStore } from "./lib/store.mjs";
 import { generateTotpCode } from "./lib/totp.mjs";
 import { createUserStore } from "./lib/user-store.mjs";
@@ -468,6 +472,85 @@ test("安全边界回归：改资料保留 sid、防管理员自锁、注册防�
     assert.ok(mine);
     assert.equal(mine.isCurrent, true);
     assert.equal(mine.ip, "10.0.0.77");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("全局巡检回归：纵向越权拦截、旧Cookie并发幂等、门禁全路由、Bearer吊销、僵尸会话与热恢复", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "qb-global-audit-"));
+  const uploadsDir = path.join(tmpDir, "uploads");
+  fs.mkdirSync(uploadsDir, { recursive: true });
+  try {
+    const store = createStore(tmpDir);
+    const userStore = createUserStore(tmpDir);
+    const examStore = createExamStore(tmpDir);
+    const call = makeCaller({ store, userStore, examStore, dataDir: tmpDir, uploadsDir });
+
+    // 1. P0-1：班级管理员不能操作归属于该班级的上级学院管理员或同级管理员
+    const col = createOrgUnit(tmpDir, { name: "信工学院", type: "college" }).unit;
+    const maj = createOrgUnit(tmpDir, { name: "软件工程", type: "major", parentId: col.id }).unit;
+    const grd = createOrgUnit(tmpDir, { name: "2026级", type: "grade", parentId: maj.id }).unit;
+    const cls = createOrgUnit(tmpDir, { name: "软工1班", type: "class", parentId: grd.id }).unit;
+    const { user: dean } = userStore.register({ username: "dean_u", password: "Pass123", orgId: cls.id });
+    const { user: clsMgr } = userStore.register({ username: "clsmgr_u", password: "Pass123", orgId: cls.id });
+    const { user: stu } = userStore.register({ username: "stu_u", password: "Pass123", orgId: cls.id });
+    setOrgManagers(tmpDir, col.id, [dean.id]);
+    setOrgManagers(tmpDir, cls.id, [clsMgr.id]);
+    const clsCookie = buildUserCookie(createUserToken(clsMgr)).split(";")[0];
+
+    const hijackDean = await call("POST", `/api/admin/users/${dean.id}/password`, { newPassword: "Hacked123" }, { cookie: clsCookie, admin: false });
+    assert.equal(hijackDean.status, 403);
+    const batchHijack = await call("POST", "/api/admin/users/batch-action", { ids: [dean.id, clsMgr.id, stu.id], action: "disable" }, { cookie: clsCookie, admin: false });
+    assert.equal(batchHijack.status, 200);
+    assert.equal(batchHijack.payload.affected, 1);
+
+    // 2. P0-2：并发补登幂等防重（maxConcurrentPerUser=1 也不自踢）
+    saveSecurityPolicy(tmpDir, { sessions: { maxConcurrentPerUser: 1 } });
+    const legDeanCookie = buildUserCookie(createUserToken(dean)).split(";")[0];
+    const [m1, m2] = await Promise.all([
+      call("GET", "/api/user/me", null, { cookie: legDeanCookie, headers: { "x-forwarded-for": "10.0.0.21" } }),
+      call("GET", "/api/user/me", null, { cookie: legDeanCookie, headers: { "x-forwarded-for": "10.0.0.21" } })
+    ]);
+    assert.equal(m1.status, 200);
+    assert.equal(m2.status, 200);
+    const deanSes = listActiveSessions(tmpDir, { userId: dean.id });
+    assert.equal(deanSes.length, 1);
+
+    // 3. P0-4：后台 IP 白名单覆盖 /api/banks 与 /questions 写接口，维护模式覆盖油猴路由
+    addIpRule(tmpDir, { ruleType: "admin_whitelist", cidr: "10.0.0.1" });
+    saveSecurityPolicy(tmpDir, { access: { adminIpWhitelistOnly: true }, maintenance: { enabled: true, message: "维护中" } });
+    const blkBankWrite = await call("POST", "/api/banks", { name: "越权建库" }, { runGuard: true, admin: true, headers: { "x-forwarded-for": "198.51.100.77" } });
+    assert.equal(blkBankWrite.status, 403);
+    const blkLegacyMaint = await call("POST", "/questions", { title: "维护写题" }, { runGuard: true, headers: { "x-forwarded-for": "10.0.0.1" } });
+    assert.equal(blkLegacyMaint.status, 503);
+    saveSecurityPolicy(tmpDir, { access: { adminIpWhitelistOnly: false }, maintenance: { enabled: false } });
+
+    // 4. P0-5：Bearer 管理口令 Token 被吊销后立即失效
+    const admSes = createAdminPasswordSession(tmpDir, { headers: {}, socket: { remoteAddress: "127.0.0.1" } });
+    const bearerTok = createSessionToken({ sessionId: admSes.sessionId, ttlMs: 3600_000 });
+    assert.equal(isAdminRequest({ headers: { authorization: `Bearer ${bearerTok}` } }, "", userStore), true);
+    revokeSession(tmpDir, admSes.sessionId);
+    assert.equal(isAdminRequest({ headers: { authorization: `Bearer ${bearerTok}` } }, "", userStore), false);
+
+    // 5. P1：冻结/删号清除僵尸会话、删组织清空邀请码 group_name、热恢复保留安全表
+    userStore.adminSetDisabled(dean.id, true);
+    assert.equal(listActiveSessions(tmpDir, { userId: dean.id }).length, 0);
+    const inv = await call("POST", "/api/admin/invites", { code: "CLS01", orgId: cls.id }, { admin: true });
+    assert.equal(inv.status, 200);
+    const bakBuf = createBackupBuffer(tmpDir);
+    deleteOrgUnit(tmpDir, cls.id);
+    const afterDelInv = listInviteCodes(tmpDir).find((x) => x.code === "CLS01");
+    assert.equal(afterDelInv.orgId, "");
+    assert.equal(afterDelInv.groupName, "");
+
+    // 恢复备份后应完整还原邀请码、IP 规则与安全策略
+    saveSecurityPolicy(tmpDir, { password: { minLength: 12 } });
+    const rest = restoreDatabaseFromBuffer(tmpDir, bakBuf, uploadsDir);
+    assert.equal(rest.ok, true);
+    assert.ok(listInviteCodes(tmpDir).some((x) => x.code === "CLS01" && x.orgId === cls.id));
+    assert.ok(listIpRules(tmpDir, { ruleType: "admin_whitelist" }).some((r) => r.cidr === "10.0.0.1"));
+    assert.equal(getSecurityPolicy(tmpDir).password.minLength, 4);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

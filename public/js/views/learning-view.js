@@ -6,6 +6,7 @@ import {
 import { openConfirmDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
 import { renderRichMarkdown, stripInlineImages } from "../markdown.js";
+import { shanghaiToday } from "../shanghai-time.js";
 
 const TABS = [["wrong", "我的错题本"], ["favorite", "我的收藏夹"], ["notes", "我的笔记"]];
 const TAB_TITLES = { wrong: "错题本", favorite: "收藏夹", notes: "个人笔记" };
@@ -32,7 +33,7 @@ const downloadLearningMarkdown = (tab, items) => {
   const a = document.createElement("a");
   const url = URL.createObjectURL(blob);
   a.href = url;
-  a.download = `QuizSprint-${label}-${new Date().toISOString().slice(0, 10)}.md`;
+  a.download = `QuizSprint-${label}-${shanghaiToday()}.md`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
