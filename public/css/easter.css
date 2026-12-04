@@ -247,6 +247,43 @@
 /* 外观菜单里的隐藏皮肤角标 */
 .theme-card-btn.is-secret { border-style: dashed; border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 
+/* 收藏家段位徽章与终极成就卡片 */
+.egg-rank-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.egg-rank-pill.is-hunter { color: #2563eb; border-color: rgba(37, 99, 235, 0.35); background: rgba(37, 99, 235, 0.1); }
+.egg-rank-pill.is-senior { color: #b45309; border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.14); }
+.egg-rank-pill.is-legend {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.52);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(180, 83, 9, 0.14));
+}
+.egg-cat-item.is-legend.is-unlocked {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.1), var(--surface));
+}
+.egg-collector-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+}
+
 @keyframes eggBannerIn {
   from { opacity: 0; transform: translateY(-12px) scale(0.96); }
   to { opacity: 1; transform: translateY(0) scale(1); }

@@ -240,6 +240,30 @@ const run = async () => {
 
     await cdp.evalJs(`location.hash = "#ranking"`);
     await cdp.waitSelector(".js-org-lvl");
+    await cdp.evalJs(`location.hash = "#account"`);
+    await cdp.waitSelector("#acct-open-eggs");
+
+    // 4.5 验证偏好设置与 15 枚收藏家彩蛋云端同步：写入云端后清空 localStorage 刷新，应自动恢复主题与「传奇收藏家」
+    await cdp.evalJs(`(async () => {
+      const ids = ["streak_10","streak_25","streak_50","perfect_exam","wrong_5","wrong_10","comeback","wrong_cleared","score_60","logo_tap","search_cipher","konami_skin","night_owl","muyu_108"];
+      const unlocked = {};
+      for (const id of ids) unlocked[id] = "2026-12-04 10:30";
+      await fetch("/api/user/eggs/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ unlocked, muyuCount: 108 }) });
+      await fetch("/api/user/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preferences: { theme: "gilded", fontScale: "large" } }) });
+      localStorage.clear();
+      location.reload();
+    })()`);
+    await cdp.waitSelector("#acct-open-eggs");
+    await sleep(300);
+    const restored = await cdp.evalJs(`({
+      theme: document.documentElement.dataset.theme,
+      scale: document.documentElement.dataset.fontScale,
+      acctText: document.body.innerText
+    })`);
+    assert.equal(restored.theme, "gilded");
+    assert.equal(restored.scale, "large");
+    assert.ok(restored.acctText.includes("传奇收藏家"));
+
     await cdp.evalJs(`location.hash = "#stats"`);
     await cdp.waitSelector(".stats-tab-btn");
 

@@ -1,10 +1,11 @@
-import { escapeHtml, showToast } from "./api.js";
+import { escapeHtml, getCloudUser, showToast } from "./api.js";
 import { playEggSound } from "./easter-audio.js";
-import { playSparkBurst } from "./easter-fx.js";
+import { playConfetti, playSparkBurst } from "./easter-fx.js";
 import { formatShanghaiDateTime, shanghaiToday } from "./shanghai-time.js";
 
 const EGG_STORE_KEY = "as_qb_v2_eggs";
 const SKIN_UNLOCK_THRESHOLD = 5;
+export const COLLECTOR_EGG_ID = "egg_collector";
 
 export const EGG_DEFINITIONS = [
   { id: "streak_10", icon: "🔥", name: "手感发烫", desc: "练习模式连续答对 10 题", hint: "一口气连对 10 题试试看" },
@@ -18,8 +19,13 @@ export const EGG_DEFINITIONS = [
   { id: "score_60", icon: "🎯", name: "60 分万岁", desc: "模拟考恰好考出 60~62 分", hint: "多一分浪费，少一分受罪的神奇分数" },
   { id: "logo_tap", icon: "🌀", name: "好奇宝宝", desc: "短时间连点左上角 Logo 7 次", hint: "试着快速戳一戳左上角的图标" },
   { id: "search_cipher", icon: "🔑", name: "接头暗号", desc: "在搜题中心输入隐藏暗号", hint: "去搜题框试试「不挂科」「42」或「抽签」" },
-  { id: "konami_skin", icon: "🕹️", name: "经典秘籍", desc: "键盘输入 ↑↑↓↓←→←→BA 解锁隐藏皮肤", hint: "键盘敲出游戏史最著名的十键秘籍" }
+  { id: "konami_skin", icon: "🕹️", name: "经典秘籍", desc: "键盘输入 ↑↑↓↓←→←→BA 解锁隐藏皮肤", hint: "键盘敲出游戏史最著名的十键秘籍" },
+  { id: "night_owl", icon: "🌙", name: "深夜陪伴", desc: "凌晨 0 点至 5 点仍在学习触发暖心关怀", hint: "凌晨零点到五点来刷题看看" },
+  { id: "muyu_108", icon: "🪵", name: "虔诚祈福", desc: "电子木鱼累计敲满 108 下功德圆满", hint: "去把电子木鱼敲满 108 下吧" },
+  { id: "egg_collector", icon: "💎", name: "传奇收藏家", desc: "集齐其余全部 14 枚彩蛋达成全图鉴", hint: "集齐前面全部 14 枚彩蛋即可唤醒" }
 ];
+
+const BASE_EGG_IDS = EGG_DEFINITIONS.map((d) => d.id).filter((id) => id !== COLLECTOR_EGG_ID);
 
 const DAILY_FORTUNES = [
   { rank: "上上签", yi: "攻克多选题、顺手清空错题本", ji: "临交卷改掉第一直觉", tip: "今天手感在线，趁热刷一组最划算。" },
@@ -42,7 +48,16 @@ const migrateEggUnlockTimesToShanghai = (unlocked) => {
   return next;
 };
 
-const readEggStore = () => {
+const emptyEggStore = () => ({
+  ownerUserId: "",
+  unlocked: {},
+  tzVersion: 1,
+  skinsUnlocked: false,
+  muyuCount: 0,
+  lastNightNotice: ""
+});
+
+export const readEggStore = () => {
   try {
     const raw = JSON.parse(localStorage.getItem(EGG_STORE_KEY) || "null");
     if (raw && typeof raw === "object") {
@@ -54,6 +69,7 @@ const readEggStore = () => {
         writeEggStore({ ...raw, unlocked, tzVersion });
       }
       return {
+        ownerUserId: String(raw.ownerUserId || ""),
         unlocked,
         tzVersion: Math.max(1, tzVersion),
         skinsUnlocked: Boolean(raw.skinsUnlocked),
@@ -62,43 +78,98 @@ const readEggStore = () => {
       };
     }
   } catch { /* ignore */ }
-  return { unlocked: {}, tzVersion: 1, skinsUnlocked: false, muyuCount: 0, lastNightNotice: "" };
+  return emptyEggStore();
 };
 
 const writeEggStore = (data) => {
   try { localStorage.setItem(EGG_STORE_KEY, JSON.stringify(data)); } catch { /* ignore */ }
 };
 
+const emitEggsChanged = () => {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("qs-eggs-changed"));
+  }
+};
+
+/** 计算当前收藏家段位信息 */
+export const getCollectorRank = (snap) => {
+  const n = snap.unlockedCount;
+  const total = snap.totalCount;
+  if (snap.legendSkinUnlocked || n >= total) {
+    return { tier: "legend", icon: "💎", label: "传奇收藏家", nextHint: "已达成全图鉴最高荣誉！" };
+  }
+  if (n >= 10) {
+    return { tier: "senior", icon: "🏅", label: "资深收藏家", nextHint: `再收集 ${total - 1 - n} 枚普通彩蛋即可唤醒「传奇收藏家」` };
+  }
+  if (n >= 5) {
+    return { tier: "hunter", icon: "🔍", label: "彩蛋猎人", nextHint: `再收集 ${10 - n} 枚晋升「资深收藏家」（可挂上榜勋章）` };
+  }
+  if (n >= 1) {
+    return { tier: "explorer", icon: "🌱", label: "彩蛋探索者", nextHint: `再收集 ${SKIN_UNLOCK_THRESHOLD - n} 枚解锁隐藏皮肤并晋升「彩蛋猎人」` };
+  }
+  return { tier: "none", icon: "❔", label: "尚未启程", nextHint: "刷题、模拟考或探索页面即可发现隐藏彩蛋" };
+};
+
 export const getEggSnapshot = () => {
   const store = readEggStore();
   const count = EGG_DEFINITIONS.filter((d) => Boolean(store.unlocked[d.id])).length;
-  return {
+  const legendSkinUnlocked = Boolean(store.unlocked[COLLECTOR_EGG_ID]);
+  const snap = {
     ...store,
     unlockedCount: count,
     totalCount: EGG_DEFINITIONS.length,
-    skinsUnlocked: store.skinsUnlocked || count >= SKIN_UNLOCK_THRESHOLD
+    skinsUnlocked: store.skinsUnlocked || Boolean(store.unlocked.konami_skin) || count >= SKIN_UNLOCK_THRESHOLD,
+    legendSkinUnlocked
   };
+  return { ...snap, collector: getCollectorRank(snap) };
 };
 
 export const hasUnlockedHiddenSkins = () => getEggSnapshot().skinsUnlocked;
-
+export const hasUnlockedLegendSkin = () => getEggSnapshot().legendSkinUnlocked;
 export const getNightNoticeDate = () => readEggStore().lastNightNotice;
 
 export const markNightNoticeDate = (dateStr) => {
   const store = readEggStore();
   store.lastNightNotice = String(dateStr || "");
   writeEggStore(store);
+  emitEggsChanged();
 };
 
 export const incrementMuyuCount = () => {
   const store = readEggStore();
   store.muyuCount = Math.max(0, Number(store.muyuCount || 0)) + 1;
   writeEggStore(store);
+  emitEggsChanged();
   return store.muyuCount;
 };
 
+/** 写入后端合并后的权威彩蛋快照到本地 */
+export const applyServerEggsSnapshot = (serverEggs, ownerUserId = "") => {
+  if (!serverEggs || typeof serverEggs !== "object") return;
+  const prev = readEggStore();
+  const nextUnlocked = serverEggs.unlocked && typeof serverEggs.unlocked === "object" ? serverEggs.unlocked : {};
+  const next = {
+    ownerUserId: String(ownerUserId || prev.ownerUserId || ""),
+    unlocked: nextUnlocked,
+    tzVersion: 1,
+    skinsUnlocked: Boolean(serverEggs.skinsUnlocked),
+    muyuCount: Math.max(0, Number(serverEggs.muyuCount || 0)),
+    lastNightNotice: String(serverEggs.lastNightNotice || "")
+  };
+  writeEggStore(next);
+  if (next.skinsUnlocked || nextUnlocked[COLLECTOR_EGG_ID]) skinsUnlockedHook?.();
+};
+
+/** 账号退出登录时清理归属于云端账号的本地彩蛋缓存，防共用电脑串号 */
+export const clearCloudEggsOnLogout = () => {
+  const cur = readEggStore();
+  if (cur.ownerUserId) writeEggStore(emptyEggStore());
+};
+
 let skinsUnlockedHook = null;
+let collectorReadyHook = null;
 export const setSkinsUnlockedHook = (fn) => { skinsUnlockedHook = fn; };
+export const setCollectorReadyHook = (fn) => { collectorReadyHook = fn; };
 
 /** 记录解锁一枚彩蛋；返回是否首次解锁以及是否刚刚解锁隐藏皮肤 */
 export const unlockEgg = (id, { silent = false } = {}) => {
@@ -115,10 +186,14 @@ export const unlockEgg = (id, { silent = false } = {}) => {
   writeEggStore(store);
 
   const newlyUnlockedSkins = !prevSkins && store.skinsUnlocked;
-  if (newlyUnlockedSkins) skinsUnlockedHook?.();
+  if (newlyUnlockedSkins || id === COLLECTOR_EGG_ID) skinsUnlockedHook?.();
+  if (isNew) emitEggsChanged();
   if (isNew && !silent) {
     const extra = newlyUnlockedSkins ? " · 已解锁 2 套隐藏皮肤！" : "";
     showToast(`${def.icon} 解锁彩蛋「${def.name}」(${nextCount}/${EGG_DEFINITIONS.length})${extra}`, "ok");
+  }
+  if (id !== COLLECTOR_EGG_ID && !store.unlocked[COLLECTOR_EGG_ID] && BASE_EGG_IDS.every((k) => Boolean(store.unlocked[k]))) {
+    collectorReadyHook?.();
   }
   return { isNew, newlyUnlockedSkins, count: nextCount, total: EGG_DEFINITIONS.length };
 };
@@ -136,7 +211,7 @@ const renderMiniMuyuHtml = (count) => `
     <div class="egg-toy-head">
       <div>
         <strong>考前电子木鱼</strong>
-        <span class="muted-text" style="font-size:0.75rem;margin-left:6px;">点一下攒一点考前好运</span>
+        <span class="muted-text" style="font-size:0.75rem;margin-left:6px;">敲满 108 下解锁「虔诚祈福」</span>
       </div>
       <span class="badge ok">功德 <span class="js-muyu-count">${count}</span></span>
     </div>
@@ -184,6 +259,7 @@ export const bindMuyuInteraction = (rootEl) => {
       floatWrap.appendChild(tip);
       setTimeout(() => tip.remove(), 820);
     }
+    if (next >= 108) unlockEgg("muyu_108");
     if (next === 20 || next === 108) {
       const rect = btn.getBoundingClientRect();
       playSparkBurst({ x: rect.left + rect.width / 2, y: rect.top, palette: "gold", count: 24 });
@@ -200,32 +276,44 @@ export const openEasterCatalogModal = () => {
   const snap = getEggSnapshot();
   const fortune = getTodayFortune();
   const pct = Math.round((snap.unlockedCount / snap.totalCount) * 100);
+  const rank = snap.collector;
+  const cloudUser = getCloudUser();
+  const skinNote = snap.legendSkinUnlocked
+    ? "已集齐全部彩蛋并解锁全套隐藏皮肤（含「鎏金典藏」）"
+    : (snap.skinsUnlocked ? "已解锁「黑板粉笔」「终端极客」，集齐全部再解锁「鎏金典藏」" : `集齐 ${SKIN_UNLOCK_THRESHOLD} 枚或输入秘籍可解锁隐藏皮肤`);
   modal.hidden = false;
   modal.innerHTML = `
-    <div class="modal-card modal-shell" style="max-width:680px;">
+    <div class="modal-card modal-shell" style="max-width:700px;">
       <div class="modal-head">
-        <div class="row-gap" style="gap:8px;">
-          <h3>彩蛋图鉴</h3>
+        <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
+          <h3 style="margin:0;">彩蛋图鉴</h3>
           <span class="badge ok">${snap.unlockedCount} / ${snap.totalCount}</span>
+          <span class="egg-rank-pill is-${escapeHtml(rank.tier)}">${escapeHtml(rank.icon)} ${escapeHtml(rank.label)}</span>
+          <span class="badge">${cloudUser ? "☁ 云端已同步" : "本地暂存 · 登录后云同步"}</span>
         </div>
-        <button type="button" id="egg-cat-close" class="btn ghost tiny" data-modal-close>关闭</button>
+        <div class="row-gap" style="gap:6px;">
+          ${snap.legendSkinUnlocked ? '<button type="button" id="egg-cat-replay" class="btn ghost tiny">✨ 重温庆典</button>' : ""}
+          <button type="button" id="egg-cat-close" class="btn ghost tiny" data-modal-close>关闭</button>
+        </div>
       </div>
       <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
         <div class="egg-cat-summary">
-          <div class="row-gap" style="justify-content:space-between;font-size:0.8125rem;">
-            <span>已点亮 <strong>${snap.unlockedCount}</strong> 枚隐藏彩蛋${snap.skinsUnlocked ? " · 已解锁隐藏皮肤「黑板粉笔」「终端极客」" : ` · 集齐 ${SKIN_UNLOCK_THRESHOLD} 枚或输入秘籍可解锁隐藏皮肤`}</span>
+          <div class="row-gap" style="justify-content:space-between;font-size:0.8125rem;flex-wrap:wrap;gap:6px;">
+            <span><strong>${escapeHtml(rank.icon)} ${escapeHtml(rank.label)}</strong> · ${escapeHtml(skinNote)}</span>
             <span class="muted-text">${pct}%</span>
           </div>
+          <div class="dev-meta-line" style="margin-top:4px;">${escapeHtml(rank.nextHint)}</div>
           <div class="progress-bar" style="margin-top:6px;"><span style="width:${pct}%"></span></div>
         </div>
         <div class="egg-cat-grid">
           ${EGG_DEFINITIONS.map((def) => {
             const unlockedAt = snap.unlocked[def.id];
+            const isLegend = def.id === COLLECTOR_EGG_ID;
             return `
-              <div class="egg-cat-item ${unlockedAt ? "is-unlocked" : "is-locked"}">
-                <div class="egg-cat-icon">${unlockedAt ? def.icon : "❔"}</div>
+              <div class="egg-cat-item ${unlockedAt ? "is-unlocked" : "is-locked"} ${isLegend ? "is-legend" : ""}">
+                <div class="egg-cat-icon">${unlockedAt ? def.icon : (isLegend ? "💠" : "❔")}</div>
                 <div class="egg-cat-info">
-                  <div class="egg-cat-name">${unlockedAt ? escapeHtml(def.name) : "未发现彩蛋"}</div>
+                  <div class="egg-cat-name">${unlockedAt ? escapeHtml(def.name) : (isLegend ? "终极隐藏成就" : "未发现彩蛋")}</div>
                   <div class="egg-cat-desc">${escapeHtml(unlockedAt ? def.desc : def.hint)}</div>
                   ${unlockedAt ? `<div class="egg-cat-time">点亮于 ${escapeHtml(unlockedAt)}</div>` : ""}
                 </div>
@@ -241,5 +329,9 @@ export const openEasterCatalogModal = () => {
     </div>
   `;
   modal.querySelector("#egg-cat-close")?.addEventListener("click", () => { modal.hidden = true; });
+  modal.querySelector("#egg-cat-replay")?.addEventListener("click", () => {
+    playEggSound("grand");
+    playConfetti({ intensity: "grand" });
+  });
   bindMuyuInteraction(modal.querySelector("#egg-modal-muyu"));
 };

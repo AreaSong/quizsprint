@@ -1,5 +1,6 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../api.js";
 import { openConfirmDialog } from "../dialog.js";
+import { getEggSnapshot } from "../easter-catalog.js";
 import { iconSvg } from "../icons.js";
 import { mountCascadeOrgFilter } from "../org-picker.js";
 import { renderAvatarCircle } from "../site-shell.js";
@@ -46,6 +47,11 @@ const buildGapHint = (me, prev, idx, sortBy) => {
   return cGap > 0 ? `距上一名综合分还差 ${cGap}` : "";
 };
 
+const renderCollectorBadgeHtml = (badge) => {
+  if (!badge || (badge.tier !== "senior" && badge.tier !== "legend")) return "";
+  return `<span class="egg-rank-pill is-${escapeHtml(badge.tier)}" title="彩蛋收集进度 ${badge.unlockedCount}/${badge.totalCount}">${escapeHtml(badge.icon)} ${escapeHtml(badge.label)}</span>`;
+};
+
 const renderMyRankBanner = (sorted, user, period, sortBy = "composite") => {
   if (!user) {
     return `
@@ -60,12 +66,14 @@ const renderMyRankBanner = (sorted, user, period, sortBy = "composite") => {
   const prev = idx > 0 ? sorted[idx - 1] : null;
   const periodLbl = period === "today" ? "今日" : (period === "week" ? "近 7 天" : "累计");
   const gapHint = buildGapHint(me, prev, idx, sortBy);
+  const myBadge = me?.collectorBadge || getEggSnapshot().collector;
 
   return `
     <div class="rank-self-banner is-logged">
       <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
         ${me ? `<span class="badge ok">我的排名 #${idx + 1}</span>` : '<span class="badge warn">当前账号未上榜</span>'}
         <strong>${escapeHtml(me?.nickname || user.nickname || user.username)}</strong>
+        ${renderCollectorBadgeHtml(myBadge)}
         ${user.hideLeaderboard ? '<span class="badge warn">已开启隐身（他人看为匿名）</span>' : ""}
         ${me ? `<span class="muted-text" style="font-variant-numeric:tabular-nums;">${periodLbl}刷 ${me.totalAnswered} 题（${me.rate}%）· 学时 ${formatDuration(me.totalSeconds)} · 活跃 ${me.activeDays} 天${gapHint ? ` · ${gapHint}` : ""}</span>` : ""}
       </div>
@@ -139,6 +147,7 @@ export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = f
                     ${renderAvatarCircle({ nickname: name, avatar: masked ? "" : u.avatar }, { size: 22, fallbackName: name })}
                     <strong>${escapeHtml(name)}</strong>
                     ${showUsername ? `<span class="muted-text" style="font-size:0.75rem;font-variant-numeric:tabular-nums;">(${escapeHtml(u.username)})</span>` : ""}
+                    ${!masked ? renderCollectorBadgeHtml(u.collectorBadge) : ""}
                     ${u.groupName ? `<span class="tag-pill" title="${escapeHtml(u.orgPath || u.groupName)}">${escapeHtml(u.groupName)}</span>` : ""}
                     ${isMe ? '<span class="badge">我</span>' : ""}
                     ${revealNames && u.hideLeaderboard ? '<span class="badge">隐</span>' : ""}

@@ -261,7 +261,12 @@ export const getGlobalSettings = () => {
   return s;
 };
 
-export const saveGlobalSettings = (next) => writeJsonStorage("settings", next);
+export const saveGlobalSettings = (next, opts = {}) => {
+  writeJsonStorage("settings", next);
+  if (!opts.skipCloud && typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent("qs-settings-saved", { detail: next }));
+  }
+};
 
 export const getLocalAiConfig = () => readJsonStorage("ai_config", {
   baseUrl: "https://api.openai.com/v1",

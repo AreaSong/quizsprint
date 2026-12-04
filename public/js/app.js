@@ -10,6 +10,7 @@ import { buildHashForRoute, initGlobalHelpers, parseHashLocation } from "./route
 import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, openChangelogModal, renderAvatarCircle } from "./site-shell.js";
 import { createAdminUpdateWatcher, initSystemAndDisclaimerModals } from "./system-modal.js";
 import { maybeShowUnreadUpdatesModal, syncUpdateRedDots } from "./update-notice.js";
+import { initUserCloudSync, syncUserCloudStateOnAuth } from "./user-sync.js";
 import { renderAboutView } from "./views/about-view.js";
 import { renderAccountView } from "./views/account-view.js";
 import { renderBanksView } from "./views/banks-view.js";
@@ -187,6 +188,10 @@ const refreshAuth = async () => {
   } else {
     setCloudSession(null, null);
   }
+  await syncUserCloudStateOnAuth(userRes.user || null, {
+    onAppearanceChanged: () => applyAppearance(false, appearanceMenu),
+    onEggsSynced: () => refreshAppearanceMenu(appearanceMenu)
+  });
   renderUserMenu();
   updateWatcher.sync(appState.isAdmin);
 };
@@ -460,6 +465,7 @@ const syncRouteFromHash = () => { const { route, params } = parseHashLocation(lo
 
 const bootstrap = async () => {
   initClientTelemetry(); initDiagnostics(); initSystemAndDisclaimerModals(); initGlobalModalDismiss(); initGlobalHelpers(); initNiceSelects();
+  initUserCloudSync();
   initAppearanceControl(appearanceMenu); applyAppearance();
   initEasterEggs({ onSkinsUnlocked: () => refreshAppearanceMenu(appearanceMenu), onApplyTheme: () => applyAppearance(true, appearanceMenu) });
   await Promise.all([refreshBanks(), refreshAuth(), refreshSiteInfo()]);

@@ -2,11 +2,13 @@ import { escapeHtml, getGlobalSettings, saveGlobalSettings, showToast } from "./
 import { playEggSound } from "./easter-audio.js";
 import {
   bindMuyuInteraction,
+  COLLECTOR_EGG_ID,
   getEggSnapshot,
   getNightNoticeDate,
   getTodayFortune,
   markNightNoticeDate,
   openEasterCatalogModal,
+  setCollectorReadyHook,
   setSkinsUnlockedHook,
   unlockEgg
 } from "./easter-catalog.js";
@@ -331,6 +333,25 @@ const bindKonamiEgg = () => {
   });
 };
 
+const triggerCollectorCelebration = () => {
+  setTimeout(() => {
+    const res = unlockEgg(COLLECTOR_EGG_ID, { silent: true });
+    if (!res.isNew || !isEggsEnabled()) return;
+    playEggSound("grand");
+    playConfetti({ intensity: "grand" });
+    showEggBanner({
+      badge: "💎 传奇收藏家",
+      title: "全图鉴 15 枚彩蛋集齐啦！",
+      subtitle: "限定皮肤「鎏金典藏」已解锁，点击图鉴可随时重温庆典",
+      tone: "gold",
+      stamp: "全图鉴达成",
+      actionLabel: "打开图鉴",
+      onAction: openEasterCatalogModal,
+      duration: 6400
+    });
+  }, 760);
+};
+
 const maybeShowLateNightCare = () => {
   setTimeout(() => {
     if (!isEggsEnabled()) return;
@@ -338,8 +359,9 @@ const maybeShowLateNightCare = () => {
     if (hour >= 5) return;
     if (getNightNoticeDate() === today) return;
     markNightNoticeDate(today);
+    unlockEgg("night_owl", { silent: true });
     const curTheme = getGlobalSettings().theme || "light";
-    const needDarkHint = curTheme !== "midnight" && curTheme !== "dark" && curTheme !== "chalkboard" && curTheme !== "terminal";
+    const needDarkHint = curTheme !== "midnight" && curTheme !== "dark" && curTheme !== "chalkboard" && curTheme !== "terminal" && curTheme !== "gilded";
     showEggBanner({
       badge: "🌙 深夜陪伴",
       title: `都 ${hm} 啦还在卷？`,
@@ -372,6 +394,7 @@ const printConsoleGreeting = () => {
 /** 全局初始化彩蛋系统（幂等，仅执行一次） */
 export const initEasterEggs = ({ onSkinsUnlocked, onApplyTheme } = {}) => {
   if (onSkinsUnlocked) setSkinsUnlockedHook(onSkinsUnlocked);
+  setCollectorReadyHook(triggerCollectorCelebration);
   if (onApplyTheme) onApplyThemeHook = onApplyTheme;
   if (initialized) return;
   initialized = true;

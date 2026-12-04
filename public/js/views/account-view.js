@@ -1,6 +1,7 @@
 import { apiRequest, escapeHtml, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "../api.js";
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { formatShanghaiDateTime } from "../shanghai-time.js";
+import { getEggSnapshot, openEasterCatalogModal } from "../easter-catalog.js";
 import { exportMyProgressJson, renderAvatarCircle, triggerImportMyProgress } from "../site-shell.js";
 import { openMySubmissionsModal } from "./exam-submissions-modal.js";
 
@@ -11,6 +12,27 @@ const renderGuestHtml = () => `
     <button type="button" id="acct-login" class="btn primary tiny">立即登录</button>
   </div>
 `;
+
+const renderCollectorSectionHtml = () => {
+  const snap = getEggSnapshot();
+  const rank = snap.collector;
+  return `
+      <section class="panel" style="margin:0;">
+        <h3 style="margin:0 0 10px;font-size:1rem;">彩蛋与收藏家成就</h3>
+        <div class="egg-collector-card">
+          <div>
+            <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+              <span class="egg-rank-pill is-${escapeHtml(rank.tier)}">${escapeHtml(rank.icon)} ${escapeHtml(rank.label)}</span>
+              <span class="badge ok">${snap.unlockedCount} / ${snap.totalCount} 枚</span>
+              ${snap.muyuCount > 0 ? `<span class="badge">电子木鱼功德 ${snap.muyuCount}</span>` : ""}
+            </div>
+            <div class="dev-meta-line" style="margin-top:6px;">${escapeHtml(rank.nextHint)}（已启用账号云端同步）</div>
+          </div>
+          <button type="button" id="acct-open-eggs" class="btn ghost tiny">打开彩蛋图鉴</button>
+        </div>
+      </section>
+  `;
+};
 
 const renderAccountHtml = (user) => {
   const autoPopupUpdates = Boolean(getGlobalSettings().autoPopupUpdates);
@@ -41,6 +63,7 @@ const renderAccountHtml = (user) => {
           <button type="button" id="acct-scores" class="btn ghost tiny">我的成绩单</button>
         </div>
       </section>
+      ${renderCollectorSectionHtml()}
       <section class="panel" style="margin:0;">
         <h3 style="margin:0 0 10px;font-size:1rem;">学习进度</h3>
         <div class="row-gap">
@@ -240,6 +263,7 @@ const bindAccountActions = (container, ctx) => {
   container.querySelector("#acct-scores")?.addEventListener("click", () => {
     openMySubmissionsModal(container.querySelector("#acct-modal")).catch((err) => showToast(err.message, "bad"));
   });
+  container.querySelector("#acct-open-eggs")?.addEventListener("click", openEasterCatalogModal);
   container.querySelector("#acct-exp")?.addEventListener("click", () => exportMyProgressJson());
   container.querySelector("#acct-imp")?.addEventListener("click", () => {
     triggerImportMyProgress(async () => { await ctx.onAuthChanged?.(); });

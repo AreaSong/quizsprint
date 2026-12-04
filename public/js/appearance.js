@@ -3,7 +3,7 @@ import {
   clearCustomAccentVars, DEFAULT_CUSTOM_HUE, DEFAULT_CUSTOM_SAT, syncAccentWheelUi, syncFaviconAndThemeColor
 } from "./accent-wheel.js";
 import { getGlobalSettings, saveGlobalSettings, showToast } from "./api.js";
-import { getEggSnapshot, hasUnlockedHiddenSkins, openEasterCatalogModal } from "./easter-catalog.js";
+import { getEggSnapshot, hasUnlockedHiddenSkins, hasUnlockedLegendSkin, openEasterCatalogModal } from "./easter-catalog.js";
 import { syncUpdateRedDots } from "./update-notice.js";
 
 export const THEME_OPTIONS = [
@@ -18,6 +18,10 @@ export const THEME_OPTIONS = [
 export const SECRET_THEME_OPTIONS = [
   { id: "chalkboard", label: "黑板粉笔", swatch: "linear-gradient(135deg,#3b7a57 0%,#12211a 82%)", dark: true, secret: true },
   { id: "terminal", label: "终端极客", swatch: "linear-gradient(135deg,#10b981 0%,#070d0a 80%)", dark: true, secret: true }
+];
+
+export const LEGEND_THEME_OPTIONS = [
+  { id: "gilded", label: "鎏金典藏", swatch: "linear-gradient(135deg,#f59e0b 0%,#120f08 82%)", dark: true, secret: true, legend: true }
 ];
 
 export const ACCENT_OPTIONS = [
@@ -38,7 +42,7 @@ export const PRESET_BUNDLES = [
   { id: "aurora", label: "星夜极光", theme: "midnight", accent: "cyan", ambient: "soft", dot: "linear-gradient(135deg,#0b1220,#06b6d4)" }
 ];
 
-const ALL_THEMES = [...THEME_OPTIONS, ...SECRET_THEME_OPTIONS];
+const ALL_THEMES = [...THEME_OPTIONS, ...SECRET_THEME_OPTIONS, ...LEGEND_THEME_OPTIONS];
 const THEME_IDS = ALL_THEMES.map((t) => t.id);
 const BASE_THEME_IDS = THEME_OPTIONS.map((t) => t.id);
 const ACCENT_IDS = new Set([...ACCENT_OPTIONS.map((a) => a.id), "custom"]);
@@ -110,7 +114,7 @@ export const applyAppearance = (animate = false, menuEl = document.getElementByI
 
 export const cycleTheme = () => {
   const settings = getGlobalSettings();
-  const pool = hasUnlockedHiddenSkins() ? THEME_IDS : BASE_THEME_IDS;
+  const pool = [...BASE_THEME_IDS, ...(hasUnlockedHiddenSkins() ? SECRET_THEME_OPTIONS.map((t) => t.id) : []), ...(hasUnlockedLegendSkin() ? LEGEND_THEME_OPTIONS.map((t) => t.id) : [])];
   const cur = resolveEffectiveTheme(settings.theme);
   const idx = pool.indexOf(cur);
   const nextId = pool[(idx >= 0 ? idx + 1 : 0) % pool.length];
@@ -125,7 +129,11 @@ export const cycleTheme = () => {
 const buildMenuHtml = () => {
   const snap = getEggSnapshot();
   const s = getGlobalSettings();
-  const visibleThemes = snap.skinsUnlocked ? ALL_THEMES : THEME_OPTIONS;
+  const visibleThemes = [
+    ...THEME_OPTIONS,
+    ...(snap.skinsUnlocked ? SECRET_THEME_OPTIONS : []),
+    ...(snap.legendSkinUnlocked ? LEGEND_THEME_OPTIONS : [])
+  ];
   const hue = clampHue(s.customHue ?? DEFAULT_CUSTOM_HUE);
   const sat = clampSat(s.customSat ?? DEFAULT_CUSTOM_SAT);
   return `
