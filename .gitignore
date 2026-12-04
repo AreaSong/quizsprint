@@ -31,5 +31,6 @@ data/backups/
 # 临时目录与本地编辑器状态
 output/
 tmp/
+demo_work/
 .cursor/
 .workbuddy/

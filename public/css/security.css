@@ -65,11 +65,16 @@
   border-radius: 6px;
   font-size: 0.6875rem;
   font-weight: 600;
-  color: #dc2626;
-  background: rgba(220, 38, 38, 0.12);
-  border: 1px solid rgba(220, 38, 38, 0.3);
+  color: var(--bad);
+  background: var(--bad-soft);
+  border: 1px solid color-mix(in srgb, var(--bad) 32%, transparent);
   white-space: nowrap;
 }
+
+:root[data-color-scheme="dark"] .net-pill.is-public { color: #93c5fd; border-color: rgba(147, 197, 253, 0.35); background: rgba(59, 130, 246, 0.16); }
+:root[data-color-scheme="dark"] .net-pill.is-private { color: #6ee7b7; border-color: rgba(110, 231, 183, 0.35); background: rgba(16, 185, 129, 0.16); }
+:root[data-color-scheme="dark"] .net-pill.is-loopback { color: #c4b5fd; border-color: rgba(196, 181, 253, 0.35); background: rgba(139, 92, 246, 0.16); }
+:root[data-color-scheme="dark"] .net-pill.is-cgnat { color: #fcd34d; border-color: rgba(252, 211, 77, 0.35); background: rgba(245, 158, 11, 0.16); }
 
 .dev-meta-line {
   font-size: 0.72rem;
@@ -121,7 +126,7 @@
   padding: 10px 12px;
   border-radius: 10px;
   background: var(--surface);
-  border: 1px dashed var(--accent-border, var(--line));
+  border: 1px dashed color-mix(in srgb, var(--accent) 32%, var(--line));
   font-size: 0.8125rem;
   display: flex;
   flex-direction: column;
@@ -137,7 +142,7 @@
   padding: 10px 12px;
   border-radius: 10px;
   background: var(--accent-soft);
-  border: 1px solid var(--accent-border, var(--line));
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
   font-size: 0.8rem;
 }
 
@@ -229,7 +234,7 @@
   font-weight: 600;
   color: var(--accent-fg);
   background: var(--accent-soft);
-  border: 1px solid var(--accent-border, var(--line));
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
 }
 
 .ses-row-hit {

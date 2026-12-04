@@ -4,10 +4,16 @@ After=network.target
 
 [Service]
 Type=simple
+# 生产建议创建专用非 root 账号运行（sudo useradd -r -s /usr/sbin/nologin quizsprint && sudo chown -R quizsprint:quizsprint /opt/quizsprint）
+# User=quizsprint
+# Group=quizsprint
 WorkingDirectory=/opt/quizsprint
 ExecStart=/usr/bin/env node server.mjs
 Restart=always
 RestartSec=2
+TimeoutStopSec=15
+NoNewPrivileges=true
+PrivateTmp=true
 Environment=TZ=Asia/Shanghai
 Environment=NODE_ENV=production
 EnvironmentFile=-/opt/quizsprint/.env

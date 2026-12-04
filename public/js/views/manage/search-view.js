@@ -172,7 +172,7 @@ export const renderSearchView = (container, ctx) => {
     const params = new URLSearchParams({ q, bankId: bankEl.value, type: typeEl.value, page: String(page), pageSize: String(pageSize) });
     try {
       const data = await apiRequest(`/api/search?${params.toString()}`);
-      if (seq !== searchSeq) return;
+      if (signal.aborted || seq !== searchSeq) return;
       currentItems = data.items || [];
       const total = Number(data.total || currentItems.length);
       const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -188,7 +188,7 @@ export const renderSearchView = (container, ctx) => {
       listEl.innerHTML = `<div class="search-list">${currentItems.map((it, idx) => renderSearchItemHtml(it, q, idx, Boolean(isAdmin), Boolean(isLoggedIn))).join("")}</div>`;
       syncToggleLabel();
     } catch (err) {
-      if (seq === searchSeq) showToast(err.message, "bad");
+      if (!signal.aborted && seq === searchSeq) showToast(err.message, "bad");
     }
   };
 
@@ -205,6 +205,7 @@ export const renderSearchView = (container, ctx) => {
     aiBox.innerHTML = `<div class="ai-thinking"><span class="ai-spinner" aria-hidden="true"></span><span>AI 正在分析并生成解答</span><span class="ai-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>`;
     try {
       const res = await aiRequest("/api/ai/solve", { query: q });
+      if (signal.aborted) return;
       const answerText = String(res.answer || "");
       aiBox.innerHTML = `
         <div class="row-gap" style="justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--line);">
@@ -219,6 +220,7 @@ export const renderSearchView = (container, ctx) => {
       aiBox.querySelector("#search-ai-copy")?.addEventListener("click", () => navigator.clipboard?.writeText(answerText).then(() => showToast("已复制解答", "ok")).catch(() => {}));
       aiBox.querySelector("#search-ai-hide")?.addEventListener("click", () => { aiBox.hidden = true; });
     } catch (err) {
+      if (signal.aborted) return;
       aiBox.innerHTML = `<span style="color:var(--bad);">${escapeHtml(err.message)}</span>`;
     }
   };

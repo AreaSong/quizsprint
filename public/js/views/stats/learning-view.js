@@ -138,7 +138,8 @@ export const renderLearningView = async (container, ctx = {}) => {
   let data = { wrongItems: [], favoriteItems: [], noteItems: [], banksMeta: [], counts: { wrong: 0, favorite: 0, notes: 0 } };
 
   try { data = await apiRequest("/api/user/learning-items", { fresh: true }); }
-  catch (err) { showToast(err.message, "bad"); }
+  catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
+  if (signal.aborted) return;
 
   const updateBankStateItem = (bankId, mutator, toastMsg) => {
     const st = getBankPracticeState(bankId);

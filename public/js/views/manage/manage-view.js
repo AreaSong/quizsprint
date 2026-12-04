@@ -144,7 +144,11 @@ export const renderManageView = async (container, ctx) => {
 
   let questions = [];
   try { questions = (await fetchBankQuestionsSafe(bank.id)).questions || []; }
-  catch (err) { return void (container.innerHTML = `<div class="panel"><p class="muted-text">${escapeHtml(err.message)}</p></div>`); }
+  catch (err) {
+    if (signal.aborted) return;
+    return void (container.innerHTML = `<div class="panel"><p class="muted-text">${escapeHtml(err.message)}</p></div>`);
+  }
+  if (signal.aborted) return;
 
   const state = { type: "", chapter: "", quality: "", keyword: "", dupOnly: false, page: 1, pageSize: 30, selectedIds: new Set() };
   container.innerHTML = buildManageShellHtml(bank, banks, isAdmin);
@@ -205,7 +209,9 @@ export const renderManageView = async (container, ctx) => {
 
   const reloadQuestions = async () => {
     questions = (await fetchBankQuestionsSafe(bank.id, { fresh: true })).questions || [];
+    if (signal.aborted) return;
     if (ctx.onRefreshBanksDataOnly) await ctx.onRefreshBanksDataOnly();
+    if (signal.aborted) return;
     renderListPart();
   };
 

@@ -312,16 +312,18 @@ export const bindPaneResizers = ({ container, settings, onSave, signal }) => {
         latestW = Math.round(Math.min(maxW, Math.max(minW, startW + delta)));
         shell.style.setProperty(side === "notes" ? "--notes-w" : "--aside-w", `${latestW}px`);
       };
+      const onAbort = () => { handle.classList.remove("dragging"); document.body.classList.remove("is-resizing"); };
       const onUp = () => {
         window.removeEventListener("mousemove", onMove);
         window.removeEventListener("mouseup", onUp);
+        signal?.removeEventListener("abort", onAbort);
         handle.classList.remove("dragging");
         document.body.classList.remove("is-resizing");
         onSave?.(side, latestW);
       };
       window.addEventListener("mousemove", onMove, { signal });
       window.addEventListener("mouseup", onUp, { signal });
-      signal?.addEventListener("abort", () => { handle.classList.remove("dragging"); document.body.classList.remove("is-resizing"); }, { once: true });
+      signal?.addEventListener("abort", onAbort, { once: true });
     });
   });
 };

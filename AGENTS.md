@@ -46,7 +46,7 @@
 2. **管理员专属日志隔离（严禁泄露给普通用户）**：
    - 凡涉及**管理后台功能、安全治理/IP/风控/审计/2FA、组织架构与分级管理员管理、批量建号/导题治理、服务端运维/定时备份/一键更新、`X-API-Key` 或服务端内部排障**的更新条目，**必须添加 `[仅管理]` 标记**（格式：`- **[YYYY-MM-DD HH:MM:SS] [仅管理] 标题**：...`，或在混合条目的管理专属子项前加 `  - [仅管理] ...`）。
    - 系统后端（[lib/core/version.mjs](./lib/core/version.mjs) `filterChangelogForRole`）会自动对未登录访客与普通学员彻底隐藏 `[仅管理]` 条目及其子项（并自动移除过滤后的空小节），仅管理员登录后可见，切勿将后台管理变更直接暴露在普通用户更新日志或未读公告中。
-3. **版本号同步**：升级版本号时，**必须使用 `npm run version:bump -- <x.y.z>`** 自动同步更新 [package.json](./package.json)、[README.md](./README.md)、[CHANGELOG.md](./CHANGELOG.md) 以及 `lib/core/version.mjs`、`public/index.html`、`public/js/features/shell/site-shell.js`、`public/js/views/system/system-view.js`、`public/js/views/account/about-view.js`（由 [scripts/check-repo.mjs](./scripts/check-repo.mjs) 强制校验一致性）。
+3. **版本号同步**：升级版本号时，**必须使用 `npm run version:bump -- <x.y.z>`** 自动同步更新全站 9 处文件：[package.json](./package.json)、[README.md](./README.md)、[docs/USER_GUIDE.md](./docs/USER_GUIDE.md)、[CHANGELOG.md](./CHANGELOG.md) 以及 `lib/core/version.mjs`、`public/index.html`、`public/js/features/shell/site-shell.js`、`public/js/views/system/system-view.js`、`public/js/views/account/about-view.js`（由 [scripts/check-repo.mjs](./scripts/check-repo.mjs) 强制校验一致性）。
 4. **运行期题库/题目更新动态**：管理员通过接口创建题库、录题、批量导题或发布考试时，系统会自动调用 `appendContentUpdate` 写入 `content_updates`；人工整理或导入重要题库后也可在页脚版本号弹窗内的「题库与内容更新动态」补充说明。
 
 ## 改动后强制验证命令与本地提交钩子

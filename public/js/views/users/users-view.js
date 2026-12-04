@@ -160,7 +160,7 @@ const randomPwd6 = () => {
 };
 
 export const renderUsersView = async (container, ctx) => {
-  const { signal } = mountViewScope("users");
+  const { signal, onCleanup } = mountViewScope("users");
   const { isAdmin, isOrgManager, onRequireLogin } = ctx;
   const canAccess = Boolean(isAdmin || isOrgManager);
   if (!canAccess) {
@@ -232,9 +232,10 @@ export const renderUsersView = async (container, ctx) => {
   let currentPageIds = [];
   let orgFilterCtrl = null;
   let kwTimer = null;
+  onCleanup(() => clearTimeout(kwTimer));
   const reloadList = async () => {
-    try { await loadUsers({ withMeta: false }); renderListPart(); }
-    catch (err) { showToast(err.message, "bad"); }
+    try { await loadUsers({ withMeta: false }); if (!signal.aborted) renderListPart(); }
+    catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
   };
   const syncOrgFilterMount = () => {
     orgFilterCtrl = mountCascadeOrgFilter(orgFilterEl, orgUnits, {
@@ -338,7 +339,7 @@ export const renderUsersView = async (container, ctx) => {
   };
   const tabMount = {
     orgs: (el) => mountOrgPanel(el, { onOrgChanged: async () => { await loadUsers(); syncOrgFilterMount(); renderListPart(); } }),
-    logs: mountLoginLogsPanel,
+    logs: (el) => mountLoginLogsPanel(el, { signal }),
     sessions: mountSecuritySessionsPanel,
     security: mountSecurityCenterPanel,
     invites: mountSecurityInvitesPanel

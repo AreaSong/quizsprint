@@ -1,0 +1,62 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Verify tag matches package.json version
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          PKG_VER="$(node -p "require('./package.json').version")"
+          if [ "$TAG_VER" != "$PKG_VER" ]; then
+            echo "Tag v${TAG_VER} does not match package.json version ${PKG_VER}"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run full verification gate
+        env:
+          NODE_ENV: test
+          TZ: Asia/Shanghai
+        run: |
+          npm run check
+          npm test
+          npm run e2e
+
+      - name: Extract public release notes from CHANGELOG.md
+        id: notes
+        run: |
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import { filterChangelogForRole } from "./lib/core/version.mjs";
+            const ver = JSON.parse(fs.readFileSync("package.json", "utf8")).version;
+            const raw = fs.readFileSync("CHANGELOG.md", "utf8");
+            const re = new RegExp(`## \\[${ver.replace(/\./g, "\\.")}\\][^\\n]*\\n([\\s\\S]*?)(?=\\n## \\[|$)`);
+            const m = raw.match(re);
+            const filtered = m ? filterChangelogForRole(m[1], { isAdmin: false }).replace(/\n{3,}/g, "\n\n").trim() : "";
+            fs.writeFileSync("release-notes.md", filtered || `QuizSprint v${ver} release.\n`);
+          '
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "QuizSprint ${{ github.ref_name }}"
+          body_path: release-notes.md
+          generate_release_notes: false

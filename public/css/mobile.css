@@ -51,7 +51,7 @@
   /* 仅缩小控件框体与内边距，保持阅读文字字号清晰 */
   .btn { padding: 5px 10px; border-radius: 7px; gap: 4px; }
   .btn.tiny { min-height: 26px; padding: 3px 8px; border-radius: 6px; gap: 3px; }
-  input:not([type="checkbox"]):not([type="radio"]), select, textarea { padding: 5px 8px; border-radius: 7px; }
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea, .qs-select-trigger { padding: 5px 8px; border-radius: 7px; }
   .badge, .type-pill, .cat-pill, .tag-pill { padding: 1px 6px; }
 
   .topbar-inner { height: calc(46px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 10px 0; }
@@ -118,6 +118,8 @@
     backdrop-filter: blur(10px); border-top: 1px solid var(--line);
     padding: 5px 10px !important; margin-top: 0 !important;
   }
+  /* 移动端避让底部刷题切题栏，避免诊断录制条重叠 */
+  .diag-rec-bar { bottom: calc(104px + env(safe-area-inset-bottom)); }
   .practice-nav-footer .js-fav-btn { display: none !important; }
   .practice-nav-footer .btn { min-height: 29px; padding: 3px 8px; white-space: nowrap; flex-shrink: 0; }
   .practice-nav-footer #btn-prev, .practice-nav-footer #btn-next { padding: 3px 10px; }

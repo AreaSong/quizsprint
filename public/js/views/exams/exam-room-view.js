@@ -122,7 +122,7 @@ export const renderExamRoom = async (container, examId, code = "", ctx = {}) => 
   if (draft && draft.studentName) {
     if (draft.endAt > Date.now()) {
       showToast("已自动恢复上次未交卷作答草稿", "ok");
-      return startExamSession(container, exam, { studentName: draft.studentName, studentNo: draft.studentNo || "" }, draft, goBackExams, code || draft.code || "");
+      return startExamSession(container, exam, { studentName: draft.studentName, studentNo: draft.studentNo || "" }, draft, goBackExams, code || draft.code || "", signal);
     }
     const resubmit = await openConfirmDialog({
       title: "检测到已超时未交卷草稿",
@@ -131,7 +131,7 @@ export const renderExamRoom = async (container, examId, code = "", ctx = {}) => 
     });
     if (signal.aborted) return;
     if (resubmit) {
-      return startExamSession(container, exam, { studentName: draft.studentName, studentNo: draft.studentNo || "" }, { ...draft, forceSubmitNow: true }, goBackExams, code || draft.code || "");
+      return startExamSession(container, exam, { studentName: draft.studentName, studentNo: draft.studentNo || "" }, { ...draft, forceSubmitNow: true }, goBackExams, code || draft.code || "", signal);
     }
     clearExamDraft(examId);
   }
@@ -165,6 +165,7 @@ export const renderExamRoom = async (container, examId, code = "", ctx = {}) => 
         method: "POST",
         body: JSON.stringify({ studentName, studentNo, code })
       });
+      if (signal.aborted) return;
       if (startRes.session) {
         serverDraft = {
           sessionId: startRes.session.id,
@@ -177,13 +178,15 @@ export const renderExamRoom = async (container, examId, code = "", ctx = {}) => 
         if (startRes.resumed) showToast("已从云端恢复本场未交卷会话与草稿", "ok");
       }
     } catch (err) {
+      if (signal.aborted) return;
       if ([400, 401, 403, 404].includes(Number(err?.status))) return showToast(err.message || "无法进入该场考试", "bad");
     }
-    startExamSession(container, exam, { studentName, studentNo }, serverDraft, goBackExams, code);
-  });
+    if (signal.aborted) return;
+    startExamSession(container, exam, { studentName, studentNo }, serverDraft, goBackExams, code, signal);
+  }, { signal });
 };
 
-const startExamSession = (container, exam, student, restoredDraft = null, onBackExams = null, examCode = "") => {
+const startExamSession = (container, exam, student, restoredDraft = null, onBackExams = null, examCode = "", signal = null) => {
   const questions = exam.questionsSnapshot || [];
   const answers = restoredDraft?.answers && typeof restoredDraft.answers === "object" ? { ...restoredDraft.answers } : {};
   const flagged = new Set(Array.isArray(restoredDraft?.flagged) ? restoredDraft.flagged : []);
@@ -272,12 +275,14 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
           usedSeconds: Math.round((Date.now() - startTime) / 1000)
         })
       });
-      cleanupSession({ keepWatermark: true });
+      cleanupSession({ keepWatermark: !signal?.aborted });
       clearExamDraft(exam.id);
+      if (signal?.aborted) return;
       renderSubmitResultView(container, exam, res.submission, fallbackScore, onBackExams);
     } catch (err) {
+      if (signal?.aborted) return cleanupSession();
       finished = false;
-      document.addEventListener("visibilitychange", onVis);
+      document.addEventListener("visibilitychange", onVis, signal ? { signal } : undefined);
       startTimerLoop();
       persistDraft();
       showToast(`交卷失败（草稿已保留）：${err.message}`, "bad");
@@ -313,8 +318,8 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
     return remainSec;
   };
 
-  document.addEventListener("visibilitychange", onVis);
-  window.addEventListener("beforeunload", onBeforeUnload);
+  document.addEventListener("visibilitychange", onVis, signal ? { signal } : undefined);
+  window.addEventListener("beforeunload", onBeforeUnload, signal ? { signal } : undefined);
   setBeforeLeaveGuard(async () => {
     if (finished) return true;
     const ok = await openConfirmDialog({ title: "确认离开考场", message: "当前考试尚未交卷，离开后计时不会暂停（草稿已保存）。确定离开吗？", confirmText: "暂时离开" });

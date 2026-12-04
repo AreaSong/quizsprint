@@ -159,7 +159,7 @@ const exportAggCsv = (groups) => {
 };
 
 /** 挂载管理后台「登录轨迹与 IP 日志」面板（含深度设备画像、风险标红、按 IP 聚合与一键补查） */
-export const mountLoginLogsPanel = async (host) => {
+export const mountLoginLogsPanel = async (host, { signal } = {}) => {
   if (!host) return;
   host.innerHTML = `
     <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:10px;">
@@ -209,6 +209,7 @@ export const mountLoginLogsPanel = async (host) => {
       if (mode === "agg") {
         thead.innerHTML = "<tr><th>IP 与网络</th><th>归属地 / 运营商</th><th>关联账号</th><th>统计</th><th>最近活跃</th><th>操作</th></tr>";
         const res = await apiRequest("/api/admin/login-logs/aggregate", { fresh: true });
+        if (signal?.aborted) return;
         const groups = res.groups || [];
         lastGroups = groups;
         const multiCnt = groups.filter((g) => g.uniqueUsers >= 2).length;
@@ -219,6 +220,7 @@ export const mountLoginLogsPanel = async (host) => {
       thead.innerHTML = "<tr><th>登录时间</th><th>账号与角色</th><th>状态与风险</th><th>IP 与网络</th><th>归属地 / 运营商</th><th>设备 / 系统 / 环境</th></tr>";
       const url = `/api/admin/login-logs?status=${encodeURIComponent(statusSel.value)}&riskOnly=${riskChk.checked ? "1" : "0"}&q=${encodeURIComponent(kwInput.value.trim())}&limit=180`;
       const res = await apiRequest(url, { fresh: Boolean(fresh) });
+      if (signal?.aborted) return;
       const logs = res.logs || [];
       lastLogs = logs;
       const okCnt = logs.filter((l) => l.status === "success").length;
@@ -234,7 +236,7 @@ export const mountLoginLogsPanel = async (host) => {
       `;
       tbody.innerHTML = renderDetailRowsHtml(logs);
     } catch (err) {
-      showToast(err.message, "bad");
+      if (!signal?.aborted) showToast(err.message, "bad");
     }
   };
 
@@ -263,6 +265,7 @@ export const mountLoginLogsPanel = async (host) => {
   });
 
   let timer = null;
+  signal?.addEventListener("abort", () => clearTimeout(timer), { once: true });
   statusSel.addEventListener("change", () => reload(true));
   riskChk.addEventListener("change", () => reload(true));
   kwInput.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => reload(true), 220); });

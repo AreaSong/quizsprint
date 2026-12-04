@@ -1,0 +1,35 @@
+name: 功能建议
+description: 提出新功能构想、体验优化或架构改进建议
+title: "[Feat]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景与痛点
+      description: 这个需求希望解决哪类角色（访客 / 学员 / 分级管理员 / 超管 / 部署者）的什么实际问题？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望方案
+      description: 描述你期望的交互方式、接口能力或配置行为。
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 涉及范围
+      multiple: true
+      options:
+        - 刷题 / 背题 / 题型与实验引擎
+        - 在线考场与防作弊
+        - 学情统计 / 排行榜 / 个人中心
+        - 管理后台 / 组织架构 / 安全治理
+        - 部署运维 / 灾备 / 油猴脚本
+        - 文档与开源协作
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 补充说明或参考截图（可选）

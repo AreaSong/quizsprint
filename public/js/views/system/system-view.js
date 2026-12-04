@@ -113,23 +113,28 @@ const buildBackupCardHtml = (dbStats, maintainReport, autoBackups = [], backupCo
   `;
 };
 
-const pollUntilReady = async (outputEl) => {
+const pollUntilReady = async (outputEl, signal = null) => {
+  if (!outputEl || signal?.aborted) return;
   outputEl.hidden = false;
   outputEl.textContent = "服务正在重启，等待重新上线...";
   await new Promise((r) => setTimeout(r, 1200));
   for (let i = 0; i < 20; i += 1) {
+    if (signal?.aborted) return;
     await new Promise((r) => setTimeout(r, 800));
+    if (signal?.aborted) return;
     try {
-      const res = await fetch("/health", { cache: "no-store" });
+      const res = await fetch("/health", { cache: "no-store", ...(signal ? { signal } : {}) });
       const data = res.ok ? await res.json().catch(() => null) : null;
+      if (signal?.aborted) return;
       if (res.ok && data && Number(data.uptimeSeconds ?? 0) <= 20) {
         showToast("服务已重启上线，即将刷新页面", "ok");
-        setTimeout(() => location.reload(), 500);
+        const reloadTimer = setTimeout(() => { if (!signal?.aborted) location.reload(); }, 500);
+        signal?.addEventListener("abort", () => clearTimeout(reloadTimer), { once: true });
         return;
       }
     } catch { /* 等待拉起 */ }
   }
-  outputEl.textContent = "等待超时：若未使用 pm2 / systemd 托管，请在服务器终端手动重启服务。";
+  if (!signal?.aborted) outputEl.textContent = "等待超时：若未使用 pm2 / systemd 托管，请在服务器终端手动重启服务。";
 };
 
 export const renderSystemView = async (container, ctx) => {
@@ -279,10 +284,11 @@ export const renderSystemView = async (container, ctx) => {
     });
     container.querySelector("#sys-pull-btn")?.addEventListener("click", async () => {
       const ok = await openConfirmDialog({ title: "更新并重启服务", message: "确认拉取远端最新代码（git pull --ff-only）吗？若有新提交，系统将自动重启服务并刷新页面。", confirmText: "立即更新" });
-      if (!ok) return;
+      if (!ok || signal.aborted) return;
       try {
         showToast("正在拉取最新补丁...");
         const res = await apiRequest("/api/admin/system/update", { method: "POST", body: JSON.stringify({ autoRestart: true }) });
+        if (signal.aborted) return;
         statusData = res.status;
         checkResult = null;
         if (res.updated) ctx.onUpdateProbeChanged?.({ behindCount: 0, commits: [] });
@@ -290,17 +296,17 @@ export const renderSystemView = async (container, ctx) => {
         renderPage();
         if (res.restarting) {
           showToast("更新成功，正在自动重启服务...", "ok");
-          await pollUntilReady(container.querySelector("#sys-output"));
+          await pollUntilReady(container.querySelector("#sys-output"), signal);
         } else {
           showToast(res.updated ? "更新成功" : "当前已是最新版本", "ok");
         }
-      } catch (err) { showToast(err.message, "bad"); }
+      } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
     });
     container.querySelector("#sys-restart-btn")?.addEventListener("click", async () => {
       const ok = await openConfirmDialog({ title: "重启服务", message: "确认重启服务吗？需搭配 pm2 / systemd / Docker 重启策略才会自动拉起。", confirmText: "确认重启", danger: true });
-      if (!ok) return;
-      try { await apiRequest("/api/admin/system/restart", { method: "POST" }); await pollUntilReady(container.querySelector("#sys-output")); }
-      catch (err) { showToast(err.message, "bad"); }
+      if (!ok || signal.aborted) return;
+      try { await apiRequest("/api/admin/system/restart", { method: "POST" }); await pollUntilReady(container.querySelector("#sys-output"), signal); }
+      catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
     });
     container.querySelector("#db-restore-file")?.addEventListener("change", async (e) => {
       const file = e.target.files?.[0];

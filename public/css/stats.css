@@ -6,21 +6,7 @@
   z-index: 60;
 }
 .type-mastery-list { display: flex; flex-direction: column; gap: 8px; }
-
-.stats-tab-btn {
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  padding: 6px 12px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background-color 0.14s ease, color 0.14s ease;
-}
-.stats-tab-btn:hover { color: var(--ink); background: var(--surface-soft); }
-.stats-tab-btn.active { background: var(--accent-soft); color: var(--accent-fg); }
+/* .stats-tab-btn 样式统一由 ui-surfaces.css 的 .qs-tab-btn 承接，保留类名作为 E2E 契约 */
 
 .heatmap-wrap { overflow-x: auto; padding-bottom: 4px; }
 .heatmap-grid {
@@ -78,7 +64,7 @@
 }
 .progress-fill { height: 100%; border-radius: 999px; background: var(--accent); transition: width 0.25s ease; }
 .progress-fill.ok { background: var(--ok); }
-.progress-fill.warn { background: #d97706; }
+.progress-fill.warn { background: var(--warn); }
 .progress-fill.bad { background: var(--bad); }
 
 .chapter-table { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }

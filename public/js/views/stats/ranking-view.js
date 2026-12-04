@@ -201,10 +201,11 @@ export const renderRankingView = async (container, ctx = {}) => {
       orgs = res.orgs || [];
       adminSummary = res.adminSummary || null;
     } catch (err) {
-      showToast(err.message, "bad");
+      if (!signal.aborted) showToast(err.message, "bad");
     }
   };
   await fetchBoard();
+  if (signal.aborted) return;
 
   const toggleExclude = async (uid, name, excluded) => {
     const ok = await openConfirmDialog({

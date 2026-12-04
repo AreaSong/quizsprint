@@ -71,7 +71,9 @@ const sendDownload = (res, filename, payload) => {
   const safeName = encodeURIComponent(filename);
   res.writeHead(200, applySecurityHeaders({
     "Content-Type": "application/json; charset=utf-8",
-    "Content-Disposition": `attachment; filename*=UTF-8''${safeName}`
+    "Content-Disposition": `attachment; filename*=UTF-8''${safeName}`,
+    ...(res._qsRequestId ? { "X-Request-Id": res._qsRequestId } : {}),
+    ...(res._qsCors || {})
   }));
   res.end(`${JSON.stringify(payload, null, 2)}\n`);
 };
@@ -161,7 +163,12 @@ const server = http.createServer(async (req, res) => {
   res._qsRequestId = requestId;
   let reqPathname = "";
   try {
-    const url = new URL(req.url || "/", `http://${req.headers.host || `${HOST}:${PORT}`}`);
+    let url;
+    try {
+      url = new URL(req.url || "/", `http://${req.headers.host || `${HOST}:${PORT}`}`);
+    } catch {
+      throw Object.assign(new Error("请求地址或 Host 请求头格式非法"), { statusCode: 400 });
+    }
     reqPathname = url.pathname;
     res._qsCors = resolveCorsHeaders(req, url.pathname);
     attachRequestLogger(req, res, url.pathname);
@@ -185,6 +192,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname.startsWith("/uploads/")) {
       if (!requireGuestAllowed(req, res)) return;
       if (serveSafeFile(UPLOADS_DIR, url.pathname.slice(9), req, res)) return;
+      sendJson(res, 404, { code: 404, msg: "附件不存在" });
+      return;
     }
     if (req.method === "GET") {
       const rel = url.pathname === "/" || url.pathname === "/admin" ? "index.html" : url.pathname.replace(/^\/+/, "");
@@ -209,6 +218,11 @@ const server = http.createServer(async (req, res) => {
     }
   }
 });
+
+// 显式对齐反代长连接与 AI SSE / 64MB 备份上传超时，避免 Node 默认 5s keep-alive 触发反代 502
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
+server.requestTimeout = 180_000;
 
 const stopAutoBackup = startAutoBackupScheduler(DATA_DIR, UPLOADS_DIR);
 const stopUpdateProbe = startUpdateProbeScheduler(__dirname);

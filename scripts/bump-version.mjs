@@ -1,5 +1,5 @@
 /**
- * 一键同步升级全站 8 处版本号，并在 CHANGELOG.md 顶部生成东八区时间戳新版本段。
+ * 一键同步升级全站 9 处版本号，并在 CHANGELOG.md 顶部生成东八区时间戳新版本段。
  * 用法：npm run version:bump -- 1.4.1
  */
 import fs from "node:fs";

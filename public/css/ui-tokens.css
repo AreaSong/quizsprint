@@ -19,6 +19,7 @@
 
   /* 统一圆角阶梯 */
   --qs-r-ctrl: 8px;
+  --qs-r-pop: 10px;
   --qs-r-card: 12px;
   --qs-r-pill: 999px;
 
@@ -27,6 +28,7 @@
   --qs-ticker-speed: 34s;
 
   /* 阴影与层级（严格低于全屏弹窗 .modal-backdrop 的 60） */
+  --qs-shadow-pop: var(--shadow-lg);
   --qs-z-menu: 54;
   --qs-transition: 0.14s ease;
 }

@@ -81,14 +81,14 @@ const seedAll = () => {
     name: "全功能演示",
     term: "演示示例",
     examDate: futureDate(30),
-    description: "覆盖全部 9 种题型、代码块、表格、配图与拖动交互的参考样例"
+    description: "覆盖全部 10 种题型（0~9）、代码块、表格、配图与拖动交互的参考样例"
   }).subject;
 
   const bank = store.createBank({
     name: "全题型演示示例库",
     subjectId: sub.id,
     category: "comprehensive",
-    description: "单选 / 多选 / 填空 / 判断 / 不定项 / 简答 / 实操 / 排序拖动 / 拖拽配对"
+    description: "单选 / 多选 / 填空 / 判断 / 不定项 / 简答 / 实操 / 排序拖动 / 拖拽配对 / 交互实验"
   }).bank;
 
   store.importQuestions(bank.id, [

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞私密披露（Security Advisory）
+    url: https://github.com/AreaSong/quizsprint/security/advisories/new
+    about: 发现安全漏洞请通过仓库 Security 页面私密上报，切勿公开提交 Issue（详见 SECURITY.md）。

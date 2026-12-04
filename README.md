@@ -79,7 +79,7 @@ pm2 save && pm2 startup
 docker compose up -d --build
 ```
 
-> 建议复制 `.env.example` 配置环境变量，并前置 Nginx（参考 `deploy/nginx.conf`，已配置 `client_max_body_size 64m` 及静态资源 `no-store` 防缓存头）或 Cloudflare Tunnel / Caddy 启用 HTTPS 反向代理至 `127.0.0.1:8787`。服务会根据 `X-Forwarded-Proto: https` 自动为会话 Cookie 启用 `Secure` 属性。
+> 建议复制 `.env.example` 配置环境变量，并前置 Nginx（参考 [deploy/nginx.conf](./deploy/nginx.conf)，已配置 `client_max_body_size 64m`、SSE 流式透传与 `Connection ""` 长连接复用；静态资源由后端自带弱 `ETag` + `no-cache` 304 协商缓存）或 Cloudflare Tunnel / Caddy 启用 HTTPS 反向代理至 `127.0.0.1:8787`。服务会根据 `X-Forwarded-Proto: https` 自动为会话 Cookie 启用 `Secure` 属性。
 
 ## 文档与变更日志
 
@@ -87,6 +87,8 @@ docker compose up -d --build
 - 🗺 **[系统架构地图 (docs/ARCHITECTURE.md)](./docs/ARCHITECTURE.md)** — 请求管道、23 张数据表级联不变量、权限矩阵与 E2E DOM 契约
 - 📋 **[更新日志 (CHANGELOG.md)](./CHANGELOG.md)** — 完整语义化版本记录与功能/安全变更追踪
 - 🛠 **[协作开发规范 (AGENTS.md)](./AGENTS.md)** — 四层目录蓝图、更新日志规范与提交前强制验证门禁
+- 🤝 **[参与贡献指南 (CONTRIBUTING.md)](./CONTRIBUTING.md)** — 本地开发、PR 清单与工程红线说明
+- 🔒 **[安全漏洞披露策略 (SECURITY.md)](./SECURITY.md)** — 支持版本、私密漏洞上报流程与自托管安全基线
 - 📄 **[开源协议 (LICENSE)](./LICENSE)** — MIT License
 
 ## 外部 CRUD API 与油猴联动

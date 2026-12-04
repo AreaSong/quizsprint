@@ -33,10 +33,10 @@ HTTP Request
 ### 四层目录职责
 | 目录 | 职责 | 典型模块 |
 |---|---|---|
-| `lib/core/` | 基础设施底座（零业务耦合） | `db.mjs`, `router.mjs`, `route-guards.mjs`, `http-guard.mjs`, `static-server.mjs`, `shanghai-time.mjs`, `version.mjs`, `error-tracker.mjs`, `fs-utils.mjs`, `load-env.mjs` |
+| `lib/core/` | 基础设施底座（其中 `route-guards.mjs` 为路由鉴权适配薄层） | `db.mjs`, `db-legacy-migrate.mjs`, `router.mjs`, `route-guards.mjs`, `http-guard.mjs`, `static-server.mjs`, `shanghai-time.mjs`, `version.mjs`, `error-tracker.mjs`, `fs-utils.mjs`, `load-env.mjs` |
 | `lib/routes/` | 全部声明式 HTTP 路由（必须用 `createRouter()`） | `index.mjs`, `core-routes.mjs`, `extra-routes.mjs`, `stats-routes.mjs`, `exam-routes.mjs`, `ai-exam-routes.mjs`, `org-routes.mjs`, `security-routes.mjs`, `site-routes.mjs`, `admin-crud-routes.mjs`, `legacy-routes.mjs` |
-| `lib/stores/` | 数据持久化、Schema 与事务封装 | `store.mjs`, `store-ops.mjs`, `user-store.mjs`, `exam-store.mjs`, `org-store.mjs`, `org-schema.mjs`, `site-store.mjs`, `session-store.mjs`, `security-schema.mjs`, `scoped-key-store.mjs`, `feedback-store.mjs`, `learning-crud.mjs` |
-| `lib/services/` | 认证、权限计算、安全风控、AI、文档解析与运维 | `auth.mjs`, `org-auth.mjs`, `security-guard.mjs`, `security-policy.mjs`, `exam-security.mjs`, `exam-analytics.mjs`, `stats-detail.mjs`, `ai.mjs`, `doc-import.mjs`, `ip-intel.mjs`, `device-telemetry.mjs`, `totp.mjs`, `audit.mjs`, `login-log.mjs`, `auto-backup.mjs`, `db-restore.mjs`, `system-updater.mjs` |
+| `lib/stores/` | 数据持久化、Schema 与事务封装 | `store.mjs`, `store-ops.mjs`, `question-record.mjs`, `user-store.mjs`, `user-batch.mjs`, `user-eggs.mjs`, `exam-store.mjs`, `org-store.mjs`, `org-schema.mjs`, `site-store.mjs`, `session-store.mjs`, `security-schema.mjs`, `scoped-key-store.mjs`, `feedback-store.mjs`, `learning-crud.mjs` |
+| `lib/services/` | 认证、权限计算、安全风控、AI、文档解析与运维（解析/判分复用同构引擎 `public/exam-parse.js`） | `auth.mjs`, `org-auth.mjs`, `security-guard.mjs`, `security-policy.mjs`, `exam-security.mjs`, `exam-analytics.mjs`, `stats-detail.mjs`, `ai.mjs`, `doc-import.mjs`, `ip-intel.mjs`, `device-telemetry.mjs`, `totp.mjs`, `audit.mjs`, `login-log.mjs`, `auto-backup.mjs`, `db-restore.mjs`, `system-updater.mjs` |
 
 ## 3. 核心数据表清单（23 张表）与级联清理不变量
 - **题库与内容**：`subjects`、`banks`、`questions`（支持 0~9 共 10 种题型，含实操答案图分离与交互实验脱敏）。
@@ -70,7 +70,7 @@ HTTP Request
   - `store.js`（全局状态与正式离场路由守卫 `setBeforeLeaveGuard`）
   - `view-host.js`（`mountViewScope`：切换路由自动 `AbortController.abort()` 并执行 `onCleanup`）
 - **组件层 `public/js/ui/`**：`surfaces.js`（`qs-pane` / `qs-tabs`）、`primitives.js`（`qs-seg`）、`menu.js`（`bindActionMenus`）、`ticker.js`（跑马灯）、`dialog.js`、`icons.js`、`nice-select.js`、`markdown.js`、`org-picker.js`。
-- **样式层叠顺序**：`main.css` → `ui-tokens.css` → `ui-kit.css` → `ui-surfaces.css` → `layout.css` / `views.css` / 模块样式 → `themes.css`（护眼底色 + 360° 环形色轮）→ `mobile.css`。
+- **样式层叠顺序**：`main.css` → `ui-tokens.css` → `ui-kit.css` → `ui-surfaces.css` → `layout.css` / `views.css` / 业务模块样式 → `themes.css`（护眼底色 + 360° 环形色轮）→ 其余页面模块样式（`motion.css` / `stats.css` / `security.css` / `easter.css` / `about.css`）→ `mobile.css`（始终位于层叠最末以保证窄屏覆写生效）。
 
 ## 6. E2E 回归强依赖 DOM 契约（`scripts/e2e-smoke.mjs`）
 修改相关页面时严禁破坏以下选择器与行为：
