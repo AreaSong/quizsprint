@@ -1,5 +1,5 @@
 /**
- * 全站统一本地存储安全封装（防隐私模式/配额超限抛错，集中收口读写）。
+ * 全站统一本地存储与会话存储安全封装（防隐私模式/配额超限抛错，集中收口读写）。
  */
 export const storageGet = (key, fallback = "") => {
   try {
@@ -42,6 +42,33 @@ export const storageGetJson = (key, fallback = null) => {
 export const storageSetJson = (key, value) => {
   try {
     localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const sessionGet = (key, fallback = "") => {
+  try {
+    const val = sessionStorage.getItem(key);
+    return val === null ? fallback : val;
+  } catch {
+    return fallback;
+  }
+};
+
+export const sessionSet = (key, value) => {
+  try {
+    sessionStorage.setItem(key, String(value ?? ""));
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const sessionRemove = (key) => {
+  try {
+    sessionStorage.removeItem(key);
     return true;
   } catch {
     return false;

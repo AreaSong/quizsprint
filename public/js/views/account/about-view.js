@@ -1,4 +1,5 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../api.js";
+import { mountViewScope } from "../core/view-host.js";
 import { openDiagnosticsModal } from "../diagnostics.js";
 import { iconSvg } from "../icons.js";
 import { formatShanghaiDateTime } from "../shanghai-time.js";
@@ -114,11 +115,12 @@ const buildFeedbackCardHtml = (user, isAdmin, guestBlocked) => {
 const FB_STATUS_MAP = { unread: { label: "待查看", tone: "warn" }, read: { label: "已查阅", tone: "" }, resolved: { label: "已处理", tone: "ok" } };
 const FB_KIND_LABEL = Object.fromEntries(FEEDBACK_KINDS.map((k) => [k.value, k.label]));
 
-const loadMyFeedbackList = async (container) => {
+const loadMyFeedbackList = async (container, signal) => {
   const box = container.querySelector("#about-my-fb-box");
   if (!box) return;
   try {
     const res = await apiRequest("/api/user/feedback?limit=20", { fresh: true, silent: true });
+    if (signal?.aborted) return;
     const items = res.items || [];
     if (!items.length) { box.innerHTML = '<div class="muted-text" style="font-size:0.8rem;">暂无本人历史反馈记录。</div>'; return; }
     box.innerHTML = `<strong style="font-size:0.85rem;">我的历史反馈与回复（${items.length}）</strong>` + items.map((it) => {
@@ -139,6 +141,7 @@ const loadMyFeedbackList = async (container) => {
 };
 
 export const renderAboutView = (container, ctx) => {
+  const { signal } = mountViewScope("about");
   const info = ctx.siteInfo || {};
   const cfg = info.siteConfig || {};
   const name = cfg.siteName || "QuizSprint";
@@ -218,13 +221,13 @@ export const renderAboutView = (container, ctx) => {
     </div>
   `;
 
-  container.querySelector("#about-open-log")?.addEventListener("click", () => openChangelogModal(info, ctx.isAdmin));
+  container.querySelector("#about-open-log")?.addEventListener("click", () => openChangelogModal(info, ctx.isAdmin), { signal });
   container.querySelector("#about-open-theme")?.addEventListener("click", (e) => {
     e.stopPropagation();
     document.getElementById("appearance-btn")?.click();
-  });
-  container.querySelector("#about-open-diag-btn")?.addEventListener("click", () => openDiagnosticsModal());
-  container.querySelector("#about-fb-login")?.addEventListener("click", () => ctx.onRequireUserLogin?.());
+  }, { signal });
+  container.querySelector("#about-open-diag-btn")?.addEventListener("click", () => openDiagnosticsModal(), { signal });
+  container.querySelector("#about-fb-login")?.addEventListener("click", () => ctx.onRequireUserLogin?.(), { signal });
 
   let selectedKind = FEEDBACK_KINDS[0].value;
   container.querySelectorAll("[data-fb-kind]").forEach((btn) => {
@@ -235,7 +238,7 @@ export const renderAboutView = (container, ctx) => {
         b.classList.toggle("is-active", on);
         b.setAttribute("aria-selected", on ? "true" : "false");
       });
-    });
+    }, { signal });
   });
 
   container.querySelector("#about-fb-form")?.addEventListener("submit", async (e) => {
@@ -257,15 +260,16 @@ export const renderAboutView = (container, ctx) => {
           route: "#about"
         })
       });
+      if (signal.aborted) return;
       if (contentEl) contentEl.value = "";
       if (statusEl) statusEl.textContent = "已成功送达管理员收件箱，感谢你的反馈！";
       showToast("留言已发送给管理员", "ok");
-      if (user) loadMyFeedbackList(container);
+      if (user) loadMyFeedbackList(container, signal);
     } catch (err) {
-      showToast(err.message, "bad");
+      if (!signal.aborted) showToast(err.message, "bad");
     } finally {
       submitBtn.disabled = false;
     }
-  });
-  if (user) loadMyFeedbackList(container);
+  }, { signal });
+  if (user) loadMyFeedbackList(container, signal);
 };

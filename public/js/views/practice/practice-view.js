@@ -30,7 +30,8 @@ export const renderPracticeView = async (container, ctx) => {
   if (!bank) return void (container.innerHTML = '<div class="panel"><p class="muted-text">请先在“题库中心”选择一个题库。</p></div>');
   let allQuestions = [];
   try { allQuestions = (await fetchBankQuestionsSafe(bank.id)).questions || []; }
-  catch (err) { return void (container.innerHTML = `<div class="panel"><p class="muted-text">${escapeHtml(err.message)}</p></div>`); }
+  catch (err) { if (!viewSignal.aborted) container.innerHTML = `<div class="panel"><p class="muted-text">${escapeHtml(err.message)}</p></div>`; return; }
+  if (viewSignal.aborted) return;
   if (!allQuestions.length) return void (container.innerHTML = '<div class="panel"><p class="muted-text">当前题库暂无题目，请先去“批量导题”添加试题。</p></div>');
 
   const settings = getGlobalSettings();
@@ -72,9 +73,9 @@ export const renderPracticeView = async (container, ctx) => {
     onSynced: (q) => { if (lastRenderedQid !== q.id) return; const rec = activeRecordsMap()[q.id]; lastBodyKey = computeBodyKey(q, rec, (!examSession && settings.reciteMode) || (examSession ? examSession.submitted : Boolean(rec)), false); }
   });
   const flushPendingNote = () => { notesCtrl.flush(); essayCtrl.flush(); };
-  window.addEventListener("pagehide", flushPendingNote);
+  window.addEventListener("pagehide", flushPendingNote, { signal: viewSignal });
   const studyTracker = startStudyTracker({ container, isAlive: () => !viewSignal.aborted && (!location.hash.startsWith("#") || location.hash.startsWith("#practice")), getMode: () => (examSession ? "exam" : (settings.reciteMode ? "recite" : "practice")), getBankId: () => bank.id });
-  activePracticeCleanup = () => { window.removeEventListener("pagehide", flushPendingNote); studyTracker.stop(); flushPendingNote(); stopAutoNext(); stopTimer(); clearKeydown(); document.body.classList.remove("lab-studio-mode"); };
+  activePracticeCleanup = () => { studyTracker.stop(); flushPendingNote(); stopAutoNext(); stopTimer(); clearKeydown(); document.body.classList.remove("lab-studio-mode"); };
 
   const cachedOptions = (q) => {
     const key = `${q.id}_${settings.shuffleOptions}`;
@@ -179,7 +180,7 @@ export const renderPracticeView = async (container, ctx) => {
         return false;
       }
     });
-    window.addEventListener("keydown", keydownHandler);
+    window.addEventListener("keydown", keydownHandler, { signal: viewSignal });
   };
 
   const getAiOpts = (q, allowWide, autoPrompt = "") => {

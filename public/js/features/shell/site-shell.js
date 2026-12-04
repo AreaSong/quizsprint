@@ -1,4 +1,5 @@
 import { apiRequest, escapeHtml, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "./api.js";
+import { sessionGet, sessionSet } from "./core/storage.js";
 import { formatUpdateDateTime, markAllUpdatesRead, syncUpdateRedDots } from "./update-notice.js";
 
 const SAFE_AVATAR_RE = /^\/uploads\/[a-zA-Z0-9._-]+$/;
@@ -297,13 +298,13 @@ export const applySiteInfo = (info, isAdmin) => {
       ? `🛠️ 维护模式：${maint.message || "系统正在维护升级，请稍后再试"}${latestIsAdmin ? "（当前为管理员视角，不受限制）" : ""}`
       : (maint.readonly ? `🔒 只读保护模式：当前暂不允许修改或提交${latestIsAdmin ? "（管理员不受限制）" : ""}` : "");
     const ann = String(cfg.announcement || "").trim();
-    const dismissed = !maintMsg && sessionStorage.getItem("qs_dismiss_ann") === ann;
+    const dismissed = !maintMsg && sessionGet("qs_dismiss_ann") === ann;
     barText.textContent = maintMsg || (ann ? `📢 ${ann}` : "");
     bar.hidden = (!maintMsg && !ann) || dismissed;
     if (barClose) {
       barClose.hidden = Boolean(maintMsg);
       barClose.onclick = () => {
-        if (ann) sessionStorage.setItem("qs_dismiss_ann", ann);
+        if (ann) sessionSet("qs_dismiss_ann", ann);
         bar.hidden = true;
       };
     }

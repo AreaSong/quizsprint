@@ -1,14 +1,13 @@
 import "./lib/load-env.mjs";
-import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { recordAuditLog } from "./lib/audit.mjs";
 import {
-  buildClearSessionCookie, getAdminPassword,
-  getAdminSessionIdFromRequest, getUserFromRequest, initAuthSecret, isAdminRequest, isUsingGeneratedPassword, verifyPassword
+  getAdminPassword, getUserFromRequest, initAuthSecret, isAdminRequest, isUsingGeneratedPassword
 } from "./lib/auth.mjs";
 import { startAutoBackupScheduler } from "./lib/auto-backup.mjs";
+import { handleCoreRoutes } from "./lib/core-routes.mjs";
 import { closeAllDbs, getDb } from "./lib/db.mjs";
 import { createRequestId, recordServerError } from "./lib/error-tracker.mjs";
 import { createExamStore } from "./lib/exam-store.mjs";
@@ -18,13 +17,11 @@ import {
   registerGracefulShutdown, resolveCorsHeaders
 } from "./lib/http-guard.mjs";
 import { handleLegacyRoutes } from "./lib/legacy-routes.mjs";
-import { recordLoginEvent } from "./lib/login-log.mjs";
-import { getActorContext, handleOrgRoutes } from "./lib/org-routes.mjs";
+import { handleOrgRoutes } from "./lib/org-routes.mjs";
 import { resolveScopedApiKeyFromReq } from "./lib/scoped-key-store.mjs";
-import { createAdminPasswordSession, enforceRequestSecurity, ensureTrackedSession } from "./lib/security-guard.mjs";
-import { evaluateBruteForceAfterFail, notifySecurityWebhook } from "./lib/security-policy.mjs";
-import { revokeSession } from "./lib/session-store.mjs";
-import { appendContentUpdate, getSiteConfig } from "./lib/site-store.mjs";
+import { enforceRequestSecurity } from "./lib/security-guard.mjs";
+import { notifySecurityWebhook } from "./lib/security-policy.mjs";
+import { getSiteConfig } from "./lib/site-store.mjs";
 import { createStaticFileHandler } from "./lib/static-server.mjs";
 import { createStore } from "./lib/store.mjs";
 import { startUpdateProbeScheduler } from "./lib/system-updater.mjs";
@@ -129,251 +126,37 @@ const requireGuestAllowed = (req, res) => {
 const FORCE_PWD_ALLOW = new Set(["/health", "/api/auth/me", "/api/site/info", "/api/user/me", "/api/user/login", "/api/user/register", "/api/user/password", "/api/user/logout", "/api/auth/logout"]);
 const isProtectedByForcePwd = (p) => p.startsWith("/api/") || p.startsWith("/uploads/") || ["/banks", "/questions", "/questions/import", "/export", "/export.json", "/search", "/probe"].includes(p);
 
+const createAuditLogger = (req) => (action, target = "", detail = "") => {
+  const u = getUserFromRequest(req, userStore);
+  const sk = u ? null : resolveScopedApiKeyFromReq(req, DATA_DIR);
+  const actor = u ? `${u.nickname || u.username} (${u.username})` : (sk ? `API Key: ${sk.name} (${sk.id})` : "管理员");
+  const ip = getClientIp(req);
+  recordAuditLog(DATA_DIR, { actor, actorRole: u?.userRole || (sk ? "scoped_key" : "admin"), action, target, detail, ip });
+  if (/delete|clear|restore|kick_all|2fa|policy|rotate/i.test(action)) {
+    notifySecurityWebhook(DATA_DIR, { eventType: "high_audit", severity: "high", ip, username: actor, detail: `${action} ${target} ${detail}`.trim() });
+  }
+};
+
+const scheduleGracefulRestart = () => {
+  setTimeout(() => {
+    let exited = false;
+    const finish = () => { if (exited) return; exited = true; try { closeAllDbs(); } catch { /* ignore */ } process.exit(0); };
+    try { stopAutoBackup(); stopUpdateProbe(); } catch { /* ignore */ }
+    server.closeIdleConnections?.();
+    server.close(finish);
+    setTimeout(finish, 1500);
+  }, 400);
+};
+
 const handleApi = async (req, res, url) => {
-  const method = req.method || "GET";
-  const pathname = url.pathname;
-
-  if (method === "OPTIONS") {
-    return sendJson(res, 204, {});
-  }
-
-  if (method === "GET" && pathname === "/health") {
-    const banks = store.listBanks();
-    const questionCount = banks.reduce((sum, b) => sum + (b.questionCount || 0), 0);
-    return sendJson(res, 200, {
-      ok: true,
-      version: APP_VERSION,
-      uptimeSeconds: Math.floor(process.uptime()),
-      count: questionCount,
-      bankCount: banks.length,
-      questionCount
-    });
-  }
-  if (method === "GET" && pathname === "/api/auth/me") {
-    const actor = getActorContext(req, userStore, DATA_DIR);
-    const tracked = ensureTrackedSession(DATA_DIR, req, userStore);
-    return sendJson(res, 200, {
-      code: 200,
-      admin: actor.isSuperAdmin,
-      isOrgManager: actor.isOrgManager,
-      canAccessAdmin: actor.canAccessAdmin,
-      directOrgIds: actor.scope.directOrgIds,
-      manageableOrgIds: actor.scope.manageableOrgIds,
-      strictDescendantOrgIds: actor.scope.strictDescendantOrgIds,
-      usingGeneratedPassword: actor.isSuperAdmin ? isUsingGeneratedPassword() : false
-    }, tracked.setCookie ? { "Set-Cookie": tracked.setCookie } : {});
-  }
-  if (method === "POST" && pathname === "/api/auth/login") {
-    const has2faAdmin = process.env.ALLOW_FALLBACK_ADMIN_LOGIN !== "1" && Boolean(getDb(DATA_DIR).prepare("SELECT 1 FROM users WHERE role = 'admin' AND totp_enabled = 1 AND disabled = 0 LIMIT 1").get());
-    if (has2faAdmin) {
-      return sendJson(res, 403, { code: 403, msg: "已启用管理员 2FA 保护，请使用管理员账号 + 动态验证码登录" });
-    }
-    const body = await readBody(req);
-    if (!verifyPassword(body.password)) {
-      const logged = recordLoginEvent(DATA_DIR, req, { username: "admin", nickname: "管理口令", role: "admin", status: "failed", reason: "管理密码错误" });
-      evaluateBruteForceAfterFail(DATA_DIR, { ip: getClientIp(req), username: "admin", location: logged?.location || "" });
-      return sendJson(res, 401, { code: 401, msg: "管理密码错误" });
-    }
-    const ses = createAdminPasswordSession(DATA_DIR, req);
-    recordLoginEvent(DATA_DIR, req, { username: "admin", nickname: "管理口令", role: "admin", status: "success", sessionId: ses.sessionId });
-    return sendJson(res, 200, { code: 200, admin: true, msg: "登录成功" }, { "Set-Cookie": ses.setCookie });
-  }
-  if (method === "POST" && pathname === "/api/auth/logout") {
-    const sid = getAdminSessionIdFromRequest(req);
-    if (sid) revokeSession(DATA_DIR, sid);
-    return sendJson(res, 200, { code: 200, admin: false }, { "Set-Cookie": buildClearSessionCookie() });
-  }
-  if (method === "GET" && pathname === "/api/template.json") {
-    return sendDownload(res, "quizsprint-question-template.json", TEMPLATE);
-  }
-  if (method === "GET" && pathname === "/api/search") {
-    if (!requireGuestAllowed(req, res)) return;
-    const paged = store.searchQuestionsPaged({
-      query: url.searchParams.get("q") || "",
-      bankId: url.searchParams.get("bankId") || "",
-      type: url.searchParams.get("type") || "",
-      chapter: url.searchParams.get("chapter") || "",
-      page: Number(url.searchParams.get("page") || 1),
-      pageSize: Number(url.searchParams.get("pageSize") || 50)
-    });
-    return sendJson(res, 200, { code: 200, ...paged });
-  }
-
-  const audit = (action, target = "", detail = "") => {
-    const u = getUserFromRequest(req, userStore);
-    const sk = u ? null : resolveScopedApiKeyFromReq(req, DATA_DIR);
-    const actor = u ? `${u.nickname || u.username} (${u.username})` : (sk ? `API Key: ${sk.name} (${sk.id})` : "管理员");
-    const ip = getClientIp(req);
-    recordAuditLog(DATA_DIR, { actor, actorRole: u?.userRole || (sk ? "scoped_key" : "admin"), action, target, detail, ip });
-    if (/delete|clear|restore|kick_all|2fa|policy|rotate/i.test(action)) {
-      notifySecurityWebhook(DATA_DIR, { eventType: "high_audit", severity: "high", ip, username: actor, detail: `${action} ${target} ${detail}`.trim() });
-    }
-  };
-
-  const extraCtx = {
+  const apiCtx = {
     store, userStore, examStore, uploadsDir: UPLOADS_DIR, dataDir: DATA_DIR, repoDir: __dirname,
-    readBody, readRawBody, sendJson, requireAdmin, requireGuestAllowed, audit,
-    onRequestRestart: () => {
-      setTimeout(() => {
-        let exited = false;
-        const finish = () => { if (exited) return; exited = true; try { closeAllDbs(); } catch { /* ignore */ } process.exit(0); };
-        try { stopAutoBackup(); stopUpdateProbe(); } catch { /* ignore */ }
-        server.closeIdleConnections?.();
-        server.close(finish);
-        setTimeout(finish, 1500);
-      }, 400);
-    }
+    template: TEMPLATE, readBody, readRawBody, sendJson, sendDownload, requireAdmin, requireGuestAllowed,
+    audit: createAuditLogger(req), onRequestRestart: scheduleGracefulRestart
   };
-  if (await handleOrgRoutes(req, res, url, extraCtx)) return;
-  if (await handleExtraRoutes(req, res, url, extraCtx)) return;
-
-  if (method === "GET" && pathname === "/api/banks") {
-    if (!requireGuestAllowed(req, res)) return;
-    const banks = store.listBanks().map(({ password, ...rest }) => ({
-      ...rest,
-      locked: Boolean(password)
-    }));
-    return sendJson(res, 200, { code: 200, banks });
-  }
-  if (method === "POST" && pathname === "/api/banks") {
-    if (!requireAdmin(req, res)) return;
-    const out = store.createBank(await readBody(req));
-    if (out.error) return sendJson(res, 400, { code: 400, msg: out.error });
-    appendContentUpdate(DATA_DIR, { category: "题库", title: `新建题库「${out.bank.name}」` });
-    return sendJson(res, 200, { code: 200, bank: out.bank });
-  }
-
-  const bankMatch = pathname.match(/^\/api\/banks\/([^/]+)$/);
-  if (bankMatch) {
-    const bankId = decodeURIComponent(bankMatch[1]);
-    if (method === "GET") {
-      if (!requireGuestAllowed(req, res)) return;
-      const bank = store.getBank(bankId);
-      if (!bank) return sendJson(res, 404, { code: 404, msg: "题库不存在" });
-      const { password, ...safeBank } = bank;
-      return sendJson(res, 200, { code: 200, bank: { ...safeBank, locked: Boolean(password) } });
-    }
-    if (method === "PUT") {
-      if (!requireAdmin(req, res)) return;
-      const out = store.updateBank(bankId, await readBody(req));
-      if (out.error) return sendJson(res, out.error.includes("不存在") ? 404 : 400, { code: out.error.includes("不存在") ? 404 : 400, msg: out.error });
-      return sendJson(res, 200, { code: 200, bank: out.bank });
-    }
-    if (method === "DELETE") {
-      if (!requireAdmin(req, res)) return;
-      const out = store.deleteBank(bankId);
-      if (out.error) return sendJson(res, 404, { code: 404, msg: out.error });
-      audit("bank.delete", bankId);
-      return sendJson(res, 200, { code: 200, ok: true });
-    }
-  }
-
-  const bankSubMatch = pathname.match(/^\/api\/banks\/([^/]+)\/(questions|import|export)$/);
-  if (bankSubMatch) {
-    if (bankSubMatch[2] === "questions" && method === "GET" && !requireGuestAllowed(req, res)) return;
-    const bank = store.getBank(decodeURIComponent(bankSubMatch[1]));
-    if (!bank) return sendJson(res, 404, { code: 404, msg: "题库不存在" });
-    const action = bankSubMatch[2];
-    const bankPwd = url.searchParams.get("pwd") || req.headers["x-bank-password"] || "";
-    if (method === "GET" && bank.password && bankPwd !== bank.password && !isAdminRequest(req, userStore.getApiKey(), userStore)) {
-      return sendJson(res, 403, { code: 403, locked: true, msg: "该题库已加密，请输入访问密码" });
-    }
-    if (action === "export" && method === "GET") {
-      if (!getUserFromRequest(req, userStore) && !isAdminRequest(req, userStore.getApiKey(), userStore)) {
-        return sendJson(res, 401, { code: 401, msg: "请先登录账号后再导出题库" });
-      }
-      return sendDownload(res, `${bank.name}.json`, { bank: bank.name, questions: store.loadBankQuestions(bank.id) });
-    }
-    if (action === "questions" && method === "GET") {
-      const { password, ...safeBank } = bank;
-      const paged = store.queryBankQuestionsPage(bank.id, {
-        q: url.searchParams.get("q") || "",
-        type: url.searchParams.get("type") || "",
-        chapter: url.searchParams.get("chapter") || "",
-        difficulty: url.searchParams.get("difficulty") || "",
-        quality: url.searchParams.get("quality") || "",
-        page: Number(url.searchParams.get("page") || 0),
-        pageSize: Number(url.searchParams.get("pageSize") || 50)
-      });
-      return sendJson(res, 200, { code: 200, bank: safeBank, total: paged.total, questions: paged.questions });
-    }
-    if (action === "questions" && method === "POST") {
-      if (!requireAdmin(req, res)) return;
-      const body = await readBody(req);
-      const result = store.upsertQuestion(bank.id, body);
-      if (result.status === 200 && result.created) {
-        appendContentUpdate(DATA_DIR, { category: "题目", title: `题库「${bank.name}」新增 1 道题`, detail: String(body?.title || "").slice(0, 48) });
-      }
-      return sendJson(res, result.status, { code: result.status, ...result });
-    }
-    if (action === "import" && method === "POST") {
-      if (!requireAdmin(req, res)) return;
-      const body = await readBody(req);
-      const items = Array.isArray(body) ? body : (Array.isArray(body.questions) ? body.questions : []);
-      if (!items.length) return sendJson(res, 400, { code: 400, msg: "没有可导入的题目" });
-      if (body?.dryRun) {
-        const preview = store.previewImport(bank.id, items, Boolean(body.skipIfExists));
-        return sendJson(res, 200, { code: 200, dryRun: true, ...preview });
-      }
-      const result = store.importQuestions(bank.id, items, Boolean(body.skipIfExists));
-      if (result.status === 200 && (result.created > 0 || result.updated > 0)) {
-        appendContentUpdate(DATA_DIR, { category: "导题", title: `题库「${bank.name}」新增 ${result.created} 题${result.updated ? ` / 更新 ${result.updated} 题` : ""}` });
-        audit("question.import", bank.id, `新增 ${result.created} / 更新 ${result.updated} / 跳过 ${result.skipped}`);
-      }
-      return sendJson(res, result.status, {
-        code: result.status,
-        ...result,
-        msg: `导入完成：新增 ${result.created}，更新 ${result.updated}，跳过 ${result.skipped}`
-      });
-    }
-  }
-
-  const batchMatch = pathname.match(/^\/api\/banks\/([^/]+)\/questions\/batch$/);
-  if (batchMatch && method === "POST") {
-    if (!requireAdmin(req, res)) return;
-    const body = await readBody(req);
-    const result = store.batchUpdateOrDelete(decodeURIComponent(batchMatch[1]), body);
-    if (result.status === 200 && body?.action === "delete") {
-      audit("question.batch_delete", decodeURIComponent(batchMatch[1]), `删除 ${result.affected} 题`);
-    }
-    return sendJson(res, result.status, { code: result.status, ...result });
-  }
-
-  const qItemMatch = pathname.match(/^\/api\/banks\/([^/]+)\/questions\/([^/]+)$/);
-  if (qItemMatch) {
-    const bankId = decodeURIComponent(qItemMatch[1]);
-    const qId = decodeURIComponent(qItemMatch[2]);
-    if (method === "GET") {
-      if (!requireGuestAllowed(req, res)) return;
-      const bank = store.getBank(bankId);
-      if (!bank) return sendJson(res, 404, { code: 404, msg: "题库不存在" });
-      const bankPwd = url.searchParams.get("pwd") || req.headers["x-bank-password"] || "";
-      if (bank.password && bankPwd !== bank.password && !isAdminRequest(req, userStore.getApiKey(), userStore)) {
-        return sendJson(res, 403, { code: 403, locked: true, msg: "该题库已加密" });
-      }
-      const question = store.getSingleQuestion(bank.id, qId);
-      if (!question) return sendJson(res, 404, { code: 404, msg: "试题不存在" });
-      return sendJson(res, 200, { code: 200, question });
-    }
-    if (!requireAdmin(req, res)) return;
-    if (method === "PUT" || method === "PATCH") {
-      const body = await readBody(req);
-      if (method === "PATCH") {
-        const cur = store.getSingleQuestion(bankId, qId);
-        if (!cur) return sendJson(res, 404, { code: 404, msg: "试题不存在" });
-        const result = store.updateQuestion(bankId, qId, { ...cur, ...body });
-        return sendJson(res, result.status, { code: result.status, ...result });
-      }
-      const result = store.updateQuestion(bankId, qId, body);
-      return sendJson(res, result.status, { code: result.status, ...result });
-    }
-    if (method === "DELETE") {
-      const result = store.deleteQuestion(bankId, qId);
-      if (result.status === 200) audit("question.delete", `${bankId}/${qId}`);
-      return sendJson(res, result.status, { code: result.status, ...result });
-    }
-  }
-
+  if (await handleOrgRoutes(req, res, url, apiCtx)) return;
+  if (await handleExtraRoutes(req, res, url, apiCtx)) return;
+  if (await handleCoreRoutes(req, res, url, apiCtx)) return;
   sendJson(res, 404, { code: 404, msg: "接口不存在" });
 };
 
@@ -396,13 +179,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     const handledLegacy = await handleLegacyRoutes(req, res, url, {
-      store,
-      userStore,
-      readBody,
-      sendJson,
-      sendDownload,
-      requireGuestAllowed,
-      template: TEMPLATE
+      store, userStore, readBody, sendJson, sendDownload, requireGuestAllowed, template: TEMPLATE
     });
     if (handledLegacy) return;
     if (url.pathname.startsWith("/api/") || url.pathname === "/health") {

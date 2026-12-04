@@ -1,4 +1,5 @@
 import { apiRequest, BANK_CATEGORIES, showToast } from "../api.js";
+import { sessionRemove } from "../core/storage.js";
 import { openFormDialog } from "../dialog.js";
 
 const CATEGORY_OPTIONS = Object.entries(BANK_CATEGORIES).map(([value, label]) => ({ value, label }));
@@ -94,7 +95,7 @@ export const openBankConfigModal = async ({ bank, subjects, onSaved }) => {
     };
     if (form.clearPassword) {
       payload.password = "";
-      try { sessionStorage.removeItem(`as_qb_pwd_${bank.id}`); } catch { /* ignore */ }
+      sessionRemove(`as_qb_pwd_${bank.id}`);
     } else if (form.password !== "") {
       payload.password = form.password;
     }

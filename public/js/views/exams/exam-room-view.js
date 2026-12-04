@@ -3,6 +3,7 @@ import { apiRequest, escapeHtml, getCloudUser, replaceLocalBankCache, showToast,
 import { syncSecurityWatermark } from "../client-telemetry.js";
 import { storageGet, storageGetJson, storageRemove, storageSet, storageSetJson } from "../core/storage.js";
 import { clearBeforeLeaveGuard, setBeforeLeaveGuard } from "../core/store.js";
+import { mountViewScope } from "../core/view-host.js";
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { closeActiveStudioModal } from "../labs/se-lab-modal.js";
 import { renderRichMarkdown } from "../markdown.js";
@@ -91,12 +92,16 @@ const renderSubmitResultView = (container, exam, sub, fallbackScore, onBackExams
 
 export const renderExamRoom = async (container, examId, code = "", ctx = {}) => {
   cleanupActiveExamRoom();
+  const { signal, onCleanup } = mountViewScope("exam-room");
+  onCleanup(() => cleanupActiveExamRoom());
   const goBackExams = () => (ctx.onNavigate ? ctx.onNavigate("exams") : null);
   let exam;
   try {
     const res = await apiRequest(`/api/exams/${encodeURIComponent(examId)}?code=${encodeURIComponent(code)}`);
+    if (signal.aborted) return;
     exam = res.exam;
   } catch (err) {
+    if (signal.aborted) return;
     if (err.status === 403 && err.data?.needCode) {
       const form = await openFormDialog({
         title: `进入考场：${err.data.title || ""}`,
@@ -104,6 +109,7 @@ export const renderExamRoom = async (container, examId, code = "", ctx = {}) => 
         fields: [{ name: "code", label: "考试密码", type: "password", required: true }],
         submitText: "进入考场"
       });
+      if (signal.aborted) return;
       if (!form) return goBackExams();
       return renderExamRoom(container, examId, form.code, ctx);
     }
@@ -123,6 +129,7 @@ export const renderExamRoom = async (container, examId, code = "", ctx = {}) => 
       message: "上次答卷已超过考试截止时间但尚未提交，是否尝试补交已保存的答案？（取消将清除旧草稿重新入场）",
       confirmText: "尝试补交"
     });
+    if (signal.aborted) return;
     if (resubmit) {
       return startExamSession(container, exam, { studentName: draft.studentName, studentNo: draft.studentNo || "" }, { ...draft, forceSubmitNow: true }, goBackExams, code || draft.code || "");
     }

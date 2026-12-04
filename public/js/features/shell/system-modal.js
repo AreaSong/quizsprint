@@ -1,4 +1,5 @@
 import { apiRequest, showToast } from "./api.js";
+import { sessionGet, sessionRemove, sessionSet } from "./core/storage.js";
 
 const NOTIFIED_HASH_KEY = "qs_notified_update_hash";
 const POLL_INTERVAL_MS = 120_000;
@@ -42,13 +43,13 @@ export const createAdminUpdateWatcher = () => {
     syncNavBadge(document.querySelector('#admin-subbar [data-route="system"]'), count);
     if (count > 0) {
       const latestHash = String(probe?.commits?.[0]?.hash || "");
-      const prevHash = sessionStorage.getItem(NOTIFIED_HASH_KEY) || "";
+      const prevHash = sessionGet(NOTIFIED_HASH_KEY);
       if (latestHash && latestHash !== prevHash) {
-        sessionStorage.setItem(NOTIFIED_HASH_KEY, latestHash);
+        sessionSet(NOTIFIED_HASH_KEY, latestHash);
         showToast(`检测到远端有 ${count} 个新提交，可前往「系统与维护」一键更新`, "ok");
       }
     } else if (probe && !probe.error) {
-      sessionStorage.removeItem(NOTIFIED_HASH_KEY);
+      sessionRemove(NOTIFIED_HASH_KEY);
     }
   };
 
