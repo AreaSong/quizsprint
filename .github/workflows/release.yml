@@ -47,7 +47,7 @@ jobs:
         run: node scripts/release-notes.mjs > release-notes.md
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: "QuizSprint ${{ github.ref_name }}"
           body_path: release-notes.md
