@@ -1,5 +1,5 @@
-import { escapeHtml, LETTERS, parseMatchPair } from "../api.js";
-import { mountExamRoomInteractiveLab } from "../labs/practice-lab-host.js";
+import { escapeHtml, LETTERS, parseMatchPair } from "../../api.js";
+import { mountExamRoomInteractiveLab } from "../../labs/practice-lab-host.js";
 
 const CHOICE_TYPES = new Set(["0", "1", "3", "5"]);
 

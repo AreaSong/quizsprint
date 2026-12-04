@@ -1,10 +1,10 @@
-import { apiRequest, escapeHtml, printQuestionsDocument, showToast } from "../api.js";
-import { mountViewScope } from "../core/view-host.js";
-import { openConfirmDialog } from "../dialog.js";
-import { iconSvg } from "../icons.js";
-import { bindActionMenus, renderActionMenuHtml } from "../ui/menu.js";
-import { renderEmptyStateHtml } from "../ui/primitives.js";
-import { renderPaneHtml } from "../ui/surfaces.js";
+import { apiRequest, escapeHtml, printQuestionsDocument, showToast } from "../../api.js";
+import { mountViewScope } from "../../core/view-host.js";
+import { openConfirmDialog } from "../../ui/dialog.js";
+import { iconSvg } from "../../ui/icons.js";
+import { bindActionMenus, renderActionMenuHtml } from "../../ui/menu.js";
+import { renderEmptyStateHtml } from "../../ui/primitives.js";
+import { renderPaneHtml } from "../../ui/surfaces.js";
 import { openCreateExamModal, openEditExamModal, openMySubmissionsModal, openSubmissionsModal } from "./exam-modals.js";
 import { cleanupActiveExamRoom, renderExamRoom } from "./exam-room-view.js";
 

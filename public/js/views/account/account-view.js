@@ -1,13 +1,13 @@
-import { apiRequest, escapeHtml, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "../api.js";
-import { mountViewScope } from "../core/view-host.js";
-import { openConfirmDialog, openFormDialog } from "../dialog.js";
-import { getEggSnapshot, openEasterCatalogModal } from "../easter-catalog.js";
-import { iconSvg } from "../icons.js";
-import { formatShanghaiDateTime } from "../shanghai-time.js";
-import { exportMyProgressJson, renderAvatarCircle, triggerImportMyProgress } from "../site-shell.js";
-import { renderEmptyStateHtml } from "../ui/primitives.js";
-import { renderPaneHtml } from "../ui/surfaces.js";
-import { openMySubmissionsModal } from "./exam-submissions-modal.js";
+import { apiRequest, escapeHtml, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
+import { mountViewScope } from "../../core/view-host.js";
+import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+import { getEggSnapshot, openEasterCatalogModal } from "../../features/easter/easter-catalog.js";
+import { iconSvg } from "../../ui/icons.js";
+import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
+import { exportMyProgressJson, renderAvatarCircle, triggerImportMyProgress } from "../../features/shell/site-shell.js";
+import { renderEmptyStateHtml } from "../../ui/primitives.js";
+import { renderPaneHtml } from "../../ui/surfaces.js";
+import { openMySubmissionsModal } from "../exams/exam-submissions-modal.js";
 
 const renderGuestHtml = () => renderPaneHtml({
   bodyHtml: renderEmptyStateHtml({

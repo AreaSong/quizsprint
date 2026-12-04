@@ -1,7 +1,7 @@
 /**
  * 账号会话态、个人偏好、本地 AI 配置与刷题进度云端防抖同步队列。
  */
-import { shanghaiToday } from "../shanghai-time.js";
+import { shanghaiToday } from "./shanghai-time.js";
 import { apiRequest, clearApiCache, showToast } from "./http.js";
 import { storageGetJson, storageRemove, storageSetJson } from "./storage.js";
 

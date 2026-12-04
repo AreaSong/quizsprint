@@ -4,17 +4,17 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { buildExcelTemplateBuffer, parseExcelBase64 } from "../lib/doc-import.mjs";
-import { createUserToken, isAdminRequest } from "../lib/auth.mjs";
-import { createBackupBuffer, getDatabaseStats, getDb, maintainDatabase } from "../lib/db.mjs";
-import { createExamStore, scoreQuestionAnswer } from "../lib/exam-store.mjs";
-import { handleExtraRoutes } from "../lib/extra-routes.mjs";
-import { handleLegacyRoutes } from "../lib/legacy-routes.mjs";
-import { createStore } from "../lib/store.mjs";
-import { checkRemoteUpdate, getSystemStatus, pullRemoteUpdate } from "../lib/system-updater.mjs";
-import { createUserStore } from "../lib/user-store.mjs";
+import { buildExcelTemplateBuffer, parseExcelBase64 } from "../lib/services/doc-import.mjs";
+import { createUserToken, isAdminRequest } from "../lib/services/auth.mjs";
+import { createBackupBuffer, getDatabaseStats, getDb, maintainDatabase } from "../lib/core/db.mjs";
+import { createExamStore, scoreQuestionAnswer } from "../lib/stores/exam-store.mjs";
+import { handleExtraRoutes } from "../lib/routes/extra-routes.mjs";
+import { handleLegacyRoutes } from "../lib/routes/legacy-routes.mjs";
+import { createStore } from "../lib/stores/store.mjs";
+import { checkRemoteUpdate, getSystemStatus, pullRemoteUpdate } from "../lib/services/system-updater.mjs";
+import { createUserStore } from "../lib/stores/user-store.mjs";
 import { CLEAN_TOOLS, parseExamTextDetailed } from "../public/exam-parse.js";
-import { buildAnswerPanelHtml, buildInteractionHtml, isAnswerCorrect, isMultiChoice } from "../public/js/views/practice-templates.js";
+import { buildAnswerPanelHtml, buildInteractionHtml, isAnswerCorrect, isMultiChoice } from "../public/js/views/practice/practice-templates.js";
 
 test("parseExamTextDetailed 支持括号答案、选项内标正确答案与解析提取", () => {
   const raw = `单选题

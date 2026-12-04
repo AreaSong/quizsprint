@@ -1,13 +1,13 @@
-import { apiRequest, escapeHtml, getCloudUser, showToast } from "../api.js";
-import { storageGet, storageSet } from "../core/storage.js";
-import { mountViewScope } from "../core/view-host.js";
-import { openConfirmDialog } from "../dialog.js";
-import { getEggSnapshot } from "../easter-catalog.js";
-import { iconSvg } from "../icons.js";
-import { mountCascadeOrgFilter } from "../org-picker.js";
-import { renderAvatarCircle } from "../site-shell.js";
-import { renderSegmentedHtml } from "../ui/primitives.js";
-import { renderPaneHtml } from "../ui/surfaces.js";
+import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
+import { storageGet, storageSet } from "../../core/storage.js";
+import { mountViewScope } from "../../core/view-host.js";
+import { openConfirmDialog } from "../../ui/dialog.js";
+import { getEggSnapshot } from "../../features/easter/easter-catalog.js";
+import { iconSvg } from "../../ui/icons.js";
+import { mountCascadeOrgFilter } from "../../ui/org-picker.js";
+import { renderAvatarCircle } from "../../features/shell/site-shell.js";
+import { renderSegmentedHtml } from "../../ui/primitives.js";
+import { renderPaneHtml } from "../../ui/surfaces.js";
 import { formatDuration } from "./stats-charts.js";
 
 const RANK_REVEAL_KEY = "qs_admin_rank_reveal";

@@ -1,11 +1,11 @@
-import { aiRequest, apiRequest, buildBankOptionsHtml, escapeHtml, fetchBankQuestionsSafe, LETTERS, showToast, TYPE_LABELS } from "../api.js";
-import { mountViewScope } from "../core/view-host.js";
-import { openConfirmDialog, openFormDialog } from "../dialog.js";
-import { iconSvg } from "../icons.js";
-import { describeLabSpec } from "../labs/lab-grader.js";
-import { renderRichMarkdown, stripInlineImages } from "../markdown.js";
-import { bindActionMenus, renderActionMenuHtml } from "../ui/menu.js";
-import { renderPaneHtml } from "../ui/surfaces.js";
+import { aiRequest, apiRequest, buildBankOptionsHtml, escapeHtml, fetchBankQuestionsSafe, LETTERS, showToast, TYPE_LABELS } from "../../api.js";
+import { mountViewScope } from "../../core/view-host.js";
+import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+import { iconSvg } from "../../ui/icons.js";
+import { describeLabSpec } from "../../labs/lab-grader.js";
+import { renderRichMarkdown, stripInlineImages } from "../../ui/markdown.js";
+import { bindActionMenus, renderActionMenuHtml } from "../../ui/menu.js";
+import { renderPaneHtml } from "../../ui/surfaces.js";
 import { openQuestionEditorModal } from "./question-editor-modal.js";
 
 const normalizeKey = (t) => String(t || "").replace(/[\s\p{P}]/gu, "").toLowerCase();

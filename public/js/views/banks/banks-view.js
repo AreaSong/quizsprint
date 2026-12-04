@@ -6,13 +6,13 @@ import {
   fetchBankQuestionsSafe,
   printQuestionsDocument,
   showToast
-} from "../api.js";
-import { storageGet, storageSet } from "../core/storage.js";
-import { mountViewScope } from "../core/view-host.js";
-import { openConfirmDialog } from "../dialog.js";
-import { bindActionMenus } from "../ui/menu.js";
-import { renderSegmentedHtml } from "../ui/primitives.js";
-import { renderPaneHtml } from "../ui/surfaces.js";
+} from "../../api.js";
+import { storageGet, storageSet } from "../../core/storage.js";
+import { mountViewScope } from "../../core/view-host.js";
+import { openConfirmDialog } from "../../ui/dialog.js";
+import { bindActionMenus } from "../../ui/menu.js";
+import { renderSegmentedHtml } from "../../ui/primitives.js";
+import { renderPaneHtml } from "../../ui/surfaces.js";
 import { openBankConfigModal, openBankCreateModal, openBankMergeModal, openSubjectModal } from "./banks-modals.js";
 import {
   renderBanksTickerHtml,

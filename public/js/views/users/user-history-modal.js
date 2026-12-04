@@ -1,6 +1,6 @@
-import { apiRequest, escapeHtml, getCloudUser, showToast } from "../api.js";
-import { openConfirmDialog } from "../dialog.js";
-import { formatShanghaiDateTime } from "../shanghai-time.js";
+import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
+import { openConfirmDialog } from "../../ui/dialog.js";
+import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { formatDetailedDeviceHtml, quickBanIpDialog, renderNetPillHtml, renderRiskPillsHtml } from "./login-logs-panel.js";
 
 /** 打开单账号安全轨迹、在线会话与已绑定设备管理弹窗 */

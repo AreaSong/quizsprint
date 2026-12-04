@@ -1,4 +1,4 @@
-import { escapeHtml } from "./api.js";
+import { escapeHtml } from "../api.js";
 
 const GREEK_AND_SYMBOLS = [
   [/\\(?:rightarrow|to)\b/g, "→"], [/\\leftarrow\b/g, "←"], [/\\leftrightarrow\b/g, "↔"],

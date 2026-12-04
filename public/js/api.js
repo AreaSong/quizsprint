@@ -3,7 +3,7 @@
  */
 import { apiRequest, escapeHtml, showToast } from "./core/http.js";
 import { sessionGet, sessionSet } from "./core/storage.js";
-import { openFormDialog } from "./dialog.js";
+import { openFormDialog } from "./ui/dialog.js";
 
 export { apiRequest, clearApiCache, escapeHtml, showToast } from "./core/http.js";
 export {

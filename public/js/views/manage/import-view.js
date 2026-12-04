@@ -1,10 +1,10 @@
-import { CLEAN_TOOLS, parseExamTextDetailed, SAMPLE_TEXT } from "../../exam-parse.js";
-import { aiRequest, apiRequest, buildBankOptionsHtml, escapeHtml, LETTERS, showToast, TYPE_LABELS } from "../api.js";
-import { mountViewScope } from "../core/view-host.js";
-import { openFormDialog } from "../dialog.js";
-import { iconSvg } from "../icons.js";
-import { describeLabSpec } from "../labs/lab-grader.js";
-import { renderPaneHtml } from "../ui/surfaces.js";
+import { CLEAN_TOOLS, parseExamTextDetailed, SAMPLE_TEXT } from "../../../exam-parse.js";
+import { aiRequest, apiRequest, buildBankOptionsHtml, escapeHtml, LETTERS, showToast, TYPE_LABELS } from "../../api.js";
+import { mountViewScope } from "../../core/view-host.js";
+import { openFormDialog } from "../../ui/dialog.js";
+import { iconSvg } from "../../ui/icons.js";
+import { describeLabSpec } from "../../labs/lab-grader.js";
+import { renderPaneHtml } from "../../ui/surfaces.js";
 
 const CLEAN_EXTRA_ITEMS = [
   ["mergeTrailingAnswers", "文末答案回填"],

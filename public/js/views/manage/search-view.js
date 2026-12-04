@@ -1,14 +1,14 @@
-import { openQuestionAiDrawer } from "../ai-drawer.js";
-import { aiRequest, apiRequest, buildBankOptionsHtml, escapeHtml, getBankPracticeState, LETTERS, saveBankPracticeState, showToast, TYPE_LABELS } from "../api.js";
-import { storageGetJson, storageSetJson } from "../core/storage.js";
-import { mountViewScope } from "../core/view-host.js";
-import { openConfirmDialog } from "../dialog.js";
-import { renderSearchEasterCard } from "../easter-eggs.js";
-import { iconSvg } from "../icons.js";
-import { describeLabSpec } from "../labs/lab-grader.js";
-import { renderRichMarkdown, stripInlineImages } from "../markdown.js";
-import { startStudyTracker } from "../study-tracker.js";
-import { renderPaneHtml } from "../ui/surfaces.js";
+import { openQuestionAiDrawer } from "../../features/ai/ai-drawer.js";
+import { aiRequest, apiRequest, buildBankOptionsHtml, escapeHtml, getBankPracticeState, LETTERS, saveBankPracticeState, showToast, TYPE_LABELS } from "../../api.js";
+import { storageGetJson, storageSetJson } from "../../core/storage.js";
+import { mountViewScope } from "../../core/view-host.js";
+import { openConfirmDialog } from "../../ui/dialog.js";
+import { renderSearchEasterCard } from "../../features/easter/easter-eggs.js";
+import { iconSvg } from "../../ui/icons.js";
+import { describeLabSpec } from "../../labs/lab-grader.js";
+import { renderRichMarkdown, stripInlineImages } from "../../ui/markdown.js";
+import { startStudyTracker } from "../../features/shell/study-tracker.js";
+import { renderPaneHtml } from "../../ui/surfaces.js";
 import { openQuestionEditorModal } from "./question-editor-modal.js";
 
 const HISTORY_KEY = "qs_search_history_v1";

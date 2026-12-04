@@ -1,5 +1,5 @@
 import { escapeHtml } from "../api.js";
-import { iconSvg } from "../icons.js";
+import { iconSvg } from "./icons.js";
 
 const buildItemHtml = (item) => {
   if (item.type === "sep") return '<div class="qs-menu-sep" role="separator"></div>';

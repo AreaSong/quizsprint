@@ -1,4 +1,4 @@
-import { escapeHtml, getGlobalSettings, saveGlobalSettings, showToast } from "./api.js";
+import { escapeHtml, getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
 import { playEggSound } from "./easter-audio.js";
 import {
   bindMuyuInteraction,
@@ -13,7 +13,7 @@ import {
   unlockEgg
 } from "./easter-catalog.js";
 import { playConfetti, playGentleRain, playSparkBurst, pulseQuestionCard, showEggBanner } from "./easter-fx.js";
-import { shanghaiNowParts } from "./shanghai-time.js";
+import { shanghaiNowParts } from "../../core/shanghai-time.js";
 
 const KONAMI_SEQ = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
 

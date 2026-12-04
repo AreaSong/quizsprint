@@ -1,34 +1,34 @@
-import { initAiConfigModal } from "./ai-modal.js";
+import { initAiConfigModal } from "./features/ai/ai-modal.js";
 import { apiRequest, escapeHtml, fetchBankQuestionsSafe, getCloudUser, getLocalAiConfig, setCloudSession, showToast } from "./api.js";
-import { applyAppearance, cycleTheme, initAppearanceControl, refreshAppearanceMenu } from "./appearance.js";
-import { initClientTelemetry, syncSecurityWatermark } from "./client-telemetry.js";
-import { initGlobalModalDismiss } from "./dialog.js";
-import { initDiagnostics } from "./diagnostics.js";
-import { initEasterEggs } from "./easter-eggs.js";
-import { initNiceSelects } from "./nice-select.js";
-import { buildHashForRoute, initGlobalHelpers, parseHashLocation } from "./router-helper.js";
-import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, openChangelogModal, renderAvatarCircle } from "./site-shell.js";
-import { createAdminUpdateWatcher, initSystemAndDisclaimerModals } from "./system-modal.js";
-import { maybeShowUnreadUpdatesModal, syncUpdateRedDots } from "./update-notice.js";
-import { initUserCloudSync, syncUserCloudStateOnAuth } from "./user-sync.js";
+import { applyAppearance, cycleTheme, initAppearanceControl, refreshAppearanceMenu } from "./features/appearance/appearance.js";
+import { initClientTelemetry, syncSecurityWatermark } from "./core/client-telemetry.js";
+import { initGlobalModalDismiss } from "./ui/dialog.js";
+import { initDiagnostics } from "./features/shell/diagnostics.js";
+import { initEasterEggs } from "./features/easter/easter-eggs.js";
+import { initNiceSelects } from "./ui/nice-select.js";
+import { buildHashForRoute, initGlobalHelpers, parseHashLocation } from "./core/router-helper.js";
+import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, openChangelogModal, renderAvatarCircle } from "./features/shell/site-shell.js";
+import { createAdminUpdateWatcher, initSystemAndDisclaimerModals } from "./features/shell/system-modal.js";
+import { maybeShowUnreadUpdatesModal, syncUpdateRedDots } from "./features/shell/update-notice.js";
+import { initUserCloudSync, syncUserCloudStateOnAuth } from "./features/shell/user-sync.js";
 import { appState, patchAppState, runBeforeLeaveGuard } from "./core/store.js";
 import { cleanupActiveViewScope } from "./core/view-host.js";
 
 /** 全站 13 个视图按需动态懒加载，普通学员访问首页不再下载管理后台与实验画布代码 */
 const VIEW_LOADERS = {
-  banks: () => import("./views/banks-view.js").then((m) => m.renderBanksView),
-  practice: () => import("./views/practice-view.js").then((m) => m.renderPracticeView),
-  exams: () => import("./views/exams-view.js").then((m) => m.renderExamsView),
-  search: () => import("./views/search-view.js").then((m) => m.renderSearchView),
-  learning: () => import("./views/learning-view.js").then((m) => m.renderLearningView),
-  stats: () => import("./views/stats-view.js").then((m) => m.renderStatsView),
-  ranking: () => import("./views/ranking-view.js").then((m) => m.renderRankingView),
-  account: () => import("./views/account-view.js").then((m) => m.renderAccountView),
-  about: () => import("./views/about-view.js").then((m) => m.renderAboutView),
-  manage: () => import("./views/manage-view.js").then((m) => m.renderManageView),
-  import: () => import("./views/import-view.js").then((m) => m.renderImportView),
-  users: () => import("./views/users-view.js").then((m) => m.renderUsersView),
-  system: () => import("./views/system-view.js").then((m) => m.renderSystemView)
+  banks: () => import("./views/banks/banks-view.js").then((m) => m.renderBanksView),
+  practice: () => import("./views/practice/practice-view.js").then((m) => m.renderPracticeView),
+  exams: () => import("./views/exams/exams-view.js").then((m) => m.renderExamsView),
+  search: () => import("./views/manage/search-view.js").then((m) => m.renderSearchView),
+  learning: () => import("./views/stats/learning-view.js").then((m) => m.renderLearningView),
+  stats: () => import("./views/stats/stats-view.js").then((m) => m.renderStatsView),
+  ranking: () => import("./views/stats/ranking-view.js").then((m) => m.renderRankingView),
+  account: () => import("./views/account/account-view.js").then((m) => m.renderAccountView),
+  about: () => import("./views/account/about-view.js").then((m) => m.renderAboutView),
+  manage: () => import("./views/manage/manage-view.js").then((m) => m.renderManageView),
+  import: () => import("./views/manage/import-view.js").then((m) => m.renderImportView),
+  users: () => import("./views/users/users-view.js").then((m) => m.renderUsersView),
+  system: () => import("./views/system/system-view.js").then((m) => m.renderSystemView)
 };
 let routeRenderSeq = 0;
 

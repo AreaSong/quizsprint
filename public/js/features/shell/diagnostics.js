@@ -1,5 +1,5 @@
-import { apiRequest, escapeHtml, getCloudUser, showToast } from "./api.js";
-import { formatShanghaiDateTime, shanghaiNowIso } from "./shanghai-time.js";
+import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
+import { formatShanghaiDateTime, shanghaiNowIso } from "../../core/shanghai-time.js";
 
 const MAX_RING = 100;
 const MAX_REC_EVENTS = 300;

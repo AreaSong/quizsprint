@@ -1,6 +1,6 @@
-import { escapeHtml, LETTERS, parseMatchPair, TYPE_LABELS } from "../api.js";
-import { iconSvg } from "../icons.js";
-import { renderInlineMarkdown, renderRichMarkdown } from "../markdown.js";
+import { escapeHtml, LETTERS, parseMatchPair, TYPE_LABELS } from "../../api.js";
+import { iconSvg } from "../../ui/icons.js";
+import { renderInlineMarkdown, renderRichMarkdown } from "../../ui/markdown.js";
 import {
   buildMatchQuestionHtml,
   buildOrderQuestionHtml,

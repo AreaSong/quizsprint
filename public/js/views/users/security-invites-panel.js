@@ -1,7 +1,7 @@
-import { apiRequest, escapeHtml, showToast } from "../api.js";
-import { openConfirmDialog } from "../dialog.js";
-import { buildOrgSelectOptionsHtml, fetchOrgsTree } from "../org-picker.js";
-import { formatShanghaiDateTime, shanghaiWallToIso } from "../shanghai-time.js";
+import { apiRequest, escapeHtml, showToast } from "../../api.js";
+import { openConfirmDialog } from "../../ui/dialog.js";
+import { buildOrgSelectOptionsHtml, fetchOrgsTree } from "../../ui/org-picker.js";
+import { formatShanghaiDateTime, shanghaiWallToIso } from "../../core/shanghai-time.js";
 
 const renderInviteRowsHtml = (invites) => {
   if (!invites.length) return '<tr><td colspan="6" class="muted-text">暂无多邀请码，可在上方创建按班级绑定的注册邀请码</td></tr>';

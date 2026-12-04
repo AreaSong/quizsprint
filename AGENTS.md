@@ -1,29 +1,51 @@
 # QuizSprint 项目协作与开发规范
 
-## 技术栈与目录约定
-- **运行环境**：Node.js `>= 22.5`（使用内置 `node:sqlite`，无构建工具链，前端为原生 ES Modules SPA）。
-- **核心入口**：
-  - 后端入口：[server.mjs](file:///Users/as/Ai-Project/project/TampermonkeyScript/server.mjs)、[lib/extra-routes.mjs](file:///Users/as/Ai-Project/project/TampermonkeyScript/lib/extra-routes.mjs)、[lib/site-routes.mjs](file:///Users/as/Ai-Project/project/TampermonkeyScript/lib/site-routes.mjs)
-  - 前端入口：[public/index.html](file:///Users/as/Ai-Project/project/TampermonkeyScript/public/index.html)、[public/js/app.js](file:///Users/as/Ai-Project/project/TampermonkeyScript/public/js/app.js)、[public/js/api.js](file:///Users/as/Ai-Project/project/TampermonkeyScript/public/js/api.js)
+## 技术栈与分层目录结构
+- **运行环境**：Node.js `>= 22.5`（使用内置 `node:sqlite`，零构建工具链，前端为原生 ES Modules SPA）。
+- **后端分层（`server.mjs` + `lib/`）**：
+  - [server.mjs](./server.mjs)：纯启动、HTTP 安全管道、静态资源与优雅退出装配入口。
+  - `lib/core/`：基础设施底座（`db.mjs`、`router.mjs`、`route-guards.mjs`、`http-guard.mjs`、`static-server.mjs`、`shanghai-time.mjs`、`fs-utils.mjs`、`version.mjs`、`error-tracker.mjs`、`load-env.mjs`）。
+  - `lib/routes/`：全部声明式 HTTP 路由模块，统一通过 [lib/routes/index.mjs](./lib/routes/index.mjs) 挂载。
+  - `lib/stores/`：数据 Schema 与持久化存储层（`store.mjs`、`user-store.mjs`、`exam-store.mjs`、`org-store.mjs`、`site-store.mjs`、`session-store.mjs`、`feedback-store.mjs` 等）。
+  - `lib/services/`：认证、安全风控、AI、文档解析、学情统计与灾备运维服务。
+- **前端分层（`public/js/` + `public/css/`）**：
+  - 入口与聚合门面：[public/index.html](./public/index.html)、[public/js/app.js](./public/js/app.js)、[public/js/api.js](./public/js/api.js)。
+  - `public/js/core/`：运行内核（`http.js`、`storage.js`、`store.js`、`view-host.js`、`progress-sync.js`、`shanghai-time.js`、`router-helper.js`、`client-telemetry.js`）。
+  - `public/js/ui/`：全站单源头公共组件（`surfaces.js`、`primitives.js`、`menu.js`、`ticker.js`、`dialog.js`、`icons.js`、`nice-select.js`、`markdown.js`、`org-picker.js`）。
+  - `public/js/features/`：横切独立功能（`ai/`、`appearance/`、`easter/`、`shell/`）。
+  - `public/js/labs/`：交互实验题求解与渲染引擎。
+  - `public/js/views/`：按业务领域拆分的懒加载页面模块（`banks/`、`practice/`、`exams/`、`stats/`、`manage/`、`users/`、`system/`、`account/`）。
+  - 样式底座：[ui-tokens.css](./public/css/ui-tokens.css) → [ui-kit.css](./public/css/ui-kit.css) / [ui-surfaces.css](./public/css/ui-surfaces.css) → [themes.css](./public/css/themes.css)。
+
+## 新增功能开发蓝图（必循）
+1. **新增后端功能**：
+   - 数据读写放 `lib/stores/<domain>-store.mjs`；复杂逻辑放 `lib/services/<domain>.mjs`。
+   - HTTP 路由新建 `lib/routes/<domain>-routes.mjs`，**必须使用 `createRouter()` + `lib/core/route-guards.mjs` 显式声明鉴权中间件**（禁止手写 `if (method === ...)` 路由分发），并在 [lib/routes/index.mjs](./lib/routes/index.mjs) 注册。
+   - 静态子路径路由（如 `/batch`、`/config`）必须注册在 `:param` 动态参数路由之前。
+2. **新增前端页面 / 功能**：
+   - 页面模块放 `public/js/views/<domain>/`，在 [public/js/app.js](./public/js/app.js) 的 `VIEW_LOADERS` 以动态 `import()` 按需注册。
+   - 视图入口首行**必须调用 `mountViewScope("<name>")`**，所有事件监听传 `{ signal }`，异步返回前校验 `signal.aborted`，定时器/副作用通过 `onCleanup` 注册。
+   - UI 控件优先复用 `public/js/ui/` 与 `.qs-pane` / `.qs-btn` / `.qs-seg` / `.qs-tabs` / `.qs-bar` 公共组件，严禁为同类按钮/卡片/页签另起私有样式。
+   - 所有浏览器本地存储与会话存储读写**必须经由 [public/js/core/storage.js](./public/js/core/storage.js)**，禁止业务模块直调 `localStorage` / `sessionStorage`。
 
 ## 质量门槛与结构上限
-- 非打包源码文件（`server.mjs`、`lib/*.mjs`、`public/exam-parse.js`、`public/js/*.js`、`public/js/views/*.js`、`public/css/*.css`）单个文件**严禁超过 `500` 行**，超出时主动拆分为高内聚子模块。
+- 全仓非打包源码文件（`server.mjs`、`lib/**/*.mjs`、`public/exam-parse.js`、`public/js/**/*.js`、`public/css/**/*.css`）单个文件**严禁超过 `500` 行**，超出时主动拆分为高内聚子模块（由 [scripts/check-repo.mjs](./scripts/check-repo.mjs) 递归自动强校验）。
 - 单函数/方法尽量保持 **`≤ 50` 行**，嵌套不超过 `3` 层。
-- 严禁使用原生 `alert` / `confirm` / `prompt`，统一使用 `dialog.js` 与 `showToast`。
-- **全站统一东八区（北京时间 `UTC+08:00`）**：前后端所有业务时间、展示时间、导出文件名与日期计算统一复用 [lib/shanghai-time.mjs](file:///Users/as/Ai-Project/project/TampermonkeyScript/lib/shanghai-time.mjs) 与 [public/js/shanghai-time.js](file:///Users/as/Ai-Project/project/TampermonkeyScript/public/js/shanghai-time.js)，禁止直接用 `new Date().toISOString()`、`toLocaleDateString()`、`getHours()`/`getDay()` 等拼接或换算业务展示时间。
+- 严禁使用原生 `alert` / `confirm` / `prompt`，统一使用 [public/js/ui/dialog.js](./public/js/ui/dialog.js) 与 `showToast`。
+- **全站统一东八区（北京时间 `UTC+08:00`）**：前后端所有业务时间、展示时间、导出文件名与日期计算统一复用 [lib/core/shanghai-time.mjs](./lib/core/shanghai-time.mjs) 与 [public/js/core/shanghai-time.js](./public/js/core/shanghai-time.js)，禁止直接用 `new Date().toISOString()`、`toLocaleDateString()`、`getHours()`/`getDay()` 等拼接或换算业务展示时间。
 
 ## 强制更新日志规范（必做）
 1. **代码变更同步更新日志**：后续每次对项目进行功能新增、问题修复、重要优化或版本发布时，**必须同步在 [CHANGELOG.md](./CHANGELOG.md) 顶部对应版本条目中记录改动说明**（如新增题目类型、交互改进、接口或运维变更），每条新增/重要变更需附精确到秒的时间戳 `[YYYY-MM-DD HH:MM:SS]`。
 2. **管理员专属日志隔离（严禁泄露给普通用户）**：
    - 凡涉及**管理后台功能、安全治理/IP/风控/审计/2FA、组织架构与分级管理员管理、批量建号/导题治理、服务端运维/定时备份/一键更新、`X-API-Key` 或服务端内部排障**的更新条目，**必须添加 `[仅管理]` 标记**（格式：`- **[YYYY-MM-DD HH:MM:SS] [仅管理] 标题**：...`，或在混合条目的管理专属子项前加 `  - [仅管理] ...`）。
-   - 系统后端（[lib/version.mjs](./lib/version.mjs) `filterChangelogForRole`）会自动对未登录访客与普通学员彻底隐藏 `[仅管理]` 条目及其子项（并自动移除过滤后的空小节），仅管理员登录后可见，切勿将后台管理变更直接暴露在普通用户更新日志或未读公告中。
-3. **版本号同步**：升级版本号时，必须同步更新 [package.json](./package.json)、[README.md](./README.md)、[CHANGELOG.md](./CHANGELOG.md) 以及 `lib/version.mjs`、`public/index.html`、`public/js/site-shell.js`、`public/js/views/system-view.js` 中的默认回退版本号。
+   - 系统后端（[lib/core/version.mjs](./lib/core/version.mjs) `filterChangelogForRole`）会自动对未登录访客与普通学员彻底隐藏 `[仅管理]` 条目及其子项（并自动移除过滤后的空小节），仅管理员登录后可见，切勿将后台管理变更直接暴露在普通用户更新日志或未读公告中。
+3. **版本号同步**：升级版本号时，必须同步更新 [package.json](./package.json)、[README.md](./README.md)、[CHANGELOG.md](./CHANGELOG.md) 以及 `lib/core/version.mjs`、`public/index.html`、`public/js/features/shell/site-shell.js`、`public/js/views/system/system-view.js`、`public/js/views/account/about-view.js` 中的默认回退版本号。
 4. **运行期题库/题目更新动态**：管理员通过接口创建题库、录题、批量导题或发布考试时，系统会自动调用 `appendContentUpdate` 写入 `content_updates`；人工整理或导入重要题库后也可在页脚版本号弹窗内的「题库与内容更新动态」补充说明。
 
 ## 改动后强制验证命令
 每次提交或交付前必须运行并全部通过：
 ```bash
 npm run check
-wc -l server.mjs lib/*.mjs public/exam-parse.js public/js/*.js public/js/views/*.js public/css/*.css | sort -n | tail -n 15
 NODE_ENV=test npm test
+npm run e2e
 ```

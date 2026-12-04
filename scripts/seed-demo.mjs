@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { getDb, withTx } from "../lib/db.mjs";
-import { createExamStore } from "../lib/exam-store.mjs";
-import { createStore } from "../lib/store.mjs";
-import { formatShanghaiDate, shanghaiNowIso } from "../lib/shanghai-time.mjs";
-import { createUserStore } from "../lib/user-store.mjs";
+import { getDb, withTx } from "../lib/core/db.mjs";
+import { createExamStore } from "../lib/stores/exam-store.mjs";
+import { createStore } from "../lib/stores/store.mjs";
+import { formatShanghaiDate, shanghaiNowIso } from "../lib/core/shanghai-time.mjs";
+import { createUserStore } from "../lib/stores/user-store.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "..", "data");

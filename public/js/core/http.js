@@ -1,7 +1,7 @@
 /**
  * 全站底层 HTTP 请求、SWR 分级内存缓存、顶栏加载条与轻量反馈原语。
  */
-import { getClientMetaHeaderValue } from "../client-telemetry.js";
+import { getClientMetaHeaderValue } from "./client-telemetry.js";
 
 export const escapeHtml = (value) => String(value ?? "")
   .replaceAll("&", "&amp;")

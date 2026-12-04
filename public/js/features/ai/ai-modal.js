@@ -5,7 +5,7 @@ import {
   getLocalAiConfig,
   saveLocalAiConfig,
   showToast
-} from "./api.js";
+} from "../../api.js";
 
 /** 初始化本地 AI 模型配置弹窗（支持拉取后直接下拉列表选取与手动输入切换） */
 export const initAiConfigModal = ({ aiModal, onUpdated } = {}) => {

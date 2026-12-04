@@ -1,10 +1,10 @@
-import { BANK_CATEGORIES, escapeHtml, getBankPracticeState } from "../api.js";
-import { iconSvg } from "../icons.js";
-import { formatShanghaiDateTime, shanghaiToday } from "../shanghai-time.js";
-import { renderActionMenuHtml } from "../ui/menu.js";
-import { renderEmptyStateHtml, renderSegmentedHtml, renderStatStripHtml } from "../ui/primitives.js";
-import { renderPaneHtml } from "../ui/surfaces.js";
-import { renderTickerHtml } from "../ui/ticker.js";
+import { BANK_CATEGORIES, escapeHtml, getBankPracticeState } from "../../api.js";
+import { iconSvg } from "../../ui/icons.js";
+import { formatShanghaiDateTime, shanghaiToday } from "../../core/shanghai-time.js";
+import { renderActionMenuHtml } from "../../ui/menu.js";
+import { renderEmptyStateHtml, renderSegmentedHtml, renderStatStripHtml } from "../../ui/primitives.js";
+import { renderPaneHtml } from "../../ui/surfaces.js";
+import { renderTickerHtml } from "../../ui/ticker.js";
 
 const IGNORED_DESCS = new Set(["暂无简介", "自动从历史题库迁移的默认题库"]);
 

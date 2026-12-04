@@ -1,5 +1,5 @@
-import { apiRequest, escapeHtml, showToast } from "../api.js";
-import { buildOrgSelectOptionsHtml, fetchOrgsTree } from "../org-picker.js";
+import { apiRequest, escapeHtml, showToast } from "../../api.js";
+import { buildOrgSelectOptionsHtml, fetchOrgsTree } from "../../ui/org-picker.js";
 
 const NAME_RE = /^[a-zA-Z0-9_\u4e00-\u9fa5]{2,24}$/;
 const SEQ_RE = /^(.*?)(\d+)$/;

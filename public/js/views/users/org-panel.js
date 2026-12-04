@@ -1,6 +1,6 @@
-import { apiRequest, escapeHtml, showToast } from "../api.js";
-import { openConfirmDialog, openFormDialog } from "../dialog.js";
-import { buildOrgHierarchy, ORG_TYPE_BADGE } from "../org-picker.js";
+import { apiRequest, escapeHtml, showToast } from "../../api.js";
+import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+import { buildOrgHierarchy, ORG_TYPE_BADGE } from "../../ui/org-picker.js";
 import { openOrgBatchModal, openOrgMembersModal, openScopedKeysModal } from "./org-modals.js";
 
 const NEXT_CHILD_TYPES = {

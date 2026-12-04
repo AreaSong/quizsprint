@@ -3,9 +3,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { buildUserCookie, createUserToken } from "../lib/auth.mjs";
-import { handleSiteRoutes } from "../lib/site-routes.mjs";
-import { createUserStore } from "../lib/user-store.mjs";
+import { buildUserCookie, createUserToken } from "../lib/services/auth.mjs";
+import { handleSiteRoutes } from "../lib/routes/site-routes.mjs";
+import { createUserStore } from "../lib/stores/user-store.mjs";
 
 const makeSiteCaller = ({ userStore, dataDir }) =>
   async (method, urlPath, body = {}, opts = {}) => {

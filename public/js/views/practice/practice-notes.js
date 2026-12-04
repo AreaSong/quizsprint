@@ -1,5 +1,5 @@
-import { LETTERS, saveBankPracticeState, showToast } from "../api.js";
-import { notifyPracticeAnswer, resetPracticeEggStreak } from "../easter-eggs.js";
+import { LETTERS, saveBankPracticeState, showToast } from "../../api.js";
+import { notifyPracticeAnswer, resetPracticeEggStreak } from "../../features/easter/easter-eggs.js";
 import { buildNoteHistoryItemsHtml } from "./practice-templates.js";
 
 export { resetPracticeEggStreak };

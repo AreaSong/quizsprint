@@ -1,6 +1,6 @@
-import { buildBankOptionsHtml, escapeHtml, TYPE_LABELS } from "../api.js";
-import { iconSvg } from "../icons.js";
-import { renderActionMenuHtml } from "../ui/menu.js";
+import { buildBankOptionsHtml, escapeHtml, TYPE_LABELS } from "../../api.js";
+import { iconSvg } from "../../ui/icons.js";
+import { renderActionMenuHtml } from "../../ui/menu.js";
 
 const PRACTICE_MODES = [
   { id: "order", label: "顺序练习", icon: "play" },

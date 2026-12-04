@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addQuestion, expandStoredAnswers } from "../lib/question-record.mjs";
+import { addQuestion, expandStoredAnswers } from "../lib/stores/question-record.mjs";
 
 const OPTIONS = ["大西洋", "印度洋", "太平洋", "北冰洋"];
 

@@ -3,8 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { createExamStore, scoreQuestionAnswer } from "../lib/exam-store.mjs";
-import { createStore } from "../lib/store.mjs";
+import { createExamStore, scoreQuestionAnswer } from "../lib/stores/exam-store.mjs";
+import { createStore } from "../lib/stores/store.mjs";
 import {
   buildSolutionPayload,
   describeLabSpec,
@@ -30,7 +30,7 @@ import {
 } from "../public/js/labs/se-lab-core.js";
 
 globalThis.document = globalThis.document || { createElement: () => ({}) };
-const { renderRichMarkdown, stripInlineImages } = await import("../public/js/markdown.js");
+const { renderRichMarkdown, stripInlineImages } = await import("../public/js/ui/markdown.js");
 
 test("PERT 教材图 9.2 求解结果与教材完全一致且批改准确", () => {
   const sol = solvePertNetwork(PERT_PRESETS.fig92);

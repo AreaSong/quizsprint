@@ -1,6 +1,6 @@
-import { escapeHtml } from "../api.js";
-import { formatShanghaiDateTime, shanghaiDayOfWeek } from "../shanghai-time.js";
-import { iconSvg } from "../icons.js";
+import { escapeHtml } from "../../api.js";
+import { formatShanghaiDateTime, shanghaiDayOfWeek } from "../../core/shanghai-time.js";
+import { iconSvg } from "../../ui/icons.js";
 
 export const formatDuration = (sec) => {
   const s = Math.max(0, Math.round(Number(sec || 0)));

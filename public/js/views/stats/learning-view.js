@@ -1,16 +1,16 @@
-import { openQuestionAiDrawer } from "../ai-drawer.js";
+import { openQuestionAiDrawer } from "../../features/ai/ai-drawer.js";
 import {
   apiRequest, escapeHtml, getBankPracticeState, getCloudUser, LETTERS,
   printQuestionsDocument, replaceLocalBankCache, saveBankPracticeState, showToast, TYPE_LABELS
-} from "../api.js";
-import { mountViewScope } from "../core/view-host.js";
-import { openConfirmDialog } from "../dialog.js";
-import { iconSvg } from "../icons.js";
-import { renderRichMarkdown, stripInlineImages } from "../markdown.js";
-import { shanghaiToday } from "../shanghai-time.js";
-import { bindActionMenus, renderActionMenuHtml } from "../ui/menu.js";
-import { renderEmptyStateHtml } from "../ui/primitives.js";
-import { renderPaneHtml, renderTabsHtml } from "../ui/surfaces.js";
+} from "../../api.js";
+import { mountViewScope } from "../../core/view-host.js";
+import { openConfirmDialog } from "../../ui/dialog.js";
+import { iconSvg } from "../../ui/icons.js";
+import { renderRichMarkdown, stripInlineImages } from "../../ui/markdown.js";
+import { shanghaiToday } from "../../core/shanghai-time.js";
+import { bindActionMenus, renderActionMenuHtml } from "../../ui/menu.js";
+import { renderEmptyStateHtml } from "../../ui/primitives.js";
+import { renderPaneHtml, renderTabsHtml } from "../../ui/surfaces.js";
 
 const TABS = [["wrong", "我的错题本"], ["favorite", "我的收藏夹"], ["notes", "我的笔记"]];
 const TAB_TITLES = { wrong: "错题本", favorite: "收藏夹", notes: "个人笔记" };

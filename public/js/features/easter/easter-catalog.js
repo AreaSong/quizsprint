@@ -1,8 +1,8 @@
-import { escapeHtml, getCloudUser, showToast } from "./api.js";
-import { storageGetJson, storageSetJson } from "./core/storage.js";
+import { escapeHtml, getCloudUser, showToast } from "../../api.js";
+import { storageGetJson, storageSetJson } from "../../core/storage.js";
 import { playEggSound } from "./easter-audio.js";
 import { playConfetti, playSparkBurst } from "./easter-fx.js";
-import { formatShanghaiDateTime, shanghaiToday } from "./shanghai-time.js";
+import { formatShanghaiDateTime, shanghaiToday } from "../../core/shanghai-time.js";
 
 const EGG_STORE_KEY = "as_qb_v2_eggs";
 const SKIN_UNLOCK_THRESHOLD = 5;

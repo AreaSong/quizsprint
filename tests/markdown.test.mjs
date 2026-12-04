@@ -4,7 +4,7 @@ import test from "node:test";
 // 为纯 Node 测试环境提供最小 document / window 桩，以便导入 public/js/api.js 依赖链
 globalThis.document = globalThis.document || { createElement: () => ({}) };
 
-const { renderRichMarkdown, stripInlineImages } = await import("../public/js/markdown.js");
+const { renderRichMarkdown, stripInlineImages } = await import("../public/js/ui/markdown.js");
 
 test("独立行与行内 /uploads/ 图片正确渲染且仅放行同源安全路径", () => {
   const blockHtml = renderRichMarkdown("如下表所示：\n![题干配图](/uploads/demo_1.png)\n此时的安全序列是（ ）。");

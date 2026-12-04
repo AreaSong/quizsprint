@@ -1,4 +1,4 @@
-import { recordStudyTime } from "./api.js";
+import { recordStudyTime } from "../../api.js";
 
 const IDLE_CUTOFF_MS = 60_000;
 const FLUSH_INTERVAL_SEC = 30;

@@ -2,9 +2,9 @@ import {
   applyCustomAccentVars, bindAccentWheelEvents, buildAccentWheelHtml, clampHue, clampSat,
   clearCustomAccentVars, DEFAULT_CUSTOM_HUE, DEFAULT_CUSTOM_SAT, syncAccentWheelUi, syncFaviconAndThemeColor
 } from "./accent-wheel.js";
-import { getGlobalSettings, saveGlobalSettings, showToast } from "./api.js";
-import { getEggSnapshot, hasUnlockedHiddenSkins, hasUnlockedLegendSkin, openEasterCatalogModal } from "./easter-catalog.js";
-import { syncUpdateRedDots } from "./update-notice.js";
+import { getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
+import { getEggSnapshot, hasUnlockedHiddenSkins, hasUnlockedLegendSkin, openEasterCatalogModal } from "../easter/easter-catalog.js";
+import { syncUpdateRedDots } from "../shell/update-notice.js";
 
 export const THEME_OPTIONS = [
   { id: "light", label: "明亮", swatch: "linear-gradient(135deg,#ffffff 48%,#cbd5e1 100%)", dark: false },

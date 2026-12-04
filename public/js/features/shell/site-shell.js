@@ -1,5 +1,5 @@
-import { apiRequest, escapeHtml, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "./api.js";
-import { sessionGet, sessionSet } from "./core/storage.js";
+import { apiRequest, escapeHtml, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
+import { sessionGet, sessionSet } from "../../core/storage.js";
 import { formatUpdateDateTime, markAllUpdatesRead, syncUpdateRedDots } from "./update-notice.js";
 
 const SAFE_AVATAR_RE = /^\/uploads\/[a-zA-Z0-9._-]+$/;

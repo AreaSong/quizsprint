@@ -1,6 +1,6 @@
-import { apiRequest, escapeHtml, showToast } from "../api.js";
-import { openConfirmDialog } from "../dialog.js";
-import { formatShanghaiDateTime } from "../shanghai-time.js";
+import { apiRequest, escapeHtml, showToast } from "../../api.js";
+import { openConfirmDialog } from "../../ui/dialog.js";
+import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 
 const KIND_META = {
   diagnostics: { label: "问题诊断", cls: "bad" },

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { listProjectUpdates, mergeUnreadUpdates } from "../public/js/project-updates.js";
+import { listProjectUpdates, mergeUnreadUpdates } from "../public/js/features/shell/project-updates.js";
 
 const SAMPLE = `
 ## [1.2.0] - 2026-11-28 19:12:00

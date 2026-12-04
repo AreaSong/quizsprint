@@ -1,6 +1,6 @@
-import { escapeHtml, showToast } from "./api.js";
-import { aiStreamRequest } from "./api-ext.js";
-import { renderRichMarkdown } from "./markdown.js";
+import { escapeHtml, showToast } from "../../api.js";
+import { aiStreamRequest } from "../../api-ext.js";
+import { renderRichMarkdown } from "../../ui/markdown.js";
 
 let drawerEl = null;
 let activeAbort = null;

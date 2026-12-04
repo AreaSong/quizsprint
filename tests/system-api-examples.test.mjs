@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { listApiCurlExamples } from "../public/js/views/system-api-examples.js";
+import { listApiCurlExamples } from "../public/js/views/system/system-api-examples.js";
 
 test("API 调用范例覆盖油猴与题库 REST 常用方法", () => {
   const items = listApiCurlExamples("http://127.0.0.1:8787", "test-key");

@@ -3,12 +3,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { createExamStore } from "../lib/exam-store.mjs";
-import { handleExtraRoutes } from "../lib/extra-routes.mjs";
-import { createStore } from "../lib/store.mjs";
-import { buildPublicLeaderboard } from "../lib/stats-detail.mjs";
-import { BASE_EGG_IDS, COLLECTOR_EGG_ID } from "../lib/user-eggs.mjs";
-import { createUserStore } from "../lib/user-store.mjs";
+import { createExamStore } from "../lib/stores/exam-store.mjs";
+import { handleExtraRoutes } from "../lib/routes/extra-routes.mjs";
+import { createStore } from "../lib/stores/store.mjs";
+import { buildPublicLeaderboard } from "../lib/services/stats-detail.mjs";
+import { BASE_EGG_IDS, COLLECTOR_EGG_ID } from "../lib/stores/user-eggs.mjs";
+import { createUserStore } from "../lib/stores/user-store.mjs";
 
 const makeCaller = ({ store, userStore, examStore, dataDir, uploadsDir }) => async (method, rawUrl, body = null, opts = {}) => {
   const url = new URL(rawUrl, "http://127.0.0.1:8787");

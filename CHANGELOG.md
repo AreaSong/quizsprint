@@ -6,10 +6,10 @@
 ## [1.4.0] - 2026-12-03 23:35:20
 
 ### 体验优化与功能演进
-- **[2026-12-04 17:02:37] 前后端底层架构升级与全量深度清理（路由按需懒加载、ETag 304 协商缓存、轻量内核与全路由统一）**：
+- **[2026-12-04 17:11:09] 前后端架构分层重构、自动化质量门禁与底层全面优化**：
   - **首屏按需懒加载与刷新提速**：前端全部 13 个视图模块升级为原生动态 `import()` 按需加载，普通学员访问首页不再预下载管理后台与无关页面代码；静态脚本与样式升级为 `Cache-Control: no-cache` + 弱 `ETag` 304 协商缓存，文件未改动零流量瞬时命中、发版刷新仍立即可见最新内容；
-  - **前端轻内核闭环、模块解耦与样式精简**：拆薄 `public/js/api.js` 为聚合门面并将底层职责解耦至 `public/js/core/http.js`、`progress-sync.js`、`store.js`、`storage.js` 与 `view-host.js`；全站全部 `localStorage` 与 `sessionStorage` 读写 100% 统一安全收口（完整保留既有数据键名）；全部 14 个视图（含关于页与在线考场）接入统一卸载生命周期并移除 0 引用闲置文件；深度审计清理 UI 重构与主题升级后遗留的 300+ 行废弃与重复 CSS 规则，同步修复刷题底栏移动端快捷按钮在桌面端误显示问题。
-  - [仅管理] **后端全站 100% 声明式路由、公共鉴权收口与存储并发调优**：新增零依赖声明式路由 `lib/router.mjs`、共享鉴权中间件 `lib/route-guards.mjs` 与核心题库/认证路由 `lib/core-routes.mjs`，将 `server.mjs`、全部 8 个路由模块以及 `stats-detail.mjs` / `learning-crud.mjs` 的剩余手写路由 100% 迁入单一声明式范式（`server.mjs` 瘦身至纯启动装配入口）；抽离 `lib/static-server.mjs`；为 `lib/db.mjs` 补齐 `busy_timeout=8000`、`temp_store=MEMORY`、`cache_size=-16384`、`wal_autocheckpoint=1000` 与 `mmap_size` 高并发调优参数，新增 4 项架构专项回归测试。
+  - **前端分层模块化、轻内核闭环与样式精简**：将前端重构为 `core / ui / features / labs / views/<业务域>` 清晰目录结构，拆薄 `public/js/api.js` 为聚合门面并解耦 `core/http.js`、`progress-sync.js`、`store.js`、`storage.js`、`view-host.js`；全站 `localStorage` 与 `sessionStorage` 读写 100% 统一安全收口（完整保留既有数据键名）；全部 14 个视图（含关于页与在线考场）接入统一卸载生命周期；深度清理 300+ 行废弃与重复 CSS 规则，同步修复刷题底栏移动端快捷按钮在桌面端误显示问题。
+  - [仅管理] **后端四层目录重构、全站 100% 声明式路由与自动化递归门禁**：将后端 `lib/` 52 个模块重构为 `core / routes / stores / services` 四层清晰架构，新增零依赖声明式路由 `lib/core/router.mjs`、共享鉴权中间件 `lib/core/route-guards.mjs`、核心路由 `lib/routes/core-routes.mjs` 与统一路由总入口 `lib/routes/index.mjs`，全站后端 100% 迁入声明式范式（`server.mjs` 瘦身至 212 行纯启动装配入口）；新增递归质量门禁脚本 `scripts/check-repo.mjs`（自动校验语法、相对导入断链、全仓 ≤ 500 行上限与前端红线）并同步 CI 与 `AGENTS.md` 新功能开发蓝图；为 `lib/core/db.mjs` 补齐高并发 WAL 调优参数并新增 4 项架构专项回归测试。
 - **[2026-12-04 15:49:23] 全站 13 页系统化 UI 组件重构、通高工作台架构与前端轻内核升级**：
   - **单源头设计令牌、通高面板与前端轻内核**：建立 `ui-tokens.css` / `ui-kit.css` / `ui-surfaces.css` 与 `public/js/ui/`（跑马灯 `ticker.js`、统一气泡菜单 `menu.js`、分段条/数据条 `primitives.js`、通高三段面板与页签 `surfaces.js`）及 `public/js/core/view-host.js` 视图自动清理内核，并将旧控件类桥接至全局令牌，实现一处调整全站生效且全面兼容全套护眼底色与 360° 环形色轮；
   - **题库中心左右通高双面板与横向滚动公告条**：顶部「在线考试提醒」与「考试安排」合并为单行 36px 无缝滚动跑马灯；主体升级为顶底齐平、撑满可视高度的左右双面板（左面板融合筛选与滚动列表，右面板延伸到底并在底栏承载快捷看题/打印/导出动作），同步消除列表行重复标签与重复按钮；

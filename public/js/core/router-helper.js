@@ -1,4 +1,4 @@
-import { showToast } from "./api.js";
+import { showToast } from "../api.js";
 
 /** 解析查询式 Hash 深链接（兼容 #exam=xxx 与 #practice?bank=b1&mode=wrong&q=q1） */
 export const parseHashLocation = (hashStr, validRoutes) => {

@@ -4,9 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import { Writable } from "node:stream";
 import test from "node:test";
-import { closeAllDbs, getDb } from "../lib/db.mjs";
-import { createRouter, requireSuperAdminMw } from "../lib/router.mjs";
-import { createStaticFileHandler } from "../lib/static-server.mjs";
+import { closeAllDbs, getDb } from "../lib/core/db.mjs";
+import { createRouter, requireSuperAdminMw } from "../lib/core/router.mjs";
+import { createStaticFileHandler } from "../lib/core/static-server.mjs";
 import { cleanupActiveViewScope, mountViewScope } from "../public/js/core/view-host.js";
 
 const createMockRes = () => {

@@ -1,4 +1,4 @@
-import { iconSvg } from "../icons.js";
+import { iconSvg } from "../../ui/icons.js";
 
 const escapeHtml = (value) => String(value ?? "")
   .replace(/&/g, "&amp;")

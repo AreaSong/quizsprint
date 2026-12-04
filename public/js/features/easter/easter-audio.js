@@ -1,4 +1,4 @@
-import { getGlobalSettings } from "./api.js";
+import { getGlobalSettings } from "../../api.js";
 
 let audioCtx = null;
 

@@ -1,6 +1,6 @@
-import { apiRequest, BANK_CATEGORIES, showToast } from "../api.js";
-import { sessionRemove } from "../core/storage.js";
-import { openFormDialog } from "../dialog.js";
+import { apiRequest, BANK_CATEGORIES, showToast } from "../../api.js";
+import { sessionRemove } from "../../core/storage.js";
+import { openFormDialog } from "../../ui/dialog.js";
 
 const CATEGORY_OPTIONS = Object.entries(BANK_CATEGORIES).map(([value, label]) => ({ value, label }));
 

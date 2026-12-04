@@ -1,5 +1,5 @@
-import { escapeHtml, parseMatchPair } from "../api.js";
-import { iconSvg } from "../icons.js";
+import { escapeHtml, parseMatchPair } from "../../api.js";
+import { iconSvg } from "../../ui/icons.js";
 
 const normText = (v) => String(v || "").trim().toLowerCase();
 

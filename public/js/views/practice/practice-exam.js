@@ -1,7 +1,7 @@
-import { printQuestionsDocument, saveBankPracticeState, saveGlobalSettings, showToast } from "../api.js";
-import { storageGetJson, storageRemove, storageSetJson } from "../core/storage.js";
-import { openConfirmDialog } from "../dialog.js";
-import { notifyMockExamResult } from "../easter-eggs.js";
+import { printQuestionsDocument, saveBankPracticeState, saveGlobalSettings, showToast } from "../../api.js";
+import { storageGetJson, storageRemove, storageSetJson } from "../../core/storage.js";
+import { openConfirmDialog } from "../../ui/dialog.js";
+import { notifyMockExamResult } from "../../features/easter/easter-eggs.js";
 import { applySrsReview } from "./practice-notes.js";
 import { buildExamSetupHtml, shuffleArray } from "./practice-templates.js";
 

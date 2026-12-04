@@ -3,22 +3,22 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { AiError, extractJsonBlock } from "../lib/ai.mjs";
-import { buildUserCookie, createUserToken } from "../lib/auth.mjs";
-import { createBackupBuffer, getDb } from "../lib/db.mjs";
-import { restoreDatabaseFromBuffer } from "../lib/db-restore.mjs";
-import { parsePdfBase64 } from "../lib/doc-import.mjs";
-import { clearServerErrors, createRequestId, listServerErrors, recordServerError } from "../lib/error-tracker.mjs";
-import { createExamStore } from "../lib/exam-store.mjs";
-import { handleExtraRoutes } from "../lib/extra-routes.mjs";
-import { handleLegacyRoutes } from "../lib/legacy-routes.mjs";
-import { handleSiteRoutes } from "../lib/site-routes.mjs";
-import { getStatsDetail, recordStudyTime } from "../lib/stats-detail.mjs";
-import { createStore } from "../lib/store.mjs";
-import { createUserStore } from "../lib/user-store.mjs";
+import { AiError, extractJsonBlock } from "../lib/services/ai.mjs";
+import { buildUserCookie, createUserToken } from "../lib/services/auth.mjs";
+import { createBackupBuffer, getDb } from "../lib/core/db.mjs";
+import { restoreDatabaseFromBuffer } from "../lib/services/db-restore.mjs";
+import { parsePdfBase64 } from "../lib/services/doc-import.mjs";
+import { clearServerErrors, createRequestId, listServerErrors, recordServerError } from "../lib/core/error-tracker.mjs";
+import { createExamStore } from "../lib/stores/exam-store.mjs";
+import { handleExtraRoutes } from "../lib/routes/extra-routes.mjs";
+import { handleLegacyRoutes } from "../lib/routes/legacy-routes.mjs";
+import { handleSiteRoutes } from "../lib/routes/site-routes.mjs";
+import { getStatsDetail, recordStudyTime } from "../lib/services/stats-detail.mjs";
+import { createStore } from "../lib/stores/store.mjs";
+import { createUserStore } from "../lib/stores/user-store.mjs";
 import { parseExamText } from "../public/exam-parse.js";
-import { sanitizeDiagnosticText, sanitizeDiagnosticUrl } from "../public/js/diagnostics.js";
-import { renderRichMarkdown } from "../public/js/markdown.js";
+import { sanitizeDiagnosticText, sanitizeDiagnosticUrl } from "../public/js/features/shell/diagnostics.js";
+import { renderRichMarkdown } from "../public/js/ui/markdown.js";
 
 const makeRouteCaller = ({ store, userStore, examStore, dataDir }) =>
   async (method, urlPath, body = {}, opts = {}) => {

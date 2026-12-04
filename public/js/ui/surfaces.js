@@ -1,5 +1,5 @@
 import { escapeHtml } from "../api.js";
-import { iconSvg } from "../icons.js";
+import { iconSvg } from "./icons.js";
 
 /**
  * 渲染通高三段工作面板（Pane：Head / Body / Foot）。

@@ -1,5 +1,5 @@
 /** 前端非侵入式终端画像采集（Client Hints + 常规环境特征）与防外泄动态水印 */
-import { storageGet, storageSet } from "./core/storage.js";
+import { storageGet, storageSet } from "./storage.js";
 import { shanghaiToday } from "./shanghai-time.js";
 
 const DEV_ID_KEY = "qs_client_device_id";

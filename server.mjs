@@ -1,32 +1,30 @@
-import "./lib/load-env.mjs";
+import "./lib/core/load-env.mjs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { recordAuditLog } from "./lib/audit.mjs";
+import { recordAuditLog } from "./lib/services/audit.mjs";
 import {
   getAdminPassword, getUserFromRequest, initAuthSecret, isAdminRequest, isUsingGeneratedPassword
-} from "./lib/auth.mjs";
-import { startAutoBackupScheduler } from "./lib/auto-backup.mjs";
-import { handleCoreRoutes } from "./lib/core-routes.mjs";
-import { closeAllDbs, getDb } from "./lib/db.mjs";
-import { createRequestId, recordServerError } from "./lib/error-tracker.mjs";
-import { createExamStore } from "./lib/exam-store.mjs";
-import { handleExtraRoutes } from "./lib/extra-routes.mjs";
+} from "./lib/services/auth.mjs";
+import { startAutoBackupScheduler } from "./lib/services/auto-backup.mjs";
+import { handleApiRoutes } from "./lib/routes/index.mjs";
+import { handleLegacyRoutes } from "./lib/routes/legacy-routes.mjs";
+import { closeAllDbs, getDb } from "./lib/core/db.mjs";
+import { createRequestId, recordServerError } from "./lib/core/error-tracker.mjs";
 import {
   applySecurityHeaders, attachRequestLogger, getClientIp,
   registerGracefulShutdown, resolveCorsHeaders
-} from "./lib/http-guard.mjs";
-import { handleLegacyRoutes } from "./lib/legacy-routes.mjs";
-import { handleOrgRoutes } from "./lib/org-routes.mjs";
-import { resolveScopedApiKeyFromReq } from "./lib/scoped-key-store.mjs";
-import { enforceRequestSecurity } from "./lib/security-guard.mjs";
-import { notifySecurityWebhook } from "./lib/security-policy.mjs";
-import { getSiteConfig } from "./lib/site-store.mjs";
-import { createStaticFileHandler } from "./lib/static-server.mjs";
-import { createStore } from "./lib/store.mjs";
-import { startUpdateProbeScheduler } from "./lib/system-updater.mjs";
-import { createUserStore } from "./lib/user-store.mjs";
-import { APP_VERSION } from "./lib/version.mjs";
+} from "./lib/core/http-guard.mjs";
+import { createExamStore } from "./lib/stores/exam-store.mjs";
+import { resolveScopedApiKeyFromReq } from "./lib/stores/scoped-key-store.mjs";
+import { enforceRequestSecurity } from "./lib/services/security-guard.mjs";
+import { notifySecurityWebhook } from "./lib/services/security-policy.mjs";
+import { getSiteConfig } from "./lib/stores/site-store.mjs";
+import { createStaticFileHandler } from "./lib/core/static-server.mjs";
+import { createStore } from "./lib/stores/store.mjs";
+import { startUpdateProbeScheduler } from "./lib/services/system-updater.mjs";
+import { createUserStore } from "./lib/stores/user-store.mjs";
+import { APP_VERSION } from "./lib/core/version.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const HOST = process.env.HOST || "0.0.0.0";
@@ -154,9 +152,7 @@ const handleApi = async (req, res, url) => {
     template: TEMPLATE, readBody, readRawBody, sendJson, sendDownload, requireAdmin, requireGuestAllowed,
     audit: createAuditLogger(req), onRequestRestart: scheduleGracefulRestart
   };
-  if (await handleOrgRoutes(req, res, url, apiCtx)) return;
-  if (await handleExtraRoutes(req, res, url, apiCtx)) return;
-  if (await handleCoreRoutes(req, res, url, apiCtx)) return;
+  if (await handleApiRoutes(req, res, url, apiCtx)) return;
   sendJson(res, 404, { code: 404, msg: "接口不存在" });
 };
 

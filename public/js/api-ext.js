@@ -1,5 +1,5 @@
 import { escapeHtml, getLocalAiConfig, LETTERS, showToast, TYPE_LABELS } from "./api.js";
-import { renderInlineMarkdown, renderRichMarkdown } from "./markdown.js";
+import { renderInlineMarkdown, renderRichMarkdown } from "./ui/markdown.js";
 
 /** 调用后端 SSE 流式 AI 接口（支持实时增量回调与 AbortSignal 停止生成） */
 export const aiStreamRequest = async (url, payload = {}, { onDelta, signal } = {}) => {

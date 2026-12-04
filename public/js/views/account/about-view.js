@@ -1,10 +1,10 @@
-import { apiRequest, escapeHtml, getCloudUser, showToast } from "../api.js";
-import { mountViewScope } from "../core/view-host.js";
-import { openDiagnosticsModal } from "../diagnostics.js";
-import { iconSvg } from "../icons.js";
-import { formatShanghaiDateTime } from "../shanghai-time.js";
-import { openChangelogModal } from "../site-shell.js";
-import { renderSegmentedHtml } from "../ui/primitives.js";
+import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
+import { mountViewScope } from "../../core/view-host.js";
+import { openDiagnosticsModal } from "../../features/shell/diagnostics.js";
+import { iconSvg } from "../../ui/icons.js";
+import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
+import { openChangelogModal } from "../../features/shell/site-shell.js";
+import { renderSegmentedHtml } from "../../ui/primitives.js";
 
 const DEFAULT_ABOUT_INTRO =
   "建立这个网站的初心很简单：把大家平时整理的笔记、题库与复习心得收集到一起，打破资料零散难找的壁垒，让每一位同学都能随时刷题、查漏补缺——一起用、一起学习、一起进步。";

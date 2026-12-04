@@ -1,4 +1,4 @@
-import { apiRequest, escapeHtml } from "./api.js";
+import { apiRequest, escapeHtml } from "../api.js";
 
 export const ORG_TYPE_BADGE = { college: "学院", major: "专业", grade: "年级", class: "班级" };
 

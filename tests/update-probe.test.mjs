@@ -9,7 +9,7 @@ import {
   getUpdateProbeSnapshot,
   pullRemoteUpdate,
   startUpdateProbeScheduler
-} from "../lib/system-updater.mjs";
+} from "../lib/services/system-updater.mjs";
 
 const git = (cwd, args) => execFileSync("git", args, { cwd, stdio: "pipe" }).toString("utf8").trim();
 

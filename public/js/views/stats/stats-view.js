@@ -1,10 +1,10 @@
-import { apiRequest, escapeHtml, getCloudUser, getLocalDailyStats, replaceLocalBankCache, showToast, TYPE_LABELS } from "../api.js";
-import { mountViewScope } from "../core/view-host.js";
-import { openConfirmDialog, openFormDialog } from "../dialog.js";
-import { iconSvg } from "../icons.js";
-import { mountCascadeOrgFilter } from "../org-picker.js";
-import { renderPaneHtml, renderTabsHtml } from "../ui/surfaces.js";
-import { openMySubmissionsModal } from "./exam-submissions-modal.js";
+import { apiRequest, escapeHtml, getCloudUser, getLocalDailyStats, replaceLocalBankCache, showToast, TYPE_LABELS } from "../../api.js";
+import { mountViewScope } from "../../core/view-host.js";
+import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+import { iconSvg } from "../../ui/icons.js";
+import { mountCascadeOrgFilter } from "../../ui/org-picker.js";
+import { renderPaneHtml, renderTabsHtml } from "../../ui/surfaces.js";
+import { openMySubmissionsModal } from "../exams/exam-submissions-modal.js";
 import {
   formatDaySummary,
   formatDuration,

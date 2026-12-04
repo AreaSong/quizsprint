@@ -1,5 +1,5 @@
 import { escapeHtml } from "../api.js";
-import { iconSvg } from "../icons.js";
+import { iconSvg } from "./icons.js";
 
 const buildDataAttrs = (attrs = {}) => Object.entries(attrs)
   .filter(([, v]) => v !== undefined && v !== null && v !== "")

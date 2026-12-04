@@ -1,7 +1,7 @@
-import { apiRequest, escapeHtml, showToast } from "../api.js";
-import { openConfirmDialog } from "../dialog.js";
-import { buildOrgHierarchy, mountOrgTreeMultiPicker, ORG_TYPE_BADGE } from "../org-picker.js";
-import { formatShanghaiDateTime } from "../shanghai-time.js";
+import { apiRequest, escapeHtml, showToast } from "../../api.js";
+import { openConfirmDialog } from "../../ui/dialog.js";
+import { buildOrgHierarchy, mountOrgTreeMultiPicker, ORG_TYPE_BADGE } from "../../ui/org-picker.js";
+import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 
 /** 创建轻量可关闭弹窗容器 */
 const createModalBox = () => {

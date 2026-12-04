@@ -1,9 +1,9 @@
-import { aiStreamRequest } from "../api-ext.js";
-import { escapeHtml, getCloudUser, showToast } from "../api.js";
-import { storageGetJson, storageSetJson } from "../core/storage.js";
-import { openConfirmDialog, openFormDialog } from "../dialog.js";
-import { renderRichMarkdown } from "../markdown.js";
-import { formatShanghaiDateTime, shanghaiToday } from "../shanghai-time.js";
+import { aiStreamRequest } from "../../api-ext.js";
+import { escapeHtml, getCloudUser, showToast } from "../../api.js";
+import { storageGetJson, storageSetJson } from "../../core/storage.js";
+import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+import { renderRichMarkdown } from "../../ui/markdown.js";
+import { formatShanghaiDateTime, shanghaiToday } from "../../core/shanghai-time.js";
 
 export { renderRichMarkdown as renderLightMarkdown };
 

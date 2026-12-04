@@ -1,4 +1,4 @@
-import { escapeHtml } from "./api.js";
+import { escapeHtml } from "../api.js";
 
 const renderFieldHtml = (f) => {
   const id = `dlg_f_${f.name}`;
@@ -206,7 +206,7 @@ export const initGlobalModalDismiss = () => {
     const labBtn = e.target instanceof Element ? e.target.closest(".js-open-se-lab[data-lab]") : null;
     if (labBtn) {
       e.preventDefault();
-      import("./labs/se-lab-modal.js").then((m) => m.openSeLabModal(labBtn.dataset.lab)).catch(() => {});
+      import("../labs/se-lab-modal.js").then((m) => m.openSeLabModal(labBtn.dataset.lab)).catch(() => {});
       return;
     }
     const img = e.target instanceof Element ? e.target.closest(LIGHTBOX_IMG_SELECTOR) : null;

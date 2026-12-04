@@ -1,5 +1,5 @@
-import { apiRequest, showToast } from "./api.js";
-import { sessionGet, sessionRemove, sessionSet } from "./core/storage.js";
+import { apiRequest, showToast } from "../../api.js";
+import { sessionGet, sessionRemove, sessionSet } from "../../core/storage.js";
 
 const NOTIFIED_HASH_KEY = "qs_notified_update_hash";
 const POLL_INTERVAL_MS = 120_000;

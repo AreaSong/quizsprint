@@ -1,6 +1,6 @@
-import { apiRequest, escapeHtml, getGlobalSettings } from "./api.js";
-import { storageGetJson, storageSetJson } from "./core/storage.js";
-import { formatShanghaiDateTime } from "./shanghai-time.js";
+import { apiRequest, escapeHtml, getGlobalSettings } from "../../api.js";
+import { storageGetJson, storageSetJson } from "../../core/storage.js";
+import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { mergeUnreadUpdates } from "./project-updates.js";
 
 /** 将更新记录时间格式化为东八区 YYYY-MM-DD HH:mm:ss */

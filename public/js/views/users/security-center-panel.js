@@ -1,6 +1,6 @@
-import { apiRequest, escapeHtml, showToast } from "../api.js";
-import { openConfirmDialog, openFormDialog } from "../dialog.js";
-import { formatShanghaiDateTime } from "../shanghai-time.js";
+import { apiRequest, escapeHtml, showToast } from "../../api.js";
+import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { renderNetPillHtml } from "./login-logs-panel.js";
 
 const RULE_LABELS = { blacklist: "IP 黑名单", whitelist: "全局白名单", admin_whitelist: "后台白名单" };

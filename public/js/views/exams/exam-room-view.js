@@ -1,13 +1,13 @@
-import { openQuestionAiDrawer } from "../ai-drawer.js";
-import { apiRequest, escapeHtml, getCloudUser, replaceLocalBankCache, showToast, TYPE_LABELS } from "../api.js";
-import { syncSecurityWatermark } from "../client-telemetry.js";
-import { storageGet, storageGetJson, storageRemove, storageSet, storageSetJson } from "../core/storage.js";
-import { clearBeforeLeaveGuard, setBeforeLeaveGuard } from "../core/store.js";
-import { mountViewScope } from "../core/view-host.js";
-import { openConfirmDialog, openFormDialog } from "../dialog.js";
-import { closeActiveStudioModal } from "../labs/se-lab-modal.js";
-import { renderRichMarkdown } from "../markdown.js";
-import { startStudyTracker } from "../study-tracker.js";
+import { openQuestionAiDrawer } from "../../features/ai/ai-drawer.js";
+import { apiRequest, escapeHtml, getCloudUser, replaceLocalBankCache, showToast, TYPE_LABELS } from "../../api.js";
+import { syncSecurityWatermark } from "../../core/client-telemetry.js";
+import { storageGet, storageGetJson, storageRemove, storageSet, storageSetJson } from "../../core/storage.js";
+import { clearBeforeLeaveGuard, setBeforeLeaveGuard } from "../../core/store.js";
+import { mountViewScope } from "../../core/view-host.js";
+import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+import { closeActiveStudioModal } from "../../labs/se-lab-modal.js";
+import { renderRichMarkdown } from "../../ui/markdown.js";
+import { startStudyTracker } from "../../features/shell/study-tracker.js";
 import { bindAndRestoreExamInputs, renderExamQuestionInputHtml } from "./exam-room-inputs.js";
 
 let activeExamCleanup = null;

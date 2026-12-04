@@ -1,5 +1,5 @@
 import { escapeHtml } from "../api.js";
-import { iconSvg } from "../icons.js";
+import { iconSvg } from "./icons.js";
 
 /**
  * 渲染分段切换条（Segmented Control）。
