@@ -7,6 +7,8 @@ description: 在 QuizSprint 仓库中新增产品功能、后端接口、前端�
 
 在动手修改前，先快速查阅 [AGENTS.md](../../../AGENTS.md) 与 [docs/ARCHITECTURE.md](../../../docs/ARCHITECTURE.md)，定位改动所属的准确分层，再按以下清单实施。
 
+先确定业务归属，将同一功能的规则和状态收在所属模块。页面、路由、服务和存储按职责协作。新增跨层接口时记录其调用方，并为正常路径和失败路径补回归。
+
 ## 1. 后端新增功能标准流程
 1. **数据存储与 Schema**：放 `lib/stores/<domain>-store.mjs`（建表/迁移放 `lib/core/db.mjs` 或专属 `*-schema.mjs`，多表写操作必须包 `withTx(db, ...)`）。
 2. **领域服务逻辑**：认证、安全风控、解析、统计汇总等逻辑放 `lib/services/<domain>.mjs`。

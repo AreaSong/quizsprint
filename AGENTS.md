@@ -2,13 +2,14 @@
 
 ## 项目专属 AI 协作入口与架构地图
 - **系统架构与数据模型速查**：[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)（23 张表、级联清理不变量、权限矩阵与 E2E DOM 契约）。
+- **灾备与运维验证**：[docs/OPERATIONS.md](./docs/OPERATIONS.md)（备份告警、恢复核验、回滚与隔离演练）。
 - **项目级专属技能（`.agents/skills/`）**：
   - 功能迭代 / 页面改造：[.agents/skills/quizsprint-feature/SKILL.md](./.agents/skills/quizsprint-feature/SKILL.md)
   - 版本升级 / 发布校验：[.agents/skills/quizsprint-release/SKILL.md](./.agents/skills/quizsprint-release/SKILL.md)
 - **多 Agent 入口**：根目录 [CLAUDE.md](./CLAUDE.md) 统一指向本文件与上述技能，确保不同 AI 工具遵循同一套工程规范。
 
 ## 技术栈与分层目录结构
-- **运行环境**：Node.js `>= 22.5`（使用内置 `node:sqlite`，零构建工具链，前端为原生 ES Modules SPA）。
+- **运行环境**：Node.js `^22.13.0 || >=24.0.0`（使用内置 `node:sqlite`，零构建工具链，前端为原生 ES Modules SPA）。
 - **后端分层（`server.mjs` + `lib/`）**：
   - [server.mjs](./server.mjs)：纯启动、HTTP 安全管道、静态资源与优雅退出装配入口。
   - `lib/core/`：基础设施底座（`db.mjs`、`router.mjs`、`route-guards.mjs`、`http-guard.mjs`、`static-server.mjs`、`shanghai-time.mjs`、`fs-utils.mjs`、`version.mjs`、`error-tracker.mjs`、`load-env.mjs`）。

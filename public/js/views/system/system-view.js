@@ -81,7 +81,7 @@ const buildUpdateCardHtml = (st, checkResult, outputText) => {
   `;
 };
 
-const buildBackupCardHtml = (dbStats, maintainReport, autoBackups = [], backupConfig = {}, backupResolvedDir = "", showAllBackups = false) => {
+const buildBackupCardHtml = (dbStats, maintainReport, { backups, config, resolvedDir, status } = {}, showAllBackups = false) => {
   const c = dbStats?.counts || {};
   return `
     <section class="panel sys-card">
@@ -108,7 +108,7 @@ const buildBackupCardHtml = (dbStats, maintainReport, autoBackups = [], backupCo
         <a class="btn ghost tiny" href="/api/admin/backup.db" style="text-decoration:none;">导出纯库 (.db)</a>
         <a class="btn primary tiny" href="/api/admin/backup/full" style="text-decoration:none;">下载完整备份 (.qsbak)</a>
       </div>
-      ${buildAutoBackupListHtml(autoBackups, backupConfig, backupResolvedDir, showAllBackups)}
+      ${buildAutoBackupListHtml(backups, config, resolvedDir, showAllBackups, status)}
     </section>
   `;
 };
@@ -168,9 +168,7 @@ export const renderSystemView = async (container, ctx) => {
   let dbStats = {};
   let apiKey = "";
   let siteConfig = {};
-  let autoBackups = [];
-  let backupConfig = {};
-  let backupResolvedDir = "";
+  let backupOverview = {};
   let auditLogs = [];
   let auditFilter = { q: "", action: "" };
   let serverErrors = [];
@@ -230,9 +228,7 @@ export const renderSystemView = async (container, ctx) => {
     dbStats = db;
     apiKey = keyRes.apiKey || "";
     siteConfig = siteRes.siteConfig || {};
-    autoBackups = bakRes.backups || [];
-    backupConfig = bakRes.config || {};
-    backupResolvedDir = bakRes.resolvedDir || "";
+    backupOverview = bakRes;
     auditLogs = audRes.logs || [];
     serverErrors = errRes.errors || [];
     feedbackItems = fbRes.items || [];
@@ -268,7 +264,7 @@ export const renderSystemView = async (container, ctx) => {
     const bodyHtml = `
       <div class="sys-grid">
         ${showOps ? buildUpdateCardHtml(statusData, checkResult, outputText) : ""}
-        ${showOps ? buildBackupCardHtml(dbStats, maintainReport, autoBackups, backupConfig, backupResolvedDir, showAllBackups) : ""}
+        ${showOps ? buildBackupCardHtml(dbStats, maintainReport, backupOverview, showAllBackups) : ""}
         ${showSite ? buildFeedbackInboxCardHtml(feedbackItems, feedbackUnread, feedbackFilter) : ""}
         ${showSite ? buildSiteConfigCardHtml(siteConfig) : ""}
         ${showLogs ? buildApiKeyCardHtml(apiKey, location.origin) : ""}
@@ -356,9 +352,11 @@ export const renderSystemView = async (container, ctx) => {
     bind("#sys-auto-backup-btn", "click", async () => {
       try {
         const res = await apiRequest("/api/admin/backups/run", { method: "POST" });
-        autoBackups = res.backups || autoBackups;
         notify(`已生成全量快照：${res.name}`, "ok");
-        await loadAll(true);
+      } catch (err) { notify(err.message, "bad"); }
+      if (signal.aborted) return;
+      try {
+        backupOverview = await apiRequest("/api/admin/backups", { fresh: true, signal });
         renderPage();
       } catch (err) { notify(err.message, "bad"); }
     });

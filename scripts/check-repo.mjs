@@ -144,6 +144,10 @@ for (const file of cssFiles) {
 
 // 5. 版本号全站 9 处一致性、CHANGELOG 公网脱敏与文档内链校验
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+const lockedRoot = JSON.parse(fs.readFileSync(path.join(ROOT, "package-lock.json"), "utf8")).packages[""];
+if (!pkg.engines?.node || pkg.engines.node !== lockedRoot?.engines?.node) {
+  errors.push("[NODE_ENGINE] package.json and package-lock.json must declare the same Node.js range");
+}
 const ver = String(pkg.version || "").trim();
 if (!/^\d+\.\d+\.\d+$/.test(ver)) {
   errors.push(`[VERSION] package.json version "${ver}" is not valid SemVer x.y.z`);

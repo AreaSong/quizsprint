@@ -7,7 +7,7 @@ const formatSize = (bytes) => {
   return n >= 1024 * 1024 ? `${(n / (1024 * 1024)).toFixed(2)} MB` : `${(n / 1024).toFixed(1)} KB`;
 };
 
-export const buildAutoBackupListHtml = (backups = [], cfg = {}, resolvedDir = "", showAll = false) => {
+export const buildAutoBackupListHtml = (backups = [], cfg = {}, resolvedDir = "", showAll = false, status = {}) => {
   const enabled = cfg.enabled !== false;
   const interval = cfg.intervalHours ?? 24;
   const keep = cfg.keepCount ?? 7;
@@ -22,6 +22,12 @@ export const buildAutoBackupListHtml = (backups = [], cfg = {}, resolvedDir = ""
       </div>
       <button type="button" id="sys-auto-backup-btn" class="btn ghost tiny">立即生成快照</button>
     </div>
+    ${status.consecutiveFailures || status.directoryUnavailable ? `<p class="badge warn" role="alert">
+      ${status.directoryUnavailable ? "备份目录当前不可读" : "最近一次备份失败"}
+      ${status.lastFailedAt ? ` · ${escapeHtml(formatShanghaiDateTime(status.lastFailedAt))}` : ""}
+      ${status.errorCode ? ` · ${escapeHtml(status.errorCode)}` : ""}
+    </p>` : ""}
+    ${status.lastSucceededAt ? `<p class="muted-text">最近成功备份 ${escapeHtml(formatShanghaiDateTime(status.lastSucceededAt))}</p>` : ""}
     <form id="sys-bak-cfg-form" class="stack-form" style="gap:8px;padding:10px;border-radius:9px;background:var(--surface-soft);border:1px solid var(--line);margin-bottom:8px;">
       <label class="row-gap" style="flex-direction:row;cursor:pointer;font-weight:500;">
         <input id="bak-cfg-enabled" type="checkbox" ${enabled ? "checked" : ""}>
@@ -49,7 +55,7 @@ export const buildAutoBackupListHtml = (backups = [], cfg = {}, resolvedDir = ""
       ${visible.map((b) => `
         <span class="badge" style="gap:6px;padding-right:6px;">
           <a href="/api/admin/backups/${encodeURIComponent(b.name)}" style="color:inherit;text-decoration:none;" title="${escapeHtml(formatShanghaiDateTime(b.createdAt))}">${escapeHtml(b.name)} (${formatSize(b.sizeBytes)})</a>
-          <button type="button" class="js-restore-auto-bak" data-name="${escapeHtml(b.name)}" title="从此快照一键恢复" style="border:0;background:transparent;color:var(--accent);cursor:pointer;padding:0 2px;font-weight:700;">恢复</button>
+          ${b.canHotRestore === false ? '<span class="muted-text">超过热恢复上限</span>' : `<button type="button" class="js-restore-auto-bak" data-name="${escapeHtml(b.name)}" title="从此快照一键恢复" style="border:0;background:transparent;color:var(--accent);cursor:pointer;padding:0 2px;font-weight:700;">恢复</button>`}
           <button type="button" class="js-del-auto-bak" data-name="${escapeHtml(b.name)}" title="删除此快照" style="border:0;background:transparent;color:inherit;cursor:pointer;padding:0 2px;font-weight:700;">×</button>
         </span>
       `).join("") || '<span class="muted-text" style="font-size:0.75rem;">该目录下暂无自动备份快照，点击右侧「立即生成快照」即可写入</span>'}

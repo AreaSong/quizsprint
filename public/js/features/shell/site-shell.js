@@ -259,8 +259,8 @@ export const openChangelogModal = (info, isAdmin = latestIsAdmin) => {
 /** 将站点名称、公告栏与页脚版本应用到全局外壳 */
 export const applySiteInfo = (info, isAdmin) => {
   if (isAdmin !== undefined) latestIsAdmin = Boolean(isAdmin);
-  if (!info) return;
   latestSiteInfo = info;
+  if (!info) return;
   if (!changelogClickBound) {
     changelogClickBound = true;
     document.addEventListener("click", (e) => {
@@ -285,7 +285,7 @@ export const applySiteInfo = (info, isAdmin) => {
   const verBtn = document.getElementById("app-version-btn");
   if (verBtn) {
     verBtn.textContent = `v${info.version || "1.4.0"}`;
-    verBtn.onclick = () => openChangelogModal(info, latestIsAdmin);
+    verBtn.onclick = () => openChangelogModal(latestSiteInfo, latestIsAdmin);
   }
   syncUpdateRedDots(info, getCloudUser());
 

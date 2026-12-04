@@ -47,7 +47,7 @@
 
 ## 快速启动
 
-环境要求：**Node.js >= 22.5**（推荐使用 Node.js 24 LTS）。
+环境要求：**Node.js 22.13.0 及以上的 22.x，或 Node.js 24.0.0 及以上**。推荐使用 Node.js 24 LTS。
 
 ```bash
 npm install
@@ -85,6 +85,7 @@ docker compose up -d --build
 
 - 📘 **[完整使用指南 (docs/USER_GUIDE.md)](./docs/USER_GUIDE.md)** — 涵盖全角色操作、10 种题型/背题、AI 助教、学号批建、灾备与生产部署 FAQ
 - 🗺 **[系统架构地图 (docs/ARCHITECTURE.md)](./docs/ARCHITECTURE.md)** — 请求管道、23 张数据表级联不变量、权限矩阵与 E2E DOM 契约
+- 🧰 **[运维手册](./docs/OPERATIONS.md)** — 备份告警、恢复核验、回滚与隔离演练
 - 📋 **[更新日志 (CHANGELOG.md)](./CHANGELOG.md)** — 完整语义化版本记录与功能/安全变更追踪
 - 🛠 **[协作开发规范 (AGENTS.md)](./AGENTS.md)** — 四层目录蓝图、更新日志规范与提交前强制验证门禁
 - 🤝 **[参与贡献指南 (CONTRIBUTING.md)](./CONTRIBUTING.md)** — 本地开发、PR 清单与工程红线说明

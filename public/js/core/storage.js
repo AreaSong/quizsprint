@@ -74,3 +74,13 @@ export const sessionRemove = (key) => {
     return false;
   }
 };
+
+export const sessionRemovePrefix = (prefix) => {
+  if (!prefix) return;
+  try {
+    for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
+      const key = sessionStorage.key(index);
+      if (key?.startsWith(prefix)) sessionStorage.removeItem(key);
+    }
+  } catch { /* 隐私模式可能禁用会话存储 */ }
+};

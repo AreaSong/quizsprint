@@ -2,6 +2,7 @@
  * 全站底层 HTTP 请求、SWR 分级内存缓存、顶栏加载条与轻量反馈原语。
  */
 import { getClientMetaHeaderValue } from "./client-telemetry.js";
+import { sessionGet, sessionSet } from "./storage.js";
 
 export const escapeHtml = (value) => String(value ?? "")
   .replaceAll("&", "&amp;")
@@ -29,12 +30,18 @@ const getCacheRules = [
   [/^\/api\/stats$/, 20000, 180000],
   [/^\/api\/user\/submissions$/, 30000, 300000],
   [/^\/api\/site\/info$/, 20000, 180000],
-  [/^\/api\/admin\/(users|registration|apikey|backups|system\/status|db\/stats)$/, 20000, 180000],
+  [/^\/api\/admin\/(users|registration|backups|system\/status|db\/stats)$/, 20000, 180000],
   [/^\/api\/admin\/audit-logs(\?.*)?$/, 20000, 180000],
   [/^\/api\/admin\/login-logs(\?.*)?$/, 15000, 120000]
 ];
 const apiGetCache = new Map();
 const inflightGets = new Map();
+const AUTH_WRITE_PATH = /^(?:\/api\/(?:auth|user)\/(?:login|logout|register|password)|\/api\/setup|\/api\/admin\/security\/kick-all)$/;
+const AUTH_SCOPE_KEY = "as_qb_api_session_identity";
+const authChannel = typeof window !== "undefined" && typeof window.BroadcastChannel === "function"
+  ? new window.BroadcastChannel("quizsprint-auth-session") : null;
+let sessionController = new AbortController();
+let sessionIdentity = "";
 let fgLoadingCount = 0;
 let loadShowTimer = null;
 let loadDoneTimer = null;
@@ -47,14 +54,45 @@ const cloneJsonData = (val) => {
 const matchCacheRule = (url) => getCacheRules.find(([re]) => re.test(url)) || null;
 
 export const clearApiCache = (prefix = "") => {
-  if (!prefix) { apiGetCache.clear(); return; }
-  for (const k of apiGetCache.keys()) {
-    if (k.startsWith(prefix)) apiGetCache.delete(k);
+  for (const entries of [apiGetCache, inflightGets]) {
+    if (!prefix) entries.clear();
+    else for (const key of entries.keys()) {
+      if (key.startsWith(prefix)) entries.delete(key);
+    }
   }
 };
 
+const resetApiSession = (invalidateCredentials = true) => {
+  sessionController.abort();
+  sessionController = new AbortController();
+  clearApiCache();
+  if (invalidateCredentials && typeof window !== "undefined") window.dispatchEvent(new Event("qs-api-credentials-changed"));
+};
+
+authChannel?.addEventListener("message", (event) => {
+  if (event.data !== "credentials-changed") return;
+  sessionIdentity = "";
+  resetApiSession();
+  window.dispatchEvent(new Event("qs-auth-session-changed"));
+});
+
+export const setApiSessionIdentity = (identity) => {
+  if (identity === sessionIdentity) return false;
+  sessionIdentity = identity;
+  resetApiSession(sessionGet(AUTH_SCOPE_KEY) !== identity);
+  sessionSet(AUTH_SCOPE_KEY, identity);
+  return true;
+};
+
+export const getApiSessionSignal = () => sessionController.signal;
+
 const invalidateCacheOnWrite = (url) => {
   const pathOnly = String(url || "").split("?")[0];
+  if (AUTH_WRITE_PATH.test(pathOnly)) {
+    resetApiSession();
+    authChannel?.postMessage("credentials-changed");
+    return;
+  }
   if (pathOnly.startsWith("/api/ai/")) return;
   if (pathOnly === "/api/user/progress" || pathOnly === "/api/user/study-time") { clearApiCache("/api/stats"); return; }
   clearApiCache();
@@ -92,17 +130,19 @@ const rawFetchJson = async (url, fetchOpts, silent) => {
       ? JSON.stringify(fetchOpts.body)
       : fetchOpts.body;
     const clientMeta = getClientMetaHeaderValue();
+    const headers = new Headers(fetchOpts.headers);
+    if (!headers.has("Content-Type") && !(body instanceof FormData) && !(body instanceof Blob) && !(body instanceof URLSearchParams)) {
+      headers.set("Content-Type", "application/json");
+    }
+    if (clientMeta && !headers.has("X-Client-Meta")) headers.set("X-Client-Meta", clientMeta);
     const res = await fetch(url, {
       credentials: "same-origin",
-      headers: {
-        "Content-Type": "application/json",
-        ...(clientMeta ? { "X-Client-Meta": clientMeta } : {}),
-        ...(fetchOpts.headers || {})
-      },
       ...fetchOpts,
+      headers,
       ...(body !== undefined ? { body } : {})
     });
     const data = await res.json().catch(() => ({}));
+    fetchOpts.signal?.throwIfAborted();
     if (!res.ok) {
       const err = new Error(data.msg || `请求失败 (${res.status})`);
       err.status = res.status;
@@ -115,12 +155,30 @@ const rawFetchJson = async (url, fetchOpts, silent) => {
   }
 };
 
+const startCachedGet = (url, cacheKey, fetchOpts, silent) => {
+  const pending = rawFetchJson(url, fetchOpts, silent).then((data) => {
+    if (inflightGets.get(cacheKey) === pending) apiGetCache.set(cacheKey, { data, ts: Date.now() });
+    return data;
+  }).finally(() => {
+    if (inflightGets.get(cacheKey) === pending) inflightGets.delete(cacheKey);
+  });
+  inflightGets.set(cacheKey, pending);
+  return pending;
+};
+
 export const apiRequest = async (url, options = {}) => {
   const { fresh = false, silent = false, ...fetchOpts } = options;
   const method = String(fetchOpts.method || "GET").toUpperCase();
-  const rule = method === "GET" ? matchCacheRule(url) : null;
-  const pwdHeader = String(fetchOpts.headers?.["x-bank-password"] || "");
-  const cacheKey = rule ? `${url}\0${pwdHeader}` : "";
+  const callerSignal = fetchOpts.signal;
+  const headers = new Headers(fetchOpts.headers);
+  const rule = method === "GET" && !callerSignal && !headers.has("authorization") && !headers.has("x-api-key")
+    && (!fetchOpts.credentials || fetchOpts.credentials === "same-origin") ? matchCacheRule(url) : null;
+  const cacheKey = rule ? `${url}\0${headers.get("x-bank-password") || ""}` : "";
+  const sessionSignal = sessionController.signal;
+  if (method === "GET") {
+    fetchOpts.signal = callerSignal && typeof AbortSignal.any === "function"
+      ? AbortSignal.any([callerSignal, sessionSignal]) : (callerSignal || sessionSignal);
+  }
 
   if (rule && !fresh) {
     const entry = apiGetCache.get(cacheKey);
@@ -129,11 +187,7 @@ export const apiRequest = async (url, options = {}) => {
       if (age <= rule[1]) return cloneJsonData(entry.data);
       if (age <= rule[2]) {
         if (!inflightGets.has(cacheKey)) {
-          const bg = rawFetchJson(url, fetchOpts, true)
-            .then((d) => { apiGetCache.set(cacheKey, { data: d, ts: Date.now() }); return d; })
-            .catch(() => {})
-            .finally(() => inflightGets.delete(cacheKey));
-          inflightGets.set(cacheKey, bg);
+          void startCachedGet(url, cacheKey, fetchOpts, true).catch(() => {});
         }
         return cloneJsonData(entry.data);
       }
@@ -141,15 +195,13 @@ export const apiRequest = async (url, options = {}) => {
   }
 
   if (rule) {
-    if (inflightGets.has(cacheKey)) return cloneJsonData(await inflightGets.get(cacheKey));
-    const p = rawFetchJson(url, fetchOpts, silent)
-      .then((d) => { apiGetCache.set(cacheKey, { data: d, ts: Date.now() }); return d; })
-      .finally(() => inflightGets.delete(cacheKey));
-    inflightGets.set(cacheKey, p);
-    return cloneJsonData(await p);
+    const data = await (inflightGets.get(cacheKey) || startCachedGet(url, cacheKey, fetchOpts, silent));
+    fetchOpts.signal.throwIfAborted();
+    return cloneJsonData(data);
   }
 
   const out = await rawFetchJson(url, fetchOpts, silent);
-  if (method !== "GET") invalidateCacheOnWrite(url);
+  if (method === "GET") sessionSignal.throwIfAborted();
+  else invalidateCacheOnWrite(url);
   return out;
 };

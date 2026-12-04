@@ -7,6 +7,7 @@ import {
   getAdminPassword, getUserFromRequest, initAuthSecret, isAdminRequest, isUsingGeneratedPassword
 } from "./lib/services/auth.mjs";
 import { startAutoBackupScheduler } from "./lib/services/auto-backup.mjs";
+import { isRestoreRecoveryRequired, recoverInterruptedRestore } from "./lib/services/db-restore.mjs";
 import { handleApiRoutes, handleLegacyRoutes } from "./lib/routes/index.mjs";
 import { closeAllDbs, getDb } from "./lib/core/db.mjs";
 import { createRequestId, recordServerError } from "./lib/core/error-tracker.mjs";
@@ -34,6 +35,7 @@ const PUBLIC_DIR = path.join(__dirname, "public");
 const MAX_BODY_BYTES = 24 * 1024 * 1024;
 const MAX_RAW_BODY_BYTES = 64 * 1024 * 1024;
 
+recoverInterruptedRestore(DATA_DIR);
 initAuthSecret(getDb(DATA_DIR));
 const store = createStore(DATA_DIR);
 const userStore = createUserStore(DATA_DIR);
@@ -173,6 +175,10 @@ const server = http.createServer(async (req, res) => {
     attachRequestLogger(req, res, url.pathname);
     if (req.method === "OPTIONS") {
       sendJson(res, 204, {});
+      return;
+    }
+    if (isRestoreRecoveryRequired(DATA_DIR)) {
+      sendJson(res, 503, { code: 503, msg: "附件恢复未结束，服务暂不可用" });
       return;
     }
     if (!enforceRequestSecurity(DATA_DIR, req, res, url, { userStore, sendJson })) return;

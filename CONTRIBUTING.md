@@ -15,7 +15,7 @@
 
 ## 2. 本地开发环境准备
 
-环境要求：**Node.js >= 22.5**（推荐 Node.js 24 LTS）。
+环境要求：**Node.js 22.13.0 及以上的 22.x，或 Node.js 24.0.0 及以上**。推荐 Node.js 24 LTS。
 
 ```bash
 git clone <仓库地址> quizsprint && cd quizsprint

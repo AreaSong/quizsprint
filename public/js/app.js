@@ -1,5 +1,5 @@
 import { initAiConfigModal } from "./features/ai/ai-modal.js";
-import { apiRequest, escapeHtml, fetchBankQuestionsSafe, getCloudUser, getLocalAiConfig, setCloudSession, showToast } from "./api.js";
+import { apiRequest, escapeHtml, fetchBankQuestionsSafe, getCloudUser, getLocalAiConfig, setApiSessionIdentity, setCloudSession, showToast } from "./api.js";
 import { applyAppearance, cycleTheme, initAppearanceControl, refreshAppearanceMenu } from "./features/appearance/appearance.js";
 import { initClientTelemetry, syncSecurityWatermark } from "./core/client-telemetry.js";
 import { initGlobalModalDismiss } from "./ui/dialog.js";
@@ -166,20 +166,26 @@ const refreshSiteInfo = async (fresh = false) => {
   }
 };
 
-const refreshAuth = async () => {
+const refreshAuth = async (reloadSite = false) => {
   const [adminRes, userRes] = await Promise.all([apiRequest("/api/auth/me"), apiRequest("/api/user/me")]);
+  const changed = setApiSessionIdentity(JSON.stringify([
+    userRes.user?.id || "", Boolean(adminRes.admin), Boolean(adminRes.isOrgManager),
+    [...(adminRes.directOrgIds || [])].sort(), [...(adminRes.manageableOrgIds || [])].sort()
+  ]));
+  if (changed) appState.siteInfo = null;
   appState.isAdmin = Boolean(adminRes.admin);
   appState.isOrgManager = Boolean(adminRes.isOrgManager);
   appState.canAccessAdmin = Boolean(adminRes.canAccessAdmin ?? adminRes.admin);
   appState.manageableOrgIds = adminRes.manageableOrgIds || [];
   appState.registrationMode = userRes.registrationMode || "open";
   applySiteInfo(appState.siteInfo, appState.isAdmin);
-  if (userRes.user) {
-    const prog = await apiRequest("/api/user/progress").catch(() => ({ progress: null }));
-    setCloudSession(userRes.user, prog.progress);
-  } else {
-    setCloudSession(null, null);
-  }
+  if (changed) setCloudSession(userRes.user || null);
+  const progress = userRes.user ? await apiRequest("/api/user/progress").catch((err) => {
+    if (err.name === "AbortError") throw err;
+    return null;
+  }) : null;
+  setCloudSession(userRes.user || null, progress?.progress);
+  if (reloadSite || changed) await refreshSiteInfo(true);
   await syncUserCloudStateOnAuth(userRes.user || null, {
     onAppearanceChanged: () => applyAppearance(false, appearanceMenu),
     onEggsSynced: () => refreshAppearanceMenu(appearanceMenu)
@@ -311,7 +317,7 @@ const renderCurrentView = () => {
       appMain.innerHTML = `<div class="qs-pane"><div class="qs-pane-body"><div class="empty-state"><strong>页面模块加载失败</strong><p class="muted-text" style="margin:0;">${escapeHtml(err?.message || "请检查网络后刷新重试")}</p></div></div></div>`;
     });
   ensureForceChangePasswordModal(getCloudUser(), {
-    onChanged: async () => { await Promise.all([refreshAuth(), refreshSiteInfo()]); renderCurrentView(); checkUnreadUpdates(); },
+    onChanged: async () => { await refreshAuth(true); renderCurrentView(); checkUnreadUpdates(); },
     onLogout: doLogout
   });
   syncUpdateRedDots(appState.siteInfo, getCloudUser());
@@ -328,7 +334,7 @@ const doLogout = async () => {
     apiRequest("/api/user/logout", { method: "POST" }).catch(() => {}),
     apiRequest("/api/auth/logout", { method: "POST" }).catch(() => {})
   ]);
-  await refreshAuth();
+  await refreshAuth(true);
   await refreshBanks(true);
   showToast("已退出账号");
   renderCurrentView();
@@ -448,7 +454,7 @@ document.getElementById("user-form").addEventListener("submit", async (e) => {
         else throw loginErr;
       }
     }
-    await Promise.all([refreshAuth(), refreshSiteInfo()]);
+    await refreshAuth(true);
     await refreshBanks(true);
     userModal.hidden = true;
     showToast(appState.isAdmin ? "管理员登录成功" : "登录成功，已启用云端同步", "ok");
@@ -462,15 +468,17 @@ document.getElementById("user-form").addEventListener("submit", async (e) => {
 const syncRouteFromHash = () => { const { route, params } = parseHashLocation(location.hash, VALID_ROUTES); navigate(route, params, { fromHash: true }); };
 
 const bootstrap = async () => {
+  window.addEventListener("qs-auth-session-changed", () => location.reload());
   initClientTelemetry(); initDiagnostics(); initSystemAndDisclaimerModals(); initGlobalModalDismiss(); initGlobalHelpers(); initNiceSelects();
   initUserCloudSync();
   initAppearanceControl(appearanceMenu); applyAppearance();
   initEasterEggs({ onSkinsUnlocked: () => refreshAppearanceMenu(appearanceMenu), onApplyTheme: () => applyAppearance(true, appearanceMenu) });
-  await Promise.all([refreshBanks(), refreshAuth(), refreshSiteInfo()]);
+  await refreshAuth(true);
+  await refreshBanks();
   window.addEventListener("qs-site-info-refresh", async () => { await refreshSiteInfo(true); syncSecurityWatermark({ siteInfo: appState.siteInfo, user: getCloudUser(), route: appState.route }); });
   window.addEventListener("hashchange", syncRouteFromHash);
   syncRouteFromHash(); prefetchActiveBank();
-  maybeOpenSetupWizard(appState.siteInfo, async () => { await Promise.all([refreshAuth(), refreshSiteInfo()]); await refreshBanks(true); renderCurrentView(); });
+  maybeOpenSetupWizard(appState.siteInfo, async () => { await refreshAuth(true); await refreshBanks(true); renderCurrentView(); });
   checkUnreadUpdates();
 };
 

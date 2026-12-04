@@ -1,52 +1,40 @@
-const CACHE_NAME = "quizsprint-shell-v3";
-const DATA_CACHE = "quizsprint-data-v1";
+const CACHE_NAME = "quizsprint-shell-v4";
 const SHELL_ASSETS = ["/", "/index.html", "/favicon.svg", "/logo.svg", "/manifest.json"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)).catch(() => {})
-  );
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)).catch(() => {}));
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => Promise.all(
-      keys.filter((k) => k !== CACHE_NAME && k !== DATA_CACHE).map((k) => caches.delete(k))
-    ))
-  );
-  self.clients.claim();
-});
-
-self.addEventListener("message", (event) => {
-  if (event.data === "CLEAR_DATA_CACHE") {
-    event.waitUntil(caches.delete(DATA_CACHE).catch(() => {}));
-  }
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    // 早期缓存可能含登录态数据，切换版本时清理 QuizSprint 自己的旧缓存。
+    await Promise.all(keys.filter((key) => key.startsWith("quizsprint-") && key !== CACHE_NAME).map((key) => caches.delete(key)));
+    await self.clients.claim();
+  })());
 });
 
 self.addEventListener("fetch", (event) => {
   const { request } = event;
-  if (request.method !== "GET") return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
-
-  const isBankRead = /^\/api\/(banks|subjects)$/.test(url.pathname) || /^\/api\/banks\/[^/]+\/questions$/.test(url.pathname);
-  const isStatic = !url.pathname.startsWith("/api/") && !url.pathname.startsWith("/uploads/");
-  if (!isBankRead && !isStatic) return;
-  if (isBankRead && request.headers.has("X-Bank-Password")) return;
-
-  const bucket = isBankRead ? DATA_CACHE : CACHE_NAME;
-  event.respondWith(
-    fetch(request)
-      .then((res) => {
-        const cc = String(res?.headers?.get("cache-control") || "").toLowerCase();
-        const allowCache = res && res.ok && res.status === 200 && (!isBankRead || (!cc.includes("no-store") && !cc.includes("private")));
-        if (allowCache) {
-          const cloned = res.clone();
-          caches.open(bucket).then((c) => c.put(request, cloned)).catch(() => {});
-        }
-        return res;
-      })
-      .catch(() => caches.match(request).then((hit) => hit || (request.mode === "navigate" ? caches.match("/index.html") : (isStatic ? Response.error() : new Response(JSON.stringify({ code: 503, msg: "当前处于离线状态且暂无缓存" }), { status: 503, headers: { "Content-Type": "application/json" } })))))
-  );
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  const shellPage = SHELL_ASSETS.includes(url.pathname) || url.pathname === "/admin";
+  const codeAsset = /^\/(?:css\/[^/]+\.css|js\/.+\.js|exam-parse\.js)$/.test(url.pathname);
+  if (!shellPage && !codeAsset) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME).catch(() => null);
+    try {
+      const response = await fetch(request);
+      const policy = response.headers.get("cache-control") || "";
+      if (response.ok && !/no-store|private/i.test(policy)) await cache?.put(request, response.clone()).catch(() => {});
+      return response;
+    } catch {
+      if (cache) {
+        const hit = await cache.match(request) || (request.mode === "navigate" && await cache.match("/index.html"));
+        if (hit) return hit;
+      }
+      return Response.error();
+    }
+  })());
 });

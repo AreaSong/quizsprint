@@ -3,7 +3,7 @@
 > 本文件是高频开发与 AI 协作的浓缩参考地图；开发纪律与强制门禁见 [AGENTS.md](../AGENTS.md)。
 
 ## 1. 运行时与零构建架构
-- **后端**：Node.js `>= 22.5` 原生 HTTP 服务 + 内置 `node:sqlite`（WAL 模式 + 并发 PRAGMA 调优，仅 2 个运行时依赖 `mammoth` / `xlsx`）。
+- **后端**：Node.js `^22.13.0 || >=24.0.0` 原生 HTTP 服务 + 内置 `node:sqlite`（WAL 模式 + 并发 PRAGMA 调优，文档和表格解析使用 `mammoth` / `xlsx`，应用出站请求使用 `undici` 绑定已验证的连接地址）。
 - **前端**：原生 ES Modules 单页应用（零打包），13 个视图通过 `public/js/app.js` 的 `VIEW_LOADERS` 按需动态 `import()`；静态资源由 `lib/core/static-server.mjs` 提供弱 `ETag` + `Cache-Control: no-cache` + `304 Not Modified` 协商缓存。
 - **时间基准**：前后端统一东八区 `UTC+08:00`（`lib/core/shanghai-time.mjs` / `public/js/core/shanghai-time.js`）。
 
@@ -32,6 +32,8 @@ HTTP Request
 
 容器与重启轮询使用 `/health?probe=1` 检测进程是否可响应。常规 `/health` 保留兼容的题库和试题总数字段。
 
+AI 和安全 Webhook 共用 `lib/services/outbound-http.mjs` 执行地址校验和绑定。HTTP 主机名仍用于 HTTPS 证书校验，出站请求不跟随重定向。
+
 ### 四层目录职责
 | 目录 | 职责 | 典型模块 |
 |---|---|---|
@@ -55,6 +57,8 @@ HTTP Request
 4. 删考试或清空交卷 → 同步清理关联 `exam_sessions`。
 5. 改密 / 重置密码 / 冻结账号 → 即时吊销对应会话（`revokeOtherUserSessions` / `kickUserSessions`）。
 
+`.qsbak` 热恢复在数据目录中暂存改动附件及其旧版本。数据库事务提交时写入附件恢复标记，启动阶段按标记决定保留提交结果或恢复旧附件。定时备份状态独立保存，恢复旧快照时保留当前实例的备份告警。隔离演练、恢复与回滚流程见 [运维手册](./OPERATIONS.md)。
+
 ## 4. 权限角色与共享中间件（`lib/core/route-guards.mjs`）
 | 角色 / 凭据 | 解析入口 | 典型路由中间件 |
 |---|---|---|
@@ -66,7 +70,7 @@ HTTP Request
 ## 5. 前端运行内核与分层（`public/js/` + `public/css/`）
 - **核心入口**：`public/js/app.js`（Hash 路由 + 动态 `import()` 懒加载 + `routeRenderSeq` 竞态防抖）、`public/js/api.js`（薄门面 re-export）。
 - **内核层 `public/js/core/`**：
-  - `http.js`（`apiRequest`、SWR 分级内存缓存、顶栏加载条、`showToast`、`escapeHtml`）
+  - `http.js`（`apiRequest`、会话范围内的 SWR 分级内存缓存、顶栏加载条、`showToast`、`escapeHtml`）。账号或管理范围切换后取消旧读取，凭据变更通知同源标签页刷新。离线缓存仅保存静态资源，会话保护的附件响应禁止缓存。
   - `progress-sync.js`（云端会话、全局设置、本地 AI 配置、刷题进度防抖云同步队列）
   - `storage.js`（全站唯一允许触碰 `localStorage` / `sessionStorage` 的安全封装层）
   - `store.js`（全局状态与正式离场路由守卫 `setBeforeLeaveGuard`）

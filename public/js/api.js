@@ -1,11 +1,11 @@
 /**
  * 前端公共 API 聚合门面（向后兼容 re-export core/http 与 core/progress-sync，并承接题库常量与加密读写）。
  */
-import { apiRequest, escapeHtml, showToast } from "./core/http.js";
-import { sessionGet, sessionSet } from "./core/storage.js";
+import { apiRequest, escapeHtml, getApiSessionSignal, showToast } from "./core/http.js";
+import { sessionGet, sessionRemovePrefix, sessionSet } from "./core/storage.js";
 import { openFormDialog } from "./ui/dialog.js";
 
-export { apiRequest, clearApiCache, escapeHtml, showToast } from "./core/http.js";
+export { apiRequest, clearApiCache, escapeHtml, setApiSessionIdentity, showToast } from "./core/http.js";
 export {
   aiRequest,
   clearLocalAiConfig,
@@ -72,10 +72,15 @@ export const parseMatchPair = (raw) => {
 
 export const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
-export const getBankPassword = (bankId) => sessionGet(`as_qb_pwd_${bankId}`);
-export const setBankPassword = (bankId, pwd) => { sessionSet(`as_qb_pwd_${bankId}`, pwd); };
+const BANK_PASSWORD_PREFIX = "as_qb_pwd_";
+if (typeof window !== "undefined") {
+  window.addEventListener("qs-api-credentials-changed", () => sessionRemovePrefix(BANK_PASSWORD_PREFIX));
+}
+export const getBankPassword = (bankId) => sessionGet(`${BANK_PASSWORD_PREFIX}${bankId}`);
+export const setBankPassword = (bankId, pwd) => { sessionSet(`${BANK_PASSWORD_PREFIX}${bankId}`, pwd); };
 
 export const fetchBankQuestionsSafe = async (bankId, opts = {}) => {
+  const signal = getApiSessionSignal();
   const pwd = getBankPassword(bankId);
   const headers = pwd ? { "x-bank-password": pwd } : {};
   const reqOpts = { headers, fresh: Boolean(opts.fresh), silent: Boolean(opts.silent) };
@@ -89,6 +94,7 @@ export const fetchBankQuestionsSafe = async (bankId, opts = {}) => {
         fields: [{ name: "password", label: "访问密码", type: "password", required: true }]
       });
       if (!form) throw err;
+      signal.throwIfAborted();
       const out = await apiRequest(`/api/banks/${encodeURIComponent(bankId)}/questions`, {
         headers: { "x-bank-password": form.password },
         fresh: Boolean(opts.fresh)
@@ -101,13 +107,15 @@ export const fetchBankQuestionsSafe = async (bankId, opts = {}) => {
 };
 
 export const downloadBankFileSafe = async (bank, format = "xlsx") => {
+  const signal = getApiSessionSignal();
   const suffix = format === "xlsx" ? "export.xlsx" : "export";
   const ext = format === "xlsx" ? ".xlsx" : ".json";
   const tryFetch = async (pwd) => {
     const headers = pwd ? { "x-bank-password": pwd } : {};
     return fetch(`/api/banks/${encodeURIComponent(bank.id)}/${suffix}`, {
       credentials: "same-origin",
-      headers
+      headers,
+      signal
     });
   };
 
@@ -121,6 +129,7 @@ export const downloadBankFileSafe = async (bank, format = "xlsx") => {
         fields: [{ name: "password", label: "访问密码", type: "password", required: true }]
       });
       if (!form) return;
+      signal.throwIfAborted();
       setBankPassword(bank.id, form.password);
       res = await tryFetch(form.password);
     }
@@ -130,6 +139,7 @@ export const downloadBankFileSafe = async (bank, format = "xlsx") => {
     throw new Error(errData.msg || `导出失败 (${res.status})`);
   }
   const blob = await res.blob();
+  signal.throwIfAborted();
   const a = document.createElement("a");
   const objectUrl = URL.createObjectURL(blob);
   a.href = objectUrl;

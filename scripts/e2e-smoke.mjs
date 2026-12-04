@@ -267,15 +267,40 @@ const run = async () => {
     const flatRowsCount = await cdp.evalJs(`[...document.querySelectorAll("#ses-tbody tr")].filter((tr) => tr.innerText.includes("e2e_stu1")).length`);
     assert.equal(flatRowsCount, 1);
 
-    await cdp.evalJs(`(async () => {
-      await fetch("/api/user/logout", { method: "POST" });
-      await fetch("/api/user/login", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: "e2e_stu1", password: "pw123456" })
+    const switchedSession = await cdp.evalJs(`(async () => {
+      const { apiRequest, getBankPassword, setBankPassword } = await import("/js/api.js");
+      const adminPath = "/api/admin/backups";
+      setBankPassword("e2e-cache-fixture", "fixture-only");
+      const authorized = await fetch(adminPath);
+      if (!authorized.ok) throw new Error("管理员备份读取失败");
+      const observer = new BroadcastChannel("quizsprint-auth-session");
+      const notice = new Promise((resolve) => {
+        observer.addEventListener("message", (event) => resolve(event.data), { once: true });
       });
-      location.hash = "#banks";
-      location.reload();
+      const original = window.fetch;
+      let release;
+      window.fetch = function(input, options) {
+        if (input !== adminPath) return original.call(this, input, options);
+        return new Promise((resolve) => { release = () => resolve(authorized); });
+      };
+      const oldRead = apiRequest(adminPath, { fresh: true }).then(() => "returned", (err) => err.name);
+      window.fetch = original;
+      if (!release) throw new Error("管理员读取没有进入隔离请求");
+      try {
+        await apiRequest("/api/user/logout", { method: "POST" });
+        await apiRequest("/api/user/login", { method: "POST", body: { username: "e2e_stu1", password: "pw123456" } });
+      } finally { release(); }
+      const oldResult = await oldRead;
+      const newStatus = await apiRequest(adminPath, { fresh: true }).then(() => 200, (err) => err.status);
+      const { user } = await apiRequest("/api/user/me");
+      const authNotice = await Promise.race([notice, new Promise((resolve) => setTimeout(() => resolve("timeout"), 1000))]);
+      observer.close();
+      return { oldResult, newStatus, username: user?.username || "", authNotice, bankUnlockCleared: !getBankPassword("e2e-cache-fixture") };
     })()`);
+    assert.deepEqual(switchedSession, {
+      oldResult: "AbortError", newStatus: 401, username: "e2e_stu1", authNotice: "credentials-changed", bankUnlockCleared: true
+    });
+    await cdp.evalJs(`location.hash = "#banks"; location.reload();`);
 
     // 4. 学员首页应展示在线考试提醒条，排行页支持学院/班级级联筛选
     await cdp.waitSelector("#banks-upcoming-exams #banks-go-exams");
