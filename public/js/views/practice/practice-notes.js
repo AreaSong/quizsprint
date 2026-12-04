@@ -240,33 +240,67 @@ export const restoreQuestionScroll = (container, snap, { changed, justAnswered }
   requestAnimationFrame(() => { apply(); requestAnimationFrame(apply); });
 };
 
-export const bindSwipeNav = (el, onPrev, onNext) => {
+const SWIPE_IGNORE_SELECTOR = [
+  "input", "textarea", "select", "pre", "table", ".table-wrap",
+  "img", ".q-img", ".md-img-wrap", ".answer-img-wrap",
+  ".md-math", ".md-code-block", ".embedded-lab-slot", "svg", "canvas",
+  ".order-item", ".match-chip", ".match-slot", ".match-board", "[draggable=\"true\"]"
+].join(", ");
+
+const hasHorizontalScrollAncestor = (target, rootEl) => {
+  let node = target?.parentElement ? target : null;
+  const getStyle = typeof getComputedStyle === "function" ? getComputedStyle : null;
+  while (node && node !== rootEl) {
+    if ((node.scrollWidth || 0) > (node.clientWidth || 0) + 2) {
+      const ox = getStyle ? getStyle(node).overflowX : node.style?.overflowX;
+      if (!ox || ox === "auto" || ox === "scroll") return true;
+    }
+    node = node.parentElement;
+  }
+  return false;
+};
+
+const isViewportZoomed = () => Number(typeof window !== "undefined" ? window.visualViewport?.scale || 1 : 1) > 1.05;
+
+export const bindSwipeNav = (el, onPrev, onNext, signal) => {
   if (!el) return;
-  let tx = 0; let ty = 0; let active = false;
+  let tx = 0; let ty = 0; let active = false; let axis = ""; let clearTimer = null;
   const reset = (animate = true) => {
+    if (clearTimer) { clearTimeout(clearTimer); clearTimer = null; }
     el.style.transition = animate ? "transform 0.18s ease" : "";
     el.style.transform = "";
-    active = false;
+    active = false; axis = "";
+    if (animate) clearTimer = setTimeout(() => { if (!active) el.style.transition = ""; clearTimer = null; }, 200);
   };
+  const opts = signal ? { passive: true, signal } : { passive: true };
   el.addEventListener("touchstart", (e) => {
-    if (e.touches.length !== 1 || e.target.closest("input, textarea, select, pre, table, .table-wrap")) return;
-    tx = e.touches[0].clientX; ty = e.touches[0].clientY; active = true;
+    if (e.touches.length !== 1 || isViewportZoomed()) return reset(false);
+    const target = e.target;
+    if (target?.closest?.(SWIPE_IGNORE_SELECTOR) || hasHorizontalScrollAncestor(target, el)) return reset(false);
+    if (clearTimer) { clearTimeout(clearTimer); clearTimer = null; }
+    tx = e.touches[0].clientX; ty = e.touches[0].clientY; active = true; axis = "";
     el.style.transition = "none";
-  }, { passive: true });
+  }, opts);
   el.addEventListener("touchmove", (e) => {
-    if (!active || e.touches.length !== 1) return;
+    if (!active) return;
+    if (e.touches.length !== 1 || isViewportZoomed()) return reset(false);
     const dx = e.touches[0].clientX - tx; const dy = e.touches[0].clientY - ty;
-    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.3) {
-      el.style.transform = `translate3d(${Math.max(-36, Math.min(36, dx * 0.28))}px, 0, 0)`;
+    if (!axis) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { axis = "y"; return reset(false); }
+      if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.6) axis = "x";
     }
-  }, { passive: true });
+    if (axis === "x") el.style.transform = `translate3d(${Math.max(-36, Math.min(36, dx * 0.28))}px, 0, 0)`;
+  }, opts);
   el.addEventListener("touchend", (e) => {
     if (!active) return;
-    const dx = e.changedTouches[0].clientX - tx; const dy = e.changedTouches[0].clientY - ty;
-    reset(true);
-    if (Math.abs(dx) > 42 && Math.abs(dx) > Math.abs(dy) * 1.25) { if (dx < 0) onNext?.(); else onPrev?.(); }
-  }, { passive: true });
-  el.addEventListener("touchcancel", () => reset(true), { passive: true });
+    const lockedX = axis === "x";
+    const touch = e.changedTouches?.[0];
+    reset(lockedX);
+    if (!lockedX || !touch || isViewportZoomed()) return;
+    const dx = touch.clientX - tx; const dy = touch.clientY - ty;
+    if (Math.abs(dx) >= 64 && Math.abs(dx) > Math.abs(dy) * 1.5) { if (dx < 0) onNext?.(); else onPrev?.(); }
+  }, opts);
+  el.addEventListener("touchcancel", () => reset(false), opts);
 };
 
 /** 绑定刷题页三栏之间的拖拽调整宽度与双击恢复默认宽度 */

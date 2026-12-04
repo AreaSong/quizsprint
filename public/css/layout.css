@@ -36,8 +36,7 @@
 .app-topbar {
   flex: none;
   z-index: 48;
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  backdrop-filter: blur(12px);
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 .topbar-inner {

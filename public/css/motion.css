@@ -23,6 +23,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
   height: 2.5px;
   z-index: 95;
   pointer-events: none;
+  visibility: hidden;
   opacity: 0;
   transform-origin: left center;
   transform: scaleX(0);
@@ -30,11 +31,13 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
   transition: transform 0.35s var(--ease-smooth), opacity 0.2s ease;
 }
 .top-load-bar.is-loading {
+  visibility: visible;
   opacity: 1;
   transform: scaleX(0.72);
   transition: transform 2.4s cubic-bezier(0.12, 0.8, 0.25, 1), opacity 0.14s ease;
 }
 .top-load-bar.is-done {
+  visibility: visible;
   opacity: 0;
   transform: scaleX(1);
   transition: transform 0.16s ease, opacity 0.22s ease 0.08s;
@@ -123,8 +126,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible { outline: non
   background-image: radial-gradient(ellipse at top right, color-mix(in srgb, var(--accent) 8%, color-mix(in srgb, var(--accent-2, var(--accent)) 5%, transparent)), transparent 64%);
 }
 
-/* 路由视图进入时柔和淡入（视图随路由整体重挂载，仅触发一次） */
-.view-frame, .exam-room-frame, .practice-shell { animation: viewFadeIn 240ms var(--ease-smooth); }
+/* 路由视图直接落盘展示（避免全屏 transform+opacity 合成层在移动端/平板浏览器触发白屏闪烁或半屏撕裂） */
 
 /* 高频控件平滑渐变过渡 & 三栏折叠缓动 */
 .btn, .top-nav-btn, .admin-sub-btn, .mode-pill, .subject-pill, .aside-tab-btn,

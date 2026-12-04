@@ -274,7 +274,7 @@ export const renderPracticeView = async (container, ctx) => {
     bindActionMenus(shell, { signal: viewSignal, onSelect: ({ menuId, value }) => { if (menuId === "practice-mode" && value) { flushPendingNote(); mode = value; buildList(); renderMain(); } } });
     shell?.addEventListener("click", (e) => { if (e.target.closest("#btn-jump-note") && (window.innerWidth <= 960 || document.body.classList.contains("immersive-mode"))) syncNotesModalBody(); }, true);
     shell?.addEventListener("click", handleShellClick);
-    bindSwipeNav(container.querySelector(".question-box"), goPrev, goNext);
+    bindSwipeNav(container.querySelector(".question-box"), goPrev, goNext, viewSignal);
     container.querySelector("#sheet-modal-close")?.addEventListener("click", () => { const m = container.querySelector("#sheet-modal"); if (m) m.hidden = true; });
     const syncAsideAiAfterModal = () => {
       const root = container.querySelector("#aside-ai-chat"); const q = list[currentIndex];

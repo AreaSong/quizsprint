@@ -180,12 +180,18 @@ const refreshAuth = async (reloadSite = false) => {
   appState.registrationMode = userRes.registrationMode || "open";
   applySiteInfo(appState.siteInfo, appState.isAdmin);
   if (changed) setCloudSession(userRes.user || null);
-  const progress = userRes.user ? await apiRequest("/api/user/progress").catch((err) => {
-    if (err.name === "AbortError") throw err;
-    return null;
-  }) : null;
+  const [progress, siteInfo] = await Promise.all([
+    userRes.user ? apiRequest("/api/user/progress").catch((err) => {
+      if (err.name === "AbortError") throw err;
+      return null;
+    }) : null,
+    (reloadSite || changed) ? apiRequest("/api/site/info", { fresh: true }).catch(() => null) : null
+  ]);
   setCloudSession(userRes.user || null, progress?.progress);
-  if (reloadSite || changed) await refreshSiteInfo(true);
+  if (siteInfo) {
+    appState.siteInfo = siteInfo;
+    applySiteInfo(siteInfo, appState.isAdmin);
+  }
   await syncUserCloudStateOnAuth(userRes.user || null, {
     onAppearanceChanged: () => applyAppearance(false, appearanceMenu),
     onEggsSynced: () => refreshAppearanceMenu(appearanceMenu)
@@ -473,11 +479,16 @@ const bootstrap = async () => {
   initUserCloudSync();
   initAppearanceControl(appearanceMenu); applyAppearance();
   initEasterEggs({ onSkinsUnlocked: () => refreshAppearanceMenu(appearanceMenu), onApplyTheme: () => applyAppearance(true, appearanceMenu) });
+  const { route: initialRoute } = parseHashLocation(location.hash, VALID_ROUTES);
+  const preloadView = (VIEW_LOADERS[initialRoute] || VIEW_LOADERS.banks)().catch(() => {});
   await refreshAuth(true);
   await refreshBanks();
+  await preloadView;
   window.addEventListener("qs-site-info-refresh", async () => { await refreshSiteInfo(true); syncSecurityWatermark({ siteInfo: appState.siteInfo, user: getCloudUser(), route: appState.route }); });
   window.addEventListener("hashchange", syncRouteFromHash);
-  syncRouteFromHash(); prefetchActiveBank();
+  if (hasNavigatedOnce) renderCurrentView();
+  else syncRouteFromHash();
+  prefetchActiveBank();
   maybeOpenSetupWizard(appState.siteInfo, async () => { await refreshAuth(true); await refreshBanks(true); renderCurrentView(); });
   checkUnreadUpdates();
 };
