@@ -3,11 +3,13 @@ import { openConfirmDialog } from "../dialog.js";
 import { mountPracticeInteractiveLab } from "../labs/practice-lab-host.js";
 import { buildHashForRoute } from "../router-helper.js";
 import { startStudyTracker } from "../study-tracker.js";
+import { bindActionMenus } from "../ui/menu.js";
 import { mountAiChatWidget } from "./ai-chat-widget.js";
 import { bindDragQuestionEvents, initMatchState, initOrderItems, isMatchType, isOrderType, isSubjectiveType } from "./practice-drag.js";
 import { bindPracticeSheetScope, calcMockExamScore, clearMockDraft, loadMockDraft, mountExamSetup, saveMockDraft, submitMockExam } from "./practice-exam.js";
 import { applyPracticeAnswerToState, applySrsReview, bindPaneResizers, bindSwipeNav, captureQuestionScroll, createEssayController, createNotesController, createPracticeKeydown, getDueReviewQuestions, resetPracticeEggStreak, restoreQuestionScroll, syncQuestionHead } from "./practice-notes.js";
 import { buildExamBannerHtml, buildImmersiveBarHtml, buildModeBarHtml, buildNotesPanelHtml, buildPracticeLoginHtml, buildPracticeShellHtml, buildQuestionBodyHtml, buildQuestionHeadHtml, buildSheetInnerHtml, computeChapterStats, isAnswerCorrect, isMultiChoice, shuffleArray } from "./practice-templates.js";
+import { bindPracticeBarEvents, calcPracticeBarProgress, computeModeBarKey, syncPracticeBarProgress } from "./practice-toolbar.js";
 
 let activePracticeCleanup = null;
 export const cleanupActivePracticeView = () => { if (activePracticeCleanup) { activePracticeCleanup(); activePracticeCleanup = null; } };
@@ -67,9 +69,10 @@ export const renderPracticeView = async (container, ctx) => {
     onSynced: (q) => { if (lastRenderedQid !== q.id) return; const rec = activeRecordsMap()[q.id]; lastBodyKey = computeBodyKey(q, rec, (!examSession && settings.reciteMode) || (examSession ? examSession.submitted : Boolean(rec)), false); }
   });
   const flushPendingNote = () => { notesCtrl.flush(); essayCtrl.flush(); };
+  const practiceAbortCtrl = new AbortController();
   window.addEventListener("pagehide", flushPendingNote);
   const studyTracker = startStudyTracker({ container, isAlive: () => !location.hash.startsWith("#") || location.hash.startsWith("#practice"), getMode: () => (examSession ? "exam" : (settings.reciteMode ? "recite" : "practice")), getBankId: () => bank.id });
-  activePracticeCleanup = () => { window.removeEventListener("pagehide", flushPendingNote); studyTracker.stop(); flushPendingNote(); stopAutoNext(); stopTimer(); clearKeydown(); document.body.classList.remove("lab-studio-mode"); };
+  activePracticeCleanup = () => { practiceAbortCtrl.abort(); window.removeEventListener("pagehide", flushPendingNote); studyTracker.stop(); flushPendingNote(); stopAutoNext(); stopTimer(); clearKeydown(); document.body.classList.remove("lab-studio-mode"); };
 
   const cachedOptions = (q) => {
     const key = `${q.id}_${settings.shuffleOptions}`;
@@ -265,6 +268,7 @@ export const renderPracticeView = async (container, ctx) => {
   const bindPersistentShell = () => {
     bindPaneResizers({ container, settings, onSave: (side, w) => { if (side === "notes") settings.notesWidth = w; else { settings.asideWidth = w; aiWide = w >= 460; } saveGlobalSettings(settings); } });
     const shell = container.querySelector(".practice-shell");
+    bindActionMenus(shell, { signal: practiceAbortCtrl.signal, onSelect: ({ menuId, value }) => { if (menuId === "practice-mode" && value) { flushPendingNote(); mode = value; buildList(); renderMain(); } } });
     shell?.addEventListener("click", (e) => { if (e.target.closest("#btn-jump-note") && (window.innerWidth <= 960 || document.body.classList.contains("immersive-mode"))) syncNotesModalBody(); }, true);
     shell?.addEventListener("click", handleShellClick);
     bindSwipeNav(container.querySelector(".question-box"), goPrev, goNext);
@@ -274,24 +278,21 @@ export const renderPracticeView = async (container, ctx) => {
       if (q && root && asideTab === "ai") mountAiChatWidget(root, enrichQuestionForAi(q), getAiOpts(q, true));
     };
     const aiChatModal = container.querySelector("#ai-chat-modal");
-    container.querySelector("#ai-chat-modal-close")?.addEventListener("click", () => { if (aiChatModal) aiChatModal.hidden = true; syncAsideAiAfterModal(); });
-    aiChatModal?.addEventListener("click", (e) => { if (e.target === aiChatModal) { aiChatModal.hidden = true; syncAsideAiAfterModal(); } });
+    const closeAiModal = () => { if (aiChatModal) aiChatModal.hidden = true; syncAsideAiAfterModal(); };
+    container.querySelector("#ai-chat-modal-close")?.addEventListener("click", closeAiModal);
+    aiChatModal?.addEventListener("click", (e) => { if (e.target === aiChatModal) closeAiModal(); });
   };
 
-  const bindBarEvents = () => {
-    container.querySelector("#p-bank-select")?.addEventListener("change", (e) => {
-      flushPendingNote(); const nextId = e.target.value;
-      ctx.onSelectBank?.(nextId); renderPracticeView(container, { ...ctx, activeBankId: nextId, routeParams: { mode } });
-    });
-    container.querySelectorAll("button[data-mode]").forEach((b) => b.addEventListener("click", () => { flushPendingNote(); mode = b.dataset.mode; buildList(); renderMain(); }));
-    container.querySelector("#p-type-filter")?.addEventListener("change", (e) => { flushPendingNote(); typeFilter = e.target.value; buildList(); renderMain(); });
-    container.querySelector("#p-chapter-filter")?.addEventListener("change", (e) => { flushPendingNote(); chapterFilter = e.target.value; buildList(); renderMain(); });
-    container.querySelector("#btn-submit-exam")?.addEventListener("click", () => submitExam(false));
-    container.querySelector("#btn-quick-recite")?.addEventListener("click", () => { settings.reciteMode = !settings.reciteMode; saveGlobalSettings(settings); renderMain(); });
-    container.querySelector("#btn-toggle-notes")?.addEventListener("click", () => { settings.notesCollapsed = !isNotesCollapsed(); saveGlobalSettings(settings); renderMain(); });
-    container.querySelector("#btn-toggle-aside")?.addEventListener("click", () => { settings.asideCollapsed = !settings.asideCollapsed; saveGlobalSettings(settings); renderMain(); });
-    container.querySelector("#btn-toggle-immersive")?.addEventListener("click", () => { settings.immersive = !settings.immersive; saveGlobalSettings(settings); document.body.classList.toggle("immersive-mode", settings.immersive); renderMain(); });
-  };
+  const bindBarEvents = () => bindPracticeBarEvents(container, {
+    onBankChange: (nextId) => { flushPendingNote(); ctx.onSelectBank?.(nextId); renderPracticeView(container, { ...ctx, activeBankId: nextId, routeParams: { mode } }); },
+    onTypeChange: (val) => { flushPendingNote(); typeFilter = val; buildList(); renderMain(); },
+    onChapterChange: (val) => { flushPendingNote(); chapterFilter = val; buildList(); renderMain(); },
+    onSubmitExam: () => submitExam(false),
+    onToggleRecite: () => { settings.reciteMode = !settings.reciteMode; saveGlobalSettings(settings); renderMain(); },
+    onToggleNotes: () => { settings.notesCollapsed = !isNotesCollapsed(); saveGlobalSettings(settings); renderMain(); },
+    onToggleAside: () => { settings.asideCollapsed = !settings.asideCollapsed; saveGlobalSettings(settings); renderMain(); },
+    onToggleImmersive: () => { settings.immersive = !settings.immersive; saveGlobalSettings(settings); document.body.classList.toggle("immersive-mode", settings.immersive); renderMain(); }
+  });
 
   const bindAnswerActions = (q) => {
     const { bid, st } = resolveQStore(q);
@@ -458,12 +459,14 @@ export const renderPracticeView = async (container, ctx) => {
     scrollSnap = captureQuestionScroll(container);
     const dueReviewCount = getDueReviewQuestions(allQuestions, bankState).length;
     const chapterProg = mode === "chapter" ? Object.keys(bankState.records || {}).length : "";
-    const modeBarKey = [bank.id, mode, typeFilter, chapterFilter, dueReviewCount, (bankState.wrongIds || []).length, (bankState.favoriteIds || []).length, settings.reciteMode, notesCollapsed, settings.asideCollapsed, settings.immersive, Boolean(examSession), Boolean(examSession?.submitted), chapterProg].join("|");
+    const modeBarKey = computeModeBarKey({ bankId: bank.id, mode, typeFilter, chapterFilter, dueReviewCount, bankState, settings, notesCollapsed, examSession, chapterProg });
+    const activeRecords = activeRecordsMap();
+    const prog = calcPracticeBarProgress(list, currentIndex, activeRecords);
     if (!wasMounted || modeBarKey !== lastModeBarKey) {
       const chapterStats = computeChapterStats(allQuestions, bankState.records || {});
-      container.querySelector("#p-modebar-slot").innerHTML = buildModeBarHtml({ bank, banks, mode, bankState, dueReviewCount, typeFilter, chapterFilter, chapterStats, examSession, settings, notesCollapsed });
+      container.querySelector("#p-modebar-slot").innerHTML = buildModeBarHtml({ bank, banks, mode, bankState, dueReviewCount, typeFilter, chapterFilter, chapterStats, examSession, settings, notesCollapsed, progress: prog });
       bindBarEvents(); lastModeBarKey = modeBarKey;
-    }
+    } else syncPracticeBarProgress(container, prog);
 
     const emptyEl = container.querySelector("#p-empty-slot"); const layoutEl = container.querySelector(".practice-layout");
     if (!list.length) {
@@ -475,7 +478,6 @@ export const renderPracticeView = async (container, ctx) => {
     emptyEl.hidden = true; layoutEl.hidden = false;
     const q = list[currentIndex];
     const qChanged = q.id !== lastRenderedQid; const pendingJust = justAnsweredQid === q.id;
-    const activeRecords = activeRecordsMap();
     const showAnswerNow = (!examSession && settings.reciteMode) || (examSession ? examSession.submitted : Boolean(activeRecords[q.id]));
     const opts = cachedOptions(q);
     const bodyRebuilt = renderCenterQuestion(q, wasMounted, qChanged, activeRecords, opts, showAnswerNow, Boolean(renderOpts.forceBody));

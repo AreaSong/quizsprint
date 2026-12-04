@@ -1,0 +1,41 @@
+/* 全站统一设计令牌（Single Source of Truth）
+ * 颜色变量由 themes.css 与色轮系统控制；本文件统一控制全站几何密度、容器宽屏标准与控件尺寸。
+ * 调整此处变量，全站所有接入公共控件的页面自动同步生效。
+ */
+:root {
+  /* 容器与布局间距 */
+  --qs-page-px: 28px;
+  --qs-page-py: 14px;
+  --qs-gap-xs: 6px;
+  --qs-gap-sm: 10px;
+  --qs-gap-md: 14px;
+  --qs-gap-lg: 18px;
+  --qs-split-side: 344px;
+
+  /* 统一控件高度阶梯（紧凑高效模式） */
+  --qs-h-sm: 28px;
+  --qs-h-md: 34px;
+  --qs-h-lg: 40px;
+
+  /* 统一圆角阶梯 */
+  --qs-r-ctrl: 8px;
+  --qs-r-card: 12px;
+  --qs-r-pill: 999px;
+
+  /* 跑马灯公告条参数 */
+  --qs-ticker-h: 36px;
+  --qs-ticker-speed: 34s;
+
+  /* 阴影与层级（严格低于全屏弹窗 .modal-backdrop 的 60） */
+  --qs-z-menu: 54;
+  --qs-transition: 0.14s ease;
+}
+
+@media (max-width: 860px) {
+  :root {
+    --qs-page-px: 12px;
+    --qs-page-py: 10px;
+    --qs-gap-md: 10px;
+    --qs-ticker-h: 34px;
+  }
+}

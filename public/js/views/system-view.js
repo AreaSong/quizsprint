@@ -1,7 +1,9 @@
 import { apiRequest, clearApiCache, escapeHtml, showToast } from "../api.js";
-import { formatShanghaiDateTime } from "../shanghai-time.js";
+import { mountViewScope } from "../core/view-host.js";
 import { openConfirmDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
+import { formatShanghaiDateTime } from "../shanghai-time.js";
+import { renderPaneHtml, renderTabsHtml } from "../ui/surfaces.js";
 import {
   bindAuditLogsCard,
   bindAutoBackupConfig,
@@ -219,40 +221,53 @@ export const renderSystemView = async (container, ctx) => {
   try { await loadAll(); }
   catch (err) { container.innerHTML = `<div class="panel"><p class="muted-text">${escapeHtml(err.message)}</p></div>`; return; }
 
+  mountViewScope("system");
+  let sysTab = "all";
   const renderPage = () => {
-    container.innerHTML = `
-      <div class="panel view-frame">
-        <div class="view-head">
-          <div class="row-gap" style="justify-content:space-between;">
-            <div>
-              <h2 style="margin:0;">系统与维护</h2>
-              <span class="muted-text">Git 版本更新、SQLite 热备份与压缩、外部 CRUD API 密钥管理</span>
-            </div>
-            <button type="button" id="sys-refresh-btn" class="btn ghost tiny">${iconSvg("rotate", 14)}<span>刷新状态</span></button>
-          </div>
+    const tabs = [
+      { value: "all", label: "全部卡片" },
+      { value: "ops", label: "更新与灾备" },
+      { value: "site", label: "站点与反馈", count: feedbackUnread > 0 ? feedbackUnread : null },
+      { value: "logs", label: "API 与日志" }
+    ];
+    const showOps = sysTab === "all" || sysTab === "ops";
+    const showSite = sysTab === "all" || sysTab === "site";
+    const showLogs = sysTab === "all" || sysTab === "logs";
+    const headHtml = `
+      <div class="row-gap" style="justify-content:space-between;width:100%;">
+        <div>
+          <h2 class="qs-pane-title">${iconSvg("settings", 15)}<span>系统与维护</span></h2>
+          <div class="muted-text" style="font-size:0.7813rem;margin-top:2px;">Git 在线更新、SQLite 全量热备、站点设置、用户反馈收件箱与审计日志</div>
         </div>
-        <div class="view-scroll" style="margin-top:14px;padding-right:4px;">
-          <div class="sys-grid">
-            ${buildUpdateCardHtml(statusData, checkResult, outputText)}
-            ${buildBackupCardHtml(dbStats, maintainReport, autoBackups, backupConfig, backupResolvedDir, showAllBackups)}
-            ${buildFeedbackInboxCardHtml(feedbackItems, feedbackUnread, feedbackFilter)}
-            ${buildSiteConfigCardHtml(siteConfig)}
-            ${buildApiKeyCardHtml(apiKey, location.origin)}
-            ${buildServerErrorsCardHtml(serverErrors, serverErrQuery)}
-            ${buildAuditLogsCardHtml(auditLogs, auditFilter)}
-          </div>
-        </div>
+        <button type="button" id="sys-refresh-btn" class="qs-btn qs-btn--secondary qs-btn--sm">${iconSvg("rotate", 14)}<span>刷新状态</span></button>
+      </div>
+      ${renderTabsHtml({ items: tabs, activeValue: sysTab, dataAttr: "systab", ariaLabel: "系统维护分组" })}
+    `;
+    const bodyHtml = `
+      <div class="sys-grid">
+        ${showOps ? buildUpdateCardHtml(statusData, checkResult, outputText) : ""}
+        ${showOps ? buildBackupCardHtml(dbStats, maintainReport, autoBackups, backupConfig, backupResolvedDir, showAllBackups) : ""}
+        ${showSite ? buildFeedbackInboxCardHtml(feedbackItems, feedbackUnread, feedbackFilter) : ""}
+        ${showSite ? buildSiteConfigCardHtml(siteConfig) : ""}
+        ${showLogs ? buildApiKeyCardHtml(apiKey, location.origin) : ""}
+        ${showLogs ? buildServerErrorsCardHtml(serverErrors, serverErrQuery) : ""}
+        ${showLogs ? buildAuditLogsCardHtml(auditLogs, auditFilter) : ""}
       </div>
     `;
+    container.innerHTML = renderPaneHtml({ headClass: "qs-pane-head--stack", headHtml, bodyHtml });
     bindEvents();
   };
 
   const bindEvents = () => {
-    container.querySelector("#sys-refresh-btn").addEventListener("click", async () => {
+    container.querySelectorAll("button[data-systab]").forEach((b) => b.addEventListener("click", () => {
+      sysTab = b.dataset.systab || "all";
+      renderPage();
+    }));
+    container.querySelector("#sys-refresh-btn")?.addEventListener("click", async () => {
       try { checkResult = null; outputText = ""; maintainReport = ""; await loadAll(true); showToast("状态已刷新", "ok"); renderPage(); }
       catch (err) { showToast(err.message, "bad"); }
     });
-    container.querySelector("#sys-check-btn").addEventListener("click", async () => {
+    container.querySelector("#sys-check-btn")?.addEventListener("click", async () => {
       try {
         showToast("正在连接远端仓库检查更新...");
         checkResult = await apiRequest("/api/admin/system/check-update", { method: "POST" });
@@ -261,7 +276,7 @@ export const renderSystemView = async (container, ctx) => {
         renderPage();
       } catch (err) { showToast(err.message, "bad"); }
     });
-    container.querySelector("#sys-pull-btn").addEventListener("click", async () => {
+    container.querySelector("#sys-pull-btn")?.addEventListener("click", async () => {
       const ok = await openConfirmDialog({ title: "更新并重启服务", message: "确认拉取远端最新代码（git pull --ff-only）吗？若有新提交，系统将自动重启服务并刷新页面。", confirmText: "立即更新" });
       if (!ok) return;
       try {
@@ -280,13 +295,13 @@ export const renderSystemView = async (container, ctx) => {
         }
       } catch (err) { showToast(err.message, "bad"); }
     });
-    container.querySelector("#sys-restart-btn").addEventListener("click", async () => {
+    container.querySelector("#sys-restart-btn")?.addEventListener("click", async () => {
       const ok = await openConfirmDialog({ title: "重启服务", message: "确认重启服务吗？需搭配 pm2 / systemd / Docker 重启策略才会自动拉起。", confirmText: "确认重启", danger: true });
       if (!ok) return;
       try { await apiRequest("/api/admin/system/restart", { method: "POST" }); await pollUntilReady(container.querySelector("#sys-output")); }
       catch (err) { showToast(err.message, "bad"); }
     });
-    container.querySelector("#db-restore-file").addEventListener("change", async (e) => {
+    container.querySelector("#db-restore-file")?.addEventListener("change", async (e) => {
       const file = e.target.files?.[0];
       e.target.value = "";
       if (!file) return;
@@ -380,7 +395,7 @@ export const renderSystemView = async (container, ctx) => {
       await loadAll();
       renderPage();
     });
-    container.querySelector("#db-maintain-btn").addEventListener("click", async () => {
+    container.querySelector("#db-maintain-btn")?.addEventListener("click", async () => {
       try {
         const res = await apiRequest("/api/admin/db/maintain", { method: "POST" });
         dbStats = res.stats;
@@ -390,10 +405,10 @@ export const renderSystemView = async (container, ctx) => {
       } catch (err) { showToast(err.message, "bad"); }
     });
     bindApiExamples(container, { onCopied: () => showToast("已复制调用范例", "ok") });
-    container.querySelector("#apikey-copy").addEventListener("click", () => {
+    container.querySelector("#apikey-copy")?.addEventListener("click", () => {
       navigator.clipboard?.writeText(apiKey).then(() => showToast("已复制 API Key", "ok")).catch(() => {});
     });
-    container.querySelector("#apikey-rotate").addEventListener("click", async () => {
+    container.querySelector("#apikey-rotate")?.addEventListener("click", async () => {
       const ok = await openConfirmDialog({ title: "重置 API Key", message: "重置后旧 API Key 将立即失效，确认生成新密钥吗？", confirmText: "确认重置", danger: true });
       if (!ok) return;
       try { apiKey = (await apiRequest("/api/admin/apikey", { method: "POST" })).apiKey; showToast("API Key 已重置", "ok"); renderPage(); }

@@ -75,9 +75,9 @@ export const openConfirmDialog = ({
           <h3>${escapeHtml(title)}</h3>
           <button type="button" class="btn ghost tiny js-dlg-dismiss">关闭</button>
         </div>
-        ${message ? `<p class="muted-text" style="margin:4px 0 14px;line-height:1.65;">${escapeHtml(message)}</p>` : ""}
+        ${message ? `<p class="muted-text" style="margin:4px 0 14px;line-height:1.65;white-space:pre-wrap;">${escapeHtml(message)}</p>` : ""}
         <div class="modal-actions">
-          <button type="button" class="btn ghost js-dlg-no">${escapeHtml(cancelText)}</button>
+          ${cancelText ? `<button type="button" class="btn ghost js-dlg-no">${escapeHtml(cancelText)}</button>` : ""}
           <button type="button" class="btn ${danger ? "danger" : "primary"} js-dlg-yes">${escapeHtml(confirmText)}</button>
         </div>
       </div>
@@ -86,7 +86,7 @@ export const openConfirmDialog = ({
     const finish = (val) => closeAnimatedBackdrop(backdrop, () => resolve(val));
     backdrop._closeModal = () => finish(threeState ? null : false);
     backdrop.querySelector(".js-dlg-dismiss").addEventListener("click", () => finish(threeState ? null : false));
-    backdrop.querySelector(".js-dlg-no").addEventListener("click", () => finish(false));
+    backdrop.querySelector(".js-dlg-no")?.addEventListener("click", () => finish(false));
     backdrop.querySelector(".js-dlg-yes").addEventListener("click", () => finish(true));
     backdrop.querySelector(".js-dlg-yes").focus();
   });

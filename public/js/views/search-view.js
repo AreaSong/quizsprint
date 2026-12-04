@@ -1,14 +1,15 @@
 import { openQuestionAiDrawer } from "../ai-drawer.js";
 import { aiRequest, apiRequest, buildBankOptionsHtml, escapeHtml, getBankPracticeState, LETTERS, saveBankPracticeState, showToast, TYPE_LABELS } from "../api.js";
+import { mountViewScope } from "../core/view-host.js";
 import { openConfirmDialog } from "../dialog.js";
 import { renderSearchEasterCard } from "../easter-eggs.js";
 import { iconSvg } from "../icons.js";
 import { describeLabSpec } from "../labs/lab-grader.js";
 import { renderRichMarkdown, stripInlineImages } from "../markdown.js";
 import { startStudyTracker } from "../study-tracker.js";
+import { renderPaneHtml } from "../ui/surfaces.js";
 import { openQuestionEditorModal } from "./question-editor-modal.js";
 
-let activeSearchTracker = null;
 const HISTORY_KEY = "qs_search_history_v1";
 const loadSearchHistory = () => { try { const a = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); return Array.isArray(a) ? a.slice(0, 8) : []; } catch { return []; } };
 const pushSearchHistory = (kw) => {
@@ -87,44 +88,45 @@ const renderEmptySearchHtml = (q) => `
   </div>
 `;
 
-const buildSearchViewShell = (banks, activeBankId) => `
-  <div class="panel view-frame">
-    <div class="view-head">
-      <div class="row-gap" style="justify-content:space-between;">
-        <h2 style="margin:0;">搜题中心</h2>
-        <span class="muted-text">支持分页跨库检索题干、选项、章节与解析，搜索结果一键直达刷题与 AI</span>
-      </div>
-      <div class="row-gap" style="margin-top:12px;">
-        <select id="search-bank">${buildBankOptionsHtml(banks, activeBankId, { includeAllLabel: "全部题库" })}</select>
-        <select id="search-type">
-          <option value="">全部题型</option>
-          ${Object.entries(TYPE_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}
-        </select>
-        <input id="search-input" type="search" placeholder="输入题目关键词、章节名，或粘贴整道题..." style="flex:1;min-width:220px;">
-        <button id="search-paste-btn" type="button" class="btn ghost" title="读取剪贴板并立即搜索">粘贴即搜</button>
-        <button id="search-submit-btn" type="button" class="btn primary">${iconSvg("search", 15)}<span>搜索</span></button>
-        <button id="search-ai-btn" type="button" class="btn soft-active">${iconSvg("sparkles", 15)}<span>AI 搜题</span></button>
-      </div>
-      <div id="search-history-row" class="row-gap" style="margin-top:8px;flex-wrap:wrap;"></div>
-      <div class="row-gap" style="justify-content:space-between;margin-top:8px;">
-        <span id="search-meta" class="muted-text"></span>
-        <div class="row-gap">
-          <div id="search-pager" class="row-gap"></div>
-          <button id="search-toggle-all" type="button" class="btn ghost tiny" hidden>全部展开</button>
-        </div>
-      </div>
+const buildSearchViewShell = (banks, activeBankId) => {
+  const headHtml = `
+    <div class="row-gap" style="justify-content:space-between;width:100%;">
+      <h2 class="qs-pane-title">${iconSvg("search", 16)}<span>搜题中心</span></h2>
+      <span class="muted-text" style="font-size:0.7813rem;">跨库检索题干、选项、章节与解析，结果一键直达刷题与 AI</span>
     </div>
-    <div class="view-scroll" style="margin-top:10px;">
-      <div id="search-egg-box" hidden></div>
-      <div id="search-ai-box" class="search-ai-card" hidden></div>
-      <div id="search-results"></div>
+    <div class="row-gap" style="width:100%;">
+      <select id="search-bank" style="height:var(--qs-h-md);padding:0 10px;">${buildBankOptionsHtml(banks, activeBankId, { includeAllLabel: "全部题库" })}</select>
+      <select id="search-type" style="height:var(--qs-h-md);padding:0 10px;">
+        <option value="">全部题型</option>
+        ${Object.entries(TYPE_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}
+      </select>
+      <input id="search-input" type="search" placeholder="输入题目关键词、章节名，或粘贴整道题..." style="flex:1;min-width:220px;height:var(--qs-h-md);padding:0 11px;">
+      <button id="search-paste-btn" type="button" class="qs-btn qs-btn--secondary" title="读取剪贴板并立即搜索">粘贴即搜</button>
+      <button id="search-submit-btn" type="button" class="qs-btn qs-btn--primary">${iconSvg("search", 14)}<span>搜索</span></button>
+      <button id="search-ai-btn" type="button" class="qs-btn qs-btn--soft">${iconSvg("sparkles", 14)}<span>AI 搜题</span></button>
     </div>
-  </div>
-  <div id="search-edit-modal" class="modal-backdrop" hidden></div>
-`;
+    <div id="search-history-row" class="row-gap" style="gap:4px;"></div>
+  `;
+  const footHtml = `
+    <span id="search-meta" class="muted-text" style="font-size:0.7813rem;"></span>
+    <div class="row-gap" style="gap:6px;">
+      <div id="search-pager" class="row-gap" style="gap:6px;"></div>
+      <button id="search-toggle-all" type="button" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>全部展开</button>
+    </div>
+  `;
+  return `
+    ${renderPaneHtml({
+      headClass: "qs-pane-head--stack",
+      headHtml,
+      bodyHtml: '<div id="search-egg-box" hidden></div><div id="search-ai-box" class="search-ai-card" hidden></div><div id="search-results"></div>',
+      footHtml
+    })}
+    <div id="search-edit-modal" class="modal-backdrop" hidden></div>
+  `;
+};
 
 export const renderSearchView = (container, ctx) => {
-  if (activeSearchTracker) { activeSearchTracker.stop(); activeSearchTracker = null; }
+  const { signal, onCleanup } = mountViewScope("search");
   const { banks, activeBankId, isLoggedIn, isAdmin, onRequireUserLogin, onRefreshBanks, onSelectBank, onNavigate } = ctx;
   container.innerHTML = buildSearchViewShell(banks, activeBankId);
   const editModal = container.querySelector("#search-edit-modal");
@@ -291,7 +293,8 @@ export const renderSearchView = (container, ctx) => {
     if (e.target.closest("#search-empty-ai")) runAiSolve();
   });
   listEl.addEventListener("toggle", syncToggleLabel, true);
-  activeSearchTracker = startStudyTracker({ container, isAlive: () => !location.hash.startsWith("#") || location.hash.startsWith("#search"), getMode: () => "search", getBankId: () => bankEl.value || "" });
+  const tracker = startStudyTracker({ container, isAlive: () => !signal.aborted && (!location.hash.startsWith("#") || location.hash.startsWith("#search")), getMode: () => "search", getBankId: () => bankEl.value || "" });
+  onCleanup(() => { if (debounceTimer) clearTimeout(debounceTimer); tracker.stop(); });
 
   renderHistory();
   runSearch(true);

@@ -96,20 +96,21 @@
 #aside-ai-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 #modal-ai-chat { height: 62vh; max-height: 540px; display: flex; flex-direction: column; }
 
-/* 题库中心：左右双栏布局 & 当前题库右侧工作台 */
-.banks-view-frame { gap: 10px; }
-.banks-split {
-  flex: 1; min-height: 0; overflow: hidden;
-  display: grid; grid-template-columns: minmax(0, 1fr) 356px; gap: 14px; align-items: stretch;
-}
-.banks-main-col { gap: 9px; }
-.banks-side-col { min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+/* 题库中心：左右通高双面板工作台 */
+.banks-view-frame { gap: var(--qs-gap-sm); }
+.banks-split { overflow: hidden; }
+.banks-side-col { min-height: 0; height: 100%; display: flex; flex-direction: column; }
 
 .bank-workbench {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-soft) 28%, var(--surface)) 0%, var(--surface) 64%);
-  border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: var(--shadow-sm);
-  display: flex; flex-direction: column; gap: 11px;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
 }
+.wb-pane-head {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-soft) 28%, var(--surface)) 0%, var(--surface) 100%);
+  padding: 13px 14px;
+}
+.wb-head-wrap { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .wb-top { display: flex; align-items: flex-start; gap: 10px; }
 .bank-cover {
   width: 36px; height: 36px; border-radius: 10px;
@@ -239,7 +240,7 @@
   color: var(--ink);
   box-shadow: var(--shadow-sm);
 }
-.banks-filter-input { width: 210px; padding: 5px 10px; font-size: 0.7813rem; }
+.banks-filter-input { width: 210px; height: var(--qs-h-sm); padding: 0 10px; font-size: 0.7813rem; border-radius: var(--qs-r-ctrl); }
 
 /* 横条列表（无 overflow: hidden 防止裁切菜单） */
 .bank-list {

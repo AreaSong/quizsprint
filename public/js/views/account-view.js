@@ -1,106 +1,104 @@
 import { apiRequest, escapeHtml, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "../api.js";
+import { mountViewScope } from "../core/view-host.js";
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
-import { formatShanghaiDateTime } from "../shanghai-time.js";
 import { getEggSnapshot, openEasterCatalogModal } from "../easter-catalog.js";
+import { iconSvg } from "../icons.js";
+import { formatShanghaiDateTime } from "../shanghai-time.js";
 import { exportMyProgressJson, renderAvatarCircle, triggerImportMyProgress } from "../site-shell.js";
+import { renderEmptyStateHtml } from "../ui/primitives.js";
+import { renderPaneHtml } from "../ui/surfaces.js";
 import { openMySubmissionsModal } from "./exam-submissions-modal.js";
 
-const renderGuestHtml = () => `
-  <div class="panel empty-state">
-    <strong style="font-size:1rem;">登录后使用个人中心</strong>
-    <p class="muted-text" style="margin:0;">昵称、密码、成绩单、学习进度、登录设备与安全轨迹都在这里。</p>
-    <button type="button" id="acct-login" class="btn primary tiny">立即登录</button>
-  </div>
-`;
+const renderGuestHtml = () => renderPaneHtml({
+  bodyHtml: renderEmptyStateHtml({
+    icon: "lock",
+    title: "登录后使用个人中心",
+    desc: "昵称、密码、成绩单、学习进度、登录设备与安全轨迹都在这里。",
+    actionHtml: '<button type="button" id="acct-login" class="qs-btn qs-btn--primary qs-btn--sm">立即登录</button>'
+  })
+});
 
 const renderCollectorSectionHtml = () => {
   const snap = getEggSnapshot();
   const rank = snap.collector;
   return `
-      <section class="panel" style="margin:0;">
-        <h3 style="margin:0 0 10px;font-size:1rem;">彩蛋与收藏家成就</h3>
-        <div class="egg-collector-card">
-          <div>
-            <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-              <span class="egg-rank-pill is-${escapeHtml(rank.tier)}">${escapeHtml(rank.icon)} ${escapeHtml(rank.label)}</span>
-              <span class="badge ok">${snap.unlockedCount} / ${snap.totalCount} 枚</span>
-              ${snap.muyuCount > 0 ? `<span class="badge">电子木鱼功德 ${snap.muyuCount}</span>` : ""}
-            </div>
-            <div class="dev-meta-line" style="margin-top:6px;">${escapeHtml(rank.nextHint)}（已启用账号云端同步）</div>
+    <div class="qs-subpanel">
+      <div class="egg-collector-card">
+        <div>
+          <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+            <span class="egg-rank-pill is-${escapeHtml(rank.tier)}">${escapeHtml(rank.icon)} ${escapeHtml(rank.label)}</span>
+            <span class="qs-tag qs-tag--ok">${snap.unlockedCount} / ${snap.totalCount} 枚</span>
+            ${snap.muyuCount > 0 ? `<span class="qs-tag">木鱼功德 ${snap.muyuCount}</span>` : ""}
           </div>
-          <button type="button" id="acct-open-eggs" class="btn ghost tiny">打开彩蛋图鉴</button>
+          <div class="dev-meta-line" style="margin-top:6px;">${escapeHtml(rank.nextHint)}（云端同步）</div>
         </div>
-      </section>
+        <button type="button" id="acct-open-eggs" class="qs-btn qs-btn--secondary qs-btn--sm">彩蛋图鉴</button>
+      </div>
+    </div>
   `;
 };
 
 const renderAccountHtml = (user) => {
   const autoPopupUpdates = Boolean(getGlobalSettings().autoPopupUpdates);
+  const leftHeadHtml = `
+    <div>
+      <h2 class="qs-pane-title">${iconSvg("settings", 15)}<span>个人中心与偏好</span></h2>
+      <div class="muted-text" style="font-size:0.7813rem;margin-top:2px;">${escapeHtml(user.nickname || user.username)} · ${escapeHtml(user.username)}${user.orgPath || user.groupName ? ` · ${escapeHtml(user.orgPath || user.groupName)}` : ""}</div>
+    </div>
+    ${user.isOrgManager && user.directOrgs?.length ? `<div class="row-gap" style="gap:4px;">${user.directOrgs.map((o) => `<span class="qs-tag qs-tag--ok">${escapeHtml(o.pathLabel || o.name)}</span>`).join("")}</div>` : ""}
+  `;
+  const leftBodyHtml = `
+    <div class="acct-avatar-bar">
+      ${renderAvatarCircle(user, { cls: "avatar-circle acct-avatar-lg", fallbackName: user.nickname || user.username })}
+      <div class="acct-avatar-meta">
+        <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+          <button type="button" id="acct-avatar-pick" class="qs-btn qs-btn--primary qs-btn--sm">${user.avatar ? "更换头像" : "上传头像"}</button>
+          ${user.avatar ? '<button type="button" id="acct-avatar-reset" class="qs-btn qs-btn--ghost qs-btn--sm">恢复默认</button>' : ""}
+          <input id="acct-avatar-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+        </div>
+        <span class="muted-text" style="font-size:0.75rem;">支持 PNG / JPG / WEBP / GIF（≤ 5MB），自动居中裁剪为正方形。</span>
+      </div>
+    </div>
+    <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+      <button type="button" id="acct-nick" class="qs-btn qs-btn--secondary qs-btn--sm">修改昵称</button>
+      <button type="button" id="acct-pwd" class="qs-btn qs-btn--secondary qs-btn--sm">修改密码</button>
+      <button type="button" id="acct-scores" class="qs-btn qs-btn--secondary qs-btn--sm">我的成绩单</button>
+      <button type="button" id="acct-exp" class="qs-btn qs-btn--ghost qs-btn--sm">导出进度</button>
+      <button type="button" id="acct-imp" class="qs-btn qs-btn--ghost qs-btn--sm">导入进度</button>
+      <button type="button" id="acct-ai" class="qs-btn qs-btn--soft qs-btn--sm">AI 模型设置</button>
+    </div>
+    ${renderCollectorSectionHtml()}
+    <div class="qs-subpanel" style="display:flex;flex-direction:column;gap:8px;">
+      <strong style="font-size:0.8438rem;">通知与隐私偏好</strong>
+      <label class="switch-row">
+        <span>有版本或题目更新时自动弹出提示</span>
+        <input id="acct-auto-updates" type="checkbox" ${autoPopupUpdates ? "checked" : ""}>
+      </label>
+      <span class="muted-text" style="font-size:0.75rem;margin-top:-4px;">默认关闭（仅页脚版本号红点提醒）；开启后有新内容会自动弹窗。</span>
+      <label class="switch-row">
+        <span>排行榜隐藏我的姓名</span>
+        <input id="acct-hide" type="checkbox" ${user.hideLeaderboard ? "checked" : ""}>
+      </label>
+      <span class="muted-text" style="font-size:0.75rem;margin-top:-4px;">开启后他人看到的为匿名代号，你自己的视角仍显示真名。</span>
+    </div>
+  `;
+  const rightHeadHtml = `
+    <div>
+      <h3 class="qs-pane-title">${iconSvg("lock", 15)}<span>登录设备与安全轨迹</span></h3>
+      <div class="muted-text" style="font-size:0.75rem;margin-top:2px;">查看当前在线终端、IP/归属地与近期登录记录</div>
+    </div>
+    <button type="button" id="acct-revoke-others" class="qs-btn qs-btn--danger qs-btn--sm">退出其他全部设备</button>
+  `;
   return `
-  <div class="panel view-frame">
-    <div class="view-head">
-      <h2 style="margin:0;">个人中心</h2>
-      <p class="muted-text" style="margin:6px 0 0;">${escapeHtml(user.nickname || user.username)} · ${escapeHtml(user.username)}${user.orgPath || user.groupName ? ` · ${escapeHtml(user.orgPath || user.groupName)}` : ""}</p>
-      ${user.isOrgManager && user.directOrgs?.length ? `<div class="row-gap" style="margin-top:8px;gap:6px;flex-wrap:wrap;"><span class="muted-text" style="font-size:0.75rem;">担任管理员：</span>${user.directOrgs.map((o) => `<span class="badge ok">${escapeHtml(o.pathLabel || o.name)}</span>`).join("")}</div>` : ""}
+    <div class="qs-split qs-split--balanced" style="flex:1;min-height:0;align-items:stretch;">
+      ${renderPaneHtml({ headHtml: leftHeadHtml, bodyClass: "qs-pane-body--flex", bodyHtml: leftBodyHtml })}
+      ${renderPaneHtml({
+        headHtml: rightHeadHtml,
+        bodyHtml: '<div id="acct-sec-body" class="muted-text" style="font-size:0.8125rem;">正在加载设备与安全轨迹...</div>'
+      })}
     </div>
-    <div class="view-scroll" style="display:flex;flex-direction:column;gap:12px;">
-      <section class="panel" style="margin:0;">
-        <h3 style="margin:0 0 10px;font-size:1rem;">个人头像与账号</h3>
-        <div class="acct-avatar-bar">
-          ${renderAvatarCircle(user, { cls: "avatar-circle acct-avatar-lg", fallbackName: user.nickname || user.username })}
-          <div class="acct-avatar-meta">
-            <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
-              <button type="button" id="acct-avatar-pick" class="btn primary tiny">${user.avatar ? "更换头像" : "上传头像"}</button>
-              ${user.avatar ? '<button type="button" id="acct-avatar-reset" class="btn ghost tiny">恢复默认</button>' : ""}
-              <input id="acct-avatar-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
-            </div>
-            <span class="muted-text" style="font-size:0.75rem;">支持 PNG / JPG / WEBP / GIF（≤ 5MB），将自动居中裁剪为正方形。</span>
-          </div>
-        </div>
-        <div class="row-gap" style="margin-top:12px;">
-          <button type="button" id="acct-nick" class="btn ghost tiny">修改昵称</button>
-          <button type="button" id="acct-pwd" class="btn ghost tiny">修改密码</button>
-          <button type="button" id="acct-scores" class="btn ghost tiny">我的成绩单</button>
-        </div>
-      </section>
-      ${renderCollectorSectionHtml()}
-      <section class="panel" style="margin:0;">
-        <h3 style="margin:0 0 10px;font-size:1rem;">学习进度</h3>
-        <div class="row-gap">
-          <button type="button" id="acct-exp" class="btn ghost tiny">导出学习进度</button>
-          <button type="button" id="acct-imp" class="btn ghost tiny">导入学习进度</button>
-        </div>
-      </section>
-      <section class="panel" style="margin:0;">
-        <h3 style="margin:0 0 10px;font-size:1rem;">AI、通知与排行榜</h3>
-        <div class="row-gap" style="margin-bottom:10px;">
-          <button type="button" id="acct-ai" class="btn ghost tiny">AI 模型设置</button>
-        </div>
-        <label class="switch-row">
-          <span>有版本或题目更新时自动弹出提示</span>
-          <input id="acct-auto-updates" type="checkbox" ${autoPopupUpdates ? "checked" : ""}>
-        </label>
-        <p class="muted-text" style="margin:6px 0 10px;">默认关闭（有新更新时仅在页脚版本号显示红点提醒）；开启后有新内容会自动弹窗。</p>
-        <label class="switch-row">
-          <span>排行榜隐藏我的姓名</span>
-          <input id="acct-hide" type="checkbox" ${user.hideLeaderboard ? "checked" : ""}>
-        </label>
-        <p class="muted-text" style="margin:8px 0 0;">打开后，其他同学看到的是「甲同学」「乙同学」。你自己的榜单仍显示真名。</p>
-      </section>
-      <section class="panel" style="margin:0;">
-        <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:10px;">
-          <div>
-            <h3 style="margin:0;font-size:1rem;">我的登录设备与近期轨迹</h3>
-            <span class="muted-text" style="font-size:0.75rem;">查看当前在线终端、IP/归属地与近期登录记录，发现异常可一键退出其他设备</span>
-          </div>
-          <button type="button" id="acct-revoke-others" class="btn ghost-danger tiny">退出其他全部设备</button>
-        </div>
-        <div id="acct-sec-body" class="muted-text" style="font-size:0.8125rem;">正在加载设备与安全轨迹...</div>
-      </section>
-    </div>
-  </div>
-  <div id="acct-modal" class="modal-backdrop" hidden></div>
-`;
+    <div id="acct-modal" class="modal-backdrop" hidden></div>
+  `;
 };
 
 const saveHideLeaderboard = async (input, ctx) => {
@@ -290,6 +288,7 @@ const bindAccountActions = (container, ctx) => {
 };
 
 export const renderAccountView = (container, ctx = {}) => {
+  mountViewScope("account");
   const user = getCloudUser();
   if (!user) {
     container.innerHTML = renderGuestHtml();

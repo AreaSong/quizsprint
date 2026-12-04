@@ -109,10 +109,11 @@
 body.focus-mode .announcement-bar, body.immersive-mode .announcement-bar { display: none !important; }
 
 .bank-select-inline {
-  padding: 4px 10px;
+  height: var(--qs-h-sm);
+  padding: 0 9px;
   font-size: 0.8125rem;
   font-weight: 700;
-  border-radius: 8px;
+  border-radius: var(--qs-r-ctrl);
   background: var(--surface-soft);
   max-width: 240px;
 }
@@ -175,21 +176,7 @@ body.focus-mode .announcement-bar, body.immersive-mode .announcement-bar { displ
 
 /* 刷题工作台 */
 .practice-shell { width: 100%; }
-.practice-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
-}
-.toolbar-left, .toolbar-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
+.practice-toolbar { margin-bottom: var(--qs-gap-sm); }
 .toolbar-bank-name {
   display: inline-flex;
   align-items: center;
@@ -197,9 +184,9 @@ body.focus-mode .announcement-bar, body.immersive-mode .announcement-bar { displ
   font-size: 0.875rem;
   font-weight: 700;
   color: var(--ink);
-  padding: 4px 8px 4px 2px;
+  padding: 0 6px 0 2px;
 }
-.toolbar-sub-select { padding: 4px 9px; font-size: 0.7813rem; border-radius: 8px; }
+.toolbar-sub-select { height: var(--qs-h-sm); padding: 0 8px; font-size: 0.7813rem; border-radius: var(--qs-r-ctrl); }
 .mode-pills {
   display: inline-flex;
   align-items: center;

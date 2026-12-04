@@ -12,7 +12,7 @@
   box-shadow: var(--shadow-sm);
 }
 .subject-bar-left { min-width: 0; flex: 1; display: flex; align-items: center; gap: 10px; }
-.subject-term-sel { flex: none; padding: 5px 10px; font-size: 0.7813rem; font-weight: 600; border-radius: 8px; }
+.subject-term-sel { flex: none; height: var(--qs-h-sm); padding: 0 9px; font-size: 0.7813rem; font-weight: 600; border-radius: var(--qs-r-ctrl); }
 .subject-pills {
   min-width: 0; flex: 1; display: flex; align-items: center; gap: 6px;
   overflow-x: auto; scrollbar-width: none; padding: 1px 0;
@@ -39,7 +39,40 @@
   background: var(--surface); border: 1px solid var(--line);
 }
 .subject-ov-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.subject-ov-prog { display: flex; align-items: center; gap: 8px; min-width: 140px; }
+.subject-ov-prog { display: flex; align-items: center; gap: 8px; min-width: 128px; }
+
+/* 轻薄无重框的科目内联摘要条与题库筛选条 */
+.subject-inline-summary {
+  flex: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 6px 0 0;
+  border-top: 1px dashed var(--line);
+}
+.subject-inline-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.subject-inline-name { font-size: 0.9375rem; font-weight: 700; color: var(--ink); }
+.subject-inline-meta { font-size: 0.7813rem; }
+.banks-filter-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.banks-filter-left,
+.banks-filter-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.banks-filter-left { flex: 1 1 auto; }
+.banks-filter-right { flex: none; }
 
 .cat-pill {
   display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px;

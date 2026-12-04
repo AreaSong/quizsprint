@@ -3,10 +3,14 @@ import {
   apiRequest, escapeHtml, getBankPracticeState, getCloudUser, LETTERS,
   printQuestionsDocument, replaceLocalBankCache, saveBankPracticeState, showToast, TYPE_LABELS
 } from "../api.js";
+import { mountViewScope } from "../core/view-host.js";
 import { openConfirmDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
 import { renderRichMarkdown, stripInlineImages } from "../markdown.js";
 import { shanghaiToday } from "../shanghai-time.js";
+import { bindActionMenus, renderActionMenuHtml } from "../ui/menu.js";
+import { renderEmptyStateHtml } from "../ui/primitives.js";
+import { renderPaneHtml, renderTabsHtml } from "../ui/surfaces.js";
 
 const TABS = [["wrong", "我的错题本"], ["favorite", "我的收藏夹"], ["notes", "我的笔记"]];
 const TAB_TITLES = { wrong: "错题本", favorite: "收藏夹", notes: "个人笔记" };
@@ -116,10 +120,11 @@ const renderItemCardHtml = (item, tab, editingKey, selectedKeys) => {
 
 /** 渲染「我的学习」跨题库错题本、收藏夹与笔记汇总页（局部重绘避免搜索框失焦） */
 export const renderLearningView = async (container, ctx = {}) => {
+  const { signal, onCleanup } = mountViewScope("learning");
   const user = getCloudUser();
   if (!user) {
-    container.innerHTML = renderGuestHtml();
-    container.querySelector("#learn-go-login")?.addEventListener("click", () => ctx.onRequireUserLogin?.());
+    container.innerHTML = renderPaneHtml({ bodyHtml: renderGuestHtml() });
+    container.querySelector("#learn-go-login")?.addEventListener("click", () => ctx.onRequireUserLogin?.(), { signal });
     return;
   }
 
@@ -171,38 +176,53 @@ export const renderLearningView = async (container, ctx = {}) => {
   };
 
   const mountShell = () => {
-    container.innerHTML = `
-      <div class="panel view-frame">
-        <div class="view-head">
-          <div class="learning-subbar">
-            <div class="stats-tab-group" id="learn-tabs-slot"></div>
-            <div class="row-gap">
-              <button type="button" id="learn-go-ranking" class="btn ghost tiny">学习排行榜</button>
-              <button type="button" id="learn-go-stats" class="btn soft-active tiny">学习统计 →</button>
-            </div>
-          </div>
-          <div class="row-gap" style="margin-top:10px;flex-wrap:wrap;">
-            <select id="learn-bank-filter"></select>
-            <select id="learn-type-filter">
-              <option value="">全部题型</option>
-              ${Object.entries(TYPE_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}
-            </select>
-            <input id="learn-kw" type="search" value="${escapeHtml(keyword)}" placeholder="筛选题干、章节或笔记内容（支持中文连续输入）..." style="flex:1;min-width:180px;">
-          </div>
-          <div id="learn-actions-slot" class="row-gap" style="margin-top:8px;flex-wrap:wrap;"></div>
-          <div id="learn-batch-slot"></div>
+    const headHtml = `
+      <div class="row-gap" style="justify-content:space-between;width:100%;">
+        <div id="learn-tabs-slot"></div>
+        <div class="row-gap" style="gap:6px;">
+          <button type="button" id="learn-go-ranking" class="qs-btn qs-btn--ghost qs-btn--sm">学习排行榜</button>
+          <button type="button" id="learn-go-stats" class="qs-btn qs-btn--soft qs-btn--sm">学习统计 →</button>
         </div>
-        <div id="learn-list-slot" class="view-scroll" style="margin-top:12px;display:flex;flex-direction:column;gap:10px;"></div>
+      </div>
+      <div class="row-gap" style="width:100%;">
+        <select id="learn-bank-filter" style="height:var(--qs-h-sm);padding:0 9px;font-size:0.8125rem;"></select>
+        <select id="learn-type-filter" style="height:var(--qs-h-sm);padding:0 9px;font-size:0.8125rem;">
+          <option value="">全部题型</option>
+          ${Object.entries(TYPE_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}
+        </select>
+        <input id="learn-kw" type="search" value="${escapeHtml(keyword)}" placeholder="筛选题干、章节或笔记内容..." style="flex:1;min-width:180px;height:var(--qs-h-sm);padding:0 10px;font-size:0.8125rem;">
+        <div id="learn-actions-slot" class="row-gap" style="gap:6px;"></div>
       </div>
     `;
-    container.querySelector("#learn-go-ranking")?.addEventListener("click", () => ctx.onNavigate?.("ranking"));
-    container.querySelector("#learn-go-stats")?.addEventListener("click", () => ctx.onNavigate?.("stats"));
-    container.querySelector("#learn-bank-filter")?.addEventListener("change", (e) => { bankFilter = e.target.value; selectedKeys.clear(); renderDynamicSlots(); });
-    container.querySelector("#learn-type-filter")?.addEventListener("change", (e) => { typeFilter = e.target.value; selectedKeys.clear(); renderDynamicSlots(); });
+    container.innerHTML = renderPaneHtml({
+      headClass: "qs-pane-head--stack",
+      headHtml,
+      bodyId: "learn-list-slot",
+      bodyClass: "qs-pane-body--flex",
+      footId: "learn-batch-slot",
+      footHtml: ""
+    });
+    container.querySelector("#learn-go-ranking")?.addEventListener("click", () => ctx.onNavigate?.("ranking"), { signal });
+    container.querySelector("#learn-go-stats")?.addEventListener("click", () => ctx.onNavigate?.("stats"), { signal });
+    container.querySelector("#learn-bank-filter")?.addEventListener("change", (e) => { bankFilter = e.target.value; selectedKeys.clear(); renderDynamicSlots(); }, { signal });
+    container.querySelector("#learn-type-filter")?.addEventListener("change", (e) => { typeFilter = e.target.value; selectedKeys.clear(); renderDynamicSlots(); }, { signal });
     container.querySelector("#learn-kw")?.addEventListener("input", (e) => {
       keyword = e.target.value;
       clearTimeout(kwTimer);
       kwTimer = setTimeout(renderDynamicSlots, 120);
+    }, { signal });
+    onCleanup(() => clearTimeout(kwTimer));
+    bindActionMenus(container, {
+      signal,
+      onSelect: ({ menuId, value }) => {
+        if (menuId !== "learn-export") return;
+        const filtered = getFiltered();
+        if (!filtered.length) return;
+        if (value === "md") { downloadLearningMarkdown(activeTab, filtered); showToast(`已导出 ${filtered.length} 条记录`, "ok"); }
+        else if (value === "print-view") printQuestionsDocument(`QuizSprint ${TAB_TITLES[activeTab]}`, toPrintableQuestions(filtered), true);
+        else if (value === "print-blank") printQuestionsDocument(`QuizSprint ${TAB_TITLES[activeTab]} · 重做卷`, toPrintableQuestions(filtered), false);
+        else if (value === "clear") applyBatchRemove(filtered, `清空筛选${TAB_TITLES[activeTab]}`);
+      }
     });
   };
 
@@ -215,42 +235,60 @@ export const renderLearningView = async (container, ctx = {}) => {
     const actionLbl = activeTab === "wrong" ? "移出错题" : (activeTab === "favorite" ? "取消收藏" : "删除笔记");
     const byKey = new Map(filtered.map((it) => [itemKey(it), it]));
 
-    container.querySelector("#learn-tabs-slot").innerHTML = TABS
-      .map(([k, label]) => `<button type="button" class="stats-tab-btn ${activeTab === k ? "active" : ""}" data-ltab="${k}">${label} (${data.counts?.[k] ?? 0})</button>`).join("");
+    container.querySelector("#learn-tabs-slot").innerHTML = renderTabsHtml({
+      items: TABS.map(([k, label]) => ({ value: k, label, count: data.counts?.[k] ?? 0 })),
+      activeValue: activeTab,
+      dataAttr: "ltab",
+      ariaLabel: "学习资产切换"
+    });
     container.querySelector("#learn-bank-filter").innerHTML = `<option value="">全部题库 (${rawList.length})</option>${(data.banksMeta || []).map((b) => `<option value="${escapeHtml(b.id)}" ${bankFilter === b.id ? "selected" : ""}>${escapeHtml(b.subjectName)} · ${escapeHtml(b.name)}</option>`).join("")}`;
 
     container.querySelector("#learn-actions-slot").innerHTML = `
-      ${filtered.length ? `<label class="row-gap" style="gap:5px;font-size:0.8125rem;cursor:pointer;"><input type="checkbox" id="learn-chk-all" ${allChecked ? "checked" : ""}><span>全选 (${filtered.length})</span></label>` : ""}
-      ${filtered.length ? `
-        <button type="button" id="learn-export-md" class="btn ghost tiny">${iconSvg("download", 13)}<span>导出 Markdown</span></button>
-        <button type="button" id="learn-print-view" class="btn ghost tiny">打印解析讲义</button>
-        <button type="button" id="learn-print-blank" class="btn ghost tiny">打印空白重做卷</button>
-        <button type="button" id="learn-clear-filtered" class="btn ghost-danger tiny">清空当前 (${filtered.length})</button>
-      ` : ""}
-      ${playable.length ? `<button type="button" id="learn-batch-practice" class="btn primary tiny">${iconSvg("play", 13)}<span>${bankFilter && activeTab !== "notes" ? "本库" : "跨题库"}专项练习 (${playable.length})</span></button>` : ""}
+      ${playable.length ? `<button type="button" id="learn-batch-practice" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("play", 13)}<span>${bankFilter && activeTab !== "notes" ? "本库" : "跨库"}专项 (${playable.length})</span></button>` : ""}
+      ${filtered.length ? renderActionMenuHtml({
+        menuId: "learn-export",
+        label: "整理 / 导出",
+        icon: "layers",
+        variant: "secondary",
+        size: "sm",
+        align: "right",
+        items: [
+          { value: "md", label: "导出 Markdown 讲义", icon: "book" },
+          { value: "print-view", label: "打印含解析讲义", icon: "list" },
+          { value: "print-blank", label: "打印空白重做卷", icon: "copy" },
+          { type: "sep" },
+          { value: "clear", label: `清空当前筛选 (${filtered.length})`, icon: "alert", danger: true }
+        ]
+      }) : ""}
     `;
-    container.querySelector("#learn-batch-slot").innerHTML = selectedItems.length ? `
-      <div class="learn-batch-bar">
-        <span style="font-size:0.8125rem;">已选中 <strong>${selectedItems.length}</strong> 条记录</span>
-        <div class="row-gap" style="gap:8px;">
-          <button type="button" id="learn-batch-remove" class="btn ghost-danger tiny">批量${actionLbl}</button>
-          <button type="button" id="learn-clear-sel" class="btn ghost tiny">取消选择</button>
-        </div>
+    const footEl = container.querySelector("#learn-batch-slot");
+    footEl.hidden = !filtered.length;
+    footEl.innerHTML = filtered.length ? `
+      <label class="row-gap" style="gap:6px;font-size:0.8125rem;cursor:pointer;">
+        <input type="checkbox" id="learn-chk-all" ${allChecked ? "checked" : ""}>
+        <span>全选当前 (${filtered.length})</span>
+        ${selectedItems.length ? `<span class="qs-tag qs-tag--accent">已选 ${selectedItems.length} 条</span>` : ""}
+      </label>
+      <div class="row-gap" style="gap:6px;">
+        ${selectedItems.length ? `
+          <button type="button" id="learn-batch-remove" class="qs-btn qs-btn--danger qs-btn--sm">批量${actionLbl}</button>
+          <button type="button" id="learn-clear-sel" class="qs-btn qs-btn--ghost qs-btn--sm">取消选择</button>
+        ` : `<span class="muted-text" style="font-size:0.75rem;">勾选题目后可批量${actionLbl}</span>`}
       </div>
     ` : "";
     container.querySelector("#learn-list-slot").innerHTML = filtered.length
       ? filtered.map((it) => renderItemCardHtml(it, activeTab, editingKey, selectedKeys)).join("")
-      : `<div class="empty-state"><div class="empty-state-icon">${iconSvg("check", 20)}</div><strong>暂无符合条件的记录</strong><p class="muted-text" style="margin:0;">${activeTab === "wrong" ? "当前没有待巩固错题，继续保持！" : (activeTab === "favorite" ? "刷题时点击右上角「收藏」即可收录重点题目。" : "刷题时在左侧记下的笔记会自动汇总到这里。")}</p></div>`;
+      : renderEmptyStateHtml({
+        icon: "check",
+        title: "暂无符合条件的记录",
+        desc: activeTab === "wrong" ? "当前没有待巩固错题，继续保持！" : (activeTab === "favorite" ? "刷题时点击右上角「收藏」即可收录重点题目。" : "刷题时在左侧记下的笔记会自动汇总到这里。")
+      });
 
     container.querySelectorAll("button[data-ltab]").forEach((b) => b.addEventListener("click", () => { activeTab = b.dataset.ltab; editingKey = ""; selectedKeys.clear(); renderDynamicSlots(); }));
     container.querySelector("#learn-chk-all")?.addEventListener("change", (e) => { if (e.target.checked) filtered.forEach((it) => selectedKeys.add(itemKey(it))); else filtered.forEach((it) => selectedKeys.delete(itemKey(it))); renderDynamicSlots(); });
     container.querySelectorAll(".js-learn-chk").forEach((chk) => chk.addEventListener("change", (e) => { if (e.target.checked) selectedKeys.add(chk.dataset.key); else selectedKeys.delete(chk.dataset.key); renderDynamicSlots(); }));
     container.querySelector("#learn-clear-sel")?.addEventListener("click", () => { selectedKeys.clear(); renderDynamicSlots(); });
     container.querySelector("#learn-batch-remove")?.addEventListener("click", () => applyBatchRemove(selectedItems, actionLbl));
-    container.querySelector("#learn-clear-filtered")?.addEventListener("click", () => applyBatchRemove(filtered, `清空筛选${TAB_TITLES[activeTab]}`));
-    container.querySelector("#learn-export-md")?.addEventListener("click", () => { downloadLearningMarkdown(activeTab, filtered); showToast(`已导出 ${filtered.length} 条记录`, "ok"); });
-    container.querySelector("#learn-print-view")?.addEventListener("click", () => printQuestionsDocument(`QuizSprint ${TAB_TITLES[activeTab]}`, toPrintableQuestions(filtered), true));
-    container.querySelector("#learn-print-blank")?.addEventListener("click", () => printQuestionsDocument(`QuizSprint ${TAB_TITLES[activeTab]} · 重做卷`, toPrintableQuestions(filtered), false));
     container.querySelector("#learn-batch-practice")?.addEventListener("click", () => {
       if (bankFilter && activeTab !== "notes" && !typeFilter) {
         ctx.onSelectBank?.(bankFilter);

@@ -1,7 +1,9 @@
 import { apiRequest, escapeHtml, getCloudUser, getLocalDailyStats, replaceLocalBankCache, showToast, TYPE_LABELS } from "../api.js";
+import { mountViewScope } from "../core/view-host.js";
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
 import { mountCascadeOrgFilter } from "../org-picker.js";
+import { renderPaneHtml, renderTabsHtml } from "../ui/surfaces.js";
 import { openMySubmissionsModal } from "./exam-submissions-modal.js";
 import {
   formatDaySummary,
@@ -124,9 +126,11 @@ const loadAllStatsData = async (user, isAdmin) => {
 };
 
 export const renderStatsView = async (container, ctx = {}) => {
+  const { signal } = mountViewScope("stats");
   const user = getCloudUser();
   const { isAdmin, activeBankId, onSelectBank, onNavigate, onRequireUserLogin } = ctx;
   const { data, detail } = await loadAllStatsData(user, isAdmin);
+  if (signal.aborted) return;
   const days = detail.heatmapDays?.length ? detail.heatmapDays.slice(-30) : (data.days || []);
   let hotList = data.hotWrongQuestions || [];
   const orgUnits = data.orgs || [];
@@ -213,32 +217,33 @@ export const renderStatsView = async (container, ctx = {}) => {
   };
 
   const renderPage = (preserveScroll = false) => {
-    const prevScroll = preserveScroll ? (container.querySelector(".view-scroll")?.scrollTop || 0) : 0;
+    const prevScroll = preserveScroll ? (container.querySelector(".qs-pane-body")?.scrollTop || 0) : 0;
     const slice = days.slice(-rangeDays);
     const activeIdx = Math.max(0, slice.length - 1);
     const tabs = [["overview", "学习总览"], ["banks", "科目与章节"], ["types", "题型与错题"], ["exams", "考试走势"]];
-    container.innerHTML = `
-      <div class="view-scroll" style="padding-right:4px;">
-        <div style="display:flex;flex-direction:column;gap:14px;">
-          ${showPersonal ? `
-            <div class="stats-subbar">
-              <div class="stats-tab-group">
-                ${tabs.map(([k, lbl]) => `<button type="button" class="stats-tab-btn ${activeTab === k ? "active" : ""}" data-stab="${k}">${lbl}</button>`).join("")}
-              </div>
-              <div class="row-gap" style="gap:6px;">
-                <button type="button" id="stats-go-learning" class="btn ghost tiny">错题 / 收藏 / 笔记</button>
-                <button type="button" id="stats-go-ranking" class="btn soft-active tiny">学习排行榜 →</button>
-              </div>
-            </div>
-          ` : ""}
-          ${renderTabBody(slice, activeIdx)}
-        </div>
+    const headHtml = showPersonal ? `
+      ${renderTabsHtml({
+        items: tabs.map(([k, lbl]) => ({ value: k, label: lbl })),
+        activeValue: activeTab,
+        dataAttr: "stab",
+        btnClass: "stats-tab-btn",
+        ariaLabel: "学习统计视图切换"
+      })}
+      <div class="row-gap" style="gap:6px;">
+        <button type="button" id="stats-go-learning" class="qs-btn qs-btn--ghost qs-btn--sm">错题 / 收藏 / 笔记</button>
+        <button type="button" id="stats-go-ranking" class="qs-btn qs-btn--soft qs-btn--sm">学习排行榜 →</button>
       </div>
+    ` : "";
+    container.innerHTML = `
+      ${renderPaneHtml({
+        headHtml,
+        bodyHtml: renderTabBody(slice, activeIdx)
+      })}
       <div id="stats-modal" class="modal-backdrop" hidden></div>
     `;
     bindPageEvents(slice);
     if (preserveScroll && prevScroll > 0) {
-      const vs = container.querySelector(".view-scroll");
+      const vs = container.querySelector(".qs-pane-body");
       if (vs) vs.scrollTop = prevScroll;
     }
   };

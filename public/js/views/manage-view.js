@@ -1,60 +1,75 @@
 import { aiRequest, apiRequest, buildBankOptionsHtml, escapeHtml, fetchBankQuestionsSafe, LETTERS, showToast, TYPE_LABELS } from "../api.js";
+import { mountViewScope } from "../core/view-host.js";
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
 import { describeLabSpec } from "../labs/lab-grader.js";
 import { renderRichMarkdown, stripInlineImages } from "../markdown.js";
+import { bindActionMenus, renderActionMenuHtml } from "../ui/menu.js";
+import { renderPaneHtml } from "../ui/surfaces.js";
 import { openQuestionEditorModal } from "./question-editor-modal.js";
 
 const normalizeKey = (t) => String(t || "").replace(/[\s\p{P}]/gu, "").toLowerCase();
 
-const buildManageShellHtml = (bank, banks, isAdmin) => `
-  <div class="panel view-frame">
-    <div class="view-head">
-      <div class="row-gap" style="justify-content:space-between;">
-        <div class="row-gap">
-          <h2 style="margin:0;">试题管理</h2>
-          <select id="m-bank-select" class="bank-select-inline" aria-label="切换管理题库">
-            ${buildBankOptionsHtml(banks, bank.id, { showCount: true })}
-          </select>
-        </div>
-        <div class="row-gap">
-          <button id="btn-dup-check" type="button" class="btn ghost tiny">试题查重</button>
-          ${isAdmin ? '<button id="btn-dedup-auto" type="button" class="btn ghost tiny">智能去重</button>' : ""}
-          ${isAdmin ? '<button id="btn-ai-fill-ana" type="button" class="btn soft-active tiny">AI 补全解析</button>' : ""}
-          ${isAdmin ? '<button id="btn-clear-bank" type="button" class="btn ghost-danger tiny">清空全库</button>' : ""}
-          <button id="btn-add-one" type="button" class="btn primary tiny">${isAdmin ? "+ 单题录入" : "登录管理"}</button>
-        </div>
-      </div>
-      <div id="m-stats-row" class="row-gap" style="margin-top:8px;"></div>
-      <div class="row-gap" style="margin-top:10px;flex-wrap:wrap;">
-        <select id="f-type"><option value="">全部题型</option>${Object.entries(TYPE_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
-        <select id="f-chapter"><option value="">全部章节</option></select>
-        <select id="f-quality">
-          <option value="">全部质量</option>
-          <option value="no_analysis">缺少解析</option>
-          <option value="no_chapter">未分章节</option>
-          <option value="has_image">包含配图</option>
-          <option value="diff_简单">难度：简单</option>
-          <option value="diff_中等">难度：中等</option>
-          <option value="diff_困难">难度：困难</option>
+const buildManageShellHtml = (bank, banks, isAdmin) => {
+  const toolsMenuHtml = isAdmin ? renderActionMenuHtml({
+    menuId: "manage-tools",
+    label: "题库工具",
+    icon: "settings",
+    variant: "secondary",
+    size: "sm",
+    align: "right",
+    items: [
+      { value: "dedup", label: "一键智能去重", icon: "layers" },
+      { value: "ai-fill", label: "AI 补全缺失解析", icon: "sparkles" },
+      { type: "sep" },
+      { value: "clear-bank", label: "清空当前题库全部试题", icon: "alert", danger: true }
+    ]
+  }) : "";
+  const headHtml = `
+    <div class="row-gap" style="justify-content:space-between;width:100%;">
+      <div class="row-gap">
+        <h2 class="qs-pane-title">${iconSvg("list", 16)}<span>试题管理</span></h2>
+        <select id="m-bank-select" class="bank-select-inline" aria-label="切换管理题库">
+          ${buildBankOptionsHtml(banks, bank.id, { showCount: true })}
         </select>
-        <input id="f-kw" type="search" placeholder="筛选题干 / 选项 / 答案 / 解析 / 章节..." style="flex:1;min-width:180px;">
-        ${isAdmin ? '<button id="btn-sel-all-filtered" type="button" class="btn ghost tiny">全选匹配结果</button>' : ""}
+        <div id="m-stats-row" class="row-gap" style="gap:5px;"></div>
       </div>
-      <div id="m-batch-bar" class="batch-bar" hidden>
-        <span class="muted-text" style="color:var(--ink);font-weight:600;">已选 <strong id="m-sel-cnt">0</strong> 题</span>
-        <div class="row-gap" style="flex-wrap:wrap;">
-          <button id="btn-batch-chapter" type="button" class="btn ghost tiny">改章节</button>
-          <button id="btn-batch-type" type="button" class="btn ghost tiny">改题型</button>
-          <button id="btn-batch-diff" type="button" class="btn ghost tiny">改难度</button>
-          <button id="btn-batch-move" type="button" class="btn ghost tiny">移动到题库</button>
-          <button id="btn-batch-copy" type="button" class="btn ghost tiny">复制到题库</button>
-          <button id="btn-batch-del" type="button" class="btn ghost-danger tiny">批量删除</button>
-          <button id="btn-batch-clear" type="button" class="btn ghost tiny">取消选择</button>
-        </div>
+      <div class="row-gap" style="gap:6px;">
+        <button id="btn-dup-check" type="button" class="qs-btn qs-btn--ghost qs-btn--sm">只看重复题</button>
+        ${toolsMenuHtml}
+        <button id="btn-add-one" type="button" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("plus", 14)}<span>${isAdmin ? "单题录入" : "登录管理"}</span></button>
       </div>
     </div>
-    <div class="admin-table-wrap view-scroll" style="margin-top:12px;">
+    <div class="row-gap" style="width:100%;flex-wrap:wrap;">
+      <select id="f-type" style="height:var(--qs-h-sm);padding:0 9px;font-size:0.8125rem;"><option value="">全部题型</option>${Object.entries(TYPE_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
+      <select id="f-chapter" style="height:var(--qs-h-sm);padding:0 9px;font-size:0.8125rem;"><option value="">全部章节</option></select>
+      <select id="f-quality" style="height:var(--qs-h-sm);padding:0 9px;font-size:0.8125rem;">
+        <option value="">全部质量</option>
+        <option value="no_analysis">缺少解析</option>
+        <option value="no_chapter">未分章节</option>
+        <option value="has_image">包含配图</option>
+        <option value="diff_简单">难度：简单</option>
+        <option value="diff_中等">难度：中等</option>
+        <option value="diff_困难">难度：困难</option>
+      </select>
+      <input id="f-kw" type="search" placeholder="筛选题干 / 选项 / 答案 / 解析 / 章节..." style="flex:1;min-width:180px;height:var(--qs-h-sm);padding:0 10px;font-size:0.8125rem;">
+      ${isAdmin ? '<button id="btn-sel-all-filtered" type="button" class="qs-btn qs-btn--ghost qs-btn--sm">全选匹配结果</button>' : ""}
+    </div>
+    <div id="m-batch-bar" class="batch-bar" style="width:100%;" hidden>
+      <span class="muted-text" style="color:var(--ink);font-weight:600;">已选 <strong id="m-sel-cnt">0</strong> 题</span>
+      <div class="row-gap" style="flex-wrap:wrap;gap:4px;">
+        <button id="btn-batch-chapter" type="button" class="qs-btn qs-btn--ghost qs-btn--sm">改章节</button>
+        <button id="btn-batch-type" type="button" class="qs-btn qs-btn--ghost qs-btn--sm">改题型</button>
+        <button id="btn-batch-diff" type="button" class="qs-btn qs-btn--ghost qs-btn--sm">改难度</button>
+        <button id="btn-batch-move" type="button" class="qs-btn qs-btn--ghost qs-btn--sm">移动</button>
+        <button id="btn-batch-copy" type="button" class="qs-btn qs-btn--ghost qs-btn--sm">复制</button>
+        <button id="btn-batch-del" type="button" class="qs-btn qs-btn--danger qs-btn--sm">批量删除</button>
+        <button id="btn-batch-clear" type="button" class="qs-btn qs-btn--ghost qs-btn--sm">取消选择</button>
+      </div>
+    </div>
+  `;
+  const bodyHtml = `
+    <div class="qs-table-wrap">
       <table class="data-table mobile-card-table">
         <thead>
           <tr>
@@ -69,17 +84,20 @@ const buildManageShellHtml = (bank, banks, isAdmin) => `
         <tbody id="m-tbody"></tbody>
       </table>
     </div>
-    <div id="m-foot" class="row-gap view-foot" style="justify-content:space-between;">
-      <span id="m-page-info" class="muted-text" style="font-size:0.75rem;"></span>
-      <div class="row-gap">
-        <select id="pg-size" style="padding:4px 8px;font-size:0.75rem;">${[30, 50, 100].map((n) => `<option value="${n}">每页 ${n} 题</option>`).join("")}</select>
-        <button type="button" id="pg-prev" class="btn ghost tiny">上一页</button>
-        <button type="button" id="pg-next" class="btn ghost tiny">下一页</button>
-      </div>
+  `;
+  const footHtml = `
+    <span id="m-page-info" class="muted-text" style="font-size:0.75rem;"></span>
+    <div class="row-gap" style="gap:6px;">
+      <select id="pg-size" style="height:var(--qs-h-sm);padding:0 8px;font-size:0.75rem;">${[30, 50, 100].map((n) => `<option value="${n}">每页 ${n} 题</option>`).join("")}</select>
+      <button type="button" id="pg-prev" class="qs-btn qs-btn--ghost qs-btn--sm">上一页</button>
+      <button type="button" id="pg-next" class="qs-btn qs-btn--ghost qs-btn--sm">下一页</button>
     </div>
-  </div>
-  <div id="edit-modal" class="modal-backdrop" hidden></div>
-`;
+  `;
+  return `
+    ${renderPaneHtml({ headClass: "qs-pane-head--stack", headHtml, bodyClass: "qs-pane-body--flush", bodyHtml, footId: "m-foot", footHtml })}
+    <div id="edit-modal" class="modal-backdrop" hidden></div>
+  `;
+};
 
 const buildQuestionRowsHtml = (pageItems, selectedIds, isAdmin) => {
   if (!pageItems.length) return '<tr><td colspan="6" class="muted-text">没有匹配的试题</td></tr>';
@@ -119,6 +137,7 @@ const buildQuestionRowsHtml = (pageItems, selectedIds, isAdmin) => {
 };
 
 export const renderManageView = async (container, ctx) => {
+  const { signal } = mountViewScope("manage");
   const { activeBankId, banks, isAdmin, onRequireLogin, onRefreshBanks, onSelectBank } = ctx;
   const bank = banks.find((b) => b.id === activeBankId);
   if (!bank) return void (container.innerHTML = '<div class="panel"><p class="muted-text">请先在“题库中心”选择或创建一个题库。</p></div>');
@@ -211,11 +230,11 @@ export const renderManageView = async (container, ctx) => {
   });
   container.querySelector("#btn-dup-check").addEventListener("click", (e) => {
     state.dupOnly = !state.dupOnly; state.page = 1;
-    e.currentTarget.classList.toggle("soft-active", state.dupOnly);
-    e.currentTarget.classList.toggle("ghost", !state.dupOnly);
+    e.currentTarget.classList.toggle("qs-btn--soft", state.dupOnly);
+    e.currentTarget.classList.toggle("qs-btn--ghost", !state.dupOnly);
     renderListPart();
   });
-  container.querySelector("#btn-dedup-auto")?.addEventListener("click", async () => {
+  const runDedupAuto = async () => {
     try {
       const preview = await apiRequest(`/api/banks/${encodeURIComponent(bank.id)}/deduplicate`, { method: "POST", body: JSON.stringify({ dryRun: true }) });
       if (!preview.removableCount) return showToast("当前题库未发现同题型重复题", "ok");
@@ -230,8 +249,8 @@ export const renderManageView = async (container, ctx) => {
       showToast(`已自动清理 ${done.removed} 道重复题`, "ok");
       await reloadQuestions();
     } catch (err) { showToast(err.message, "bad"); }
-  });
-  container.querySelector("#btn-ai-fill-ana")?.addEventListener("click", async () => {
+  };
+  const runAiFillAna = async () => {
     const ids = [...state.selectedIds];
     const noAnaCnt = questions.filter((q) => !String(q.analysis || "").trim()).length;
     if (!ids.length && !noAnaCnt) return showToast("当前题库所有题目均已有解析", "ok");
@@ -248,18 +267,27 @@ export const renderManageView = async (container, ctx) => {
       showToast(`解析补全完成：成功 ${res.filled}/${res.total} 题${failCnt ? `，失败 ${failCnt} 题` : ""}`, res.filled > 0 ? "ok" : "bad");
       await reloadQuestions();
     } catch (err) { showToast(err.message, "bad"); }
-  });
-  container.querySelector("#pg-size").addEventListener("change", (e) => { state.pageSize = Number(e.target.value); state.page = 1; renderListPart(); });
-  container.querySelector("#pg-prev").addEventListener("click", () => { if (state.page > 1) { state.page -= 1; renderListPart(); } });
-  container.querySelector("#pg-next").addEventListener("click", () => { state.page += 1; renderListPart(); });
-  container.querySelector("#btn-clear-bank")?.addEventListener("click", async () => {
+  };
+  const runClearBank = async () => {
     if (!questions.length) return showToast("当前题库已为空");
     if (!(await openConfirmDialog({ title: "清空题库试题", message: `确定永久删除「${bank.name}」内的全部 ${questions.length} 道试题吗？此操作不可恢复。`, confirmText: "确认清空", danger: true }))) return;
     try {
       await apiRequest(`/api/banks/${encodeURIComponent(bank.id)}/questions/batch`, { method: "POST", body: JSON.stringify({ action: "delete", ids: questions.map((q) => q.id) }) });
       state.selectedIds.clear(); showToast("已清空当前题库全部试题", "ok"); await reloadQuestions();
     } catch (err) { showToast(err.message, "bad"); }
+  };
+  bindActionMenus(container, {
+    signal,
+    onSelect: ({ menuId, value }) => {
+      if (menuId !== "manage-tools") return;
+      if (value === "dedup") runDedupAuto();
+      else if (value === "ai-fill") runAiFillAna();
+      else if (value === "clear-bank") runClearBank();
+    }
   });
+  container.querySelector("#pg-size").addEventListener("change", (e) => { state.pageSize = Number(e.target.value); state.page = 1; renderListPart(); });
+  container.querySelector("#pg-prev").addEventListener("click", () => { if (state.page > 1) { state.page -= 1; renderListPart(); } });
+  container.querySelector("#pg-next").addEventListener("click", () => { state.page += 1; renderListPart(); });
   container.querySelector("#btn-add-one").addEventListener("click", () => { if (!isAdmin) return onRequireLogin(); openQuestionEditorModal(modal, { bankId: bank.id, item: null, onSaved: reloadQuestions }); });
   chkAll.addEventListener("change", () => { currentPageItems.forEach((q) => (chkAll.checked ? state.selectedIds.add(q.id) : state.selectedIds.delete(q.id))); renderListPart(); });
   tbodyEl.addEventListener("change", (e) => { const chk = e.target.closest(".row-chk"); if (!chk) return; const qid = chk.closest("tr").dataset.qid; if (chk.checked) state.selectedIds.add(qid); else state.selectedIds.delete(qid); renderListPart(); });

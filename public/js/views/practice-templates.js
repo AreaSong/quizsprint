@@ -1,4 +1,4 @@
-import { buildBankOptionsHtml, escapeHtml, LETTERS, parseMatchPair, TYPE_LABELS } from "../api.js";
+import { escapeHtml, LETTERS, parseMatchPair, TYPE_LABELS } from "../api.js";
 import { iconSvg } from "../icons.js";
 import { renderInlineMarkdown, renderRichMarkdown } from "../markdown.js";
 import {
@@ -355,51 +355,7 @@ export const buildImmersiveBarHtml = (bankName, currentIndex, total, settings) =
 `;
 };
 
-export const buildModeBarHtml = ({ bank, banks = [], mode, bankState, dueReviewCount = 0, typeFilter, chapterFilter, chapterStats, examSession, settings, notesCollapsed = false }) => `
-  <div class="practice-toolbar">
-    <div class="toolbar-left">
-      ${banks.length > 1 ? `
-        <select id="p-bank-select" class="bank-select-inline" aria-label="切换刷题题库">
-          ${buildBankOptionsHtml(banks, bank.id, { showCount: true })}
-        </select>
-      ` : `<span class="toolbar-bank-name">${iconSvg("book", 15)}<span>${escapeHtml(bank.name)}</span></span>`}
-      <div class="mode-pills" role="tablist" aria-label="练习模式">
-        ${[
-          ["order", "顺序"],
-          ["chapter", "章节"],
-          ["random", "随机"],
-          ["type", "题型"],
-          ["review", `待复习 ${dueReviewCount}`],
-          ["wrong", `错题 ${(bankState.wrongIds || []).length}`],
-          ["favorite", `收藏 ${(bankState.favoriteIds || []).length}`],
-          ["exam", "模考"]
-        ].map(([k, label]) => `<button type="button" class="mode-pill ${mode === k ? "active" : ""}" data-mode="${k}">${label}</button>`).join("")}
-      </div>
-      ${mode === "type" ? `
-        <select id="p-type-filter" class="toolbar-sub-select">
-          <option value="">全部题型</option>
-          ${Object.entries(TYPE_LABELS).map(([k, v]) => `<option value="${k}" ${typeFilter === k ? "selected" : ""}>${v}</option>`).join("")}
-        </select>
-      ` : ""}
-      ${mode === "chapter" ? `
-        <select id="p-chapter-filter" class="toolbar-sub-select">
-          <option value="">全部章节 (${chapterStats.reduce((s, c) => s + c.total, 0)} 题)</option>
-          ${chapterStats.map((c) => `<option value="${escapeHtml(c.name)}" ${chapterFilter === c.name ? "selected" : ""}>${escapeHtml(c.name)} (${c.done}/${c.total})</option>`).join("")}
-        </select>
-      ` : ""}
-    </div>
-    <div class="toolbar-right">
-      ${examSession ? `
-        <span class="badge warn">剩余 <span id="exam-clock">${String(Math.floor(examSession.remainSec / 60)).padStart(2, "0")}:${String(examSession.remainSec % 60).padStart(2, "0")}</span></span>
-        ${examSession.submitted ? "" : `<button type="button" id="btn-submit-exam" class="btn ok tiny">交卷评分</button>`}
-      ` : ""}
-      <button type="button" id="btn-quick-recite" class="btn tiny ${settings.reciteMode ? "soft-active" : "ghost"}" title="开启或关闭背题直出答案">${iconSvg("eye", 14)}<span>背题</span></button>
-      <button type="button" id="btn-toggle-notes" class="btn ghost tiny desktop-only-btn" title="收起或展开左侧笔记栏">${iconSvg("sidebarLeft", 14)}<span>${notesCollapsed ? "笔记栏" : "收起笔记"}</span></button>
-      <button type="button" id="btn-toggle-aside" class="btn ghost tiny desktop-only-btn" title="收起或展开右侧辅助栏">${iconSvg("sidebar", 14)}<span>${settings.asideCollapsed ? "辅助栏" : "收起辅助"}</span></button>
-      <button type="button" id="btn-toggle-immersive" class="btn ghost tiny" title="全屏沉浸作答">${iconSvg("maximize", 14)}<span>沉浸</span></button>
-    </div>
-  </div>
-`;
+export { buildPracticeModeBarHtml as buildModeBarHtml } from "./practice-toolbar.js";
 
 export const buildPracticeShellHtml = () => `
   <div class="practice-shell">

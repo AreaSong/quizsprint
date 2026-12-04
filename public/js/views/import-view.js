@@ -1,8 +1,10 @@
 import { CLEAN_TOOLS, parseExamTextDetailed, SAMPLE_TEXT } from "../../exam-parse.js";
 import { aiRequest, apiRequest, buildBankOptionsHtml, escapeHtml, LETTERS, showToast, TYPE_LABELS } from "../api.js";
+import { mountViewScope } from "../core/view-host.js";
 import { openFormDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
 import { describeLabSpec } from "../labs/lab-grader.js";
+import { renderPaneHtml } from "../ui/surfaces.js";
 
 const CLEAN_EXTRA_ITEMS = [
   ["mergeTrailingAnswers", "文末答案回填"],
@@ -27,50 +29,49 @@ const DRY_BADGES = {
   invalid: '<span class="badge bad">字段异常</span>'
 };
 
-const buildImportShellHtml = (banks, targetBank, isAdmin) => `
-  <div class="panel view-frame">
-    <div class="view-head">
-      <div class="row-gap" style="justify-content:space-between;">
-        <div>
-          <h2 style="margin:0;">批量导题工作台</h2>
-          <span class="muted-text">支持纯文本、PDF、带图 Word (.docx)、Excel (.xlsx)、JSON 与 AI 智能导题</span>
-        </div>
-        <div class="row-gap">
-          <select id="imp-bank">${buildBankOptionsHtml(banks, targetBank.id, { prefix: "导入到：" })}</select>
-          <input id="imp-chapter" type="text" placeholder="默认章节（可选）" style="width:134px;">
-          <label class="row-gap" style="font-size:0.8125rem;cursor:pointer;"><input id="imp-skip" type="checkbox" checked> 跳过已有题</label>
-          ${isAdmin ? '<button id="imp-dryrun" type="button" class="btn ghost tiny">查重预检</button>' : ""}
-          <button id="imp-submit" type="button" class="btn primary">${isAdmin ? "确认导入 (0)" : "登录后导入"}</button>
-        </div>
+const buildImportShellHtml = (banks, targetBank, isAdmin) => {
+  const headHtml = `
+    <div class="row-gap" style="justify-content:space-between;width:100%;">
+      <div>
+        <h2 class="qs-pane-title">${iconSvg("layers", 16)}<span>批量导题工作台</span></h2>
+        <div class="muted-text" style="font-size:0.7813rem;margin-top:2px;">支持纯文本、PDF、带图 Word (.docx)、Excel (.xlsx)、JSON 与 AI 智能导题</div>
       </div>
-      <div class="row-gap" style="justify-content:space-between;margin-top:10px;">
-        <div class="row-gap">
-          <label class="btn ghost tiny">导入 Word / PDF / Excel / JSON<input id="imp-doc-file" type="file" accept=".docx,.pdf,.xlsx,.xls,.csv,.json" hidden></label>
-          <a class="btn ghost tiny" href="/api/template.xlsx" style="text-decoration:none;">下载 Excel 模板</a>
-          <a class="btn ghost tiny" href="/api/template.json" style="text-decoration:none;">下载 JSON 模板</a>
-        </div>
-        <div class="row-gap">
-          <button id="imp-ai-parse" type="button" class="btn soft-active tiny">${iconSvg("sparkles", 14)}<span>AI 智能识别文本</span></button>
-          <button id="imp-ai-gen" type="button" class="btn soft-active tiny">${iconSvg("sparkles", 14)}<span>AI 一键出题</span></button>
-        </div>
+      <div class="row-gap" style="gap:6px;">
+        <select id="imp-bank" style="height:var(--qs-h-sm);padding:0 9px;font-size:0.8125rem;">${buildBankOptionsHtml(banks, targetBank.id, { prefix: "导入到：" })}</select>
+        <input id="imp-chapter" type="text" placeholder="默认章节（可选）" style="width:130px;height:var(--qs-h-sm);padding:0 9px;font-size:0.8125rem;">
+        <label class="row-gap" style="font-size:0.7813rem;cursor:pointer;gap:4px;"><input id="imp-skip" type="checkbox" checked> 跳过已有</label>
+        ${isAdmin ? '<button id="imp-dryrun" type="button" class="qs-btn qs-btn--secondary qs-btn--sm">查重预检</button>' : ""}
+        <button id="imp-submit" type="button" class="qs-btn qs-btn--primary qs-btn--sm">${isAdmin ? "确认导入 (0)" : "登录后导入"}</button>
       </div>
     </div>
-
-    <div class="split-workbench" style="margin-top:12px;">
+    <div class="row-gap" style="justify-content:space-between;width:100%;">
+      <div class="row-gap" style="gap:6px;">
+        <label class="qs-btn qs-btn--secondary qs-btn--sm" style="cursor:pointer;">导入 Word / PDF / Excel / JSON<input id="imp-doc-file" type="file" accept=".docx,.pdf,.xlsx,.xls,.csv,.json" hidden></label>
+        <a class="qs-btn qs-btn--ghost qs-btn--sm" href="/api/template.xlsx" style="text-decoration:none;">Excel 模板</a>
+        <a class="qs-btn qs-btn--ghost qs-btn--sm" href="/api/template.json" style="text-decoration:none;">JSON 模板</a>
+      </div>
+      <div class="row-gap" style="gap:6px;">
+        <button id="imp-ai-parse" type="button" class="qs-btn qs-btn--soft qs-btn--sm">${iconSvg("sparkles", 14)}<span>AI 智能识别</span></button>
+        <button id="imp-ai-gen" type="button" class="qs-btn qs-btn--soft qs-btn--sm">${iconSvg("sparkles", 14)}<span>AI 一键出题</span></button>
+      </div>
+    </div>
+  `;
+  const bodyHtml = `
+    <div class="split-workbench" style="height:100%;">
       <div class="split-col">
         <div class="workbench-pane-head">
-          <div class="row-gap">
-            <button type="button" class="btn ghost tiny" data-tool="autoFormat">一键整理格式</button>
+          <div class="row-gap" style="gap:4px;">
+            <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-tool="autoFormat">一键整理格式</button>
             <div class="clean-menu-wrap" id="imp-clean-wrap">
-              <button type="button" id="imp-clean-btn" class="btn ghost tiny">更多清洗 ▾</button>
+              <button type="button" id="imp-clean-btn" class="qs-btn qs-btn--ghost qs-btn--sm">更多清洗 ▾</button>
               <div id="imp-clean-menu" class="dropdown-menu clean-menu" hidden>
                 ${CLEAN_EXTRA_ITEMS.map(([k, lbl]) => `<button type="button" class="dropdown-item" data-tool="${k}">${lbl}</button>`).join("")}
               </div>
             </div>
           </div>
-          <div class="row-gap">
-            <button type="button" id="imp-sample" class="btn ghost tiny">填入示例</button>
-            <button type="button" id="imp-clear" class="btn ghost tiny">清空</button>
+          <div class="row-gap" style="gap:4px;">
+            <button type="button" id="imp-sample" class="qs-btn qs-btn--ghost qs-btn--sm">填入示例</button>
+            <button type="button" id="imp-clear" class="qs-btn qs-btn--ghost qs-btn--sm">清空</button>
           </div>
         </div>
         <textarea id="imp-textarea" class="workbench-textarea" placeholder="在此粘贴任意格式试题文本，或从上方导入 Word / PDF / Excel / JSON 文件..."></textarea>
@@ -80,8 +81,9 @@ const buildImportShellHtml = (banks, targetBank, isAdmin) => `
         <div id="imp-preview" class="preview-scroll"></div>
       </div>
     </div>
-  </div>
-`;
+  `;
+  return renderPaneHtml({ headClass: "qs-pane-head--stack", headHtml, bodyHtml });
+};
 
 const buildPreviewHtml = ({ questions, errors }, dryMap, previewLimit) => {
   if (!questions.length && !errors.length) {
@@ -129,6 +131,7 @@ const buildPreviewHtml = ({ questions, errors }, dryMap, previewLimit) => {
 };
 
 export const renderImportView = (container, ctx) => {
+  mountViewScope("import");
   const { banks, activeBankId, isAdmin, onRequireLogin, onRefreshBanks, onSelectBank } = ctx;
   const targetBank = banks.find((b) => b.id === activeBankId) || banks[0];
   if (!targetBank) return void (container.innerHTML = '<div class="panel"><p class="muted-text">请先在“题库中心”创建一个题库。</p></div>');

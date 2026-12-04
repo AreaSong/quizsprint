@@ -1,0 +1,50 @@
+import { escapeHtml } from "../api.js";
+import { iconSvg } from "../icons.js";
+
+/**
+ * 渲染通高三段工作面板（Pane：Head / Body / Foot）。
+ * 左右双栏或多栏组合时天然顶底齐平、各自独立滚动。
+ */
+export const renderPaneHtml = ({
+  id = "",
+  className = "",
+  headHtml = "",
+  headClass = "",
+  bodyId = "",
+  bodyClass = "",
+  bodyHtml = "",
+  footId = "",
+  footClass = "",
+  footHtml = ""
+} = {}) => `
+  <section${id ? ` id="${escapeHtml(id)}"` : ""} class="qs-pane${className ? ` ${className}` : ""}">
+    ${headHtml ? `<div class="qs-pane-head${headClass ? ` ${headClass}` : ""}">${headHtml}</div>` : ""}
+    <div${bodyId ? ` id="${escapeHtml(bodyId)}"` : ""} class="qs-pane-body${bodyClass ? ` ${bodyClass}` : ""}">${bodyHtml}</div>
+    ${footHtml ? `<div${footId ? ` id="${escapeHtml(footId)}"` : ""} class="qs-pane-foot${footClass ? ` ${footClass}` : ""}">${footHtml}</div>` : ""}
+  </section>
+`;
+
+/**
+ * 渲染全站统一二级页签条（Tabs）。
+ */
+export const renderTabsHtml = ({
+  items = [],
+  activeValue = "",
+  dataAttr = "tab",
+  btnClass = "",
+  ariaLabel = "页面视图切换",
+  className = ""
+} = {}) => `
+  <div class="qs-tabs${className ? ` ${className}` : ""}" role="tablist" aria-label="${escapeHtml(ariaLabel)}">
+    ${items.map((it) => {
+      const on = String(it.value) === String(activeValue);
+      return `
+        <button type="button" class="qs-tab-btn${btnClass ? ` ${btnClass}` : ""}${on ? " is-active active" : ""}" role="tab" aria-selected="${on ? "true" : "false"}" data-${dataAttr}="${escapeHtml(String(it.value))}">
+          ${it.icon ? iconSvg(it.icon, 14) : ""}
+          <span>${escapeHtml(it.label || "")}</span>
+          ${it.count !== undefined && it.count !== null ? `<span class="qs-tab-cnt">${escapeHtml(String(it.count))}</span>` : ""}
+        </button>
+      `;
+    }).join("")}
+  </div>
+`;

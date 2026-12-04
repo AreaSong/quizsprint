@@ -3,15 +3,16 @@ import { openDiagnosticsModal } from "../diagnostics.js";
 import { iconSvg } from "../icons.js";
 import { formatShanghaiDateTime } from "../shanghai-time.js";
 import { openChangelogModal } from "../site-shell.js";
+import { renderSegmentedHtml } from "../ui/primitives.js";
 
 const DEFAULT_ABOUT_INTRO =
   "建立这个网站的初心很简单：把大家平时整理的笔记、题库与复习心得收集到一起，打破资料零散难找的壁垒，让每一位同学都能随时刷题、查漏补缺——一起用、一起学习、一起进步。";
 
 const FEEDBACK_KINDS = [
-  { id: "suggestion", label: "建议反馈" },
-  { id: "content", label: "题库纠错" },
-  { id: "bug", label: "问题求助" },
-  { id: "feedback", label: "其他留言" }
+  { value: "suggestion", label: "建议反馈" },
+  { value: "content", label: "题库纠错" },
+  { value: "bug", label: "问题求助" },
+  { value: "feedback", label: "其他留言" }
 ];
 
 const PILLARS = [
@@ -65,27 +66,31 @@ const buildFeedbackCardHtml = (user, isAdmin, guestBlocked) => {
   const identityLabel = user
     ? `${user.nickname || user.username}（${user.username}）`
     : (isAdmin ? "管理员" : "未登录访客");
+  const kindSegHtml = renderSegmentedHtml({
+    items: FEEDBACK_KINDS,
+    activeValue: FEEDBACK_KINDS[0].value,
+    dataAttr: "fb-kind",
+    ariaLabel: "反馈类型"
+  });
   return `
     <section class="about-section" id="about-feedback-section">
       <div class="about-section-head">
         <div>
           <h3>联系管理员 / 反馈与建议</h3>
-          <span class="muted-text" style="font-size:0.8rem;">留言会直接投递至管理员后台收件箱；如遇页面报错，也可点击右侧按钮附带诊断日志一键上报</span>
+          <span class="muted-text" style="font-size:0.7813rem;">留言直达后台收件箱；如遇报错可附带诊断日志一键上报</span>
         </div>
-        <button type="button" id="about-open-diag-btn" class="btn ghost tiny">附带问题诊断上报</button>
+        <button type="button" id="about-open-diag-btn" class="qs-btn qs-btn--secondary qs-btn--sm">问题诊断上报</button>
       </div>
       ${guestBlocked ? `
-        <div class="row-gap" style="justify-content:space-between;padding:10px 12px;border-radius:10px;background:var(--surface-soft);border:1px solid var(--line);">
-          <span class="muted-text" style="font-size:0.8125rem;">当前站点仅限登录用户发送站内反馈，登录后即可直接向管理员留言。</span>
-          <button type="button" id="about-fb-login" class="btn primary tiny">去登录</button>
+        <div class="qs-subpanel row-gap" style="justify-content:space-between;">
+          <span class="muted-text" style="font-size:0.8125rem;">当前站点仅限登录用户发送站内反馈，登录后即可向管理员留言。</span>
+          <button type="button" id="about-fb-login" class="qs-btn qs-btn--primary qs-btn--sm">去登录</button>
         </div>
       ` : `
         <form id="about-fb-form" class="stack-form">
           <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
-            <div class="fb-kind-pills" role="radiogroup" aria-label="反馈类型">
-              ${FEEDBACK_KINDS.map((k, idx) => `<button type="button" class="fb-kind-pill ${idx === 0 ? "active" : ""}" data-fb-kind="${k.id}">${escapeHtml(k.label)}</button>`).join("")}
-            </div>
-            <span class="badge">发送身份：${escapeHtml(identityLabel)}</span>
+            ${kindSegHtml}
+            <span class="qs-tag">发送身份：${escapeHtml(identityLabel)}</span>
           </div>
           ${(!user && !isAdmin) ? `
             <label><span>你的称呼（可选，方便管理员认识你）</span>
@@ -93,21 +98,21 @@ const buildFeedbackCardHtml = (user, isAdmin, guestBlocked) => {
             </label>
           ` : ""}
           <label><span>留言内容（最多 2000 字）</span>
-            <textarea id="about-fb-content" rows="4" maxlength="2000" required placeholder="欢迎反馈错题纠错、想新增的科目题库、功能建议或任何使用问题..."></textarea>
+            <textarea id="about-fb-content" rows="5" maxlength="2000" required placeholder="欢迎反馈错题纠错、想新增的科目题库、功能建议或任何使用问题..."></textarea>
           </label>
           <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
-            <span id="about-fb-status" class="muted-text" style="font-size:0.78rem;">管理员登录后可在「系统与维护」查看并回复你的留言</span>
-            <button type="submit" id="about-fb-submit" class="btn primary tiny">发送给管理员</button>
+            <span id="about-fb-status" class="muted-text" style="font-size:0.78rem;">管理员可在「系统与维护」查看并回复</span>
+            <button type="submit" id="about-fb-submit" class="qs-btn qs-btn--primary qs-btn--sm">发送给管理员</button>
           </div>
         </form>
-        ${user ? `<div id="about-my-fb-box" class="stack-form" style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);"></div>` : ""}
+        ${user ? '<div id="about-my-fb-box" class="stack-form" style="margin-top:8px;padding-top:10px;border-top:1px dashed var(--line);"></div>' : ""}
       `}
     </section>
   `;
 };
 
-const FB_STATUS_MAP = { unread: { label: "待查看", cls: "warn" }, read: { label: "已查阅", cls: "" }, resolved: { label: "已处理", cls: "ok" } };
-const FB_KIND_LABEL = Object.fromEntries(FEEDBACK_KINDS.map((k) => [k.id, k.label]));
+const FB_STATUS_MAP = { unread: { label: "待查看", tone: "warn" }, read: { label: "已查阅", tone: "" }, resolved: { label: "已处理", tone: "ok" } };
+const FB_KIND_LABEL = Object.fromEntries(FEEDBACK_KINDS.map((k) => [k.value, k.label]));
 
 const loadMyFeedbackList = async (container) => {
   const box = container.querySelector("#about-my-fb-box");
@@ -115,14 +120,14 @@ const loadMyFeedbackList = async (container) => {
   try {
     const res = await apiRequest("/api/user/feedback?limit=20", { fresh: true, silent: true });
     const items = res.items || [];
-    if (!items.length) { box.innerHTML = `<div class="muted-text" style="font-size:0.8rem;">暂无本人历史反馈记录。</div>`; return; }
+    if (!items.length) { box.innerHTML = '<div class="muted-text" style="font-size:0.8rem;">暂无本人历史反馈记录。</div>'; return; }
     box.innerHTML = `<strong style="font-size:0.85rem;">我的历史反馈与回复（${items.length}）</strong>` + items.map((it) => {
-      const st = FB_STATUS_MAP[it.status] || { label: it.status, cls: "" };
+      const st = FB_STATUS_MAP[it.status] || { label: it.status, tone: "" };
       const kLbl = FB_KIND_LABEL[it.kind] || (it.kind === "diagnostics" ? "问题诊断" : "留言");
       return `
-        <div class="panel" style="padding:10px 12px;background:var(--surface-soft);">
+        <div class="qs-subpanel">
           <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:4px;">
-            <div class="row-gap"><span class="badge">${escapeHtml(kLbl)}</span><span class="badge ${st.cls}">${st.label}</span></div>
+            <div class="row-gap"><span class="qs-tag">${escapeHtml(kLbl)}</span><span class="qs-tag ${st.tone ? `qs-tag--${st.tone}` : ""}">${st.label}</span></div>
             <span class="muted-text" style="font-size:0.75rem;">${escapeHtml(formatShanghaiDateTime(it.createdAt) || it.createdAt)}</span>
           </div>
           <div style="font-size:0.84rem;white-space:pre-wrap;word-break:break-word;">${escapeHtml(it.content)}</div>
@@ -145,66 +150,70 @@ export const renderAboutView = (container, ctx) => {
 
   container.innerHTML = `
     <div class="view-scroll" style="padding-right:4px;">
-      <div class="about-shell">
-        <section class="about-hero">
-          <div class="about-hero-top">
-            <div class="about-logo-badge">${buildAboutLogoSvg()}</div>
-            <div class="about-hero-meta">
-              <h1 class="about-hero-title">
-                <span>${escapeHtml(name)}</span>
-                <span class="badge project">v${escapeHtml(version)}</span>
-                <span class="badge">由 AreaSong 设计与维护</span>
-              </h1>
-              <div class="about-hero-sub">${escapeHtml(sub)} · MIT License · 共学题库与笔记平台</div>
-            </div>
-          </div>
-          <p class="about-hero-intro">${escapeHtml(introText)}</p>
-          <div class="about-hero-actions">
-            <button type="button" class="btn primary tiny" data-route="banks">返回题库中心</button>
-            <button type="button" id="about-open-log" class="btn ghost tiny">查看更新日志</button>
-            <button type="button" id="about-open-theme" class="btn ghost tiny">体验外观与环形色轮</button>
-            ${ctx.isAdmin ? `<button type="button" class="btn ghost tiny" data-route="system">后台编辑简介 / 查看收件箱</button>` : ""}
-          </div>
-        </section>
-
-        <section class="about-pillars" aria-label="平台特点">
-          ${PILLARS.map((p) => `
-            <article class="about-pillar">
-              <div class="about-pillar-head">
-                <span class="about-pillar-icon" aria-hidden="true">${iconSvg(p.icon, 16)}</span>
-                <span>${escapeHtml(p.title)}</span>
+      <div class="about-shell qs-split qs-split--balanced">
+        <div class="about-left-col">
+          <section class="about-hero">
+            <div class="about-hero-top">
+              <div class="about-logo-badge">${buildAboutLogoSvg()}</div>
+              <div class="about-hero-meta">
+                <h1 class="about-hero-title">
+                  <span>${escapeHtml(name)}</span>
+                  <span class="qs-tag qs-tag--accent">v${escapeHtml(version)}</span>
+                  <span class="qs-tag">由 AreaSong 设计与维护</span>
+                </h1>
+                <div class="about-hero-sub">${escapeHtml(sub)} · MIT License · 共学题库与笔记平台</div>
               </div>
-              <p>${escapeHtml(p.desc)}</p>
-            </article>
-          `).join("")}
-        </section>
+            </div>
+            <p class="about-hero-intro">${escapeHtml(introText)}</p>
+            <div class="about-hero-actions">
+              <button type="button" class="qs-btn qs-btn--primary qs-btn--sm" data-route="banks">返回题库中心</button>
+              <button type="button" id="about-open-log" class="qs-btn qs-btn--secondary qs-btn--sm">查看更新日志</button>
+              <button type="button" id="about-open-theme" class="qs-btn qs-btn--ghost qs-btn--sm">外观与环形色轮</button>
+              ${ctx.isAdmin ? '<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-route="system">后台编辑简介</button>' : ""}
+            </div>
+          </section>
 
-        ${buildFeedbackCardHtml(user, ctx.isAdmin, guestBlocked)}
+          <section class="about-pillars" aria-label="平台特点">
+            ${PILLARS.map((p) => `
+              <article class="about-pillar">
+                <div class="about-pillar-head">
+                  <span class="about-pillar-icon" aria-hidden="true">${iconSvg(p.icon, 15)}</span>
+                  <span>${escapeHtml(p.title)}</span>
+                </div>
+                <p>${escapeHtml(p.desc)}</p>
+              </article>
+            `).join("")}
+          </section>
 
-        <section class="about-section" id="about-disclaimer">
-          <div class="about-section-head">
-            <h3>免责声明与使用规范</h3>
-            <span class="badge">学习交流 · 严禁商用与作弊</span>
-          </div>
-          <div class="about-disclaimer-grid">
-            <div class="about-disclaimer-item">
-              <strong>1. 使用定位</strong>
-              本平台（${escapeHtml(name)}）及配套脚本仅供创作者本人学习、技术研究与同学间日常笔记整理、复习交流使用。
+          <section class="about-section" id="about-disclaimer">
+            <div class="about-section-head">
+              <h3>免责声明与使用规范</h3>
+              <span class="qs-tag">学习交流 · 严禁商用与作弊</span>
             </div>
-            <div class="about-disclaimer-item">
-              <strong>2. 严禁用途</strong>
-              严禁将本项目用于任何商业盈利、付费售卖或公开盗版传播，严禁用于任何正式考试作弊或违反法律法规与校纪校规的行为。
+            <div class="about-disclaimer-grid">
+              <div class="about-disclaimer-item">
+                <strong>1. 使用定位</strong>
+                本平台（${escapeHtml(name)}）及配套脚本仅供创作者本人学习、技术研究与同学间日常笔记整理、复习交流使用。
+              </div>
+              <div class="about-disclaimer-item">
+                <strong>2. 严禁用途</strong>
+                严禁将本项目用于任何商业盈利、付费售卖或公开盗版传播，严禁用于任何正式考试作弊或违反法律法规与校纪校规的行为。
+              </div>
+              <div class="about-disclaimer-item">
+                <strong>3. 内容免责</strong>
+                系统本身不内置也不提供任何第三方受版权保护的真题或商业题库；所有试题与笔记均由部署者/使用者自行整理导入与维护，相关合规责任由使用者自行承担。
+              </div>
+              <div class="about-disclaimer-item">
+                <strong>4. 隐私与自托管</strong>
+                AI 大模型 API Key 仅保存于当前浏览器本地（<code>localStorage</code>），服务端不会保存或透传个人密钥；自托管部署者请妥善保管服务器凭据与数据备份。
+              </div>
             </div>
-            <div class="about-disclaimer-item">
-              <strong>3. 内容免责</strong>
-              系统本身不内置也不提供任何第三方受版权保护的真题或商业题库；所有试题与笔记均由部署者/使用者自行整理导入与维护，相关合规责任由使用者自行承担。
-            </div>
-            <div class="about-disclaimer-item">
-              <strong>4. 隐私与自托管</strong>
-              AI 大模型 API Key 仅保存于当前浏览器本地（<code>localStorage</code>），服务端不会保存或透传个人密钥；自托管部署者请妥善保管服务器凭据与数据备份。
-            </div>
-          </div>
-        </section>
+          </section>
+        </div>
+
+        <aside class="about-right-col">
+          ${buildFeedbackCardHtml(user, ctx.isAdmin, guestBlocked)}
+        </aside>
       </div>
     </div>
   `;
@@ -217,11 +226,15 @@ export const renderAboutView = (container, ctx) => {
   container.querySelector("#about-open-diag-btn")?.addEventListener("click", () => openDiagnosticsModal());
   container.querySelector("#about-fb-login")?.addEventListener("click", () => ctx.onRequireUserLogin?.());
 
-  let selectedKind = FEEDBACK_KINDS[0].id;
+  let selectedKind = FEEDBACK_KINDS[0].value;
   container.querySelectorAll("[data-fb-kind]").forEach((btn) => {
     btn.addEventListener("click", () => {
       selectedKind = btn.dataset.fbKind;
-      container.querySelectorAll("[data-fb-kind]").forEach((b) => b.classList.toggle("active", b === btn));
+      container.querySelectorAll("[data-fb-kind]").forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle("is-active", on);
+        b.setAttribute("aria-selected", on ? "true" : "false");
+      });
     });
   });
 

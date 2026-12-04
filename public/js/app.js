@@ -11,6 +11,7 @@ import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, op
 import { createAdminUpdateWatcher, initSystemAndDisclaimerModals } from "./system-modal.js";
 import { maybeShowUnreadUpdatesModal, syncUpdateRedDots } from "./update-notice.js";
 import { initUserCloudSync, syncUserCloudStateOnAuth } from "./user-sync.js";
+import { cleanupActiveViewScope } from "./core/view-host.js";
 import { renderAboutView } from "./views/about-view.js";
 import { renderAccountView } from "./views/account-view.js";
 import { renderBanksView } from "./views/banks-view.js";
@@ -313,6 +314,7 @@ const renderCurrentView = () => {
     return;
   }
 
+  cleanupActiveViewScope();
   if (appState.route === "banks") renderBanksView(appMain, ctx);
   else if (appState.route === "practice") renderPracticeView(appMain, ctx);
   else if (appState.route === "exams") renderExamsView(appMain, ctx);

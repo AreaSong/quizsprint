@@ -1,8 +1,10 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../api.js";
+import { mountViewScope } from "../core/view-host.js";
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
-import { formatShanghaiDateTime } from "../shanghai-time.js";
 import { buildOrgSelectOptions, mountCascadeOrgFilter } from "../org-picker.js";
+import { formatShanghaiDateTime } from "../shanghai-time.js";
+import { renderPaneHtml, renderTabsHtml } from "../ui/surfaces.js";
 import { mountLoginLogsPanel, renderNetPillHtml, renderRiskPillsHtml } from "./login-logs-panel.js";
 import { mountOrgPanel } from "./org-panel.js";
 import { mountSecurityCenterPanel } from "./security-center-panel.js";
@@ -11,98 +13,81 @@ import { mountSecuritySessionsPanel } from "./security-sessions-panel.js";
 import { openUserHistoryModal } from "./user-history-modal.js";
 import { openBatchCreateUsersModal, renderAccountsReceiptModal } from "./users-batch-modal.js";
 
-const buildUsersShellHtml = (regPolicy, isSuperAdmin) => `
-  <div class="panel view-frame">
-    <div class="view-head">
-      <div class="row-gap" style="justify-content:space-between;">
-        <div>
-          <h2 style="margin:0;">${isSuperAdmin ? "组织、用户与门禁" : "组织与学员管理"}</h2>
-          <div id="usr-stats" class="row-gap" style="margin-top:6px;"></div>
-        </div>
-        <div class="row-gap">
-          <div class="exam-seg" role="tablist">
-            <button type="button" class="btn tiny primary js-usr-tab" data-tab="accounts">账号管理</button>
-            <button type="button" class="btn tiny ghost js-usr-tab" data-tab="orgs">组织架构</button>
-            ${isSuperAdmin ? `
-              <button type="button" class="btn tiny ghost js-usr-tab" data-tab="logs">登录轨迹 / IP</button>
-              <button type="button" class="btn tiny ghost js-usr-tab" data-tab="sessions">在线会话</button>
-              <button type="button" class="btn tiny ghost js-usr-tab" data-tab="security">IP 防护与策略</button>
-            ` : ""}
-            <button type="button" class="btn tiny ghost js-usr-tab" data-tab="invites">邀请码</button>
-          </div>
-          <button id="usr-batch-btn" type="button" class="btn ghost tiny">批量开号 / 花名册</button>
-          <button id="usr-add-btn" type="button" class="btn primary tiny">+ 新建账号</button>
-        </div>
+const buildUsersShellHtml = (regPolicy, isSuperAdmin) => {
+  const tabs = [
+    { value: "accounts", label: "账号管理" },
+    { value: "orgs", label: "组织架构" },
+    ...(isSuperAdmin ? [{ value: "logs", label: "登录轨迹" }, { value: "sessions", label: "在线会话" }, { value: "security", label: "IP 与策略" }] : []),
+    { value: "invites", label: "邀请码" }
+  ];
+  const headHtml = `
+    <div class="row-gap" style="justify-content:space-between;width:100%;">
+      <div class="row-gap">
+        <h2 class="qs-pane-title">${iconSvg("settings", 15)}<span>${isSuperAdmin ? "组织、用户与门禁" : "组织与学员管理"}</span></h2>
+        <div id="usr-stats" class="row-gap" style="gap:5px;"></div>
+      </div>
+      <div class="row-gap" style="gap:6px;">
+        <button id="usr-batch-btn" type="button" class="qs-btn qs-btn--secondary qs-btn--sm">批量开号 / 花名册</button>
+        <button id="usr-add-btn" type="button" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("plus", 14)}<span>新建账号</span></button>
       </div>
     </div>
-
-    <div id="usr-tab-accounts" style="display:flex;flex-direction:column;flex:1;min-height:0;">
+    ${renderTabsHtml({ items: tabs, activeValue: "accounts", dataAttr: "tab", btnClass: "js-usr-tab", ariaLabel: "用户与安全模块切换" })}
+  `;
+  const bodyHtml = `
+    <div id="usr-tab-accounts" style="display:flex;flex-direction:column;height:100%;min-height:0;">
       ${isSuperAdmin ? `
-      <div class="panel" style="margin-top:12px;padding:12px 14px;background:var(--surface-soft);flex:none;">
+      <div class="qs-subpanel" style="flex:none;margin-bottom:10px;">
         <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
-          <div>
-            <strong>公网注册门禁</strong>
-            <span class="muted-text" style="font-size:0.75rem;margin-left:8px;">控制未登录访客是否可自主注册学员账号</span>
-          </div>
-          <div class="row-gap" style="flex-wrap:wrap;">
+          <div><strong>公网注册门禁</strong><span class="muted-text" style="font-size:0.75rem;margin-left:8px;">控制访客是否可自主注册学员账号</span></div>
+          <div class="row-gap" style="flex-wrap:wrap;gap:6px;">
             <div class="exam-seg">
               ${[["open", "开放注册"], ["invite", "凭邀请码"], ["closed", "仅管理员开号"]].map(([v, lbl]) => `
                 <label class="exam-seg-opt inline-field"><input type="radio" name="reg-mode-radio" value="${v}" ${regPolicy.mode === v ? "checked" : ""}><span>${lbl}</span></label>
               `).join("")}
             </div>
             <span id="reg-invite-wrap" class="row-gap" ${regPolicy.mode === "invite" ? "" : "hidden"}>
-              <input id="reg-invite-code" value="${escapeHtml(regPolicy.inviteCode)}" placeholder="设置注册邀请码" style="width:140px;">
-              <button type="button" id="reg-copy-invite" class="btn ghost tiny" title="复制邀请码">${iconSvg("copy", 13)}</button>
-              <button type="button" id="reg-gen-invite" class="btn ghost tiny">随机生成</button>
+              <input id="reg-invite-code" value="${escapeHtml(regPolicy.inviteCode)}" placeholder="设置注册邀请码" style="width:136px;height:var(--qs-h-sm);padding:0 8px;">
+              <button type="button" id="reg-copy-invite" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon" title="复制邀请码">${iconSvg("copy", 13)}</button>
+              <button type="button" id="reg-gen-invite" class="qs-btn qs-btn--ghost qs-btn--sm">随机生成</button>
             </span>
-            <button type="button" id="reg-save-btn" class="btn primary tiny">保存门禁</button>
+            <button type="button" id="reg-save-btn" class="qs-btn qs-btn--primary qs-btn--sm">保存门禁</button>
           </div>
         </div>
       </div>` : ""}
-
-      <div class="row-gap" style="margin-top:10px;flex:none;flex-wrap:wrap;">
-        ${isSuperAdmin ? `<select id="usr-role-filter"><option value="">全部角色</option><option value="student">学员</option><option value="admin">超管</option></select>` : ""}
+      <div class="row-gap" style="flex:none;flex-wrap:wrap;margin-bottom:8px;">
+        ${isSuperAdmin ? '<select id="usr-role-filter" style="height:var(--qs-h-sm);padding:0 8px;"><option value="">全部角色</option><option value="student">学员</option><option value="admin">超管</option></select>' : ""}
         <div id="usr-org-filter"></div>
-        <input id="usr-kw" type="search" placeholder="搜索用户名、昵称或组织班级..." style="flex:1;min-width:180px;">
-        <select id="usr-page-size" title="每页显示条数">
-          <option value="30" selected>30 条/页</option>
-          <option value="50">50 条/页</option>
-          <option value="100">100 条/页</option>
-        </select>
+        <input id="usr-kw" type="search" placeholder="搜索用户名、昵称或组织班级..." style="flex:1;min-width:180px;height:var(--qs-h-sm);padding:0 10px;">
+        <select id="usr-page-size" title="每页显示条数" style="height:var(--qs-h-sm);padding:0 8px;"><option value="30" selected>30 条/页</option><option value="50">50 条/页</option><option value="100">100 条/页</option></select>
       </div>
-
-      <div id="usr-batch-bar" class="row-gap" style="margin-top:8px;padding:8px 12px;border-radius:10px;background:var(--accent-soft);border:1px solid var(--accent-border);justify-content:space-between;flex-wrap:wrap;" hidden>
+      <div id="usr-batch-bar" class="row-gap" style="margin-bottom:8px;padding:7px 10px;border-radius:8px;background:var(--accent-soft);justify-content:space-between;flex-wrap:wrap;" hidden>
         <span id="usr-sel-count" style="font-size:0.8125rem;font-weight:700;">已选 0 个账号</span>
-        <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-          <button type="button" class="btn ghost tiny js-ub-act" data-act="set_group">批量设班级</button>
-          <button type="button" class="btn ghost tiny js-ub-act" data-act="force_pwd">强制下次改密</button>
-          <button type="button" class="btn ghost tiny js-ub-act" data-act="reset_password">批量随机重置密码</button>
-          <button type="button" class="btn ghost tiny js-ub-act" data-act="disable">批量冻结</button>
-          <button type="button" class="btn ghost tiny js-ub-act" data-act="enable">批量解封</button>
-          <button type="button" class="btn ghost-danger tiny js-ub-act" data-act="delete">批量删除</button>
-          <button type="button" id="usr-sel-clear" class="btn ghost tiny">取消选择</button>
+        <div class="row-gap" style="gap:4px;flex-wrap:wrap;">
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ub-act" data-act="set_group">设班级</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ub-act" data-act="force_pwd">强制改密</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ub-act" data-act="reset_password">重置密码</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ub-act" data-act="disable">冻结</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ub-act" data-act="enable">解封</button>
+          <button type="button" class="qs-btn qs-btn--danger qs-btn--sm js-ub-act" data-act="delete">批量删除</button>
+          <button type="button" id="usr-sel-clear" class="qs-btn qs-btn--ghost qs-btn--sm">取消</button>
         </div>
       </div>
-
-      <div class="admin-table-wrap view-scroll" style="margin-top:10px;">
+      <div class="admin-table-wrap view-scroll">
         <table class="data-table mobile-card-table">
-          <thead><tr>
-            <th style="width:32px;"><input id="usr-check-all" type="checkbox" title="全选当前页"></th>
-            <th>用户名</th><th>昵称</th><th>所属组织 / 班级</th><th>角色与职责</th><th>最近登录（IP / 地区）</th><th>操作</th>
-          </tr></thead>
+          <thead><tr><th style="width:32px;"><input id="usr-check-all" type="checkbox" title="全选当前页"></th><th>用户名</th><th>昵称</th><th>所属组织 / 班级</th><th>角色与职责</th><th>最近登录（IP / 地区）</th><th>操作</th></tr></thead>
           <tbody id="usr-tbody"></tbody>
         </table>
       </div>
-      <div id="usr-pager" class="row-gap" style="margin-top:8px;justify-content:flex-end;flex-none;"></div>
+      <div id="usr-pager" class="row-gap" style="margin-top:8px;justify-content:flex-end;flex:none;"></div>
     </div>
-
-    <div id="usr-tab-orgs" style="display:flex;flex-direction:column;flex:1;min-height:0;margin-top:12px;" hidden></div>
-    <div id="usr-tab-logs" style="display:flex;flex-direction:column;flex:1;min-height:0;margin-top:12px;" hidden></div>
-    <div id="usr-tab-sessions" style="display:flex;flex-direction:column;flex:1;min-height:0;margin-top:12px;" hidden></div>
-    <div id="usr-tab-security" style="display:flex;flex-direction:column;flex:1;min-height:0;margin-top:12px;" hidden></div>
-    <div id="usr-tab-invites" style="display:flex;flex-direction:column;flex:1;min-height:0;margin-top:12px;" hidden></div>
-  </div>
-`;
+    <div id="usr-tab-orgs" style="display:flex;flex-direction:column;height:100%;min-height:0;" hidden></div>
+    <div id="usr-tab-logs" style="display:flex;flex-direction:column;height:100%;min-height:0;" hidden></div>
+    <div id="usr-tab-sessions" style="display:flex;flex-direction:column;height:100%;min-height:0;" hidden></div>
+    <div id="usr-tab-security" style="display:flex;flex-direction:column;height:100%;min-height:0;" hidden></div>
+    <div id="usr-tab-invites" style="display:flex;flex-direction:column;height:100%;min-height:0;" hidden></div>
+  `;
+  return renderPaneHtml({ headClass: "qs-pane-head--stack", headHtml, bodyHtml });
+};
 
 const buildLastLoginHtml = (ll, isSuperAdmin = false) => {
   if (!isSuperAdmin) return '<span class="muted-text" style="font-size:0.75rem;">仅超管可见</span>';
@@ -358,7 +343,7 @@ export const renderUsersView = async (container, ctx) => {
   };
   container.querySelectorAll(".js-usr-tab").forEach((btn) => btn.addEventListener("click", () => {
     const next = btn.dataset.tab;
-    container.querySelectorAll(".js-usr-tab").forEach((b) => { b.classList.toggle("primary", b === btn); b.classList.toggle("ghost", b !== btn); });
+    container.querySelectorAll(".js-usr-tab").forEach((b) => { const on = b === btn; b.classList.toggle("is-active", on); b.classList.toggle("active", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
     Object.entries(tabPanes).forEach(([k, el]) => { if (el) el.hidden = k !== next; });
     if (tabMount[next]) tabMount[next](tabPanes[next]);
   }));
