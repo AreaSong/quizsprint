@@ -7,6 +7,8 @@ import test from "node:test";
 import { closeAllDbs, getDb } from "../lib/core/db.mjs";
 import { createRouter, requireSuperAdminMw } from "../lib/core/router.mjs";
 import { createStaticFileHandler } from "../lib/core/static-server.mjs";
+import { handleApiRoutes } from "../lib/routes/index.mjs";
+import { createStore } from "../lib/stores/store.mjs";
 import { cleanupActiveViewScope, mountViewScope } from "../public/js/core/view-host.js";
 
 const createMockRes = () => {
@@ -32,6 +34,33 @@ const createMockRes = () => {
   res.text = () => Buffer.concat(chunks).toString("utf8");
   return res;
 };
+
+test("健康探针跳过统计查询，旧接口响应保留题库和试题总数", async () => {
+  const call = async (query, store) => {
+    let payload;
+    const url = new URL(`http://localhost/health${query}`);
+    const handled = await handleApiRoutes({ method: "GET" }, {}, url, {
+      store, sendJson: (_res, code, body) => { assert.equal(code, 200); payload = body; }
+    });
+    assert.ok(handled);
+    return payload;
+  };
+  const probe = await call("?probe=1", { getContentCounts: () => assert.fail("探针不应读取题库") });
+  assert.equal(probe.ok, true);
+  assert.equal(typeof probe.uptimeSeconds, "number");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "qs-health-counts-"));
+  try {
+    const store = createStore(dir);
+    const initialBankCount = store.listBanks().length;
+    const { bank } = store.createBank({ name: "健康探针测试题库" });
+    store.upsertQuestion(bank.id, { title: "测试题", type: "3", answers: ["正确"] });
+    const { count, bankCount, questionCount } = await call("", store);
+    assert.deepEqual([count, bankCount, questionCount], [1, initialBankCount + 1, 1]);
+  } finally {
+    closeAllDbs();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test("SQLite WAL 抗压底层 PRAGMA 调优参数全部生效", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "qs-pragma-"));

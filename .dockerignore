@@ -1,4 +1,4 @@
-data
+**/data
 node_modules
 userscript
 .git
@@ -7,8 +7,7 @@ userscript
 .githooks
 .cursor
 .workbuddy
-.env
-.env.*
+**/.env*
 demo_work
 deploy
 output
@@ -18,8 +17,9 @@ docs
 AGENTS.md
 CLAUDE.md
 README.md
-*.db
-*.db-*
+**/*.db*
+**/*.sqlite*
+**/*.qsbak*
 *.log
 *.test.mjs
 .DS_Store

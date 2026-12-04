@@ -8,7 +8,7 @@ import { createBackupBuffer, getDb } from "../lib/core/db.mjs";
 import { restoreDatabaseFromBuffer } from "../lib/services/db-restore.mjs";
 import { checkDevicePolicy, inspectClientTelemetry } from "../lib/services/device-telemetry.mjs";
 import { createExamStore } from "../lib/stores/exam-store.mjs";
-import { handleExtraRoutes } from "../lib/routes/extra-routes.mjs";
+import { handleApiRoutes } from "../lib/routes/index.mjs";
 import { classifyIpNetwork, extractCloudflareGeoHint, isLikelyProxyIsp, isValidIpOrCidr, matchIpOrCidr, normalizeIspName } from "../lib/services/ip-intel.mjs";
 import { aggregateLoginLogsByIp, listLoginLogs } from "../lib/services/login-log.mjs";
 import { createOrgUnit, deleteOrgUnit, setOrgManagers } from "../lib/stores/org-store.mjs";
@@ -46,7 +46,7 @@ const makeCaller = ({ store, userStore, examStore, dataDir, uploadsDir }) => asy
     const ok = enforceRequestSecurity(dataDir, req, res, url, { userStore, sendJson });
     if (!ok) return { status: statusCode, headers: respHeaders, payload: rawBody ? JSON.parse(rawBody) : null };
   }
-  const handled = await handleExtraRoutes(req, res, url, {
+  const handled = await handleApiRoutes(req, res, url, {
     store, userStore, examStore, dataDir, uploadsDir, repoDir: process.cwd(),
     readBody: async () => body || {},
     readRawBody: async () => Buffer.from(JSON.stringify(body || {})),

@@ -7,7 +7,7 @@ import { buildUserCookie, createUserToken } from "../lib/services/auth.mjs";
 import { createBackupBuffer, maintainDatabase } from "../lib/core/db.mjs";
 import { exportBankToExcelBuffer, parseExcelBase64 } from "../lib/services/doc-import.mjs";
 import { createExamStore, scoreQuestionAnswer } from "../lib/stores/exam-store.mjs";
-import { handleExtraRoutes } from "../lib/routes/extra-routes.mjs";
+import { handleApiRoutes } from "../lib/routes/index.mjs";
 import { createStore } from "../lib/stores/store.mjs";
 import { createUserStore } from "../lib/stores/user-store.mjs";
 
@@ -15,7 +15,7 @@ const makeRouteCaller = ({ store, userStore, examStore, dataDir }) =>
   async (method, urlPath, body = {}, opts = {}) => {
     let result = null;
     const headers = { ...(opts.cookie ? { cookie: opts.cookie } : {}) };
-    await handleExtraRoutes({ method, headers }, {}, new URL(`http://127.0.0.1:8787${urlPath}`), {
+    await handleApiRoutes({ method, headers }, {}, new URL(`http://127.0.0.1:8787${urlPath}`), {
       store,
       userStore,
       examStore,

@@ -15,20 +15,22 @@ HTTP Request
   → OPTIONS 204 短路
   → enforceRequestSecurity (IP 黑白名单 / 限流 / 维护模式 / 跨源写请求 CSRF / Bot 防护)
   → mustChangePassword 强制改密门禁（放行白名单 FORCE_PWD_ALLOW）
-  → handleLegacyRoutes (油猴旧版兼容路由 /banks /questions /search /probe /export)
+  → lib/routes/index.mjs 的 handleLegacyRoutes（油猴旧版兼容路由 /banks /questions /search /probe /export）
   → /api/* & /health → lib/routes/index.mjs
       ├── org-routes.mjs          (四级组织树与分级 API Key)
-      ├── extra-routes.mjs        (用户账号/进度/彩蛋/导入导出/系统更新/科目 + 挂载子路由)
-      │     ├── stats-routes.mjs   (多维学情/学习时长/学习资产 CRUD/排行榜)
-      │     ├── ai-exam-routes.mjs (AI 解析/流式对话/考场会话/批量用户操作)
-      │     ├── exam-routes.mjs    (考试 CRUD/交卷/成绩与阅卷)
-      │     ├── security-routes.mjs (安全策略/IP 规则/会话治理/邀请码/2FA)
-      │     ├── site-routes.mjs    (站点配置/首装向导/反馈/审计/备份还原/诊断)
-      │     └── admin-crud-routes.mjs (个人资料头像/用户状态与进度管理/库热恢复)
+      ├── extra-routes.mjs        (用户账号/进度/彩蛋/导入导出/系统更新/科目)
+      ├── stats-routes.mjs        (多维学情/学习时长/学习资产 CRUD/排行榜)
+      ├── ai-exam-routes.mjs      (AI 解析/流式对话/考场会话/批量用户操作)
+      ├── exam-routes.mjs         (考试 CRUD/交卷/成绩与阅卷)
+      ├── security-routes.mjs     (安全策略/IP 规则/会话治理/邀请码/2FA)
+      ├── site-routes.mjs         (站点配置/首装向导/反馈/审计/备份还原/诊断)
+      ├── admin-crud-routes.mjs   (个人资料头像/用户状态与进度管理/库热恢复)
       └── core-routes.mjs         (/health, /api/auth/*, /api/search, /api/banks/* 题库题目 CRUD)
   → /uploads/* (受访客门禁约束) → static-server.mjs
   → /* 静态资源与 SPA index.html 回退 → static-server.mjs
 ```
+
+容器与重启轮询使用 `/health?probe=1` 检测进程是否可响应。常规 `/health` 保留兼容的题库和试题总数字段。
 
 ### 四层目录职责
 | 目录 | 职责 | 典型模块 |
@@ -77,5 +79,6 @@ HTTP Request
 - 题库中心顶部公告与考场跳转：`#banks-upcoming-exams #banks-go-exams`
 - 组织与学员在线会话面板：`.js-usr-tab[data-tab='sessions']`、`#ses-tbody .js-ses-open-group`、`.js-sg-kick`、`.js-sg-close`、`.js-ses-mode[data-mode='flat']`
 - 组织层级切换：`.js-org-lvl`
+- 系统维护切换路由：`#sys-refresh-btn` 的延迟响应不能覆盖新的 `#about-open-log` 视图。
 - 个人中心彩蛋图鉴入口：`#acct-open-eggs`
 - 学习统计页签：`.stats-tab-btn`

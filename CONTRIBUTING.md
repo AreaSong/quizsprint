@@ -19,7 +19,7 @@
 
 ```bash
 git clone <仓库地址> quizsprint && cd quizsprint
-npm install
+npm ci
 
 # 安装仓库受控 pre-commit 钩子（提交前自动执行 npm run check）
 npm run hooks:install
@@ -28,11 +28,13 @@ npm run hooks:install
 npm start
 ```
 
+运行时依赖由 `package-lock.json` 锁定。Excel 依赖的安装源是 SheetJS 官方 CDN，构建机需要能访问 `cdn.sheetjs.com`。
+
 ---
 
 ## 3. 核心工程红线（自动化门禁强制校验）
 
-向本仓库提交的代码必须满足以下约束（均已写入 [scripts/check-repo.mjs](./scripts/check-repo.mjs)）：
+向本仓库提交的代码必须满足以下约束。静态门禁见 [scripts/check-repo.mjs](./scripts/check-repo.mjs)，运行行为由单测和浏览器回归覆盖。
 
 - **四层后端架构**：`server.mjs`（纯启动装配）→ `lib/core/`（基础设施）→ `lib/routes/`（全部声明式 `createRouter()` + `route-guards.mjs`）→ `lib/stores/`（Schema/事务）→ `lib/services/`（业务逻辑）。禁止手写 `if (method === ...)` 路由分发，静态子路径必须注册在 `:param` 之前。
 - **前端轻内核与零泄漏**：页面模块放 `public/js/views/<domain>/` 并于 `public/js/app.js` 懒加载；视图入口必须捕获 `mountViewScope("<name>")` 的 `{ signal, onCleanup }` 并在异步返回后校验 `signal.aborted`；浏览器存储统一经由 `public/js/core/storage.js`；禁止原生 `alert` / `confirm` / `prompt`。

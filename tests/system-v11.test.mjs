@@ -9,7 +9,7 @@ import { listAutoBackups, runAutoBackup } from "../lib/services/auto-backup.mjs"
 import { createFullBackupBundleBuffer, restoreDatabaseFromBase64 } from "../lib/services/db-restore.mjs";
 import { closeAllDbs, getDatabaseStats, getDb } from "../lib/core/db.mjs";
 import { createExamStore } from "../lib/stores/exam-store.mjs";
-import { handleExtraRoutes } from "../lib/routes/extra-routes.mjs";
+import { handleApiRoutes } from "../lib/routes/index.mjs";
 import { createRateLimiter } from "../lib/core/http-guard.mjs";
 import { classifyIpLocal, parseUserAgent } from "../lib/services/login-log.mjs";
 import { getSiteConfig } from "../lib/stores/site-store.mjs";
@@ -23,7 +23,7 @@ const makeCaller = ({ store, userStore, examStore, dataDir, uploadsDir }) =>
     const headers = { ...(opts.cookie ? { cookie: opts.cookie } : {}), ...(opts.headers || {}) };
     const req = { method, headers, socket: { remoteAddress: "127.0.0.1" } };
     const sendJson = (_r, status, payload, extraHeaders = {}) => { result = { status, payload, headers: extraHeaders }; };
-    await handleExtraRoutes(req, {}, new URL(`http://127.0.0.1:8787${urlPath}`), {
+    await handleApiRoutes(req, {}, new URL(`http://127.0.0.1:8787${urlPath}`), {
       store,
       userStore,
       examStore,
@@ -337,7 +337,7 @@ test("v1.1 可配置定时备份策略、自定义服务器路径、格式切换
     assert.equal(skipRes.reason, "disabled");
 
     let restartFired = false;
-    await handleExtraRoutes(
+    await handleApiRoutes(
       { method: "POST", headers: {}, socket: { remoteAddress: "127.0.0.1" } },
       {},
       new URL("http://127.0.0.1:8787/api/admin/system/update"),

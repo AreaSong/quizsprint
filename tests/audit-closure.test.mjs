@@ -7,7 +7,7 @@ import { buildUserCookie, createUserToken, getUserSessionIdFromRequest, initAuth
 import { closeAllDbs, getDb } from "../lib/core/db.mjs";
 import { createFullBackupBundleBuffer, restoreDatabaseFromBuffer } from "../lib/services/db-restore.mjs";
 import { createExamStore } from "../lib/stores/exam-store.mjs";
-import { handleExtraRoutes } from "../lib/routes/extra-routes.mjs";
+import { handleApiRoutes } from "../lib/routes/index.mjs";
 import { createFeedback, listUserFeedback, updateFeedback } from "../lib/stores/feedback-store.mjs";
 import { handleLegacyRoutes } from "../lib/routes/legacy-routes.mjs";
 import { createOrgUnit, deleteOrgUnit, setOrgManagers } from "../lib/stores/org-store.mjs";
@@ -43,7 +43,7 @@ const makeCaller = ({ store, userStore, examStore, dataDir, uploadsDir }) => asy
     audit: () => {}
   };
   if (await handleLegacyRoutes(req, res, url, { ...ctx, template: {} })) return { status, payload, headers: resHeaders };
-  const handled = await handleExtraRoutes(req, res, url, ctx);
+  const handled = await handleApiRoutes(req, res, url, ctx);
   assert.equal(handled, true, `Route not handled: ${method} ${rawUrl}`);
   return { status, payload, headers: resHeaders };
 };

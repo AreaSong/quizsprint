@@ -10,7 +10,7 @@ import { restoreDatabaseFromBuffer } from "../lib/services/db-restore.mjs";
 import { parsePdfBase64 } from "../lib/services/doc-import.mjs";
 import { clearServerErrors, createRequestId, listServerErrors, recordServerError } from "../lib/core/error-tracker.mjs";
 import { createExamStore } from "../lib/stores/exam-store.mjs";
-import { handleExtraRoutes } from "../lib/routes/extra-routes.mjs";
+import { handleApiRoutes } from "../lib/routes/index.mjs";
 import { handleLegacyRoutes } from "../lib/routes/legacy-routes.mjs";
 import { handleSiteRoutes } from "../lib/routes/site-routes.mjs";
 import { getStatsDetail, recordStudyTime } from "../lib/services/stats-detail.mjs";
@@ -45,7 +45,7 @@ const makeRouteCaller = ({ store, userStore, examStore, dataDir }) =>
       writeHead: (status, hdrs) => { result = { status, headers: hdrs, payload: null }; },
       end: (buf) => { if (result) result.raw = buf; }
     };
-    const handled = await handleExtraRoutes(req, res, u, ctx);
+    const handled = await handleApiRoutes(req, res, u, ctx);
     if (!handled) await handleSiteRoutes(req, res, u, ctx);
     return result;
   };

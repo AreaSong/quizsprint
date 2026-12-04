@@ -113,23 +113,32 @@ const buildBackupCardHtml = (dbStats, maintainReport, autoBackups = [], backupCo
   `;
 };
 
-const pollUntilReady = async (outputEl, signal = null) => {
-  if (!outputEl || signal?.aborted) return;
+const waitUntilPoll = (ms, signal) => new Promise((resolve) => {
+  if (signal.aborted) { resolve(); return; }
+  const finish = () => {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", finish);
+    resolve();
+  };
+  const timer = setTimeout(finish, ms);
+  signal.addEventListener("abort", finish, { once: true });
+});
+
+const pollUntilReady = async (outputEl, signal) => {
+  if (!outputEl || signal.aborted) return;
   outputEl.hidden = false;
   outputEl.textContent = "服务正在重启，等待重新上线...";
-  await new Promise((r) => setTimeout(r, 1200));
-  for (let i = 0; i < 20; i += 1) {
-    if (signal?.aborted) return;
-    await new Promise((r) => setTimeout(r, 800));
-    if (signal?.aborted) return;
+  for (let i = 0; i < 20 && !signal.aborted; i += 1) {
+    await waitUntilPoll(i === 0 ? 2000 : 800, signal);
+    if (signal.aborted) return;
     try {
-      const res = await fetch("/health", { cache: "no-store", ...(signal ? { signal } : {}) });
+      const res = await fetch("/health?probe=1", { cache: "no-store", signal });
       const data = res.ok ? await res.json().catch(() => null) : null;
       if (signal?.aborted) return;
       if (res.ok && data && Number(data.uptimeSeconds ?? 0) <= 20) {
         showToast("服务已重启上线，即将刷新页面", "ok");
-        const reloadTimer = setTimeout(() => { if (!signal?.aborted) location.reload(); }, 500);
-        signal?.addEventListener("abort", () => clearTimeout(reloadTimer), { once: true });
+        await waitUntilPoll(500, signal);
+        if (!signal.aborted) location.reload();
         return;
       }
     } catch { /* 等待拉起 */ }
@@ -139,6 +148,8 @@ const pollUntilReady = async (outputEl, signal = null) => {
 
 export const renderSystemView = async (container, ctx) => {
   const { signal } = mountViewScope("system");
+  const notify = (...args) => { if (!signal.aborted) showToast(...args); };
+  const bind = (selector, event, handler) => container.querySelector(selector)?.addEventListener(event, handler, { signal });
   const { isAdmin, onRequireLogin } = ctx;
   if (!isAdmin) {
     container.innerHTML = `
@@ -177,7 +188,8 @@ export const renderSystemView = async (container, ctx) => {
     if (filter.status) sp.set("status", filter.status);
     if (filter.kind) sp.set("kind", filter.kind);
     if (filter.q) sp.set("q", filter.q);
-    const res = await apiRequest(`/api/admin/feedback?${sp.toString()}`, { fresh: true });
+    const res = await apiRequest(`/api/admin/feedback?${sp.toString()}`, { fresh: true, signal });
+    if (signal.aborted) return;
     feedbackItems = res.items || [];
     feedbackUnread = Number(res.unreadCount || 0);
   };
@@ -186,13 +198,15 @@ export const renderSystemView = async (container, ctx) => {
     const sp = new URLSearchParams({ limit: "200" });
     if (filter.q) sp.set("q", filter.q);
     if (filter.action) sp.set("action", filter.action);
-    const res = await apiRequest(`/api/admin/audit-logs?${sp.toString()}`, { fresh: true });
+    const res = await apiRequest(`/api/admin/audit-logs?${sp.toString()}`, { fresh: true, signal });
+    if (signal.aborted) return [];
     auditLogs = res.logs || [];
     return auditLogs;
   };
 
   const loadAll = async (fresh = false) => {
-    const reqOpts = fresh ? { fresh: true } : {};
+    if (signal.aborted) return;
+    const reqOpts = { fresh, signal };
     const [st, db, keyRes, siteRes, bakRes, audRes, errRes, fbRes] = await Promise.all([
       apiRequest("/api/admin/system/status", reqOpts),
       apiRequest("/api/admin/db/stats", reqOpts),
@@ -203,6 +217,7 @@ export const renderSystemView = async (container, ctx) => {
       apiRequest("/api/admin/server-errors?limit=30", reqOpts),
       apiRequest("/api/admin/feedback?limit=80", reqOpts)
     ]);
+    if (signal.aborted) return;
     statusData = st;
     if (st.updateProbe?.checkedAt) {
       checkResult = {
@@ -230,6 +245,7 @@ export const renderSystemView = async (container, ctx) => {
 
   let sysTab = "all";
   const renderPage = () => {
+    if (signal.aborted) return;
     const tabs = [
       { value: "all", label: "全部卡片" },
       { value: "ops", label: "更新与灾备" },
@@ -268,25 +284,27 @@ export const renderSystemView = async (container, ctx) => {
     container.querySelectorAll("button[data-systab]").forEach((b) => b.addEventListener("click", () => {
       sysTab = b.dataset.systab || "all";
       renderPage();
-    }));
-    container.querySelector("#sys-refresh-btn")?.addEventListener("click", async () => {
-      try { checkResult = null; outputText = ""; maintainReport = ""; await loadAll(true); showToast("状态已刷新", "ok"); renderPage(); }
-      catch (err) { showToast(err.message, "bad"); }
+    }, { signal }));
+    bind("#sys-refresh-btn", "click", async () => {
+      try { checkResult = null; outputText = ""; maintainReport = ""; await loadAll(true); notify("状态已刷新", "ok"); renderPage(); }
+      catch (err) { notify(err.message, "bad"); }
     });
-    container.querySelector("#sys-check-btn")?.addEventListener("click", async () => {
+    bind("#sys-check-btn", "click", async () => {
       try {
-        showToast("正在连接远端仓库检查更新...");
-        checkResult = await apiRequest("/api/admin/system/check-update", { method: "POST" });
+        notify("正在连接远端仓库检查更新...");
+        const result = await apiRequest("/api/admin/system/check-update", { method: "POST" });
+        if (signal.aborted) return;
+        checkResult = result;
         statusData = checkResult;
         ctx.onUpdateProbeChanged?.(checkResult.updateProbe || { behindCount: checkResult.behindCount, commits: checkResult.commits });
         renderPage();
-      } catch (err) { showToast(err.message, "bad"); }
+      } catch (err) { notify(err.message, "bad"); }
     });
-    container.querySelector("#sys-pull-btn")?.addEventListener("click", async () => {
+    bind("#sys-pull-btn", "click", async () => {
       const ok = await openConfirmDialog({ title: "更新并重启服务", message: "确认拉取远端最新代码（git pull --ff-only）吗？若有新提交，系统将自动重启服务并刷新页面。", confirmText: "立即更新" });
       if (!ok || signal.aborted) return;
       try {
-        showToast("正在拉取最新补丁...");
+        notify("正在拉取最新补丁...");
         const res = await apiRequest("/api/admin/system/update", { method: "POST", body: JSON.stringify({ autoRestart: true }) });
         if (signal.aborted) return;
         statusData = res.status;
@@ -295,27 +313,27 @@ export const renderSystemView = async (container, ctx) => {
         outputText = `${res.updated ? `已更新：${res.beforeCommit} -> ${res.afterCommit}` : "已是最新提交"}${res.depsInstalled ? "\n已自动更新 npm 依赖" : ""}\n${res.output}`;
         renderPage();
         if (res.restarting) {
-          showToast("更新成功，正在自动重启服务...", "ok");
+          notify("更新成功，正在自动重启服务...", "ok");
           await pollUntilReady(container.querySelector("#sys-output"), signal);
         } else {
-          showToast(res.updated ? "更新成功" : "当前已是最新版本", "ok");
+          notify(res.updated ? "更新成功" : "当前已是最新版本", "ok");
         }
-      } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
+      } catch (err) { notify(err.message, "bad"); }
     });
-    container.querySelector("#sys-restart-btn")?.addEventListener("click", async () => {
+    bind("#sys-restart-btn", "click", async () => {
       const ok = await openConfirmDialog({ title: "重启服务", message: "确认重启服务吗？需搭配 pm2 / systemd / Docker 重启策略才会自动拉起。", confirmText: "确认重启", danger: true });
       if (!ok || signal.aborted) return;
       try { await apiRequest("/api/admin/system/restart", { method: "POST" }); await pollUntilReady(container.querySelector("#sys-output"), signal); }
-      catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
+      catch (err) { notify(err.message, "bad"); }
     });
-    container.querySelector("#db-restore-file")?.addEventListener("change", async (e) => {
+    bind("#db-restore-file", "change", async (e) => {
       const file = e.target.files?.[0];
       e.target.value = "";
       if (!file) return;
       const ok = await openConfirmDialog({ title: "恢复数据库备份", message: `确定使用「${file.name}」覆盖恢复全部题库、用户与考试数据吗？系统会在恢复前自动保留一份 question-bank.pre-restore.db 快照。`, confirmText: "确认覆盖恢复", danger: true });
-      if (!ok) return;
+      if (!ok || signal.aborted) return;
       try {
-        showToast("正在校验并恢复数据库...");
+        notify("正在校验并恢复数据库...");
         const rawRes = await fetch("/api/admin/db/restore", {
           method: "POST",
           credentials: "same-origin",
@@ -323,31 +341,33 @@ export const renderSystemView = async (container, ctx) => {
           body: file
         });
         const res = await rawRes.json().catch(() => ({}));
+        if (signal.aborted) return;
         if (!rawRes.ok) throw new Error(res.msg || `恢复失败 (${rawRes.status})`);
         dbStats = res.stats;
         maintainReport = `备份恢复成功（已保留 pre-restore 快照）：题库 ${res.stats?.counts?.banks ?? 0} 个 · 试题 ${res.stats?.counts?.questions ?? 0} 道${res.restoredUploads ? ` · 还原图片 ${res.restoredUploads} 张` : ""}`;
-        showToast("数据库恢复完成", "ok");
+        notify("数据库恢复完成", "ok");
         clearApiCache();
         if (ctx.onRefreshBanksDataOnly) await ctx.onRefreshBanksDataOnly();
         else await ctx.onRefreshBanks?.();
         await loadAll(true);
         renderPage();
-      } catch (err) { showToast(err.message, "bad"); }
+      } catch (err) { notify(err.message, "bad"); }
     });
-    container.querySelector("#sys-auto-backup-btn")?.addEventListener("click", async () => {
+    bind("#sys-auto-backup-btn", "click", async () => {
       try {
         const res = await apiRequest("/api/admin/backups/run", { method: "POST" });
         autoBackups = res.backups || autoBackups;
-        showToast(`已生成全量快照：${res.name}`, "ok");
+        notify(`已生成全量快照：${res.name}`, "ok");
         await loadAll(true);
         renderPage();
-      } catch (err) { showToast(err.message, "bad"); }
+      } catch (err) { notify(err.message, "bad"); }
     });
     bindAutoBackupConfig(container, {
       onSaved: async () => { await loadAll(true); renderPage(); },
       onDelete: async () => { await loadAll(true); renderPage(); },
       onToggleShowAll: () => { showAllBackups = !showAllBackups; renderPage(); },
       onRestore: async (res, name) => {
+        if (signal.aborted) return;
         dbStats = res.stats || dbStats;
         maintainReport = `已从快照「${name}」恢复：题库 ${res.stats?.counts?.banks ?? 0} 个 · 试题 ${res.stats?.counts?.questions ?? 0} 道${res.restoredUploads ? ` · 还原图片 ${res.restoredUploads} 张` : ""}`;
         clearApiCache();
@@ -361,11 +381,11 @@ export const renderSystemView = async (container, ctx) => {
       onFilter: async (nextFilter) => {
         feedbackFilter = nextFilter;
         try { await loadFeedback(nextFilter); renderPage(); }
-        catch (err) { showToast(err.message, "bad"); }
+        catch (err) { notify(err.message, "bad"); }
       },
       onRefresh: async () => {
         try { await loadFeedback(feedbackFilter); renderPage(); }
-        catch (err) { showToast(err.message, "bad"); }
+        catch (err) { notify(err.message, "bad"); }
       }
     });
     bindServerErrorsCard(container, {
@@ -374,18 +394,19 @@ export const renderSystemView = async (container, ctx) => {
         try {
           const sp = new URLSearchParams({ limit: "50" });
           if (q) sp.set("q", q);
-          const res = await apiRequest(`/api/admin/server-errors?${sp.toString()}`, { fresh: true });
+          const res = await apiRequest(`/api/admin/server-errors?${sp.toString()}`, { fresh: true, signal });
+          if (signal.aborted) return [];
           serverErrors = res.errors || [];
           return serverErrors;
-        } catch (err) { showToast(err.message, "bad"); return serverErrors; }
+        } catch (err) { notify(err.message, "bad"); return serverErrors; }
       },
       onClear: async () => {
         try {
           await apiRequest("/api/admin/server-errors", { method: "DELETE" });
           serverErrors = [];
-          showToast("已清空服务端异常缓冲", "ok");
+          notify("已清空服务端异常缓冲", "ok");
           renderPage();
-        } catch (err) { showToast(err.message, "bad"); }
+        } catch (err) { notify(err.message, "bad"); }
       }
     });
     bindAuditLogsCard(container, {
@@ -393,33 +414,34 @@ export const renderSystemView = async (container, ctx) => {
       onFilter: async (nextFilter) => {
         auditFilter = nextFilter;
         try { return await loadAuditLogs(nextFilter); }
-        catch (err) { showToast(err.message, "bad"); return auditLogs; }
+        catch (err) { notify(err.message, "bad"); return auditLogs; }
       }
     });
     bindSiteConfigCard(container, async (nextCfg) => {
+      if (signal.aborted) return;
       siteConfig = nextCfg;
       ctx.onSiteUpdated?.(nextCfg);
       await loadAll();
       renderPage();
     });
-    container.querySelector("#db-maintain-btn")?.addEventListener("click", async () => {
+    bind("#db-maintain-btn", "click", async () => {
       try {
         const res = await apiRequest("/api/admin/db/maintain", { method: "POST" });
         dbStats = res.stats;
         maintainReport = `整理完成：清理孤立进度 ${res.removedProgress} 条、孤立错题 ${res.removedWrongStats} 条、孤立图片 ${res.removedImages} 张；体积 ${formatBytes(res.beforeSizeBytes)} → ${formatBytes(res.afterSizeBytes)}`;
-        showToast("数据库整理压缩完成", "ok");
+        notify("数据库整理压缩完成", "ok");
         renderPage();
-      } catch (err) { showToast(err.message, "bad"); }
+      } catch (err) { notify(err.message, "bad"); }
     });
-    bindApiExamples(container, { onCopied: () => showToast("已复制调用范例", "ok") });
-    container.querySelector("#apikey-copy")?.addEventListener("click", () => {
-      navigator.clipboard?.writeText(apiKey).then(() => showToast("已复制 API Key", "ok")).catch(() => {});
+    bindApiExamples(container, { onCopied: () => notify("已复制调用范例", "ok") });
+    bind("#apikey-copy", "click", () => {
+      navigator.clipboard?.writeText(apiKey).then(() => notify("已复制 API Key", "ok")).catch(() => {});
     });
-    container.querySelector("#apikey-rotate")?.addEventListener("click", async () => {
+    bind("#apikey-rotate", "click", async () => {
       const ok = await openConfirmDialog({ title: "重置 API Key", message: "重置后旧 API Key 将立即失效，确认生成新密钥吗？", confirmText: "确认重置", danger: true });
-      if (!ok) return;
-      try { apiKey = (await apiRequest("/api/admin/apikey", { method: "POST" })).apiKey; showToast("API Key 已重置", "ok"); renderPage(); }
-      catch (err) { showToast(err.message, "bad"); }
+      if (!ok || signal.aborted) return;
+      try { apiKey = (await apiRequest("/api/admin/apikey", { method: "POST" })).apiKey; notify("API Key 已重置", "ok"); renderPage(); }
+      catch (err) { notify(err.message, "bad"); }
     });
   };
 

@@ -8,7 +8,7 @@ import { buildExcelTemplateBuffer, parseExcelBase64 } from "../lib/services/doc-
 import { createUserToken, isAdminRequest } from "../lib/services/auth.mjs";
 import { createBackupBuffer, getDatabaseStats, getDb, maintainDatabase } from "../lib/core/db.mjs";
 import { createExamStore, scoreQuestionAnswer } from "../lib/stores/exam-store.mjs";
-import { handleExtraRoutes } from "../lib/routes/extra-routes.mjs";
+import { handleApiRoutes } from "../lib/routes/index.mjs";
 import { handleLegacyRoutes } from "../lib/routes/legacy-routes.mjs";
 import { createStore } from "../lib/stores/store.mjs";
 import { checkRemoteUpdate, getSystemStatus, pullRemoteUpdate } from "../lib/services/system-updater.mjs";
@@ -294,7 +294,7 @@ test("加密题库 Excel 导出需登录且校验访问密码", async () => {
         end: (buf) => { if (result) result.buf = buf; }
       };
       const url = new URL(`http://127.0.0.1:8787/api/banks/${bank.id}/export.xlsx${query}`);
-      await handleExtraRoutes(req, res, url, {
+      await handleApiRoutes(req, res, url, {
         store,
         userStore,
         examStore,
@@ -321,7 +321,7 @@ test("加密题库 Excel 导出需登录且校验访问密码", async () => {
     // 校验考试接口脱敏 accessCode 与未登录拦截考卷拉取
     const { exam } = examStore.createExam({ title: "防作弊考", bankId: bank.id, accessCode: "9527" }, store.loadBankQuestions(bank.id));
     let listOut = null;
-    await handleExtraRoutes({ method: "GET", headers: {} }, {}, new URL("http://127.0.0.1:8787/api/exams"), {
+    await handleApiRoutes({ method: "GET", headers: {} }, {}, new URL("http://127.0.0.1:8787/api/exams"), {
       store, userStore, examStore, dataDir: tmpDir, uploadsDir: tmpDir, readBody: async () => ({}),
       sendJson: (_r, status, payload) => { listOut = { status, payload }; }, requireAdmin: () => false
     });
@@ -329,7 +329,7 @@ test("加密题库 Excel 导出需登录且校验访问密码", async () => {
     assert.equal(listOut.payload.exams[0].hasAccessCode, true);
 
     let detailGuest = null;
-    await handleExtraRoutes({ method: "GET", headers: {} }, {}, new URL(`http://127.0.0.1:8787/api/exams/${exam.id}?code=9527`), {
+    await handleApiRoutes({ method: "GET", headers: {} }, {}, new URL(`http://127.0.0.1:8787/api/exams/${exam.id}?code=9527`), {
       store, userStore, examStore, dataDir: tmpDir, uploadsDir: tmpDir, readBody: async () => ({}),
       sendJson: (_r, status, payload) => { detailGuest = { status, payload }; }, requireAdmin: () => false
     });
@@ -491,7 +491,7 @@ test("学员改密码、我的成绩单、管理员账号管理、数据库备�
 
     // 校验 POST /api/admin/users 新建账号路由
     let createdAdm = null;
-    await handleExtraRoutes({ method: "POST", headers: {} }, {}, new URL("http://127.0.0.1:8787/api/admin/users"), {
+    await handleApiRoutes({ method: "POST", headers: {} }, {}, new URL("http://127.0.0.1:8787/api/admin/users"), {
       store, userStore, examStore, dataDir: tmpDir, uploadsDir: tmpDir,
       readBody: async () => ({ username: "sub_admin", password: "pw1234", nickname: "助教", role: "admin" }),
       sendJson: (_r, status, payload) => { createdAdm = { status, payload }; },
@@ -517,7 +517,7 @@ test("学员改密码、我的成绩单、管理员账号管理、数据库备�
 
     // 校验 /api/admin/backup.db 权限拦截与有效 SQLite 文件头
     let guestBackup = null;
-    await handleExtraRoutes({ method: "GET", headers: {} }, {}, new URL("http://127.0.0.1:8787/api/admin/backup.db"), {
+    await handleApiRoutes({ method: "GET", headers: {} }, {}, new URL("http://127.0.0.1:8787/api/admin/backup.db"), {
       store, userStore, examStore, dataDir: tmpDir, uploadsDir: tmpDir,
       readBody: async () => ({}), sendJson: (_r, status, payload) => { guestBackup = { status, payload }; },
       requireAdmin: (_r, res) => { guestBackup = { status: 401 }; return false; }
@@ -525,7 +525,7 @@ test("学员改密码、我的成绩单、管理员账号管理、数据库备�
     assert.equal(guestBackup.status, 401);
 
     let okBackup = null;
-    await handleExtraRoutes({ method: "GET", headers: {} }, {
+    await handleApiRoutes({ method: "GET", headers: {} }, {
       writeHead: (status, h) => { okBackup = { status, h }; },
       end: (buf) => { okBackup.buf = buf; }
     }, new URL("http://127.0.0.1:8787/api/admin/backup.db"), {
@@ -610,7 +610,7 @@ test("公网注册门禁与已发布考试轻量编辑正常且不泄露敏感�
     assert.ok(userStore.setRegistrationPolicy({ mode: "invite", inviteCode: "" }).error);
 
     let setRes = null;
-    await handleExtraRoutes({ method: "PUT", headers: {} }, {}, new URL("http://127.0.0.1:8787/api/admin/registration"), {
+    await handleApiRoutes({ method: "PUT", headers: {} }, {}, new URL("http://127.0.0.1:8787/api/admin/registration"), {
       store, userStore, examStore, dataDir: tmpDir, uploadsDir: tmpDir,
       readBody: async () => ({ mode: "invite", inviteCode: "CLASS2026" }),
       sendJson: (_r, status, payload) => { setRes = { status, payload }; },
@@ -621,7 +621,7 @@ test("公网注册门禁与已发布考试轻量编辑正常且不泄露敏感�
 
     // /api/user/me 仅暴露 registrationMode，绝不泄露 inviteCode
     let meRes = null;
-    await handleExtraRoutes({ method: "GET", headers: {} }, {}, new URL("http://127.0.0.1:8787/api/user/me"), {
+    await handleApiRoutes({ method: "GET", headers: {} }, {}, new URL("http://127.0.0.1:8787/api/user/me"), {
       store, userStore, examStore, dataDir: tmpDir, uploadsDir: tmpDir,
       readBody: async () => ({}), sendJson: (_r, status, payload) => { meRes = { status, payload }; },
       requireAdmin: () => false
@@ -631,7 +631,7 @@ test("公网注册门禁与已发布考试轻量编辑正常且不泄露敏感�
 
     // 公开注册错误邀请码拦截，正确邀请码放行
     let badReg = null;
-    await handleExtraRoutes({ method: "POST", headers: {} }, {}, new URL("http://127.0.0.1:8787/api/user/register"), {
+    await handleApiRoutes({ method: "POST", headers: {} }, {}, new URL("http://127.0.0.1:8787/api/user/register"), {
       store, userStore, examStore, dataDir: tmpDir, uploadsDir: tmpDir,
       readBody: async () => ({ username: "gate_u1", password: "pw1234", inviteCode: "WRONG" }),
       sendJson: (_r, status, payload) => { badReg = { status, payload }; },
@@ -640,7 +640,7 @@ test("公网注册门禁与已发布考试轻量编辑正常且不泄露敏感�
     assert.equal(badReg.status, 403);
 
     let okReg = null;
-    await handleExtraRoutes({ method: "POST", headers: {} }, {}, new URL("http://127.0.0.1:8787/api/user/register"), {
+    await handleApiRoutes({ method: "POST", headers: {} }, {}, new URL("http://127.0.0.1:8787/api/user/register"), {
       store, userStore, examStore, dataDir: tmpDir, uploadsDir: tmpDir,
       readBody: async () => ({ username: "gate_u1", password: "pw1234", inviteCode: "CLASS2026" }),
       sendJson: (_r, status, payload) => { okReg = { status, payload }; },
@@ -651,7 +651,7 @@ test("公网注册门禁与已发布考试轻量编辑正常且不泄露敏感�
     // closed 模式下公开注册被拦截，但管理员手动创建账号不受限制
     userStore.setRegistrationPolicy({ mode: "closed" });
     let closedReg = null;
-    await handleExtraRoutes({ method: "POST", headers: {} }, {}, new URL("http://127.0.0.1:8787/api/user/register"), {
+    await handleApiRoutes({ method: "POST", headers: {} }, {}, new URL("http://127.0.0.1:8787/api/user/register"), {
       store, userStore, examStore, dataDir: tmpDir, uploadsDir: tmpDir,
       readBody: async () => ({ username: "gate_u2", password: "pw1234" }),
       sendJson: (_r, status, payload) => { closedReg = { status, payload }; },
@@ -674,7 +674,7 @@ test("公网注册门禁与已发布考试轻量编辑正常且不泄露敏感�
     examStore.submitExam(exam.id, { userId: okReg.payload.user.id, studentName: "王同学", answers: { q1: ["A"] } });
 
     let editRes = null;
-    await handleExtraRoutes({ method: "PUT", headers: {} }, {}, new URL(`http://127.0.0.1:8787/api/exams/${exam.id}`), {
+    await handleApiRoutes({ method: "PUT", headers: {} }, {}, new URL(`http://127.0.0.1:8787/api/exams/${exam.id}`), {
       store, userStore, examStore, dataDir: tmpDir, uploadsDir: tmpDir,
       readBody: async () => ({
         title: "修订版考试",
@@ -695,7 +695,7 @@ test("公网注册门禁与已发布考试轻量编辑正常且不泄露敏感�
 
     // 非管理员 GET /api/exams 必须剥离 accessCode
     let guestList = null;
-    await handleExtraRoutes({ method: "GET", headers: {} }, {}, new URL("http://127.0.0.1:8787/api/exams"), {
+    await handleApiRoutes({ method: "GET", headers: {} }, {}, new URL("http://127.0.0.1:8787/api/exams"), {
       store, userStore, examStore, dataDir: tmpDir, uploadsDir: tmpDir,
       readBody: async () => ({}), sendJson: (_r, status, payload) => { guestList = { status, payload }; },
       requireAdmin: () => false
@@ -715,7 +715,7 @@ test("学期科目管理：创建/改名同步/删除安全解绑及题库性质
     const examStore = createExamStore(tmpDir);
     const callRoute = async (method, urlPath, body = {}) => {
       let result = null;
-      await handleExtraRoutes({ method, headers: {} }, {}, new URL(`http://127.0.0.1:8787${urlPath}`), {
+      await handleApiRoutes({ method, headers: {} }, {}, new URL(`http://127.0.0.1:8787${urlPath}`), {
         store, userStore, examStore, dataDir: tmpDir, uploadsDir: tmpDir,
         readBody: async () => body,
         sendJson: (_r, status, payload) => { result = { status, payload }; },

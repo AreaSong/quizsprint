@@ -8,7 +8,7 @@ import { closeAllDbs, getDb } from "../lib/core/db.mjs";
 import { handleAiExamRoutes } from "../lib/routes/ai-exam-routes.mjs";
 import { handleExamRoutes } from "../lib/routes/exam-routes.mjs";
 import { createExamStore } from "../lib/stores/exam-store.mjs";
-import { handleExtraRoutes } from "../lib/routes/extra-routes.mjs";
+import { handleApiRoutes } from "../lib/routes/index.mjs";
 import { handleOrgRoutes } from "../lib/routes/org-routes.mjs";
 import { createOrgUnit, deleteOrgUnit, listOrgsTree, setOrgManagers, updateOrgUnit } from "../lib/stores/org-store.mjs";
 import { getSiteConfig } from "../lib/stores/site-store.mjs";
@@ -47,7 +47,7 @@ const makeServerCaller = ({ store, userStore, examStore, dataDir, uploadsDir }) 
     if (await handleOrgRoutes(req, {}, url, ctx)) return result;
     if (await handleExamRoutes(req, {}, url, ctx, { requireLoggedIn })) return result;
     if (await handleAiExamRoutes(req, {}, url, ctx, { requireLoggedIn })) return result;
-    if (await handleExtraRoutes(req, {}, url, ctx)) return result;
+    if (await handleApiRoutes(req, {}, url, ctx)) return result;
     return result;
   };
 

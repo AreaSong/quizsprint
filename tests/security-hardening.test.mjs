@@ -10,7 +10,7 @@ import { saveAutoBackupConfig } from "../lib/services/auto-backup.mjs";
 import { createFullBackupBundleBuffer, restoreDatabaseFromBase64 } from "../lib/services/db-restore.mjs";
 import { closeAllDbs } from "../lib/core/db.mjs";
 import { createExamStore } from "../lib/stores/exam-store.mjs";
-import { handleExtraRoutes } from "../lib/routes/extra-routes.mjs";
+import { handleApiRoutes } from "../lib/routes/index.mjs";
 import { getClientIp, isRateLimitedEndpoint } from "../lib/core/http-guard.mjs";
 import { handleLegacyRoutes } from "../lib/routes/legacy-routes.mjs";
 import { appendContentUpdate, getSiteConfig } from "../lib/stores/site-store.mjs";
@@ -49,7 +49,7 @@ const makeRouteCaller = ({ store, userStore, examStore, dataDir, uploadsDir }) =
     };
     const u = new URL(`http://127.0.0.1:8787${urlPath}`);
     if (await handleLegacyRoutes(req, {}, u, ctx)) return result;
-    await handleExtraRoutes(req, {}, u, ctx);
+    await handleApiRoutes(req, {}, u, ctx);
     return result;
   };
 

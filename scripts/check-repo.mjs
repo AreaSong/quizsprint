@@ -6,10 +6,12 @@
  * 4. 前后端架构红线拦截（原生弹窗、直调存储、视图 ViewHost/signal、东八区时间、CSS 令牌/深色规范、路由 createRouter）
  * 5. 版本号全站 9 处一致性与 CHANGELOG 公网脱敏校验
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkMarkdownLinks } from "./repo-doc-links.mjs";
+import { checkMountedRoutes } from "./repo-route-checks.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MAX_LINES = 500;
@@ -57,7 +59,7 @@ for (const file of jsCheckTargets) {
 
 // 2. 500 行硬上限检查
 for (const file of lineLimitTargets) {
-  const lines = fs.readFileSync(file, "utf8").split(/\r?\n/).length - 1;
+  const lines = fs.readFileSync(file, "utf8").replace(/\r?\n$/, "").split(/\r?\n/).length;
   if (lines > MAX_LINES) {
     errors.push(`[LINE_LIMIT] ${path.relative(ROOT, file)} has ${lines} lines (> ${MAX_LINES})`);
   }
@@ -97,7 +99,7 @@ for (const file of frontendFiles) {
     errors.push(`[DIRECT_STORAGE] ${rel} calls localStorage/sessionStorage directly; use core/storage.js`);
   }
   if (/^public\/js\/views\/.*-view\.js$/.test(rel)) {
-    if (!/(?:const|let)\s+[^=]+=\s*mountViewScope\(/.test(txt)) {
+    if (!/const\s+\{[^}]*\bsignal\b[^}]*\}\s*=\s*mountViewScope\(/.test(txt)) {
       errors.push(`[VIEW_SCOPE] ${rel} must capture { signal } from mountViewScope(...)`);
     } else if (/\bsignal\b/.test(txt) && (txt.match(/\bsignal\b/g) || []).length < 2) {
       errors.push(`[VIEW_SIGNAL_UNUSED] ${rel} captures signal from mountViewScope(...) without consuming it`);
@@ -117,14 +119,7 @@ for (const file of backendRuntimeFiles) {
   }
 }
 
-for (const file of walk(path.join(ROOT, "lib/routes"), [".mjs"])) {
-  const rel = path.relative(ROOT, file).split(path.sep).join("/");
-  if (rel === "lib/routes/index.mjs") continue;
-  const txt = fs.readFileSync(file, "utf8");
-  if (!txt.includes("createRouter(")) {
-    errors.push(`[ROUTE_STYLE] ${rel} must use createRouter() from lib/core/router.mjs`);
-  }
-}
+errors.push(...await checkMountedRoutes(ROOT, walk(path.join(ROOT, "lib/routes"), ["-routes.mjs"])));
 
 // 4b. CSS 令牌完整性与深色模式选择器门禁
 const definedCssVars = new Set();
@@ -182,20 +177,34 @@ if (/sqlite/i.test(changelogText)) {
 
 // 5b. 文档与 Skill 相对内链断链检查
 const mdTargets = [
-  ...["AGENTS.md", "CLAUDE.md", "README.md", "CONTRIBUTING.md", "SECURITY.md"].map((f) => path.join(ROOT, f)),
+  ...["AGENTS.md", "CLAUDE.md", "README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md"].map((f) => path.join(ROOT, f)),
   ...walk(path.join(ROOT, "docs"), [".md"]),
-  ...walk(path.join(ROOT, ".agents/skills"), [".md"])
+  ...walk(path.join(ROOT, ".agents/skills"), [".md"]),
+  ...walk(path.join(ROOT, ".github"), [".md"])
 ].filter((p) => fs.existsSync(p));
-const MD_LINK_RE = /\[[^\]]+\]\((\.\.?\/[^)#\s]+)(?:#[^)]*)?\)/g;
-for (const file of mdTargets) {
-  const txt = fs.readFileSync(file, "utf8");
-  const dir = path.dirname(file);
-  for (const m of txt.matchAll(MD_LINK_RE)) {
-    const target = path.resolve(dir, decodeURIComponent(m[1]));
-    if (!fs.existsSync(target)) {
-      errors.push(`[BROKEN_DOC_LINK] ${path.relative(ROOT, file)} -> ${m[1]}`);
-    }
+errors.push(...checkMarkdownLinks(ROOT, mdTargets));
+
+// Git 检查使用代表性路径，Docker 规则显式覆盖任意目录深度。
+if (fs.existsSync(path.join(ROOT, ".git"))) {
+  const samples = [".env.production", "config/.env.production", "example.db.backup", "export.qsbak", "data/unspecified.bin"];
+  const result = spawnSync("git", ["-c", "core.excludesFile=/dev/null", "check-ignore", "--no-index", "--stdin"], {
+    cwd: ROOT, input: [...samples, ".env.example"].join("\n") + "\n", encoding: "utf8"
+  });
+  const ignored = new Set(result.stdout?.trim().split(/\r?\n/) || []);
+  if (result.status !== 0 || samples.some((sample) => !ignored.has(sample)) || ignored.has(".env.example")) {
+    errors.push("[GIT_IGNORE] Runtime data must be ignored and the root .env.example must remain trackable");
   }
+  const tracked = spawnSync("git", ["-c", "core.excludesFile=/dev/null", "ls-files", "-ci", "--exclude-standard", "-z"], {
+    cwd: ROOT, encoding: "utf8"
+  });
+  const privatePaths = /(?:^|\/)(?:data\/|\.env[^/]*$|[^/]+\.(?:db|sqlite|qsbak)[^/]*$)/;
+  if (tracked.status !== 0 || tracked.stdout.split("\0").some((file) => privatePaths.test(file))) {
+    errors.push("[GIT_TRACKED_DATA] Check the Git index for ignored runtime data or configuration files");
+  }
+}
+const dockerIgnore = fs.readFileSync(path.join(ROOT, ".dockerignore"), "utf8").split(/\r?\n/).map((line) => line.trim());
+for (const pattern of ["**/data", "**/.env*", "**/*.db*", "**/*.sqlite*", "**/*.qsbak*"]) {
+  if (!dockerIgnore.includes(pattern)) errors.push(`[DOCKER_IGNORE] Missing ${pattern}`);
 }
 
 if (errors.length) {

@@ -23,6 +23,6 @@ ENV DATA_DIR=/app/data
 EXPOSE 8787
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD wget -qO- http://127.0.0.1:${PORT}/health || exit 1
+  CMD wget -qO- "http://127.0.0.1:${PORT}/health?probe=1" || exit 1
 
 CMD ["sh", "-c", "mkdir -p \"$DATA_DIR\" && chown -R node:node \"$DATA_DIR\" && exec su-exec node node server.mjs"]

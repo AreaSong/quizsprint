@@ -31,6 +31,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Run full verification gate
         env:
           NODE_ENV: test
@@ -41,18 +44,7 @@ jobs:
           npm run e2e
 
       - name: Extract public release notes from CHANGELOG.md
-        id: notes
-        run: |
-          node --input-type=module -e '
-            import fs from "node:fs";
-            import { filterChangelogForRole } from "./lib/core/version.mjs";
-            const ver = JSON.parse(fs.readFileSync("package.json", "utf8")).version;
-            const raw = fs.readFileSync("CHANGELOG.md", "utf8");
-            const re = new RegExp(`## \\[${ver.replace(/\./g, "\\.")}\\][^\\n]*\\n([\\s\\S]*?)(?=\\n## \\[|$)`);
-            const m = raw.match(re);
-            const filtered = m ? filterChangelogForRole(m[1], { isAdmin: false }).replace(/\n{3,}/g, "\n\n").trim() : "";
-            fs.writeFileSync("release-notes.md", filtered || `QuizSprint v${ver} release.\n`);
-          '
+        run: node scripts/release-notes.mjs > release-notes.md
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

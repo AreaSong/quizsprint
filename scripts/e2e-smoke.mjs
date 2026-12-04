@@ -92,6 +92,48 @@ const connectCdp = async (cdpPort) => {
   return { ws, send, evalJs, waitSelector, pageErrors };
 };
 
+const checkSystemRefreshAfterNavigation = async (cdp) => {
+  await cdp.evalJs(`(() => {
+    const originalAdd = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function(type, listener, options) {
+      if (this.id !== "sys-refresh-btn" || type !== "click") return originalAdd.call(this, type, listener, options);
+      EventTarget.prototype.addEventListener = originalAdd;
+      return originalAdd.call(this, type, (event) => {
+        window.pendingSystemRefresh = listener.call(this, event);
+      }, options);
+    };
+    location.hash = "#system";
+  })()`);
+  await cdp.waitSelector("#sys-refresh-btn");
+  await cdp.evalJs(`(() => {
+    const original = window.fetch;
+    let release;
+    const delayed = new Promise((resolve) => { release = resolve; });
+    window.fetch = function(input, options) {
+      return delayed.then(() => original.call(this, input, { ...options, signal: undefined }));
+    };
+    document.querySelector("#sys-refresh-btn").click();
+    window.fetch = original;
+    if (!window.pendingSystemRefresh) throw new Error("未捕获系统状态刷新任务");
+    window.finishSystemRefresh = () => {
+      delete window.finishSystemRefresh;
+      release();
+    };
+  })()`);
+  await cdp.evalJs(`location.hash = "#about"`);
+  await cdp.waitSelector("#about-open-log");
+  const retained = await cdp.evalJs(`(async () => {
+    window.finishSystemRefresh();
+    await window.pendingSystemRefresh;
+    delete window.pendingSystemRefresh;
+    return location.hash === "#about" && Boolean(document.querySelector("#about-open-log"))
+      && !document.querySelector("#sys-refresh-btn");
+  })()`);
+  assert.equal(retained, true, "迟到的系统状态刷新不能覆盖当前路由");
+  await cdp.evalJs(`location.hash = "#users"`);
+  await cdp.waitSelector(".js-usr-tab[data-tab='orgs']");
+};
+
 const run = async () => {
   const chromeBin = findChromeBin();
   const appPort = await findFreePort();
@@ -135,6 +177,7 @@ const run = async () => {
       location.reload();
     })()`);
     await cdp.waitSelector(".js-usr-tab[data-tab='orgs']");
+    await checkSystemRefreshAfterNavigation(cdp);
 
     // 2. 在 UI 中切换「组织架构」-> 批量建树 -> 签发分级 API Key -> 校验成员弹窗
     await cdp.evalJs(`document.querySelector(".js-usr-tab[data-tab='orgs']").click()`);

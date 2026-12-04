@@ -3,30 +3,15 @@ node_modules/
 *.log
 npm-debug.log*
 
-# 运行期数据库与上传资源（防根目录或 data/ 误提交数据库文件）
-*.db
-*.db-shm
-*.db-wal
-*.db-journal
-data/*.db
-data/*.db-shm
-data/*.db-wal
-data/*.db-journal
-data/uploads/
-data/banks/
-data/banks.json
-data/users.json
-data/user-progress/
-data/exams.json
-data/exam-submissions/
-data/ai-config.json
-data/backups/
+# 运行期数据、数据库及备份
+data/
+*.db*
+*.sqlite*
+*.qsbak*
 
 # 环境变量配置
-.env
-.env.local
-.env.*.local
-!.env.example
+.env*
+!/.env.example
 
 # 临时目录与本地编辑器状态
 output/

@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { createExamStore } from "../lib/stores/exam-store.mjs";
-import { handleExtraRoutes } from "../lib/routes/extra-routes.mjs";
+import { handleApiRoutes } from "../lib/routes/index.mjs";
 import { createStore } from "../lib/stores/store.mjs";
 import { buildPublicLeaderboard } from "../lib/services/stats-detail.mjs";
 import { BASE_EGG_IDS, COLLECTOR_EGG_ID } from "../lib/stores/user-eggs.mjs";
@@ -32,7 +32,7 @@ const makeCaller = ({ store, userStore, examStore, dataDir, uploadsDir }) => asy
     r.writeHead(st, { "Content-Type": "application/json", ...extra });
     r.end(JSON.stringify(payload));
   };
-  const handled = await handleExtraRoutes(req, res, url, {
+  const handled = await handleApiRoutes(req, res, url, {
     store,
     userStore,
     examStore,

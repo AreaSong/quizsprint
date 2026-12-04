@@ -7,8 +7,7 @@ import {
   getAdminPassword, getUserFromRequest, initAuthSecret, isAdminRequest, isUsingGeneratedPassword
 } from "./lib/services/auth.mjs";
 import { startAutoBackupScheduler } from "./lib/services/auto-backup.mjs";
-import { handleApiRoutes } from "./lib/routes/index.mjs";
-import { handleLegacyRoutes } from "./lib/routes/legacy-routes.mjs";
+import { handleApiRoutes, handleLegacyRoutes } from "./lib/routes/index.mjs";
 import { closeAllDbs, getDb } from "./lib/core/db.mjs";
 import { createRequestId, recordServerError } from "./lib/core/error-tracker.mjs";
 import {

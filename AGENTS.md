@@ -27,7 +27,7 @@
 ## 新增功能开发蓝图（必循）
 1. **新增后端功能**：
    - 数据读写放 `lib/stores/<domain>-store.mjs`；复杂逻辑放 `lib/services/<domain>.mjs`。
-   - HTTP 路由新建 `lib/routes/<domain>-routes.mjs`，**必须使用 `createRouter()` + `lib/core/route-guards.mjs` 显式声明鉴权中间件**（禁止手写 `if (method === ...)` 路由分发），并在 [lib/routes/index.mjs](./lib/routes/index.mjs) 注册。
+   - HTTP 路由新建 `lib/routes/<domain>-routes.mjs`，使用 `createRouter()` 和 `lib/core/route-guards.mjs` 显式声明鉴权中间件，导出 `handle` 与 `listRoutes` 并在 [lib/routes/index.mjs](./lib/routes/index.mjs) 的 `apiModules` 注册。
    - 静态子路径路由（如 `/batch`、`/config`）必须注册在 `:param` 动态参数路由之前。
 2. **新增前端页面 / 功能**：
    - 页面模块放 `public/js/views/<domain>/`，在 [public/js/app.js](./public/js/app.js) 的 `VIEW_LOADERS` 以动态 `import()` 按需注册。
@@ -50,7 +50,7 @@
 4. **运行期题库/题目更新动态**：管理员通过接口创建题库、录题、批量导题或发布考试时，系统会自动调用 `appendContentUpdate` 写入 `content_updates`；人工整理或导入重要题库后也可在页脚版本号弹窗内的「题库与内容更新动态」补充说明。
 
 ## 改动后强制验证命令与本地提交钩子
-首次克隆或切换环境建议执行 `npm run hooks:install` 启用 `.githooks/pre-commit`（提交前自动执行全仓门禁）。每次提交或交付前必须运行并全部通过：
+首次克隆或切换环境建议执行 `npm run hooks:install` 启用 `.githooks/pre-commit`，提交时自动运行 `npm run check`。每次提交或交付前必须运行并全部通过：
 ```bash
 npm run check
 NODE_ENV=test npm test
