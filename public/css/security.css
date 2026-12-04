@@ -199,3 +199,39 @@
 .org-picker-item:hover {
   background: var(--surface);
 }
+
+.ses-multi-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--warn, #d97706);
+  background: var(--warn-soft, rgba(217, 119, 6, 0.14));
+  border: 1px solid rgba(217, 119, 6, 0.35);
+  cursor: pointer;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.ses-multi-btn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.ses-hit-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--accent-fg);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border, var(--line));
+}
+
+.ses-row-hit {
+  background: var(--accent-soft);
+}

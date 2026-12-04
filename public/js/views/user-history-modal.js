@@ -38,6 +38,29 @@ export const openUserHistoryModal = async (user, { onChanged } = {}) => {
         </div>
         <div class="modal-body stack-form" style="gap:12px;">
           <section class="sec-card">
+            <div class="sec-card-head"><h3>当前活跃在线会话</h3><span class="badge ${sessions.length > 1 ? "warn" : "ok"}">${sessions.length} 端在线</span></div>
+            <div class="table-wrap" style="max-height:170px;overflow-y:auto;">
+              <table class="data-table" style="margin-top:0;">
+                <thead><tr><th>状态</th><th>设备 / 系统</th><th>IP 与归属地</th><th>最近活跃</th><th>操作</th></tr></thead>
+                <tbody>
+                  ${sessions.map((s) => `
+                    <tr>
+                      <td>${s.isCurrent ? '<span class="badge ok">本机当前</span>' : '<span class="badge">在线</span>'}</td>
+                      <td>${formatDetailedDeviceHtml(s)}</td>
+                      <td>
+                        <div><code>${escapeHtml(s.ip || "-")}</code> ${renderNetPillHtml(s.netType)}</div>
+                        <div class="dev-meta-line">${escapeHtml(s.location || "未知")}</div>
+                      </td>
+                      <td class="muted-text">${escapeHtml(formatShanghaiDateTime(s.lastSeenAt) || "-")}</td>
+                      <td><button type="button" class="btn ghost-danger tiny js-uh-kick-ses" data-sid="${escapeHtml(s.id)}" ${s.isCurrent ? 'disabled title="不能直接踢出当前本机会话"' : ""}>踢下线</button></td>
+                    </tr>
+                  `).join("") || '<tr><td colspan="5" class="muted-text">当前暂无活跃在线会话</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="sec-card">
             <div class="sec-card-head"><h3>已登记 / 信任设备（设备锁管理）</h3><span class="badge">${devices.length} 台</span></div>
             <div class="table-wrap" style="max-height:170px;overflow-y:auto;">
               <table class="data-table" style="margin-top:0;">
@@ -98,6 +121,14 @@ export const openUserHistoryModal = async (user, { onChanged } = {}) => {
         await loadAndDraw();
       } catch (err) { showToast(err.message, "bad"); }
     });
+    backdrop.querySelectorAll(".js-uh-kick-ses").forEach((b) => b.addEventListener("click", async () => {
+      try {
+        await apiRequest(`/api/admin/sessions/${encodeURIComponent(b.dataset.sid)}`, { method: "DELETE" });
+        showToast("已强制下线该设备", "ok");
+        await onChanged?.();
+        await loadAndDraw();
+      } catch (err) { showToast(err.message, "bad"); }
+    }));
     backdrop.querySelectorAll(".js-uh-unbind").forEach((b) => b.addEventListener("click", async () => {
       try {
         await apiRequest(`/api/admin/users/${encodeURIComponent(user.id)}/devices/${encodeURIComponent(b.dataset.did)}`, { method: "DELETE" });

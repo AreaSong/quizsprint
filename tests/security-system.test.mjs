@@ -472,6 +472,11 @@ test("安全边界回归：改资料保留 sid、防管理员自锁、注册防�
     assert.ok(mine);
     assert.equal(mine.isCurrent, true);
     assert.equal(mine.ip, "10.0.0.77");
+
+    const setCookiePair = String(sesAuto.headers["Set-Cookie"] || "").split(";")[0];
+    const admHist = await call("GET", `/api/admin/users/${legAdm.id}/login-history`, null, { admin: true, cookie: setCookiePair });
+    assert.equal(admHist.status, 200);
+    assert.equal(admHist.payload.sessions.some((s) => s.id === mine.id && s.isCurrent === true), true);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

@@ -185,6 +185,45 @@ const run = async () => {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title: "软件24级1班期中测试", bankId: bRes.bank.id, durationMinutes: 30, targetOrgIds: [cls1.id] })
       });
+    })()`);
+
+    // 3.5 在 Node 侧模拟 e2e_stu1 双端登录，并在浏览器验证「在线会话」按账号聚合、多端弹窗与单端踢出
+    for (const ua of [
+      "Mozilla/5.0 (iPhone; CPU iPhone OS 17_6 like Mac OS X) Safari/604.1",
+      "Mozilla/5.0 (Linux; Android 14; RMX3478) Chrome/126.0"
+    ]) {
+      const r = await fetch(`${baseUrl}/api/user/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "User-Agent": ua },
+        body: JSON.stringify({ username: "e2e_stu1", password: "pw123456" })
+      });
+      assert.equal(r.status, 200);
+    }
+    await cdp.evalJs(`document.querySelector(".js-usr-tab[data-tab='sessions']").click()`);
+    await cdp.waitSelector("#ses-tbody .js-ses-open-group");
+    const groupedCheck = await cdp.evalJs(`(() => {
+      const rows = [...document.querySelectorAll("#ses-tbody tr")].filter((tr) => tr.innerText.includes("e2e_stu1"));
+      const text = rows.map((r) => r.innerText).join("\\n");
+      return { rowCount: rows.length, hasMultiBadge: text.includes("2 端在线") };
+    })()`);
+    assert.equal(groupedCheck.rowCount, 1);
+    assert.equal(groupedCheck.hasMultiBadge, true);
+
+    await cdp.evalJs(`document.querySelector("#ses-tbody .js-ses-open-group").click()`);
+    await cdp.waitSelector(".js-sg-kick");
+    const modalRowsBefore = await cdp.evalJs(`document.querySelectorAll(".js-sg-kick").length`);
+    assert.equal(modalRowsBefore, 2);
+    await cdp.evalJs(`document.querySelector(".js-sg-kick").click()`);
+    await sleep(300);
+    const modalRowsAfter = await cdp.evalJs(`document.querySelectorAll(".js-sg-kick").length`);
+    assert.equal(modalRowsAfter, 1);
+    await cdp.evalJs(`document.querySelector(".js-sg-close").click()`);
+
+    await cdp.evalJs(`document.querySelector(".js-ses-mode[data-mode='flat']").click()`);
+    const flatRowsCount = await cdp.evalJs(`[...document.querySelectorAll("#ses-tbody tr")].filter((tr) => tr.innerText.includes("e2e_stu1")).length`);
+    assert.equal(flatRowsCount, 1);
+
+    await cdp.evalJs(`(async () => {
       await fetch("/api/user/logout", { method: "POST" });
       await fetch("/api/user/login", {
         method: "POST", headers: { "Content-Type": "application/json" },
