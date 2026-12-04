@@ -3,7 +3,11 @@ node_modules/
 *.log
 npm-debug.log*
 
-# 运行期数据库与上传资源（data/ 下运行期文件已忽略）
+# 运行期数据库与上传资源（防根目录或 data/ 误提交数据库文件）
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
 data/*.db
 data/*.db-shm
 data/*.db-wal

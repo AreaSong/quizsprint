@@ -1,0 +1,81 @@
+# QuizSprint 系统架构与数据模型速查（AI / 开发者地图）
+
+> 本文件是高频开发与 AI 协作的浓缩参考地图；开发纪律与强制门禁见 [AGENTS.md](../AGENTS.md)。
+
+## 1. 运行时与零构建架构
+- **后端**：Node.js `>= 22.5` 原生 HTTP 服务 + 内置 `node:sqlite`（WAL 模式 + 并发 PRAGMA 调优，仅 2 个运行时依赖 `mammoth` / `xlsx`）。
+- **前端**：原生 ES Modules 单页应用（零打包），13 个视图通过 `public/js/app.js` 的 `VIEW_LOADERS` 按需动态 `import()`；静态资源由 `lib/core/static-server.mjs` 提供弱 `ETag` + `Cache-Control: no-cache` + `304 Not Modified` 协商缓存。
+- **时间基准**：前后端统一东八区 `UTC+08:00`（`lib/core/shanghai-time.mjs` / `public/js/core/shanghai-time.js`）。
+
+## 2. 后端请求管道与分层（`server.mjs` + `lib/`）
+
+```text
+HTTP Request
+  → createRequestId + resolveCorsHeaders + attachRequestLogger
+  → OPTIONS 204 短路
+  → enforceRequestSecurity (IP 黑白名单 / 限流 / 维护模式 / 跨源写请求 CSRF / Bot 防护)
+  → mustChangePassword 强制改密门禁（放行白名单 FORCE_PWD_ALLOW）
+  → handleLegacyRoutes (油猴旧版兼容路由 /banks /questions /search /probe /export)
+  → /api/* & /health → lib/routes/index.mjs
+      ├── org-routes.mjs          (四级组织树与分级 API Key)
+      ├── extra-routes.mjs        (用户账号/进度/彩蛋/导入导出/系统更新/科目 + 挂载子路由)
+      │     ├── stats-routes.mjs   (多维学情/学习时长/学习资产 CRUD/排行榜)
+      │     ├── ai-exam-routes.mjs (AI 解析/流式对话/考场会话/批量用户操作)
+      │     ├── exam-routes.mjs    (考试 CRUD/交卷/成绩与阅卷)
+      │     ├── security-routes.mjs (安全策略/IP 规则/会话治理/邀请码/2FA)
+      │     ├── site-routes.mjs    (站点配置/首装向导/反馈/审计/备份还原/诊断)
+      │     └── admin-crud-routes.mjs (个人资料头像/用户状态与进度管理/库热恢复)
+      └── core-routes.mjs         (/health, /api/auth/*, /api/search, /api/banks/* 题库题目 CRUD)
+  → /uploads/* (受访客门禁约束) → static-server.mjs
+  → /* 静态资源与 SPA index.html 回退 → static-server.mjs
+```
+
+### 四层目录职责
+| 目录 | 职责 | 典型模块 |
+|---|---|---|
+| `lib/core/` | 基础设施底座（零业务耦合） | `db.mjs`, `router.mjs`, `route-guards.mjs`, `http-guard.mjs`, `static-server.mjs`, `shanghai-time.mjs`, `version.mjs`, `error-tracker.mjs`, `fs-utils.mjs`, `load-env.mjs` |
+| `lib/routes/` | 全部声明式 HTTP 路由（必须用 `createRouter()`） | `index.mjs`, `core-routes.mjs`, `extra-routes.mjs`, `stats-routes.mjs`, `exam-routes.mjs`, `ai-exam-routes.mjs`, `org-routes.mjs`, `security-routes.mjs`, `site-routes.mjs`, `admin-crud-routes.mjs`, `legacy-routes.mjs` |
+| `lib/stores/` | 数据持久化、Schema 与事务封装 | `store.mjs`, `store-ops.mjs`, `user-store.mjs`, `exam-store.mjs`, `org-store.mjs`, `org-schema.mjs`, `site-store.mjs`, `session-store.mjs`, `security-schema.mjs`, `scoped-key-store.mjs`, `feedback-store.mjs`, `learning-crud.mjs` |
+| `lib/services/` | 认证、权限计算、安全风控、AI、文档解析与运维 | `auth.mjs`, `org-auth.mjs`, `security-guard.mjs`, `security-policy.mjs`, `exam-security.mjs`, `exam-analytics.mjs`, `stats-detail.mjs`, `ai.mjs`, `doc-import.mjs`, `ip-intel.mjs`, `device-telemetry.mjs`, `totp.mjs`, `audit.mjs`, `login-log.mjs`, `auto-backup.mjs`, `db-restore.mjs`, `system-updater.mjs` |
+
+## 3. 核心数据表清单（23 张表）与级联清理不变量
+- **题库与内容**：`subjects`、`banks`、`questions`（支持 0~9 共 10 种题型，含实操答案图分离与交互实验脱敏）。
+- **用户与学情**：`users`、`user_progress`（`study_seconds` 独立列防覆盖）、`user_daily_stats`、`question_wrong_stats`。
+- **在线考试**：`exams`、`exam_sessions`（防作弊开考会话/切屏/超时）、`exam_submissions`。
+- **组织与分级权限**：`org_units`（4 级树：校/院/专业/班）、`org_managers`（多对多兼管）、`scoped_api_keys`。
+- **安全与会话**：`user_sessions`（支持即时吊销/踢下线）、`user_trusted_devices`、`invite_codes`、`ip_rules`、`ip_geo_cache`、`security_events`、`login_logs`、`audit_logs`。
+- **站点与反馈**：`kv_store`（站点配置、内容更新动态、已读游标、自动备份配置、安全策略等 JSON 键值）、`user_feedback`。
+
+### 必须维持的数据级联不变量
+1. 删题库 / 删题 / 跨库移动 / 智能去重 → 同步清理 `user_progress` 孤儿题号与 `question_wrong_stats`。
+2. 删用户 / 批量删用户 → 同步清理 `user_sessions`、`exam_sessions`、`org_managers`、`user_progress` 与未读公告记录。
+3. 删组织节点 → 同步解绑学员归属、停用关联 `invite_codes` 并清理失效 `scoped_api_keys`。
+4. 删考试或清空交卷 → 同步清理关联 `exam_sessions`。
+5. 改密 / 重置密码 / 冻结账号 → 即时吊销对应会话（`revokeOtherUserSessions` / `kickUserSessions`）。
+
+## 4. 权限角色与共享中间件（`lib/core/route-guards.mjs`）
+| 角色 / 凭据 | 解析入口 | 典型路由中间件 |
+|---|---|---|
+| 访客 | `getSiteConfig().allowGuestBrowse` | `requireGuestMw` |
+| 已登录普通学员 / 管理员 | Cookie `as_qb_user` + `user_sessions` 活性校验 | `requireLoggedInUser` / `requireLoggedInMw` |
+| 分级组织管理员 / 分级 API Key | `getActorContext`（计算 `manageableSet` 与 `strictDescSet`） | `requireOrgActorMw` + `guardScopedUser` / `guardScopedExam` |
+| 超级管理员 / 全局 `X-API-Key` | `isAdminRequest`（管理员账号、口令会话或全局 API Key） | `requireSuperAdminMw` |
+
+## 5. 前端运行内核与分层（`public/js/` + `public/css/`）
+- **核心入口**：`public/js/app.js`（Hash 路由 + 动态 `import()` 懒加载 + `routeRenderSeq` 竞态防抖）、`public/js/api.js`（薄门面 re-export）。
+- **内核层 `public/js/core/`**：
+  - `http.js`（`apiRequest`、SWR 分级内存缓存、顶栏加载条、`showToast`、`escapeHtml`）
+  - `progress-sync.js`（云端会话、全局设置、本地 AI 配置、刷题进度防抖云同步队列）
+  - `storage.js`（全站唯一允许触碰 `localStorage` / `sessionStorage` 的安全封装层）
+  - `store.js`（全局状态与正式离场路由守卫 `setBeforeLeaveGuard`）
+  - `view-host.js`（`mountViewScope`：切换路由自动 `AbortController.abort()` 并执行 `onCleanup`）
+- **组件层 `public/js/ui/`**：`surfaces.js`（`qs-pane` / `qs-tabs`）、`primitives.js`（`qs-seg`）、`menu.js`（`bindActionMenus`）、`ticker.js`（跑马灯）、`dialog.js`、`icons.js`、`nice-select.js`、`markdown.js`、`org-picker.js`。
+- **样式层叠顺序**：`main.css` → `ui-tokens.css` → `ui-kit.css` → `ui-surfaces.css` → `layout.css` / `views.css` / 模块样式 → `themes.css`（护眼底色 + 360° 环形色轮）→ `mobile.css`。
+
+## 6. E2E 回归强依赖 DOM 契约（`scripts/e2e-smoke.mjs`）
+修改相关页面时严禁破坏以下选择器与行为：
+- 题库中心顶部公告与考场跳转：`#banks-upcoming-exams #banks-go-exams`
+- 组织与学员在线会话面板：`.js-usr-tab[data-tab='sessions']`、`#ses-tbody .js-ses-open-group`、`.js-sg-kick`、`.js-sg-close`、`.js-ses-mode[data-mode='flat']`
+- 组织层级切换：`.js-org-lvl`
+- 个人中心彩蛋图鉴入口：`#acct-open-eggs`
+- 学习统计页签：`.stats-tab-btn`

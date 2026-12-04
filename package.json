@@ -12,7 +12,9 @@
     "test": "NODE_ENV=test TZ=Asia/Shanghai node --test tests/*.test.mjs",
     "check": "node scripts/check-repo.mjs",
     "e2e": "node scripts/e2e-smoke.mjs",
-    "seed:demo": "node scripts/seed-demo.mjs"
+    "seed:demo": "node scripts/seed-demo.mjs",
+    "version:bump": "node scripts/bump-version.mjs",
+    "hooks:install": "node scripts/install-hooks.mjs"
   },
   "dependencies": {
     "mammoth": "^1.13.0",

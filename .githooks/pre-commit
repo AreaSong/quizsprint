@@ -1,0 +1,4 @@
+#!/bin/sh
+set -e
+echo "[pre-commit] Running QuizSprint repo guardrails..."
+npm run check

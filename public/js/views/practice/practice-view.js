@@ -269,7 +269,7 @@ export const renderPracticeView = async (container, ctx) => {
   };
 
   const bindPersistentShell = () => {
-    bindPaneResizers({ container, settings, onSave: (side, w) => { if (side === "notes") settings.notesWidth = w; else { settings.asideWidth = w; aiWide = w >= 460; } saveGlobalSettings(settings); } });
+    bindPaneResizers({ container, settings, signal: viewSignal, onSave: (side, w) => { if (side === "notes") settings.notesWidth = w; else { settings.asideWidth = w; aiWide = w >= 460; } saveGlobalSettings(settings); } });
     const shell = container.querySelector(".practice-shell");
     bindActionMenus(shell, { signal: viewSignal, onSelect: ({ menuId, value }) => { if (menuId === "practice-mode" && value) { flushPendingNote(); mode = value; buildList(); renderMain(); } } });
     shell?.addEventListener("click", (e) => { if (e.target.closest("#btn-jump-note") && (window.innerWidth <= 960 || document.body.classList.contains("immersive-mode"))) syncNotesModalBody(); }, true);

@@ -2,7 +2,7 @@ const OFFSET_MS = 8 * 60 * 60 * 1000;
 
 const asDate = (input) => (input instanceof Date ? input : new Date(input));
 
-/** 与 lib/shanghai-time.mjs 同一套固定东八区换算。空值保持空白。 */
+/** 与 lib/core/shanghai-time.mjs 同一套固定东八区换算。空值保持空白。 */
 export const formatShanghaiIso = (input) => {
   if (input == null || input === "") return "";
   const date = asDate(input);

@@ -1,0 +1,49 @@
+---
+name: quizsprint-feature
+description: 在 QuizSprint 仓库中新增产品功能、后端接口、前端页面/面板或优化现有交互与布局时使用。严格落实四层后端架构、声明式路由、前端轻内核、单源头 UI 组件、数据级联清理、更新日志规范与全量验证闭环。不用于纯版本号发版（改用 quizsprint-release）或纯只读问答。
+---
+
+# QuizSprint 功能迭代与页面开发规范
+
+在动手修改前，先快速查阅 [AGENTS.md](../../../AGENTS.md) 与 [docs/ARCHITECTURE.md](../../../docs/ARCHITECTURE.md)，定位改动所属的准确分层，再按以下清单实施。
+
+## 1. 后端新增功能标准流程
+1. **数据存储与 Schema**：放 `lib/stores/<domain>-store.mjs`（建表/迁移放 `lib/core/db.mjs` 或专属 `*-schema.mjs`，多表写操作必须包 `withTx(db, ...)`）。
+2. **领域服务逻辑**：认证、安全风控、解析、统计汇总等逻辑放 `lib/services/<domain>.mjs`。
+3. **声明式 HTTP 路由**：
+   - 放 `lib/routes/<domain>-routes.mjs`，**必须使用 `createRouter()`（`lib/core/router.mjs`）+ 共享中间件（`lib/core/route-guards.mjs`）**，严禁手写 `if (method === ...)`。
+   - **路由顺序硬规则**：静态子路径（如 `/batch`、`/config`、`/revoke-others`）必须注册在 `:param` 动态参数路由之前。
+   - 在 `lib/routes/index.mjs` 按序挂载一行。
+4. **安全与权限边界核对**：
+   - 访客可见只读接口挂 `requireGuestMw`；普通用户写接口挂 `requireLoggedInUser`；分级管理接口挂 `requireOrgActorMw` 并校验 `guardScopedUser` / `guardScopedExam`；超管接口挂 `requireSuperAdminMw`。
+   - 写操作涉及删除/变更重要资源时：同步调用 `rc.audit?.(...)`，并检查关联表（`user_progress`、`exam_sessions`、`org_managers`、`invite_codes`、`scoped_api_keys`）的级联清理，避免孤儿数据。
+   - 新增考试/题库公开列表或题库预览时，确认脱敏敏感字段（`password`、`accessCode`、`answerImages`、`answers`）。
+5. **时间统一**：所有时间戳与日期计算统一使用 `lib/core/shanghai-time.mjs`（`UTC+08:00`）。
+
+## 2. 前端新增页面 / 组件标准流程
+1. **目录归属**：
+   - 新页面放 `public/js/views/<domain>/<name>-view.js`，在 `public/js/app.js` 的 `VIEW_LOADERS` 以动态 `import()` 懒加载注册。
+   - 跨页面复用功能放 `public/js/features/<feature>/`；通用 UI 控件放 `public/js/ui/`；底层原语放 `public/js/core/`。
+2. **视图生命周期（门禁强校验）**：
+   - 视图入口首行**必须调用 `const { signal, onCleanup } = mountViewScope("<name>")`**（来自 `public/js/core/view-host.js`）。
+   - 所有 `addEventListener` 传 `{ signal }`；每个 `await` 返回后先判断 `if (signal.aborted) return;`；定时器、外部控制器或水印副作用通过 `onCleanup(...)` 注册释放。
+3. **UI 单源头与存储红线（门禁强校验）**：
+   - 复用 `public/js/ui/surfaces.js`（`renderPaneHtml` / `renderTabsHtml`）、`primitives.js`（`renderSegmentedHtml`）、`menu.js`（`bindActionMenus`）、`dialog.js`（`openConfirmDialog` / `openFormDialog`）与 `.qs-pane` / `.qs-btn` / `.qs-seg` / `.qs-tabs` / `.qs-bar`。
+   - 严禁原生 `alert` / `confirm` / `prompt`；严禁直调 `localStorage` / `sessionStorage`（统一走 `public/js/core/storage.js`）；严禁绕过 `escapeHtml` 拼接未转义用户输入。
+   - 样式必须适配全套浅色/护眼/深色底色（使用 CSS 变量 `--surface` / `--line` / `--ink` / `--accent` 等，避免写死纯白/纯黑）。
+4. **E2E 关键 DOM 契约**：修改题库中心、个人中心、学习统计、组织与会话管理页面时，保留 `docs/ARCHITECTURE.md` 中列出的 E2E 核心选择器。
+
+## 3. 结构上限与更新日志
+- 单个源码/CSS 文件**严禁超过 500 行**（接近 450 行即应主动拆分子模块）；单函数尽量 `≤ 50` 行、嵌套 `≤ 3` 层。
+- 每次功能新增或问题修复**必须同步更新 `CHANGELOG.md`**：
+  - 使用东八区精确到秒时间戳 `TZ=Asia/Shanghai date "+%Y-%m-%d %H:%M:%S"`；
+  - 后台管理、安全治理、组织分级、运维排障与底层架构改动**必须标注 `[仅管理]`**；
+  - **严禁在 `CHANGELOG.md` 任何位置出现 `SQLite` 字样**（安全回归测试强拦截）。
+
+## 4. 交付前强制验证闭环
+新增后端接口或核心状态逻辑时，必须在 `tests/` 补充对应回归测试，然后按序执行并全部通过：
+```bash
+npm run check
+NODE_ENV=test npm test
+npm run e2e
+```

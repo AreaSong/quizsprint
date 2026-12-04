@@ -159,35 +159,7 @@ table.data-table tbody tr:hover {
 .qs-table tbody tr:last-child td,
 table.data-table tbody tr:last-child td { border-bottom: 0; }
 
-/* 4. 宽屏自适应多列网格与统一设置表单 */
-.qs-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-  gap: var(--qs-gap-md);
-  align-items: start;
-}
-.qs-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.qs-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.qs-form-section {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--qs-r-card);
-  padding: 16px 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.qs-form-section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--line);
-}
-.qs-form-section-head h3 { margin: 0; font-size: 0.9375rem; color: var(--ink); }
-
-/* 5. 旧类名全局令牌桥接（改 ui-tokens.css 即刻惠及全部历史视图） */
+/* 4. 旧类名全局令牌桥接（改 ui-tokens.css 即刻惠及全部历史视图与弹窗） */
 .panel {
   border-radius: var(--qs-r-card);
   border-color: var(--line);
@@ -210,17 +182,27 @@ textarea {
 .badge {
   border-radius: var(--qs-r-pill);
 }
+.dropdown-menu {
+  border-radius: var(--qs-r-pop);
+  box-shadow: var(--qs-shadow-pop);
+}
+.view-seg,
+.exam-seg {
+  border-radius: var(--qs-r-ctrl);
+}
+.view-seg-btn,
+.exam-seg-opt,
+.theme-seg-btn {
+  border-radius: calc(var(--qs-r-ctrl) - 2px);
+}
 
 /* 响应式适配 */
 @media (max-width: 1080px) {
   .qs-pane { height: auto; }
   .qs-pane-body { overflow-y: visible; }
-  .qs-grid--2,
-  .qs-grid--3 { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 860px) {
   .qs-pane-head,
   .qs-pane-body,
   .qs-pane-foot { padding-left: 10px; padding-right: 10px; }
-  .qs-grid { grid-template-columns: minmax(0, 1fr); }
 }

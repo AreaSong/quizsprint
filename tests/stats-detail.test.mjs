@@ -14,7 +14,8 @@ import {
   setUserRankingExcluded
 } from "../lib/stores/learning-crud.mjs";
 import { exportUserProgressBundle, importUserProgressBundle, saveSiteConfig } from "../lib/stores/site-store.mjs";
-import { buildPublicLeaderboard, getClassRankingSummary, getStatsDetail, getUserLearningItems, handleStatsDetailRoutes, recordStudyTime } from "../lib/services/stats-detail.mjs";
+import { handleStatsDetailRoutes } from "../lib/routes/stats-routes.mjs";
+import { buildPublicLeaderboard, getClassRankingSummary, getStatsDetail, getUserLearningItems, recordStudyTime } from "../lib/services/stats-detail.mjs";
 import { createStore } from "../lib/stores/store.mjs";
 import { createUserStore } from "../lib/stores/user-store.mjs";
 import { renderRankingTableHtml } from "../public/js/views/stats/ranking-view.js";

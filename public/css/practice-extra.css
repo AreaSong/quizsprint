@@ -3,10 +3,6 @@
 .type-pill[data-qtype="7"] { background: #fff7ed; color: #c2410c; }
 .type-pill[data-qtype="8"] { background: #ecfdf5; color: #15803d; }
 .type-pill[data-qtype="9"] { background: #f5f3ff; color: #6d28d9; }
-:root[data-theme="dark"] .type-pill[data-qtype="6"] { background: rgba(6, 182, 212, .16); color: #67e8f9; }
-:root[data-theme="dark"] .type-pill[data-qtype="7"] { background: rgba(249, 115, 22, .16); color: #fdba74; }
-:root[data-theme="dark"] .type-pill[data-qtype="8"] { background: rgba(34, 197, 94, .16); color: #86efac; }
-:root[data-theme="dark"] .type-pill[data-qtype="9"] { background: rgba(139, 92, 246, .18); color: #c4b5fd; }
 
 .md-content { font-size: 0.875rem; line-height: 1.7; word-break: break-word; }
 .md-content p { margin: 0 0 8px; }
@@ -209,10 +205,8 @@ body.is-resizing, body.is-resizing * { cursor: col-resize !important; user-selec
 
 /* AI 助教深色用户气泡底部操作栏对比度修复 */
 .ai-msg.user .ai-msg-actions { border-top-color: rgba(255, 255, 255, 0.24); }
-.ai-msg.user .ai-msg-actions .link-btn,
 .ai-msg.user .ai-msg-actions .ai-act-btn,
 .ai-msg.user .ai-msg-actions .muted-text { color: rgba(255, 255, 255, 0.88); }
-.ai-msg.user .ai-msg-actions .link-btn:hover,
 .ai-msg.user .ai-msg-actions .ai-act-btn:hover { color: #ffffff; text-decoration: underline; }
 
 /* 30 秒问题复现录制悬浮状态条 */

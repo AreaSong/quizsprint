@@ -131,7 +131,7 @@ const buildPreviewHtml = ({ questions, errors }, dryMap, previewLimit) => {
 };
 
 export const renderImportView = (container, ctx) => {
-  mountViewScope("import");
+  const { signal } = mountViewScope("import");
   const { banks, activeBankId, isAdmin, onRequireLogin, onRefreshBanks, onSelectBank } = ctx;
   const targetBank = banks.find((b) => b.id === activeBankId) || banks[0];
   if (!targetBank) return void (container.innerHTML = '<div class="panel"><p class="muted-text">请先在“题库中心”创建一个题库。</p></div>');
@@ -197,7 +197,7 @@ export const renderImportView = (container, ctx) => {
   textarea.addEventListener("input", () => { sourceMode = "text"; renderPreview(); });
   chapterEl.addEventListener("input", () => renderPreview());
   container.querySelector("#imp-clean-btn").addEventListener("click", (e) => { e.stopPropagation(); cleanMenu.hidden = !cleanMenu.hidden; });
-  container.addEventListener("click", (e) => { if (!cleanMenu.hidden && !e.target.closest("#imp-clean-wrap")) cleanMenu.hidden = true; });
+  container.addEventListener("click", (e) => { if (!cleanMenu.hidden && !e.target.closest("#imp-clean-wrap")) cleanMenu.hidden = true; }, { signal });
   container.querySelectorAll("[data-tool]").forEach((btn) => btn.addEventListener("click", () => {
     const fn = CLEAN_TOOLS[btn.dataset.tool];
     if (!fn) return;
@@ -218,6 +218,7 @@ export const renderImportView = (container, ctx) => {
     try {
       if (name.endsWith(".json")) {
         const json = JSON.parse(await file.text());
+        if (signal.aborted) return;
         const items = Array.isArray(json) ? json : (Array.isArray(json.questions) ? json.questions : []);
         const valid = []; const errs = [];
         items.forEach((it, i) => {

@@ -16,7 +16,7 @@
   - **分级组织管理员**：支持四级组织架构（学院 → 专业 → 年级 → 班级）与多对多兼管，可管理管辖范围内的学员、组织节点、邀请码、发考阅卷与班内排行榜。
   - **超级管理员**：支持新建/合并/加密/删除题库、批量导题（纯文本/Word/Excel/PDF/JSON/AI）、单题图文录入与批量管理、**学号/花名册批量建号**、全站发考与人工/AI 辅助阅卷、配置考试日程与定时自动备份策略、**网页内一键 Git 更新与自动重启**。
 - **全题型深度刷题与移动端体验**
-  - 完整覆盖单选、多选、不定项选择、判断、填空、简答、实操、排序拖动、拖拽配对与交互实验题（题型 `0-9`），支持刷题图片灯箱放大、桌面键盘快捷键（`A-F` / `1-6` 选答案、`Enter` 确认、`←` / `→` 切题）、沉浸模式与 6 套阅读底色/8 种主题色。
+  - 完整覆盖单选、多选、不定项选择、判断、填空、简答、实操、排序拖动、拖拽配对与交互实验题（题型 `0-9`），支持刷题图片灯箱放大、桌面键盘快捷键（`A-F` / `1-6` 选答案、`Enter` 确认、`←` / `→` 切题）、沉浸模式与多套护眼底色 / 8 种主题色 / 360° 环形色轮。
   - **移动端专项适配**：保持标准阅读字号不变，随窄屏等比收紧控件尺寸；题库模式与统计筛选项支持单行横向滑动轨道，刷题页支持跟手左右滑动切题与长题平滑上下滚动。
   - 正式发考支持按题型抽题配分、手动勾选组固定卷、开考/截止时间窗口、限考次数、交卷隐藏答案与防切屏禁复制；首页支持单行流式「考试安排」信息条与自动倒计时。
 - **AI 助教与智能模型拉取（零服务端泄露风险）**：每位用户在浏览器本地填写自己的 OpenAI 兼容 API Key（仅存当前浏览器 `localStorage`），支持一键拉取并下拉选择可用模型，解锁 AI 深度解析、1v1 追问、AI 搜题与 AI 一键出题。
@@ -30,12 +30,14 @@
 
 ```text
 .
-├── server.mjs               # HTTP 入口与核心 REST 路由（含题库/内容更新日志记录）
-├── lib/                     # 认证、题干清洗、SQLite、用户批建、考试、文档导入、AI、定时备份与更新探测
-├── public/                  # 前端 SPA（无构建依赖，原生 ES Modules + SWR 内存缓存）
+├── server.mjs               # 纯启动、HTTP 安全管道、静态缓存与优雅退出装配入口
+├── lib/                     # 四层后端架构：core/（底座）· routes/（声明式路由）· stores/（存储）· services/（业务服务）
+├── public/                  # 零构建原生 ES Modules SPA（core/ · ui/ · features/ · labs/ · views/<业务域>）
 ├── tests/                   # 自动化回归测试用例（npm test）
-├── docs/                    # 完整使用指南（Markdown / PDF / Word）
-├── scripts/                 # 演示样例初始化与端到端冒烟脚本 (npm run seed:demo)
+├── docs/                    # 完整使用指南（USER_GUIDE.md）与系统架构速查地图（ARCHITECTURE.md）
+├── scripts/                 # 质量门禁 (check-repo) · 一键发版 (bump-version) · Hook 安装 · 演示初始化 · E2E 冒烟
+├── .agents/skills/          # 项目专属 AI 协作技能（功能开发与版本发布闭环）
+├── .githooks/               # 仓库受控 pre-commit 提交门禁（npm run hooks:install）
 ├── deploy/                  # PM2 (ecosystem.config.cjs) 与 systemd (quizsprint.service) 托管模板
 ├── data/                    # SQLite 数据库、自动备份与上传图片目录（运行期文件已忽略）
 ├── userscript/              # 配套浏览器油猴脚本 AreaSong.user.js
@@ -81,9 +83,10 @@ docker compose up -d --build
 
 ## 文档与变更日志
 
-- 📘 **[完整使用指南 (docs/USER_GUIDE.md)](./docs/USER_GUIDE.md)** — 涵盖全角色操作、9 种题型/背题、AI 助教、学号批建、灾备与生产部署 FAQ
+- 📘 **[完整使用指南 (docs/USER_GUIDE.md)](./docs/USER_GUIDE.md)** — 涵盖全角色操作、10 种题型/背题、AI 助教、学号批建、灾备与生产部署 FAQ
+- 🗺 **[系统架构地图 (docs/ARCHITECTURE.md)](./docs/ARCHITECTURE.md)** — 请求管道、23 张数据表级联不变量、权限矩阵与 E2E DOM 契约
 - 📋 **[更新日志 (CHANGELOG.md)](./CHANGELOG.md)** — 完整语义化版本记录与功能/安全变更追踪
-- 🛠 **[协作开发规范 (AGENTS.md)](./AGENTS.md)** — 代码结构限制、更新日志规范与提交前强制验证门禁
+- 🛠 **[协作开发规范 (AGENTS.md)](./AGENTS.md)** — 四层目录蓝图、更新日志规范与提交前强制验证门禁
 - 📄 **[开源协议 (LICENSE)](./LICENSE)** — MIT License
 
 ## 外部 CRUD API 与油猴联动

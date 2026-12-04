@@ -113,7 +113,7 @@ const saveHideLeaderboard = async (input, ctx) => {
   }
 };
 
-const loadMySecurityBox = async (container) => {
+const loadMySecurityBox = async (container, signal) => {
   const box = container.querySelector("#acct-sec-body");
   if (!box) return;
   try {
@@ -121,6 +121,7 @@ const loadMySecurityBox = async (container) => {
       apiRequest("/api/user/sessions", { fresh: true }),
       apiRequest("/api/user/login-history", { fresh: true })
     ]);
+    if (signal?.aborted) return;
     const sessions = sesRes.sessions || [];
     const logs = (logRes.logs || []).slice(0, 10);
     box.innerHTML = `
@@ -236,7 +237,7 @@ const readAvatarDataUrl = async (file) => {
   });
 };
 
-const bindAccountActions = (container, ctx) => {
+const bindAccountActions = (container, ctx, signal) => {
   const avatarFile = container.querySelector("#acct-avatar-file");
   container.querySelector("#acct-avatar-pick")?.addEventListener("click", () => avatarFile?.click());
   avatarFile?.addEventListener("change", async (e) => {
@@ -284,17 +285,17 @@ const bindAccountActions = (container, ctx) => {
       await loadMySecurityBox(container);
     } catch (err) { showToast(err.message, "bad"); }
   });
-  loadMySecurityBox(container);
+  loadMySecurityBox(container, signal);
 };
 
 export const renderAccountView = (container, ctx = {}) => {
-  mountViewScope("account");
+  const { signal } = mountViewScope("account");
   const user = getCloudUser();
   if (!user) {
     container.innerHTML = renderGuestHtml();
-    container.querySelector("#acct-login")?.addEventListener("click", () => ctx.onRequireUserLogin?.());
+    container.querySelector("#acct-login")?.addEventListener("click", () => ctx.onRequireUserLogin?.(), { signal });
     return;
   }
   container.innerHTML = renderAccountHtml(user);
-  bindAccountActions(container, ctx);
+  bindAccountActions(container, ctx, signal);
 };

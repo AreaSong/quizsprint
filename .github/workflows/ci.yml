@@ -28,3 +28,8 @@ jobs:
           NODE_ENV: test
           TZ: Asia/Shanghai
         run: npm test
+
+      - name: Run headless browser E2E smoke test
+        env:
+          TZ: Asia/Shanghai
+        run: npm run e2e

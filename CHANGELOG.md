@@ -6,6 +6,12 @@
 ## [1.4.0] - 2026-12-03 23:35:20
 
 ### 体验优化与功能演进
+- **[2026-12-04 17:43:36] 独立架构复核修复与全站细节收官**：
+  - **修复前端事件泄漏与深色交互实验题标签配色**：修复「批量导题」视图反复进入时在根容器残留点击监听的问题，并补齐个人中心、系统维护与刷题分栏拖拽的路由卸载 `signal` 保护；修复 `midnight` / 黑板 / 终端 / 鎏金等深色底色下交互实验题（`data-qtype="9"`）题型胶囊回退浅色底的配色问题；清理统计/管理/刷题扩展样式表中约 90 行遗留死类与冲突规则，补齐旧版下拉菜单与分段控件的全局令牌桥接，并同步更新使用指南权限表与目录说明。
+  - [仅管理] **后端统计路由彻底归位、门禁升级与容器构建隔离**：将原位于服务/存储层的 10 条学情与排行路由独立收归 `lib/routes/stats-routes.mjs`，并将 `requireLoggedInMw` 改为完全自包含中间件；升级 `scripts/check-repo.mjs` 纳入 `tests/` 全量语法检查、强校验 `mountViewScope` 返回值捕获及 9 处版本号一致；补齐 `.gitignore` 全局 `.db` 规则与 `.dockerignore` 构建上下文隔离（屏蔽 `.env*`、`.agents`、`.githooks` 与私有临时目录）。
+- **[2026-12-04 17:23:58] [仅管理] 补全 AI 原生协作体系、版本发布自动化与全栈 CI 门禁闭环**：
+  - [仅管理] 新增项目专属技能 `.agents/skills/quizsprint-feature` 与 `.agents/skills/quizsprint-release`、多 Agent 统一入口 `CLAUDE.md` 与开发者架构速查地图 `docs/ARCHITECTURE.md`（沉淀 23 张数据表级联不变量、权限矩阵与 E2E DOM 契约）；
+  - [仅管理] 增强 `scripts/check-repo.mjs` 静态架构门禁（补齐版本号 8 处一致性、视图 `mountViewScope`、后端路由 `createRouter` 与日志脱敏前置拦截），新增一键发版脚本 `scripts/bump-version.mjs`（`npm run version:bump`）与仓库受控 `.githooks/pre-commit`（`npm run hooks:install`），并将无头浏览器 `npm run e2e` 纳入 GitHub Actions CI 全栈回归流水线。
 - **[2026-12-04 17:11:09] 前后端架构分层重构、自动化质量门禁与底层全面优化**：
   - **首屏按需懒加载与刷新提速**：前端全部 13 个视图模块升级为原生动态 `import()` 按需加载，普通学员访问首页不再预下载管理后台与无关页面代码；静态脚本与样式升级为 `Cache-Control: no-cache` + 弱 `ETag` 304 协商缓存，文件未改动零流量瞬时命中、发版刷新仍立即可见最新内容；
   - **前端分层模块化、轻内核闭环与样式精简**：将前端重构为 `core / ui / features / labs / views/<业务域>` 清晰目录结构，拆薄 `public/js/api.js` 为聚合门面并解耦 `core/http.js`、`progress-sync.js`、`store.js`、`storage.js`、`view-host.js`；全站 `localStorage` 与 `sessionStorage` 读写 100% 统一安全收口（完整保留既有数据键名）；全部 14 个视图（含关于页与在线考场）接入统一卸载生命周期；深度清理 300+ 行废弃与重复 CSS 规则，同步修复刷题底栏移动端快捷按钮在桌面端误显示问题。

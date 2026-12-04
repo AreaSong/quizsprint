@@ -270,7 +270,7 @@ export const bindSwipeNav = (el, onPrev, onNext) => {
 };
 
 /** 绑定刷题页三栏之间的拖拽调整宽度与双击恢复默认宽度 */
-export const bindPaneResizers = ({ container, settings, onSave }) => {
+export const bindPaneResizers = ({ container, settings, onSave, signal }) => {
   const shell = container.querySelector(".practice-shell");
   const layout = container.querySelector(".practice-layout");
   if (!shell || !layout) return;
@@ -319,8 +319,9 @@ export const bindPaneResizers = ({ container, settings, onSave }) => {
         document.body.classList.remove("is-resizing");
         onSave?.(side, latestW);
       };
-      window.addEventListener("mousemove", onMove);
-      window.addEventListener("mouseup", onUp);
+      window.addEventListener("mousemove", onMove, { signal });
+      window.addEventListener("mouseup", onUp, { signal });
+      signal?.addEventListener("abort", () => { handle.classList.remove("dragging"); document.body.classList.remove("is-resizing"); }, { once: true });
     });
   });
 };

@@ -1,5 +1,12 @@
 # QuizSprint 项目协作与开发规范
 
+## 项目专属 AI 协作入口与架构地图
+- **系统架构与数据模型速查**：[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)（23 张表、级联清理不变量、权限矩阵与 E2E DOM 契约）。
+- **项目级专属技能（`.agents/skills/`）**：
+  - 功能迭代 / 页面改造：[.agents/skills/quizsprint-feature/SKILL.md](./.agents/skills/quizsprint-feature/SKILL.md)
+  - 版本升级 / 发布校验：[.agents/skills/quizsprint-release/SKILL.md](./.agents/skills/quizsprint-release/SKILL.md)
+- **多 Agent 入口**：根目录 [CLAUDE.md](./CLAUDE.md) 统一指向本文件与上述技能，确保不同 AI 工具遵循同一套工程规范。
+
 ## 技术栈与分层目录结构
 - **运行环境**：Node.js `>= 22.5`（使用内置 `node:sqlite`，零构建工具链，前端为原生 ES Modules SPA）。
 - **后端分层（`server.mjs` + `lib/`）**：
@@ -39,11 +46,11 @@
 2. **管理员专属日志隔离（严禁泄露给普通用户）**：
    - 凡涉及**管理后台功能、安全治理/IP/风控/审计/2FA、组织架构与分级管理员管理、批量建号/导题治理、服务端运维/定时备份/一键更新、`X-API-Key` 或服务端内部排障**的更新条目，**必须添加 `[仅管理]` 标记**（格式：`- **[YYYY-MM-DD HH:MM:SS] [仅管理] 标题**：...`，或在混合条目的管理专属子项前加 `  - [仅管理] ...`）。
    - 系统后端（[lib/core/version.mjs](./lib/core/version.mjs) `filterChangelogForRole`）会自动对未登录访客与普通学员彻底隐藏 `[仅管理]` 条目及其子项（并自动移除过滤后的空小节），仅管理员登录后可见，切勿将后台管理变更直接暴露在普通用户更新日志或未读公告中。
-3. **版本号同步**：升级版本号时，必须同步更新 [package.json](./package.json)、[README.md](./README.md)、[CHANGELOG.md](./CHANGELOG.md) 以及 `lib/core/version.mjs`、`public/index.html`、`public/js/features/shell/site-shell.js`、`public/js/views/system/system-view.js`、`public/js/views/account/about-view.js` 中的默认回退版本号。
+3. **版本号同步**：升级版本号时，**必须使用 `npm run version:bump -- <x.y.z>`** 自动同步更新 [package.json](./package.json)、[README.md](./README.md)、[CHANGELOG.md](./CHANGELOG.md) 以及 `lib/core/version.mjs`、`public/index.html`、`public/js/features/shell/site-shell.js`、`public/js/views/system/system-view.js`、`public/js/views/account/about-view.js`（由 [scripts/check-repo.mjs](./scripts/check-repo.mjs) 强制校验一致性）。
 4. **运行期题库/题目更新动态**：管理员通过接口创建题库、录题、批量导题或发布考试时，系统会自动调用 `appendContentUpdate` 写入 `content_updates`；人工整理或导入重要题库后也可在页脚版本号弹窗内的「题库与内容更新动态」补充说明。
 
-## 改动后强制验证命令
-每次提交或交付前必须运行并全部通过：
+## 改动后强制验证命令与本地提交钩子
+首次克隆或切换环境建议执行 `npm run hooks:install` 启用 `.githooks/pre-commit`（提交前自动执行全仓门禁）。每次提交或交付前必须运行并全部通过：
 ```bash
 npm run check
 NODE_ENV=test npm test

@@ -4,21 +4,11 @@
 
 .admin-table-wrap {
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--qs-r-ctrl, 10px);
   background: var(--surface);
   overflow: auto;
 }
 .admin-table-wrap table.data-table { margin-top: 0; }
-.admin-table-wrap table.data-table thead th {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--surface-soft);
-  border-bottom: 1px solid var(--line-strong);
-  white-space: nowrap;
-}
-.admin-table-wrap table.data-table tbody td { vertical-align: middle; }
-.admin-table-wrap table.data-table tbody tr:hover td { background: var(--surface-soft); }
 
 .batch-bar {
   display: flex;

@@ -133,6 +133,7 @@ const pollUntilReady = async (outputEl) => {
 };
 
 export const renderSystemView = async (container, ctx) => {
+  const { signal } = mountViewScope("system");
   const { isAdmin, onRequireLogin } = ctx;
   if (!isAdmin) {
     container.innerHTML = `
@@ -143,7 +144,7 @@ export const renderSystemView = async (container, ctx) => {
         <button id="sys-go-admin" class="btn primary tiny">管理员账号登录</button>
       </div>
     `;
-    container.querySelector("#sys-go-admin")?.addEventListener("click", onRequireLogin);
+    container.querySelector("#sys-go-admin")?.addEventListener("click", onRequireLogin, { signal });
     return;
   }
 
@@ -219,9 +220,9 @@ export const renderSystemView = async (container, ctx) => {
   };
 
   try { await loadAll(); }
-  catch (err) { container.innerHTML = `<div class="panel"><p class="muted-text">${escapeHtml(err.message)}</p></div>`; return; }
+  catch (err) { if (!signal.aborted) container.innerHTML = `<div class="panel"><p class="muted-text">${escapeHtml(err.message)}</p></div>`; return; }
+  if (signal.aborted) return;
 
-  mountViewScope("system");
   let sysTab = "all";
   const renderPage = () => {
     const tabs = [

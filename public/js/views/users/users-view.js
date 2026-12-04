@@ -160,6 +160,7 @@ const randomPwd6 = () => {
 };
 
 export const renderUsersView = async (container, ctx) => {
+  const { signal } = mountViewScope("users");
   const { isAdmin, isOrgManager, onRequireLogin } = ctx;
   const canAccess = Boolean(isAdmin || isOrgManager);
   if (!canAccess) {
@@ -171,7 +172,7 @@ export const renderUsersView = async (container, ctx) => {
         <button id="u-go-admin" class="btn primary tiny">管理员账号登录</button>
       </div>
     `;
-    container.querySelector("#u-go-admin")?.addEventListener("click", onRequireLogin);
+    container.querySelector("#u-go-admin")?.addEventListener("click", onRequireLogin, { signal });
     return;
   }
 
@@ -213,7 +214,8 @@ export const renderUsersView = async (container, ctx) => {
   };
 
   try { await loadUsers(); }
-  catch (err) { container.innerHTML = `<div class="panel"><p class="muted-text">${escapeHtml(err.message)}</p></div>`; return; }
+  catch (err) { if (!signal.aborted) container.innerHTML = `<div class="panel"><p class="muted-text">${escapeHtml(err.message)}</p></div>`; return; }
+  if (signal.aborted) return;
 
   container.innerHTML = buildUsersShellHtml(regPolicy, isAdmin);
   const statsEl = container.querySelector("#usr-stats");
