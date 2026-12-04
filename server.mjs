@@ -25,6 +25,7 @@ import { createAdminPasswordSession, enforceRequestSecurity, ensureTrackedSessio
 import { evaluateBruteForceAfterFail, notifySecurityWebhook } from "./lib/security-policy.mjs";
 import { revokeSession } from "./lib/session-store.mjs";
 import { appendContentUpdate, getSiteConfig } from "./lib/site-store.mjs";
+import { createStaticFileHandler } from "./lib/static-server.mjs";
 import { createStore } from "./lib/store.mjs";
 import { startUpdateProbeScheduler } from "./lib/system-updater.mjs";
 import { createUserStore } from "./lib/user-store.mjs";
@@ -43,20 +44,6 @@ initAuthSecret(getDb(DATA_DIR));
 const store = createStore(DATA_DIR);
 const userStore = createUserStore(DATA_DIR);
 const examStore = createExamStore(DATA_DIR);
-
-const MIME_TYPES = {
-  ".html": "text/html; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".webp": "image/webp",
-  ".gif": "image/gif"
-};
 
 const TEMPLATE = {
   说明: "type：0单选 1多选 2填空 3判断 4简答 5不定项 6实操 7排序拖动 8拖拽配对 9交互实验。options 仅客观选择/判断/交互实验填写；answers 填正确答案正文。",
@@ -94,39 +81,12 @@ const sendDownload = (res, filename, payload) => {
   res.end(`${JSON.stringify(payload, null, 2)}\n`);
 };
 
-const serveSafeFile = (baseDir, relPath, res) => {
-  const absBase = path.resolve(baseDir);
-  const resolved = path.resolve(absBase, relPath);
-  if (!resolved.startsWith(absBase + path.sep) && resolved !== absBase) {
-    return sendJson(res, 403, { code: 403, msg: "禁止访问" }), true;
-  }
-  if (!fs.existsSync(resolved) || fs.statSync(resolved).isDirectory()) return false;
-  const realBase = fs.realpathSync(absBase);
-  const realFile = fs.realpathSync(resolved);
-  if (!realFile.startsWith(realBase + path.sep) && realFile !== realBase) {
-    return sendJson(res, 403, { code: 403, msg: "禁止访问" }), true;
-  }
-  const ext = path.extname(realFile).toLowerCase();
-  const isCodeAsset = [".html", ".css", ".js", ".mjs"].includes(ext);
-  const isUpload = absBase === path.resolve(UPLOADS_DIR);
-  res.writeHead(200, applySecurityHeaders({
-    "Content-Type": MIME_TYPES[ext] || "application/octet-stream",
-    "Cache-Control": isCodeAsset ? "no-store, no-cache, must-revalidate" : "public, max-age=300",
-    ...(isCodeAsset ? { "CDN-Cache-Control": "no-store" } : {}),
-    ...(isUpload ? { "Content-Security-Policy": "default-src 'none'; sandbox" } : {})
-  }));
-  if (ext === ".html" && absBase === path.resolve(PUBLIC_DIR)) {
-    const html = fs.readFileSync(realFile, "utf8")
-      .replace(/(href="\/css\/[^"]+\.css)(")/g, `$1?v=${APP_VERSION}$2`)
-      .replace(/(src="\/js\/app\.js)(")/g, `$1?v=${APP_VERSION}$2`);
-    res.end(html);
-    return true;
-  }
-  const stream = fs.createReadStream(realFile);
-  stream.on("error", () => { if (!res.writableEnded) res.destroy(); });
-  stream.pipe(res);
-  return true;
-};
+const serveSafeFile = createStaticFileHandler({
+  publicDir: PUBLIC_DIR,
+  uploadsDir: UPLOADS_DIR,
+  appVersion: APP_VERSION,
+  sendJson
+});
 
 const readRawBody = (req, limit = MAX_RAW_BODY_BYTES) => new Promise((resolve, reject) => {
   let size = 0;
@@ -451,12 +411,12 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "GET" && url.pathname.startsWith("/uploads/")) {
       if (!requireGuestAllowed(req, res)) return;
-      if (serveSafeFile(UPLOADS_DIR, url.pathname.slice(9), res)) return;
+      if (serveSafeFile(UPLOADS_DIR, url.pathname.slice(9), req, res)) return;
     }
     if (req.method === "GET") {
       const rel = url.pathname === "/" || url.pathname === "/admin" ? "index.html" : url.pathname.replace(/^\/+/, "");
-      if (serveSafeFile(PUBLIC_DIR, rel, res)) return;
-      serveSafeFile(PUBLIC_DIR, "index.html", res);
+      if (serveSafeFile(PUBLIC_DIR, rel, req, res)) return;
+      serveSafeFile(PUBLIC_DIR, "index.html", req, res);
       return;
     }
     sendJson(res, 404, { code: 404, msg: "资源不存在" });

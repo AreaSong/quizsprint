@@ -1,6 +1,7 @@
 import { openQuestionAiDrawer } from "../ai-drawer.js";
 import { apiRequest, escapeHtml, getCloudUser, replaceLocalBankCache, showToast, TYPE_LABELS } from "../api.js";
 import { syncSecurityWatermark } from "../client-telemetry.js";
+import { clearBeforeLeaveGuard, setBeforeLeaveGuard } from "../core/store.js";
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { closeActiveStudioModal } from "../labs/se-lab-modal.js";
 import { renderRichMarkdown } from "../markdown.js";
@@ -237,7 +238,7 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
     if (timer) { clearInterval(timer); timer = null; }
     document.removeEventListener("visibilitychange", onVis);
     window.removeEventListener("beforeunload", onBeforeUnload);
-    window.__qsBeforeLeaveGuard = null;
+    clearBeforeLeaveGuard();
   };
 
   const startTimerLoop = () => {
@@ -306,12 +307,12 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
 
   document.addEventListener("visibilitychange", onVis);
   window.addEventListener("beforeunload", onBeforeUnload);
-  window.__qsBeforeLeaveGuard = async () => {
+  setBeforeLeaveGuard(async () => {
     if (finished) return true;
     const ok = await openConfirmDialog({ title: "确认离开考场", message: "当前考试尚未交卷，离开后计时不会暂停（草稿已保存）。确定离开吗？", confirmText: "暂时离开" });
     if (ok) cleanupSession();
     return ok;
-  };
+  });
   activeExamCleanup = cleanupSession;
 
   container.innerHTML = `

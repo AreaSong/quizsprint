@@ -11,20 +11,26 @@ import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, op
 import { createAdminUpdateWatcher, initSystemAndDisclaimerModals } from "./system-modal.js";
 import { maybeShowUnreadUpdatesModal, syncUpdateRedDots } from "./update-notice.js";
 import { initUserCloudSync, syncUserCloudStateOnAuth } from "./user-sync.js";
+import { appState, patchAppState, runBeforeLeaveGuard } from "./core/store.js";
 import { cleanupActiveViewScope } from "./core/view-host.js";
-import { renderAboutView } from "./views/about-view.js";
-import { renderAccountView } from "./views/account-view.js";
-import { renderBanksView } from "./views/banks-view.js";
-import { renderExamsView } from "./views/exams-view.js";
-import { renderImportView } from "./views/import-view.js";
-import { renderLearningView } from "./views/learning-view.js";
-import { renderManageView } from "./views/manage-view.js";
-import { cleanupActivePracticeView, renderPracticeView } from "./views/practice-view.js";
-import { renderRankingView } from "./views/ranking-view.js";
-import { renderSearchView } from "./views/search-view.js";
-import { renderStatsView } from "./views/stats-view.js";
-import { renderSystemView } from "./views/system-view.js";
-import { renderUsersView } from "./views/users-view.js";
+
+/** 全站 13 个视图按需动态懒加载，普通学员访问首页不再下载管理后台与实验画布代码 */
+const VIEW_LOADERS = {
+  banks: () => import("./views/banks-view.js").then((m) => m.renderBanksView),
+  practice: () => import("./views/practice-view.js").then((m) => m.renderPracticeView),
+  exams: () => import("./views/exams-view.js").then((m) => m.renderExamsView),
+  search: () => import("./views/search-view.js").then((m) => m.renderSearchView),
+  learning: () => import("./views/learning-view.js").then((m) => m.renderLearningView),
+  stats: () => import("./views/stats-view.js").then((m) => m.renderStatsView),
+  ranking: () => import("./views/ranking-view.js").then((m) => m.renderRankingView),
+  account: () => import("./views/account-view.js").then((m) => m.renderAccountView),
+  about: () => import("./views/about-view.js").then((m) => m.renderAboutView),
+  manage: () => import("./views/manage-view.js").then((m) => m.renderManageView),
+  import: () => import("./views/import-view.js").then((m) => m.renderImportView),
+  users: () => import("./views/users-view.js").then((m) => m.renderUsersView),
+  system: () => import("./views/system-view.js").then((m) => m.renderSystemView)
+};
+let routeRenderSeq = 0;
 
 const ROUTE_TITLES = {
   banks: "题库中心", practice: "在线刷题", exams: "在线考试", search: "搜题中心",
@@ -45,20 +51,6 @@ const userMenuWrap = document.getElementById("user-menu-wrap");
 const userModal = document.getElementById("user-modal");
 const aiModal = document.getElementById("ai-modal");
 
-const appState = {
-  route: "banks",
-  routeParams: {},
-  banks: [],
-  subjects: [],
-  activeBankId: localStorage.getItem("as_qb_active_bank") || "",
-  isAdmin: false,
-  isOrgManager: false,
-  canAccessAdmin: false,
-  manageableOrgIds: [],
-  registrationMode: "open",
-  siteInfo: null
-};
-
 let userRegisterMode = false;
 let requireAdminPrompt = false;
 let userDropdownOpen = false;
@@ -67,12 +59,11 @@ const updateWatcher = createAdminUpdateWatcher();
 
 const syncBankSelection = () => {
   if (!appState.banks.length) {
-    appState.activeBankId = "";
+    patchAppState({ activeBankId: "" });
     return;
   }
   if (!appState.banks.some((b) => b.id === appState.activeBankId)) {
-    appState.activeBankId = appState.banks[0].id;
-    localStorage.setItem("as_qb_active_bank", appState.activeBankId);
+    patchAppState({ activeBankId: appState.banks[0].id });
   }
 };
 
@@ -240,19 +231,15 @@ preSyncRouteFromHash();
 
 const navigate = async (route, params = {}, { fromHash = false } = {}) => {
   const nextRoute = VALID_ROUTES.has(route) ? route : "banks";
-  if (typeof window.__qsBeforeLeaveGuard === "function") {
-    const ok = await window.__qsBeforeLeaveGuard(nextRoute, params);
-    if (!ok) {
-      if (fromHash) {
-        const stayHash = buildHashForRoute(appState.route, appState.routeParams);
-        if (location.hash !== stayHash) history.replaceState(null, "", stayHash);
-      }
-      return;
+  if (!(await runBeforeLeaveGuard(nextRoute, params))) {
+    if (fromHash) {
+      const stayHash = buildHashForRoute(appState.route, appState.routeParams);
+      if (location.hash !== stayHash) history.replaceState(null, "", stayHash);
     }
+    return;
   }
   if (params.bankId && appState.banks.some((b) => b.id === params.bankId)) {
-    appState.activeBankId = params.bankId;
-    localStorage.setItem("as_qb_active_bank", params.bankId);
+    patchAppState({ activeBankId: params.bankId });
   }
   if (hasNavigatedOnce && nextRoute === appState.route && !Object.keys(params).length && !Object.keys(appState.routeParams || {}).length) {
     return;
@@ -264,7 +251,7 @@ const navigate = async (route, params = {}, { fromHash = false } = {}) => {
   appState.route = nextRoute;
   appState.routeParams = params;
   appMain.classList.toggle("practice-full", nextRoute === "practice");
-  if (nextRoute !== "practice") { cleanupActivePracticeView(); document.body.classList.remove("immersive-mode"); }
+  if (nextRoute !== "practice") { cleanupActiveViewScope(); document.body.classList.remove("immersive-mode"); }
   if (!fromHash) {
     const targetHash = buildHashForRoute(nextRoute, { ...params, ...(nextRoute === "practice" && !params.bankId ? { bankId: appState.activeBankId } : {}) });
     if (location.hash !== targetHash) {
@@ -291,10 +278,7 @@ const renderCurrentView = () => {
     isLoggedIn: Boolean(appState.isAdmin || getCloudUser()),
     siteInfo: appState.siteInfo,
     routeParams: appState.routeParams,
-    onSelectBank: (id) => {
-      appState.activeBankId = id;
-      localStorage.setItem("as_qb_active_bank", id);
-    },
+    onSelectBank: (id) => patchAppState({ activeBankId: id }),
     onNavigate: navigate,
     setFocusMode,
     onRefreshBanks: async () => { await refreshBanks(true); renderCurrentView(); },
@@ -315,19 +299,17 @@ const renderCurrentView = () => {
   }
 
   cleanupActiveViewScope();
-  if (appState.route === "banks") renderBanksView(appMain, ctx);
-  else if (appState.route === "practice") renderPracticeView(appMain, ctx);
-  else if (appState.route === "exams") renderExamsView(appMain, ctx);
-  else if (appState.route === "search") renderSearchView(appMain, ctx);
-  else if (appState.route === "learning") renderLearningView(appMain, ctx);
-  else if (appState.route === "stats") renderStatsView(appMain, ctx);
-  else if (appState.route === "ranking") renderRankingView(appMain, ctx);
-  else if (appState.route === "account") renderAccountView(appMain, ctx);
-  else if (appState.route === "about") renderAboutView(appMain, ctx);
-  else if (appState.route === "manage") renderManageView(appMain, ctx);
-  else if (appState.route === "import") renderImportView(appMain, ctx);
-  else if (appState.route === "users") renderUsersView(appMain, ctx);
-  else if (appState.route === "system") renderSystemView(appMain, ctx);
+  const seq = ++routeRenderSeq;
+  const loader = VIEW_LOADERS[appState.route] || VIEW_LOADERS.banks;
+  loader()
+    .then((renderFn) => {
+      if (seq !== routeRenderSeq) return;
+      renderFn(appMain, ctx);
+    })
+    .catch((err) => {
+      if (seq !== routeRenderSeq) return;
+      appMain.innerHTML = `<div class="qs-pane"><div class="qs-pane-body"><div class="empty-state"><strong>页面模块加载失败</strong><p class="muted-text" style="margin:0;">${escapeHtml(err?.message || "请检查网络后刷新重试")}</p></div></div></div>`;
+    });
   ensureForceChangePasswordModal(getCloudUser(), {
     onChanged: async () => { await Promise.all([refreshAuth(), refreshSiteInfo()]); renderCurrentView(); checkUnreadUpdates(); },
     onLogout: doLogout
@@ -340,10 +322,7 @@ const checkUnreadUpdates = () => maybeShowUnreadUpdatesModal(appState.siteInfo, 
 });
 
 const doLogout = async () => {
-  if (typeof window.__qsBeforeLeaveGuard === "function") {
-    const ok = await window.__qsBeforeLeaveGuard("banks", {});
-    if (!ok) return;
-  }
+  if (!(await runBeforeLeaveGuard("banks", {}))) return;
   userDropdownOpen = false;
   await Promise.all([
     apiRequest("/api/user/logout", { method: "POST" }).catch(() => {}),

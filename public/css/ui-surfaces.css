@@ -199,7 +199,6 @@ table.data-table tbody tr:last-child td { border-bottom: 0; }
   min-height: var(--qs-h-sm);
   padding: 0 10px;
   border-radius: 7px;
-  display: inline-flex;
   align-items: center;
   gap: 4px;
 }

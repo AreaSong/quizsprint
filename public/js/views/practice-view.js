@@ -1,4 +1,5 @@
 import { escapeHtml, fetchBankQuestionsSafe, getBankPracticeState, getGlobalSettings, saveBankPracticeState, saveGlobalSettings, showToast } from "../api.js";
+import { mountViewScope } from "../core/view-host.js";
 import { openConfirmDialog } from "../dialog.js";
 import { mountPracticeInteractiveLab } from "../labs/practice-lab-host.js";
 import { buildHashForRoute } from "../router-helper.js";
@@ -17,6 +18,8 @@ const round1 = (n) => Math.round(Number(n || 0) * 10) / 10;
 
 export const renderPracticeView = async (container, ctx) => {
   cleanupActivePracticeView();
+  const { signal: viewSignal, onCleanup } = mountViewScope("practice");
+  onCleanup(() => cleanupActivePracticeView());
   resetPracticeEggStreak();
   const { activeBankId, banks, isLoggedIn, onRequireUserLogin, onToggleTheme, routeParams = {} } = ctx;
   if (!isLoggedIn) {
@@ -69,10 +72,9 @@ export const renderPracticeView = async (container, ctx) => {
     onSynced: (q) => { if (lastRenderedQid !== q.id) return; const rec = activeRecordsMap()[q.id]; lastBodyKey = computeBodyKey(q, rec, (!examSession && settings.reciteMode) || (examSession ? examSession.submitted : Boolean(rec)), false); }
   });
   const flushPendingNote = () => { notesCtrl.flush(); essayCtrl.flush(); };
-  const practiceAbortCtrl = new AbortController();
   window.addEventListener("pagehide", flushPendingNote);
-  const studyTracker = startStudyTracker({ container, isAlive: () => !location.hash.startsWith("#") || location.hash.startsWith("#practice"), getMode: () => (examSession ? "exam" : (settings.reciteMode ? "recite" : "practice")), getBankId: () => bank.id });
-  activePracticeCleanup = () => { practiceAbortCtrl.abort(); window.removeEventListener("pagehide", flushPendingNote); studyTracker.stop(); flushPendingNote(); stopAutoNext(); stopTimer(); clearKeydown(); document.body.classList.remove("lab-studio-mode"); };
+  const studyTracker = startStudyTracker({ container, isAlive: () => !viewSignal.aborted && (!location.hash.startsWith("#") || location.hash.startsWith("#practice")), getMode: () => (examSession ? "exam" : (settings.reciteMode ? "recite" : "practice")), getBankId: () => bank.id });
+  activePracticeCleanup = () => { window.removeEventListener("pagehide", flushPendingNote); studyTracker.stop(); flushPendingNote(); stopAutoNext(); stopTimer(); clearKeydown(); document.body.classList.remove("lab-studio-mode"); };
 
   const cachedOptions = (q) => {
     const key = `${q.id}_${settings.shuffleOptions}`;
@@ -268,7 +270,7 @@ export const renderPracticeView = async (container, ctx) => {
   const bindPersistentShell = () => {
     bindPaneResizers({ container, settings, onSave: (side, w) => { if (side === "notes") settings.notesWidth = w; else { settings.asideWidth = w; aiWide = w >= 460; } saveGlobalSettings(settings); } });
     const shell = container.querySelector(".practice-shell");
-    bindActionMenus(shell, { signal: practiceAbortCtrl.signal, onSelect: ({ menuId, value }) => { if (menuId === "practice-mode" && value) { flushPendingNote(); mode = value; buildList(); renderMain(); } } });
+    bindActionMenus(shell, { signal: viewSignal, onSelect: ({ menuId, value }) => { if (menuId === "practice-mode" && value) { flushPendingNote(); mode = value; buildList(); renderMain(); } } });
     shell?.addEventListener("click", (e) => { if (e.target.closest("#btn-jump-note") && (window.innerWidth <= 960 || document.body.classList.contains("immersive-mode"))) syncNotesModalBody(); }, true);
     shell?.addEventListener("click", handleShellClick);
     bindSwipeNav(container.querySelector(".question-box"), goPrev, goNext);
