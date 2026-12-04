@@ -1,4 +1,5 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../api.js";
+import { storageGet, storageSet } from "../core/storage.js";
 import { mountViewScope } from "../core/view-host.js";
 import { openConfirmDialog } from "../dialog.js";
 import { getEggSnapshot } from "../easter-catalog.js";
@@ -12,8 +13,8 @@ import { formatDuration } from "./stats-charts.js";
 const RANK_REVEAL_KEY = "qs_admin_rank_reveal";
 const RANK_STEMS = "甲乙丙丁戊己庚辛壬癸";
 const RANK_BRANCHES = "子丑寅卯辰巳午未申酉戌亥";
-const readRankReveal = () => { try { return localStorage.getItem(RANK_REVEAL_KEY) !== "0"; } catch { return true; } };
-const writeRankReveal = (on) => { try { localStorage.setItem(RANK_REVEAL_KEY, on ? "1" : "0"); } catch { /* ignore */ } };
+const readRankReveal = () => storageGet(RANK_REVEAL_KEY, "1") !== "0";
+const writeRankReveal = (on) => { storageSet(RANK_REVEAL_KEY, on ? "1" : "0"); };
 const anonRankName = (i) => (i < 10 ? `${RANK_STEMS[i]}同学` : (i < 22 ? `${RANK_BRANCHES[i - 10]}同学` : `${i + 1}号同学`));
 
 const PERIODS = [["all", "总榜"], ["week", "近 7 天"], ["today", "今日"]];

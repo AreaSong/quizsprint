@@ -7,6 +7,7 @@ import {
   printQuestionsDocument,
   showToast
 } from "../api.js";
+import { storageGet, storageSet } from "../core/storage.js";
 import { mountViewScope } from "../core/view-host.js";
 import { openConfirmDialog } from "../dialog.js";
 import { bindActionMenus } from "../ui/menu.js";
@@ -38,13 +39,13 @@ export const renderBanksView = (container, ctx) => {
 
   const examNotices = Array.isArray(siteInfo?.siteConfig?.examNotices) ? siteInfo.siteConfig.examNotices : [];
   const terms = [...new Set(subjects.map((s) => s.term).filter(Boolean))];
-  let activeTerm = localStorage.getItem(ACTIVE_TERM_KEY) || "ALL";
+  let activeTerm = storageGet(ACTIVE_TERM_KEY, "ALL") || "ALL";
   if (activeTerm !== "ALL" && !terms.includes(activeTerm)) activeTerm = "ALL";
-  let activeSubjectId = localStorage.getItem(ACTIVE_SUBJECT_KEY) || "";
+  let activeSubjectId = storageGet(ACTIVE_SUBJECT_KEY);
   let activeCategory = "";
   let currentActiveId = banks.some((b) => b.id === activeBankId) ? activeBankId : (banks[0]?.id || "");
   let keyword = "";
-  let viewMode = localStorage.getItem(VIEW_MODE_KEY) === "grid" ? "grid" : "list";
+  let viewMode = storageGet(VIEW_MODE_KEY) === "grid" ? "grid" : "list";
   let upcomingExams = [];
 
   const renderTickerSlot = () => {
@@ -173,7 +174,7 @@ export const renderBanksView = (container, ctx) => {
     if (value === "new-subject") {
       return openSubjectModal({
         defaultTerm: activeTerm === "ALL" ? "" : activeTerm,
-        onSaved: async (sub) => { activeSubjectId = sub.id; localStorage.setItem(ACTIVE_SUBJECT_KEY, activeSubjectId); await onRefreshBanks(); }
+        onSaved: async (sub) => { activeSubjectId = sub.id; storageSet(ACTIVE_SUBJECT_KEY, activeSubjectId); await onRefreshBanks(); }
       });
     }
     if (value === "edit-subject") return openSubjectModal({ subject: subjects.find((s) => s.id === activeSubjectId), onSaved: onRefreshBanks });
@@ -182,7 +183,7 @@ export const renderBanksView = (container, ctx) => {
       if (!ok) return;
       try {
         await apiRequest(`/api/subjects/${encodeURIComponent(activeSubjectId)}`, { method: "DELETE" });
-        activeSubjectId = ""; localStorage.setItem(ACTIVE_SUBJECT_KEY, "");
+        activeSubjectId = ""; storageSet(ACTIVE_SUBJECT_KEY, "");
         showToast("科目已删除", "ok"); await onRefreshBanks();
       } catch (err) { showToast(err.message, "bad"); }
       return;
@@ -204,7 +205,7 @@ export const renderBanksView = (container, ctx) => {
   });
 
   container.addEventListener("change", (e) => {
-    if (e.target.id === "sub-term-sel") { activeTerm = e.target.value; localStorage.setItem(ACTIVE_TERM_KEY, activeTerm); render(); }
+    if (e.target.id === "sub-term-sel") { activeTerm = e.target.value; storageSet(ACTIVE_TERM_KEY, activeTerm); render(); }
   }, { signal });
   container.addEventListener("input", (e) => { if (e.target.id === "banks-kw") { keyword = e.target.value; renderListArea(); } }, { signal });
 
@@ -222,11 +223,11 @@ export const renderBanksView = (container, ctx) => {
     }
     if (e.target.closest("#banks-go-exams")) return onNavigate("exams");
     if (e.target.closest("#btn-edit-exam-notices")) return onNavigate("system");
-    if (e.target.closest("#btn-back-all-subjects")) { activeSubjectId = ""; localStorage.setItem(ACTIVE_SUBJECT_KEY, ""); return render(); }
+    if (e.target.closest("#btn-back-all-subjects")) { activeSubjectId = ""; storageSet(ACTIVE_SUBJECT_KEY, ""); return render(); }
     const enterEl = e.target.closest("[data-enter-subject]");
-    if (enterEl) { activeSubjectId = enterEl.dataset.enterSubject; localStorage.setItem(ACTIVE_SUBJECT_KEY, activeSubjectId); return render(); }
+    if (enterEl) { activeSubjectId = enterEl.dataset.enterSubject; storageSet(ACTIVE_SUBJECT_KEY, activeSubjectId); return render(); }
     const subBtn = e.target.closest("button[data-subject-id]");
-    if (subBtn) { activeSubjectId = subBtn.dataset.subjectId; localStorage.setItem(ACTIVE_SUBJECT_KEY, activeSubjectId); return render(); }
+    if (subBtn) { activeSubjectId = subBtn.dataset.subjectId; storageSet(ACTIVE_SUBJECT_KEY, activeSubjectId); return render(); }
 
     const catBtn = e.target.closest("button[data-cat-filter]");
     if (catBtn) {
@@ -241,7 +242,7 @@ export const renderBanksView = (container, ctx) => {
     const modeBtn = e.target.closest("button[data-view-mode]");
     if (modeBtn) {
       viewMode = modeBtn.dataset.viewMode === "grid" ? "grid" : "list";
-      localStorage.setItem(VIEW_MODE_KEY, viewMode);
+      storageSet(VIEW_MODE_KEY, viewMode);
       container.querySelectorAll("button[data-view-mode]").forEach((b) => {
         const on = b.dataset.viewMode === viewMode;
         b.classList.toggle("is-active", on);

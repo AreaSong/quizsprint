@@ -1,4 +1,5 @@
 import { escapeHtml, getCloudUser, showToast } from "./api.js";
+import { storageGetJson, storageSetJson } from "./core/storage.js";
 import { playEggSound } from "./easter-audio.js";
 import { playConfetti, playSparkBurst } from "./easter-fx.js";
 import { formatShanghaiDateTime, shanghaiToday } from "./shanghai-time.js";
@@ -58,31 +59,29 @@ const emptyEggStore = () => ({
 });
 
 export const readEggStore = () => {
-  try {
-    const raw = JSON.parse(localStorage.getItem(EGG_STORE_KEY) || "null");
-    if (raw && typeof raw === "object") {
-      let unlocked = raw.unlocked && typeof raw.unlocked === "object" ? raw.unlocked : {};
-      let tzVersion = Number(raw.tzVersion || 0);
-      if (tzVersion < 1 && Object.keys(unlocked).length) {
-        unlocked = migrateEggUnlockTimesToShanghai(unlocked);
-        tzVersion = 1;
-        writeEggStore({ ...raw, unlocked, tzVersion });
-      }
-      return {
-        ownerUserId: String(raw.ownerUserId || ""),
-        unlocked,
-        tzVersion: Math.max(1, tzVersion),
-        skinsUnlocked: Boolean(raw.skinsUnlocked),
-        muyuCount: Math.max(0, Number(raw.muyuCount || 0)),
-        lastNightNotice: String(raw.lastNightNotice || "")
-      };
+  const raw = storageGetJson(EGG_STORE_KEY, null);
+  if (raw && typeof raw === "object") {
+    let unlocked = raw.unlocked && typeof raw.unlocked === "object" ? raw.unlocked : {};
+    let tzVersion = Number(raw.tzVersion || 0);
+    if (tzVersion < 1 && Object.keys(unlocked).length) {
+      unlocked = migrateEggUnlockTimesToShanghai(unlocked);
+      tzVersion = 1;
+      writeEggStore({ ...raw, unlocked, tzVersion });
     }
-  } catch { /* ignore */ }
+    return {
+      ownerUserId: String(raw.ownerUserId || ""),
+      unlocked,
+      tzVersion: Math.max(1, tzVersion),
+      skinsUnlocked: Boolean(raw.skinsUnlocked),
+      muyuCount: Math.max(0, Number(raw.muyuCount || 0)),
+      lastNightNotice: String(raw.lastNightNotice || "")
+    };
+  }
   return emptyEggStore();
 };
 
 const writeEggStore = (data) => {
-  try { localStorage.setItem(EGG_STORE_KEY, JSON.stringify(data)); } catch { /* ignore */ }
+  storageSetJson(EGG_STORE_KEY, data);
 };
 
 const emitEggsChanged = () => {

@@ -13,12 +13,6 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.view-foot {
-  flex: none;
-  padding-top: 12px;
-  margin-top: 12px;
-  border-top: 1px solid var(--line);
-}
 .view-scroll table.data-table { margin-top: 0; }
 .view-scroll table.data-table thead th {
   position: sticky;
@@ -130,29 +124,6 @@
   font-size: 0.75rem; line-height: 1.45; color: var(--muted);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.wb-stats-row {
-  display: flex; align-items: center; gap: 10px; padding: 8px 10px;
-  border-radius: 10px; background: var(--surface-soft); border: 1px solid var(--line);
-}
-.wb-kpis {
-  flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
-  font-variant-numeric: tabular-nums;
-}
-.wb-kpi {
-  display: flex; flex-direction: column; align-items: center; gap: 1px;
-  padding: 0 4px; border-right: 1px solid var(--line);
-}
-.wb-kpi:last-child { border-right: 0; }
-.wb-kpi strong { font-size: 0.875rem; font-weight: 700; line-height: 1.15; color: var(--ink); }
-.wb-kpi span { font-size: 0.6875rem; color: var(--muted); }
-.wb-kpi.is-bad strong { color: var(--bad); }
-.wb-kpi.is-warn strong { color: var(--warn); }
-.wb-ring-wrap { display: flex; align-items: center; gap: 7px; flex: none; font-variant-numeric: tabular-nums; }
-.wb-ring { width: 34px; height: 34px; transform: rotate(-90deg); }
-.wb-ring-bg { fill: none; stroke: var(--line-strong); stroke-width: 3.5; }
-.wb-ring-val { fill: none; stroke: var(--accent-fg); stroke-width: 3.5; stroke-linecap: round; transition: stroke-dashoffset 0.3s ease; }
-.wb-ring-text strong { display: block; font-size: 0.8125rem; line-height: 1.1; color: var(--ink); }
-.wb-ring-text span { display: block; font-size: 0.6875rem; color: var(--muted); }
 .wb-primary-cta { width: 100%; justify-content: center; height: 36px; font-weight: 700; }
 
 /* 8 项练习模式 2×4 规整微卡 */
@@ -188,30 +159,12 @@
   .banks-view-frame { overflow-y: auto; overflow-x: hidden; }
   .banks-split { grid-template-columns: minmax(0, 1fr); overflow: visible; flex: none; }
   .banks-side-col { order: -1; overflow: visible; }
-  .banks-main-col, .banks-scroll-body { flex: none; height: auto; overflow: visible; padding-bottom: 16px; }
+  .banks-scroll-body { flex: none; height: auto; overflow: visible; padding-bottom: 16px; }
   .mode-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
-/* 列表头与滚动容器 */
-.section-head {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 2px;
-}
+/* 题库滚动区、筛选输入框与交互实验分段控件 */
 .banks-scroll-body { padding-bottom: 48px; }
-.section-title {
-  margin: 0;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  color: var(--ink);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
 .section-count { font-size: 0.7813rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 .view-seg {
   display: inline-flex;
@@ -242,57 +195,7 @@
 }
 .banks-filter-input { width: 210px; height: var(--qs-h-sm); padding: 0 10px; font-size: 0.7813rem; border-radius: var(--qs-r-ctrl); }
 
-/* 横条列表（无 overflow: hidden 防止裁切菜单） */
-.bank-list {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  box-shadow: var(--shadow-sm);
-}
-.bank-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--line);
-  transition: background-color 0.14s ease;
-}
-.bank-row:first-child { border-top-left-radius: 14px; border-top-right-radius: 14px; }
-.bank-row:last-child { border-bottom: 0; border-bottom-left-radius: 14px; border-bottom-right-radius: 14px; }
-.bank-row:hover { background: var(--surface-hover); }
-.bank-row.selected .bank-cover-sm {
-  color: var(--accent-fg);
-  border-color: var(--line-strong);
-  background: var(--accent-soft);
-}
-
-.bank-row-left {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex: 1;
-  min-width: 0;
-  cursor: pointer;
-}
-.bank-row-info { min-width: 0; }
-.bank-row-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.9063rem;
-  font-weight: 600;
-  color: var(--ink);
-}
-.bank-row-meta {
-  margin-top: 2px;
-  font-size: 0.7813rem;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+/* 题库标签与进度条 */
 .tag-pill {
   font-size: 0.6875rem;
   font-weight: 600;
@@ -305,12 +208,6 @@
 }
 .tag-pill.current { color: var(--accent-fg); background: var(--accent-soft); border-color: transparent; }
 
-.bank-row-right {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex: none;
-}
 .bank-row-prog {
   display: flex;
   align-items: center;
@@ -346,8 +243,6 @@
 .bank-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .bank-card-title { margin: 0; font-size: 0.9688rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 6px; }
 .bank-card-meta { margin-top: 4px; font-size: 0.7813rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.card-more-wrap { position: relative; flex: none; }
-.card-more-wrap .dropdown-menu { z-index: 55; }
 .bank-card:has(.dropdown-menu:not([hidden])) { z-index: 30; transform: none !important; }
 
 @media (max-width: 960px) {
@@ -361,8 +256,6 @@
   .banks-scroll-body { padding-bottom: 24px; }
   .bank-workbench { padding: 11px 12px; }
   .wb-title { font-size: 0.9688rem; }
-  .bank-row { flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 12px; }
-  .bank-row-right { justify-content: space-between; flex-wrap: wrap; gap: 8px; }
   .bank-row-prog { width: auto; flex: 1; min-width: 110px; }
   .banks-filter-input { width: 100%; }
 }

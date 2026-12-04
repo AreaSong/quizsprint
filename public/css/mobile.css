@@ -51,7 +51,6 @@
   /* 仅缩小控件框体与内边距，保持阅读文字字号清晰 */
   .btn { padding: 5px 10px; border-radius: 7px; gap: 4px; }
   .btn.tiny { min-height: 26px; padding: 3px 8px; border-radius: 6px; gap: 3px; }
-  .btn.icon-btn { width: 28px; height: 28px; }
   input:not([type="checkbox"]):not([type="radio"]), select, textarea { padding: 5px 8px; border-radius: 7px; }
   .badge, .type-pill, .cat-pill, .tag-pill { padding: 1px 6px; }
 
@@ -96,18 +95,10 @@
   .toast-container { top: calc(50px + env(safe-area-inset-top)); bottom: auto; left: 10px; right: 10px; align-items: center; pointer-events: none; }
   .toast { max-width: 100%; text-align: center; padding: 7px 12px; }
 
-  /* 刷题页两行紧凑工具栏、缩窄控件盒体与吸底切题栏 */
+  /* 刷题页紧凑工具栏、缩窄控件盒体与吸底切题栏 */
   .practice-toolbar { gap: 6px; margin-bottom: 8px; }
-  .toolbar-left, .toolbar-right { display: contents; }
-  .bank-select-inline, .toolbar-bank-name { order: 1; flex: 1 1 130px; min-width: 0; max-width: 100%; height: 28px; padding: 3px 8px; }
-  #btn-quick-recite, #btn-toggle-immersive, #btn-submit-exam, .practice-toolbar .badge { order: 2; }
-  .mode-pills {
-    order: 3; width: 100%; display: flex; flex-wrap: nowrap;
-    overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding: 2px;
-  }
-  .mode-pills::-webkit-scrollbar { display: none; }
-  .mode-pill { flex: 0 0 auto; min-height: 26px; padding: 3px 9px; }
-  .toolbar-sub-select { order: 4; width: 100%; padding: 4px 8px; }
+  .bank-select-inline, .toolbar-bank-name { flex: 1 1 130px; min-width: 0; max-width: 100%; height: 28px; padding: 3px 8px; }
+  .toolbar-sub-select { width: 100%; padding: 4px 8px; }
 
   .question-box { padding: 11px 12px; border-radius: 11px; }
   .q-head { flex-wrap: nowrap; gap: 6px; }
@@ -140,32 +131,11 @@
   .sheet-grid { grid-template-columns: repeat(6, 1fr); gap: 6px; max-height: 44dvh; }
   .sheet-cell { height: 32px; }
 
-  /* 题库中心：考试卡片、科目条、科目概览、工作台与列表工具栏移动端深度适配 */
-  .exam-notice-board { padding: 7px 10px; gap: 6px; }
-  .exam-notice-grid {
-    display: flex; flex-wrap: nowrap; gap: 7px;
-    overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
-  }
-  .exam-notice-grid::-webkit-scrollbar { display: none; }
-  .exam-notice-card { flex: 0 0 276px; max-width: 84vw; }
-  .exam-notice-sub { flex-direction: column; align-items: flex-start; gap: 2px; }
-  .exam-notice-time { white-space: normal; word-break: break-word; }
-  .exam-notice-note { max-width: 100%; }
-  .exam-notice-edit-btn { min-height: 24px !important; padding: 2px 8px !important; }
-
-  .subject-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 10px; }
-  .subject-bar-left { display: contents; }
-  .subject-term-sel { order: 1; }
-  #btn-new-subject { order: 2; margin-left: auto; }
-  .subject-pills { order: 3; flex: 1 1 100%; width: 100%; }
-
-  .subject-overview { flex-direction: column; align-items: stretch; gap: 8px; padding: 9px 11px; }
-  .subject-overview > .row-gap:last-child { width: 100%; justify-content: space-between; gap: 6px; }
+  /* 题库中心：工作台与筛选输入框移动端适配 */
   .subject-ov-prog { flex: 1; min-width: 90px; }
 
   .bank-workbench { padding: 10px 11px; gap: 8px; }
   .wb-sub { -webkit-line-clamp: 1; }
-  .wb-stats-row { padding: 6px 8px; gap: 8px; }
   .wb-primary-cta { height: 32px; }
   .mode-tiles {
     display: flex !important; flex-wrap: nowrap; gap: 7px; margin-top: 2px; padding-bottom: 2px;
@@ -175,29 +145,14 @@
   .mode-tile { flex: 0 0 auto; flex-direction: row; padding: 6px 10px; gap: 6px; scroll-snap-align: start; }
   .mode-tile-icon { width: 22px; height: 22px; border-radius: 6px; }
   .mode-tile-badge[data-count="0"] { display: none !important; }
-
-  .cat-filter-row {
-    flex-wrap: nowrap; overflow-x: auto; max-width: 100%;
-    -webkit-overflow-scrolling: touch; scrollbar-width: none;
-  }
-  .cat-filter-row::-webkit-scrollbar { display: none; }
-  .cat-filter-row .btn { flex: 0 0 auto; }
-  .section-head { gap: 7px; }
-  .section-head > .row-gap:first-child { flex-direction: column; align-items: stretch; gap: 6px; width: 100%; }
-  .section-head > .row-gap:last-child { width: 100%; gap: 5px; flex-wrap: wrap; }
   .banks-filter-input { flex: 1 1 100%; min-width: 0; width: 100%; }
-  .section-head .view-seg, .section-head .btn.tiny { flex: none; }
 
-  /* 学习统计页（#stats）：紧凑 KPI 与趋势图、首屏展示更多排行榜 */
+  /* 学习统计页（#stats）：紧凑 KPI 与排行行 */
   .kpi-grid { gap: 8px; }
   .kpi-card { padding: 9px 11px; border-radius: 10px; }
   .kpi-icon { width: 22px; height: 22px; border-radius: 6px; }
   .kpi-val { font-size: 1.1875rem; margin-top: 2px; line-height: 1.2; }
   .kpi-sub { margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .stats-grid { gap: 10px; }
-  .stats-grid .seg-row.cols-2 { min-width: 116px !important; }
-  .chart-stage { height: 108px; padding: 10px 6px 4px; margin-top: 8px; }
-  .rank-list { max-height: none; overflow: visible; gap: 4px; }
   .rank-row { padding: 5px 8px; gap: 4px; }
 
   /* 搜题、考试、试题管理与批量导题页紧凑横滑适配 */
@@ -240,7 +195,6 @@
 }
 
 @media (max-width: 640px) {
-  .wb-head-right { width: 100%; justify-content: space-between; }
   .cards-grid { grid-template-columns: minmax(0, 1fr); }
   .hot-row { flex-direction: column; align-items: stretch; gap: 8px; }
   .hot-row > div:first-child { min-width: 0 !important; }

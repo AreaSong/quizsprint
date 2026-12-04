@@ -1,5 +1,6 @@
 import { aiStreamRequest } from "../api-ext.js";
 import { escapeHtml, getCloudUser, showToast } from "../api.js";
+import { storageGetJson, storageSetJson } from "../core/storage.js";
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { renderRichMarkdown } from "../markdown.js";
 import { formatShanghaiDateTime, shanghaiToday } from "../shanghai-time.js";
@@ -54,10 +55,8 @@ const normalizeQuestionState = (raw) => {
 };
 
 const readLocalStore = () => {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(getChatStorageKey()) || "{}");
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch { return {}; }
+  const parsed = storageGetJson(getChatStorageKey(), {});
+  return parsed && typeof parsed === "object" ? parsed : {};
 };
 
 const writeLocalStore = (store) => {
@@ -66,8 +65,9 @@ const writeLocalStore = (store) => {
     .sort((a, b) => Number(b[1]?.updatedAt || 0) - Number(a[1]?.updatedAt || 0))
     .slice(0, 80);
   const compact = (limit) => Object.fromEntries(entries.slice(0, limit).map(([k, v]) => [k, v]));
-  try { localStorage.setItem(getChatStorageKey(), JSON.stringify(compact(80))); }
-  catch { try { localStorage.setItem(getChatStorageKey(), JSON.stringify(compact(30))); } catch { /* ignore */ } }
+  if (!storageSetJson(getChatStorageKey(), compact(80))) {
+    storageSetJson(getChatStorageKey(), compact(30));
+  }
 };
 
 const loadQuestionState = (qid, cloudFallback = null) => {

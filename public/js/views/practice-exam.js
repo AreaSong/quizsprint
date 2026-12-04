@@ -1,4 +1,5 @@
 import { printQuestionsDocument, saveBankPracticeState, saveGlobalSettings, showToast } from "../api.js";
+import { storageGetJson, storageRemove, storageSetJson } from "../core/storage.js";
 import { openConfirmDialog } from "../dialog.js";
 import { notifyMockExamResult } from "../easter-eggs.js";
 import { applySrsReview } from "./practice-notes.js";
@@ -9,34 +10,30 @@ const mockDraftKey = (bankId) => `qs_mock_draft_${bankId}`;
 
 export const saveMockDraft = (bankId, session, fullList) => {
   if (!bankId || !session || session.submitted) return;
-  try {
-    localStorage.setItem(mockDraftKey(bankId), JSON.stringify({
-      qIds: fullList.map((q) => q.id), answers: session.answers, scoreMap: session.scoreMap,
-      totalScore: session.totalScore, passScore: session.passScore, remainSec: session.remainSec, savedAt: Date.now()
-    }));
-  } catch { /* ignore */ }
+  storageSetJson(mockDraftKey(bankId), {
+    qIds: fullList.map((q) => q.id), answers: session.answers, scoreMap: session.scoreMap,
+    totalScore: session.totalScore, passScore: session.passScore, remainSec: session.remainSec, savedAt: Date.now()
+  });
 };
 
 export const loadMockDraft = (bankId, allQuestions) => {
-  try {
-    const raw = JSON.parse(localStorage.getItem(mockDraftKey(bankId)) || "null");
-    if (!raw || !Array.isArray(raw.qIds) || Date.now() - Number(raw.savedAt || 0) > 6 * 3600 * 1000) return null;
-    const qMap = new Map(allQuestions.map((q) => [q.id, q]));
-    const list = raw.qIds.map((id) => qMap.get(id)).filter(Boolean);
-    if (!list.length) return null;
-    return {
-      list,
-      session: {
-        answers: raw.answers || {}, scoreMap: raw.scoreMap || {}, totalScore: Number(raw.totalScore || 100),
-        passScore: Number(raw.passScore || 60), remainSec: Math.max(10, Number(raw.remainSec || 600)),
-        submitted: false, onlyWrong: false
-      }
-    };
-  } catch { return null; }
+  const raw = storageGetJson(mockDraftKey(bankId), null);
+  if (!raw || !Array.isArray(raw.qIds) || Date.now() - Number(raw.savedAt || 0) > 6 * 3600 * 1000) return null;
+  const qMap = new Map(allQuestions.map((q) => [q.id, q]));
+  const list = raw.qIds.map((id) => qMap.get(id)).filter(Boolean);
+  if (!list.length) return null;
+  return {
+    list,
+    session: {
+      answers: raw.answers || {}, scoreMap: raw.scoreMap || {}, totalScore: Number(raw.totalScore || 100),
+      passScore: Number(raw.passScore || 60), remainSec: Math.max(10, Number(raw.remainSec || 600)),
+      submitted: false, onlyWrong: false
+    }
+  };
 };
 
 export const clearMockDraft = (bankId) => {
-  try { localStorage.removeItem(mockDraftKey(bankId)); } catch { /* ignore */ }
+  storageRemove(mockDraftKey(bankId));
 };
 
 const pickExamQuestions = (container, allQuestions) => {

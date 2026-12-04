@@ -1,4 +1,5 @@
 import { getClientMetaHeaderValue } from "./client-telemetry.js";
+import { storageGetJson, storageRemove, storageSetJson } from "./core/storage.js";
 import { openFormDialog } from "./dialog.js";
 import { shanghaiToday } from "./shanghai-time.js";
 
@@ -228,21 +229,10 @@ export const setCloudSession = (user, progress = null) => {
 
 export const getCloudUser = () => currentCloudUser;
 
-const readJsonStorage = (key, fallback) => {
-  try {
-    const raw = localStorage.getItem(STORAGE_PREFIX + key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-};
+const readJsonStorage = (key, fallback) => storageGetJson(STORAGE_PREFIX + key, fallback);
 
 const writeJsonStorage = (key, value) => {
-  try {
-    localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify(value));
-  } catch {
-    // 忽略配额异常
-  }
+  storageSetJson(STORAGE_PREFIX + key, value);
 };
 
 export const getGlobalSettings = () => {
@@ -294,7 +284,7 @@ export const saveLocalAiConfig = (cfg) => writeJsonStorage("ai_config", {
 });
 
 export const clearLocalAiConfig = () => {
-  try { localStorage.removeItem(`${STORAGE_PREFIX}ai_config`); } catch { /* ignore */ }
+  storageRemove(`${STORAGE_PREFIX}ai_config`);
 };
 
 export const aiRequest = async (url, payload = {}) => {

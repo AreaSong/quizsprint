@@ -298,6 +298,7 @@ test("加密题库 Excel 导出需登录且校验访问密码", async () => {
         store,
         userStore,
         examStore,
+        dataDir: tmpDir,
         uploadsDir: tmpDir,
         readBody: async () => ({}),
         sendJson: (_r, status, payload) => { result = { status, payload }; },
@@ -321,7 +322,7 @@ test("加密题库 Excel 导出需登录且校验访问密码", async () => {
     const { exam } = examStore.createExam({ title: "防作弊考", bankId: bank.id, accessCode: "9527" }, store.loadBankQuestions(bank.id));
     let listOut = null;
     await handleExtraRoutes({ method: "GET", headers: {} }, {}, new URL("http://127.0.0.1:8787/api/exams"), {
-      store, userStore, examStore, uploadsDir: tmpDir, readBody: async () => ({}),
+      store, userStore, examStore, dataDir: tmpDir, uploadsDir: tmpDir, readBody: async () => ({}),
       sendJson: (_r, status, payload) => { listOut = { status, payload }; }, requireAdmin: () => false
     });
     assert.equal(listOut.payload.exams[0].accessCode, undefined);
@@ -329,7 +330,7 @@ test("加密题库 Excel 导出需登录且校验访问密码", async () => {
 
     let detailGuest = null;
     await handleExtraRoutes({ method: "GET", headers: {} }, {}, new URL(`http://127.0.0.1:8787/api/exams/${exam.id}?code=9527`), {
-      store, userStore, examStore, uploadsDir: tmpDir, readBody: async () => ({}),
+      store, userStore, examStore, dataDir: tmpDir, uploadsDir: tmpDir, readBody: async () => ({}),
       sendJson: (_r, status, payload) => { detailGuest = { status, payload }; }, requireAdmin: () => false
     });
     assert.equal(detailGuest.status, 401);

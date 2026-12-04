@@ -1,4 +1,5 @@
 import { apiRequest, escapeHtml, getGlobalSettings } from "./api.js";
+import { storageGetJson, storageSetJson } from "./core/storage.js";
 import { formatShanghaiDateTime } from "./shanghai-time.js";
 import { mergeUnreadUpdates } from "./project-updates.js";
 
@@ -13,18 +14,14 @@ export const formatUpdateDateTime = (item) => {
 const localKeyFor = (user) => `qs_seen_updates_${user?.id || "guest"}`;
 
 const readLocalSeen = (user) => {
-  try {
-    const arr = JSON.parse(localStorage.getItem(localKeyFor(user)) || "[]");
-    return Array.isArray(arr) ? arr : [];
-  } catch {
-    return [];
-  }
+  const arr = storageGetJson(localKeyFor(user), []);
+  return Array.isArray(arr) ? arr : [];
 };
 
 const writeLocalSeen = (user, ids) => {
   const prev = readLocalSeen(user);
   const merged = [...new Set([...ids, ...prev])].slice(0, 120);
-  try { localStorage.setItem(localKeyFor(user), JSON.stringify(merged)); } catch { /* ignore */ }
+  storageSetJson(localKeyFor(user), merged);
   return merged;
 };
 

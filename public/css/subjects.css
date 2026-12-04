@@ -1,44 +1,5 @@
 /* 学期 / 科目导航栏、科目概览条与题库性质标签 */
-.subject-bar {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 12px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
-}
-.subject-bar-left { min-width: 0; flex: 1; display: flex; align-items: center; gap: 10px; }
 .subject-term-sel { flex: none; height: var(--qs-h-sm); padding: 0 9px; font-size: 0.7813rem; font-weight: 600; border-radius: var(--qs-r-ctrl); }
-.subject-pills {
-  min-width: 0; flex: 1; display: flex; align-items: center; gap: 6px;
-  overflow-x: auto; scrollbar-width: none; padding: 1px 0;
-}
-.subject-pills::-webkit-scrollbar { display: none; }
-.subject-pill {
-  flex: none; display: inline-flex; align-items: center; gap: 6px;
-  padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line);
-  background: var(--surface-soft); color: var(--ink); font: inherit; font-size: 0.7813rem;
-  font-weight: 600; cursor: pointer; white-space: nowrap; transition: all .15s ease;
-}
-.subject-pill:hover { border-color: var(--line-strong); background: var(--surface-hover); }
-.subject-pill.active {
-  background: var(--accent-soft); color: var(--accent-fg);
-  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
-}
-.subject-pill-cnt { font-size: 0.6875rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
-.subject-pill.active .subject-pill-cnt { color: var(--accent-fg); opacity: .85; }
-
-.subject-overview {
-  flex: none;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  padding: 9px 13px; border-radius: 10px;
-  background: var(--surface); border: 1px solid var(--line);
-}
-.subject-ov-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .subject-ov-prog { display: flex; align-items: center; gap: 8px; min-width: 128px; }
 
 /* 轻薄无重框的科目内联摘要条与题库筛选条 */
@@ -89,43 +50,7 @@
 :root[data-color-scheme="dark"] .cat-pill[data-cat="comprehensive"] { background: rgba(139, 92, 246, .18); color: #c4b5fd; }
 :root[data-color-scheme="dark"] .cat-pill[data-cat="exam"] { background: rgba(249, 115, 22, .16); color: #fdba74; }
 
-.cat-filter-row { display: inline-flex; gap: 4px; flex-wrap: wrap; }
-
-@media (max-width: 860px) {
-  .subject-bar { flex-wrap: wrap; padding: 10px 12px; }
-  .subject-bar-left { width: 100%; }
-}
-
-/* 考试时间与通知等宽紧凑卡片网格、后台动态编辑行 */
-.exam-notice-board {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: 8px 12px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-sm);
-}
-.exam-notice-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.exam-notice-lead {
-  display: inline-flex; align-items: center; gap: 6px;
-  font-size: 0.7813rem; font-weight: 700; color: var(--accent-fg); white-space: nowrap;
-}
-.exam-notice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 7px; }
-.exam-notice-card {
-  display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow: hidden;
-  padding: 7px 10px; border-radius: 9px;
-  background: var(--surface-soft); border: 1px solid var(--line);
-}
-.exam-notice-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
-.exam-notice-title { font-size: 0.8125rem; font-weight: 700; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.exam-notice-sub { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 0.75rem; line-height: 1.35; }
-.exam-notice-time { font-weight: 600; color: var(--accent-fg); white-space: nowrap; }
-.exam-notice-note { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.exam-notice-edit-btn { flex: none; }
-
+/* 考试通知后台动态编辑行 */
 .exam-notice-editor { padding: 10px; border-radius: 9px; background: var(--surface-soft); border: 1px solid var(--line); }
 .exam-notice-edit-row {
   display: grid;
@@ -154,7 +79,6 @@
 .subject-group-head-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .subject-group-prog { display: inline-flex; align-items: center; gap: 8px; min-width: 120px; }
 .subject-group-body { padding: 12px; }
-.subject-group-body .bank-list { gap: 8px; }
 
 .module-section { display: flex; flex-direction: column; gap: 8px; }
 .module-section + .module-section { margin-top: 12px; }

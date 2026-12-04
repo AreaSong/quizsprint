@@ -1,5 +1,6 @@
 import { openQuestionAiDrawer } from "../ai-drawer.js";
 import { aiRequest, apiRequest, buildBankOptionsHtml, escapeHtml, getBankPracticeState, LETTERS, saveBankPracticeState, showToast, TYPE_LABELS } from "../api.js";
+import { storageGetJson, storageSetJson } from "../core/storage.js";
 import { mountViewScope } from "../core/view-host.js";
 import { openConfirmDialog } from "../dialog.js";
 import { renderSearchEasterCard } from "../easter-eggs.js";
@@ -11,12 +12,15 @@ import { renderPaneHtml } from "../ui/surfaces.js";
 import { openQuestionEditorModal } from "./question-editor-modal.js";
 
 const HISTORY_KEY = "qs_search_history_v1";
-const loadSearchHistory = () => { try { const a = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); return Array.isArray(a) ? a.slice(0, 8) : []; } catch { return []; } };
+const loadSearchHistory = () => {
+  const a = storageGetJson(HISTORY_KEY, []);
+  return Array.isArray(a) ? a.slice(0, 8) : [];
+};
 const pushSearchHistory = (kw) => {
   const clean = String(kw || "").trim();
   if (!clean) return;
   const next = [clean, ...loadSearchHistory().filter((x) => x !== clean)].slice(0, 8);
-  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+  storageSetJson(HISTORY_KEY, next);
 };
 
 const highlightText = (text, keyword) => {

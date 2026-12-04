@@ -1,6 +1,7 @@
 import { openQuestionAiDrawer } from "../ai-drawer.js";
 import { apiRequest, escapeHtml, getCloudUser, replaceLocalBankCache, showToast, TYPE_LABELS } from "../api.js";
 import { syncSecurityWatermark } from "../client-telemetry.js";
+import { storageGet, storageGetJson, storageRemove, storageSet, storageSetJson } from "../core/storage.js";
 import { clearBeforeLeaveGuard, setBeforeLeaveGuard } from "../core/store.js";
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { closeActiveStudioModal } from "../labs/se-lab-modal.js";
@@ -15,9 +16,9 @@ export const cleanupActiveExamRoom = () => {
 };
 
 const getExamDraftKey = (examId) => `quizsprint_exam_draft_${examId}_${getCloudUser()?.id || "anon"}`;
-const loadExamDraft = (examId) => { try { return JSON.parse(localStorage.getItem(getExamDraftKey(examId)) || "null"); } catch { return null; } };
-const saveExamDraft = (examId, draft) => { try { localStorage.setItem(getExamDraftKey(examId), JSON.stringify(draft)); } catch { /* ignore */ } };
-const clearExamDraft = (examId) => { try { localStorage.removeItem(getExamDraftKey(examId)); } catch { /* ignore */ } };
+const loadExamDraft = (examId) => storageGetJson(getExamDraftKey(examId), null);
+const saveExamDraft = (examId, draft) => { storageSetJson(getExamDraftKey(examId), draft); };
+const clearExamDraft = (examId) => { storageRemove(getExamDraftKey(examId)); };
 
 const isAnswered = (val) => Array.isArray(val) ? val.some((x) => String(x ?? "").trim() !== "") : Boolean(String(val ?? "").trim());
 
@@ -130,7 +131,7 @@ export const renderExamRoom = async (container, examId, code = "", ctx = {}) => 
 
   const curUser = getCloudUser();
   const defaultName = curUser?.nickname || curUser?.username || "";
-  const defaultNo = curUser?.username && curUser.username !== defaultName ? curUser.username : (localStorage.getItem("qs_last_stu_no") || "");
+  const defaultNo = curUser?.username && curUser.username !== defaultName ? curUser.username : storageGet("qs_last_stu_no");
 
   container.innerHTML = `
     <div class="view-scroll">
@@ -150,7 +151,7 @@ export const renderExamRoom = async (container, examId, code = "", ctx = {}) => 
     e.preventDefault();
     const studentName = container.querySelector("#stu-name").value.trim();
     const studentNo = container.querySelector("#stu-no").value.trim();
-    if (studentNo) try { localStorage.setItem("qs_last_stu_no", studentNo); } catch { /* ignore */ }
+    if (studentNo) storageSet("qs_last_stu_no", studentNo);
     let serverDraft = null;
     try {
       const startRes = await apiRequest(`/api/exams/${encodeURIComponent(exam.id)}/start`, {
