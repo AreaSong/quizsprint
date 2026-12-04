@@ -1,4 +1,4 @@
-import { apiRequest, escapeHtml, showToast } from "../api.js";
+import { apiRequest, clearApiCache, escapeHtml, showToast } from "../api.js";
 import { formatShanghaiDateTime } from "../shanghai-time.js";
 import { openConfirmDialog } from "../dialog.js";
 import { iconSvg } from "../icons.js";
@@ -249,7 +249,7 @@ export const renderSystemView = async (container, ctx) => {
 
   const bindEvents = () => {
     container.querySelector("#sys-refresh-btn").addEventListener("click", async () => {
-      try { await loadAll(true); checkResult = null; outputText = ""; maintainReport = ""; showToast("状态已刷新", "ok"); renderPage(); }
+      try { checkResult = null; outputText = ""; maintainReport = ""; await loadAll(true); showToast("状态已刷新", "ok"); renderPage(); }
       catch (err) { showToast(err.message, "bad"); }
     });
     container.querySelector("#sys-check-btn").addEventListener("click", async () => {
@@ -305,7 +305,9 @@ export const renderSystemView = async (container, ctx) => {
         dbStats = res.stats;
         maintainReport = `备份恢复成功（已保留 pre-restore 快照）：题库 ${res.stats?.counts?.banks ?? 0} 个 · 试题 ${res.stats?.counts?.questions ?? 0} 道${res.restoredUploads ? ` · 还原图片 ${res.restoredUploads} 张` : ""}`;
         showToast("数据库恢复完成", "ok");
-        await ctx.onRefreshBanks?.();
+        clearApiCache();
+        if (ctx.onRefreshBanksDataOnly) await ctx.onRefreshBanksDataOnly();
+        else await ctx.onRefreshBanks?.();
         await loadAll(true);
         renderPage();
       } catch (err) { showToast(err.message, "bad"); }
@@ -326,7 +328,9 @@ export const renderSystemView = async (container, ctx) => {
       onRestore: async (res, name) => {
         dbStats = res.stats || dbStats;
         maintainReport = `已从快照「${name}」恢复：题库 ${res.stats?.counts?.banks ?? 0} 个 · 试题 ${res.stats?.counts?.questions ?? 0} 道${res.restoredUploads ? ` · 还原图片 ${res.restoredUploads} 张` : ""}`;
-        await ctx.onRefreshBanks?.();
+        clearApiCache();
+        if (ctx.onRefreshBanksDataOnly) await ctx.onRefreshBanksDataOnly();
+        else await ctx.onRefreshBanks?.();
         await loadAll(true);
         renderPage();
       }

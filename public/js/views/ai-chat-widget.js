@@ -2,7 +2,7 @@ import { aiStreamRequest } from "../api-ext.js";
 import { escapeHtml, getCloudUser, showToast } from "../api.js";
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { renderRichMarkdown } from "../markdown.js";
-import { formatShanghaiDate, formatShanghaiDateTime } from "../shanghai-time.js";
+import { formatShanghaiDateTime, shanghaiToday } from "../shanghai-time.js";
 
 export { renderRichMarkdown as renderLightMarkdown };
 
@@ -16,7 +16,7 @@ const formatChatTime = (ts) => {
   if (!text) return "";
   const [date, time] = text.split(" ");
   const hhmm = time.slice(0, 5);
-  return date === formatShanghaiDate() ? hhmm : `${date.slice(5)} ${hhmm}`;
+  return date === shanghaiToday() ? hhmm : `${date.slice(5)} ${hhmm}`;
 };
 
 const sessionTitleOf = (sess) => {

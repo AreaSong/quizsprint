@@ -158,7 +158,7 @@ export const renderImportView = (container, ctx) => {
       sourceMode = "external";
       parsed = applyDefaultChapter(overrideResult);
       previewLimit = 80;
-    } else if (sourceMode === "external" && parsed.questions.length && !textarea.value.trim()) {
+    } else if (sourceMode === "external") {
       parsed = applyDefaultChapter(parsed);
     } else {
       sourceMode = "text";
@@ -191,13 +191,14 @@ export const renderImportView = (container, ctx) => {
     }
   });
 
-  textarea.addEventListener("input", () => renderPreview());
+  textarea.addEventListener("input", () => { sourceMode = "text"; renderPreview(); });
   chapterEl.addEventListener("input", () => renderPreview());
   container.querySelector("#imp-clean-btn").addEventListener("click", (e) => { e.stopPropagation(); cleanMenu.hidden = !cleanMenu.hidden; });
   container.addEventListener("click", (e) => { if (!cleanMenu.hidden && !e.target.closest("#imp-clean-wrap")) cleanMenu.hidden = true; });
   container.querySelectorAll("[data-tool]").forEach((btn) => btn.addEventListener("click", () => {
     const fn = CLEAN_TOOLS[btn.dataset.tool];
     if (!fn) return;
+    sourceMode = "text";
     textarea.value = fn(textarea.value);
     cleanMenu.hidden = true;
     renderPreview();
@@ -291,7 +292,8 @@ export const renderImportView = (container, ctx) => {
       });
       showToast(res.msg || "导入完成", "ok");
       onSelectBank(bankEl.value);
-      await onRefreshBanks();
+      if (ctx.onRefreshBanksDataOnly) await ctx.onRefreshBanksDataOnly();
+      else await onRefreshBanks();
     } catch (err) { showToast(err.message, "bad"); }
   });
 

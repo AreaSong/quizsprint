@@ -681,7 +681,7 @@
       if (result.code === 10003) continue;
       const answers = result && result.data && Array.isArray(result.data.answer) ? result.data.answer : [];
       const hit = result.code === 200 && answers.some((answer) => String(answer).trim());
-      if (hit && !isLocalQuestionBank(api.url)) {
+      if (hit && !isLocalQuestionBank(api)) {
         const saved = await archiveRemoteHit(question, answers);
         if (saved) {
           result.archived = true;

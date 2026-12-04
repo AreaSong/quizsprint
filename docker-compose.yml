@@ -13,8 +13,11 @@ services:
       # 生产建议取消注释并替换为高强度随机密钥（留空时系统会自动生成并持久化 32 字节随机签名密钥）
       # - ADMIN_PASSWORD=replace-with-strong-password
       # - AUTH_SECRET=replace-with-32-plus-char-random-secret
-      # 若容器前挂载 Nginx / Caddy / Cloudflare 反代，请取消注释以准确获取真实公网 IP
+      # 若容器前挂载 Nginx / Caddy / Cloudflare 反代，请取消注释以准确获取真实公网 IP（仅 Cloudflare 环境再设 TRUST_CF_HEADER=1）
       # - TRUST_PROXY=1
-      # - TRUST_CF_HEADER=0
+      # - TRUST_CF_HEADER=1
+    # 若希望读取宿主机 .env 文件，可取消下行注释（需先 cp .env.example .env）
+    # env_file:
+    #   - .env
     volumes:
       - ./data:/app/data

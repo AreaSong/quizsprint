@@ -1,5 +1,5 @@
 import { escapeHtml } from "../api.js";
-import { shanghaiDayOfWeek } from "../shanghai-time.js";
+import { formatShanghaiDateTime, shanghaiDayOfWeek } from "../shanghai-time.js";
 import { iconSvg } from "../icons.js";
 
 export const formatDuration = (sec) => {
@@ -296,7 +296,7 @@ export const renderExamTrendTabHtml = (examTrend = [], user = null) => {
                   ${e.manualGraded ? "" : '<span class="badge warn">待人工核分</span>'}
                 </div>
                 <div class="muted-text" style="font-size:0.7813rem;margin-top:4px;font-variant-numeric:tabular-nums;">
-                  答对 ${e.correctCount}/${e.totalCount} 题 (${e.accuracy}%) · 用时 ${formatDuration(e.usedSeconds)} · 切屏 ${e.tabSwitches} 次 · ${escapeHtml(String(e.submittedAt || "").slice(0, 16).replace("T", " "))}
+                  答对 ${e.correctCount}/${e.totalCount} 题 (${e.accuracy}%) · 用时 ${formatDuration(e.usedSeconds)} · 切屏 ${e.tabSwitches} 次 · ${escapeHtml(formatShanghaiDateTime(e.submittedAt).slice(0, 16) || String(e.submittedAt || "").slice(0, 16).replace("T", " "))}
                 </div>
               </div>
               <button type="button" class="btn ghost tiny js-stat-exam-detail" data-sid="${escapeHtml(e.submissionId)}">查看答卷明细</button>

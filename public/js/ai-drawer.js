@@ -11,7 +11,7 @@ const ensureDrawer = () => {
   if (drawerEl) return drawerEl;
   drawerEl = document.createElement("div");
   drawerEl.id = "global-ai-drawer";
-  drawerEl.className = "modal-mask";
+  drawerEl.className = "modal-backdrop";
   drawerEl.hidden = true;
   drawerEl.innerHTML = `
     <div class="modal-card ai-drawer-card">
@@ -48,6 +48,7 @@ const ensureDrawer = () => {
     activeAbort = null;
     drawerEl.hidden = true;
   };
+  drawerEl._closeModal = closeDrawer;
   drawerEl.querySelector("#aid-close").addEventListener("click", closeDrawer);
   drawerEl.addEventListener("click", (e) => { if (e.target === drawerEl) closeDrawer(); });
   drawerEl.querySelector("#aid-clear").addEventListener("click", () => {

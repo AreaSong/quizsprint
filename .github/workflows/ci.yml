@@ -25,7 +25,7 @@ jobs:
 
       - name: Enforce 500-line limit
         run: |
-          for f in server.mjs lib/*.mjs public/exam-parse.js public/js/*.js public/js/views/*.js public/css/*.css; do
+          for f in server.mjs lib/*.mjs public/exam-parse.js public/js/*.js public/js/views/*.js public/js/labs/*.js public/css/*.css; do
             lines=$(wc -l < "$f")
             if [ "$lines" -gt 500 ]; then
               echo "::error file=$f::File exceeds 500 lines ($lines lines)"
@@ -34,4 +34,7 @@ jobs:
           done
 
       - name: Run automated tests
+        env:
+          NODE_ENV: test
+          TZ: Asia/Shanghai
         run: npm test

@@ -190,19 +190,22 @@ const openChangeNickDialog = async (ctx) => {
   } catch (err) { showToast(err.message, "bad"); }
 };
 
-const openChangePwdDialog = async () => {
+const openChangePwdDialog = async (container) => {
   const form = await openFormDialog({
     title: "修改登录密码",
     fields: [
       { name: "oldPassword", label: "当前密码", type: "password", required: true },
-      { name: "newPassword", label: "新密码（至少 4 位）", type: "password", required: true }
+      { name: "newPassword", label: "新密码（至少 4 位）", type: "password", required: true },
+      { name: "confirmPassword", label: "确认新密码", type: "password", required: true }
     ],
     submitText: "确认修改"
   });
   if (!form) return;
+  if (form.newPassword !== form.confirmPassword) return showToast("两次输入的新密码不一致", "bad");
   try {
-    await apiRequest("/api/user/password", { method: "POST", body: JSON.stringify(form) });
-    showToast("密码修改成功", "ok");
+    await apiRequest("/api/user/password", { method: "POST", body: JSON.stringify({ oldPassword: form.oldPassword, newPassword: form.newPassword }) });
+    showToast("密码修改成功，其他设备已自动退出登录", "ok");
+    if (container) await loadMySecurityBox(container);
   } catch (err) { showToast(err.message, "bad"); }
 };
 
@@ -246,7 +249,6 @@ const bindAccountActions = (container, ctx) => {
       const dataUrl = await readAvatarDataUrl(file);
       await apiRequest("/api/user/avatar", { method: "POST", body: JSON.stringify({ dataUrl }) });
       await ctx.onAuthChanged?.();
-      renderAccountView(container, ctx);
       showToast("个人头像已更新", "ok");
     } catch (err) { showToast(err.message || "头像上传失败", "bad"); }
   });
@@ -254,12 +256,11 @@ const bindAccountActions = (container, ctx) => {
     try {
       await apiRequest("/api/user/profile", { method: "PUT", body: JSON.stringify({ avatar: "" }) });
       await ctx.onAuthChanged?.();
-      renderAccountView(container, ctx);
       showToast("已恢复默认首字母头像", "ok");
     } catch (err) { showToast(err.message, "bad"); }
   });
   container.querySelector("#acct-nick")?.addEventListener("click", () => openChangeNickDialog(ctx));
-  container.querySelector("#acct-pwd")?.addEventListener("click", () => openChangePwdDialog());
+  container.querySelector("#acct-pwd")?.addEventListener("click", () => openChangePwdDialog(container));
   container.querySelector("#acct-scores")?.addEventListener("click", () => {
     openMySubmissionsModal(container.querySelector("#acct-modal")).catch((err) => showToast(err.message, "bad"));
   });

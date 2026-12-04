@@ -186,7 +186,12 @@ body.is-resizing, body.is-resizing * { cursor: col-resize !important; user-selec
 .aid-log { flex: 1; min-height: 220px; max-height: 46vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; }
 .aid-input-row { display: flex; gap: 8px; align-items: flex-end; }
 .aid-input-row textarea { flex: 1; }
-.chat-msg.is-err .chat-bubble { border: 1px solid var(--bad, #dc2626); color: var(--bad, #dc2626); }
+.chat-msg { display: flex; flex-direction: column; max-width: 92%; }
+.chat-msg.is-user { align-self: flex-end; }
+.chat-msg.is-ai { align-self: flex-start; }
+.chat-bubble { padding: 8px 12px; border-radius: 10px; font-size: 0.875rem; line-height: 1.6; border: 1px solid var(--line); background: var(--surface-2, rgba(128,128,128,0.06)); word-break: break-word; }
+.chat-msg.is-user .chat-bubble { background: var(--accent, #2b5ce6); color: #ffffff; border-color: transparent; }
+.chat-msg.is-err .chat-bubble { border: 1px solid var(--bad, #dc2626); color: var(--bad, #dc2626); background: rgba(220,38,38,0.06); }
 
 /* 答题卡区分已答与当前、考场侧边答题卡与倒计时预警 */
 .sheet-dot.answered { background: var(--accent-soft, rgba(43,92,230,0.14)); border-color: var(--accent, #2b5ce6); color: var(--accent, #2b5ce6); font-weight: 600; }

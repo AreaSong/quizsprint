@@ -4,15 +4,25 @@ import { buildNoteHistoryItemsHtml } from "./practice-templates.js";
 
 export { resetPracticeEggStreak };
 
-export const createNotesController = ({ container, bankId, bankState, getList, onJump }) => {
+export const createNotesController = ({ container, bankId, bankState, resolveStoreByQid, getList, onJump }) => {
   let saveTimer = null;
   let pending = null;
+  const getTarget = (qid) => (resolveStoreByQid ? resolveStoreByQid(qid) : { bid: bankId, st: bankState });
+  const collectNotesMap = () => {
+    const merged = {};
+    for (const q of getList()) {
+      const { st } = getTarget(q.id);
+      if (st?.notes?.[q.id]) merged[q.id] = st.notes[q.id];
+    }
+    return merged;
+  };
 
   const syncUi = (statusText) => {
     if (statusText) container.querySelectorAll(".js-note-status").forEach((el) => { el.textContent = statusText; });
-    const hasCur = Boolean(String((bankState.notes || {})[currentQid] || "").trim());
+    const curSt = getTarget(currentQid).st;
+    const hasCur = Boolean(String((curSt.notes || {})[currentQid] || "").trim());
     container.querySelectorAll(".js-clear-cur-note").forEach((b) => { b.hidden = !hasCur; });
-    const { count, html } = buildNoteHistoryItemsHtml(getList(), bankState.notes || {});
+    const { count, html } = buildNoteHistoryItemsHtml(getList(), collectNotesMap());
     container.querySelectorAll(".js-note-history-count").forEach((el) => { el.textContent = String(count); });
     container.querySelectorAll(".js-note-history-wrap").forEach((el) => { el.innerHTML = html; });
   };
@@ -20,9 +30,10 @@ export const createNotesController = ({ container, bankId, bankState, getList, o
   const removeNote = (targetQid) => {
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
     if (pending?.qid === targetQid) pending = null;
-    bankState.notes = bankState.notes || {};
-    delete bankState.notes[targetQid];
-    saveBankPracticeState(bankId, bankState);
+    const { bid, st } = getTarget(targetQid);
+    st.notes = st.notes || {};
+    delete st.notes[targetQid];
+    saveBankPracticeState(bid, st);
     if (targetQid === currentQid) {
       ["#aside-note-input", "#modal-note-input"].forEach((sel) => {
         const el = container.querySelector(sel);
@@ -38,9 +49,10 @@ export const createNotesController = ({ container, bankId, bankState, getList, o
     if (!pending) return;
     const { qid, val } = pending;
     pending = null;
-    bankState.notes = bankState.notes || {};
-    bankState.notes[qid] = String(val || "").trim();
-    saveBankPracticeState(bankId, bankState);
+    const { bid, st } = getTarget(qid);
+    st.notes = st.notes || {};
+    st.notes[qid] = String(val || "").trim();
+    saveBankPracticeState(bid, st);
     syncUi("已保存");
   };
 
@@ -48,11 +60,12 @@ export const createNotesController = ({ container, bankId, bankState, getList, o
     flush();
     const clean = String(text || "").trim();
     if (!clean) return;
-    bankState.notes = bankState.notes || {};
-    const prev = String(bankState.notes[qid] || "").trim();
+    const { bid, st } = getTarget(qid);
+    st.notes = st.notes || {};
+    const prev = String(st.notes[qid] || "").trim();
     const next = prev ? `${prev}\n\n${clean}` : clean;
-    bankState.notes[qid] = next;
-    saveBankPracticeState(bankId, bankState);
+    st.notes[qid] = next;
+    saveBankPracticeState(bid, st);
     ["#aside-note-input", "#modal-note-input"].forEach((sel) => {
       const el = container.querySelector(sel);
       if (el) el.value = next;
@@ -111,7 +124,8 @@ export const createNotesController = ({ container, bankId, bankState, getList, o
 
   const setQid = (qid) => {
     currentQid = qid;
-    const hasCur = Boolean(String((bankState.notes || {})[currentQid] || "").trim());
+    const curSt = getTarget(currentQid).st;
+    const hasCur = Boolean(String((curSt.notes || {})[currentQid] || "").trim());
     container.querySelectorAll(".js-clear-cur-note").forEach((b) => { b.hidden = !hasCur; });
   };
 
@@ -119,7 +133,7 @@ export const createNotesController = ({ container, bankId, bankState, getList, o
 };
 
 /** 简答/实操题作答草稿与翻看参考答案后的持续编辑持久化控制器 */
-export const createEssayController = ({ container, bankId, bankState, getActiveRecord, onSynced }) => {
+export const createEssayController = ({ container, bankId, bankState, resolveQStore, getActiveRecord, onSynced }) => {
   const draftMap = new Map();
   let saveTimer = null;
   let pending = null;
@@ -133,10 +147,11 @@ export const createEssayController = ({ container, bankId, bankState, getActiveR
     if (!rec) { draftMap.set(q.id, val); return; }
     const nextSel = [String(val || "").trim() || "（已查看参考答案）"];
     rec.selected = nextSel;
-    if (bankState.records?.[q.id] && bankState.records[q.id] !== rec) {
-      bankState.records[q.id].selected = nextSel;
+    const { bid, st } = resolveQStore ? resolveQStore(q) : { bid: bankId, st: bankState };
+    if (st.records?.[q.id] && st.records[q.id] !== rec) {
+      st.records[q.id].selected = nextSel;
     }
-    saveBankPracticeState(bankId, bankState);
+    saveBankPracticeState(bid, st);
     onSynced?.(q);
   };
 

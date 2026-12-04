@@ -28,7 +28,7 @@ const parseSavedPayload = (arr) => {
   try { return JSON.parse(String(raw)); } catch { return null; }
 };
 
-const openLabFullscreenModal = ({ spec, label, initialPayload, readOnly, gradeResult, onCloseSync }) => {
+const openLabFullscreenModal = ({ spec, label, initialPayload, readOnly, gradeResult, onChange, onCloseSync }) => {
   const mountFn = MOUNT_MAP[spec.kind];
   if (!mountFn) return;
   const summaryBanner = gradeResult
@@ -38,7 +38,7 @@ const openLabFullscreenModal = ({ spec, label, initialPayload, readOnly, gradeRe
     title: "交互实验画布",
     tag: label,
     mountFn,
-    mountOpts: { embedded: true, spec, initialPayload, readOnly, gradeResult },
+    mountOpts: { embedded: true, spec, initialPayload, readOnly, gradeResult, ...(onChange ? { onChange } : {}) },
     summaryBanner,
     closeLabel: readOnly ? "关闭" : "收起并同步作答",
     closePrimary: true,
@@ -183,7 +183,8 @@ export const mountExamRoomInteractiveLab = ({ card, q, savedList, onChange }) =>
         label: meta.name,
         initialPayload: ctrl?.getPayload?.() || currentPayload,
         readOnly: false,
-        onCloseSync: (latest) => { syncOut(latest); mountBody(latest); }
+        onChange: syncOut,
+        onCloseSync: (latest) => { syncOut(latest); if (slot.isConnected) mountBody(latest); }
       });
     });
   };

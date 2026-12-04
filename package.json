@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "TZ=Asia/Shanghai node server.mjs",
-    "test": "node --test tests/*.test.mjs",
+    "test": "NODE_ENV=test TZ=Asia/Shanghai node --test tests/*.test.mjs",
     "check": "for f in server.mjs lib/*.mjs public/exam-parse.js public/js/*.js public/js/views/*.js public/js/labs/*.js; do node --check \"$f\" || exit 1; done && echo SYNTAX_OK",
     "e2e": "node scripts/e2e-smoke.mjs",
     "seed:demo": "node scripts/seed-demo.mjs"

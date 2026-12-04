@@ -274,7 +274,9 @@ test("多邀请码绑班、密码强度、2FA TOTP 与考试 IP/设备限制及�
     const okCodeLogin = await call("POST", "/api/user/login", { username: "adm2fa", password: "Admin123", totpCode: validCode });
     assert.equal(okCodeLogin.status, 200);
 
-    const dis2fa = await call("DELETE", "/api/admin/2fa", null, { admin: true, cookie: admCookie });
+    const dis2faNoCode = await call("DELETE", "/api/admin/2fa", null, { admin: true, cookie: admCookie });
+    assert.equal(dis2faNoCode.status, 400);
+    const dis2fa = await call("DELETE", "/api/admin/2fa", { code: validCode }, { admin: true, cookie: admCookie });
     assert.equal(dis2fa.status, 200);
 
     // 3. 考试限定 IP 网段 + 仅限 PC + 交卷同 IP 多人预警
@@ -310,8 +312,10 @@ test("多邀请码绑班、密码强度、2FA TOTP 与考试 IP/设备限制及�
 
     // 两名考生在同一公网 IP 用 PC 交卷 → 自动标红同 IP 多人交卷
     const pcHeaders = { "x-forwarded-for": "198.51.100.55", "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0" };
-    const sub1 = await call("POST", `/api/exams/${examId}/submit`, { studentName: "甲生", answers: {} }, { cookie: c1, headers: pcHeaders });
-    const sub2 = await call("POST", `/api/exams/${examId}/submit`, { studentName: "乙生", answers: {} }, { cookie: c2, headers: pcHeaders });
+    const st1 = await call("POST", `/api/exams/${examId}/start`, { studentName: "甲生" }, { cookie: c1, headers: pcHeaders });
+    const st2 = await call("POST", `/api/exams/${examId}/start`, { studentName: "乙生" }, { cookie: c2, headers: pcHeaders });
+    const sub1 = await call("POST", `/api/exams/${examId}/submit`, { studentName: "甲生", sessionId: st1.payload.session.id, answers: {} }, { cookie: c1, headers: pcHeaders });
+    const sub2 = await call("POST", `/api/exams/${examId}/submit`, { studentName: "乙生", sessionId: st2.payload.session.id, answers: {} }, { cookie: c2, headers: pcHeaders });
     assert.equal(sub1.status, 200);
     assert.equal(sub2.status, 200);
 
@@ -452,7 +456,10 @@ test("安全边界回归：改资料保留 sid、防管理员自锁、注册防�
     assert.equal("allowedIps" in targetEx, false);
     assert.equal("allowedDevices" in targetEx, false);
 
-    const stuSub = await call("POST", `/api/exams/${okExam.payload.exam.id}/submit`, { studentName: "普通生", answers: {} }, {
+    const stuStart = await call("POST", `/api/exams/${okExam.payload.exam.id}/start`, { studentName: "普通生" }, {
+      cookie: stuCookie2, headers: { "x-forwarded-for": "10.0.0.88", "user-agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/131.0" }
+    });
+    const stuSub = await call("POST", `/api/exams/${okExam.payload.exam.id}/submit`, { studentName: "普通生", sessionId: stuStart.payload.session.id, answers: {} }, {
       cookie: stuCookie2, headers: { "x-forwarded-for": "10.0.0.88", "user-agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/131.0" }
     });
     assert.equal(stuSub.status, 200);

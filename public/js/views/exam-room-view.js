@@ -2,6 +2,7 @@ import { openQuestionAiDrawer } from "../ai-drawer.js";
 import { apiRequest, escapeHtml, getCloudUser, replaceLocalBankCache, showToast, TYPE_LABELS } from "../api.js";
 import { syncSecurityWatermark } from "../client-telemetry.js";
 import { openConfirmDialog, openFormDialog } from "../dialog.js";
+import { closeActiveStudioModal } from "../labs/se-lab-modal.js";
 import { renderRichMarkdown } from "../markdown.js";
 import { startStudyTracker } from "../study-tracker.js";
 import { bindAndRestoreExamInputs, renderExamQuestionInputHtml } from "./exam-room-inputs.js";
@@ -229,6 +230,7 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
 
   const cleanupSession = ({ keepWatermark = false } = {}) => {
     finished = true;
+    closeActiveStudioModal();
     if (exam.enableWatermark && !keepWatermark) syncSecurityWatermark({ user: getCloudUser(), route: "", forceExamWatermark: false });
     clearTimeout(cloudDraftTimer);
     studyTracker.stop();
@@ -248,6 +250,7 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
 
   const submitNow = async () => {
     if (finished) return;
+    closeActiveStudioModal();
     finished = true;
     clearTimeout(cloudDraftTimer);
     if (timer) { clearInterval(timer); timer = null; }

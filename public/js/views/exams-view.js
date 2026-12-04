@@ -140,7 +140,7 @@ export const renderExamsView = async (container, ctx) => {
       const act = btn.dataset.act;
       if (act === "enter") {
         if (!isLoggedIn) { showToast("请先登录账号后再进入考场", "bad"); return onRequireUserLogin(); }
-        return renderExamRoom(container, eid, "", ctx);
+        return ctx.onNavigate ? ctx.onNavigate("exams", { examId: eid }) : renderExamRoom(container, eid, "", ctx);
       }
       if (act === "copy") {
         const link = `${location.origin}/#exam=${eid}`;

@@ -100,14 +100,18 @@ test("考试复制、单条/批量删除交卷与全班高频错题统计清理�
     const { user } = userStore.register({ username: "bob", password: "123456", nickname: "Bob" });
     const bobCookie = buildUserCookie(createUserToken(user), false).split(";")[0];
 
-    const sub1 = await callRoute("POST", `/api/exams/${exam.id}/submit`, { studentName: "Bob", answers: { q1: ["2"], q2: ["4"] } }, { cookie: bobCookie });
+    const start1 = await callRoute("POST", `/api/exams/${exam.id}/start`, { studentName: "Bob" }, { cookie: bobCookie });
+    assert.equal(start1.status, 200);
+    const sub1 = await callRoute("POST", `/api/exams/${exam.id}/submit`, { studentName: "Bob", sessionId: start1.payload.session.id, answers: { q1: ["2"], q2: ["4"] } }, { cookie: bobCookie });
     assert.equal(sub1.status, 200);
     const subBlocked = await callRoute("POST", `/api/exams/${exam.id}/submit`, { studentName: "Bob", answers: {} }, { cookie: bobCookie });
     assert.equal(subBlocked.status, 400);
 
     const delSub = await callRoute("DELETE", `/api/exams/${exam.id}/submissions/${sub1.payload.submission.id}`);
     assert.equal(delSub.status, 200);
-    const subRetry = await callRoute("POST", `/api/exams/${exam.id}/submit`, { studentName: "Bob", answers: { q1: ["2"] } }, { cookie: bobCookie });
+    const start2 = await callRoute("POST", `/api/exams/${exam.id}/start`, { studentName: "Bob" }, { cookie: bobCookie });
+    assert.equal(start2.status, 200);
+    const subRetry = await callRoute("POST", `/api/exams/${exam.id}/submit`, { studentName: "Bob", sessionId: start2.payload.session.id, answers: { q1: ["2"] } }, { cookie: bobCookie });
     assert.equal(subRetry.status, 200);
 
     const dupRes = await callRoute("POST", `/api/exams/${exam.id}/duplicate`);

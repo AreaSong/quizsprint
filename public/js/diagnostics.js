@@ -99,7 +99,7 @@ const summarizeClickTarget = (target) => {
 
 export const buildDiagnosticReport = ({ note = "", mode = "snapshot", events = ringEvents, durationSec = 0 } = {}) => {
   const user = getCloudUser();
-  const verText = document.getElementById("app-version-btn")?.textContent?.trim() || "v1.3.0";
+  const verText = document.getElementById("app-version-btn")?.textContent?.trim() || "v1.4.0";
   const reqIds = [...new Set(events.map((e) => e.requestId).filter(Boolean))].slice(-10);
   const errCount = events.filter((e) => e.kind !== "route" && e.kind !== "click" && e.kind !== "http").length;
   return {

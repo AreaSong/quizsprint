@@ -47,6 +47,6 @@ self.addEventListener("fetch", (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(request).then((hit) => hit || (isStatic ? caches.match("/index.html") : new Response(JSON.stringify({ code: 503, msg: "当前处于离线状态且暂无缓存" }), { status: 503, headers: { "Content-Type": "application/json" } }))))
+      .catch(() => caches.match(request).then((hit) => hit || (request.mode === "navigate" ? caches.match("/index.html") : (isStatic ? Response.error() : new Response(JSON.stringify({ code: 503, msg: "当前处于离线状态且暂无缓存" }), { status: 503, headers: { "Content-Type": "application/json" } })))))
   );
 });

@@ -128,7 +128,7 @@ export const verifyDecisionEquivalence = (origCols = [], userCols = []) => {
 };
 
 export const buildSolutionPayload = (spec) => {
-  if (!spec) return {};
+  if (!spec || spec.examSafe) return {};
   if (spec.kind === "pert") {
     const sol = solvePertNetwork(resolvePertGraph(spec));
     return {

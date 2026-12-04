@@ -47,12 +47,14 @@ const buildEdgesSvg = (graph, sol, state) => {
     const grade = state.grade?.edgeResults?.[e.id];
     const tfText = isQuiz ? (uEdge.tf === "" || uEdge.tf == null ? "?" : uEdge.tf) : eSol.tf;
     const strokeCls = grade ? (grade.tfOk && grade.critOk ? "is-ok" : "is-bad") : (critOn ? "is-crit" : "");
+    const eid = escapeHtml(String(e.id));
+    const dur = escapeHtml(String(e.duration));
     return `
-      <g class="pert-edge ${strokeCls} ${isSel ? "is-sel" : ""}" data-pert-edge="${e.id}">
+      <g class="pert-edge ${strokeCls} ${isSel ? "is-sel" : ""}" data-pert-edge="${eid}">
         <line class="pert-edge-hit" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" />
         <line class="pert-edge-line ${e.dummy ? "is-dummy" : ""}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" marker-end="url(#${critOn ? "pert-arr-crit" : "pert-arr"})" />
-        <text class="pert-dur" x="${mx + nx}" y="${my + ny - 5}" text-anchor="middle">${e.duration}</text>
-        <text class="pert-tf ${grade && !grade.tfOk ? "is-bad-txt" : ""}" data-svg-tf="${e.id}" x="${mx - nx}" y="${my - ny + 12}" text-anchor="middle">(${escapeHtml(String(tfText))})</text>
+        <text class="pert-dur" x="${mx + nx}" y="${my + ny - 5}" text-anchor="middle">${dur}</text>
+        <text class="pert-tf ${grade && !grade.tfOk ? "is-bad-txt" : ""}" data-svg-tf="${eid}" x="${mx - nx}" y="${my - ny + 12}" text-anchor="middle">(${escapeHtml(String(tfText))})</text>
       </g>
     `;
   }).join("");
@@ -67,14 +69,15 @@ const buildNodesSvg = (graph, sol, state) => graph.nodes.map((n) => {
   const eVal = isQuiz ? (uNode.earliest === "" || uNode.earliest == null ? "?" : uNode.earliest) : nSol.earliest;
   const lVal = isQuiz ? (uNode.latest === "" || uNode.latest == null ? "?" : uNode.latest) : nSol.latest;
   const cls = ["pert-node", isSel ? "is-sel" : "", !isQuiz && nSol.critical ? "is-crit" : "", grade ? (grade.eOk && grade.lOk ? "is-ok" : "is-bad") : ""].filter(Boolean).join(" ");
+  const nid = escapeHtml(String(n.id));
   return `
-    <g class="${cls}" transform="translate(${n.x}, ${n.y})" data-pert-node="${n.id}">
+    <g class="${cls}" transform="translate(${Number(n.x) || 0}, ${Number(n.y) || 0})" data-pert-node="${nid}">
       <circle r="25" />
       <line x1="0" y1="-25" x2="0" y2="25" />
       <line x1="0" y1="0" x2="25" y2="0" />
-      <text class="pert-nid" x="-11" y="5" text-anchor="middle">${n.id}</text>
-      <text class="pert-val ${grade && !grade.eOk ? "is-bad-txt" : ""}" data-svg-e="${n.id}" x="12" y="-6" text-anchor="middle">${escapeHtml(String(eVal))}</text>
-      <text class="pert-val ${grade && !grade.lOk ? "is-bad-txt" : ""}" data-svg-l="${n.id}" x="12" y="15" text-anchor="middle">${escapeHtml(String(lVal))}</text>
+      <text class="pert-nid" x="-11" y="5" text-anchor="middle">${nid}</text>
+      <text class="pert-val ${grade && !grade.eOk ? "is-bad-txt" : ""}" data-svg-e="${nid}" x="12" y="-6" text-anchor="middle">${escapeHtml(String(eVal))}</text>
+      <text class="pert-val ${grade && !grade.lOk ? "is-bad-txt" : ""}" data-svg-l="${nid}" x="12" y="15" text-anchor="middle">${escapeHtml(String(lVal))}</text>
     </g>
   `;
 }).join("");
@@ -88,11 +91,12 @@ const buildQuickTablesHtml = (graph, sol, state, readOnly = false, tabbed = fals
     const eCls = gr ? (gr.eOk ? "is-ok" : "is-bad") : "";
     const lCls = gr ? (gr.lOk ? "is-ok" : "is-bad") : "";
     const sel = state.selectedType === "node" && state.selectedId === n.id ? "is-sel" : "";
+    const nid = escapeHtml(String(n.id));
     return `
-      <tr class="${sel}" data-pert-node="${n.id}">
-        <td><strong>${n.id}</strong></td>
-        <td>${isQuiz ? `<input type="number" class="pert-mini-in ${eCls}" data-q-node="${n.id}" data-field="earliest" value="${escapeHtml(u.earliest ?? "")}" placeholder="?" ${disAttr}>` : sol.nodeMap[n.id].earliest}</td>
-        <td>${isQuiz ? `<input type="number" class="pert-mini-in ${lCls}" data-q-node="${n.id}" data-field="latest" value="${escapeHtml(u.latest ?? "")}" placeholder="?" ${disAttr}>` : sol.nodeMap[n.id].latest}</td>
+      <tr class="${sel}" data-pert-node="${nid}">
+        <td><strong>${nid}</strong></td>
+        <td>${isQuiz ? `<input type="number" class="pert-mini-in ${eCls}" data-q-node="${nid}" data-field="earliest" value="${escapeHtml(u.earliest ?? "")}" placeholder="?" ${disAttr}>` : sol.nodeMap[n.id].earliest}</td>
+        <td>${isQuiz ? `<input type="number" class="pert-mini-in ${lCls}" data-q-node="${nid}" data-field="latest" value="${escapeHtml(u.latest ?? "")}" placeholder="?" ${disAttr}>` : sol.nodeMap[n.id].latest}</td>
       </tr>
     `;
   }).join("");
@@ -103,12 +107,14 @@ const buildQuickTablesHtml = (graph, sol, state, readOnly = false, tabbed = fals
     const tfCls = gr ? (gr.tfOk ? "is-ok" : "is-bad") : "";
     const sel = state.selectedType === "edge" && state.selectedId === e.id ? "is-sel" : "";
     const eSol = sol.edgeMap[e.id];
+    const eid = escapeHtml(String(e.id));
+    const dur = escapeHtml(String(e.duration));
     return `
-      <tr class="${sel}" data-pert-edge="${e.id}">
-        <td>${e.from}→${e.to}${e.dummy ? "<span class=\"muted-text\">(虚)</span>" : ""}</td>
-        <td>${isQuiz ? e.duration : `<input type="number" min="0" max="99" class="pert-mini-in" data-s-dur="${e.id}" value="${e.duration}" ${e.dummy ? "disabled" : ""}>`}</td>
-        <td>${isQuiz ? `<input type="number" class="pert-mini-in ${tfCls}" data-q-edge="${e.id}" value="${escapeHtml(u.tf ?? "")}" placeholder="?" ${disAttr}>` : eSol.tf}</td>
-        <td>${isQuiz ? `<input type="checkbox" data-q-crit="${e.id}" ${state.userCrit.has(e.id) ? "checked" : ""} ${disAttr}>` : (eSol.critical ? "✓" : "·")}</td>
+      <tr class="${sel}" data-pert-edge="${eid}">
+        <td>${escapeHtml(String(e.from))}→${escapeHtml(String(e.to))}${e.dummy ? "<span class=\"muted-text\">(虚)</span>" : ""}</td>
+        <td>${isQuiz ? dur : `<input type="number" min="0" max="99" class="pert-mini-in" data-s-dur="${eid}" value="${dur}" ${e.dummy ? "disabled" : ""}>`}</td>
+        <td>${isQuiz ? `<input type="number" class="pert-mini-in ${tfCls}" data-q-edge="${eid}" value="${escapeHtml(u.tf ?? "")}" placeholder="?" ${disAttr}>` : eSol.tf}</td>
+        <td>${isQuiz ? `<input type="checkbox" data-q-crit="${eid}" ${state.userCrit.has(e.id) ? "checked" : ""} ${disAttr}>` : (eSol.critical ? "✓" : "·")}</td>
       </tr>
     `;
   }).join("");
@@ -142,10 +148,10 @@ const buildDerivBanner = (graph, sol, state) => {
   if (!state.showDeriv && state.mode === "quiz") return "";
   if (state.selectedType === "node") {
     const d = sol.nodeDerivations[state.selectedId];
-    return `<div class="lab-inspector"><div class="lab-inspector-row"><strong>节点 ${state.selectedId} 推导：</strong><span class="muted-text">${escapeHtml(d.early)}；${escapeHtml(d.late)}</span></div></div>`;
+    return `<div class="lab-inspector"><div class="lab-inspector-row"><strong>节点 ${escapeHtml(String(state.selectedId))} 推导：</strong><span class="muted-text">${escapeHtml(d.early)}；${escapeHtml(d.late)}</span></div></div>`;
   }
   const e = graph.edges.find((x) => x.id === state.selectedId) || graph.edges[0];
-  return `<div class="lab-inspector"><div class="lab-inspector-row"><strong>活动 ${e.from}→${e.to} 推导：</strong><span class="muted-text">${escapeHtml(sol.edgeDerivations[e.id])}</span></div></div>`;
+  return `<div class="lab-inspector"><div class="lab-inspector-row"><strong>活动 ${escapeHtml(String(e.from))}→${escapeHtml(String(e.to))} 推导：</strong><span class="muted-text">${escapeHtml(sol.edgeDerivations[e.id])}</span></div></div>`;
 };
 
 const buildFloatEditorHtml = (graph, state, readOnly) => {
@@ -158,7 +164,7 @@ const buildFloatEditorHtml = (graph, state, readOnly) => {
     const topPct = (n.y > 235 ? Math.max(6, ((n.y - 108) / 340) * 100) : Math.min(72, ((n.y + 28) / 340) * 100)).toFixed(1);
     return `
       <div class="pert-float-editor" style="left:${leftPct}%;top:${topPct}%;">
-        <div class="pert-float-head"><span>事件 ${n.id}（回车下一项）</span><button type="button" id="pert-fl-close" class="btn ghost tiny" style="padding:0 5px;">×</button></div>
+        <div class="pert-float-head"><span>事件 ${escapeHtml(String(n.id))}（回车下一项）</span><button type="button" id="pert-fl-close" class="btn ghost tiny" style="padding:0 5px;">×</button></div>
         <div class="row-gap">
           <label>E <input id="pert-fl-e" type="number" class="pert-mini-in" value="${escapeHtml(u.earliest ?? "")}" placeholder="?"></label>
           <label>L <input id="pert-fl-l" type="number" class="pert-mini-in" value="${escapeHtml(u.latest ?? "")}" placeholder="?"></label>
@@ -177,7 +183,7 @@ const buildFloatEditorHtml = (graph, state, readOnly) => {
   const topPct = (my > 235 ? Math.max(6, ((my - 98) / 340) * 100) : Math.min(72, ((my + 18) / 340) * 100)).toFixed(1);
   return `
     <div class="pert-float-editor" style="left:${leftPct}%;top:${topPct}%;">
-      <div class="pert-float-head"><span>活动 ${e.from}→${e.to}（工期 ${e.duration}）</span><button type="button" id="pert-fl-close" class="btn ghost tiny" style="padding:0 5px;">×</button></div>
+      <div class="pert-float-head"><span>活动 ${escapeHtml(String(e.from))}→${escapeHtml(String(e.to))}（工期 ${escapeHtml(String(e.duration))}）</span><button type="button" id="pert-fl-close" class="btn ghost tiny" style="padding:0 5px;">×</button></div>
       <div class="row-gap">
         <label>TF <input id="pert-fl-tf" type="number" class="pert-mini-in" value="${escapeHtml(u.tf ?? "")}" placeholder="?"></label>
         <label><input id="pert-fl-crit" type="checkbox" ${state.userCrit.has(e.id) ? "checked" : ""}>关键路径</label>

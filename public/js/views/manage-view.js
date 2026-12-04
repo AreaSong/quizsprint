@@ -186,7 +186,7 @@ export const renderManageView = async (container, ctx) => {
 
   const reloadQuestions = async () => {
     questions = (await fetchBankQuestionsSafe(bank.id, { fresh: true })).questions || [];
-    await onRefreshBanks();
+    if (ctx.onRefreshBanksDataOnly) await ctx.onRefreshBanksDataOnly();
     renderListPart();
   };
 
@@ -244,7 +244,8 @@ export const renderManageView = async (container, ctx) => {
     showToast("AI 正在批量生成解析，请稍候...");
     try {
       const res = await aiRequest(`/api/banks/${encodeURIComponent(bank.id)}/ai-fill-analysis`, { ids, limit: 5 });
-      showToast(`解析补全完成：成功 ${res.filled}/${res.total} 题`, "ok");
+      const failCnt = Number(res.failed || 0);
+      showToast(`解析补全完成：成功 ${res.filled}/${res.total} 题${failCnt ? `，失败 ${failCnt} 题` : ""}`, res.filled > 0 ? "ok" : "bad");
       await reloadQuestions();
     } catch (err) { showToast(err.message, "bad"); }
   });

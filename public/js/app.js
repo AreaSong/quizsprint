@@ -18,7 +18,7 @@ import { renderExamsView } from "./views/exams-view.js";
 import { renderImportView } from "./views/import-view.js";
 import { renderLearningView } from "./views/learning-view.js";
 import { renderManageView } from "./views/manage-view.js";
-import { renderPracticeView } from "./views/practice-view.js";
+import { cleanupActivePracticeView, renderPracticeView } from "./views/practice-view.js";
 import { renderRankingView } from "./views/ranking-view.js";
 import { renderSearchView } from "./views/search-view.js";
 import { renderStatsView } from "./views/stats-view.js";
@@ -241,7 +241,13 @@ const navigate = async (route, params = {}, { fromHash = false } = {}) => {
   const nextRoute = VALID_ROUTES.has(route) ? route : "banks";
   if (typeof window.__qsBeforeLeaveGuard === "function") {
     const ok = await window.__qsBeforeLeaveGuard(nextRoute, params);
-    if (!ok) return;
+    if (!ok) {
+      if (fromHash) {
+        const stayHash = buildHashForRoute(appState.route, appState.routeParams);
+        if (location.hash !== stayHash) history.replaceState(null, "", stayHash);
+      }
+      return;
+    }
   }
   if (params.bankId && appState.banks.some((b) => b.id === params.bankId)) {
     appState.activeBankId = params.bankId;
@@ -251,15 +257,17 @@ const navigate = async (route, params = {}, { fromHash = false } = {}) => {
     return;
   }
   const prevRoute = appState.route;
+  const prevParamsKey = JSON.stringify(appState.routeParams || {});
+  const nextParamsKey = JSON.stringify(params || {});
   hasNavigatedOnce = true;
   appState.route = nextRoute;
   appState.routeParams = params;
   appMain.classList.toggle("practice-full", nextRoute === "practice");
-  if (nextRoute !== "practice") document.body.classList.remove("immersive-mode");
+  if (nextRoute !== "practice") { cleanupActivePracticeView(); document.body.classList.remove("immersive-mode"); }
   if (!fromHash) {
     const targetHash = buildHashForRoute(nextRoute, { ...params, ...(nextRoute === "practice" && !params.bankId ? { bankId: appState.activeBankId } : {}) });
     if (location.hash !== targetHash) {
-      if (prevRoute !== nextRoute && hasNavigatedOnce) history.pushState(null, "", targetHash);
+      if ((prevRoute !== nextRoute || prevParamsKey !== nextParamsKey) && hasNavigatedOnce) history.pushState(null, "", targetHash);
       else history.replaceState(null, "", targetHash);
     }
   }
@@ -288,7 +296,8 @@ const renderCurrentView = () => {
     },
     onNavigate: navigate,
     setFocusMode,
-    onRefreshBanks: async () => { await refreshBanks(); renderCurrentView(); },
+    onRefreshBanks: async () => { await refreshBanks(true); renderCurrentView(); },
+    onRefreshBanksDataOnly: async () => { await refreshBanks(true); },
     onAuthChanged: async () => { await refreshAuth(); renderCurrentView(); },
     onSiteUpdated: (cfg) => { if (appState.siteInfo) { appState.siteInfo.siteConfig = cfg; applySiteInfo(appState.siteInfo); } },
     onRequireLogin: () => openAccountModal(true),
@@ -329,6 +338,10 @@ const checkUnreadUpdates = () => maybeShowUnreadUpdatesModal(appState.siteInfo, 
 });
 
 const doLogout = async () => {
+  if (typeof window.__qsBeforeLeaveGuard === "function") {
+    const ok = await window.__qsBeforeLeaveGuard("banks", {});
+    if (!ok) return;
+  }
   userDropdownOpen = false;
   await Promise.all([
     apiRequest("/api/user/logout", { method: "POST" }).catch(() => {}),
@@ -433,6 +446,9 @@ document.getElementById("u-toggle-mode").addEventListener("click", () => {
 });
 document.getElementById("user-form").addEventListener("submit", async (e) => {
   e.preventDefault();
+  const submitBtn = document.getElementById("u-submit-btn");
+  if (submitBtn?.disabled) return;
+  if (submitBtn) submitBtn.disabled = true;
   const username = document.getElementById("u-name").value.trim();
   const password = document.getElementById("u-pass").value;
   try {
@@ -459,6 +475,7 @@ document.getElementById("user-form").addEventListener("submit", async (e) => {
     checkUnreadUpdates();
     prefetchActiveBank();
   } catch (err) { showToast(err.message, "bad"); }
+  finally { if (submitBtn) submitBtn.disabled = false; }
 });
 
 const syncRouteFromHash = () => { const { route, params } = parseHashLocation(location.hash, VALID_ROUTES); navigate(route, params, { fromHash: true }); };

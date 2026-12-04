@@ -56,65 +56,6 @@ export const aiStreamRequest = async (url, payload = {}, { onDelta, signal } = {
   return full.trim();
 };
 
-/** 防抖合并 + 串行同步的刷题进度上传队列，失败自动重排并给出轻量提醒 */
-export const createProgressSyncQueue = (sendFn) => {
-  const pending = new Map();
-  let timer = null;
-  let running = false;
-  let lastWarnAt = 0;
-
-  const mergeDelta = (a, b) => {
-    if (!a) return b || null;
-    if (!b) return a;
-    return {
-      answered: Number(a.answered || 0) + Number(b.answered || 0),
-      correct: Number(a.correct || 0) + Number(b.correct || 0),
-      seconds: Number(a.seconds || 0) + Number(b.seconds || 0),
-      mode: b.mode || a.mode,
-      questionId: b.questionId || a.questionId
-    };
-  };
-
-  const flush = async () => {
-    if (running || !pending.size) return;
-    running = true;
-    const batch = [...pending.entries()];
-    pending.clear();
-    for (const [bankId, entry] of batch) {
-      try {
-        await sendFn(bankId, entry.state, entry.dailyDelta);
-      } catch (err) {
-        const cur = pending.get(bankId);
-        pending.set(bankId, {
-          state: cur ? cur.state : entry.state,
-          dailyDelta: mergeDelta(entry.dailyDelta, cur?.dailyDelta)
-        });
-        if (Date.now() - lastWarnAt > 15000 && err?.status !== 401) {
-          lastWarnAt = Date.now();
-          showToast("云端进度同步暂未成功，已保留本地缓存稍后重试", "bad");
-        }
-      }
-    }
-    running = false;
-    if (pending.size && !timer) timer = setTimeout(() => { timer = null; flush(); }, 1800);
-  };
-
-  return {
-    enqueue(bankId, state, dailyDelta = null) {
-      const prev = pending.get(bankId);
-      pending.set(bankId, { state, dailyDelta: mergeDelta(prev?.dailyDelta, dailyDelta) });
-      clearTimeout(timer);
-      const immediate = Boolean(dailyDelta && (dailyDelta.answered || dailyDelta.seconds));
-      timer = setTimeout(() => { timer = null; flush(); }, immediate ? 120 : 450);
-    },
-    flushNow() {
-      clearTimeout(timer);
-      timer = null;
-      return flush();
-    }
-  };
-};
-
 /** 升级版试卷/讲义打印导出：支持富文本/公式/代码排版、空白重做卷抬头与按题型分节 */
 export const printQuestionsDocumentRich = (title, questions, withAnswers = true, opts = {}) => {
   const win = window.open("", "_blank");

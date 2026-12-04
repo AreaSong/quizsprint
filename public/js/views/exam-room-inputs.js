@@ -62,15 +62,12 @@ export const renderExamQuestionInputHtml = (q, savedList = []) => {
 const bindOrderCard = (card, q, answers, persistDraft) => {
   const listEl = card.querySelector(".er-order-list");
   if (!listEl) return;
-  if (!Array.isArray(answers[q.id]) || !answers[q.id].length) {
-    answers[q.id] = [...(q.orderItems || [])];
-  }
   listEl.addEventListener("click", (e) => {
     const btn = e.target.closest(".js-er-ord-up, .js-er-ord-down");
     if (!btn) return;
     const idx = Number(btn.dataset.idx);
     const dir = btn.classList.contains("js-er-ord-up") ? -1 : 1;
-    const arr = [...(answers[q.id] || q.orderItems || [])];
+    const arr = [...(Array.isArray(answers[q.id]) && answers[q.id].length ? answers[q.id] : (q.orderItems || []))];
     const nextIdx = idx + dir;
     if (nextIdx < 0 || nextIdx >= arr.length) return;
     [arr[idx], arr[nextIdx]] = [arr[nextIdx], arr[idx]];

@@ -1,6 +1,7 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../api.js";
 import { openDiagnosticsModal } from "../diagnostics.js";
 import { iconSvg } from "../icons.js";
+import { formatShanghaiDateTime } from "../shanghai-time.js";
 import { openChangelogModal } from "../site-shell.js";
 
 const DEFAULT_ABOUT_INTRO =
@@ -95,13 +96,41 @@ const buildFeedbackCardHtml = (user, isAdmin, guestBlocked) => {
             <textarea id="about-fb-content" rows="4" maxlength="2000" required placeholder="欢迎反馈错题纠错、想新增的科目题库、功能建议或任何使用问题..."></textarea>
           </label>
           <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
-            <span id="about-fb-status" class="muted-text" style="font-size:0.78rem;">管理员登录后可在「系统与维护」查看并处理你的留言</span>
+            <span id="about-fb-status" class="muted-text" style="font-size:0.78rem;">管理员登录后可在「系统与维护」查看并回复你的留言</span>
             <button type="submit" id="about-fb-submit" class="btn primary tiny">发送给管理员</button>
           </div>
         </form>
+        ${user ? `<div id="about-my-fb-box" class="stack-form" style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);"></div>` : ""}
       `}
     </section>
   `;
+};
+
+const FB_STATUS_MAP = { unread: { label: "待查看", cls: "warn" }, read: { label: "已查阅", cls: "" }, resolved: { label: "已处理", cls: "ok" } };
+const FB_KIND_LABEL = Object.fromEntries(FEEDBACK_KINDS.map((k) => [k.id, k.label]));
+
+const loadMyFeedbackList = async (container) => {
+  const box = container.querySelector("#about-my-fb-box");
+  if (!box) return;
+  try {
+    const res = await apiRequest("/api/user/feedback?limit=20", { fresh: true, silent: true });
+    const items = res.items || [];
+    if (!items.length) { box.innerHTML = `<div class="muted-text" style="font-size:0.8rem;">暂无本人历史反馈记录。</div>`; return; }
+    box.innerHTML = `<strong style="font-size:0.85rem;">我的历史反馈与回复（${items.length}）</strong>` + items.map((it) => {
+      const st = FB_STATUS_MAP[it.status] || { label: it.status, cls: "" };
+      const kLbl = FB_KIND_LABEL[it.kind] || (it.kind === "diagnostics" ? "问题诊断" : "留言");
+      return `
+        <div class="panel" style="padding:10px 12px;background:var(--surface-soft);">
+          <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:4px;">
+            <div class="row-gap"><span class="badge">${escapeHtml(kLbl)}</span><span class="badge ${st.cls}">${st.label}</span></div>
+            <span class="muted-text" style="font-size:0.75rem;">${escapeHtml(formatShanghaiDateTime(it.createdAt) || it.createdAt)}</span>
+          </div>
+          <div style="font-size:0.84rem;white-space:pre-wrap;word-break:break-word;">${escapeHtml(it.content)}</div>
+          ${it.adminReply ? `<div style="margin-top:8px;padding:8px 10px;border-left:3px solid var(--ok);background:var(--surface);border-radius:6px;font-size:0.82rem;"><strong>管理员回复：</strong><div style="white-space:pre-wrap;margin-top:2px;">${escapeHtml(it.adminReply)}</div>${it.repliedAt ? `<div class="muted-text" style="font-size:0.72rem;margin-top:2px;">${escapeHtml(formatShanghaiDateTime(it.repliedAt))}</div>` : ""}</div>` : ""}
+        </div>
+      `;
+    }).join("");
+  } catch { box.innerHTML = ""; }
 };
 
 export const renderAboutView = (container, ctx) => {
@@ -109,7 +138,7 @@ export const renderAboutView = (container, ctx) => {
   const cfg = info.siteConfig || {};
   const name = cfg.siteName || "QuizSprint";
   const sub = cfg.subtitle || "Question Bank";
-  const version = info.version || "1.3.0";
+  const version = info.version || "1.4.0";
   const introText = String(cfg.aboutIntro || "").trim() || DEFAULT_ABOUT_INTRO;
   const user = getCloudUser();
   const guestBlocked = cfg.allowGuestBrowse === false && !user && !ctx.isAdmin;
@@ -218,10 +247,12 @@ export const renderAboutView = (container, ctx) => {
       if (contentEl) contentEl.value = "";
       if (statusEl) statusEl.textContent = "已成功送达管理员收件箱，感谢你的反馈！";
       showToast("留言已发送给管理员", "ok");
+      if (user) loadMyFeedbackList(container);
     } catch (err) {
       showToast(err.message, "bad");
     } finally {
       submitBtn.disabled = false;
     }
   });
+  if (user) loadMyFeedbackList(container);
 };

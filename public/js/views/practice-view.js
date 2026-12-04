@@ -10,10 +10,11 @@ import { applyPracticeAnswerToState, applySrsReview, bindPaneResizers, bindSwipe
 import { buildExamBannerHtml, buildImmersiveBarHtml, buildModeBarHtml, buildNotesPanelHtml, buildPracticeLoginHtml, buildPracticeShellHtml, buildQuestionBodyHtml, buildQuestionHeadHtml, buildSheetInnerHtml, computeChapterStats, isAnswerCorrect, isMultiChoice, shuffleArray } from "./practice-templates.js";
 
 let activePracticeCleanup = null;
+export const cleanupActivePracticeView = () => { if (activePracticeCleanup) { activePracticeCleanup(); activePracticeCleanup = null; } };
 const round1 = (n) => Math.round(Number(n || 0) * 10) / 10;
 
 export const renderPracticeView = async (container, ctx) => {
-  if (activePracticeCleanup) { activePracticeCleanup(); activePracticeCleanup = null; }
+  cleanupActivePracticeView();
   resetPracticeEggStreak();
   const { activeBankId, banks, isLoggedIn, onRequireUserLogin, onToggleTheme, routeParams = {} } = ctx;
   if (!isLoggedIn) {
@@ -58,19 +59,17 @@ export const renderPracticeView = async (container, ctx) => {
     const { st } = resolveQStore(q);
     return [q.id, listVersion, showAns, Boolean(settings.reciteMode), Boolean(settings.reciteMask), !examSession && (st.wrongIds || []).includes(q.id), !examSession && (st.fuzzyIds || []).includes(q.id), settings.shuffleOptions, Boolean(examSession), Boolean(examSession?.submitted), Boolean(rec), rec?.correct, (rec?.selected || []).join("\0"), isJust].join("|");
   };
-  const notesCtrl = createNotesController({ container, bankId: bank.id, bankState, getList: () => list, onJump: (idx) => { essayCtrl.flush(); currentIndex = idx; multiDraft.clear(); renderMain(); } });
+  const resolveStoreByQid = (qid) => resolveQStore(list.find((item) => item.id === qid) || list[currentIndex]);
+  const notesCtrl = createNotesController({ container, bankId: bank.id, bankState, resolveStoreByQid, getList: () => list, onJump: (idx) => { essayCtrl.flush(); currentIndex = idx; multiDraft.clear(); renderMain(); } });
   const essayCtrl = createEssayController({
-    container, bankId: bank.id, bankState,
+    container, bankId: bank.id, bankState, resolveQStore,
     getActiveRecord: (qid) => (examSession ? null : activeRecordsMap()[qid] || null),
-    onSynced: (q) => {
-      if (lastRenderedQid !== q.id) return;
-      const rec = activeRecordsMap()[q.id];
-      lastBodyKey = computeBodyKey(q, rec, (!examSession && settings.reciteMode) || (examSession ? examSession.submitted : Boolean(rec)), false);
-    }
+    onSynced: (q) => { if (lastRenderedQid !== q.id) return; const rec = activeRecordsMap()[q.id]; lastBodyKey = computeBodyKey(q, rec, (!examSession && settings.reciteMode) || (examSession ? examSession.submitted : Boolean(rec)), false); }
   });
   const flushPendingNote = () => { notesCtrl.flush(); essayCtrl.flush(); };
+  window.addEventListener("pagehide", flushPendingNote);
   const studyTracker = startStudyTracker({ container, isAlive: () => !location.hash.startsWith("#") || location.hash.startsWith("#practice"), getMode: () => (examSession ? "exam" : (settings.reciteMode ? "recite" : "practice")), getBankId: () => bank.id });
-  activePracticeCleanup = () => { studyTracker.stop(); flushPendingNote(); stopAutoNext(); stopTimer(); clearKeydown(); document.body.classList.remove("lab-studio-mode"); };
+  activePracticeCleanup = () => { window.removeEventListener("pagehide", flushPendingNote); studyTracker.stop(); flushPendingNote(); stopAutoNext(); stopTimer(); clearKeydown(); document.body.classList.remove("lab-studio-mode"); };
 
   const cachedOptions = (q) => {
     const key = `${q.id}_${settings.shuffleOptions}`;

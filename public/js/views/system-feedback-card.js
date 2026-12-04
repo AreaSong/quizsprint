@@ -150,8 +150,11 @@ const openFeedbackDetailModal = (item, { onSaved }) => {
         </div>
         <div class="panel" style="padding:12px;background:var(--surface-soft);white-space:pre-wrap;word-break:break-word;font-size:0.85rem;line-height:1.68;">${escapeHtml(item.content || "")}</div>
         ${buildDiagDetailHtml(item.diagnosticReport)}
-        <label><span>管理员处理备注（仅管理员可见）</span>
-          <textarea id="fb-admin-note" rows="2" maxlength="500" placeholder="记录排查结论或处理情况...">${escapeHtml(item.adminNote || "")}</textarea>
+        <label><span>回复学员（学员在「关于我们」页面可见）</span>
+          <textarea id="fb-admin-reply" rows="2" maxlength="1000" placeholder="填写公开答复，保存后学员将在关于页看到回复内容...">${escapeHtml(item.adminReply || "")}</textarea>
+        </label>
+        <label><span>管理员内部备注（仅管理员可见）</span>
+          <textarea id="fb-admin-note" rows="2" maxlength="500" placeholder="记录内部排查结论或处理情况...">${escapeHtml(item.adminNote || "")}</textarea>
         </label>
       </div>
       <div class="modal-foot" style="justify-content:space-between;flex-wrap:wrap;">
@@ -188,10 +191,11 @@ const openFeedbackDetailModal = (item, { onSaved }) => {
 
   const saveStatus = async (status) => {
     const adminNote = backdrop.querySelector("#fb-admin-note")?.value.trim() || "";
+    const adminReply = backdrop.querySelector("#fb-admin-reply")?.value.trim() || "";
     try {
       await apiRequest(`/api/admin/feedback/${encodeURIComponent(item.id)}`, {
         method: "PATCH",
-        body: JSON.stringify({ status, adminNote })
+        body: JSON.stringify({ status, adminNote, adminReply })
       });
       showToast("处理状态已更新", "ok");
       close();

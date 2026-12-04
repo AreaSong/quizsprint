@@ -24,6 +24,12 @@ const OS_TABS = [
 
 let activeBackdrop = null;
 
+/** 主动收起并同步当前全屏实验弹窗（供考场自动交卷或路由卸载调用） */
+export const closeActiveStudioModal = () => {
+  if (activeBackdrop?._closeModal) activeBackdrop._closeModal();
+  else { activeBackdrop?.remove(); activeBackdrop = null; }
+};
+
 /** 绑定画布工作台缩放控钮（- / 100% / +），通过 CSS 变量持久保持缩放比例 */
 export const bindStudioZoom = (container, initialPct = 100) => {
   let zoomPct = initialPct;

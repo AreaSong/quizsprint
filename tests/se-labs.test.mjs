@@ -196,10 +196,14 @@ test("store 与 exam-store 对 type=9 保留实验规格并支持考场脱敏与
     assert.equal(loaded[0].type, "9");
     assert.deepEqual(loaded[0].options, [specJson]);
 
-    // 考场脱敏应保留 options（实验配置）并剥离 answers
+    // 考场脱敏应保留实验拓扑配置、注入 examSafe=true 防前端求解，并剥离 answers
     const sanitized = examStore.sanitizeQuestionsForExam(loaded);
     assert.equal("answers" in sanitized[0], false);
-    assert.deepEqual(sanitized[0].options, [specJson]);
+    const sanSpec = JSON.parse(sanitized[0].options[0]);
+    assert.equal(sanSpec.kind, "blackbox");
+    assert.equal(sanSpec.caseId, "pwd_6_12");
+    assert.equal(sanSpec.examSafe, true);
+    assert.deepEqual(buildSolutionPayload(sanSpec), {});
 
     // scoreQuestionAnswer & submitExam 自动判分
     const fullSol = buildSolutionPayload({ kind: "blackbox", caseId: "pwd_6_12" });

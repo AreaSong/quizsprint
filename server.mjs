@@ -1,3 +1,4 @@
+import "./lib/load-env.mjs";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
@@ -19,6 +20,7 @@ import {
 import { handleLegacyRoutes } from "./lib/legacy-routes.mjs";
 import { recordLoginEvent } from "./lib/login-log.mjs";
 import { getActorContext, handleOrgRoutes } from "./lib/org-routes.mjs";
+import { resolveScopedApiKeyFromReq } from "./lib/scoped-key-store.mjs";
 import { createAdminPasswordSession, enforceRequestSecurity, ensureTrackedSession } from "./lib/security-guard.mjs";
 import { evaluateBruteForceAfterFail, notifySecurityWebhook } from "./lib/security-policy.mjs";
 import { revokeSession } from "./lib/session-store.mjs";
@@ -57,7 +59,7 @@ const MIME_TYPES = {
 };
 
 const TEMPLATE = {
-  说明: "type：0单选 1多选 2填空 3判断 4简答 5不定项 6实操 7排序拖动 8拖拽配对。options 仅客观选择/判断题填写；answers 填正确答案正文。",
+  说明: "type：0单选 1多选 2填空 3判断 4简答 5不定项 6实操 7排序拖动 8拖拽配对 9交互实验。options 仅客观选择/判断/交互实验填写；answers 填正确答案正文。",
   questions: [
     {
       title: "绿色植物在光照下释放氧气，主要是因为",
@@ -159,12 +161,13 @@ const requireAdmin = (req, res) => {
 
 const requireGuestAllowed = (req, res) => {
   if (getSiteConfig(DATA_DIR).allowGuestBrowse !== false) return true;
-  if (getUserFromRequest(req, userStore) || isAdminRequest(req, userStore.getApiKey(), userStore)) return true;
+  if (getUserFromRequest(req, userStore) || isAdminRequest(req, userStore.getApiKey(), userStore) || resolveScopedApiKeyFromReq(req, DATA_DIR)) return true;
   sendJson(res, 401, { code: 401, msg: "站点已关闭访客浏览，请先登录账号" });
   return false;
 };
 
-const FORCE_PWD_ALLOW = new Set(["/api/site/info", "/api/user/me", "/api/user/login", "/api/user/register", "/api/user/password", "/api/user/logout"]);
+const FORCE_PWD_ALLOW = new Set(["/health", "/api/auth/me", "/api/site/info", "/api/user/me", "/api/user/login", "/api/user/register", "/api/user/password", "/api/user/logout", "/api/auth/logout"]);
+const isProtectedByForcePwd = (p) => p.startsWith("/api/") || p.startsWith("/uploads/") || ["/banks", "/questions", "/questions/import", "/export", "/export.json", "/search", "/probe"].includes(p);
 
 const handleApi = async (req, res, url) => {
   const method = req.method || "GET";
@@ -201,6 +204,10 @@ const handleApi = async (req, res, url) => {
     }, tracked.setCookie ? { "Set-Cookie": tracked.setCookie } : {});
   }
   if (method === "POST" && pathname === "/api/auth/login") {
+    const has2faAdmin = process.env.ALLOW_FALLBACK_ADMIN_LOGIN !== "1" && Boolean(getDb(DATA_DIR).prepare("SELECT 1 FROM users WHERE role = 'admin' AND totp_enabled = 1 AND disabled = 0 LIMIT 1").get());
+    if (has2faAdmin) {
+      return sendJson(res, 403, { code: 403, msg: "已启用管理员 2FA 保护，请使用管理员账号 + 动态验证码登录" });
+    }
     const body = await readBody(req);
     if (!verifyPassword(body.password)) {
       const logged = recordLoginEvent(DATA_DIR, req, { username: "admin", nickname: "管理口令", role: "admin", status: "failed", reason: "管理密码错误" });
@@ -219,10 +226,6 @@ const handleApi = async (req, res, url) => {
   if (method === "GET" && pathname === "/api/template.json") {
     return sendDownload(res, "quizsprint-question-template.json", TEMPLATE);
   }
-  const curUser = getUserFromRequest(req, userStore);
-  if (curUser?.mustChangePassword && !FORCE_PWD_ALLOW.has(pathname)) {
-    return sendJson(res, 403, { code: 403, mustChangePassword: true, msg: "首次登录请先修改初始密码" });
-  }
   if (method === "GET" && pathname === "/api/search") {
     if (!requireGuestAllowed(req, res)) return;
     const paged = store.searchQuestionsPaged({
@@ -238,9 +241,10 @@ const handleApi = async (req, res, url) => {
 
   const audit = (action, target = "", detail = "") => {
     const u = getUserFromRequest(req, userStore);
-    const actor = u ? `${u.nickname || u.username} (${u.username})` : "管理员";
+    const sk = u ? null : resolveScopedApiKeyFromReq(req, DATA_DIR);
+    const actor = u ? `${u.nickname || u.username} (${u.username})` : (sk ? `API Key: ${sk.name} (${sk.id})` : "管理员");
     const ip = getClientIp(req);
-    recordAuditLog(DATA_DIR, { actor, actorRole: u?.userRole || "admin", action, target, detail, ip });
+    recordAuditLog(DATA_DIR, { actor, actorRole: u?.userRole || (sk ? "scoped_key" : "admin"), action, target, detail, ip });
     if (/delete|clear|restore|kick_all|2fa|policy|rotate/i.test(action)) {
       notifySecurityWebhook(DATA_DIR, { eventType: "high_audit", severity: "high", ip, username: actor, detail: `${action} ${target} ${detail}`.trim() });
     }
@@ -251,8 +255,12 @@ const handleApi = async (req, res, url) => {
     readBody, readRawBody, sendJson, requireAdmin, requireGuestAllowed, audit,
     onRequestRestart: () => {
       setTimeout(() => {
-        server.close(() => process.exit(0));
-        setTimeout(() => process.exit(0), 1500);
+        let exited = false;
+        const finish = () => { if (exited) return; exited = true; try { closeAllDbs(); } catch { /* ignore */ } process.exit(0); };
+        try { stopAutoBackup(); stopUpdateProbe(); } catch { /* ignore */ }
+        server.closeIdleConnections?.();
+        server.close(finish);
+        setTimeout(finish, 1500);
       }, 400);
     }
   };
@@ -288,7 +296,7 @@ const handleApi = async (req, res, url) => {
     if (method === "PUT") {
       if (!requireAdmin(req, res)) return;
       const out = store.updateBank(bankId, await readBody(req));
-      if (out.error) return sendJson(res, 404, { code: 404, msg: out.error });
+      if (out.error) return sendJson(res, out.error.includes("不存在") ? 404 : 400, { code: out.error.includes("不存在") ? 404 : 400, msg: out.error });
       return sendJson(res, 200, { code: 200, bank: out.bank });
     }
     if (method === "DELETE") {
@@ -401,6 +409,7 @@ const handleApi = async (req, res, url) => {
     }
     if (method === "DELETE") {
       const result = store.deleteQuestion(bankId, qId);
+      if (result.status === 200) audit("question.delete", `${bankId}/${qId}`);
       return sendJson(res, result.status, { code: result.status, ...result });
     }
   }
@@ -422,6 +431,10 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (!enforceRequestSecurity(DATA_DIR, req, res, url, { userStore, sendJson })) return;
+    if (isProtectedByForcePwd(url.pathname) && !FORCE_PWD_ALLOW.has(url.pathname) && getUserFromRequest(req, userStore)?.mustChangePassword) {
+      sendJson(res, 403, { code: 403, mustChangePassword: true, msg: "首次登录请先修改初始密码" });
+      return;
+    }
     const handledLegacy = await handleLegacyRoutes(req, res, url, {
       store,
       userStore,

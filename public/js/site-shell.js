@@ -271,7 +271,7 @@ export const applySiteInfo = (info, isAdmin) => {
   }
   const cfg = info.siteConfig || {};
   const name = cfg.siteName || "QuizSprint";
-  const sub = cfg.subtitle || "Question Bank";
+  const sub = cfg.subtitle !== undefined ? cfg.subtitle : "Question Bank";
   const nameEl = document.getElementById("site-brand-name");
   const subEl = document.getElementById("site-brand-sub");
   if (nameEl) nameEl.textContent = name;

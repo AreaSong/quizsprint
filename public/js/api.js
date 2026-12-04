@@ -206,11 +206,22 @@ export const apiRequest = async (url, options = {}) => {
 const STORAGE_PREFIX = "as_qb_v2_";
 let currentCloudUser = null;
 let cloudBanksCache = {};
+const syncPendingMap = new Map();
+let syncQueueTimer = null;
+let syncQueueBusy = false;
+let lastSyncWarnAt = 0;
+const bankStorageKey = (bankId) => (currentCloudUser?.id ? `u_${currentCloudUser.id}_bank_${bankId}` : `guest_bank_${bankId}`);
+const createEmptyBankState = () => ({ records: {}, wrongIds: [], wrongStreaks: {}, fuzzyIds: [], srs: {}, favoriteIds: [], masteredIds: [], notes: {}, lastIndex: 0 });
 
 export const setCloudSession = (user, progress = null) => {
   const prevId = currentCloudUser?.id || "";
   const nextId = user?.id || "";
-  if (prevId !== nextId) clearApiCache();
+  if (prevId !== nextId) {
+    clearApiCache();
+    clearTimeout(syncQueueTimer);
+    syncQueueTimer = null;
+    syncPendingMap.clear();
+  }
   currentCloudUser = user || null;
   cloudBanksCache = progress?.banks || {};
 };
@@ -298,20 +309,11 @@ export const aiRequest = async (url, payload = {}) => {
 };
 
 export const getBankPracticeState = (bankId) => {
-  if (currentCloudUser && cloudBanksCache[bankId]) {
+  if (currentCloudUser) {
+    if (!cloudBanksCache[bankId]) cloudBanksCache[bankId] = createEmptyBankState();
     return { wrongStreaks: {}, fuzzyIds: [], srs: {}, ...cloudBanksCache[bankId] };
   }
-  return readJsonStorage(`bank_${bankId}`, {
-    records: {},
-    wrongIds: [],
-    wrongStreaks: {},
-    fuzzyIds: [],
-    srs: {},
-    favoriteIds: [],
-    masteredIds: [],
-    notes: {},
-    lastIndex: 0
-  });
+  return readJsonStorage(bankStorageKey(bankId), createEmptyBankState());
 };
 
 const recordLocalDailyDelta = (dailyDelta) => {
@@ -355,15 +357,11 @@ export const recordStudyTime = ({ mode = "practice", bankId = "", seconds = 0, n
 };
 
 export const replaceLocalBankCache = (bankId, state) => {
-  writeJsonStorage(`bank_${bankId}`, state);
+  syncPendingMap.delete(bankId);
+  writeJsonStorage(bankStorageKey(bankId), state);
   if (currentCloudUser) cloudBanksCache[bankId] = state;
   clearApiCache("/api/stats");
 };
-
-const syncPendingMap = new Map();
-let syncQueueTimer = null;
-let syncQueueBusy = false;
-let lastSyncWarnAt = 0;
 
 const mergeSyncDelta = (a, b) => (!a ? (b || null) : (!b ? a : {
   answered: Number(a.answered || 0) + Number(b.answered || 0),
@@ -376,9 +374,11 @@ const mergeSyncDelta = (a, b) => (!a ? (b || null) : (!b ? a : {
 const flushProgressQueue = async () => {
   if (syncQueueBusy || !syncPendingMap.size || !currentCloudUser) return;
   syncQueueBusy = true;
+  const ownerId = currentCloudUser.id;
   const entries = [...syncPendingMap.entries()];
   syncPendingMap.clear();
   for (const [bid, item] of entries) {
+    if (currentCloudUser?.id !== ownerId) break;
     try {
       await apiRequest("/api/user/progress", {
         method: "POST",
@@ -386,6 +386,7 @@ const flushProgressQueue = async () => {
         body: JSON.stringify({ bankId: bid, bankData: item.state, dailyDelta: item.dailyDelta })
       });
     } catch (err) {
+      if (currentCloudUser?.id !== ownerId) break;
       const newer = syncPendingMap.get(bid);
       syncPendingMap.set(bid, { state: newer ? newer.state : item.state, dailyDelta: mergeSyncDelta(item.dailyDelta, newer?.dailyDelta) });
       if (Date.now() - lastSyncWarnAt > 15000 && err?.status !== 401) {
@@ -395,13 +396,13 @@ const flushProgressQueue = async () => {
     }
   }
   syncQueueBusy = false;
-  if (syncPendingMap.size && !syncQueueTimer) {
+  if (currentCloudUser?.id === ownerId && syncPendingMap.size && !syncQueueTimer) {
     syncQueueTimer = setTimeout(() => { syncQueueTimer = null; flushProgressQueue(); }, 2000);
   }
 };
 
 export const saveBankPracticeState = (bankId, state, dailyDelta = null) => {
-  writeJsonStorage(`bank_${bankId}`, state);
+  writeJsonStorage(bankStorageKey(bankId), state);
   recordLocalDailyDelta(dailyDelta);
   if (currentCloudUser) {
     cloudBanksCache[bankId] = state;
@@ -430,11 +431,12 @@ export const fetchBankQuestionsSafe = async (bankId, opts = {}) => {
         fields: [{ name: "password", label: "访问密码", type: "password", required: true }]
       });
       if (!form) throw err;
-      setBankPassword(bankId, form.password);
-      return apiRequest(`/api/banks/${encodeURIComponent(bankId)}/questions`, {
+      const out = await apiRequest(`/api/banks/${encodeURIComponent(bankId)}/questions`, {
         headers: { "x-bank-password": form.password },
         fresh: Boolean(opts.fresh)
       });
+      setBankPassword(bankId, form.password);
+      return out;
     }
     throw err;
   }

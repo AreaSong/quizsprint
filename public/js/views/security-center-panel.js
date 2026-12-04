@@ -1,5 +1,5 @@
 import { apiRequest, escapeHtml, showToast } from "../api.js";
-import { openConfirmDialog } from "../dialog.js";
+import { openConfirmDialog, openFormDialog } from "../dialog.js";
 import { formatShanghaiDateTime } from "../shanghai-time.js";
 import { renderNetPillHtml } from "./login-logs-panel.js";
 
@@ -387,10 +387,16 @@ export const mountSecurityCenterPanel = async (host) => {
   });
 
   host.querySelector("#sec-2fa-disable")?.addEventListener("click", async () => {
-    const ok = await openConfirmDialog({ title: "关闭 2FA 认证", message: "关闭后登录该管理员账号将不再校验 6 位动态验证码，确定继续吗？", confirmText: "确认关闭", danger: true });
-    if (!ok) return;
+    const form = await openFormDialog({
+      title: "关闭 2FA 双因素认证",
+      description: "关闭后登录该管理员账号将不再校验动态验证码，请输入当前 6 位 2FA 动态验证码以确认关闭：",
+      fields: [{ name: "code", label: "6 位动态验证码", placeholder: "输入 6 位动态验证码", required: true }],
+      submitText: "验证并关闭"
+    });
+    const code = String(form?.code || "").trim();
+    if (!code) return;
     try {
-      await apiRequest("/api/admin/2fa", { method: "DELETE" });
+      await apiRequest("/api/admin/2fa", { method: "DELETE", body: JSON.stringify({ code }) });
       showToast("已关闭 2FA 双因素认证", "ok");
       mountSecurityCenterPanel(host);
     } catch (err) { showToast(err.message, "bad"); }

@@ -118,11 +118,30 @@ test("安全加固：SSRF IPv4/IPv6 映射校验与 X-Forwarded-For 反代边界
   });
   assert.equal(localProxyRightmost, "198.51.100.22");
 
-  const cfEdge = getClientIp({
+  // 默认忽略未显式授权的 CF-Connecting-IP，防止普通反代下伪造 IP 绕过封禁
+  const cfIgnoredByDefault = getClientIp({
     socket: { remoteAddress: "::ffff:127.0.0.1" },
     headers: { "cf-connecting-ip": "198.51.100.77", "x-forwarded-for": "9.9.9.9" }
   });
-  assert.equal(cfEdge, "198.51.100.77");
+  assert.equal(cfIgnoredByDefault, "9.9.9.9");
+
+  const prevCf = process.env.TRUST_CF_HEADER;
+  process.env.TRUST_CF_HEADER = "1";
+  try {
+    const cfEdge = getClientIp({
+      socket: { remoteAddress: "::ffff:127.0.0.1" },
+      headers: { "cf-connecting-ip": "198.51.100.77", "x-forwarded-for": "9.9.9.9" }
+    });
+    assert.equal(cfEdge, "198.51.100.77");
+    const cfInvalid = getClientIp({
+      socket: { remoteAddress: "::ffff:127.0.0.1" },
+      headers: { "cf-connecting-ip": "not-an-ip", "x-forwarded-for": "9.9.9.9" }
+    });
+    assert.equal(cfInvalid, "9.9.9.9");
+  } finally {
+    if (prevCf === undefined) delete process.env.TRUST_CF_HEADER;
+    else process.env.TRUST_CF_HEADER = prevCf;
+  }
   assert.equal(isRateLimitedEndpoint("POST", "/probe"), true);
 });
 

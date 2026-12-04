@@ -116,7 +116,7 @@ export const mountDfdLab = (root, opts = {}) => {
     const edges = isBuild ? state.customEdges : ch.edges;
     const nMap = new Map(nodes.map((n) => [n.id, n]));
     const check = isBuild ? validateDfdGraph(nodes, edges) : null;
-    const faultCount = Object.keys(ch.faults || {}).length;
+    const faultCount = Number.isFinite(Number(ch.faultCount)) ? Number(ch.faultCount) : Object.keys(ch.faults || {}).length;
     const markChipsHtml = !isBuild ? `
       <div class="dfd-mark-list">
         ${[...state.foundIds].map((id) => `
