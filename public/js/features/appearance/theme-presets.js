@@ -1,32 +1,26 @@
 /**
  * 双色主题预设清单（Single Source of Truth）：
- * 分组展示清透浅色、质感撞色、护眼深色与限定彩蛋皮肤，同时完整兼容历史底色 ID。
+ * 按 3 列严丝合缝满排（浅色与质感撞色 9 套 = 3×3，护眼深色 3 套 = 3×1），无残缺孤行。
  */
 
 export const DUO_THEME_GROUPS = [
   {
-    id: "fresh",
-    label: "清透浅色",
+    id: "light-duo",
+    label: "浅色与书房双色",
     items: [
       { id: "bay", label: "晴空奶油", desc: "海湾蓝 × 奶油米", left: "#0092DD", right: "#FFFCB9", dark: false },
       { id: "light", label: "素净明亮", desc: "靛青蓝 × 纯净白", left: "#2B5CE6", right: "#F8F9FA", dark: false },
       { id: "leaf", label: "新叶米纸", desc: "新叶绿 × 暖米白", left: "#67B970", right: "#FCFFE7", dark: false },
-      { id: "coral", label: "冰川珊瑚", desc: "珊瑚红 × 冰川蓝", left: "#EC5268", right: "#90D7FE", dark: false }
-    ]
-  },
-  {
-    id: "editorial",
-    label: "质感与书房撞色",
-    items: [
+      { id: "coral", label: "冰川珊瑚", desc: "珊瑚红 × 冰川蓝", left: "#EC5268", right: "#90D7FE", dark: false },
       { id: "emerald", label: "向日翡翠", desc: "翡翠绿 × 暖阳黄", left: "#057E5A", right: "#FFD535", dark: false },
-      { id: "plum", label: "燕麦梅韵", desc: "梅子紫 × 燕麦灰", left: "#6D2348", right: "#D5D0C4", dark: false },
-      { id: "brick", label: "亚麻砖红", desc: "复古砖红 × 亚麻米", left: "#A33B3A", right: "#D7C8A2", dark: false },
       { id: "citrus", label: "柑橘香草", desc: "柑橘橙 × 香草黄", left: "#FF5E2B", right: "#FFF3BF", dark: false },
-      { id: "peacock", label: "孔雀樱粉", desc: "孔雀绿 × 樱花粉", left: "#00A88A", right: "#FEA9C8", dark: false }
+      { id: "peacock", label: "孔雀樱粉", desc: "孔雀绿 × 樱花粉", left: "#00A88A", right: "#FEA9C8", dark: false },
+      { id: "plum", label: "燕麦梅韵", desc: "梅子紫 × 燕麦灰", left: "#6D2348", right: "#D5D0C4", dark: false },
+      { id: "brick", label: "亚麻砖红", desc: "复古砖红 × 亚麻米", left: "#A33B3A", right: "#D7C8A2", dark: false }
     ]
   },
   {
-    id: "dark",
+    id: "dark-duo",
     label: "护眼深色",
     items: [
       { id: "midnight", label: "深海靛蓝", desc: "深海蓝 × 柔天青", left: "#0B1220", right: "#38BDF8", dark: true },

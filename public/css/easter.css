@@ -224,8 +224,8 @@
 }
 .egg-cat-item.is-locked {
   border-style: dashed;
-  background: var(--surface-soft);
-  opacity: 0.84;
+  border-color: var(--line-strong);
+  background: color-mix(in srgb, var(--surface-soft) 72%, var(--surface));
 }
 .egg-cat-item.is-unlocked { border-color: color-mix(in srgb, var(--accent) 34%, var(--line)); }
 .egg-cat-icon {
@@ -233,10 +233,16 @@
   height: 32px;
   border-radius: 9px;
   background: var(--surface-soft);
+  color: var(--ink);
   display: grid;
   place-items: center;
   font-size: 1rem;
   flex: none;
+}
+.egg-cat-icon.is-locked-icon {
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
 }
 .egg-cat-info { min-width: 0; }
 .egg-cat-name { font-size: 0.8125rem; font-weight: 700; color: var(--ink); }

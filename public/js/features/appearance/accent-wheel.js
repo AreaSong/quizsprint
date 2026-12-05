@@ -38,11 +38,36 @@ export const hslToHex = (h, s, l) => {
   return `#${hex(r)}${hex(g)}${hex(b)}`;
 };
 
-const hexToRgb = (hex) => {
-  const m = String(hex || "").match(/^#([0-9a-f]{6})$/i);
-  if (!m) return [43, 92, 230];
-  const n = parseInt(m[1], 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+const hexToRgb = (color) => {
+  const s = String(color || "").trim();
+  const m = s.match(/^#([0-9a-f]{6})$/i);
+  if (m) {
+    const n = parseInt(m[1], 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  const rgb = s.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
+  return [43, 92, 230];
+};
+
+export const hexToHsl = (hex) => {
+  const [r0, g0, b0] = hexToRgb(hex);
+  const r = r0 / 255; const g = g0 / 255; const b = b0 / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  const l = (max + min) / 2;
+  let h = 0;
+  let s = 0;
+  if (d > 0) {
+    s = d / (1 - Math.abs(2 * l - 1));
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h = Math.round(h * 60);
+    if (h < 0) h += 360;
+  }
+  return { hue: clampHue(h), sat: clampSat(Math.round(s * 100)), light: Math.round(l * 100) };
 };
 
 /** 补偿黄绿/青色人眼感知偏亮，确保白字按钮与文字强调色对比度清晰 */
@@ -135,58 +160,53 @@ export const syncFaviconAndThemeColor = (immediate = false) => {
   }, 110);
 };
 
-export const buildAccentWheelHtml = (hue, sat, isOpen) => {
+export const buildAccentWheelHtml = (hue, sat) => {
   const h = clampHue(hue);
   const s = clampSat(sat);
   const p = deriveCustomAccentPalette(h, s, false);
   return `
-    <div class="accent-wheel-panel" id="accent-wheel-panel" ${isOpen ? "" : "hidden"}>
-      <div class="accent-wheel-stage">
-        <div class="accent-wheel-ring" id="accent-wheel-ring" role="slider" tabindex="0"
-          aria-label="环形色轮主题色相" aria-valuemin="0" aria-valuemax="359" aria-valuenow="${h}">
-          <span class="accent-wheel-knob" id="accent-wheel-knob"></span>
-        </div>
-        <div class="accent-wheel-core" aria-hidden="true">
-          <span class="accent-wheel-preview" id="accent-wheel-preview"
-            style="background:linear-gradient(135deg,${p.logoStart},${p.logoEnd})"></span>
-          <span class="accent-wheel-hex" id="accent-wheel-hex">${p.logoStart.toUpperCase()}</span>
-        </div>
+    <div class="accent-wheel-stage">
+      <div class="accent-wheel-ring" id="accent-wheel-ring" role="slider" tabindex="0"
+        aria-label="环形色轮主题色相" aria-valuemin="0" aria-valuemax="359" aria-valuenow="${h}">
+        <span class="accent-wheel-knob" id="accent-wheel-knob"></span>
       </div>
-      <div class="accent-wheel-sat-row">
-        <span>鲜艳度</span>
-        <input id="accent-wheel-sat" type="range" min="36" max="96" value="${s}" aria-label="主题色鲜艳度">
-        <span id="accent-wheel-sat-val">${s}%</span>
+      <div class="accent-wheel-core" aria-hidden="true">
+        <span class="accent-wheel-preview" id="accent-wheel-preview"
+          style="background:linear-gradient(135deg,${p.logoStart},${p.logoEnd})"></span>
+        <span class="accent-wheel-hex" id="accent-wheel-hex">${p.logoStart.toUpperCase()}</span>
       </div>
     </div>
   `;
 };
 
-export const syncAccentWheelUi = (menuEl, hue, sat, isCustomActive) => {
+export const syncAccentWheelUi = (menuEl, hue, sat, isCustomActive, displayOverride = null) => {
   if (!menuEl) return;
   const h = clampHue(hue);
   const s = clampSat(sat);
   const p = deriveCustomAccentPalette(h, s, document.documentElement.dataset.colorScheme === "dark");
+  const startHex = displayOverride?.start || p.logoStart;
+  const endHex = displayOverride?.end || p.logoEnd;
   const ring = menuEl.querySelector("#accent-wheel-ring");
   const knob = menuEl.querySelector("#accent-wheel-knob");
   if (ring && knob) {
     const rad = ((h - 90) * Math.PI) / 180;
-    const radiusPct = 41;
+    const radiusPct = 40;
     knob.style.left = `${(50 + Math.cos(rad) * radiusPct).toFixed(2)}%`;
     knob.style.top = `${(50 + Math.sin(rad) * radiusPct).toFixed(2)}%`;
-    knob.style.background = hslToHex(h, Math.min(95, s + 6), 52);
+    knob.style.background = displayOverride?.start || hslToHex(h, Math.min(95, s + 6), 52);
     ring.setAttribute("aria-valuenow", String(h));
   }
   const preview = menuEl.querySelector("#accent-wheel-preview");
-  if (preview) preview.style.background = `linear-gradient(135deg, ${p.logoStart}, ${p.logoEnd})`;
+  if (preview) preview.style.background = `linear-gradient(135deg, ${startHex}, ${endHex})`;
   const hexEl = menuEl.querySelector("#accent-wheel-hex");
-  if (hexEl) hexEl.textContent = p.logoStart.toUpperCase();
+  if (hexEl) hexEl.textContent = String(startHex).toUpperCase();
   const satInput = menuEl.querySelector("#accent-wheel-sat");
   if (satInput && Number(satInput.value) !== s) satInput.value = String(s);
   const satVal = menuEl.querySelector("#accent-wheel-sat-val");
   if (satVal) satVal.textContent = `${s}%`;
   menuEl.querySelectorAll("[data-toggle-wheel]").forEach((el) => {
     el.classList.toggle("active", Boolean(isCustomActive));
-    el.style.setProperty("--wheel-core-color", p.logoStart);
+    el.style.setProperty("--wheel-core-color", startHex);
   });
 };
 

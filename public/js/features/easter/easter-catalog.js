@@ -106,7 +106,7 @@ export const getCollectorRank = (snap) => {
   if (n >= 1) {
     return { tier: "explorer", icon: "🌱", label: "彩蛋探索者", nextHint: `再收集 ${SKIN_UNLOCK_THRESHOLD - n} 枚解锁隐藏皮肤并晋升「彩蛋猎人」` };
   }
-  return { tier: "none", icon: "❔", label: "尚未启程", nextHint: "刷题、模拟考或探索页面即可发现隐藏彩蛋" };
+  return { tier: "none", icon: "🧭", label: "尚未启程", nextHint: "刷题、模拟考或探索页面即可发现隐藏彩蛋" };
 };
 
 export const getEggSnapshot = () => {
@@ -316,9 +316,10 @@ export const openEasterCatalogModal = () => {
           ${EGG_DEFINITIONS.map((def) => {
             const unlockedAt = snap.unlocked[def.id];
             const isLegend = def.id === COLLECTOR_EGG_ID;
+            const lockedSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>`;
             return `
               <div class="egg-cat-item ${unlockedAt ? "is-unlocked" : "is-locked"} ${isLegend ? "is-legend" : ""}">
-                <div class="egg-cat-icon">${unlockedAt ? def.icon : (isLegend ? "💠" : "❔")}</div>
+                <div class="egg-cat-icon ${unlockedAt ? "" : "is-locked-icon"}">${unlockedAt ? def.icon : (isLegend ? "💠" : lockedSvg)}</div>
                 <div class="egg-cat-info">
                   <div class="egg-cat-name">${unlockedAt ? escapeHtml(def.name) : (isLegend ? "终极隐藏成就" : "未发现彩蛋")}</div>
                   <div class="egg-cat-desc">${escapeHtml(unlockedAt ? def.desc : def.hint)}</div>

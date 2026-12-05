@@ -1,4 +1,4 @@
-/* 全站双色主题体系（Duo Palettes）+ 经典底色兼容 + 自由强调色覆写 + 氛围与字号 */
+/* 全站双色主题体系（精调清透纸感 + 语义色分离）+ 历史底色兼容 + 强调色覆写 + 氛围与字号 */
 :root {
   --accent-2: #6366f1;
   --qs-logo-start: #2b5ce6;
@@ -12,182 +12,196 @@
   filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.12));
 }
 
-/* ==================== 一、双色主题（清透浅色系） ==================== */
+/* ==================== 一、双色主题（浅色清透与质感撞色 · 9 套） ==================== */
 :root[data-theme="bay"] {
   color-scheme: light;
-  --bg: #f8f6ec;
+  --bg: #faf9f2;
   --surface: #ffffff;
-  --surface-soft: #f2efe0;
-  --surface-hover: #eae6d3;
+  --surface-soft: #f4f2e8;
+  --surface-hover: #ebe8da;
   --ink: #132232;
-  --muted: #586a7c;
-  --line: rgba(19, 34, 50, 0.09);
-  --line-strong: rgba(19, 34, 50, 0.17);
+  --muted: #5b6d80;
+  --line: rgba(19, 34, 50, 0.085);
+  --line-strong: rgba(19, 34, 50, 0.16);
   --accent: #0082c8;
   --accent-2: #0ea5e9;
   --accent-hover: #006da8;
-  --accent-soft: #e3f4fd;
+  --accent-soft: #e5f5fe;
   --accent-fg: #0072b2;
   --accent-ink: #ffffff;
-  --duo-tint: #fff7c2;
+  --ok: #15803d;
+  --ok-soft: #ecfbf2;
+  --bad: #dc2626;
+  --bad-soft: #fef2f2;
+  --duo-tint: #fff6ba;
   --qs-logo-start: #0092dd;
   --qs-logo-end: #38bdf8;
-  --shadow-sm: 0 1px 2px rgba(19, 34, 50, 0.04);
-  --shadow-md: 0 8px 24px rgba(19, 34, 50, 0.06);
-  --shadow-lg: 0 18px 42px rgba(19, 34, 50, 0.13);
 }
 
 :root[data-theme="leaf"] {
   color-scheme: light;
-  --bg: #f4f7ec;
-  --surface: #fcfdf8;
-  --surface-soft: #eaf0dd;
-  --surface-hover: #e0e9cf;
-  --ink: #1c2c20;
-  --muted: #566a5b;
-  --line: rgba(28, 44, 32, 0.09);
-  --line-strong: rgba(28, 44, 32, 0.17);
+  --bg: #f6f9f4;
+  --surface: #ffffff;
+  --surface-soft: #eef3ea;
+  --surface-hover: #e4ecde;
+  --ink: #1b2b20;
+  --muted: #5a6d60;
+  --line: rgba(27, 43, 32, 0.085);
+  --line-strong: rgba(27, 43, 32, 0.16);
   --accent: #2e7d39;
   --accent-2: #57ad60;
   --accent-hover: #24642d;
-  --accent-soft: #e4f4e5;
-  --accent-fg: #2f7a3a;
+  --accent-soft: #e6f5e8;
+  --accent-fg: #266b30;
   --accent-ink: #ffffff;
-  --duo-tint: #f2f9d4;
+  --ok: #0d9488;
+  --ok-soft: #eafaf7;
+  --bad: #dc2626;
+  --bad-soft: #fef2f2;
+  --duo-tint: #f3f9d6;
   --qs-logo-start: #4da658;
   --qs-logo-end: #75c67e;
-  --ok: #267340;
-  --ok-soft: #e1f3e6;
 }
 
 :root[data-theme="coral"] {
   color-scheme: light;
-  --bg: #eef6fc;
-  --surface: #fcfdff;
-  --surface-soft: #e2effa;
-  --surface-hover: #d6e8f7;
+  --bg: #f2f8fd;
+  --surface: #ffffff;
+  --surface-soft: #e8f2fb;
+  --surface-hover: #dceaf8;
   --ink: #162436;
-  --muted: #576b82;
-  --line: rgba(22, 36, 54, 0.09);
-  --line-strong: rgba(22, 36, 54, 0.17);
+  --muted: #5a6e85;
+  --line: rgba(22, 36, 54, 0.085);
+  --line-strong: rgba(22, 36, 54, 0.16);
   --accent: #dc4259;
   --accent-2: #ec5268;
   --accent-hover: #c23147;
-  --accent-soft: #fde8ec;
+  --accent-soft: #fdebed;
   --accent-fg: #c9344b;
   --accent-ink: #ffffff;
-  --duo-tint: #d8f0ff;
+  --ok: #15803d;
+  --ok-soft: #ecfbf2;
+  --duo-tint: #d6effe;
   --qs-logo-start: #ec5268;
   --qs-logo-end: #f47c8e;
 }
 
-/* ==================== 二、双色主题（质感撞色与书房系） ==================== */
 :root[data-theme="emerald"] {
   color-scheme: light;
-  --bg: #f6f4ea;
-  --surface: #fffef9;
-  --surface-soft: #eeeae0;
-  --surface-hover: #e5dfd0;
+  --bg: #f9f7ef;
+  --surface: #ffffff;
+  --surface-soft: #f2efe3;
+  --surface-hover: #e8e4d4;
   --ink: #152922;
-  --muted: #546960;
-  --line: rgba(21, 41, 34, 0.09);
-  --line-strong: rgba(21, 41, 34, 0.17);
+  --muted: #566b62;
+  --line: rgba(21, 41, 34, 0.085);
+  --line-strong: rgba(21, 41, 34, 0.16);
   --accent: #057e5a;
   --accent-2: #109e73;
   --accent-hover: #046548;
-  --accent-soft: #dff4ec;
+  --accent-soft: #e1f5ee;
   --accent-fg: #057050;
   --accent-ink: #ffffff;
-  --duo-tint: #ffefc2;
+  --ok: #15803d;
+  --ok-soft: #ecfbf2;
+  --duo-tint: #ffefc0;
   --qs-logo-start: #057e5a;
   --qs-logo-end: #20a67c;
 }
 
-:root[data-theme="plum"] {
-  color-scheme: light;
-  --bg: #efece6;
-  --surface: #faf8f5;
-  --surface-soft: #e5e0d7;
-  --surface-hover: #dcd6ca;
-  --ink: #291c23;
-  --muted: #6c5d64;
-  --line: rgba(41, 28, 35, 0.10);
-  --line-strong: rgba(41, 28, 35, 0.18);
-  --accent: #7a2852;
-  --accent-2: #9b3b6b;
-  --accent-hover: #611e40;
-  --accent-soft: #f5e6ee;
-  --accent-fg: #70234a;
-  --accent-ink: #ffffff;
-  --duo-tint: #e3ddd1;
-  --qs-logo-start: #6d2348;
-  --qs-logo-end: #9d3e6d;
-}
-
-:root[data-theme="brick"] {
-  color-scheme: light;
-  --bg: #f2ede2;
-  --surface: #fcfaf5;
-  --surface-soft: #e8e0cf;
-  --surface-hover: #dfd5bf;
-  --ink: #2b201c;
-  --muted: #6f6158;
-  --line: rgba(43, 32, 28, 0.10);
-  --line-strong: rgba(43, 32, 28, 0.18);
-  --accent: #a33b3a;
-  --accent-2: #c4524a;
-  --accent-hover: #872e2d;
-  --accent-soft: #f8e7e6;
-  --accent-fg: #953231;
-  --accent-ink: #ffffff;
-  --duo-tint: #ebe0c7;
-  --qs-logo-start: #a33b3a;
-  --qs-logo-end: #c8584d;
-}
-
 :root[data-theme="citrus"] {
   color-scheme: light;
-  --bg: #faf6eb;
+  --bg: #fcf8ef;
   --surface: #ffffff;
-  --surface-soft: #f3ecda;
-  --surface-hover: #ebe2ca;
+  --surface-soft: #f6f0e2;
+  --surface-hover: #ede5d2;
   --ink: #2a1e17;
   --muted: #706055;
-  --line: rgba(42, 30, 23, 0.09);
-  --line-strong: rgba(42, 30, 23, 0.17);
+  --line: rgba(42, 30, 23, 0.085);
+  --line-strong: rgba(42, 30, 23, 0.16);
   --accent: #df4d1e;
   --accent-2: #ff6b35;
   --accent-hover: #bf3e14;
-  --accent-soft: #ffece4;
+  --accent-soft: #ffede5;
   --accent-fg: #c94216;
   --accent-ink: #ffffff;
-  --duo-tint: #fff1c2;
+  --ok: #15803d;
+  --ok-soft: #ecfbf2;
+  --duo-tint: #fff0be;
   --qs-logo-start: #ff5e2b;
   --qs-logo-end: #ff8a4c;
 }
 
 :root[data-theme="peacock"] {
   color-scheme: light;
-  --bg: #f9f3f6;
+  --bg: #fbf6f8;
   --surface: #ffffff;
-  --surface-soft: #f2e6ec;
-  --surface-hover: #ead9e2;
+  --surface-soft: #f5ecf0;
+  --surface-hover: #ece0e6;
   --ink: #1a2926;
-  --muted: #5d6c68;
-  --line: rgba(26, 41, 38, 0.09);
-  --line-strong: rgba(26, 41, 38, 0.17);
-  --accent: #008b72;
+  --muted: #5f6f6b;
+  --line: rgba(26, 41, 38, 0.085);
+  --line-strong: rgba(26, 41, 38, 0.16);
+  --accent: #00866e;
   --accent-2: #00a88a;
-  --accent-hover: #00705c;
-  --accent-soft: #def5f0;
-  --accent-fg: #007d67;
+  --accent-hover: #006d59;
+  --accent-soft: #e0f6f1;
+  --accent-fg: #007863;
   --accent-ink: #ffffff;
-  --duo-tint: #fde2ec;
+  --ok: #15803d;
+  --ok-soft: #ecfbf2;
+  --duo-tint: #fde1ec;
   --qs-logo-start: #00a88a;
   --qs-logo-end: #20bfa1;
 }
 
-/* ==================== 三、历史底色完整兼容 ==================== */
+:root[data-theme="plum"] {
+  color-scheme: light;
+  --bg: #f5f3ef;
+  --surface: #ffffff;
+  --surface-soft: #ece8e1;
+  --surface-hover: #e3ded5;
+  --ink: #291c23;
+  --muted: #6c5d64;
+  --line: rgba(41, 28, 35, 0.09);
+  --line-strong: rgba(41, 28, 35, 0.17);
+  --accent: #7a2852;
+  --accent-2: #9b3b6b;
+  --accent-hover: #611e40;
+  --accent-soft: #f6e8ef;
+  --accent-fg: #70234a;
+  --accent-ink: #ffffff;
+  --ok: #15803d;
+  --ok-soft: #ecfbf2;
+  --duo-tint: #e4ded3;
+  --qs-logo-start: #6d2348;
+  --qs-logo-end: #9d3e6d;
+}
+
+:root[data-theme="brick"] {
+  color-scheme: light;
+  --bg: #f7f3eb;
+  --surface: #ffffff;
+  --surface-soft: #efe9dc;
+  --surface-hover: #e5decb;
+  --ink: #2b201c;
+  --muted: #6f6158;
+  --line: rgba(43, 32, 28, 0.09);
+  --line-strong: rgba(43, 32, 28, 0.17);
+  --accent: #a33b3a;
+  --accent-2: #c4524a;
+  --accent-hover: #872e2d;
+  --accent-soft: #f9e9e8;
+  --accent-fg: #953231;
+  --accent-ink: #ffffff;
+  --ok: #15803d;
+  --ok-soft: #ecfbf2;
+  --duo-tint: #ece1c9;
+  --qs-logo-start: #a33b3a;
+  --qs-logo-end: #c8584d;
+}
+
+/* ==================== 二、历史底色完整兼容 ==================== */
 :root[data-theme="mist"] {
   color-scheme: light;
   --bg: #eef3f9;
@@ -203,20 +217,20 @@
 
 :root[data-theme="sage"] {
   color-scheme: light;
-  --bg: #eaf1ec;
-  --surface: #f7fbf8;
-  --surface-soft: #e0ebe3;
-  --surface-hover: #d5e4da;
+  --bg: #eef4f0;
+  --surface: #fcfefd;
+  --surface-soft: #e5efe8;
+  --surface-hover: #dae7de;
   --ink: #1b2a22;
   --muted: #546c5e;
   --line: rgba(27, 42, 34, 0.09);
   --line-strong: rgba(27, 42, 34, 0.17);
-  --ok: #1d6f42;
-  --ok-soft: #dff2e6;
+  --ok: #15803d;
+  --ok-soft: #e8f8ef;
   --duo-tint: #d1fae5;
 }
 
-/* ==================== 四、深色与限定彩蛋底色 ==================== */
+/* ==================== 三、深色与限定彩蛋底色 ==================== */
 :root[data-theme="midnight"] {
   color-scheme: dark;
   --bg: #0b1220;
@@ -367,7 +381,7 @@
   --shadow-lg: 0 20px 52px rgba(0, 0, 0, 0.72);
 }
 
-/* ==================== 五、自定义覆盖强调色（data-accent="theme" 时不覆写） ==================== */
+/* ==================== 四、自定义覆盖强调色（data-accent="theme" 时走主题原配） ==================== */
 :root[data-accent="indigo"] { --accent: #2b5ce6; --accent-2: #4f46e5; --accent-hover: #1e4ad1; --accent-soft: #ebf1ff; --accent-fg: #2b5ce6; --accent-ink: #ffffff; --qs-logo-start: #2b5ce6; --qs-logo-end: #6366f1; }
 :root[data-accent="cyan"] { --accent: #0369a1; --accent-2: #0284c7; --accent-hover: #075985; --accent-soft: #e0f2fe; --accent-fg: #0369a1; --accent-ink: #ffffff; --qs-logo-start: #0284c7; --qs-logo-end: #06b6d4; }
 :root[data-accent="emerald"] { --accent: #0f766e; --accent-2: #059669; --accent-hover: #115e59; --accent-soft: #e6f6f3; --accent-fg: #0f766e; --accent-ink: #ffffff; --qs-logo-start: #0f766e; --qs-logo-end: #10b981; }
@@ -398,11 +412,11 @@
 :root[data-color-scheme="dark"] .type-pill[data-qtype="8"] { background: rgba(34, 197, 94, .16); color: #86efac; }
 :root[data-color-scheme="dark"] .type-pill[data-qtype="9"] { background: rgba(139, 92, 246, .18); color: #c4b5fd; }
 
-/* 双色柔和氛围画布（克制轻透，无 fixed 防止移动端合成撕裂） */
+/* 双色柔和氛围画布（克制轻透） */
 :root[data-ambient="soft"] body {
   background-image:
-    radial-gradient(ellipse 64% 42% at 8% 0%, color-mix(in srgb, var(--duo-tint) 58%, transparent), transparent 64%),
-    radial-gradient(ellipse 52% 44% at 94% 96%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 64%);
+    radial-gradient(ellipse 64% 40% at 8% 0%, color-mix(in srgb, var(--duo-tint) 48%, transparent), transparent 64%),
+    radial-gradient(ellipse 52% 42% at 94% 96%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 64%);
   background-repeat: no-repeat;
 }
 :root[data-color-scheme="dark"][data-ambient="soft"] body {

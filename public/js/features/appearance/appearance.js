@@ -1,6 +1,6 @@
 import {
   applyCustomAccentVars, bindAccentWheelEvents, buildAccentWheelHtml, clampHue, clampSat,
-  clearCustomAccentVars, DEFAULT_CUSTOM_HUE, DEFAULT_CUSTOM_SAT, syncAccentWheelUi, syncFaviconAndThemeColor
+  clearCustomAccentVars, DEFAULT_CUSTOM_HUE, DEFAULT_CUSTOM_SAT, hexToHsl, syncAccentWheelUi, syncFaviconAndThemeColor
 } from "./accent-wheel.js";
 import {
   ACCENT_IDS, ACCENT_OPTIONS, ALL_THEMES, AMBIENTS, BASE_THEME_IDS, DARK_THEMES, DENSITIES,
@@ -12,7 +12,6 @@ import { getEggSnapshot, hasUnlockedHiddenSkins, hasUnlockedLegendSkin } from ".
 export { ACCENT_OPTIONS, LEGEND_THEME_OPTIONS, SECRET_THEME_OPTIONS } from "./theme-presets.js";
 
 let themeSwitchTimer = null;
-let wheelPanelOpen = false;
 let keydownBound = false;
 const liveWheelState = { hue: DEFAULT_CUSTOM_HUE, sat: DEFAULT_CUSTOM_SAT };
 
@@ -27,20 +26,24 @@ const normalizeAccent = (raw) => (ACCENT_IDS.has(raw) ? raw : "theme");
 const normalizeDensity = (raw) => (DENSITIES.some(([k]) => k === raw) ? raw : "normal");
 const normalizeScale = (raw) => (FONT_SCALES.some(([k]) => k === raw) ? raw : "normal");
 
-const renderDuoCardHtml = (t) => `
-  <button type="button" class="duo-card ${t.secret ? "is-secret" : ""}" data-set-theme="${t.id}" title="${t.label} · ${t.desc}">
+const readResolvedAccentPair = () => {
+  const st = getComputedStyle(document.documentElement);
+  const start = st.getPropertyValue("--accent").trim() || st.getPropertyValue("--qs-logo-start").trim() || "#0082c8";
+  const end = st.getPropertyValue("--accent-2").trim() || st.getPropertyValue("--qs-logo-end").trim() || start;
+  return { start, end };
+};
+
+const renderDuoChipHtml = (t) => `
+  <button type="button" class="duo-chip ${t.secret ? "is-secret" : ""}" data-set-theme="${t.id}" title="${t.label}（${t.desc}）">
     <span class="duo-swatch" aria-hidden="true">
       <i style="background:${t.left}"></i>
       <i style="background:${t.right}"></i>
     </span>
-    <span class="duo-meta">
-      <span class="duo-name">${t.label}</span>
-      <span class="duo-desc">${t.desc}</span>
-    </span>
+    <span class="duo-name">${t.label}</span>
   </button>
 `;
 
-const buildDrawerInnerHtml = () => {
+const buildPopoverInnerHtml = () => {
   const snap = getEggSnapshot();
   const s = getGlobalSettings();
   const effMeta = findThemeMeta(resolveEffectiveTheme(s.theme));
@@ -50,78 +53,72 @@ const buildDrawerInnerHtml = () => {
   ];
   const hue = clampHue(s.customHue ?? DEFAULT_CUSTOM_HUE);
   const sat = clampSat(s.customSat ?? DEFAULT_CUSTOM_SAT);
-  const hasCustomAccent = s.accent && s.accent !== "theme";
 
   return `
-    <aside class="appearance-drawer" role="dialog" aria-modal="true" aria-label="外观与阅读排版">
-      <div class="app-drawer-head">
-        <div class="app-drawer-title-wrap">
-          <span class="accent-swatch" style="width:18px;height:18px;" aria-hidden="true"></span>
-          <div>
-            <h3 class="app-drawer-title">外观与排版</h3>
-            <div class="app-drawer-sub" id="app-drawer-cur-lbl">当前：${effMeta.label}${hasCustomAccent ? "（自定义强调色）" : ""}</div>
-          </div>
-        </div>
-        <div class="row-gap" style="gap:6px;">
-          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-set-theme="auto">跟随系统</button>
-          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-close-appearance="1">关闭</button>
+    <div class="app-pop-head">
+      <div class="app-pop-title-wrap">
+        <span class="accent-swatch" style="width:15px;height:15px;" aria-hidden="true"></span>
+        <div class="app-pop-title-text">
+          <strong class="app-pop-title">外观与调色</strong>
+          <span class="app-pop-sub" id="app-drawer-cur-lbl">${effMeta.label} · ${effMeta.desc}</span>
         </div>
       </div>
-      <div class="app-drawer-body">
-        <section>
-          <div class="app-sec-head">
-            <span class="app-sec-title">精选双色主题</span>
-            <span class="muted-text" style="font-size:0.72rem;">主色 × 柔底成套调校</span>
-          </div>
-          ${DUO_THEME_GROUPS.map((grp) => `
-            <div class="app-group-label">${grp.label}</div>
-            <div class="duo-theme-grid">${grp.items.map(renderDuoCardHtml).join("")}</div>
-          `).join("")}
-          ${secretList.length ? `
-            <div class="app-group-label">限定彩蛋皮肤</div>
-            <div class="duo-theme-grid">${secretList.map(renderDuoCardHtml).join("")}</div>
-          ` : ""}
-        </section>
+      <div class="app-pop-actions">
+        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-set-theme="auto">跟随系统</button>
+        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon" data-close-appearance="1" aria-label="关闭外观浮窗">×</button>
+      </div>
+    </div>
 
-        <section>
-          <div class="app-sec-head">
-            <span class="app-sec-title">阅读与界面排版</span>
-          </div>
-          <div class="app-ctrl-card">
-            <div class="app-ctrl-row">
-              <span class="app-sec-title">阅读字号</span>
-              <div class="seg-row cols-3">${FONT_SCALES.map(([k, lbl]) => `<button type="button" class="theme-seg-btn" data-set-scale="${k}">${lbl}</button>`).join("")}</div>
-            </div>
-            <div class="app-ctrl-row">
-              <span class="app-sec-title">界面密度</span>
-              <div class="seg-row cols-3">${DENSITIES.map(([k, lbl]) => `<button type="button" class="theme-seg-btn" data-set-density="${k}">${lbl}</button>`).join("")}</div>
-            </div>
-            <div class="app-ctrl-row">
-              <span class="app-sec-title">画布氛围</span>
-              <div class="seg-row cols-2">${AMBIENTS.map(([k, lbl]) => `<button type="button" class="theme-seg-btn" data-set-ambient="${k}">${lbl}</button>`).join("")}</div>
-            </div>
-          </div>
-        </section>
+    <div class="app-pop-body">
+      <section>
+        ${DUO_THEME_GROUPS.map((grp) => `
+          <div class="app-group-label">${grp.label}</div>
+          <div class="duo-theme-grid">${grp.items.map(renderDuoChipHtml).join("")}</div>
+        `).join("")}
+        ${secretList.length ? `
+          <div class="app-group-label">限定彩蛋皮肤</div>
+          <div class="duo-theme-grid">${secretList.map(renderDuoChipHtml).join("")}</div>
+        ` : ""}
+      </section>
 
-        <details class="app-custom-fold" id="app-custom-fold" ${hasCustomAccent || wheelPanelOpen ? "open" : ""}>
-          <summary>
-            <span>自定义强调色与 360° 色轮</span>
-            <span id="app-custom-state" class="muted-text" style="font-size:0.72rem;font-weight:500;">${hasCustomAccent ? "已自定义" : "使用主题原配"} ▾</span>
-          </summary>
-          <div class="app-custom-body">
-            <div class="row-gap" style="justify-content:space-between;">
-              <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm" data-set-accent="theme">恢复主题原配</button>
-              <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-toggle-wheel="1">展开 / 收起色轮</button>
+      <section class="app-wheel-card">
+        <div class="app-wheel-layout">
+          <div class="app-wheel-left">
+            ${buildAccentWheelHtml(hue, sat)}
+          </div>
+          <div class="app-wheel-right">
+            <div class="app-sec-head" style="margin-bottom:5px;">
+              <span class="app-sec-title">主题色 · 联动圆盘</span>
+              <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-set-accent="theme" title="恢复当前双色主题原配强调色">原配</button>
             </div>
             <div class="accent-dots-grid">
+              <button type="button" class="accent-dot accent-theme-dot" data-set-accent="theme" title="主题原配强调色"></button>
               ${ACCENT_OPTIONS.map((a) => `<button type="button" class="accent-dot" data-set-accent="${a.id}" title="${a.label}" style="background:${a.grad}"></button>`).join("")}
-              <button type="button" class="accent-dot accent-wheel-trigger" data-toggle-wheel="1" title="自定义环形调色盘"></button>
             </div>
-            ${buildAccentWheelHtml(hue, sat, wheelPanelOpen)}
+            <div class="accent-wheel-sat-row">
+              <span>鲜艳</span>
+              <input id="accent-wheel-sat" type="range" min="36" max="96" value="${sat}" aria-label="主题色鲜艳度">
+              <span id="accent-wheel-sat-val">${sat}%</span>
+            </div>
           </div>
-        </details>
-      </div>
-    </aside>
+        </div>
+      </section>
+
+      <section class="app-ctrl-card">
+        <div class="app-ctrl-inline">
+          <span class="app-sec-title">阅读字号</span>
+          <div class="seg-row cols-3">${FONT_SCALES.map(([k, lbl]) => `<button type="button" class="theme-seg-btn" data-set-scale="${k}">${lbl}</button>`).join("")}</div>
+        </div>
+        <div class="app-ctrl-inline">
+          <span class="app-sec-title">界面密度</span>
+          <div class="seg-row cols-3">${DENSITIES.map(([k, lbl]) => `<button type="button" class="theme-seg-btn" data-set-density="${k}">${lbl}</button>`).join("")}</div>
+        </div>
+        <div class="app-ctrl-inline">
+          <span class="app-sec-title">画布氛围</span>
+          <div class="seg-row cols-2">${AMBIENTS.map(([k, lbl]) => `<button type="button" class="theme-seg-btn" data-set-ambient="${k}">${lbl}</button>`).join("")}</div>
+        </div>
+      </section>
+    </div>
   `;
 };
 
@@ -149,17 +146,23 @@ const syncMenuHighlight = (hostEl, s) => {
   hostEl.querySelectorAll("[data-set-density]").forEach((b) => b.classList.toggle("active", b.dataset.setDensity === density));
 
   const lbl = hostEl.querySelector("#app-drawer-cur-lbl");
-  if (lbl) lbl.textContent = `当前：${themePref === "auto" ? `跟随系统（${effMeta.label}）` : effMeta.label}${accent !== "theme" ? " · 自定义色" : ""}`;
-  const customStateEl = hostEl.querySelector("#app-custom-state");
-  if (customStateEl) customStateEl.textContent = `${accent !== "theme" ? "已自定义" : "使用主题原配"} ▾`;
+  if (lbl) {
+    const prefix = themePref === "auto" ? `跟随系统 · ${effMeta.label}` : `${effMeta.label} · ${effMeta.desc}`;
+    lbl.textContent = accent !== "theme" ? `${prefix}（自定义色）` : prefix;
+  }
 
-  const hue = clampHue(s.customHue ?? DEFAULT_CUSTOM_HUE);
-  const sat = clampSat(s.customSat ?? DEFAULT_CUSTOM_SAT);
-  liveWheelState.hue = hue;
-  liveWheelState.sat = sat;
-  syncAccentWheelUi(hostEl, hue, sat, accent === "custom");
-  const panel = hostEl.querySelector("#accent-wheel-panel");
-  if (panel) panel.hidden = !wheelPanelOpen;
+  // 非 custom 模式下，从当前已生效的 CSS 主色反向计算色相与饱和度，使环形圆盘自动同步指向所点颜色
+  if (accent === "custom") {
+    liveWheelState.hue = clampHue(s.customHue ?? DEFAULT_CUSTOM_HUE);
+    liveWheelState.sat = clampSat(s.customSat ?? DEFAULT_CUSTOM_SAT);
+    syncAccentWheelUi(hostEl, liveWheelState.hue, liveWheelState.sat, true);
+  } else {
+    const pair = readResolvedAccentPair();
+    const hsl = hexToHsl(pair.start);
+    liveWheelState.hue = hsl.hue;
+    liveWheelState.sat = hsl.sat;
+    syncAccentWheelUi(hostEl, hsl.hue, hsl.sat, false, pair);
+  }
 };
 
 export const applyAppearance = (animate = false, hostEl = document.getElementById("appearance-menu"), immediateFavicon = true) => {
@@ -215,7 +218,7 @@ export const cycleTheme = () => {
 
 export const refreshAppearanceMenu = (hostEl = document.getElementById("appearance-menu")) => {
   if (!hostEl) return;
-  hostEl.innerHTML = buildDrawerInnerHtml();
+  hostEl.innerHTML = buildPopoverInnerHtml();
   syncMenuHighlight(hostEl, getGlobalSettings());
 };
 
@@ -227,6 +230,9 @@ export const openAppearanceDrawer = (hostEl = document.getElementById("appearanc
   if (!hostEl) return;
   refreshAppearanceMenu(hostEl);
   hostEl.hidden = false;
+  hostEl.style.removeProperty("top");
+  hostEl.style.removeProperty("left");
+  hostEl.style.removeProperty("right");
 };
 
 const applyWheelPreview = (hostEl, hue, sat, commit = false) => {
@@ -235,8 +241,6 @@ const applyWheelPreview = (hostEl, hue, sat, commit = false) => {
   root.dataset.accent = "custom";
   const palette = applyCustomAccentVars(root, hue, sat, isDark);
   hostEl.querySelectorAll("[data-set-accent]").forEach((b) => { b.classList.remove("active"); b.classList.remove("is-active"); });
-  const customStateEl = hostEl.querySelector("#app-custom-state");
-  if (customStateEl) customStateEl.textContent = "已自定义 ▾";
   syncAccentWheelUi(hostEl, hue, sat, true);
   syncFaviconAndThemeColor(commit);
   if (!commit) return;
@@ -253,21 +257,8 @@ const applyWheelPreview = (hostEl, hue, sat, commit = false) => {
 };
 
 const handleAppearanceClick = (e, hostEl, liveWheel) => {
-  if (e.target === hostEl || e.target.closest("[data-close-appearance]")) {
+  if (e.target.closest("[data-close-appearance]")) {
     closeAppearanceDrawer(hostEl);
-    return;
-  }
-  if (e.target.closest("[data-toggle-wheel]")) {
-    const s = getGlobalSettings();
-    wheelPanelOpen = !wheelPanelOpen;
-    if (wheelPanelOpen && s.accent !== "custom") {
-      const presetMeta = ACCENT_OPTIONS.find((a) => a.id === s.accent);
-      liveWheel.hue = clampHue(s.customHue ?? presetMeta?.hue ?? DEFAULT_CUSTOM_HUE);
-      liveWheel.sat = clampSat(s.customSat ?? DEFAULT_CUSTOM_SAT);
-      applyWheelPreview(hostEl, liveWheel.hue, liveWheel.sat, true);
-    }
-    const panel = hostEl.querySelector("#accent-wheel-panel");
-    if (panel) panel.hidden = !wheelPanelOpen;
     return;
   }
   const themeBtn = e.target.closest("[data-set-theme]");
@@ -280,11 +271,9 @@ const handleAppearanceClick = (e, hostEl, liveWheel) => {
   const s = getGlobalSettings();
   if (themeBtn) {
     s.theme = themeBtn.dataset.setTheme;
-    // 切换成套双色主题时默认启用该套双色原配，避免与旧自定义强调色冲突
     s.accent = "theme";
-    wheelPanelOpen = false;
   }
-  if (accentBtn) { s.accent = accentBtn.dataset.setAccent; wheelPanelOpen = false; }
+  if (accentBtn) s.accent = accentBtn.dataset.setAccent;
   if (ambientBtn) s.ambient = ambientBtn.dataset.setAmbient;
   if (scaleBtn) s.fontScale = scaleBtn.dataset.setScale;
   if (densityBtn) s.density = densityBtn.dataset.setDensity;
@@ -304,7 +293,6 @@ const handleAppearanceClick = (e, hostEl, liveWheel) => {
 export const initAppearanceControl = (hostEl) => {
   if (!hostEl) return;
   const initSettings = getGlobalSettings();
-  wheelPanelOpen = initSettings.accent === "custom";
   liveWheelState.hue = clampHue(initSettings.customHue ?? DEFAULT_CUSTOM_HUE);
   liveWheelState.sat = clampSat(initSettings.customSat ?? DEFAULT_CUSTOM_SAT);
   refreshAppearanceMenu(hostEl);

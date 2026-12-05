@@ -26,8 +26,18 @@
 }
 .order-item:active { cursor: grabbing; }
 .order-item.drag-over { border-style: dashed; border-color: var(--accent); background: var(--accent-soft); }
-.order-item.is-ok { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
-.order-item.is-bad { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+.order-item.is-ok {
+  border-color: color-mix(in srgb, var(--ok) 42%, var(--line));
+  background: color-mix(in srgb, var(--ok-soft) 62%, var(--surface));
+  color: var(--ink);
+}
+.order-item.is-ok .order-idx { background: var(--ok); color: #ffffff; border-color: var(--ok); }
+.order-item.is-bad {
+  border-color: color-mix(in srgb, var(--bad) 42%, var(--line));
+  background: color-mix(in srgb, var(--bad-soft) 68%, var(--surface));
+  color: var(--ink);
+}
+.order-item.is-bad .order-idx { background: var(--bad); color: #ffffff; border-color: var(--bad); }
 .order-item-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
 .order-idx { width: 24px; height: 24px; border-radius: 7px; background: var(--surface-soft); color: var(--muted); font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 
@@ -42,7 +52,12 @@
 }
 .match-slot.drag-over { border-color: var(--accent); background: var(--accent-soft); }
 .match-slot.filled { border-style: solid; border-color: var(--accent); background: var(--accent-soft); color: var(--accent-fg); font-weight: 600; }
-.match-slot.is-ok { border-style: solid; border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+.match-slot.is-ok {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--ok) 44%, var(--line));
+  background: color-mix(in srgb, var(--ok-soft) 64%, var(--surface));
+  color: var(--ink);
+}
 .match-slot.is-bad { border-style: solid; border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
 .match-pool { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding: 10px; border-radius: 10px; background: var(--surface-soft); border: 1px solid var(--line); }
 .match-chip { padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--surface); font-size: 0.8125rem; font-weight: 600; cursor: grab; user-select: none; }

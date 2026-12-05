@@ -8,7 +8,7 @@
   <title>QuizSprint · 自托管题库与在线考试学习平台</title>
   <link id="site-favicon" rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="manifest" href="/manifest.json">
-  <style>html[data-theme="dark"]{background:#090a0d;color-scheme:dark}html[data-theme="midnight"]{background:#0b1220;color-scheme:dark}html[data-theme="deep-emerald"]{background:#0c1715;color-scheme:dark}html[data-theme="chalkboard"]{background:#12211a;color-scheme:dark}html[data-theme="terminal"]{background:#070d0a;color-scheme:dark}html[data-theme="gilded"]{background:#120f08;color-scheme:dark}html[data-theme="bay"]{background:#f8f6ec;color-scheme:light}html[data-theme="leaf"]{background:#f4f7ec;color-scheme:light}html[data-theme="coral"]{background:#eef6fc;color-scheme:light}html[data-theme="emerald"]{background:#f6f4ea;color-scheme:light}html[data-theme="plum"]{background:#efece6;color-scheme:light}html[data-theme="brick"]{background:#f2ede2;color-scheme:light}html[data-theme="citrus"]{background:#faf6eb;color-scheme:light}html[data-theme="peacock"]{background:#f9f3f6;color-scheme:light}html[data-theme="paper"]{background:#f4f1ea;color-scheme:light}html[data-theme="sage"]{background:#eaf1ec;color-scheme:light}html[data-theme="mist"]{background:#eef3f9;color-scheme:light}html[data-theme="light"]{background:#f8f9fa;color-scheme:light}</style>
+  <style>html[data-theme="dark"]{background:#090a0d;color-scheme:dark}html[data-theme="midnight"]{background:#0b1220;color-scheme:dark}html[data-theme="deep-emerald"]{background:#0c1715;color-scheme:dark}html[data-theme="chalkboard"]{background:#12211a;color-scheme:dark}html[data-theme="terminal"]{background:#070d0a;color-scheme:dark}html[data-theme="gilded"]{background:#120f08;color-scheme:dark}html[data-theme="bay"]{background:#faf9f2;color-scheme:light}html[data-theme="leaf"]{background:#f6f9f4;color-scheme:light}html[data-theme="coral"]{background:#f2f8fd;color-scheme:light}html[data-theme="emerald"]{background:#f9f7ef;color-scheme:light}html[data-theme="plum"]{background:#f5f3ef;color-scheme:light}html[data-theme="brick"]{background:#f7f3eb;color-scheme:light}html[data-theme="citrus"]{background:#fcf8ef;color-scheme:light}html[data-theme="peacock"]{background:#fbf6f8;color-scheme:light}html[data-theme="paper"]{background:#f4f1ea;color-scheme:light}html[data-theme="sage"]{background:#eef4f0;color-scheme:light}html[data-theme="mist"]{background:#eef3f9;color-scheme:light}html[data-theme="light"]{background:#f8f9fa;color-scheme:light}</style>
   <script>
     try {
       var s = JSON.parse(localStorage.getItem("as_qb_v2_settings") || "null");
@@ -103,11 +103,11 @@
         </nav>
 
         <div class="topbar-right">
+          <button type="button" id="top-admin-btn" data-route="manage" class="topbar-admin-btn" hidden>管理后台</button>
           <button type="button" id="appearance-btn" class="appearance-trigger" title="双色主题与阅读排版">
             <span class="accent-swatch" aria-hidden="true"></span>
             <span>外观</span>
           </button>
-          <button type="button" id="top-admin-btn" data-route="manage" class="topbar-admin-btn" hidden>管理后台</button>
           <div id="user-menu-wrap" class="user-menu-wrap"></div>
         </div>
       </div>
@@ -167,7 +167,7 @@
     </nav>
   </div>
 
-  <div id="appearance-menu" class="appearance-backdrop" hidden></div>
+  <div id="appearance-menu" class="appearance-popover" role="dialog" aria-label="外观与调色" hidden></div>
 
   <div id="user-modal" class="modal-backdrop" hidden>
     <div class="modal-card">

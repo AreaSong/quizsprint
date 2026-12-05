@@ -260,9 +260,20 @@ body.focus-mode .announcement-bar, body.immersive-mode .announcement-bar { displ
   transition: border-color 0.12s ease, background-color 0.12s ease;
 }
 .option-item:hover { border-color: var(--line-strong); background: var(--surface-soft); }
-.option-item.selected { border-color: var(--accent); background: var(--accent-soft); }
-.option-item.correct { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); font-weight: 600; }
-.option-item.wrong { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
+.option-item.selected { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent-soft) 78%, var(--surface)); }
+.option-item.correct {
+  border-color: color-mix(in srgb, var(--ok) 44%, var(--line));
+  background: color-mix(in srgb, var(--ok-soft) 68%, var(--surface));
+  color: var(--ink);
+  font-weight: 500;
+}
+.option-item.correct .opt-key { border-color: var(--ok); background: var(--ok); color: #ffffff; }
+.option-item.wrong {
+  border-color: color-mix(in srgb, var(--bad) 44%, var(--line));
+  background: color-mix(in srgb, var(--bad-soft) 72%, var(--surface));
+  color: var(--ink);
+}
+.option-item.wrong .opt-key { border-color: var(--bad); background: var(--bad); color: #ffffff; }
 .opt-key {
   flex: none;
   width: 24px;

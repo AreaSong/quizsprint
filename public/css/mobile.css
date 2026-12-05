@@ -66,8 +66,14 @@
   .admin-subbar-inner::-webkit-scrollbar { display: none; }
   .admin-subbar-inner .side-label { display: none; }
 
-  .appearance-drawer { width: min(360px, 94vw); }
-  .duo-theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .appearance-popover {
+    left: 10px !important;
+    right: 10px !important;
+    top: calc(52px + env(safe-area-inset-top)) !important;
+    width: auto;
+    max-height: calc(100dvh - 68px - env(safe-area-inset-top));
+  }
+  .duo-theme-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
   .learning-hub-bar { width: 100%; }
   #user-dropdown { max-width: calc(100vw - 20px); max-height: calc(100dvh - 70px); overflow-y: auto; z-index: 58; }
 

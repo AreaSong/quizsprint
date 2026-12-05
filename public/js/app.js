@@ -374,6 +374,9 @@ document.addEventListener("click", (e) => {
     const dd = document.getElementById("user-dropdown");
     if (dd) dd.hidden = true;
   }
+  if (appearanceMenu && !appearanceMenu.hidden && !e.target.closest("#appearance-menu") && !e.target.closest("#appearance-btn")) {
+    closeAppearanceDrawer(appearanceMenu);
+  }
   const routeBtn = e.target.closest("[data-route]");
   if (routeBtn) {
     userDropdownOpen = false;
