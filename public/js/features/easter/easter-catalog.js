@@ -1,4 +1,4 @@
-import { escapeHtml, getCloudUser, showToast } from "../../api.js";
+import { escapeHtml, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
 import { storageGetJson, storageSetJson } from "../../core/storage.js";
 import { playEggSound } from "./easter-audio.js";
 import { playConfetti, playSparkBurst } from "./easter-fx.js";
@@ -304,6 +304,14 @@ export const openEasterCatalogModal = () => {
           <div class="dev-meta-line" style="margin-top:4px;">${escapeHtml(rank.nextHint)}</div>
           <div class="progress-bar" style="margin-top:6px;"><span style="width:${pct}%"></span></div>
         </div>
+        <div class="egg-mode-row">
+          <span style="font-size:0.7813rem;font-weight:600;color:var(--ink);">彩蛋反馈模式</span>
+          <div class="seg-row cols-3">
+            ${[["full", "动效+音效"], ["visual", "仅动效"], ["off", "关闭"]].map(([k, lbl]) => `
+              <button type="button" class="theme-seg-btn js-egg-mode-btn ${(getGlobalSettings().eggMode || "full") === k ? "active" : ""}" data-egg-mode="${k}">${lbl}</button>
+            `).join("")}
+          </div>
+        </div>
         <div class="egg-cat-grid">
           ${EGG_DEFINITIONS.map((def) => {
             const unlockedAt = snap.unlocked[def.id];
@@ -331,6 +339,15 @@ export const openEasterCatalogModal = () => {
   modal.querySelector("#egg-cat-replay")?.addEventListener("click", () => {
     playEggSound("grand");
     playConfetti({ intensity: "grand" });
+  });
+  modal.querySelectorAll(".js-egg-mode-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const s = getGlobalSettings();
+      s.eggMode = btn.dataset.eggMode;
+      saveGlobalSettings(s);
+      modal.querySelectorAll(".js-egg-mode-btn").forEach((b) => b.classList.toggle("active", b === btn));
+      showToast(s.eggMode === "off" ? "已关闭彩蛋反馈" : (s.eggMode === "visual" ? "彩蛋已切换为静音动效" : "彩蛋动效与轻音效已开启"));
+    });
   });
   bindMuyuInteraction(modal.querySelector("#egg-modal-muyu"));
 };

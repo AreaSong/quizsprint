@@ -54,8 +54,10 @@
   input:not([type="checkbox"]):not([type="radio"]), select, textarea, .qs-select-trigger { padding: 5px 8px; border-radius: 7px; }
   .badge, .type-pill, .cat-pill, .tag-pill { padding: 1px 6px; }
 
-  .topbar-inner { height: calc(46px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 10px 0; }
+  .topbar-inner { height: calc(48px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 10px 0; }
   .brand-icon { width: 26px; height: 26px; border-radius: 7px; }
+  .appearance-trigger { height: 28px; padding: 0 8px 0 6px; font-size: 0.75rem; }
+  .topbar-admin-btn { height: 28px; padding: 0 9px; font-size: 0.75rem; }
   .avatar-btn { max-width: 136px; padding: 2px 8px 2px 4px; gap: 5px; }
   .avatar-btn > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .avatar-circle { width: 21px; height: 21px; }
@@ -64,14 +66,10 @@
   .admin-subbar-inner::-webkit-scrollbar { display: none; }
   .admin-subbar-inner .side-label { display: none; }
 
-  .appearance-menu {
-    position: fixed; left: 10px; right: 10px; top: calc(50px + env(safe-area-inset-top));
-    width: auto; max-width: none; max-height: calc(100dvh - 70px - env(safe-area-inset-top)); z-index: 65;
-  }
-  .appearance-mobile-links {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line);
-  }
-  #user-dropdown { max-width: calc(100vw - 20px); max-height: calc(100dvh - 70px); overflow-y: auto; z-index: 65; }
+  .appearance-drawer { width: min(360px, 94vw); }
+  .duo-theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .learning-hub-bar { width: 100%; }
+  #user-dropdown { max-width: calc(100vw - 20px); max-height: calc(100dvh - 70px); overflow-y: auto; z-index: 58; }
 
   .panel { padding: 11px 12px; border-radius: 11px; }
   .app-main { padding: 9px 10px calc(62px + env(safe-area-inset-bottom)); }

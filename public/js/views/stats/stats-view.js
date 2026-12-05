@@ -4,6 +4,7 @@ import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { mountCascadeOrgFilter } from "../../ui/org-picker.js";
 import { renderPaneHtml, renderTabsHtml } from "../../ui/surfaces.js";
+import { renderLearningHubBarHtml } from "./learning-hub-bar.js";
 import { openMySubmissionsModal } from "../exams/exam-submissions-modal.js";
 import {
   formatDaySummary,
@@ -229,16 +230,15 @@ export const renderStatsView = async (container, ctx = {}) => {
         btnClass: "stats-tab-btn",
         ariaLabel: "学习统计视图切换"
       })}
-      <div class="row-gap" style="gap:6px;">
-        <button type="button" id="stats-go-learning" class="qs-btn qs-btn--ghost qs-btn--sm">错题 / 收藏 / 笔记</button>
-        <button type="button" id="stats-go-ranking" class="qs-btn qs-btn--soft qs-btn--sm">学习排行榜 →</button>
-      </div>
     ` : "";
     container.innerHTML = `
-      ${renderPaneHtml({
-        headHtml,
-        bodyHtml: renderTabBody(slice, activeIdx)
-      })}
+      <div class="view-frame">
+        ${renderLearningHubBarHtml("stats")}
+        ${renderPaneHtml({
+          headHtml,
+          bodyHtml: renderTabBody(slice, activeIdx)
+        })}
+      </div>
       <div id="stats-modal" class="modal-backdrop" hidden></div>
     `;
     bindPageEvents(slice);
@@ -348,8 +348,6 @@ export const renderStatsView = async (container, ctx = {}) => {
   const bindPageEvents = (slice) => {
     const modal = container.querySelector("#stats-modal");
     container.querySelectorAll("button[data-stab]").forEach((b) => b.addEventListener("click", () => { activeTab = b.dataset.stab; renderPage(); }));
-    container.querySelector("#stats-go-learning")?.addEventListener("click", () => onNavigate?.("learning"));
-    container.querySelector("#stats-go-ranking")?.addEventListener("click", () => onNavigate?.("ranking"));
     container.querySelector("#stats-guest-ranking")?.addEventListener("click", () => onNavigate?.("ranking"));
     container.querySelector("#stats-guest-login")?.addEventListener("click", () => onRequireUserLogin?.());
     container.querySelector("#stats-go-exams-tab")?.addEventListener("click", () => { activeTab = "exams"; renderPage(); });

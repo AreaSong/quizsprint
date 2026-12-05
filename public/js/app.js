@@ -1,6 +1,8 @@
 import { initAiConfigModal } from "./features/ai/ai-modal.js";
 import { apiRequest, escapeHtml, fetchBankQuestionsSafe, getCloudUser, getLocalAiConfig, setApiSessionIdentity, setCloudSession, showToast } from "./api.js";
-import { applyAppearance, cycleTheme, initAppearanceControl, refreshAppearanceMenu } from "./features/appearance/appearance.js";
+import { applyAppearance, closeAppearanceDrawer, cycleTheme, initAppearanceControl, openAppearanceDrawer, refreshAppearanceMenu } from "./features/appearance/appearance.js";
+import { openEasterCatalogModal } from "./features/easter/easter-catalog.js";
+import { openDiagnosticsModal } from "./features/shell/diagnostics.js";
 import { initClientTelemetry, syncSecurityWatermark } from "./core/client-telemetry.js";
 import { initGlobalModalDismiss } from "./ui/dialog.js";
 import { initDiagnostics } from "./features/shell/diagnostics.js";
@@ -96,25 +98,13 @@ const renderUserMenu = () => {
       <span class="muted-text">▾</span>
     </button>
     <div id="user-dropdown" class="dropdown-menu" ${userDropdownOpen ? "" : "hidden"}>
-      ${user ? `
-        <button type="button" class="dropdown-item mobile-only-menu-item" data-learning-tab="wrong">我的错题本</button>
-        <button type="button" class="dropdown-item mobile-only-menu-item" data-learning-tab="favorite">我的收藏夹</button>
-        <button type="button" class="dropdown-item mobile-only-menu-item" data-learning-tab="notes">我的笔记</button>
-        <button type="button" class="dropdown-item mobile-only-menu-item" data-route="ranking">学习排行榜</button>
-        <div class="dropdown-sep mobile-only-menu-item"></div>
-        <button type="button" class="dropdown-item js-menu-account">个人中心</button>
-      ` : ""}
+      ${user ? `<button type="button" class="dropdown-item js-menu-account">个人中心</button>` : ""}
       <button type="button" class="dropdown-item js-menu-ai">${hasAiKey ? "AI 设置（已配置）" : "AI 设置"}</button>
-      ${appState.isAdmin ? `
-        ${user ? `<div class="dropdown-sep"></div>` : ""}
-        <button type="button" class="dropdown-item js-menu-manage">试题管理</button>
-        <button type="button" class="dropdown-item js-menu-import">批量导题</button>
-        <button type="button" class="dropdown-item js-menu-users">组织与门禁</button>
-        <button type="button" class="dropdown-item js-menu-system">系统与维护</button>
-      ` : (appState.isOrgManager ? `
-        <div class="dropdown-sep"></div>
-        <button type="button" class="dropdown-item js-menu-users">组织与学员</button>
-      ` : "")}
+      <button type="button" class="dropdown-item js-menu-eggs">彩蛋图鉴</button>
+      <div class="dropdown-sep"></div>
+      <button type="button" class="dropdown-item js-open-changelog">版本与更新日志</button>
+      <button type="button" class="dropdown-item js-menu-diag">问题诊断</button>
+      <button type="button" class="dropdown-item" data-route="about">关于我们</button>
       <div class="dropdown-sep"></div>
       <button type="button" class="dropdown-item danger js-menu-logout">退出登录</button>
     </div>
@@ -132,11 +122,11 @@ const renderUserMenu = () => {
   });
   userMenuWrap.querySelector(".js-menu-account")?.addEventListener("click", () => { setUserDropdown(false); navigate("account"); });
   userMenuWrap.querySelector(".js-menu-ai")?.addEventListener("click", () => { setUserDropdown(false); openAiModal(); });
-  userMenuWrap.querySelector(".js-menu-manage")?.addEventListener("click", () => { setUserDropdown(false); navigate("manage"); });
-  userMenuWrap.querySelector(".js-menu-import")?.addEventListener("click", () => { setUserDropdown(false); navigate("import"); });
-  userMenuWrap.querySelector(".js-menu-users")?.addEventListener("click", () => { setUserDropdown(false); navigate("users"); });
-  userMenuWrap.querySelector(".js-menu-system")?.addEventListener("click", () => { setUserDropdown(false); navigate("system"); });
+  userMenuWrap.querySelector(".js-menu-eggs")?.addEventListener("click", () => { setUserDropdown(false); openEasterCatalogModal(); });
+  userMenuWrap.querySelector(".js-open-changelog")?.addEventListener("click", () => setUserDropdown(false));
+  userMenuWrap.querySelector(".js-menu-diag")?.addEventListener("click", () => { setUserDropdown(false); openDiagnosticsModal(); });
   userMenuWrap.querySelector(".js-menu-logout").addEventListener("click", doLogout);
+  syncUpdateRedDots(appState.siteInfo, getCloudUser());
 };
 
 const refreshBanks = async (fresh = false) => {
@@ -272,7 +262,9 @@ const navigate = async (route, params = {}, { fromHash = false } = {}) => {
     }
   }
   document.querySelectorAll("[data-route]").forEach((btn) => btn.classList.toggle("active", btn.dataset.route === nextRoute));
-  document.getElementById("learning-nav-btn")?.classList.toggle("active", ["learning", "stats", "ranking"].includes(nextRoute));
+  const inLearningHub = ["learning", "stats", "ranking"].includes(nextRoute);
+  document.getElementById("learning-nav-btn")?.classList.toggle("active", inLearningHub);
+  document.getElementById("mobile-learning-tab")?.classList.toggle("active", inLearningHub);
   renderCurrentView();
 };
 
@@ -370,50 +362,24 @@ const syncUserModalMode = () => {
 };
 
 document.addEventListener("click", (e) => {
-  const learnMenu = document.getElementById("learning-dropdown");
-  const learnBtn = document.getElementById("learning-nav-btn");
-  if (e.target.closest("#learning-nav-btn")) {
-    e.stopPropagation();
-    const nextOpen = Boolean(learnMenu?.hidden);
-    if (learnMenu) {
-      if (nextOpen && learnBtn) {
-        const rect = learnBtn.getBoundingClientRect();
-        learnMenu.style.top = `${Math.round(rect.bottom + 6)}px`;
-        learnMenu.style.left = `${Math.max(8, Math.min(Math.round(rect.left), window.innerWidth - 192))}px`;
-      }
-      learnMenu.hidden = !nextOpen;
-    }
-    learnBtn?.setAttribute("aria-expanded", String(nextOpen));
-    return;
-  }
   const ltabBtn = e.target.closest("[data-learning-tab]");
   if (ltabBtn) {
-    if (learnMenu) learnMenu.hidden = true;
-    learnBtn?.setAttribute("aria-expanded", "false");
     userDropdownOpen = false;
     const dd = document.getElementById("user-dropdown");
     if (dd) dd.hidden = true;
     return navigate("learning", { tab: ltabBtn.dataset.learningTab });
-  }
-  if (learnMenu && !learnMenu.hidden && !e.target.closest("#learning-nav-wrap")) {
-    learnMenu.hidden = true;
-    learnBtn?.setAttribute("aria-expanded", "false");
   }
   if (userDropdownOpen && !e.target.closest("#user-menu-wrap")) {
     userDropdownOpen = false;
     const dd = document.getElementById("user-dropdown");
     if (dd) dd.hidden = true;
   }
-  if (appearanceMenu && !appearanceMenu.hidden && !e.target.closest("#appearance-wrap")) {
-    appearanceMenu.hidden = true;
-  }
   const routeBtn = e.target.closest("[data-route]");
   if (routeBtn) {
-    if (learnMenu) learnMenu.hidden = true;
-    learnBtn?.setAttribute("aria-expanded", "false");
     userDropdownOpen = false;
     const dd = document.getElementById("user-dropdown");
     if (dd) dd.hidden = true;
+    closeAppearanceDrawer(appearanceMenu);
     navigate(routeBtn.dataset.route);
   }
 });
@@ -425,10 +391,12 @@ goHomeEl.addEventListener("keydown", (e) => {
 focusBackBtn?.addEventListener("click", () => navigate(focusBackTarget));
 document.getElementById("appearance-btn")?.addEventListener("click", (e) => {
   e.stopPropagation();
-  if (appearanceMenu) {
-    if (appearanceMenu.hidden) refreshAppearanceMenu(appearanceMenu);
-    appearanceMenu.hidden = !appearanceMenu.hidden;
-  }
+  userDropdownOpen = false;
+  const dd = document.getElementById("user-dropdown");
+  if (dd) dd.hidden = true;
+  if (!appearanceMenu) return;
+  if (appearanceMenu.hidden) openAppearanceDrawer(appearanceMenu);
+  else closeAppearanceDrawer(appearanceMenu);
 });
 
 document.getElementById("user-close").addEventListener("click", () => { userModal.hidden = true; });

@@ -36,24 +36,34 @@
 .app-topbar {
   flex: none;
   z-index: 48;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 92%, var(--bg));
+  border-bottom: 1px solid var(--qs-surface-border);
 }
 .topbar-inner {
   width: 100%;
-  height: 56px;
-  padding: 0 28px;
+  height: 54px;
+  padding: 0 var(--qs-page-px);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 16px;
 }
-.topbar-left, .topbar-right { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.topbar-left, .topbar-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .app-topbar .btn { white-space: nowrap; flex-shrink: 0; }
 .focus-bar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .focus-title { font-size: 0.875rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
 
-.top-nav { display: flex; align-items: center; gap: 4px; overflow-x: auto; }
+.top-nav {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--surface-soft) 72%, transparent);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.top-nav::-webkit-scrollbar { display: none; }
 .top-nav-btn {
   border: 0;
   background: transparent;
@@ -61,23 +71,27 @@
   font: inherit;
   font-size: 0.8438rem;
   font-weight: 600;
-  padding: 7px 12px;
+  padding: 6px 14px;
   border-radius: 8px;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 0.14s ease, color 0.14s ease;
+  transition: background-color var(--qs-transition), color var(--qs-transition), box-shadow var(--qs-transition);
 }
-.top-nav-btn:hover { background: var(--surface-soft); color: var(--ink); }
-.top-nav-btn.active { background: var(--accent-soft); color: var(--accent-fg); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent); }
+.top-nav-btn:hover { background: color-mix(in srgb, var(--surface) 60%, transparent); color: var(--ink); }
+.top-nav-btn.active {
+  background: var(--surface);
+  color: var(--accent-fg);
+  box-shadow: var(--shadow-sm);
+}
 
 .admin-subbar {
   flex: none;
   background: var(--surface-soft);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--qs-surface-border);
 }
 .admin-subbar-inner {
   width: 100%;
-  padding: 8px 28px;
+  padding: 7px var(--qs-page-px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -154,9 +168,9 @@ body.focus-mode .announcement-bar, body.immersive-mode .announcement-bar { displ
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: 16px 28px;
+  padding: var(--qs-page-py) var(--qs-page-px);
 }
-.app-main.practice-full { padding: 14px 28px; }
+.app-main.practice-full { padding: var(--qs-page-py) var(--qs-page-px); }
 
 .app-footer {
   flex: none;
@@ -165,12 +179,23 @@ body.focus-mode .announcement-bar, body.immersive-mode .announcement-bar { displ
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  flex-wrap: wrap;
-  padding: 10px 28px;
-  background: var(--surface);
-  border-top: 1px solid var(--line);
+  padding: 5px var(--qs-page-px);
+  background: transparent;
+  border-top: 1px solid color-mix(in srgb, var(--qs-surface-border) 70%, transparent);
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
+}
+.app-footer #site-footer-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.82;
+}
+.app-footer .btn.tiny {
+  min-height: 24px;
+  padding: 0 7px;
+  font-size: 0.72rem;
 }
 
 /* 刷题工作台 */

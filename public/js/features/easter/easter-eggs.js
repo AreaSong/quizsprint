@@ -14,6 +14,7 @@ import {
 } from "./easter-catalog.js";
 import { playConfetti, playGentleRain, playSparkBurst, pulseQuestionCard, showEggBanner } from "./easter-fx.js";
 import { shanghaiNowParts } from "../../core/shanghai-time.js";
+import { DARK_THEMES } from "../appearance/theme-presets.js";
 
 const KONAMI_SEQ = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
 
@@ -360,21 +361,21 @@ const maybeShowLateNightCare = () => {
     if (getNightNoticeDate() === today) return;
     markNightNoticeDate(today);
     unlockEgg("night_owl", { silent: true });
-    const curTheme = getGlobalSettings().theme || "light";
-    const needDarkHint = curTheme !== "midnight" && curTheme !== "dark" && curTheme !== "chalkboard" && curTheme !== "terminal" && curTheme !== "gilded";
+    const curTheme = getGlobalSettings().theme || "bay";
+    const needDarkHint = !DARK_THEMES.has(curTheme);
     showEggBanner({
       badge: "🌙 深夜陪伴",
       title: `都 ${hm} 啦还在卷？`,
       subtitle: "记得喝口水、保护眼睛，早点睡记忆效果反而更好哦",
       tone: "rain",
-      actionLabel: needDarkHint ? "切换星夜护眼" : "",
+      actionLabel: needDarkHint ? "切换深海护眼" : "",
       onAction: needDarkHint ? () => {
         const s = getGlobalSettings();
         s.theme = "midnight";
-        s.accent = "cyan";
+        s.accent = "theme";
         saveGlobalSettings(s);
         onApplyThemeHook?.();
-        showToast("已切换到「星夜极光」护眼底色", "ok");
+        showToast("已切换到「深海靛蓝」深色主题", "ok");
       } : null,
       duration: 6000
     });

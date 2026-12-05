@@ -8,6 +8,7 @@ import { mountCascadeOrgFilter } from "../../ui/org-picker.js";
 import { renderAvatarCircle } from "../../features/shell/site-shell.js";
 import { renderSegmentedHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
+import { renderLearningHubBarHtml } from "./learning-hub-bar.js";
 import { formatDuration } from "./stats-charts.js";
 
 const RANK_REVEAL_KEY = "qs_admin_rank_reveal";
@@ -275,8 +276,6 @@ export const renderRankingView = async (container, ctx = {}) => {
       </div>
       <div class="row-gap" style="gap:6px;">
         ${isAdmin ? `<button type="button" id="rank-reveal-btn" class="qs-btn qs-btn--sm ${revealNames ? "qs-btn--soft" : "qs-btn--ghost"}">${iconSvg(revealNames ? "eye" : "eyeOff", 14)}<span>${revealNames ? "当前显示真名" : "当前预览匿名"}</span></button>` : ""}
-        ${user ? '<button type="button" id="rank-top-learning" class="qs-btn qs-btn--ghost qs-btn--sm">错题 / 笔记</button>' : ""}
-        <button type="button" id="rank-top-stats" class="qs-btn qs-btn--soft qs-btn--sm">学习统计 →</button>
       </div>
     </div>
     <div class="row-gap" style="justify-content:space-between;width:100%;">
@@ -289,20 +288,23 @@ export const renderRankingView = async (container, ctx = {}) => {
     <div id="rank-banner-slot" style="width:100%;"></div>
     <div id="rank-admin-slot" style="width:100%;"></div>
   `;
-  container.innerHTML = renderPaneHtml({
-    headClass: "qs-pane-head--stack",
-    headHtml,
-    bodyId: "rank-table-slot",
-    bodyClass: "qs-pane-body--flush"
-  });
+  container.innerHTML = `
+    <div class="view-frame">
+      ${renderLearningHubBarHtml("ranking")}
+      ${renderPaneHtml({
+        headClass: "qs-pane-head--stack",
+        headHtml,
+        bodyId: "rank-table-slot",
+        bodyClass: "qs-pane-body--flush"
+      })}
+    </div>
+  `;
 
   updateBodyOnly();
   mountCascadeOrgFilter(container.querySelector("#rank-org-filter"), orgs, {
     value: orgFilter,
     onChange: async (nextOrg) => { orgFilter = nextOrg; await fetchBoard(); if (!signal.aborted) updateBodyOnly(); }
   });
-  container.querySelector("#rank-top-learning")?.addEventListener("click", () => ctx.onNavigate?.("learning"), { signal });
-  container.querySelector("#rank-top-stats")?.addEventListener("click", () => ctx.onNavigate?.("stats"), { signal });
   container.querySelectorAll("button[data-period]").forEach((b) => b.addEventListener("click", async () => {
     period = b.dataset.period || "all";
     container.querySelectorAll("button[data-period]").forEach((x) => { const on = x.dataset.period === period; x.classList.toggle("is-active", on); x.setAttribute("aria-selected", on ? "true" : "false"); });

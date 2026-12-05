@@ -40,9 +40,10 @@ export const getGlobalSettings = () => {
     shuffleOptions: false,
     eyeCare: false,
     theme: "",
-    accent: "indigo",
+    accent: "",
     ambient: "soft",
     fontScale: "normal",
+    density: "normal",
     immersive: false,
     asideCollapsed: false,
     notesCollapsed: null,
@@ -51,10 +52,11 @@ export const getGlobalSettings = () => {
     eggMode: "full",
     autoPopupUpdates: false
   });
-  if (!s.theme) s.theme = s.eyeCare ? "paper" : "light";
-  if (!s.accent) s.accent = "indigo";
+  if (!s.theme) s.theme = s.eyeCare ? "paper" : "bay";
+  if (!s.accent) s.accent = "theme";
   if (!s.ambient) s.ambient = "soft";
   if (!s.fontScale) s.fontScale = "normal";
+  if (!s.density) s.density = "normal";
   if (!s.eggMode) s.eggMode = "full";
   s.autoPopupUpdates = Boolean(s.autoPopupUpdates);
   return s;

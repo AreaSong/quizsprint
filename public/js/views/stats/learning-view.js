@@ -11,6 +11,7 @@ import { shanghaiToday } from "../../core/shanghai-time.js";
 import { bindActionMenus, renderActionMenuHtml } from "../../ui/menu.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { renderPaneHtml, renderTabsHtml } from "../../ui/surfaces.js";
+import { renderLearningHubBarHtml } from "./learning-hub-bar.js";
 
 const TABS = [["wrong", "我的错题本"], ["favorite", "我的收藏夹"], ["notes", "我的笔记"]];
 const TAB_TITLES = { wrong: "错题本", favorite: "收藏夹", notes: "个人笔记" };
@@ -51,12 +52,19 @@ const toPrintableQuestions = (items) => items.map((it) => ({
   answerImages: it.locked ? [] : (it.answerImages || [])
 }));
 
-const renderGuestHtml = () => `
-  <div class="panel empty-state">
-    <div class="empty-state-icon">${iconSvg("book", 22)}</div>
-    <strong style="font-size:1rem;">登录后查看「我的学习」</strong>
-    <p class="muted-text" style="margin:0;">跨题库汇总你的错题本、收藏夹与个人笔记，随时定位薄弱点并继续复习。</p>
-    <button type="button" id="learn-go-login" class="btn primary tiny">立即登录</button>
+const renderGuestHtml = (activeTab = "wrong") => `
+  <div class="view-frame">
+    ${renderLearningHubBarHtml(activeTab)}
+    ${renderPaneHtml({
+      bodyHtml: `
+        <div class="empty-state">
+          <div class="empty-state-icon">${iconSvg("book", 22)}</div>
+          <strong style="font-size:1rem;">登录后查看「我的学习」</strong>
+          <p class="muted-text" style="margin:0;">跨题库汇总你的错题本、收藏夹与个人笔记，随时定位薄弱点并继续复习。</p>
+          <button type="button" id="learn-go-login" class="btn primary tiny">立即登录</button>
+        </div>
+      `
+    })}
   </div>
 `;
 
@@ -122,13 +130,12 @@ const renderItemCardHtml = (item, tab, editingKey, selectedKeys) => {
 export const renderLearningView = async (container, ctx = {}) => {
   const { signal, onCleanup } = mountViewScope("learning");
   const user = getCloudUser();
+  let activeTab = ["wrong", "favorite", "notes"].includes(ctx.routeParams?.tab) ? ctx.routeParams.tab : "wrong";
   if (!user) {
-    container.innerHTML = renderPaneHtml({ bodyHtml: renderGuestHtml() });
+    container.innerHTML = renderGuestHtml(activeTab);
     container.querySelector("#learn-go-login")?.addEventListener("click", () => ctx.onRequireUserLogin?.(), { signal });
     return;
   }
-
-  let activeTab = ["wrong", "favorite", "notes"].includes(ctx.routeParams?.tab) ? ctx.routeParams.tab : "wrong";
   let bankFilter = "";
   let typeFilter = "";
   let keyword = "";
@@ -180,10 +187,7 @@ export const renderLearningView = async (container, ctx = {}) => {
     const headHtml = `
       <div class="row-gap" style="justify-content:space-between;width:100%;">
         <div id="learn-tabs-slot"></div>
-        <div class="row-gap" style="gap:6px;">
-          <button type="button" id="learn-go-ranking" class="qs-btn qs-btn--ghost qs-btn--sm">学习排行榜</button>
-          <button type="button" id="learn-go-stats" class="qs-btn qs-btn--soft qs-btn--sm">学习统计 →</button>
-        </div>
+        <div id="learn-actions-slot" class="row-gap" style="gap:6px;"></div>
       </div>
       <div class="row-gap" style="width:100%;">
         <select id="learn-bank-filter" style="height:var(--qs-h-sm);padding:0 9px;font-size:0.8125rem;"></select>
@@ -192,19 +196,21 @@ export const renderLearningView = async (container, ctx = {}) => {
           ${Object.entries(TYPE_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}
         </select>
         <input id="learn-kw" type="search" value="${escapeHtml(keyword)}" placeholder="筛选题干、章节或笔记内容..." style="flex:1;min-width:180px;height:var(--qs-h-sm);padding:0 10px;font-size:0.8125rem;">
-        <div id="learn-actions-slot" class="row-gap" style="gap:6px;"></div>
       </div>
     `;
-    container.innerHTML = renderPaneHtml({
-      headClass: "qs-pane-head--stack",
-      headHtml,
-      bodyId: "learn-list-slot",
-      bodyClass: "qs-pane-body--flex",
-      footId: "learn-batch-slot",
-      footHtml: ""
-    });
-    container.querySelector("#learn-go-ranking")?.addEventListener("click", () => ctx.onNavigate?.("ranking"), { signal });
-    container.querySelector("#learn-go-stats")?.addEventListener("click", () => ctx.onNavigate?.("stats"), { signal });
+    container.innerHTML = `
+      <div class="view-frame">
+        <div id="learn-hub-slot">${renderLearningHubBarHtml(activeTab)}</div>
+        ${renderPaneHtml({
+          headClass: "qs-pane-head--stack",
+          headHtml,
+          bodyId: "learn-list-slot",
+          bodyClass: "qs-pane-body--flex",
+          footId: "learn-batch-slot",
+          footHtml: ""
+        })}
+      </div>
+    `;
     container.querySelector("#learn-bank-filter")?.addEventListener("change", (e) => { bankFilter = e.target.value; selectedKeys.clear(); renderDynamicSlots(); }, { signal });
     container.querySelector("#learn-type-filter")?.addEventListener("change", (e) => { typeFilter = e.target.value; selectedKeys.clear(); renderDynamicSlots(); }, { signal });
     container.querySelector("#learn-kw")?.addEventListener("input", (e) => {
@@ -236,6 +242,8 @@ export const renderLearningView = async (container, ctx = {}) => {
     const actionLbl = activeTab === "wrong" ? "移出错题" : (activeTab === "favorite" ? "取消收藏" : "删除笔记");
     const byKey = new Map(filtered.map((it) => [itemKey(it), it]));
 
+    const hubSlot = container.querySelector("#learn-hub-slot");
+    if (hubSlot) hubSlot.innerHTML = renderLearningHubBarHtml(activeTab);
     container.querySelector("#learn-tabs-slot").innerHTML = renderTabsHtml({
       items: TABS.map(([k, label]) => ({ value: k, label, count: data.counts?.[k] ?? 0 })),
       activeValue: activeTab,

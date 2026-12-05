@@ -69,11 +69,19 @@ test("用户偏好云端保存、彩蛋只增不减并集、15枚传奇收藏家
     assert.equal(profRes1.payload.user.preferences.customHue, 188);
     assert.equal("invalidHack" in profRes1.payload.user.preferences, false);
 
-    // 再次增量修改字号时保留已有主题设置
-    await call("PUT", "/api/user/profile", { preferences: { fontScale: "large" } }, { cookie });
+    // 再次增量修改字号与界面密度、双色主题时保留已有设置
+    await call("PUT", "/api/user/profile", { preferences: { fontScale: "large", density: "relaxed" } }, { cookie });
     const meRes = await call("GET", "/api/user/me", null, { cookie });
     assert.equal(meRes.payload.user.preferences.theme, "midnight");
     assert.equal(meRes.payload.user.preferences.fontScale, "large");
+    assert.equal(meRes.payload.user.preferences.density, "relaxed");
+
+    // 校验新双色主题与原配强调色（accent="theme"）同步持久化
+    await call("PUT", "/api/user/profile", { preferences: { theme: "bay", accent: "theme" } }, { cookie });
+    const meDuo = await call("GET", "/api/user/me", null, { cookie });
+    assert.equal(meDuo.payload.user.preferences.theme, "bay");
+    assert.equal(meDuo.payload.user.preferences.accent, "theme");
+    assert.equal(meDuo.payload.user.preferences.density, "relaxed");
 
     // 2. 彩蛋同步：仅同步 3 枚 + 非法 ID 过滤
     const sync1 = await call("POST", "/api/user/eggs/sync", {

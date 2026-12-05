@@ -8,23 +8,25 @@
   <title>QuizSprint · 自托管题库与在线考试学习平台</title>
   <link id="site-favicon" rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="manifest" href="/manifest.json">
-  <style>html[data-theme="dark"]{background:#090a0d;color-scheme:dark}html[data-theme="midnight"]{background:#0b1220;color-scheme:dark}html[data-theme="chalkboard"]{background:#12211a;color-scheme:dark}html[data-theme="terminal"]{background:#070d0a;color-scheme:dark}html[data-theme="gilded"]{background:#120f08;color-scheme:dark}html[data-theme="paper"]{background:#f4f1ea;color-scheme:light}html[data-theme="sage"]{background:#eaf1ec;color-scheme:light}html[data-theme="mist"]{background:#eef3f9;color-scheme:light}html[data-theme="light"]{background:#f8f9fa;color-scheme:light}</style>
+  <style>html[data-theme="dark"]{background:#090a0d;color-scheme:dark}html[data-theme="midnight"]{background:#0b1220;color-scheme:dark}html[data-theme="deep-emerald"]{background:#0c1715;color-scheme:dark}html[data-theme="chalkboard"]{background:#12211a;color-scheme:dark}html[data-theme="terminal"]{background:#070d0a;color-scheme:dark}html[data-theme="gilded"]{background:#120f08;color-scheme:dark}html[data-theme="bay"]{background:#f8f6ec;color-scheme:light}html[data-theme="leaf"]{background:#f4f7ec;color-scheme:light}html[data-theme="coral"]{background:#eef6fc;color-scheme:light}html[data-theme="emerald"]{background:#f6f4ea;color-scheme:light}html[data-theme="plum"]{background:#efece6;color-scheme:light}html[data-theme="brick"]{background:#f2ede2;color-scheme:light}html[data-theme="citrus"]{background:#faf6eb;color-scheme:light}html[data-theme="peacock"]{background:#f9f3f6;color-scheme:light}html[data-theme="paper"]{background:#f4f1ea;color-scheme:light}html[data-theme="sage"]{background:#eaf1ec;color-scheme:light}html[data-theme="mist"]{background:#eef3f9;color-scheme:light}html[data-theme="light"]{background:#f8f9fa;color-scheme:light}</style>
   <script>
     try {
       var s = JSON.parse(localStorage.getItem("as_qb_v2_settings") || "null");
-      var validT = { light: 1, mist: 1, paper: 1, sage: 1, midnight: 1, dark: 1, chalkboard: 1, terminal: 1, gilded: 1 };
-      var validA = { indigo: 1, cyan: 1, emerald: 1, amber: 1, rose: 1, violet: 1, crimson: 1, slate: 1, custom: 1 };
+      var validT = { light: 1, bay: 1, leaf: 1, coral: 1, emerald: 1, plum: 1, brick: 1, citrus: 1, peacock: 1, mist: 1, paper: 1, sage: 1, midnight: 1, "deep-emerald": 1, dark: 1, chalkboard: 1, terminal: 1, gilded: 1 };
+      var validA = { theme: 1, indigo: 1, cyan: 1, emerald: 1, amber: 1, rose: 1, violet: 1, crimson: 1, slate: 1, custom: 1 };
+      var darkT = { dark: 1, midnight: 1, "deep-emerald": 1, chalkboard: 1, terminal: 1, gilded: 1 };
       var prefT = s && s.theme;
       var t = prefT === "auto"
-        ? (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "midnight" : "light")
-        : (validT[prefT] ? prefT : (s && s.eyeCare ? "paper" : "light"));
-      var a = s && validA[s.accent] ? s.accent : "indigo";
+        ? (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "midnight" : "bay")
+        : (validT[prefT] ? prefT : (s && s.eyeCare ? "paper" : "bay"));
+      var a = s && validA[s.accent] ? s.accent : "theme";
       var amb = s && s.ambient === "flat" ? "flat" : "soft";
       var fs = s && (s.fontScale === "compact" || s.fontScale === "large") ? s.fontScale : "normal";
-      var sch = (t === "dark" || t === "midnight" || t === "chalkboard" || t === "terminal" || t === "gilded") ? "dark" : "light";
+      var den = s && (s.density === "compact" || s.density === "relaxed") ? s.density : "normal";
+      var sch = darkT[t] ? "dark" : "light";
       var root = document.documentElement;
       root.dataset.theme = t; root.dataset.colorScheme = sch;
-      root.dataset.accent = a; root.dataset.ambient = amb; root.dataset.fontScale = fs;
+      root.dataset.accent = a; root.dataset.ambient = amb; root.dataset.fontScale = fs; root.dataset.density = den;
       root.style.colorScheme = sch;
       if (a === "custom" && s && s.customCss) {
         var cc = s.customCss;
@@ -43,6 +45,7 @@
   <link rel="stylesheet" href="/css/se-lab.css">
   <link rel="stylesheet" href="/css/admin.css">
   <link rel="stylesheet" href="/css/themes.css">
+  <link rel="stylesheet" href="/css/appearance-drawer.css">
   <link rel="stylesheet" href="/css/motion.css">
   <link rel="stylesheet" href="/css/stats.css">
   <link rel="stylesheet" href="/css/security.css">
@@ -96,28 +99,15 @@
           <button type="button" data-route="practice" class="top-nav-btn">在线刷题</button>
           <button type="button" data-route="exams" class="top-nav-btn">在线考试</button>
           <button type="button" data-route="search" class="top-nav-btn">搜题中心</button>
-          <div id="learning-nav-wrap" class="nav-dropdown-wrap">
-            <button type="button" id="learning-nav-btn" class="top-nav-btn" aria-expanded="false">我的学习 ▾</button>
-            <div id="learning-dropdown" class="dropdown-menu" hidden>
-              <button type="button" class="dropdown-item" data-route="stats">学习统计</button>
-              <button type="button" class="dropdown-item" data-route="ranking">学习排行榜</button>
-              <div class="dropdown-sep"></div>
-              <button type="button" class="dropdown-item" data-learning-tab="wrong">我的错题本</button>
-              <button type="button" class="dropdown-item" data-learning-tab="favorite">我的收藏夹</button>
-              <button type="button" class="dropdown-item" data-learning-tab="notes">我的笔记</button>
-            </div>
-          </div>
-          <button type="button" id="top-admin-btn" data-route="manage" class="top-nav-btn" hidden>管理后台</button>
+          <button type="button" id="learning-nav-btn" data-route="stats" class="top-nav-btn">学习中心</button>
         </nav>
 
         <div class="topbar-right">
-          <div id="appearance-wrap" class="appearance-wrap">
-            <button type="button" id="appearance-btn" class="btn ghost tiny" title="切换阅读底色与主题色">
-              <span class="accent-swatch" aria-hidden="true"></span>
-              <span>外观</span>
-            </button>
-            <div id="appearance-menu" class="dropdown-menu appearance-menu" hidden></div>
-          </div>
+          <button type="button" id="appearance-btn" class="appearance-trigger" title="双色主题与阅读排版">
+            <span class="accent-swatch" aria-hidden="true"></span>
+            <span>外观</span>
+          </button>
+          <button type="button" id="top-admin-btn" data-route="manage" class="topbar-admin-btn" hidden>管理后台</button>
           <div id="user-menu-wrap" class="user-menu-wrap"></div>
         </div>
       </div>
@@ -170,12 +160,14 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
         <span>搜题</span>
       </button>
-      <button type="button" data-route="stats" class="m-tab-btn">
+      <button type="button" data-route="stats" id="mobile-learning-tab" class="m-tab-btn">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
-        <span>统计</span>
+        <span>学习</span>
       </button>
     </nav>
   </div>
+
+  <div id="appearance-menu" class="appearance-backdrop" hidden></div>
 
   <div id="user-modal" class="modal-backdrop" hidden>
     <div class="modal-card">

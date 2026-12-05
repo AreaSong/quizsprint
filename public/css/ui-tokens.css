@@ -4,24 +4,34 @@
  */
 :root {
   /* 容器与布局间距 */
-  --qs-page-px: 28px;
+  --qs-page-px: 26px;
   --qs-page-py: 14px;
   --qs-gap-xs: 6px;
   --qs-gap-sm: 10px;
-  --qs-gap-md: 14px;
-  --qs-gap-lg: 18px;
-  --qs-split-side: 344px;
+  --qs-gap-md: 16px;
+  --qs-gap-lg: 20px;
+  --qs-split-side: 348px;
 
-  /* 统一控件高度阶梯（紧凑高效模式） */
-  --qs-h-sm: 28px;
-  --qs-h-md: 34px;
-  --qs-h-lg: 40px;
+  /* 面板内边距（随界面密度联动） */
+  --qs-pane-px: 16px;
+  --qs-pane-py: 14px;
+  --qs-pane-head-py: 12px;
+
+  /* 统一控件高度阶梯（更舒展的默认手感） */
+  --qs-h-sm: 30px;
+  --qs-h-md: 36px;
+  --qs-h-lg: 42px;
 
   /* 统一圆角阶梯 */
-  --qs-r-ctrl: 8px;
-  --qs-r-pop: 10px;
-  --qs-r-card: 12px;
+  --qs-r-ctrl: 9px;
+  --qs-r-pop: 12px;
+  --qs-r-card: 14px;
   --qs-r-pill: 999px;
+
+  /* 降噪去框：柔和发丝边与通透投影 */
+  --qs-surface-border: color-mix(in srgb, var(--line) 70%, transparent);
+  --qs-surface-shadow: 0 1px 2px rgba(15, 23, 42, 0.035), 0 6px 20px -10px rgba(15, 23, 42, 0.06);
+  --duo-tint: var(--accent-soft);
 
   /* 跑马灯公告条参数 */
   --qs-ticker-h: 36px;
@@ -30,14 +40,51 @@
   /* 阴影与层级（严格低于全屏弹窗 .modal-backdrop 的 60） */
   --qs-shadow-pop: var(--shadow-lg);
   --qs-z-menu: 54;
-  --qs-transition: 0.14s ease;
+  --qs-transition: 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-color-scheme="dark"] {
+  --qs-surface-border: color-mix(in srgb, var(--line) 88%, transparent);
+  --qs-surface-shadow: 0 2px 10px rgba(0, 0, 0, 0.34);
+}
+
+/* 界面密度三档（紧凑 / 标准 / 舒展） */
+:root[data-density="compact"] {
+  --qs-page-px: 20px;
+  --qs-page-py: 10px;
+  --qs-gap-sm: 8px;
+  --qs-gap-md: 12px;
+  --qs-pane-px: 13px;
+  --qs-pane-py: 10px;
+  --qs-pane-head-py: 9px;
+  --qs-h-sm: 28px;
+  --qs-h-md: 33px;
+  --qs-h-lg: 38px;
+}
+
+:root[data-density="relaxed"] {
+  --qs-page-px: 32px;
+  --qs-page-py: 18px;
+  --qs-gap-sm: 12px;
+  --qs-gap-md: 20px;
+  --qs-pane-px: 20px;
+  --qs-pane-py: 18px;
+  --qs-pane-head-py: 14px;
+  --qs-h-sm: 32px;
+  --qs-h-md: 38px;
+  --qs-h-lg: 44px;
 }
 
 @media (max-width: 860px) {
-  :root {
+  :root,
+  :root[data-density="compact"],
+  :root[data-density="relaxed"] {
     --qs-page-px: 12px;
     --qs-page-py: 10px;
     --qs-gap-md: 10px;
+    --qs-pane-px: 12px;
+    --qs-pane-py: 11px;
+    --qs-pane-head-py: 10px;
     --qs-ticker-h: 34px;
   }
 }

@@ -2,16 +2,16 @@
  * 包含：通高三段面板 (qs-pane)、统一二级页签 (qs-tabs)、吸顶数据表 (qs-table)、标准表单布局 (qs-form)
  */
 
-/* 1. 通高三段工作面板（顶底齐平、头部不滚、主体独立滚动、底部贴底） */
+/* 1. 通高三段工作面板（去框降噪：柔和边界 + 通透投影 + 随密度联动的呼吸内边距） */
 .qs-pane {
   display: flex;
   flex-direction: column;
   min-height: 0;
   height: 100%;
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid var(--qs-surface-border);
   border-radius: var(--qs-r-card);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--qs-surface-shadow);
 }
 .qs-pane-head {
   flex: none;
@@ -20,8 +20,8 @@
   justify-content: space-between;
   gap: var(--qs-gap-sm);
   flex-wrap: wrap;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--line);
+  padding: var(--qs-pane-head-py) var(--qs-pane-px);
+  border-bottom: 1px solid var(--qs-surface-border);
   border-radius: var(--qs-r-card) var(--qs-r-card) 0 0;
 }
 .qs-pane-head--stack {
@@ -31,7 +31,7 @@
 }
 .qs-pane-title {
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: 0.9688rem;
   font-weight: 700;
   color: var(--ink);
   display: inline-flex;
@@ -43,7 +43,7 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 12px 14px;
+  padding: var(--qs-pane-py) var(--qs-pane-px);
 }
 .qs-pane-body--flush { padding: 0; }
 .qs-pane-body--flex {
@@ -58,9 +58,9 @@
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  padding: 9px 14px;
-  border-top: 1px solid var(--line);
-  background: color-mix(in srgb, var(--surface-soft) 55%, var(--surface));
+  padding: 10px var(--qs-pane-px);
+  border-top: 1px solid var(--qs-surface-border);
+  background: color-mix(in srgb, var(--surface-soft) 45%, var(--surface));
   border-radius: 0 0 var(--qs-r-card) var(--qs-r-card);
 }
 .qs-pane-spacer { flex: 1 1 auto; min-height: 12px; }
@@ -162,7 +162,8 @@ table.data-table tbody tr:last-child td { border-bottom: 0; }
 /* 4. 旧类名全局令牌桥接（改 ui-tokens.css 即刻惠及全部历史视图与弹窗） */
 .panel {
   border-radius: var(--qs-r-card);
-  border-color: var(--line);
+  border-color: var(--qs-surface-border);
+  box-shadow: var(--qs-surface-shadow);
 }
 .btn {
   border-radius: var(--qs-r-ctrl);
