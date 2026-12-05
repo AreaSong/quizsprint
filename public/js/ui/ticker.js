@@ -38,11 +38,12 @@ export const renderTickerHtml = ({
   const groupHtml = items
     .map((item, idx) => `${idx > 0 ? '<span class="qs-ticker-dot" aria-hidden="true"></span>' : ""}${renderItemHtml(item)}`)
     .join("");
-  // 条目越多时长越线性延长，保持不同信息量下视觉匀速
+  // 仅 1 条动态时静止清晰展示，避免重复克隆自身滚动分心；多条时开启无缝匀速滚动
+  const isStatic = items.length <= 1;
   const dur = speedSec > 0 ? speedSec : Math.max(20, Math.min(60, items.length * 10));
   const idAttr = id ? ` id="${escapeHtml(id)}"` : "";
   return `
-    <div${idAttr} class="qs-ticker" role="region" aria-label="${escapeHtml(leadText)}" style="--qs-ticker-speed:${dur}s;">
+    <div${idAttr} class="qs-ticker${isStatic ? " is-static" : ""}" role="region" aria-label="${escapeHtml(leadText)}" style="--qs-ticker-speed:${dur}s;">
       <div class="qs-ticker-lead">
         ${leadIcon ? iconSvg(leadIcon, 14) : ""}
         <span>${escapeHtml(leadText)}</span>
@@ -50,7 +51,7 @@ export const renderTickerHtml = ({
       <div class="qs-ticker-viewport">
         <div class="qs-ticker-track">
           <div class="qs-ticker-group">${groupHtml}</div>
-          <div class="qs-ticker-group" aria-hidden="true">${groupHtml}</div>
+          ${isStatic ? "" : `<div class="qs-ticker-group" aria-hidden="true">${groupHtml}</div>`}
         </div>
       </div>
       ${rightHtml ? `<div class="qs-ticker-right">${rightHtml}</div>` : ""}

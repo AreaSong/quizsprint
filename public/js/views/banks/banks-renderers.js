@@ -1,9 +1,8 @@
 import { BANK_CATEGORIES, escapeHtml, getBankPracticeState } from "../../api.js";
-import { iconSvg } from "../../ui/icons.js";
 import { formatShanghaiDateTime, shanghaiToday } from "../../core/shanghai-time.js";
+import { iconSvg } from "../../ui/icons.js";
 import { renderActionMenuHtml } from "../../ui/menu.js";
-import { renderEmptyStateHtml, renderSegmentedHtml, renderStatStripHtml } from "../../ui/primitives.js";
-import { renderPaneHtml } from "../../ui/surfaces.js";
+import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { renderTickerHtml } from "../../ui/ticker.js";
 
 const IGNORED_DESCS = new Set(["暂无简介", "自动从历史题库迁移的默认题库"]);
@@ -15,11 +14,14 @@ export const isMeaningfulDesc = (desc) => {
 
 export const getBankStats = (bank) => {
   const pState = getBankPracticeState(bank.id);
+  const recValues = Object.values(pState.records || {});
   const total = Number(bank.questionCount || 0);
-  const done = Math.min(total, Object.keys(pState.records || {}).length);
+  const done = Math.min(total, recValues.length);
+  const correct = recValues.filter((r) => r && r.correct === true).length;
   const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
+  const accuracy = done > 0 ? Math.min(100, Math.round((correct / done) * 100)) : null;
   return {
-    done, total, pct,
+    done, total, pct, accuracy,
     wrong: (pState.wrongIds || []).length,
     fav: (pState.favoriteIds || []).length,
     mastered: (pState.masteredIds || []).length
@@ -32,9 +34,9 @@ export const formatExamCountdown = (examDate) => {
   if (!Number.isFinite(target)) return null;
   const today = Date.parse(`${shanghaiToday()}T00:00:00+08:00`);
   const diffDays = Math.round((target - today) / 86400000);
-  if (diffDays > 0) return { text: `距考试还有 ${diffDays} 天`, tone: diffDays <= 7 ? "warn" : "accent" };
-  if (diffDays === 0) return { text: "今天考试", tone: "bad" };
-  return { text: "考试已过", tone: "" };
+  if (diffDays > 0) return { text: `距考 ${diffDays} 天`, fullText: `距考试还有 ${diffDays} 天`, tone: diffDays <= 7 ? "warn" : "accent" };
+  if (diffDays === 0) return { text: "今天考试", fullText: "今天考试", tone: "bad" };
+  return { text: "考试已过", fullText: "考试已过", tone: "" };
 };
 
 const parseExamTimeMs = (v) => {
@@ -44,13 +46,10 @@ const parseExamTimeMs = (v) => {
   return Date.parse(iso.includes("+") || iso.endsWith("Z") ? iso : `${iso}+08:00`);
 };
 
-/**
- * 将「在线考试提醒」与「考试安排」合并为单行横向连续滚动公告条（Marquee Ticker）。
- */
+/** 顶部单行考试动态条（单条静止清爽展示、多条自动循环滚动，保留 #banks-upcoming-exams #banks-go-exams 契约） */
 export const renderBanksTickerHtml = ({ upcomingExams = [], examNotices = [], isAdmin = false }) => {
   const now = Date.now();
   const items = [];
-
   for (const ex of upcomingExams) {
     const st = parseExamTimeMs(ex.startTime);
     const live = !Number.isFinite(st) || st <= now;
@@ -64,13 +63,12 @@ export const renderBanksTickerHtml = ({ upcomingExams = [], examNotices = [], is
       data: { "ticker-exam": ex.id }
     });
   }
-
   examNotices.forEach((n, idx) => {
     const dateMatch = String(n.timeText || "").match(/\b(\d{4}-\d{2}-\d{2})\b/);
     const cd = formatExamCountdown(dateMatch?.[1] || "");
     const meta = [n.timeText, n.duration, n.note].filter(Boolean).join(" · ");
     items.push({
-      badge: cd?.text || "考试安排",
+      badge: cd?.fullText || "考试安排",
       tone: cd?.tone || "accent",
       title: n.title || "考试通知",
       meta,
@@ -78,9 +76,11 @@ export const renderBanksTickerHtml = ({ upcomingExams = [], examNotices = [], is
       data: { "ticker-notice": String(idx) }
     });
   });
-
   if (!items.length) return "";
   const rightParts = [];
+  if (items.length > 1) {
+    rightParts.push(`<button type="button" id="banks-all-notices" class="qs-btn qs-btn--ghost qs-btn--sm" title="一次查看全部考试与考期日程">日程 (${items.length})</button>`);
+  }
   if (upcomingExams.length) {
     rightParts.push('<button type="button" id="banks-go-exams" class="qs-btn qs-btn--soft qs-btn--sm">考场 →</button>');
   }
@@ -96,6 +96,18 @@ export const renderBanksTickerHtml = ({ upcomingExams = [], examNotices = [], is
   });
 };
 
+/** 中间栏顶部极简下划线性质页签 */
+export const renderCategoryTabsHtml = (activeCategory = "") => {
+  const items = [{ value: "", label: "全部" }, ...Object.entries(BANK_CATEGORIES).map(([k, lbl]) => ({ value: k, label: lbl }))];
+  return `
+    <div class="banks-cat-tabs" role="tablist" aria-label="按题库性质筛选">
+      ${items.map((it) => `
+        <button type="button" role="tab" class="banks-cat-tab ${activeCategory === it.value ? "is-active" : ""}" data-cat-filter="${escapeHtml(it.value)}" aria-selected="${activeCategory === it.value ? "true" : "false"}">${escapeHtml(it.label)}</button>
+      `).join("")}
+    </div>
+  `;
+};
+
 export const renderBankTagsHtml = (bank, { hideSubject = false } = {}) => {
   const cat = bank.category || "theory";
   const catTag = `<span class="cat-pill" data-cat="${escapeHtml(cat)}">${BANK_CATEGORIES[cat] || "理论"}</span>`;
@@ -103,146 +115,6 @@ export const renderBankTagsHtml = (bank, { hideSubject = false } = {}) => {
   const subLabel = bank.subjectName || (bank.folder && bank.folder !== "默认分组" ? bank.folder : "");
   const subTag = subLabel ? `<span class="qs-tag">${escapeHtml(subLabel)}</span>` : "";
   return `${catTag}${subTag}`;
-};
-
-const renderModeTilesHtml = (stats) => {
-  const tiles = [
-    { mode: "order", icon: "play", title: "顺序练习", tone: "tone-accent", meta: stats.total ? `${stats.done}/${stats.total}` : "全部", isCount: Boolean(stats.total) },
-    { mode: "chapter", icon: "layers", title: "章节练习", tone: "tone-accent", meta: "分章", isCount: false },
-    { mode: "random", icon: "shuffle", title: "随机练习", tone: "tone-violet", meta: "抽题", isCount: false },
-    { mode: "recite", icon: "eye", title: "背题模式", tone: "tone-ok", meta: "看解", isCount: false },
-    { mode: "wrong", icon: "alert", title: "错题本", tone: "tone-bad", meta: stats.wrong ? String(stats.wrong) : "0题", isCount: stats.wrong > 0 },
-    { mode: "favorite", icon: "star", title: "收藏夹", tone: "tone-warn", meta: stats.fav ? String(stats.fav) : "0题", isCount: stats.fav > 0 },
-    { mode: "type", icon: "sliders", title: "题型专项", tone: "tone-violet", meta: "分类", isCount: false },
-    { mode: "exam", icon: "clock", title: "模拟考试", tone: "tone-warn", meta: "限时", isCount: false }
-  ];
-  return `
-    <div class="mode-tiles">
-      ${tiles.map((t) => `
-        <button type="button" class="mode-tile ${t.tone}" data-wb-mode="${t.mode}">
-          <span class="mode-tile-icon">${iconSvg(t.icon, 14)}</span>
-          <span class="mode-tile-label">${t.title}</span>
-          <span class="mode-tile-badge" data-count="${t.isCount ? "1" : "0"}">${t.meta}</span>
-        </button>
-      `).join("")}
-    </div>
-  `;
-};
-
-export const renderWorkbenchHtml = (bank, isAdmin = false) => {
-  if (!bank) {
-    return renderPaneHtml({
-      className: "bank-workbench",
-      bodyHtml: renderEmptyStateHtml({ icon: "book", title: "未选择题库", desc: "请先在左侧选择或新建一个题库。" })
-    });
-  }
-  const st = getBankStats(bank);
-  const isNotes = (bank.category || "theory") === "notes";
-  const startMode = isNotes ? "recite" : "order";
-  const startLabel = isNotes ? (st.done > 0 ? "继续背题" : "开始背题") : (st.done > 0 ? "继续刷题" : "开始刷题");
-  const desc = isMeaningfulDesc(bank.description) ? escapeHtml(bank.description) : "支持顺序、分章、背题与限时模考";
-  const statStrip = renderStatStripHtml([
-    { label: "进度", value: `${st.pct}%`, tone: st.pct > 0 ? "accent" : "" },
-    { label: "总题", value: st.total },
-    { label: "已练", value: st.done },
-    { label: "错题", value: st.wrong, tone: st.wrong > 0 ? "bad" : "" },
-    { label: "收藏", value: st.fav, tone: st.fav > 0 ? "warn" : "" }
-  ]);
-  const headHtml = `
-    <div class="wb-head-wrap">
-      <div class="wb-top">
-        <span class="bank-cover">${iconSvg(isNotes ? "eye" : "book", 17)}</span>
-        <div style="min-width:0;flex:1;">
-          <h2 class="wb-title">${bank.locked ? iconSvg("lock", 13) : ""}<span>${escapeHtml(bank.name)}</span></h2>
-          <div class="row-gap" style="margin-top:5px;gap:5px;">${renderBankTagsHtml(bank)}</div>
-        </div>
-      </div>
-      <div class="wb-sub" title="${desc}">${desc}</div>
-    </div>
-  `;
-  const bodyHtml = `
-    ${statStrip}
-    <button type="button" id="wb-start-btn" class="qs-btn qs-btn--primary wb-primary-cta" data-start-mode="${startMode}">
-      ${iconSvg(isNotes ? "eye" : "play", 14)}<span>${startLabel}</span>
-    </button>
-    ${renderModeTilesHtml(st)}
-    <div class="qs-pane-spacer"></div>
-  `;
-  const bid = escapeHtml(bank.id);
-  const footHtml = `
-    <div class="row-gap" style="gap:4px;" data-bank-id="${bid}">
-      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-action="manage">${iconSvg("list", 13)}<span>${isAdmin ? "管理试题" : "查看试题"}</span></button>
-      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-action="print">${iconSvg("book", 13)}<span>打印</span></button>
-      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-action="export-xlsx">${iconSvg("layers", 13)}<span>导出</span></button>
-    </div>
-    ${isAdmin ? `<div data-bank-id="${bid}"><button type="button" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon" data-action="config" title="题库设置与加密">${iconSvg("settings", 14)}</button></div>` : ""}
-  `;
-  return renderPaneHtml({
-    className: "bank-workbench",
-    headClass: "qs-pane-head--stack wb-pane-head",
-    headHtml,
-    bodyClass: "qs-pane-body--flex",
-    bodyHtml,
-    footHtml
-  });
-};
-
-const buildAdminMenuItems = (curSubject) => {
-  const items = [
-    { type: "group", label: "题库操作" },
-    { value: "new-bank", label: "新建题库", icon: "plus" },
-    { value: "go-import", label: "批量导题", icon: "layers" },
-    { value: "merge-bank", label: "合并题库", icon: "shuffle" },
-    { type: "sep" },
-    { type: "group", label: "科目操作" },
-    { value: "new-subject", label: "新建科目", icon: "book" }
-  ];
-  if (curSubject) {
-    items.push(
-      { value: "edit-subject", label: `编辑「${curSubject.name}」`, icon: "settings" },
-      { value: "del-subject", label: `删除「${curSubject.name}」`, icon: "alert", danger: true }
-    );
-  }
-  return items;
-};
-
-export const renderSubjectBarHtml = ({ terms, activeTerm, termSubjects, activeSubjectId, curSubject, banks, isAdmin }) => {
-  const allCount = banks.reduce((s, b) => s + Number(b.questionCount || 0), 0);
-  const ungroupedCnt = banks.filter((b) => !b.subjectId).reduce((s, b) => s + Number(b.questionCount || 0), 0);
-  const segItems = [
-    { value: "", label: "全部科目", count: allCount },
-    ...termSubjects.map((s) => ({ value: s.id, label: s.name, count: s.questionCount || 0 }))
-  ];
-  if (activeTerm === "ALL" && ungroupedCnt > 0) {
-    segItems.push({ value: "__none__", label: "未分类", count: ungroupedCnt });
-  }
-  return `
-    <div class="qs-bar banks-subject-bar">
-      <div class="qs-bar-start qs-bar-start--grow">
-        ${terms.length ? `
-          <select id="sub-term-sel" class="subject-term-sel" aria-label="按学期筛选">
-            <option value="ALL" ${activeTerm === "ALL" ? "selected" : ""}>全部学期</option>
-            ${terms.map((t) => `<option value="${escapeHtml(t)}" ${activeTerm === t ? "selected" : ""}>${escapeHtml(t)}</option>`).join("")}
-          </select>
-          <span class="qs-bar-sep" aria-hidden="true"></span>
-        ` : ""}
-        ${renderSegmentedHtml({ items: segItems, activeValue: activeSubjectId, dataAttr: "subject-id", ariaLabel: "按科目筛选", scrollable: true })}
-      </div>
-      ${isAdmin ? `
-        <div class="qs-bar-end">
-          ${renderActionMenuHtml({
-            menuId: "banks-admin",
-            label: "管理",
-            icon: "settings",
-            variant: "secondary",
-            size: "sm",
-            align: "right",
-            items: buildAdminMenuItems(curSubject)
-          })}
-        </div>
-      ` : ""}
-    </div>
-  `;
 };
 
 export const renderSubjectOverviewHtml = (subject, subjectBanks) => {
@@ -260,11 +132,11 @@ export const renderSubjectOverviewHtml = (subject, subjectBanks) => {
         <button type="button" id="btn-back-all-subjects" class="qs-btn qs-btn--ghost qs-btn--sm">${iconSvg("chevronLeft", 13)}<span>全部</span></button>
         <strong class="subject-inline-name">${escapeHtml(subject.name)}</strong>
         ${subject.term ? `<span class="qs-tag">${escapeHtml(subject.term)}</span>` : ""}
-        ${cd ? `<span class="qs-tag qs-tag--${cd.tone || "accent"}">${escapeHtml(cd.text)}</span>` : ""}
+        ${cd ? `<span class="qs-tag qs-tag--${cd.tone || "accent"}">${escapeHtml(cd.fullText)}</span>` : ""}
         <span class="muted-text subject-inline-meta">${modText} · ${total} 题 · 已练 ${done}</span>
       </div>
       <div class="subject-ov-prog">
-        <div class="progress-bar" style="flex:1;height:5px;"><span style="width:${pct}%"></span></div>
+        <div class="wb-track" style="flex:1;"><span style="width:${pct}%"></span></div>
         <span class="bank-pct-num">${pct}%</span>
       </div>
     </div>
@@ -272,25 +144,26 @@ export const renderSubjectOverviewHtml = (subject, subjectBanks) => {
 };
 
 const renderBankMoreMenuHtml = (bank, isAdmin) => {
+  const bid = bank.id;
   const items = [
-    { value: "practice-order", label: "顺序刷题", icon: "play", data: { "bank-id": bank.id } },
-    { value: "practice-recite", label: "背题模式", icon: "eye", data: { "bank-id": bank.id } },
-    { value: "practice-exam", label: "模拟考试", icon: "clock", data: { "bank-id": bank.id } },
+    { value: "practice-order", label: "顺序刷题", icon: "play", data: { "bank-id": bid } },
+    { value: "practice-recite", label: "背题模式", icon: "eye", data: { "bank-id": bid } },
+    { value: "practice-exam", label: "模拟考试", icon: "clock", data: { "bank-id": bid } },
     { type: "sep" },
-    { value: "manage", label: isAdmin ? "管理试题" : "查看试题", icon: "list", data: { "bank-id": bank.id } },
-    { value: "print", label: "打印 / 导出 PDF", icon: "book", data: { "bank-id": bank.id } },
-    { value: "export-xlsx", label: "导出 Excel", icon: "layers", data: { "bank-id": bank.id } },
-    { value: "export-json", label: "导出 JSON", icon: "copy", data: { "bank-id": bank.id } }
+    { value: "manage", label: isAdmin ? "管理试题" : "查看试题", icon: "list", data: { "bank-id": bid } },
+    { value: "print", label: "打印 / 导出 PDF", icon: "book", data: { "bank-id": bid } },
+    { value: "export-xlsx", label: "导出 Excel", icon: "layers", data: { "bank-id": bid } },
+    { value: "export-json", label: "导出 JSON", icon: "copy", data: { "bank-id": bid } }
   ];
   if (isAdmin) {
     items.push(
       { type: "sep" },
-      { value: "config", label: "题库设置与加密", icon: "settings", data: { "bank-id": bank.id } },
-      { value: "delete", label: "删除题库", icon: "alert", danger: true, data: { "bank-id": bank.id } }
+      { value: "config", label: "题库设置与加密", icon: "settings", data: { "bank-id": bid } },
+      { value: "delete", label: "删除题库", icon: "alert", danger: true, data: { "bank-id": bid } }
     );
   }
   return renderActionMenuHtml({
-    menuId: `bank-more-${bank.id}`,
+    menuId: `bank-more-${bid}`,
     icon: "more",
     iconOnly: true,
     caret: false,
@@ -322,8 +195,8 @@ const renderBankItemHtml = (bank, viewMode, { st, isCurrent, isAdmin, hideSubjec
       <div class="bank-card ${isCurrent ? "selected" : ""}" data-bank-id="${escapeHtml(bank.id)}">
         <div>
           <div class="bank-card-head">
-            <div class="row-gap" style="flex:1;min-width:0;flex-wrap:nowrap;" data-select-bank="${escapeHtml(bank.id)}">
-              <span class="bank-cover-sm">${iconSvg(isNotes ? "eye" : "book", 16)}</span>
+            <div class="row-gap" style="flex:1;min-width:0;flex-wrap:nowrap;cursor:pointer;" data-select-bank="${escapeHtml(bank.id)}">
+              <span class="bank-cover-sm ${isNotes ? "is-notes" : ""}">${iconSvg(isNotes ? "eye" : "book", 16)}</span>
               <div style="min-width:0;">
                 <h3 class="bank-card-title">${bank.locked ? iconSvg("lock", 13) : ""}<span>${escapeHtml(bank.name)}</span></h3>
                 <div class="row-gap" style="margin-top:5px;gap:5px;">${tagsHtml}</div>
@@ -332,25 +205,25 @@ const renderBankItemHtml = (bank, viewMode, { st, isCurrent, isAdmin, hideSubjec
             </div>
             ${moreMenu}
           </div>
-          <div class="row-gap" style="margin-top:12px;"><div class="progress-bar" style="flex:1;height:5px;"><span style="width:${st.pct}%"></span></div><span class="bank-pct-num">${st.pct}%</span></div>
+          <div class="row-gap" style="margin-top:12px;"><div class="wb-track" style="flex:1;"><span style="width:${st.pct}%"></span></div><span class="bank-pct-num">${st.pct}%</span></div>
         </div>
         <div class="row-gap">
-          <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm" style="flex:1;" data-action="practice" data-mode="${primaryMode}">${primaryText}</button>
+          <button type="button" class="qs-btn ${isCurrent ? "qs-btn--primary" : "qs-btn--secondary"} qs-btn--sm" style="flex:1;" data-action="practice" data-mode="${primaryMode}">${primaryText}</button>
         </div>
       </div>
     `;
   }
   return `
-    <div class="qs-row ${isCurrent ? "is-selected" : ""}" data-bank-id="${escapeHtml(bank.id)}">
-      <div class="qs-row-main" data-select-bank="${escapeHtml(bank.id)}" title="点击在右侧工作台预览">
-        <span class="bank-cover-sm">${iconSvg(isNotes ? "eye" : "book", 16)}</span>
+    <div class="qs-row banks-list-row ${isCurrent ? "is-selected" : ""}" data-bank-id="${escapeHtml(bank.id)}">
+      <div class="qs-row-main" data-select-bank="${escapeHtml(bank.id)}" title="单击预览，双击直接${primaryText}">
+        <span class="bank-cover-sm ${isNotes ? "is-notes" : ""}">${iconSvg(isNotes ? "eye" : "book", 16)}</span>
         <div class="qs-row-body">
           <div class="qs-row-title">${bank.locked ? iconSvg("lock", 13) : ""}<span>${escapeHtml(bank.name)}</span>${tagsHtml}</div>
           <div class="qs-row-meta">${buildBankMetaLine(bank, st)}</div>
         </div>
       </div>
       <div class="qs-row-right">
-        <div class="bank-row-prog"><div class="progress-bar"><span style="width:${st.pct}%"></span></div><span class="bank-pct-num">${st.pct}%</span></div>
+        <div class="bank-row-prog"><div class="wb-track" style="flex:1;"><span style="width:${st.pct}%"></span></div><span class="bank-pct-num">${st.pct}%</span></div>
         <button type="button" class="qs-btn ${isCurrent ? "qs-btn--soft" : "qs-btn--ghost"} qs-btn--sm" data-action="practice" data-mode="${primaryMode}">${primaryText}</button>
         ${moreMenu}
       </div>
@@ -380,11 +253,11 @@ const renderSubjectGroupBlockHtml = (subject, groupBanks, viewMode, ctx) => {
         <div class="subject-group-head-left">
           <span class="subject-group-name">${escapeHtml(subject ? subject.name : "未分类题库")}</span>
           ${subject?.term ? `<span class="qs-tag">${escapeHtml(subject.term)}</span>` : ""}
-          ${cd ? `<span class="qs-tag qs-tag--${cd.tone || "accent"}">${escapeHtml(cd.text)}</span>` : ""}
+          ${cd ? `<span class="qs-tag qs-tag--${cd.tone || "accent"}">${escapeHtml(cd.fullText)}</span>` : ""}
         </div>
         <div class="subject-group-head-right">
           <span class="muted-text" style="font-size:0.75rem;">${groupBanks.length} 模块 · ${total} 题</span>
-          <div class="subject-group-prog"><div class="progress-bar" style="flex:1;height:5px;"><span style="width:${pct}%"></span></div><span class="bank-pct-num">${pct}%</span></div>
+          <div class="subject-group-prog"><div class="wb-track" style="flex:1;"><span style="width:${pct}%"></span></div><span class="bank-pct-num">${pct}%</span></div>
           <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-enter-subject="${escapeHtml(subId)}">进入 →</button>
         </div>
       </div>
@@ -399,10 +272,10 @@ export const renderGroupedBanksHtml = (opts) => {
     return renderEmptyStateHtml({
       icon: "book",
       title: "当前筛选下暂无题库",
-      desc: "可切换学期/科目，或通过右上角管理菜单新建题库。"
+      desc: "可切换科目/性质筛选，或通过左侧管理菜单新建题库。"
     });
   }
-  if (!activeSubjectId && !keyword.trim()) {
+  if (!activeSubjectId && !keyword.trim() && subjects.length > 0) {
     const bySub = new Map();
     for (const b of visibleBanks) {
       const k = b.subjectId || "__none__";

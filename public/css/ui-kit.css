@@ -89,6 +89,11 @@
 .qs-ticker:focus-within .qs-ticker-track {
   animation-play-state: paused;
 }
+.qs-ticker.is-static .qs-ticker-viewport { overflow-x: auto; scrollbar-width: none; }
+.qs-ticker.is-static .qs-ticker-viewport::-webkit-scrollbar { display: none; }
+.qs-ticker.is-static .qs-ticker-viewport::before,
+.qs-ticker.is-static .qs-ticker-viewport::after { display: none; }
+.qs-ticker.is-static .qs-ticker-track { animation: none; }
 .qs-ticker-group {
   display: flex;
   align-items: center;

@@ -1,12 +1,12 @@
 import {
   apiRequest,
-  BANK_CATEGORIES,
   downloadBankFileSafe,
   escapeHtml,
   fetchBankQuestionsSafe,
   printQuestionsDocument,
   showToast
 } from "../../api.js";
+import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { storageGet, storageSet } from "../../core/storage.js";
 import { mountViewScope } from "../../core/view-host.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
@@ -16,11 +16,16 @@ import { renderPaneHtml } from "../../ui/surfaces.js";
 import { openBankConfigModal, openBankCreateModal, openBankMergeModal, openSubjectModal } from "./banks-modals.js";
 import {
   renderBanksTickerHtml,
+  renderCategoryTabsHtml,
   renderGroupedBanksHtml,
-  renderSubjectBarHtml,
-  renderSubjectOverviewHtml,
-  renderWorkbenchHtml
+  renderSubjectOverviewHtml
 } from "./banks-renderers.js";
+import {
+  renderBanksAdminMenuHtml,
+  renderSubjectPickerHtml,
+  renderSubjectPickerListHtml,
+  renderWorkbenchHtml
+} from "./banks-sidebars.js";
 
 const VIEW_MODE_KEY = "qs_banks_view_mode";
 const ACTIVE_TERM_KEY = "qs_banks_term";
@@ -31,6 +36,24 @@ const parseExamTimeMs = (v) => {
   if (!s) return NaN;
   const iso = s.includes("T") ? s : s.replace(" ", "T");
   return Date.parse(iso.includes("+") || iso.endsWith("Z") ? iso : `${iso}+08:00`);
+};
+
+const openAllNoticesDialog = (upcomingExams, examNotices) => {
+  const lines = [];
+  upcomingExams.forEach((ex) => {
+    const end = ex.endTime ? `截止 ${formatShanghaiDateTime(ex.endTime) || ex.endTime}` : "在线考场开放中";
+    lines.push(`• [在线考试] ${ex.title}（${end}）`);
+  });
+  examNotices.forEach((n) => {
+    const detail = [n.timeText, n.duration, n.note].filter(Boolean).join(" · ");
+    lines.push(`• [考试安排] ${n.title || "考试通知"}${detail ? ` — ${detail}` : ""}`);
+  });
+  openConfirmDialog({
+    title: `全部考试动态与日程（${lines.length} 项）`,
+    message: lines.join("\n") || "暂无考试安排",
+    confirmText: "我知道了",
+    cancelText: ""
+  });
 };
 
 export const renderBanksView = (container, ctx) => {
@@ -80,9 +103,34 @@ export const renderBanksView = (container, ctx) => {
     if (cntEl) cntEl.textContent = `${visibleBanks.length}/${scopeBanks.length}`;
     if (!listWrap) return;
     listWrap.innerHTML = renderGroupedBanksHtml({
-      visibleBanks, subjects, activeSubjectId, activeCategory, keyword, viewMode,
-      currentActiveId, isAdmin
+      visibleBanks, subjects, activeSubjectId, activeCategory, keyword, viewMode, currentActiveId, isAdmin
     });
+  };
+
+  let pickerOpen = false;
+  let pickerKw = "";
+
+  const setPickerOpen = (open) => {
+    pickerOpen = Boolean(open);
+    const pop = container.querySelector("#sub-picker-pop");
+    const btn = container.querySelector("#sub-picker-btn");
+    if (pop) pop.hidden = !pickerOpen;
+    if (btn) {
+      btn.setAttribute("aria-expanded", pickerOpen ? "true" : "false");
+      btn.classList.toggle("is-open", pickerOpen);
+    }
+    if (pickerOpen) {
+      closeAll();
+      const kwInput = container.querySelector("#sub-picker-kw");
+      if (kwInput) { kwInput.value = pickerKw; requestAnimationFrame(() => kwInput.focus()); }
+    }
+  };
+
+  const refreshPickerList = () => {
+    const listEl = container.querySelector("#sub-picker-list");
+    if (!listEl) return;
+    const { termSubjects } = getFilteredState();
+    listEl.innerHTML = renderSubjectPickerListHtml({ terms, activeTerm, termSubjects, activeSubjectId, banks, pickerKw });
   };
 
   const render = () => {
@@ -90,13 +138,7 @@ export const renderBanksView = (container, ctx) => {
     const curBank = scopeBanks.find((b) => b.id === currentActiveId) || scopeBanks[0] || banks.find((b) => b.id === currentActiveId) || banks[0] || null;
     if (curBank && curBank.id !== currentActiveId) { currentActiveId = curBank.id; onSelectBank(currentActiveId); }
 
-    const catSegHtml = renderSegmentedHtml({
-      items: [{ value: "", label: "全部" }, ...Object.entries(BANK_CATEGORIES).map(([k, lbl]) => ({ value: k, label: lbl }))],
-      activeValue: activeCategory,
-      dataAttr: "cat-filter",
-      ariaLabel: "按类型筛选",
-      scrollable: true
-    });
+    const showPicker = subjects.length > 0 || terms.length > 0 || isAdmin;
     const viewSegHtml = renderSegmentedHtml({
       items: [
         { value: "list", label: "横条", icon: "list" },
@@ -106,16 +148,18 @@ export const renderBanksView = (container, ctx) => {
       dataAttr: "view-mode",
       ariaLabel: "切换视图"
     });
-
-    const leftHeadHtml = `
-      <div class="banks-filter-bar" style="width:100%;">
-        <div class="banks-filter-left">
-          ${catSegHtml}
+    const centerHeadHtml = `
+      <div class="banks-toolbar" style="width:100%;">
+        <div class="banks-tb-left">
+          ${showPicker ? renderSubjectPickerHtml({ terms, activeTerm, termSubjects, activeSubjectId, curSubject, banks, scopeBanks, isAdmin }) : ""}
+          ${showPicker ? '<span class="banks-tb-sep" aria-hidden="true"></span>' : ""}
+          ${renderCategoryTabsHtml(activeCategory)}
           <span id="banks-count-lbl" class="section-count"></span>
         </div>
-        <div class="banks-filter-right">
+        <div class="banks-tb-right">
           <input id="banks-kw" class="banks-filter-input" type="search" value="${escapeHtml(keyword)}" placeholder="搜索题库或科目...">
           ${viewSegHtml}
+          ${isAdmin ? renderBanksAdminMenuHtml(curSubject) : ""}
         </div>
       </div>
       ${renderSubjectOverviewHtml(curSubject, scopeBanks)}
@@ -124,12 +168,11 @@ export const renderBanksView = (container, ctx) => {
     container.innerHTML = `
       <div class="view-frame banks-view-frame">
         <div id="banks-upcoming-exams">${renderBanksTickerHtml({ upcomingExams, examNotices, isAdmin })}</div>
-        ${renderSubjectBarHtml({ terms, activeTerm, termSubjects, activeSubjectId, curSubject, banks, isAdmin })}
-        <div class="qs-split banks-split">
+        <div class="banks-duo">
           ${renderPaneHtml({
             className: "banks-main-pane",
             headClass: curSubject ? "qs-pane-head--stack" : "",
-            headHtml: leftHeadHtml,
+            headHtml: centerHeadHtml,
             bodyId: "banks-scroll-body",
             bodyClass: "banks-scroll-body"
           })}
@@ -139,6 +182,8 @@ export const renderBanksView = (container, ctx) => {
         </div>
       </div>
     `;
+    pickerOpen = false;
+    pickerKw = "";
     renderListArea();
   };
 
@@ -204,12 +249,45 @@ export const renderBanksView = (container, ctx) => {
     }
   });
 
-  container.addEventListener("change", (e) => {
-    if (e.target.id === "sub-term-sel") { activeTerm = e.target.value; storageSet(ACTIVE_TERM_KEY, activeTerm); render(); }
+  document.addEventListener("click", (e) => {
+    if (pickerOpen && !e.target.closest(".sub-picker-wrap")) setPickerOpen(false);
   }, { signal });
-  container.addEventListener("input", (e) => { if (e.target.id === "banks-kw") { keyword = e.target.value; renderListArea(); } }, { signal });
+  document.addEventListener("keydown", (e) => {
+    if (pickerOpen && e.key === "Escape") setPickerOpen(false);
+  }, { signal });
+
+  container.addEventListener("input", (e) => {
+    if (e.target.id === "banks-kw") { keyword = e.target.value; renderListArea(); }
+    if (e.target.id === "sub-picker-kw") { pickerKw = e.target.value; refreshPickerList(); }
+  }, { signal });
+
+  container.addEventListener("dblclick", (e) => {
+    const sel = e.target.closest("[data-select-bank]");
+    if (!sel) return;
+    const bank = banks.find((b) => b.id === sel.dataset.selectBank);
+    if (!bank) return;
+    handleBankAction("practice", bank.id, (bank.category || "theory") === "notes" ? "recite" : "order");
+  }, { signal });
 
   container.addEventListener("click", (e) => {
+    if (e.target.closest("#sub-picker-btn")) { setPickerOpen(!pickerOpen); return; }
+    if (e.target.closest("#sub-picker-clear")) {
+      activeTerm = "ALL"; activeSubjectId = "";
+      storageSet(ACTIVE_TERM_KEY, "ALL"); storageSet(ACTIVE_SUBJECT_KEY, "");
+      return render();
+    }
+    const termBtn = e.target.closest("[data-picker-term]");
+    if (termBtn) {
+      activeTerm = termBtn.dataset.pickerTerm || "ALL";
+      activeSubjectId = "";
+      storageSet(ACTIVE_TERM_KEY, activeTerm);
+      storageSet(ACTIVE_SUBJECT_KEY, "");
+      render();
+      setPickerOpen(true);
+      return;
+    }
+    const pickerAct = e.target.closest("[data-picker-action]");
+    if (pickerAct) { setPickerOpen(false); return handleAdminMenuAction(pickerAct.dataset.pickerAction); }
     const tickerExam = e.target.closest("[data-ticker-exam]");
     if (tickerExam) return onNavigate("exams", { examId: tickerExam.dataset.tickerExam });
     const tickerNotice = e.target.closest("[data-ticker-notice]");
@@ -221,6 +299,7 @@ export const renderBanksView = (container, ctx) => {
       }
       return;
     }
+    if (e.target.closest("#banks-all-notices")) return openAllNoticesDialog(upcomingExams, examNotices);
     if (e.target.closest("#banks-go-exams")) return onNavigate("exams");
     if (e.target.closest("#btn-edit-exam-notices")) return onNavigate("system");
     if (e.target.closest("#btn-back-all-subjects")) { activeSubjectId = ""; storageSet(ACTIVE_SUBJECT_KEY, ""); return render(); }
