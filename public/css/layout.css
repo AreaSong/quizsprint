@@ -119,7 +119,7 @@
   padding: 6px 28px; background: var(--accent-soft); color: var(--accent-fg);
   border-bottom: 1px solid color-mix(in srgb, var(--accent) 24%, transparent); font-size: 0.8125rem; font-weight: 500;
 }
-body.focus-mode .announcement-bar, body.immersive-mode .announcement-bar { display: none !important; }
+body.focus-mode .announcement-bar, body.immersive-mode .announcement-bar, body.exam-immersive-mode .announcement-bar { display: none !important; }
 
 .bank-select-inline {
   height: var(--qs-h-sm);
@@ -400,12 +400,17 @@ body.immersive-mode .app-topbar,
 body.immersive-mode #admin-subbar,
 body.immersive-mode .app-footer,
 body.immersive-mode .practice-toolbar,
-body.immersive-mode .practice-notes,
 body.immersive-mode .practice-aside,
 body.immersive-mode .pane-resizer,
-body.immersive-mode .mobile-tabbar { display: none !important; }
+body.immersive-mode .mobile-tabbar,
+body.exam-immersive-mode .app-topbar,
+body.exam-immersive-mode #admin-subbar,
+body.exam-immersive-mode .app-footer,
+body.exam-immersive-mode .mobile-tabbar { display: none !important; }
+body.exam-immersive-mode .app-main { max-width: none; width: 100%; padding: 0; }
 .immersive-bar { display: none; }
 body.immersive-mode .immersive-bar { display: flex; }
+body.exam-immersive-mode .er-imm-bar { display: grid; }
 
 .mobile-tabbar { display: none; }
 .mobile-sheet-trigger, .mobile-only-btn { display: none; }

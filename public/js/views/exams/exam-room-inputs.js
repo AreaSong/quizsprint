@@ -20,11 +20,12 @@ export const renderExamQuestionInputHtml = (q, savedList = []) => {
     const opts = q.options?.length ? q.options : (t === "3" ? ["正确", "错误"] : []);
     if (opts.length) {
       return `
-        <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;">
+        <div class="er-opt-list">
           ${opts.map((opt, oi) => `
-            <label class="row-gap" style="cursor:pointer;">
+            <label class="er-opt-item">
               <input type="${t === "1" || t === "5" ? "checkbox" : "radio"}" name="q_${escapeHtml(q.id)}" value="${escapeHtml(opt)}">
-              <span>${LETTERS[oi] || oi + 1}. ${escapeHtml(opt)}</span>
+              <span class="er-opt-key">${LETTERS[oi] || oi + 1}</span>
+              <span class="er-opt-text">${escapeHtml(opt)}</span>
             </label>
           `).join("")}
         </div>

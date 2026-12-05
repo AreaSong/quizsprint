@@ -1,20 +1,41 @@
 import { apiRequest, escapeHtml, printQuestionsDocument, showToast } from "../../api.js";
+import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
+import { storageGet, storageSet } from "../../core/storage.js";
 import { mountViewScope } from "../../core/view-host.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { bindActionMenus, renderActionMenuHtml } from "../../ui/menu.js";
-import { renderEmptyStateHtml } from "../../ui/primitives.js";
+import { renderEmptyStateHtml, renderSegmentedHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
 import { openCreateExamModal, openEditExamModal, openMySubmissionsModal, openSubmissionsModal } from "./exam-modals.js";
+import { openWatermarkRevealDialog } from "./watermark-scanner-modal.js";
 import { cleanupActiveExamRoom, renderExamRoom } from "./exam-room-view.js";
+
+const EXAMS_VIEW_MODE_KEY = "qs_exams_view_mode";
+
+const parseExamMs = (v) => {
+  const s = String(v || "").trim();
+  if (!s) return NaN;
+  const iso = s.includes("T") ? s : s.replace(" ", "T");
+  return Date.parse(iso.includes("+") || iso.endsWith("Z") ? iso : `${iso}+08:00`);
+};
 
 const getExamStatus = (ex) => {
   const now = Date.now();
-  const start = ex.startTime ? Date.parse(ex.startTime) : NaN;
-  const end = ex.endTime ? Date.parse(ex.endTime) : NaN;
-  if (!Number.isNaN(start) && now < start) return { label: "未开始", tone: "warn" };
-  if (!Number.isNaN(end) && now > end) return { label: "已结束", tone: "bad" };
-  return { label: "进行中", tone: "ok" };
+  const start = parseExamMs(ex.startTime);
+  const end = parseExamMs(ex.endTime);
+  if (!Number.isNaN(start) && now < start) return { key: "upcoming", label: "未开始", tone: "warn" };
+  if (!Number.isNaN(end) && now > end) return { key: "ended", label: "已结束", tone: "bad" };
+  return { key: "live", label: "进行中", tone: "ok" };
+};
+
+const formatExamWindow = (ex) => {
+  const s = ex.startTime ? (formatShanghaiDateTime(ex.startTime) || ex.startTime).slice(0, 16) : "";
+  const e = ex.endTime ? (formatShanghaiDateTime(ex.endTime) || ex.endTime).slice(0, 16) : "";
+  if (s && e) return `${s} ~ ${s.slice(0, 10) === e.slice(0, 10) ? e.slice(11) : e}`;
+  if (s) return `${s} 起开放`;
+  if (e) return `截止 ${e}`;
+  return "";
 };
 
 const renderExamMoreMenuHtml = (ex, canManage) => {
@@ -41,32 +62,64 @@ const renderExamMoreMenuHtml = (ex, canManage) => {
   });
 };
 
-const renderExamCardHtml = (ex, isAdmin) => {
-  const st = getExamStatus(ex);
-  const locked = ex.hasAccessCode ?? Boolean(ex.accessCode);
+const buildExamTagsHtml = (ex, windowText) => {
   const targetLabels = Array.isArray(ex.targetOrgLabels) && ex.targetOrgLabels.length
     ? ex.targetOrgLabels
     : (Array.isArray(ex.targetGroups) ? ex.targetGroups : []);
+  return [
+    windowText ? `<span class="qs-tag">${iconSvg("clock", 11)}<span>${escapeHtml(windowText)}</span></span>` : "",
+    ex.requireFullscreen ? '<span class="qs-tag qs-tag--warn">强制全屏</span>' : "",
+    ex.deviceMode === "lock_first" ? '<span class="qs-tag qs-tag--warn">锁死首台设备</span>' : (ex.deviceMode === "multi" ? '<span class="qs-tag">允许多端</span>' : ""),
+    ex.disableCopy ? '<span class="qs-tag qs-tag--warn">禁复制</span>' : "",
+    ex.maxTabSwitches > 0 ? `<span class="qs-tag">限切屏 ${ex.maxTabSwitches} 次</span>` : "",
+    ex.maxAttempts > 0 ? `<span class="qs-tag qs-tag--warn">限考 ${ex.maxAttempts} 次</span>` : "",
+    targetLabels.length ? `<span class="qs-tag qs-tag--ok">限范围：${escapeHtml(targetLabels.join(" / "))}</span>` : ""
+  ].filter(Boolean).join("");
+};
+
+const renderExamItemHtml = (ex, isAdmin, viewMode) => {
+  const st = getExamStatus(ex);
+  const locked = ex.hasAccessCode ?? Boolean(ex.accessCode);
   const canManage = Boolean(ex.canManage ?? isAdmin);
-  return `
-    <div class="bank-card" data-eid="${escapeHtml(ex.id)}">
-      <div>
-        <div class="row-gap" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap;">
-          <h3 style="margin:0;display:flex;align-items:center;gap:6px;min-width:0;">${locked ? `<span style="display:inline-flex;color:var(--warn);" title="密码考试">${iconSvg("lock", 14)}</span>` : ""}<span style="overflow:hidden;text-overflow:ellipsis;">${escapeHtml(ex.title)}</span></h3>
-          <span class="qs-tag qs-tag--${st.tone}">${st.label}</span>
+  const windowText = formatExamWindow(ex);
+  const tagsHtml = buildExamTagsHtml(ex, windowText);
+  const enterCls = st.key === "live" ? "qs-btn--primary" : "qs-btn--secondary";
+  const enterText = st.key === "ended" ? "查看考场" : "进入考场";
+  const specText = `${escapeHtml(ex.bankName)} · ${ex.questionCount} 题 · ${ex.durationMinutes} 分钟 · 满分 ${ex.totalScore || 100}（及格 ${ex.passScore}）· 已交卷 <span class="js-sub-cnt">${ex.submissionCount}</span> 人`;
+
+  if (viewMode === "list") {
+    return `
+      <div class="ex-list-row is-${st.key}" data-eid="${escapeHtml(ex.id)}">
+        <div class="ex-row-main">
+          <div class="ex-row-title-line">
+            <span class="qs-tag qs-tag--${st.tone}">${st.label}</span>
+            ${locked ? `<span class="ex-lock-ico" title="密码考试">${iconSvg("lock", 13)}</span>` : ""}
+            <strong class="ex-row-title">${escapeHtml(ex.title)}</strong>
+          </div>
+          <div class="ex-row-spec">${specText}</div>
+          ${tagsHtml ? `<div class="ex-row-tags">${tagsHtml}</div>` : ""}
         </div>
-        <p class="muted-text" style="margin:8px 0;font-size:0.8125rem;">来源：${escapeHtml(ex.bankName)} · ${ex.questionCount} 题 / ${ex.durationMinutes} 分钟 · 满分 ${ex.totalScore || 100}（及格 ${ex.passScore}）· 已交卷 <span class="js-sub-cnt">${ex.submissionCount}</span> 人</p>
-        <div class="row-gap" style="gap:5px;">
-          ${ex.disableCopy ? '<span class="qs-tag qs-tag--warn">禁复制</span>' : ""}
-          <span class="qs-tag">限切屏 ${ex.maxTabSwitches} 次</span>
-          ${ex.maxAttempts > 0 ? `<span class="qs-tag qs-tag--warn">限考 ${ex.maxAttempts} 次</span>` : ""}
-          ${ex.startTime || ex.endTime ? '<span class="qs-tag">限时窗口</span>' : ""}
-          ${targetLabels.length ? `<span class="qs-tag qs-tag--ok">限范围：${escapeHtml(targetLabels.join(" / "))}</span>` : ""}
+        <div class="ex-row-actions">
+          <button type="button" class="qs-btn ${enterCls} qs-btn--sm" data-act="enter">${iconSvg("play", 13)}<span>${enterText}</span></button>
+          ${canManage ? '<button type="button" class="qs-btn qs-btn--secondary qs-btn--sm" data-act="subs">成绩单 / 阅卷</button>' : ""}
+          ${renderExamMoreMenuHtml(ex, canManage)}
         </div>
       </div>
-      <div class="row-gap" style="justify-content:space-between;padding-top:8px;border-top:1px solid var(--line);">
+    `;
+  }
+  return `
+    <div class="ex-card is-${st.key}" data-eid="${escapeHtml(ex.id)}">
+      <div class="ex-card-body">
+        <div class="ex-card-head">
+          <h3 class="ex-card-title">${locked ? `<span class="ex-lock-ico" title="密码考试">${iconSvg("lock", 14)}</span>` : ""}<span>${escapeHtml(ex.title)}</span></h3>
+          <span class="qs-tag qs-tag--${st.tone}">${st.label}</span>
+        </div>
+        <div class="ex-card-spec">${specText}</div>
+        ${tagsHtml ? `<div class="ex-row-tags">${tagsHtml}</div>` : ""}
+      </div>
+      <div class="ex-card-foot">
         <div class="row-gap" style="gap:6px;">
-          <button type="button" class="qs-btn qs-btn--primary qs-btn--sm" data-act="enter">${iconSvg("play", 13)}<span>进入考场</span></button>
+          <button type="button" class="qs-btn ${enterCls} qs-btn--sm" data-act="enter">${iconSvg("play", 13)}<span>${enterText}</span></button>
           ${canManage ? '<button type="button" class="qs-btn qs-btn--secondary qs-btn--sm" data-act="subs">成绩单 / 阅卷</button>' : ""}
         </div>
         ${renderExamMoreMenuHtml(ex, canManage)}
@@ -108,31 +161,84 @@ export const renderExamsView = async (container, ctx) => {
     showToast(err.message, "bad");
   }
 
+  let statusFilter = "all";
+  let keyword = "";
+  let viewMode = storageGet(EXAMS_VIEW_MODE_KEY) === "grid" ? "grid" : "list";
+
+  const counts = { all: exams.length, live: 0, upcoming: 0, ended: 0 };
+  exams.forEach((ex) => { counts[getExamStatus(ex).key] += 1; });
+
+  const statusTabs = [
+    { key: "all", label: "全部", cnt: counts.all },
+    { key: "live", label: "进行中", cnt: counts.live },
+    { key: "upcoming", label: "未开始", cnt: counts.upcoming },
+    { key: "ended", label: "已结束", cnt: counts.ended }
+  ];
+
+  const viewSegHtml = renderSegmentedHtml({
+    items: [
+      { value: "list", label: "横条", icon: "list" },
+      { value: "grid", label: "卡片", icon: "grid" }
+    ],
+    activeValue: viewMode,
+    dataAttr: "ex-view-mode",
+    ariaLabel: "切换考试视图"
+  });
+
   const headHtml = `
-    <div>
-      <h2 class="qs-pane-title">${iconSvg("clock", 16)}<span>在线考试中心</span><span class="qs-tag">${exams.length} 场</span></h2>
-      <div class="muted-text" style="font-size:0.7813rem;margin-top:2px;">服务端会话续考 · 定向班级与限考管控 · 按题批量阅卷与得分率分析</div>
-    </div>
-    <div class="row-gap" style="gap:6px;">
-      <button type="button" id="ex-my-subs-btn" class="qs-btn qs-btn--secondary qs-btn--sm">${iconSvg("list", 14)}<span>我的成绩单</span></button>
-      <button type="button" id="ex-create-btn" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("plus", 14)}<span>${canCreate ? "发起新考试" : "管理员发考"}</span></button>
+    <div class="ex-toolbar">
+      <div class="ex-tb-left">
+        <div class="banks-cat-tabs" role="tablist" aria-label="按考试状态筛选">
+          ${statusTabs.map((t) => `
+            <button type="button" class="banks-cat-tab ${statusFilter === t.key ? "is-active" : ""}" role="tab" aria-selected="${statusFilter === t.key ? "true" : "false"}" data-ex-status="${t.key}">
+              ${t.label}${t.cnt > 0 ? `<span class="ex-tab-cnt">${t.cnt}</span>` : ""}
+            </button>
+          `).join("")}
+        </div>
+      </div>
+      <div class="ex-tb-right">
+        <input id="ex-kw" class="banks-filter-input" type="search" placeholder="搜索考试名称或题库...">
+        ${viewSegHtml}
+        <button type="button" id="ex-my-subs-btn" class="qs-btn qs-btn--secondary qs-btn--sm">${iconSvg("list", 14)}<span>我的成绩单</span></button>
+        ${canCreate ? `<button type="button" id="ex-wm-reveal-btn" class="qs-btn qs-btn--ghost qs-btn--sm" title="上传或粘贴任意考场截图（含极小空白截图），自动扫描解码隐藏的账号、主机与时间">${iconSvg("eye", 14)}<span>暗水印扫描</span></button>` : ""}
+        ${canCreate ? `<button type="button" id="ex-create-btn" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("plus", 14)}<span>发起新考试</span></button>` : ""}
+      </div>
     </div>
   `;
-  const emptyHtml = renderEmptyStateHtml({
-    icon: "clock",
-    title: "暂无在线考试",
-    desc: "管理员可发起在线考试，支持按题型配分、定向学院/专业/年级/班级、限时窗口、防切屏与按题批量阅卷。",
-    actionHtml: canCreate ? '<button type="button" id="ex-empty-create" class="qs-btn qs-btn--primary qs-btn--sm">+ 发起新考试</button>' : ""
-  });
 
   container.innerHTML = `
     ${renderPaneHtml({
+      className: "exams-main-pane",
       headHtml,
-      bodyHtml: exams.length ? `<div class="cards-grid">${exams.map((ex) => renderExamCardHtml(ex, isAdmin)).join("")}</div>` : emptyHtml
+      bodyId: "ex-list-body"
     })}
     <div id="ex-modal" class="modal-backdrop" hidden></div>
   `;
 
+  const renderExamList = () => {
+    const bodyEl = container.querySelector("#ex-list-body");
+    if (!bodyEl) return;
+    const kw = keyword.trim().toLowerCase();
+    const visible = exams.filter((ex) => {
+      if (statusFilter !== "all" && getExamStatus(ex).key !== statusFilter) return false;
+      if (kw && !`${ex.title} ${ex.bankName || ""}`.toLowerCase().includes(kw)) return false;
+      return true;
+    });
+    if (!visible.length) {
+      bodyEl.innerHTML = renderEmptyStateHtml({
+        icon: "clock",
+        title: exams.length ? "当前筛选下暂无考试" : "暂无在线考试",
+        desc: exams.length ? "可切换顶部状态页签或清空搜索词查看全部场次。" : "管理员可发起在线考试，支持按题型配分、定向班级、限时窗口、防切屏与按题批量阅卷。",
+        actionHtml: !exams.length && canCreate ? '<button type="button" id="ex-empty-create" class="qs-btn qs-btn--primary qs-btn--sm">+ 发起新考试</button>' : ""
+      });
+      return;
+    }
+    bodyEl.innerHTML = viewMode === "list"
+      ? `<div class="ex-list-stack">${visible.map((ex) => renderExamItemHtml(ex, isAdmin, "list")).join("")}</div>`
+      : `<div class="cards-grid">${visible.map((ex) => renderExamItemHtml(ex, isAdmin, "grid")).join("")}</div>`;
+  };
+
+  renderExamList();
   const modal = container.querySelector("#ex-modal");
   if (routeParams.openMySubs && isLoggedIn) openMySubmissionsModal(modal).catch((err) => showToast(err.message, "bad"));
 
@@ -174,7 +280,7 @@ export const renderExamsView = async (container, ctx) => {
           onUpdated: (nextCnt) => {
             if (typeof nextCnt === "number") {
               ex.submissionCount = nextCnt;
-              const cntEl = container.querySelector(`.bank-card[data-eid="${CSS.escape(eid)}"] .js-sub-cnt`);
+              const cntEl = container.querySelector(`[data-eid="${CSS.escape(eid)}"] .js-sub-cnt`);
               if (cntEl) cntEl.textContent = String(nextCnt);
             }
           }
@@ -185,19 +291,45 @@ export const renderExamsView = async (container, ctx) => {
 
   bindActionMenus(container, { signal, onSelect: ({ value, itemEl }) => { if (itemEl?.dataset.eid) runExamAction(value, itemEl.dataset.eid); } });
 
+  container.addEventListener("input", (e) => {
+    if (e.target.id === "ex-kw") { keyword = e.target.value; renderExamList(); }
+  }, { signal });
+
   container.addEventListener("click", (e) => {
+    const stBtn = e.target.closest("button[data-ex-status]");
+    if (stBtn) {
+      statusFilter = stBtn.dataset.exStatus || "all";
+      container.querySelectorAll("button[data-ex-status]").forEach((b) => {
+        const on = b.dataset.exStatus === statusFilter;
+        b.classList.toggle("is-active", on);
+        b.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      return renderExamList();
+    }
+    const modeBtn = e.target.closest("button[data-ex-view-mode]");
+    if (modeBtn) {
+      viewMode = modeBtn.dataset.exViewMode === "grid" ? "grid" : "list";
+      storageSet(EXAMS_VIEW_MODE_KEY, viewMode);
+      container.querySelectorAll("button[data-ex-view-mode]").forEach((b) => {
+        const on = b.dataset.exViewMode === viewMode;
+        b.classList.toggle("is-active", on);
+        b.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      return renderExamList();
+    }
     if (e.target.closest("#ex-empty-create") || e.target.closest("#ex-create-btn")) {
       if (!canCreate) return onRequireLogin();
       if (!banks.length) return showToast("请先创建题库", "bad");
       return openCreateExamModal(modal, { banks, activeBankId, onCreated: () => renderExamsView(container, ctx) });
     }
+    if (e.target.closest("#ex-wm-reveal-btn") && canCreate) return openWatermarkRevealDialog(modal);
     if (e.target.closest("#ex-my-subs-btn")) {
       if (!isLoggedIn) { showToast("请先登录账号后再查看个人成绩单", "bad"); return onRequireUserLogin(); }
       return openMySubmissionsModal(modal).catch((err) => showToast(err.message, "bad"));
     }
     const actBtn = e.target.closest("button[data-act]");
     if (actBtn) {
-      const eid = actBtn.closest(".bank-card")?.dataset.eid;
+      const eid = actBtn.closest("[data-eid]")?.dataset.eid;
       if (eid) runExamAction(actBtn.dataset.act, eid);
     }
   }, { signal });

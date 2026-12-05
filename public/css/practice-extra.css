@@ -213,8 +213,8 @@ body.is-resizing, body.is-resizing * { cursor: col-resize !important; user-selec
 /* 答题卡区分已答与当前、考场侧边答题卡与倒计时预警 */
 .sheet-dot.answered { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
 .sheet-dot.flagged { box-shadow: inset 0 0 0 2px var(--warn); }
-.exam-room-layout { display: grid; grid-template-columns: minmax(0, 1fr) 236px; gap: 14px; align-items: start; }
-.exam-room-aside { position: sticky; top: 68px; max-height: calc(100vh - 88px); overflow-y: auto; }
+.exam-room-layout { display: grid; grid-template-columns: minmax(0, 1fr) 268px; gap: 16px; align-items: start; }
+.exam-room-aside { position: sticky; top: 0; max-height: calc(100vh - 136px); height: auto; overflow: hidden; }
 .exam-timer-warn { color: var(--warn) !important; font-weight: 700; }
 .exam-timer-danger { color: var(--bad) !important; font-weight: 800; }
 .recite-blur-mask { filter: blur(6px); user-select: none; cursor: pointer; transition: filter 0.2s; }

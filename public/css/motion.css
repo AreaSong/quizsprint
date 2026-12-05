@@ -149,7 +149,6 @@ body.is-resizing .practice-layout { transition: none; }
 .option-item:active:not(:disabled) { transform: scale(0.99); }
 .q-body-scroll.is-just-answered .option-item.correct { animation: optOkPop 240ms var(--ease-smooth); }
 .q-body-scroll.is-just-answered .option-item.wrong { animation: optWrongShake 240ms ease; }
-body.immersive-mode .immersive-bar { animation: immSlideDown 220ms var(--ease-smooth); }
 
 /* 卡片、趋势条交互过渡（不强制整片透明闪入；悬停位移动效仅限桌面鼠标） */
 .mode-tile, .bank-card, .kpi-card.is-clickable {

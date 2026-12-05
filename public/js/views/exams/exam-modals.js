@@ -7,6 +7,19 @@ const round1 = (n) => Math.round(Number(n || 0) * 10) / 10;
 const localInputToIso = shanghaiWallToIso;
 const isoToLocalInput = isoToShanghaiWall;
 
+const renderDeviceModeSelectHtml = (id, current = "single_kick") => {
+  const val = current === "lock_first" || current === "multi" ? current : "single_kick";
+  return `
+    <label><span>多端考场管控策略</span>
+      <select id="${id}">
+        <option value="single_kick" ${val === "single_kick" ? "selected" : ""}>单端生效（新端接入自动挤掉旧端 · 推荐）</option>
+        <option value="lock_first" ${val === "lock_first" ? "selected" : ""}>严格锁死首台设备（中途禁止换设备）</option>
+        <option value="multi" ${val === "multi" ? "selected" : ""}>允许多端同时作答（作业/练习模式）</option>
+      </select>
+    </label>
+  `;
+};
+
 const renderSwitchGridHtml = (prefix, opts = {}) => {
   const items = [
     [`${prefix}nocopy`, "禁止复制题目文本", opts.disableCopy !== false],
@@ -14,7 +27,8 @@ const renderSwitchGridHtml = (prefix, opts = {}) => {
     [`${prefix}mpart`, "多选/不定项漏选按比例分", Boolean(opts.multiPartialScore ?? true)],
     [`${prefix}fpart`, "填空题按空平均得分", Boolean(opts.fillPartialScore ?? true)],
     [`${prefix}pconly`, "仅限 PC 桌面端参加", Boolean(opts.pcOnly)],
-    [`${prefix}wm`, "开启考场防泄密水印", Boolean(opts.enableWatermark)]
+    [`${prefix}wm`, "开启明示防泄密水印（暗水印默认开启）", Boolean(opts.enableWatermark)],
+    [`${prefix}fs`, "强制全屏作答（退出将锁屏并记切屏）", Boolean(opts.requireFullscreen)]
   ];
   return `
     <div class="exam-switch-grid">
@@ -69,6 +83,7 @@ const renderCreateExamShell = (banks, activeBankId) => `
           <div id="ex-orgs-picker">正在加载组织架构...</div>
         </div>
         <label><span>限定允许的 IP / CIDR 网段（可选，逗号分隔，如 192.168.1.0/24）</span><input id="ex-ips" placeholder="留空不限网络环境"></label>
+        ${renderDeviceModeSelectHtml("ex-devmode", "single_kick")}
         <div class="exam-section-title">防作弊与判分策略</div>
         ${renderSwitchGridHtml("ex-")}
       </div>
@@ -120,6 +135,8 @@ const collectCreateExamPayload = (modal, { isManual, selectedIds, manualScores, 
     allowedIps: modal.querySelector("#ex-ips")?.value.trim() || "",
     allowedDevices: modal.querySelector("#ex-pconly")?.checked ? ["pc"] : [],
     enableWatermark: Boolean(modal.querySelector("#ex-wm")?.checked),
+    requireFullscreen: Boolean(modal.querySelector("#ex-fs")?.checked),
+    deviceMode: modal.querySelector("#ex-devmode")?.value || "single_kick",
     maxTabSwitches: Number(modal.querySelector("#ex-tab").value),
     disableCopy: modal.querySelector("#ex-nocopy").checked,
     showAnswerAfterSubmit: modal.querySelector("#ex-show-ans").checked,
@@ -288,13 +305,15 @@ const renderEditExamBody = (exam) => `
           <div id="ex-e-orgs-picker">正在加载组织架构...</div>
         </div>
         <label><span>限定允许的 IP / CIDR 网段（可选，逗号分隔）</span><input id="ex-e-ips" value="${escapeHtml((exam.allowedIps || []).join(", "))}" placeholder="留空不限网络环境"></label>
+        ${renderDeviceModeSelectHtml("ex-e-devmode", exam.deviceMode)}
         ${renderSwitchGridHtml("ex-e-", {
           disableCopy: Boolean(exam.disableCopy),
           showAnswerAfterSubmit: exam.showAnswerAfterSubmit !== false,
           multiPartialScore: Boolean(exam.multiPartialScore),
           fillPartialScore: Boolean(exam.fillPartialScore),
           pcOnly: Array.isArray(exam.allowedDevices) && exam.allowedDevices.length === 1 && exam.allowedDevices[0] === "pc",
-          enableWatermark: Boolean(exam.enableWatermark)
+          enableWatermark: Boolean(exam.enableWatermark),
+          requireFullscreen: Boolean(exam.requireFullscreen)
         })}
       </div>
       <div class="modal-foot">
@@ -338,6 +357,8 @@ export const openEditExamModal = (modal, { exam, onUpdated }) => {
       allowedIps: modal.querySelector("#ex-e-ips")?.value.trim() || "",
       allowedDevices: nextAllowedDevices,
       enableWatermark: Boolean(modal.querySelector("#ex-e-wm")?.checked),
+      requireFullscreen: Boolean(modal.querySelector("#ex-e-fs")?.checked),
+      deviceMode: modal.querySelector("#ex-e-devmode")?.value || "single_kick",
       maxTabSwitches: Number(modal.querySelector("#ex-e-tab").value),
       disableCopy: modal.querySelector("#ex-e-nocopy").checked,
       showAnswerAfterSubmit: modal.querySelector("#ex-e-show-ans").checked,

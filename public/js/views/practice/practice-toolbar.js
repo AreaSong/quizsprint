@@ -116,7 +116,7 @@ export const buildPracticeModeBarHtml = ({
           <button type="button" id="btn-quick-recite" class="qs-btn qs-btn--sm ${settings.reciteMode ? "qs-btn--soft" : "qs-btn--ghost"}" title="开启或关闭背题直出答案 (R)">${iconSvg("eye", 14)}<span>背题</span></button>
           <span class="qs-bar-sep desktop-only-btn" aria-hidden="true"></span>
         `}
-        <button type="button" id="btn-toggle-aside" class="qs-btn qs-btn--ghost qs-btn--sm desktop-only-btn" title="${settings.asideCollapsed ? "展开右侧辅助栏" : "收起右侧辅助栏"}">${iconSvg("sidebar", 14)}<span>${settings.asideCollapsed ? "展开辅助栏" : "辅助栏"}</span></button>
+        <button type="button" id="btn-toggle-aside" class="qs-btn qs-btn--ghost qs-btn--sm desktop-only-btn" title="${settings.asideCollapsed ? "展开右侧辅助栏" : "收起右侧辅助栏"}">${iconSvg("sidebar", 14)}<span>辅助栏</span></button>
         <button type="button" id="btn-toggle-immersive" class="qs-btn qs-btn--ghost qs-btn--sm" title="全屏沉浸作答">${iconSvg("maximize", 14)}<span>沉浸</span></button>
         <div class="p-settings-wrap">
           <button type="button" id="btn-p-settings" class="qs-btn qs-btn--ghost qs-btn--sm" aria-haspopup="dialog" aria-expanded="false" title="练习偏好设置">${iconSvg("settings", 14)}<span class="desktop-only-lbl">偏好</span></button>
@@ -143,6 +143,42 @@ export const closePracticeSettingsPop = (container) => {
   const btn = container.querySelector("#btn-p-settings");
   if (pop && !pop.hidden) pop.hidden = true;
   if (btn) { btn.setAttribute("aria-expanded", "false"); btn.classList.remove("is-active"); }
+};
+
+export const syncImmersiveBarSlot = ({ container, bankName, currentIndex, total, settings, lastKey, buildHtml }) => {
+  const immEl = container.querySelector("#p-immbar-slot");
+  if (!immEl) return "";
+  const nextKey = settings.immersive ? [bankName, Boolean(settings.reciteMode), Boolean(settings.reciteMask), total === 0].join("|") : "";
+  if (nextKey !== lastKey) {
+    immEl.innerHTML = settings.immersive ? buildHtml(bankName, currentIndex, total, settings) : "";
+    return nextKey;
+  }
+  if (settings.immersive) {
+    const txt = container.querySelector("#imm-prog-text");
+    const fill = container.querySelector("#imm-progress-fill");
+    if (txt) txt.textContent = total ? `${currentIndex + 1} / ${total}` : "0 / 0";
+    if (fill) fill.style.width = `${total ? Math.round(((currentIndex + 1) / total) * 100) : 0}%`;
+  }
+  return lastKey;
+};
+
+export const bindImmersiveEscape = ({ container, signal, getImmersive, onExit, onFlushNotes, onCloseAi }) => {
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !getImmersive()) return;
+    const appMenu = document.getElementById("appearance-menu");
+    if (appMenu && !appMenu.hidden) return;
+    const notesM = container.querySelector("#notes-modal");
+    if (notesM && !notesM.hidden) { e.preventDefault(); onFlushNotes?.(); notesM.hidden = true; return; }
+    const sheetM = container.querySelector("#sheet-modal");
+    if (sheetM && !sheetM.hidden) { e.preventDefault(); sheetM.hidden = true; return; }
+    const aiM = container.querySelector("#ai-chat-modal");
+    if (aiM && !aiM.hidden) { e.preventDefault(); onCloseAi?.(); return; }
+    if (document.querySelector(".modal-backdrop:not([hidden]), .modal-mask:not([hidden])")) return;
+    const tag = document.activeElement?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") { document.activeElement.blur(); return; }
+    e.preventDefault();
+    onExit?.();
+  }, { signal, capture: true });
 };
 
 export const bindPracticeSettingsDismiss = (container, signal) => {

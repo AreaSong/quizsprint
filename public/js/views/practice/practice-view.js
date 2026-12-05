@@ -10,7 +10,7 @@ import { bindDragQuestionEvents, initMatchState, initOrderItems, isMatchType, is
 import { bindPracticeSheetScope, calcMockExamScore, clearMockDraft, loadMockDraft, mountExamSetup, saveMockDraft, submitMockExam } from "./practice-exam.js";
 import { applyPracticeAnswerToState, applySrsReview, bindPaneResizers, bindSwipeNav, captureQuestionScroll, createEssayController, createNotesController, createPracticeKeydown, getDueReviewQuestions, resetPracticeEggStreak, restoreQuestionScroll, syncQuestionHead } from "./practice-notes.js";
 import { buildExamBannerHtml, buildImmersiveBarHtml, buildModeBarHtml, buildNotesPanelHtml, buildPracticeLoginHtml, buildPracticeShellHtml, buildQuestionBodyHtml, buildQuestionHeadHtml, buildSheetInnerHtml, computeChapterStats, isAnswerCorrect, isMultiChoice, shuffleArray } from "./practice-templates.js";
-import { bindPracticeBarEvents, bindPracticeSettingsDismiss, calcPracticeBarProgress, computeModeBarKey, syncPracticeBarProgress } from "./practice-toolbar.js";
+import { bindImmersiveEscape, bindPracticeBarEvents, bindPracticeSettingsDismiss, calcPracticeBarProgress, computeModeBarKey, syncImmersiveBarSlot, syncPracticeBarProgress } from "./practice-toolbar.js";
 
 let activePracticeCleanup = null;
 export const cleanupActivePracticeView = () => { if (activePracticeCleanup) { activePracticeCleanup(); activePracticeCleanup = null; } };
@@ -49,9 +49,9 @@ export const renderPracticeView = async (container, ctx) => {
   let multiDraft = new Set(); let drillRecords = {}; let examSession = null; let examTimer = null; let autoNextTimer = null; let keydownHandler = null;
   let aiWide = Number(settings.asideWidth || 332) >= 460; let pendingAiPrompt = "";
   let shellMounted = false; let lastRenderedQid = null; let lastRenderedAsideTab = "";
-  let lastModeBarKey = ""; let lastSheetKey = ""; let lastBodyKey = ""; let lastNotesListVer = -1;
+  let lastModeBarKey = ""; let lastImmKey = ""; let lastSheetKey = ""; let lastBodyKey = ""; let lastNotesListVer = -1;
   let listVersion = 0; let sheetVersion = 0; let justAnsweredQid = null; let scrollSnap = null;
-  const resetRenderCache = () => { shellMounted = false; lastRenderedQid = null; lastRenderedAsideTab = ""; lastModeBarKey = ""; lastSheetKey = ""; lastBodyKey = ""; lastNotesListVer = -1; };
+  const resetRenderCache = () => { shellMounted = false; lastRenderedQid = null; lastRenderedAsideTab = ""; lastModeBarKey = ""; lastImmKey = ""; lastSheetKey = ""; lastBodyKey = ""; lastNotesListVer = -1; };
   const optionCache = new Map(); const orderDraftMap = new Map(); const matchDraftMap = new Map(); const labDraftMap = new Map();
   const getOrderItems = (q) => { if (!orderDraftMap.has(q.id)) orderDraftMap.set(q.id, initOrderItems(q)); return orderDraftMap.get(q.id); };
   const getMatchState = (q) => { if (!matchDraftMap.has(q.id)) matchDraftMap.set(q.id, initMatchState(q)); return matchDraftMap.get(q.id); };
@@ -287,6 +287,7 @@ export const renderPracticeView = async (container, ctx) => {
     };
     container.querySelector("#ai-chat-modal-close")?.addEventListener("click", closeAiModal);
     aiChatModal?.addEventListener("click", (e) => { if (e.target === aiChatModal) closeAiModal(); });
+    bindImmersiveEscape({ container, signal: viewSignal, getImmersive: () => Boolean(settings.immersive), onFlushNotes: flushPendingNote, onCloseAi: closeAiModal, onExit: () => { settings.immersive = false; saveGlobalSettings(settings); document.body.classList.remove("immersive-mode"); renderMain(); } });
   };
 
   const bindBarEvents = () => bindPracticeBarEvents(container, {
@@ -427,9 +428,7 @@ export const renderPracticeView = async (container, ctx) => {
 
   const renderCenterQuestion = (q, wasMounted, qChanged, activeRecords, opts, showAnswerNow, forceBody = false) => {
     const { st } = resolveQStore(q);
-    const immEl = container.querySelector("#p-immbar-slot");
-    if (settings.immersive) immEl.innerHTML = buildImmersiveBarHtml(bank.name, currentIndex, list.length, settings);
-    else if (immEl.innerHTML) immEl.innerHTML = "";
+    lastImmKey = syncImmersiveBarSlot({ container, bankName: bank.name, currentIndex, total: list.length, settings, lastKey: lastImmKey, buildHtml: buildImmersiveBarHtml });
     const examRes = examSession?.submitted ? calcExamScore() : null;
     container.querySelector("#p-examres-slot").innerHTML = buildExamBannerHtml(examRes, examSession, fullExamList.length || list.length);
     const needStreak = Math.max(1, Number(settings.wrongClearStreak || 1));
@@ -476,7 +475,7 @@ export const renderPracticeView = async (container, ctx) => {
     const emptyEl = container.querySelector("#p-empty-slot"); const layoutEl = container.querySelector(".practice-layout");
     if (!list.length) {
       emptyEl.hidden = false; layoutEl.hidden = true;
-      container.querySelector("#p-immbar-slot").innerHTML = settings.immersive ? buildImmersiveBarHtml(bank.name, -1, 0, settings) : "";
+      lastImmKey = syncImmersiveBarSlot({ container, bankName: bank.name, currentIndex: -1, total: 0, settings, lastKey: lastImmKey, buildHtml: buildImmersiveBarHtml });
       container.querySelector("#p-examres-slot").innerHTML = "";
       lastRenderedQid = null; lastBodyKey = ""; return;
     }

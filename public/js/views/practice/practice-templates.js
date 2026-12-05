@@ -348,22 +348,27 @@ export const buildExamSetupHtml = (bankName, allQuestions) => {
 
 export const buildImmersiveBarHtml = (bankName, currentIndex, total, settings) => {
   const pct = total ? Math.round(((currentIndex + 1) / total) * 100) : 0;
+  const prog = total ? `${currentIndex + 1} / ${total}` : "0 / 0";
   return `
   <div class="immersive-bar">
-    <div class="row-gap">
-      <button type="button" id="btn-exit-immersive" class="qs-btn qs-btn--ghost qs-btn--sm">${iconSvg("chevronLeft", 14)}<span>退出沉浸</span></button>
-      <strong>${escapeHtml(bankName)}</strong>
-      <span class="muted-text" style="font-variant-numeric:tabular-nums;">${currentIndex + 1} / ${total}</span>
-    </div>
-    <div class="row-gap">
+    <div class="imm-progress-track"><div id="imm-progress-fill" class="imm-progress-fill" style="width:${pct}%"></div></div>
+    <div class="imm-bar-left"></div>
+    <button type="button" id="btn-exit-immersive" class="imm-center-pill" title="点击或按 Esc 退出沉浸模式">
+      <span class="imm-pill-exit">${iconSvg("chevronLeft", 14)}<span>退出沉浸</span></span>
+      <span class="imm-pill-sep" aria-hidden="true">·</span>
+      <strong class="imm-pill-bank">${escapeHtml(bankName)}</strong>
+      <span id="imm-prog-text" class="imm-pill-prog">${prog}</span>
+      <kbd class="imm-pill-kbd">Esc</kbd>
+    </button>
+    <div class="imm-bar-right">
       ${settings.reciteMode ? `<button type="button" id="btn-imm-mask" class="qs-btn qs-btn--sm ${settings.reciteMask ? "qs-btn--soft" : "qs-btn--ghost"}">${iconSvg("sliders", 13)}<span>遮罩</span></button>` : ""}
       <button type="button" id="btn-imm-recite" class="qs-btn qs-btn--sm ${settings.reciteMode ? "qs-btn--soft" : "qs-btn--ghost"}">${iconSvg("eye", 14)}<span>背题</span></button>
+      <span class="qs-bar-sep desktop-only-btn" aria-hidden="true"></span>
       <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-open-notes-modal">${iconSvg("note", 14)}<span>笔记</span></button>
       <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-open-ai-modal">${iconSvg("sparkles", 14)}<span>AI</span></button>
       <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-open-sheet">${iconSvg("grid", 14)}<span>答题卡</span></button>
       <button type="button" id="btn-imm-theme" class="qs-btn qs-btn--ghost qs-btn--sm">${iconSvg("sliders", 14)}<span>外观</span></button>
     </div>
-    <div class="imm-progress-track"><div class="imm-progress-fill" style="width:${pct}%"></div></div>
   </div>
 `;
 };

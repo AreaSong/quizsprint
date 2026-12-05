@@ -292,7 +292,7 @@ const renderCurrentView = () => {
     onRequireLogin: () => openAccountModal(true),
     onRequireUserLogin: () => openAccountModal(false),
     onOpenAi: openAiModal,
-    onToggleTheme: cycleTheme,
+    onToggleTheme: () => { if (!appearanceMenu) return cycleTheme(); if (appearanceMenu.hidden) openAppearanceDrawer(appearanceMenu); else closeAppearanceDrawer(appearanceMenu); },
     onUpdateProbeChanged: (probe) => updateWatcher.setProbe(probe)
   };
 
@@ -374,7 +374,7 @@ document.addEventListener("click", (e) => {
     const dd = document.getElementById("user-dropdown");
     if (dd) dd.hidden = true;
   }
-  if (appearanceMenu && !appearanceMenu.hidden && !e.target.closest("#appearance-menu") && !e.target.closest("#appearance-btn")) {
+  if (appearanceMenu && !appearanceMenu.hidden && !e.target.closest("#appearance-menu") && !e.target.closest("#appearance-btn") && !e.target.closest("#btn-imm-theme")) {
     closeAppearanceDrawer(appearanceMenu);
   }
   const routeBtn = e.target.closest("[data-route]");
@@ -408,6 +408,21 @@ document.getElementById("u-toggle-mode").addEventListener("click", () => {
   if (userRegisterMode) requireAdminPrompt = false;
   syncUserModalMode();
 });
+const maybeAutoResumeActiveExam = async () => {
+  try {
+    const res = await apiRequest("/api/exams/active-session", { fresh: true, silent: true });
+    const act = res?.activeSession;
+    if (!act) return false;
+    if (act.allowed) {
+      showToast(`检测到进行中的考试「${act.examTitle}」，正在直达考场...`, "ok");
+      await navigate("exams", { examId: act.examId, autoResume: !act.requiresCode });
+      return true;
+    }
+    if (act.reason) showToast(`进行中的考试「${act.examTitle}」：${act.reason}`, "bad");
+  } catch {}
+  return false;
+};
+
 document.getElementById("user-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const submitBtn = document.getElementById("u-submit-btn");
@@ -435,9 +450,11 @@ document.getElementById("user-form").addEventListener("submit", async (e) => {
     await refreshBanks(true);
     userModal.hidden = true;
     showToast(appState.isAdmin ? "管理员登录成功" : "登录成功，已启用云端同步", "ok");
-    renderCurrentView();
-    checkUnreadUpdates();
-    prefetchActiveBank();
+    if (!(await maybeAutoResumeActiveExam())) {
+      renderCurrentView();
+      checkUnreadUpdates();
+      prefetchActiveBank();
+    }
   } catch (err) { showToast(err.message, "bad"); }
   finally { if (submitBtn) submitBtn.disabled = false; }
 });
