@@ -130,8 +130,8 @@ const renderMessagesBodyHtml = (sess, sending, elapsedSec, hasNoteHook) => {
       <div class="ai-msg-actions" style="justify-content:space-between;align-items:center;">
         <div class="row-gap" style="gap:10px;">
           ${m.isError ? `<button type="button" class="ai-act-btn js-ai-retry" data-idx="${idx}">重试</button>` : ""}
-          ${!isUser && !m.isError ? `<button type="button" class="ai-act-btn js-ai-copy" data-idx="${idx}">复制</button>` : ""}
-          ${!isUser && !m.isError && hasNoteHook ? `<button type="button" class="ai-act-btn js-ai-to-note" data-idx="${idx}">写入笔记</button>` : ""}
+          ${!isUser && !m.isError ? `<button type="button" class="ai-act-btn js-ai-copy" data-idx="${idx}" title="点击复制整条，或划选部分文字后复制">复制</button>` : ""}
+          ${!isUser && !m.isError && hasNoteHook ? `<button type="button" class="ai-act-btn js-ai-to-note" data-idx="${idx}" title="点击写入整条，或划选部分文字后仅写入选中片段">写入笔记</button>` : ""}
           <button type="button" class="ai-act-btn js-ai-del-msg" data-idx="${idx}">删除</button>
         </div>
         ${tLabel ? `<span class="muted-text" style="font-size:0.6875rem;font-variant-numeric:tabular-nums;">${escapeHtml(tLabel)}</span>` : ""}
@@ -330,13 +330,28 @@ export const mountAiChatWidget = (rootEl, question, options = {}) => {
       cur.messages.splice(idx, 1);
       if (prevUserIdx >= 0) { cur.messages.splice(prevUserIdx, 1); sendQuestion(prevContent); } else render();
     }));
+    const getBubbleSelection = (btn) => {
+      const bubble = btn.closest(".ai-msg-bubble");
+      const sel = window.getSelection?.();
+      if (!bubble || !sel || sel.isCollapsed) return "";
+      const txt = sel.toString().trim();
+      if (!txt) return "";
+      return (bubble.contains(sel.anchorNode) || bubble.contains(sel.focusNode)) ? txt : "";
+    };
+    rootEl.querySelectorAll(".js-ai-copy, .js-ai-to-note").forEach((btn) => {
+      btn.addEventListener("mousedown", (e) => e.preventDefault());
+    });
     rootEl.querySelectorAll(".js-ai-copy").forEach((btn) => btn.addEventListener("click", () => {
       const msg = cur.messages[Number(btn.dataset.idx)];
-      if (msg) navigator.clipboard?.writeText(msg.content).then(() => showToast("已复制回答", "ok")).catch(() => {});
+      const snippet = getBubbleSelection(btn);
+      const text = snippet || msg?.content || "";
+      if (text) navigator.clipboard?.writeText(text).then(() => showToast(snippet ? "已复制选中内容" : "已复制回答", "ok")).catch(() => {});
     }));
     rootEl.querySelectorAll(".js-ai-to-note").forEach((btn) => btn.addEventListener("click", () => {
       const msg = cur.messages[Number(btn.dataset.idx)];
-      if (msg) onAppendNote?.(msg.content);
+      const snippet = getBubbleSelection(btn);
+      const text = snippet || msg?.content || "";
+      if (text) onAppendNote?.(text);
     }));
     rootEl.querySelectorAll(".js-ai-del-msg").forEach((btn) => btn.addEventListener("click", () => {
       if (sending) return;

@@ -23,24 +23,20 @@
 }
 .exam-room-frame { max-width: 920px; width: 100%; margin: 0 auto; }
 
-/* 刷题三栏视口内部滚动与左右独立折叠 */
+/* 刷题两栏视口内部滚动与右侧辅助栏独立折叠 */
 .practice-shell {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: visible;
 }
 #p-modebar-slot, #p-immbar-slot, #p-examres-slot, .practice-toolbar { flex: none; overflow-anchor: none; }
-.practice-layout { flex: 1; min-height: 0; align-items: stretch; }
-.practice-shell.notes-collapsed .practice-layout { grid-template-columns: minmax(0, 1fr) 12px var(--aside-w, 332px); }
-.practice-shell.notes-collapsed .practice-notes,
-.practice-shell.notes-collapsed .pane-resizer[data-resize="notes"] { display: none; }
-.practice-shell.aside-collapsed .practice-layout { grid-template-columns: var(--notes-w, 280px) 12px minmax(0, 1fr); }
+.practice-layout { flex: 1; min-height: 0; align-items: stretch; overflow: hidden; }
+.practice-shell.aside-collapsed .practice-layout { grid-template-columns: minmax(0, 1fr); }
 .practice-shell.aside-collapsed .practice-aside,
 .practice-shell.aside-collapsed .pane-resizer[data-resize="aside"] { display: none; }
-.practice-shell.notes-collapsed.aside-collapsed .practice-layout { grid-template-columns: minmax(0, 1fr); }
-.practice-shell.notes-collapsed.aside-collapsed .question-box { max-width: 920px; width: 100%; margin: 0 auto; }
+.practice-shell.aside-collapsed .question-box { max-width: none; width: 100%; }
 
 .question-box {
   height: 100%;
@@ -49,7 +45,7 @@
   flex-direction: column;
   overflow: hidden;
 }
-.q-head { flex: none; overflow-anchor: none; }
+.q-head { flex: none; overflow-anchor: none; padding-bottom: 12px; border-bottom: 1px solid var(--qs-surface-border); }
 .q-body-scroll {
   flex: 1;
   min-height: 0;
@@ -58,8 +54,13 @@
   overscroll-behavior: contain;
   padding-right: 4px;
 }
-.practice-nav-footer { flex: none; margin-top: 12px !important; }
-.practice-notes,
+.practice-nav-footer {
+  flex: none;
+  justify-content: space-between;
+  padding-top: 14px;
+  margin-top: 12px;
+  border-top: 1px solid var(--qs-surface-border);
+}
 .practice-aside {
   position: static;
   max-height: none;
@@ -68,7 +69,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--qs-r-card);
 }
 .notes-panel-body {
   flex: 1;
@@ -86,7 +87,9 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.aside-body-scroll.is-ai-tab { overflow: hidden; display: flex; flex-direction: column; }
+.aside-body-scroll.is-ai-tab,
+.aside-body-scroll.is-notes-tab,
+.aside-body-scroll.is-sheet-tab { overflow: hidden; display: flex; flex-direction: column; }
 #aside-ai-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 #modal-ai-chat { height: 62vh; max-height: 540px; display: flex; flex-direction: column; }
 
@@ -215,12 +218,12 @@ body.immersive-mode .immersive-bar {
   background: var(--accent);
   transition: width .22s ease;
 }
-body.immersive-mode .question-box {
+body.immersive-mode .practice-shell .question-box {
   background: transparent;
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  max-width: 780px;
+  max-width: 860px;
   width: 100%;
   margin: 0 auto;
   padding: 32px 24px 20px;

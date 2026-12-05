@@ -214,7 +214,7 @@ body.focus-mode .announcement-bar, body.immersive-mode .announcement-bar { displ
 
 .practice-layout {
   display: grid;
-  grid-template-columns: var(--notes-w, 280px) 12px minmax(0, 1fr) 12px var(--aside-w, 332px);
+  grid-template-columns: minmax(0, 1fr) 12px var(--aside-w, 336px);
   gap: 0;
   align-items: start;
 }
@@ -223,41 +223,27 @@ body.focus-mode .announcement-bar, body.immersive-mode .announcement-bar { displ
   position: relative;
   overflow: hidden;
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 26px 32px;
-  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--qs-surface-border);
+  border-radius: var(--qs-r-card);
+  padding: 22px 30px 18px;
+  box-shadow: var(--qs-surface-shadow);
 }
-.q-progress-track {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 2px;
-  background: transparent;
-}
-.q-progress-track > span {
-  display: block;
-  height: 100%;
-  background: var(--accent);
-  transition: width 0.25s ease;
-}
-.q-title { font-size: 1.1563rem; font-weight: 600; margin: 16px 0 20px; white-space: pre-wrap; line-height: 1.72; }
+.q-title { font-size: 1.125rem; font-weight: 600; margin: 14px 0 20px; white-space: pre-wrap; line-height: 1.76; }
 .options-list { display: flex; flex-direction: column; gap: 10px; }
 .option-item {
   display: flex;
   align-items: flex-start;
   gap: 12px;
   padding: 13px 16px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  border: 1px solid var(--qs-surface-border);
+  border-radius: 11px;
   background: transparent;
   color: var(--ink);
   cursor: pointer;
   text-align: left;
   width: 100%;
   font: inherit;
-  transition: border-color 0.12s ease, background-color 0.12s ease;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
 }
 .option-item:hover { border-color: var(--line-strong); background: var(--surface-soft); }
 .option-item.selected { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent-soft) 78%, var(--surface)); }
@@ -289,9 +275,9 @@ body.focus-mode .announcement-bar, body.immersive-mode .announcement-bar { displ
 .answer-box {
   margin-top: 18px;
   padding: 14px 16px;
-  border-radius: 10px;
-  background: var(--surface-soft);
-  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface-soft) 72%, var(--surface));
+  border: 1px solid var(--qs-surface-border);
 }
 
 .practice-aside {
@@ -299,7 +285,11 @@ body.focus-mode .announcement-bar, body.immersive-mode .announcement-bar { displ
   top: 72px;
   max-height: calc(100vh - 92px);
   overflow-y: auto;
-  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--qs-surface-border);
+  border-radius: var(--qs-r-card);
+  box-shadow: var(--qs-surface-shadow);
+  padding: 12px 14px 14px;
 }
 .aside-tabs {
   display: grid;
@@ -310,6 +300,7 @@ body.focus-mode .announcement-bar, body.immersive-mode .announcement-bar { displ
   border-radius: 9px;
   margin-bottom: 12px;
 }
+.aside-tabs--3 { grid-template-columns: repeat(3, 1fr); }
 .aside-tab-btn {
   border: 0;
   background: transparent;
@@ -320,16 +311,19 @@ body.focus-mode .announcement-bar, body.immersive-mode .announcement-bar { displ
   padding: 6px 4px;
   border-radius: 6px;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
 }
 .aside-tab-btn.active { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-sm); }
 
 .sheet-grid {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
+  align-content: start;
   gap: 6px;
-  max-height: 260px;
   overflow-y: auto;
-  margin: 10px 0;
   font-variant-numeric: tabular-nums;
 }
 .sheet-cell {

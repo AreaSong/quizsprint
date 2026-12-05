@@ -55,7 +55,7 @@ export const buildOrderQuestionHtml = ({ q, items, record, showAnswerNow }) => {
         `;
       }).join("")}
     </div>
-    ${!showAnswerNow ? `<div style="margin-top:12px;"><button type="button" id="btn-confirm-order" class="btn primary">提交排序</button></div>` : ""}
+    ${!showAnswerNow ? `<div style="margin-top:14px;"><button type="button" id="btn-confirm-order" class="qs-btn qs-btn--primary">提交排序</button></div>` : ""}
   `;
 };
 
@@ -97,9 +97,9 @@ export const buildMatchQuestionHtml = ({ q, state, record, showAnswerNow }) => {
           <div class="match-chip ${selectedChip === r ? "selected" : ""}" draggable="true" data-chip="${escapeHtml(r)}">${escapeHtml(r)}</div>
         `).join("") : '<span class="muted-text" style="font-size:0.7813rem;">已全部填入，可点击下方「提交配对」或点击槽位撤回调整</span>'}
       </div>
-      <div class="row-gap" style="margin-top:12px;">
-        <button type="button" id="btn-confirm-match" class="btn primary" ${allFilled ? "" : "disabled"}>提交配对</button>
-        <button type="button" id="btn-reset-match" class="btn ghost">全部重置</button>
+      <div class="row-gap" style="margin-top:14px;">
+        <button type="button" id="btn-confirm-match" class="qs-btn qs-btn--primary" ${allFilled ? "" : "disabled"}>提交配对</button>
+        <button type="button" id="btn-reset-match" class="qs-btn qs-btn--ghost">全部重置</button>
       </div>
     ` : ""}
   `;

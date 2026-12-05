@@ -22,6 +22,7 @@ export const createNotesController = ({ container, bankId, bankState, resolveSto
     const curSt = getTarget(currentQid).st;
     const hasCur = Boolean(String((curSt.notes || {})[currentQid] || "").trim());
     container.querySelectorAll(".js-clear-cur-note").forEach((b) => { b.hidden = !hasCur; });
+    container.querySelectorAll(".js-notes-tab-dot").forEach((d) => { d.hidden = !hasCur; });
     const { count, html } = buildNoteHistoryItemsHtml(getList(), collectNotesMap());
     container.querySelectorAll(".js-note-history-count").forEach((el) => { el.textContent = String(count); });
     container.querySelectorAll(".js-note-history-wrap").forEach((el) => { el.innerHTML = html; });
@@ -127,6 +128,7 @@ export const createNotesController = ({ container, bankId, bankState, resolveSto
     const curSt = getTarget(currentQid).st;
     const hasCur = Boolean(String((curSt.notes || {})[currentQid] || "").trim());
     container.querySelectorAll(".js-clear-cur-note").forEach((b) => { b.hidden = !hasCur; });
+    container.querySelectorAll(".js-notes-tab-dot").forEach((d) => { d.hidden = !hasCur; });
   };
 
   return { flush, append, bind, setQid };
@@ -303,48 +305,43 @@ export const bindSwipeNav = (el, onPrev, onNext, signal) => {
   el.addEventListener("touchcancel", () => reset(false), opts);
 };
 
-/** 绑定刷题页三栏之间的拖拽调整宽度与双击恢复默认宽度 */
+/** 绑定刷题页两栏之间的拖拽调整辅助栏宽度与双击恢复默认宽度 */
 export const bindPaneResizers = ({ container, settings, onSave, signal }) => {
   const shell = container.querySelector(".practice-shell");
   const layout = container.querySelector(".practice-layout");
   if (!shell || !layout) return;
 
   const applyWidths = () => {
-    shell.style.setProperty("--notes-w", `${Number(settings.notesWidth || 280)}px`);
-    shell.style.setProperty("--aside-w", `${Number(settings.asideWidth || 332)}px`);
+    shell.style.setProperty("--aside-w", `${Number(settings.asideWidth || 336)}px`);
   };
   applyWidths();
 
   container.querySelectorAll(".pane-resizer[data-resize]").forEach((handle) => {
     const side = handle.dataset.resize;
     handle.addEventListener("dblclick", () => {
-      const defW = side === "notes" ? 280 : 332;
-      onSave?.(side, defW);
+      onSave?.(side, 336);
       applyWidths();
-      showToast("已恢复默认栏宽");
+      showToast("已恢复默认辅助栏宽度");
     });
 
     handle.addEventListener("mousedown", (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
       const startX = e.clientX;
-      const startW = side === "notes" ? Number(settings.notesWidth || 280) : Number(settings.asideWidth || 332);
+      const startW = Number(settings.asideWidth || 336);
       const totalW = layout.getBoundingClientRect().width;
-      const otherW = side === "notes"
-        ? (shell.classList.contains("aside-collapsed") ? 0 : Number(settings.asideWidth || 332) + 12)
-        : (shell.classList.contains("notes-collapsed") ? 0 : Number(settings.notesWidth || 280) + 12);
-      const maxAllow = Math.max(240, totalW - otherW - 392);
-      const minW = side === "notes" ? 220 : 280;
-      const maxW = Math.min(side === "notes" ? 480 : 620, maxAllow);
+      const maxAllow = Math.max(280, totalW - 420);
+      const minW = 280;
+      const maxW = Math.min(620, maxAllow);
       let latestW = startW;
 
       handle.classList.add("dragging");
       document.body.classList.add("is-resizing");
 
       const onMove = (ev) => {
-        const delta = side === "notes" ? (ev.clientX - startX) : (startX - ev.clientX);
+        const delta = startX - ev.clientX;
         latestW = Math.round(Math.min(maxW, Math.max(minW, startW + delta)));
-        shell.style.setProperty(side === "notes" ? "--notes-w" : "--aside-w", `${latestW}px`);
+        shell.style.setProperty("--aside-w", `${latestW}px`);
       };
       const onAbort = () => { handle.classList.remove("dragging"); document.body.classList.remove("is-resizing"); };
       const onUp = () => {

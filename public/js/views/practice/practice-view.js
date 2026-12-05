@@ -10,7 +10,7 @@ import { bindDragQuestionEvents, initMatchState, initOrderItems, isMatchType, is
 import { bindPracticeSheetScope, calcMockExamScore, clearMockDraft, loadMockDraft, mountExamSetup, saveMockDraft, submitMockExam } from "./practice-exam.js";
 import { applyPracticeAnswerToState, applySrsReview, bindPaneResizers, bindSwipeNav, captureQuestionScroll, createEssayController, createNotesController, createPracticeKeydown, getDueReviewQuestions, resetPracticeEggStreak, restoreQuestionScroll, syncQuestionHead } from "./practice-notes.js";
 import { buildExamBannerHtml, buildImmersiveBarHtml, buildModeBarHtml, buildNotesPanelHtml, buildPracticeLoginHtml, buildPracticeShellHtml, buildQuestionBodyHtml, buildQuestionHeadHtml, buildSheetInnerHtml, computeChapterStats, isAnswerCorrect, isMultiChoice, shuffleArray } from "./practice-templates.js";
-import { bindPracticeBarEvents, calcPracticeBarProgress, computeModeBarKey, syncPracticeBarProgress } from "./practice-toolbar.js";
+import { bindPracticeBarEvents, bindPracticeSettingsDismiss, calcPracticeBarProgress, computeModeBarKey, syncPracticeBarProgress } from "./practice-toolbar.js";
 
 let activePracticeCleanup = null;
 export const cleanupActivePracticeView = () => { if (activePracticeCleanup) { activePracticeCleanup(); activePracticeCleanup = null; } };
@@ -51,12 +51,11 @@ export const renderPracticeView = async (container, ctx) => {
   let shellMounted = false; let lastRenderedQid = null; let lastRenderedAsideTab = "";
   let lastModeBarKey = ""; let lastSheetKey = ""; let lastBodyKey = ""; let lastNotesListVer = -1;
   let listVersion = 0; let sheetVersion = 0; let justAnsweredQid = null; let scrollSnap = null;
-  const resetRenderCache = () => { shellMounted = false; lastRenderedQid = null; lastRenderedAsideTab = ""; lastModeBarKey = ""; lastSheetKey = ""; lastBodyKey = ""; };
+  const resetRenderCache = () => { shellMounted = false; lastRenderedQid = null; lastRenderedAsideTab = ""; lastModeBarKey = ""; lastSheetKey = ""; lastBodyKey = ""; lastNotesListVer = -1; };
   const optionCache = new Map(); const orderDraftMap = new Map(); const matchDraftMap = new Map(); const labDraftMap = new Map();
   const getOrderItems = (q) => { if (!orderDraftMap.has(q.id)) orderDraftMap.set(q.id, initOrderItems(q)); return orderDraftMap.get(q.id); };
   const getMatchState = (q) => { if (!matchDraftMap.has(q.id)) matchDraftMap.set(q.id, initMatchState(q)); return matchDraftMap.get(q.id); };
 
-  const isNotesCollapsed = () => (settings.notesCollapsed == null ? window.innerWidth < 1320 : Boolean(settings.notesCollapsed));
   const stopAutoNext = () => { if (autoNextTimer) clearTimeout(autoNextTimer); autoNextTimer = null; };
   const stopTimer = () => { if (examTimer) clearInterval(examTimer); examTimer = null; };
   const clearKeydown = () => { if (keydownHandler) window.removeEventListener("keydown", keydownHandler); keydownHandler = null; };
@@ -199,7 +198,8 @@ export const renderPracticeView = async (container, ctx) => {
     return { ...q, userSelected: activeRecordsMap()[q.id]?.selected || st.records?.[q.id]?.selected || [], userNote: st.notes?.[q.id] || "" };
   };
 
-  const openNotesDesktop = () => { settings.notesCollapsed = false; saveGlobalSettings(settings); renderMain(); container.querySelector("#aside-note-input")?.focus(); };
+  const openAsideTab = (tab, focusSel = "") => { settings.asideCollapsed = false; saveGlobalSettings(settings); asideTab = tab; renderMain(); if (focusSel) requestAnimationFrame(() => container.querySelector(focusSel)?.focus()); };
+  const openNotesDesktop = () => openAsideTab("notes", "#aside-note-input");
   const syncNotesModalBody = () => {
     const q = list[currentIndex];
     if (!q) return;
@@ -216,12 +216,21 @@ export const renderPracticeView = async (container, ctx) => {
     onStrategyChanged: () => { buildList(); renderMain(); }
   });
 
+  const openSheetModal = () => {
+    const m = container.querySelector("#sheet-modal"); const body = container.querySelector("#modal-sheet-body");
+    if (!m || !body) return;
+    body.innerHTML = buildSheetInnerHtml({ list, currentIndex, activeRecords: activeRecordsMap(), examSession, settings, mode, bankState, includeSettings: true });
+    bindSheetScope(body); m.hidden = false;
+  };
   const handleShellClick = (e) => {
     const q = list[currentIndex];
     if (e.target.closest("#btn-prev")) return goPrev();
     if (e.target.closest("#btn-next")) return goNext();
     const tabBtn = e.target.closest("#p-aside-tabs .js-aside-tab");
     if (tabBtn) { asideTab = tabBtn.dataset.tab; return renderMain(); }
+    const dockBtn = e.target.closest(".js-dock-tab");
+    if (dockBtn) return openAsideTab(dockBtn.dataset.tab);
+    if (e.target.closest("#p-bar-prog-text")) return window.innerWidth > 960 ? openAsideTab("sheet") : openSheetModal();
     if (q && e.target.closest(".js-copy-qlink")) {
       const shareHash = buildHashForRoute("practice", { bankId: q._bankId || bank.id, targetQid: q.id });
       navigator.clipboard?.writeText(`${location.origin}/${shareHash}`).then(() => showToast("已复制本题链接", "ok")).catch(() => showToast("复制失败", "bad"));
@@ -251,37 +260,31 @@ export const renderPracticeView = async (container, ctx) => {
     }
     if (e.target.closest("#btn-exit-immersive")) { settings.immersive = false; saveGlobalSettings(settings); document.body.classList.remove("immersive-mode"); return renderMain(); }
     if (e.target.closest("#btn-imm-recite")) { settings.reciteMode = !settings.reciteMode; saveGlobalSettings(settings); return renderMain(); }
+    if (e.target.closest("#btn-imm-mask")) { settings.reciteMask = !settings.reciteMask; saveGlobalSettings(settings); return renderMain(); }
     if (e.target.closest("#btn-imm-theme")) return onToggleTheme?.();
-    if (e.target.closest(".js-open-sheet")) {
-      const m = container.querySelector("#sheet-modal");
-      const body = container.querySelector("#modal-sheet-body");
-      body.innerHTML = buildSheetInnerHtml({ list, currentIndex, activeRecords: activeRecordsMap(), examSession, settings, mode, bankState });
-      bindSheetScope(body);
-      if (m) m.hidden = false;
-    } else if (e.target.closest(".js-open-notes-modal")) {
-      syncNotesModalBody();
-      const m = container.querySelector("#notes-modal");
-      if (m) m.hidden = false;
+    if (e.target.closest(".js-open-sheet")) return openSheetModal();
+    if (e.target.closest(".js-open-notes-modal")) {
+      syncNotesModalBody(); const m = container.querySelector("#notes-modal"); if (m) m.hidden = false;
     } else if (q && e.target.closest(".js-open-ai-modal")) {
-      const m = container.querySelector("#ai-chat-modal");
-      if (m) { mountAiChatWidget(container.querySelector("#modal-ai-chat"), enrichQuestionForAi(q), getAiOpts(q, false)); m.hidden = false; }
+      const m = container.querySelector("#ai-chat-modal"); if (m) { mountAiChatWidget(container.querySelector("#modal-ai-chat"), enrichQuestionForAi(q), getAiOpts(q, false)); m.hidden = false; }
     }
   };
 
   const bindPersistentShell = () => {
-    bindPaneResizers({ container, settings, signal: viewSignal, onSave: (side, w) => { if (side === "notes") settings.notesWidth = w; else { settings.asideWidth = w; aiWide = w >= 460; } saveGlobalSettings(settings); } });
+    bindPaneResizers({ container, settings, signal: viewSignal, onSave: (_side, w) => { settings.asideWidth = w; aiWide = w >= 460; saveGlobalSettings(settings); } });
     const shell = container.querySelector(".practice-shell");
     bindActionMenus(shell, { signal: viewSignal, onSelect: ({ menuId, value }) => { if (menuId === "practice-mode" && value) { flushPendingNote(); mode = value; buildList(); renderMain(); } } });
+    bindPracticeSettingsDismiss(container, viewSignal);
     shell?.addEventListener("click", (e) => { if (e.target.closest("#btn-jump-note") && (window.innerWidth <= 960 || document.body.classList.contains("immersive-mode"))) syncNotesModalBody(); }, true);
     shell?.addEventListener("click", handleShellClick);
     bindSwipeNav(container.querySelector(".question-box"), goPrev, goNext, viewSignal);
     container.querySelector("#sheet-modal-close")?.addEventListener("click", () => { const m = container.querySelector("#sheet-modal"); if (m) m.hidden = true; });
-    const syncAsideAiAfterModal = () => {
+    const aiChatModal = container.querySelector("#ai-chat-modal");
+    const closeAiModal = () => {
+      if (aiChatModal) aiChatModal.hidden = true;
       const root = container.querySelector("#aside-ai-chat"); const q = list[currentIndex];
       if (q && root && asideTab === "ai") mountAiChatWidget(root, enrichQuestionForAi(q), getAiOpts(q, true));
     };
-    const aiChatModal = container.querySelector("#ai-chat-modal");
-    const closeAiModal = () => { if (aiChatModal) aiChatModal.hidden = true; syncAsideAiAfterModal(); };
     container.querySelector("#ai-chat-modal-close")?.addEventListener("click", closeAiModal);
     aiChatModal?.addEventListener("click", (e) => { if (e.target === aiChatModal) closeAiModal(); });
   };
@@ -292,9 +295,10 @@ export const renderPracticeView = async (container, ctx) => {
     onChapterChange: (val) => { flushPendingNote(); chapterFilter = val; buildList(); renderMain(); },
     onSubmitExam: () => submitExam(false),
     onToggleRecite: () => { settings.reciteMode = !settings.reciteMode; saveGlobalSettings(settings); renderMain(); },
-    onToggleNotes: () => { settings.notesCollapsed = !isNotesCollapsed(); saveGlobalSettings(settings); renderMain(); },
+    onToggleMask: () => { settings.reciteMask = !settings.reciteMask; saveGlobalSettings(settings); renderMain(); },
     onToggleAside: () => { settings.asideCollapsed = !settings.asideCollapsed; saveGlobalSettings(settings); renderMain(); },
-    onToggleImmersive: () => { settings.immersive = !settings.immersive; saveGlobalSettings(settings); document.body.classList.toggle("immersive-mode", settings.immersive); renderMain(); }
+    onToggleImmersive: () => { settings.immersive = !settings.immersive; saveGlobalSettings(settings); document.body.classList.toggle("immersive-mode", settings.immersive); renderMain(); },
+    onBindSettingsScope: (pop) => bindSheetScope(pop)
   });
 
   const bindAnswerActions = (q) => {
@@ -333,7 +337,7 @@ export const renderPracticeView = async (container, ctx) => {
         if (m) { mountAiChatWidget(container.querySelector("#modal-ai-chat"), enrichQuestionForAi(q), getAiOpts(q, false, prompt)); m.hidden = false; }
         return;
       }
-      settings.asideCollapsed = false; saveGlobalSettings(settings); asideTab = "ai"; pendingAiPrompt = prompt; renderMain();
+      pendingAiPrompt = prompt; openAsideTab("ai");
     });
   };
 
@@ -377,23 +381,13 @@ export const renderPracticeView = async (container, ctx) => {
     });
   };
 
-  const updateNotesSlot = (q, wasMounted, qChanged) => {
-    const { st } = resolveQStore(q);
-    if (!wasMounted || lastNotesListVer !== listVersion) {
-      container.querySelector("#p-notes-slot").innerHTML = buildNotesPanelHtml(list, q, st, "aside-note-input");
-      lastNotesListVer = listVersion;
-    } else if (qChanged) {
-      const inputEl = container.querySelector("#aside-note-input");
-      if (inputEl) inputEl.value = (st.notes || {})[q.id] || "";
-      container.querySelectorAll(".js-note-status").forEach((el) => { el.textContent = "自动保存"; });
-      notesCtrl.setQid(q.id);
-    }
-    notesCtrl.bind(q.id, openNotesDesktop);
-  };
-
   const updateAsidePanel = (q, activeRecords, activeAsideTab, wasMounted, qChanged, forceAi) => {
     const bodyEl = container.querySelector("#p-aside-body");
+    const { st } = resolveQStore(q);
     container.querySelectorAll("#p-aside-tabs .js-aside-tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === activeAsideTab));
+    const hasCurNote = Boolean(String((st.notes || {})[q.id] || "").trim());
+    container.querySelectorAll(".js-notes-tab-dot").forEach((d) => { d.hidden = !hasCurNote; });
+
     if (activeAsideTab === "ai") {
       bodyEl.className = "aside-body-scroll is-ai-tab";
       const prompt = pendingAiPrompt; pendingAiPrompt = "";
@@ -401,22 +395,33 @@ export const renderPracticeView = async (container, ctx) => {
         bodyEl.innerHTML = '<div id="aside-ai-chat"></div>';
         mountAiChatWidget(bodyEl.querySelector("#aside-ai-chat"), enrichQuestionForAi(q), getAiOpts(q, true, prompt));
       }
+    } else if (activeAsideTab === "notes") {
+      bodyEl.className = "aside-body-scroll is-notes-tab";
+      if (!wasMounted || lastRenderedAsideTab !== "notes" || lastNotesListVer !== listVersion || !bodyEl.querySelector("#aside-note-input")) {
+        bodyEl.innerHTML = buildNotesPanelHtml(list, q, st, "aside-note-input");
+        lastNotesListVer = listVersion;
+      } else if (qChanged) {
+        const inputEl = bodyEl.querySelector("#aside-note-input");
+        if (inputEl) inputEl.value = (st.notes || {})[q.id] || "";
+        container.querySelectorAll(".js-note-status").forEach((el) => { el.textContent = "自动保存"; });
+        notesCtrl.setQid(q.id);
+      }
     } else {
-      const sheetKey = [mode, list.length, sheetVersion, (bankState.wrongIds || []).length, (bankState.masteredIds || []).length, settings.reciteMode, settings.reciteMask, settings.shuffleOptions, settings.strategy, settings.wrongClearStreak, Boolean(examSession), Boolean(examSession?.submitted), examSession && !examSession.submitted ? currentIndex : ""].join("|");
+      const sheetKey = [mode, list.length, sheetVersion, (bankState.wrongIds || []).length, (bankState.favoriteIds || []).length, (bankState.masteredIds || []).length, Boolean(examSession), Boolean(examSession?.submitted), examSession && !examSession.submitted ? currentIndex : ""].join("|");
       if (wasMounted && lastRenderedAsideTab === "sheet" && sheetKey === lastSheetKey) {
         bodyEl.querySelectorAll(".sheet-cell.current").forEach((c) => c.classList.remove("current"));
-        bodyEl.querySelector(`.sheet-cell[data-jump="${currentIndex}"]`)?.classList.add("current");
+        const curCell = bodyEl.querySelector(`.sheet-cell[data-jump="${currentIndex}"]`);
+        curCell?.classList.add("current");
+        if (qChanged) curCell?.scrollIntoView({ block: "nearest" });
       } else {
-        const prevScroll = wasMounted && lastRenderedAsideTab === "sheet" ? bodyEl.scrollTop : 0;
-        const wasOpen = Boolean(wasMounted && lastRenderedAsideTab === "sheet" && bodyEl.querySelector(".sheet-settings")?.open);
-        bodyEl.className = "aside-body-scroll";
-        bodyEl.innerHTML = buildSheetInnerHtml({ list, currentIndex, activeRecords, examSession, settings, mode, bankState });
-        if (wasOpen) { const det = bodyEl.querySelector(".sheet-settings"); if (det) det.open = true; }
-        bodyEl.scrollTop = prevScroll;
+        bodyEl.className = "aside-body-scroll is-sheet-tab";
+        bodyEl.innerHTML = buildSheetInnerHtml({ list, currentIndex, activeRecords, examSession, settings, mode, bankState, includeSettings: false });
         bindSheetScope(bodyEl);
+        bodyEl.querySelector(`.sheet-cell[data-jump="${currentIndex}"]`)?.scrollIntoView({ block: "nearest" });
         lastSheetKey = sheetKey;
       }
     }
+    notesCtrl.bind(q.id, openNotesDesktop);
     lastRenderedAsideTab = activeAsideTab;
   };
 
@@ -430,7 +435,6 @@ export const renderPracticeView = async (container, ctx) => {
     const needStreak = Math.max(1, Number(settings.wrongClearStreak || 1));
     const curStreak = Number((st.wrongStreaks || {})[q.id] || 0);
     const streakBadge = needStreak > 1 && (st.wrongIds || []).includes(q.id) ? `<span class="badge warn">巩固 ${curStreak}/${needStreak}</span>` : "";
-    container.querySelector("#p-progress-fill").style.width = `${Math.round(((currentIndex + 1) / list.length) * 100)}%`;
     const isFav = (st.favoriteIds || []).includes(q.id); const isMastered = (st.masteredIds || []).includes(q.id);
     const scoreVal = examSession ? round1(examSession.scoreMap[q.id] || 0) : 0;
     syncQuestionHead(container.querySelector("#p-q-head"), [q.id, currentIndex, list.length, streakBadge, isFav, isMastered, scoreVal].join("|"), buildQuestionHeadHtml({ q, currentIndex, total: list.length, examSession, scoreVal, streakBadge, isFav, isMastered }));
@@ -451,23 +455,21 @@ export const renderPracticeView = async (container, ctx) => {
     if (mode === "exam" && !examSession) { resetRenderCache(); return renderExamSetup(); }
     const wasMounted = shellMounted;
     if (!shellMounted) { container.innerHTML = buildPracticeShellHtml(); bindPersistentShell(); shellMounted = true; }
-    const notesCollapsed = isNotesCollapsed();
-    const activeAsideTab = asideTab === "ai" ? "ai" : "sheet";
+    const activeAsideTab = asideTab === "ai" || asideTab === "notes" ? asideTab : "sheet";
     const shell = container.querySelector(".practice-shell");
     if (!shell) return;
-    shell.classList.toggle("notes-collapsed", notesCollapsed);
     shell.classList.toggle("aside-collapsed", Boolean(settings.asideCollapsed));
     shell.classList.toggle("ai-wide", activeAsideTab === "ai" && aiWide);
 
     scrollSnap = captureQuestionScroll(container);
     const dueReviewCount = getDueReviewQuestions(allQuestions, bankState).length;
     const chapterProg = mode === "chapter" ? Object.keys(bankState.records || {}).length : "";
-    const modeBarKey = computeModeBarKey({ bankId: bank.id, mode, typeFilter, chapterFilter, dueReviewCount, bankState, settings, notesCollapsed, examSession, chapterProg });
+    const modeBarKey = computeModeBarKey({ bankId: bank.id, mode, typeFilter, chapterFilter, dueReviewCount, bankState, settings, examSession, chapterProg });
     const activeRecords = activeRecordsMap();
     const prog = calcPracticeBarProgress(list, currentIndex, activeRecords);
     if (!wasMounted || modeBarKey !== lastModeBarKey) {
       const chapterStats = computeChapterStats(allQuestions, bankState.records || {});
-      container.querySelector("#p-modebar-slot").innerHTML = buildModeBarHtml({ bank, banks, mode, bankState, dueReviewCount, typeFilter, chapterFilter, chapterStats, examSession, settings, notesCollapsed, progress: prog });
+      container.querySelector("#p-modebar-slot").innerHTML = buildModeBarHtml({ bank, banks, mode, bankState, dueReviewCount, typeFilter, chapterFilter, chapterStats, examSession, settings, progress: prog });
       bindBarEvents(); lastModeBarKey = modeBarKey;
     } else syncPracticeBarProgress(container, prog);
 
@@ -486,7 +488,6 @@ export const renderPracticeView = async (container, ctx) => {
     const bodyRebuilt = renderCenterQuestion(q, wasMounted, qChanged, activeRecords, opts, showAnswerNow, Boolean(renderOpts.forceBody));
     container.querySelector("#btn-prev").disabled = currentIndex === 0;
     container.querySelector("#btn-next").disabled = currentIndex >= list.length - 1;
-    updateNotesSlot(q, wasMounted, qChanged);
     updateAsidePanel(q, activeRecords, activeAsideTab, wasMounted, qChanged, Boolean(renderOpts.forceAi));
     restoreQuestionScroll(container, scrollSnap, { changed: Boolean(qChanged && wasMounted), justAnswered: pendingJust });
     lastRenderedQid = q.id;

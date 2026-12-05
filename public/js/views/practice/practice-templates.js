@@ -74,8 +74,8 @@ export const buildInteractionHtml = ({ q, opts, record, multiDraft, showAnswerNo
         }).join("")}
       </div>
       ${isMultiChoice(q) && !showAnswerNow ? `
-        <div style="margin-top:12px;">
-          <button type="button" id="btn-confirm-multi" class="btn primary">确认${q.type === "5" ? "不定项" : "多选"}答案 (Enter)</button>
+        <div style="margin-top:14px;">
+          <button type="button" id="btn-confirm-multi" class="qs-btn qs-btn--primary">确认${q.type === "5" ? "不定项" : "多选"}答案 (Enter)</button>
         </div>
       ` : ""}
     `;
@@ -91,7 +91,7 @@ export const buildInteractionHtml = ({ q, opts, record, multiDraft, showAnswerNo
     return `
       <div class="stack-form">
         <textarea id="essay-input" rows="5" placeholder="${ph}" ${examSession?.submitted ? "readonly" : ""}>${escapeHtml(val)}</textarea>
-        ${!showAnswerNow ? `<div><button type="button" id="btn-confirm-essay" class="btn primary">翻看参考答案 (Space)</button></div>` : ""}
+        ${!showAnswerNow ? `<div><button type="button" id="btn-confirm-essay" class="qs-btn qs-btn--primary">翻看参考答案 (Space)</button></div>` : ""}
       </div>
     `;
   }
@@ -109,14 +109,14 @@ export const buildInteractionHtml = ({ q, opts, record, multiDraft, showAnswerNo
             <input class="js-fill-seg" data-blank-idx="${i}" type="text" value="${escapeHtml(segVals[i] || "")}" placeholder="请输入第 ${i + 1} 空答案" style="flex:1;${fillStyle}" ${fillRo ? "readonly" : ""}>
           </div>
         `).join("")}
-        ${!showAnswerNow ? `<div><button type="button" id="btn-confirm-fill" class="btn primary">提交核对 (Enter)</button></div>` : ""}
+        ${!showAnswerNow ? `<div><button type="button" id="btn-confirm-fill" class="qs-btn qs-btn--primary">提交核对 (Enter)</button></div>` : ""}
       </div>
     `;
   }
   return `
     <div class="row-gap">
       <input id="fill-input" type="text" value="${escapeHtml(fillVal)}" placeholder="输入答案（回车提交）" style="flex:1;${fillStyle}" ${fillRo ? 'readonly title="已提交核对，点击下方「重做」可重新作答"' : ""}>
-      ${!showAnswerNow ? `<button type="button" id="btn-confirm-fill" class="btn primary">提交核对</button>` : ""}
+      ${!showAnswerNow ? `<button type="button" id="btn-confirm-fill" class="qs-btn qs-btn--primary">提交核对</button>` : ""}
     </div>
   `;
 };
@@ -148,10 +148,10 @@ export const buildAnswerPanelHtml = ({ q, record, showAnswerNow, bankState, exam
   const inFuzzy = !examSession && (bankState?.fuzzyIds || []).includes(q.id);
   const selfEvalHtml = !examSession && !isReciteClean ? `
     <div class="flashcard-bar">
-      <span class="muted-text" style="font-size:0.7813rem;">掌握程度自评：</span>
-      <button type="button" id="btn-eval-master" class="btn ok tiny">✓ 秒会·斩题 (1)</button>
-      <button type="button" id="btn-eval-fuzzy" class="btn ghost tiny ${inFuzzy ? "soft-active" : ""}">? 模糊·12h再背 (2)</button>
-      <button type="button" id="btn-eval-bad" class="btn ghost-danger tiny">✕ 不会·入错题 (3)</button>
+      <span class="flashcard-lbl">掌握程度自评：</span>
+      <button type="button" id="btn-eval-master" class="qs-btn qs-btn--sm eval-pill is-ok">✓ 秒会·斩题 <kbd>1</kbd></button>
+      <button type="button" id="btn-eval-fuzzy" class="qs-btn qs-btn--sm eval-pill is-warn ${inFuzzy ? "is-active" : ""}">? 模糊·12h再背 <kbd>2</kbd></button>
+      <button type="button" id="btn-eval-bad" class="qs-btn qs-btn--sm eval-pill is-bad">✕ 不会·入错题 <kbd>3</kbd></button>
     </div>
   ` : "";
   const richLabel = isRichAns ? (bankCategory === "notes" ? "重点内容" : "参考答案") : "答案与解析";
@@ -162,34 +162,35 @@ export const buildAnswerPanelHtml = ({ q, record, showAnswerNow, bankState, exam
     </div>
   ` : "";
   const maskCls = isReciteClean && reciteMask ? " recite-blur-mask" : "";
+  const toneCls = record ? (record.correct ? " is-ok" : " is-bad") : "";
 
   return `
-    <div class="answer-box${isReciteClean ? " is-recite-clean" : ""}">
-      <div class="row-gap" style="justify-content:space-between;">
-        <div class="row-gap">
-          ${!isRichHeader ? `<span class="${maskCls.trim()}" title="${maskCls ? "点击或按 Space 显示答案" : ""}">${renderAnswerContentHtml(q)}</span>` : `<strong style="color:var(--ok);">${richLabel}</strong>`}
-          ${record ? `<span class="badge ${record.correct ? "ok" : "bad"}">${record.correct ? "回答正确" : "回答错误"}</span>` : ""}
+    <div class="answer-box${isReciteClean ? " is-recite-clean" : ""}${toneCls}">
+      <div class="ans-head">
+        <div class="ans-head-left">
+          ${record ? `<span class="badge ${record.correct ? "ok" : "bad"}">${record.correct ? "✓ 回答正确" : "✕ 回答错误"}</span>` : ""}
+          ${!isRichHeader ? `<span class="ans-inline-val${maskCls}" title="${maskCls ? "点击或按 Space 显示答案" : ""}">${renderAnswerContentHtml(q)}</span>` : `<strong class="ans-rich-label">${richLabel}</strong>`}
           ${inFuzzy ? `<span class="badge warn">模糊待复习</span>` : ""}
         </div>
-        <div class="row-gap">
-          ${isRichAns ? `<button type="button" id="btn-copy-ans" class="btn ghost tiny">${iconSvg("copy", 12)}<span>复制</span></button>` : ""}
-          ${inWrong ? '<button type="button" id="btn-rm-wrong" class="btn ghost tiny">移出错题本</button>' : ""}
-          ${record && !examSession ? `<button type="button" id="btn-redo-q" class="btn ghost tiny">${iconSvg("rotate", 13)}<span>重做</span></button>` : ""}
-          ${examSession ? "" : `<button type="button" id="btn-jump-note" class="btn ghost tiny">${iconSvg("note", 13)}<span>记笔记</span></button>`}
-          <button type="button" id="btn-ai-explain" class="btn ghost tiny">${iconSvg("sparkles", 13)}<span>AI 解析</span></button>
+        <div class="ans-head-actions">
+          ${isRichAns ? `<button type="button" id="btn-copy-ans" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon" title="复制参考答案">${iconSvg("copy", 13)}</button>` : ""}
+          ${inWrong ? '<button type="button" id="btn-rm-wrong" class="qs-btn qs-btn--ghost qs-btn--sm">移出错题</button>' : ""}
+          ${record && !examSession ? `<button type="button" id="btn-redo-q" class="qs-btn qs-btn--ghost qs-btn--sm">${iconSvg("rotate", 13)}<span>重做</span></button>` : ""}
+          ${examSession ? "" : `<button type="button" id="btn-jump-note" class="qs-btn qs-btn--ghost qs-btn--sm">${iconSvg("note", 13)}<span>记笔记</span></button>`}
+          <button type="button" id="btn-ai-explain" class="qs-btn qs-btn--soft qs-btn--sm">${iconSvg("sparkles", 13)}<span>AI 解析</span></button>
         </div>
       </div>
-      <div class="${maskCls.trim()}" title="${maskCls ? "点击或按 Space 显示答案" : ""}">
+      <div class="ans-body${maskCls}" title="${maskCls ? "点击或按 Space 显示答案" : ""}">
         ${isRichHeader ? renderAnswerContentHtml(q) : ""}
         ${ansImgsHtml}
-        ${q.analysis ? `<div class="recite-analysis-sep"><strong class="recite-analysis-label">解析：</strong><div class="md-content" style="margin-top:4px;">${renderRichMarkdown(q.analysis)}</div></div>` : ""}
+        ${q.analysis ? `<div class="recite-analysis-sep"><strong class="recite-analysis-label">解析</strong><div class="md-content" style="margin-top:4px;">${renderRichMarkdown(q.analysis)}</div></div>` : ""}
       </div>
       ${selfEvalHtml}
     </div>
   `;
 };
 
-export const buildSheetInnerHtml = ({ list, currentIndex, activeRecords, examSession, settings, mode, bankState }) => {
+export const buildSheetInnerHtml = ({ list, currentIndex, activeRecords, examSession, settings, mode, bankState, includeSettings = false }) => {
   const correctCount = list.filter((item) => activeRecords[item.id]?.correct === true).length;
   const wrongCount = list.filter((item) => activeRecords[item.id]?.correct === false).length;
   const doneCount = correctCount + wrongCount;
@@ -199,57 +200,66 @@ export const buildSheetInnerHtml = ({ list, currentIndex, activeRecords, examSes
   const masterLen = !examSession ? (bankState?.masteredIds || []).length : 0;
 
   return `
-    <div class="row-gap" style="justify-content:space-between;font-size:0.75rem;">
-      <div class="row-gap muted-text" style="font-variant-numeric:tabular-nums;">
-        <span style="color:var(--ok);font-weight:600;">对 ${correctCount}</span>
-        <span style="color:var(--bad);font-weight:600;">错 ${wrongCount}</span>
-        <span>正确率 ${rate}%</span>
-      </div>
-      ${examSession ? "" : '<button type="button" class="btn ghost tiny js-reset-progress">清空进度</button>'}
-    </div>
-    <div class="sheet-grid">
-      ${list.map((item, idx) => {
-        const rec = activeRecords[item.id];
-        const cls = ["sheet-cell"];
-        if (idx === currentIndex) cls.push("current");
-        if (rec && (!examSession || examSession.submitted)) cls.push(rec.correct ? "ok" : "bad");
-        else if (rec && examSession) cls.push("answered");
-        return `<button type="button" class="${cls.join(" ")}" data-jump="${idx}">${idx + 1}</button>`;
-      }).join("")}
-    </div>
-    ${wrongLen || favLen || masterLen ? `
-      <div class="row-gap" style="gap:6px;margin-bottom:6px;">
-        ${wrongLen ? `<button type="button" class="btn ghost tiny js-clear-wrong">清错题 (${wrongLen})</button>` : ""}
-        ${favLen ? `<button type="button" class="btn ghost tiny js-clear-fav">清收藏 (${favLen})</button>` : ""}
-        ${masterLen ? `<button type="button" class="btn ghost tiny js-clear-mastered">清斩题 (${masterLen})</button>` : ""}
-      </div>
-    ` : ""}
-    ${mode === "wrong" && list.length ? `<button class="btn ghost tiny js-export-wrong" style="width:100%;margin-top:8px;">导出/打印错题本</button>` : ""}
-    <details class="sheet-settings">
-      <summary>练习偏好设置 ▾</summary>
-      <div style="margin-top:8px;">
-        <label class="switch-row"><span>背题模式（直出答案）</span><input class="js-sw-recite" type="checkbox" ${settings.reciteMode ? "checked" : ""}></label>
-        <label class="switch-row"><span>背题遮罩自测（Space 翻卡）</span><input class="js-sw-recite-mask" type="checkbox" ${settings.reciteMask ? "checked" : ""}></label>
-        <label class="switch-row"><span>答对自动下一题</span><input class="js-sw-auto" type="checkbox" ${settings.autoNext ? "checked" : ""}></label>
-        <label class="switch-row"><span>选项乱序</span><input class="js-sw-shuffle" type="checkbox" ${settings.shuffleOptions ? "checked" : ""}></label>
-        ${examSession ? "" : `
-          <div class="switch-row">
-            <span>选题策略</span>
-            <select class="js-sw-strategy" style="padding:3px 6px;font-size:0.75rem;">
-              <option value="default" ${settings.strategy === "default" ? "selected" : ""}>默认顺序</option>
-              <option value="wrongFirst" ${settings.strategy === "wrongFirst" ? "selected" : ""}>错题优先</option>
-              <option value="unansweredFirst" ${settings.strategy === "unansweredFirst" ? "selected" : ""}>未做题优先</option>
-            </select>
-          </div>
-        `}
-        <div class="switch-row">
-          <span>错题移出条件</span>
-          <select class="js-sw-streak" style="padding:3px 6px;font-size:0.75rem;">
-            ${[1, 2, 3].map((n) => `<option value="${n}" ${Number(settings.wrongClearStreak || 1) === n ? "selected" : ""}>连续答对 ${n} 次</option>`).join("")}
-          </select>
+    <div class="sheet-wrap">
+      <div class="sheet-summary">
+        <div class="sheet-stats">
+          <span class="is-ok">对 ${correctCount}</span>
+          <span class="is-bad">错 ${wrongCount}</span>
+          <span class="muted-text">正确率 ${rate}%</span>
+        </div>
+        <div class="sheet-legend" aria-hidden="true">
+          <span><i class="is-ok"></i>对</span>
+          <span><i class="is-bad"></i>错</span>
+          <span><i class="is-cur"></i>当前</span>
         </div>
       </div>
-    </details>
+      <div class="sheet-grid">
+        ${list.map((item, idx) => {
+          const rec = activeRecords[item.id];
+          const cls = ["sheet-cell"];
+          if (idx === currentIndex) cls.push("current");
+          if (rec && (!examSession || examSession.submitted)) cls.push(rec.correct ? "ok" : "bad");
+          else if (rec && examSession) cls.push("answered");
+          return `<button type="button" class="${cls.join(" ")}" data-jump="${idx}">${idx + 1}</button>`;
+        }).join("")}
+      </div>
+      ${mode === "wrong" && list.length ? `<button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-export-wrong" style="width:100%;justify-content:center;flex:none;">导出 / 打印错题本</button>` : ""}
+      ${examSession ? "" : `
+        <div class="sheet-foot-actions">
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm p-danger-btn js-reset-progress">清空进度</button>
+          ${wrongLen ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm p-danger-btn js-clear-wrong">清错题 (${wrongLen})</button>` : ""}
+          ${favLen ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm p-danger-btn js-clear-fav">清收藏 (${favLen})</button>` : ""}
+          ${masterLen ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm p-danger-btn js-clear-mastered">清斩题 (${masterLen})</button>` : ""}
+        </div>
+      `}
+      ${includeSettings ? `
+        <details class="sheet-settings">
+          <summary>练习偏好设置 ▾</summary>
+          <div style="margin-top:8px;">
+            <label class="switch-row"><span>背题模式（直出答案）</span><input class="js-sw-recite" type="checkbox" ${settings.reciteMode ? "checked" : ""}></label>
+            <label class="switch-row"><span>背题遮罩自测（Space 翻卡）</span><input class="js-sw-recite-mask" type="checkbox" ${settings.reciteMask ? "checked" : ""}></label>
+            <label class="switch-row"><span>答对自动下一题</span><input class="js-sw-auto" type="checkbox" ${settings.autoNext ? "checked" : ""}></label>
+            <label class="switch-row"><span>选项乱序</span><input class="js-sw-shuffle" type="checkbox" ${settings.shuffleOptions ? "checked" : ""}></label>
+            ${examSession ? "" : `
+              <div class="switch-row">
+                <span>选题策略</span>
+                <select class="js-sw-strategy" style="padding:3px 6px;font-size:0.75rem;">
+                  <option value="default" ${settings.strategy === "default" ? "selected" : ""}>默认顺序</option>
+                  <option value="wrongFirst" ${settings.strategy === "wrongFirst" ? "selected" : ""}>错题优先</option>
+                  <option value="unansweredFirst" ${settings.strategy === "unansweredFirst" ? "selected" : ""}>未做题优先</option>
+                </select>
+              </div>
+              <div class="switch-row">
+                <span>错题移出条件</span>
+                <select class="js-sw-streak" style="padding:3px 6px;font-size:0.75rem;">
+                  ${[1, 2, 3].map((n) => `<option value="${n}" ${Number(settings.wrongClearStreak || 1) === n ? "selected" : ""}>连续答对 ${n} 次</option>`).join("")}
+                </select>
+              </div>
+            `}
+          </div>
+        </details>
+      ` : ""}
+    </div>
   `;
 };
 
@@ -305,19 +315,22 @@ export const buildExamSetupHtml = (bankName, allQuestions) => {
     `).join("");
 
   return `
-    <div class="panel" style="max-width:600px;margin:0 auto;">
-      <h2 style="margin-top:0;">${escapeHtml(bankName)} · 模拟考试配置</h2>
-      <form id="exam-setup-form" class="stack-form">
-        <div class="row-gap">
-          <label class="row-gap" style="flex-direction:row;cursor:pointer;"><input type="radio" name="ex-mode" value="quick" checked> 快速随机抽题</label>
-          <label class="row-gap" style="flex-direction:row;cursor:pointer;"><input type="radio" name="ex-mode" value="byType"> 按题型抽题设分</label>
+    <div class="qs-pane exam-setup-card">
+      <div class="qs-pane-head">
+        <h2 class="qs-pane-title">${iconSvg("clock", 16)}<span>${escapeHtml(bankName)} · 模拟考试配置</span></h2>
+        <button type="button" id="ex-cancel" class="qs-btn qs-btn--ghost qs-btn--sm">返回练习</button>
+      </div>
+      <form id="exam-setup-form" class="qs-pane-body stack-form">
+        <div class="exam-setup-modes">
+          <label class="exam-mode-opt"><input type="radio" name="ex-mode" value="quick" checked> <span>快速随机抽题</span></label>
+          <label class="exam-mode-opt"><input type="radio" name="ex-mode" value="byType"> <span>按题型抽题设分</span></label>
         </div>
         <div id="ex-quick-box">
           <label><span>抽取题数（最多 ${allQuestions.length} 题，总分 100 分）</span>
             <input id="ex-count" type="number" min="1" max="${allQuestions.length}" value="${Math.min(20, allQuestions.length)}">
           </label>
         </div>
-        <div id="ex-type-box" class="stack-form" style="padding:10px;background:var(--surface-soft);border:1px solid var(--line);border-radius:8px;" hidden>
+        <div id="ex-type-box" class="stack-form" style="padding:12px;background:var(--surface-soft);border:1px solid var(--qs-surface-border);border-radius:10px;" hidden>
           ${typeRows}
           <div class="muted-text">当前卷面总分：<strong id="ex-total-preview">0</strong> 分</div>
         </div>
@@ -325,9 +338,8 @@ export const buildExamSetupHtml = (bankName, allQuestions) => {
           <label style="flex:1;"><span>考试时长（分钟）</span><input id="ex-mins" type="number" min="1" max="240" value="30" required></label>
           <label style="flex:1;"><span>及格分数线</span><input id="ex-pass" type="number" min="1" value="60" required></label>
         </div>
-        <div class="row-gap">
-          <button type="submit" class="btn primary">开始模拟考试</button>
-          <button type="button" id="ex-cancel" class="btn ghost">返回练习</button>
+        <div class="row-gap" style="justify-content:flex-end;padding-top:6px;">
+          <button type="submit" class="qs-btn qs-btn--primary">${iconSvg("play", 14)}<span>开始模拟考试</span></button>
         </div>
       </form>
     </div>
@@ -339,16 +351,17 @@ export const buildImmersiveBarHtml = (bankName, currentIndex, total, settings) =
   return `
   <div class="immersive-bar">
     <div class="row-gap">
-      <button id="btn-exit-immersive" class="btn ghost tiny">${iconSvg("chevronLeft", 14)}<span>退出沉浸</span></button>
+      <button type="button" id="btn-exit-immersive" class="qs-btn qs-btn--ghost qs-btn--sm">${iconSvg("chevronLeft", 14)}<span>退出沉浸</span></button>
       <strong>${escapeHtml(bankName)}</strong>
       <span class="muted-text" style="font-variant-numeric:tabular-nums;">${currentIndex + 1} / ${total}</span>
     </div>
     <div class="row-gap">
-      <button id="btn-imm-recite" class="btn ghost tiny ${settings.reciteMode ? "soft-active" : ""}">${iconSvg("eye", 14)}<span>背题</span></button>
-      <button class="btn ghost tiny js-open-notes-modal">${iconSvg("note", 14)}<span>笔记</span></button>
-      <button class="btn ghost tiny js-open-ai-modal">${iconSvg("sparkles", 14)}<span>AI</span></button>
-      <button class="btn ghost tiny js-open-sheet">${iconSvg("grid", 14)}<span>答题卡</span></button>
-      <button id="btn-imm-theme" class="btn ghost tiny">${iconSvg("sliders", 14)}<span>主题</span></button>
+      ${settings.reciteMode ? `<button type="button" id="btn-imm-mask" class="qs-btn qs-btn--sm ${settings.reciteMask ? "qs-btn--soft" : "qs-btn--ghost"}">${iconSvg("sliders", 13)}<span>遮罩</span></button>` : ""}
+      <button type="button" id="btn-imm-recite" class="qs-btn qs-btn--sm ${settings.reciteMode ? "qs-btn--soft" : "qs-btn--ghost"}">${iconSvg("eye", 14)}<span>背题</span></button>
+      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-open-notes-modal">${iconSvg("note", 14)}<span>笔记</span></button>
+      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-open-ai-modal">${iconSvg("sparkles", 14)}<span>AI</span></button>
+      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-open-sheet">${iconSvg("grid", 14)}<span>答题卡</span></button>
+      <button type="button" id="btn-imm-theme" class="qs-btn qs-btn--ghost qs-btn--sm">${iconSvg("sliders", 14)}<span>外观</span></button>
     </div>
     <div class="imm-progress-track"><div class="imm-progress-fill" style="width:${pct}%"></div></div>
   </div>
@@ -364,49 +377,60 @@ export const buildPracticeShellHtml = () => `
     <div id="p-examres-slot"></div>
     <div id="p-empty-slot" class="panel" hidden><p class="muted-text" style="margin:0;">当前模式下暂无题目（比如错题本/收藏夹/所选章节为空）。</p></div>
     <div class="practice-layout">
-      <aside id="p-notes-slot" class="practice-notes panel"></aside>
-      <div class="pane-resizer" data-resize="notes" title="左右拖动调节笔记栏宽度（双击恢复默认）"></div>
       <section class="question-box">
-        <div class="q-progress-track"><span id="p-progress-fill"></span></div>
         <div id="p-q-head" class="row-gap q-head" style="justify-content:space-between;"></div>
         <div id="p-q-body" class="q-body-scroll"></div>
-        <div id="p-q-footer" class="row-gap practice-nav-footer" style="justify-content:space-between;padding-top:14px;border-top:1px solid var(--line);">
-          <button id="btn-prev" class="btn ghost tiny">${iconSvg("chevronLeft", 14)}<span>上一题</span></button>
-          <span class="muted-text kbd-hint" style="font-size:0.75rem;">A-F / 1-6 选 · Enter 确认 · ← / → 切题</span>
-          <button class="btn ghost tiny mobile-only-btn js-fav-btn">${iconSvg("star", 14)}</button>
-          <button class="btn ghost tiny mobile-only-btn js-open-notes-modal">笔记</button>
-          <button class="btn ghost tiny mobile-sheet-trigger js-open-sheet">答题卡</button>
-          <button class="btn ghost tiny mobile-only-btn js-open-ai-modal">AI</button>
-          <button id="btn-next" class="btn primary tiny"><span>下一题</span>${iconSvg("chevronRight", 14)}</button>
+        <div class="aside-quick-dock" aria-label="快捷展开辅助栏">
+          <button type="button" class="aside-dock-btn js-dock-tab" data-tab="sheet" title="展开答题卡">${iconSvg("grid", 15)}</button>
+          <button type="button" class="aside-dock-btn js-dock-tab" data-tab="notes" title="展开本题笔记">${iconSvg("note", 15)}<i class="notes-tab-dot js-notes-tab-dot" hidden></i></button>
+          <button type="button" class="aside-dock-btn js-dock-tab" data-tab="ai" title="展开 AI 助教">${iconSvg("sparkles", 15)}</button>
+        </div>
+        <div id="p-q-footer" class="row-gap practice-nav-footer">
+          <button type="button" id="btn-prev" class="qs-btn qs-btn--secondary p-nav-btn">${iconSvg("chevronLeft", 15)}<span>上一题</span></button>
+          <div class="kbd-help-wrap kbd-hint" tabindex="0" aria-label="快捷键说明">
+            <span class="kbd-help-trigger">? 快捷键</span>
+            <div class="kbd-help-pop" role="tooltip">
+              <div><kbd>A-F</kbd> / <kbd>1-6</kbd> 选择选项</div>
+              <div><kbd>Enter</kbd> 确认或下一题 · <kbd>←</kbd><kbd>→</kbd> 切题</div>
+              <div><kbd>Space</kbd> 背题翻卡 · <kbd>F</kbd> 收藏 · <kbd>M</kbd> 斩题</div>
+              <div><kbd>R</kbd> 背题模式 · <kbd>I</kbd> AI 解析</div>
+            </div>
+          </div>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm mobile-only-btn js-fav-btn">${iconSvg("star", 14)}</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm mobile-only-btn js-open-notes-modal">笔记</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm mobile-sheet-trigger js-open-sheet">答题卡</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm mobile-only-btn js-open-ai-modal">AI</button>
+          <button type="button" id="btn-next" class="qs-btn qs-btn--primary p-nav-btn"><span>下一题</span>${iconSvg("chevronRight", 15)}</button>
         </div>
       </section>
       <div class="pane-resizer" data-resize="aside" title="左右拖动调节辅助栏宽度（双击恢复默认）"></div>
-      <aside class="practice-aside panel">
-        <div id="p-aside-tabs" class="aside-tabs">
+      <aside class="practice-aside">
+        <div id="p-aside-tabs" class="aside-tabs aside-tabs--3">
           <button type="button" class="aside-tab-btn js-aside-tab active" data-tab="sheet">答题卡</button>
+          <button type="button" class="aside-tab-btn js-aside-tab" data-tab="notes"><span>笔记</span><i class="notes-tab-dot js-notes-tab-dot" hidden></i></button>
           <button type="button" class="aside-tab-btn js-aside-tab" data-tab="ai">AI 助教</button>
         </div>
         <div id="p-aside-body" class="aside-body-scroll"></div>
       </aside>
     </div>
-    <div id="notes-modal" class="modal-backdrop" hidden><div class="modal-card"><div class="modal-head"><h3>题目笔记</h3><button id="notes-modal-close" class="btn ghost tiny" data-modal-close>关闭</button></div><div id="modal-notes-body"></div></div></div>
-    <div id="sheet-modal" class="modal-backdrop" hidden><div class="modal-card"><div class="modal-head"><h3>答题卡与设置</h3><button id="sheet-modal-close" class="btn ghost tiny" data-modal-close>关闭</button></div><div id="modal-sheet-body"></div></div></div>
-    <div id="ai-chat-modal" class="modal-backdrop" hidden><div class="modal-card" style="max-width:520px;"><div class="modal-head"><h3>AI 题伴助教</h3><button id="ai-chat-modal-close" class="btn ghost tiny" data-modal-close>关闭</button></div><div id="modal-ai-chat"></div></div></div>
+    <div id="notes-modal" class="modal-backdrop" hidden><div class="modal-card"><div class="modal-head"><h3>题目笔记</h3><button id="notes-modal-close" class="qs-btn qs-btn--ghost qs-btn--sm" data-modal-close>关闭</button></div><div id="modal-notes-body"></div></div></div>
+    <div id="sheet-modal" class="modal-backdrop" hidden><div class="modal-card"><div class="modal-head"><h3>答题卡与设置</h3><button id="sheet-modal-close" class="qs-btn qs-btn--ghost qs-btn--sm" data-modal-close>关闭</button></div><div id="modal-sheet-body"></div></div></div>
+    <div id="ai-chat-modal" class="modal-backdrop" hidden><div class="modal-card" style="max-width:520px;"><div class="modal-head"><h3>AI 题伴助教</h3><button id="ai-chat-modal-close" class="qs-btn qs-btn--ghost qs-btn--sm" data-modal-close>关闭</button></div><div id="modal-ai-chat"></div></div></div>
   </div>
 `;
 
 export const buildQuestionHeadHtml = ({ q, currentIndex, total, examSession, scoreVal, streakBadge, isFav, isMastered }) => `
-  <div class="row-gap">
+  <div class="row-gap" style="gap:7px;">
     <span class="type-pill" data-qtype="${escapeHtml(q.type)}">${TYPE_LABELS[q.type] || "其他"}</span>
     ${q.chapter ? `<span class="tag-pill">${escapeHtml(q.chapter)}</span>` : ""}
     ${examSession ? `<span class="badge ok">${scoreVal} 分</span>` : ""}
     ${streakBadge}
-    <span class="muted-text" style="font-variant-numeric:tabular-nums;">第 ${currentIndex + 1} / ${total} 题</span>
+    <span class="q-index-lbl">第 ${currentIndex + 1} 题<span class="mobile-only-inline"> / ${total}</span></span>
   </div>
-  <div class="row-gap">
-    <button class="btn ghost tiny js-copy-qlink" title="复制本题分享链接">${iconSvg("copy", 13)}<span>链接</span></button>
-    <button class="btn ghost tiny js-fav-btn" title="收藏 (F)">${iconSvg("star", 13)}<span>${isFav ? "已收藏" : "收藏"}</span></button>
-    <button id="btn-master" class="btn tiny ${isMastered ? "ok" : "ghost"}" title="斩题 (M)">${iconSvg("check", 13)}<span>${isMastered ? "已斩题" : "斩题"}</span></button>
+  <div class="row-gap" style="gap:4px;">
+    <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon js-copy-qlink" title="复制本题分享链接">${iconSvg("copy", 14)}</button>
+    <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-fav-btn ${isFav ? "is-fav-active" : ""}" title="收藏 (F)">${iconSvg("star", 14)}<span>${isFav ? "已收藏" : "收藏"}</span></button>
+    <button type="button" id="btn-master" class="qs-btn qs-btn--ghost qs-btn--sm ${isMastered ? "is-master-active" : ""}" title="斩题 (M)">${iconSvg("check", 14)}<span>${isMastered ? "已斩题" : "斩题"}</span></button>
   </div>
 `;
 

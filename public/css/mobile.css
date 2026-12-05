@@ -16,15 +16,14 @@
   .app-main { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
   .app-main.practice-full { padding: 10px 12px calc(116px + env(safe-area-inset-bottom)); }
   .practice-shell .practice-layout,
-  .practice-shell.notes-collapsed .practice-layout,
-  .practice-shell.aside-collapsed .practice-layout,
-  .practice-shell.notes-collapsed.aside-collapsed .practice-layout {
+  .practice-shell.aside-collapsed .practice-layout {
     grid-template-columns: minmax(0, 1fr) !important;
   }
-  .practice-shell .practice-notes,
   .practice-shell .practice-aside,
   .practice-shell .pane-resizer,
   .desktop-only-btn { display: none !important; }
+  .mobile-only-inline { display: inline !important; }
+  .desktop-only-lbl { display: none !important; }
   .mobile-sheet-trigger, .mobile-only-btn { display: inline-flex !important; }
   .view-frame, .view-scroll, .practice-shell, .practice-shell .practice-layout,
   .practice-shell .question-box, .q-body-scroll, .aside-body-scroll {
@@ -124,8 +123,8 @@
   /* 移动端避让底部刷题切题栏，避免诊断录制条重叠 */
   .diag-rec-bar { bottom: calc(104px + env(safe-area-inset-bottom)); }
   .practice-nav-footer .js-fav-btn { display: none !important; }
-  .practice-nav-footer .btn { min-height: 29px; padding: 3px 8px; white-space: nowrap; flex-shrink: 0; }
-  .practice-nav-footer #btn-prev, .practice-nav-footer #btn-next { padding: 3px 10px; }
+  .practice-nav-footer .qs-btn { min-height: 30px; padding: 0 9px; white-space: nowrap; flex-shrink: 0; }
+  .practice-nav-footer .p-nav-btn { min-width: 0; height: 32px; padding: 0 11px; }
   body.focus-mode .practice-nav-footer, body.immersive-mode .practice-nav-footer {
     bottom: 0; padding-bottom: calc(6px + env(safe-area-inset-bottom)) !important;
   }
@@ -133,7 +132,7 @@
   body.immersive-mode .immersive-bar > .row-gap:first-child { min-width: 0; }
   body.immersive-mode .immersive-bar strong { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   body.immersive-mode .immersive-bar > .row-gap:last-child { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
-  .sheet-grid { grid-template-columns: repeat(6, 1fr); gap: 6px; max-height: 44dvh; }
+  #modal-sheet-body .sheet-grid { grid-template-columns: repeat(6, 1fr); gap: 6px; max-height: 44dvh; }
   .sheet-cell { height: 32px; }
 
   /* 题库中心：三栏折叠与工作台移动端适配 */

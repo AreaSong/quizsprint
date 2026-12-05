@@ -13,10 +13,40 @@ const PRACTICE_MODES = [
   { id: "exam", label: "模拟考试", icon: "clock" }
 ];
 
+const buildPracticeSettingsPopHtml = ({ settings, examSession }) => `
+  <div id="p-settings-pop" class="p-settings-pop" role="dialog" aria-label="练习偏好设置" hidden>
+    <div class="p-settings-head">
+      <strong>练习偏好设置</strong>
+    </div>
+    <div class="p-settings-body">
+      <label class="switch-row"><span>背题模式（直出答案）</span><input class="js-sw-recite" type="checkbox" ${settings.reciteMode ? "checked" : ""}></label>
+      <label class="switch-row"><span>背题遮罩自测（Space 翻卡）</span><input class="js-sw-recite-mask" type="checkbox" ${settings.reciteMask ? "checked" : ""}></label>
+      <label class="switch-row"><span>答对自动下一题</span><input class="js-sw-auto" type="checkbox" ${settings.autoNext ? "checked" : ""}></label>
+      <label class="switch-row"><span>选项乱序</span><input class="js-sw-shuffle" type="checkbox" ${settings.shuffleOptions ? "checked" : ""}></label>
+      ${examSession ? "" : `
+        <div class="switch-row">
+          <span>选题策略</span>
+          <select class="js-sw-strategy p-set-sel">
+            <option value="default" ${settings.strategy === "default" ? "selected" : ""}>默认顺序</option>
+            <option value="wrongFirst" ${settings.strategy === "wrongFirst" ? "selected" : ""}>错题优先</option>
+            <option value="unansweredFirst" ${settings.strategy === "unansweredFirst" ? "selected" : ""}>未做题优先</option>
+          </select>
+        </div>
+        <div class="switch-row">
+          <span>错题移出条件</span>
+          <select class="js-sw-streak p-set-sel">
+            ${[1, 2, 3].map((n) => `<option value="${n}" ${Number(settings.wrongClearStreak || 1) === n ? "selected" : ""}>连续答对 ${n} 次</option>`).join("")}
+          </select>
+        </div>
+      `}
+    </div>
+  </div>
+`;
+
 export const buildPracticeModeBarHtml = ({
   bank, banks = [], mode, bankState, dueReviewCount = 0,
   typeFilter, chapterFilter, chapterStats, examSession,
-  settings, notesCollapsed = false, progress = {}
+  settings, progress = {}
 }) => {
   const modeMeta = {
     review: dueReviewCount,
@@ -70,21 +100,28 @@ export const buildPracticeModeBarHtml = ({
       <div class="qs-bar-mid">
         ${examSession ? `
           <span class="qs-tag qs-tag--warn">剩余 <span id="exam-clock">${String(Math.floor(examSession.remainSec / 60)).padStart(2, "0")}:${String(examSession.remainSec % 60).padStart(2, "0")}</span></span>
-          <span id="p-bar-prog-text" class="muted-text" style="font-size:0.7813rem;font-variant-numeric:tabular-nums;">${progText}</span>
+          <button type="button" id="p-bar-prog-text" class="p-bar-prog-btn" title="点击打开答题卡">${progText}</button>
           ${examSession.submitted ? "" : '<button type="button" id="btn-submit-exam" class="qs-btn qs-btn--primary qs-btn--sm">交卷评分</button>'}
         ` : `
           <div class="qs-bar-progress">
-            <span id="p-bar-prog-text" class="muted-text" style="white-space:nowrap;">${progText}</span>
+            <button type="button" id="p-bar-prog-text" class="p-bar-prog-btn" title="点击打开答题卡">${progText}</button>
             <div class="qs-bar-progress-track"><span id="p-bar-prog-fill" class="qs-bar-progress-fill" style="width:${pct}%"></span></div>
             <span class="muted-text" style="white-space:nowrap;"><b id="p-bar-stat-ok" style="color:var(--ok);">对 ${progress.ok || 0}</b> · <b id="p-bar-stat-bad" style="color:var(--bad);">错 ${progress.bad || 0}</b></span>
           </div>
         `}
       </div>
       <div class="qs-bar-end">
-        <button type="button" id="btn-quick-recite" class="qs-btn qs-btn--sm ${settings.reciteMode ? "qs-btn--soft" : "qs-btn--ghost"}" title="开启或关闭背题直出答案">${iconSvg("eye", 14)}<span>背题</span></button>
-        <button type="button" id="btn-toggle-notes" class="qs-btn qs-btn--ghost qs-btn--sm desktop-only-btn${!notesCollapsed ? " is-active" : ""}" title="收起或展开左侧笔记栏">${iconSvg("sidebarLeft", 14)}<span>笔记</span></button>
-        <button type="button" id="btn-toggle-aside" class="qs-btn qs-btn--ghost qs-btn--sm desktop-only-btn${!settings.asideCollapsed ? " is-active" : ""}" title="收起或展开右侧辅助栏">${iconSvg("sidebar", 14)}<span>辅助</span></button>
+        ${examSession ? "" : `
+          ${settings.reciteMode ? `<button type="button" id="btn-quick-mask" class="qs-btn qs-btn--sm ${settings.reciteMask ? "qs-btn--soft" : "qs-btn--ghost"}" title="背题遮罩自测（按 Space 翻卡）">${iconSvg("sliders", 13)}<span>遮罩</span></button>` : ""}
+          <button type="button" id="btn-quick-recite" class="qs-btn qs-btn--sm ${settings.reciteMode ? "qs-btn--soft" : "qs-btn--ghost"}" title="开启或关闭背题直出答案 (R)">${iconSvg("eye", 14)}<span>背题</span></button>
+          <span class="qs-bar-sep desktop-only-btn" aria-hidden="true"></span>
+        `}
+        <button type="button" id="btn-toggle-aside" class="qs-btn qs-btn--ghost qs-btn--sm desktop-only-btn" title="${settings.asideCollapsed ? "展开右侧辅助栏" : "收起右侧辅助栏"}">${iconSvg("sidebar", 14)}<span>${settings.asideCollapsed ? "展开辅助栏" : "辅助栏"}</span></button>
         <button type="button" id="btn-toggle-immersive" class="qs-btn qs-btn--ghost qs-btn--sm" title="全屏沉浸作答">${iconSvg("maximize", 14)}<span>沉浸</span></button>
+        <div class="p-settings-wrap">
+          <button type="button" id="btn-p-settings" class="qs-btn qs-btn--ghost qs-btn--sm" aria-haspopup="dialog" aria-expanded="false" title="练习偏好设置">${iconSvg("settings", 14)}<span class="desktop-only-lbl">偏好</span></button>
+          ${buildPracticeSettingsPopHtml({ settings, examSession })}
+        </div>
       </div>
     </div>
   `;
@@ -101,15 +138,39 @@ export const syncPracticeBarProgress = (container, { current = 0, total = 0, ok 
   if (badEl) badEl.textContent = `错 ${bad}`;
 };
 
+export const closePracticeSettingsPop = (container) => {
+  const pop = container.querySelector("#p-settings-pop");
+  const btn = container.querySelector("#btn-p-settings");
+  if (pop && !pop.hidden) pop.hidden = true;
+  if (btn) { btn.setAttribute("aria-expanded", "false"); btn.classList.remove("is-active"); }
+};
+
+export const bindPracticeSettingsDismiss = (container, signal) => {
+  document.addEventListener("click", (e) => { if (!e.target.closest(".p-settings-wrap")) closePracticeSettingsPop(container); }, { signal });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePracticeSettingsPop(container); }, { signal });
+};
+
 export const bindPracticeBarEvents = (container, handlers) => {
   container.querySelector("#p-bank-select")?.addEventListener("change", (e) => handlers.onBankChange(e.target.value));
   container.querySelector("#p-type-filter")?.addEventListener("change", (e) => handlers.onTypeChange(e.target.value));
   container.querySelector("#p-chapter-filter")?.addEventListener("change", (e) => handlers.onChapterChange(e.target.value));
   container.querySelector("#btn-submit-exam")?.addEventListener("click", handlers.onSubmitExam);
   container.querySelector("#btn-quick-recite")?.addEventListener("click", handlers.onToggleRecite);
-  container.querySelector("#btn-toggle-notes")?.addEventListener("click", handlers.onToggleNotes);
+  container.querySelector("#btn-quick-mask")?.addEventListener("click", handlers.onToggleMask);
   container.querySelector("#btn-toggle-aside")?.addEventListener("click", handlers.onToggleAside);
   container.querySelector("#btn-toggle-immersive")?.addEventListener("click", handlers.onToggleImmersive);
+  const pop = container.querySelector("#p-settings-pop");
+  const setBtn = container.querySelector("#btn-p-settings");
+  if (pop && setBtn) {
+    setBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = pop.hidden;
+      pop.hidden = !willOpen;
+      setBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+      setBtn.classList.toggle("is-active", willOpen);
+    });
+    handlers.onBindSettingsScope?.(pop);
+  }
 };
 
 export const calcPracticeBarProgress = (list, currentIndex, activeRecords) => ({
@@ -119,9 +180,10 @@ export const calcPracticeBarProgress = (list, currentIndex, activeRecords) => ({
   bad: list.filter((it) => activeRecords[it.id]?.correct === false).length
 });
 
-export const computeModeBarKey = ({ bankId, mode, typeFilter, chapterFilter, dueReviewCount, bankState, settings, notesCollapsed, examSession, chapterProg }) => [
+export const computeModeBarKey = ({ bankId, mode, typeFilter, chapterFilter, dueReviewCount, bankState, settings, examSession, chapterProg }) => [
   bankId, mode, typeFilter, chapterFilter, dueReviewCount,
-  (bankState.wrongIds || []).length, (bankState.favoriteIds || []).length,
-  settings.reciteMode, notesCollapsed, settings.asideCollapsed, settings.immersive,
+  (bankState.wrongIds || []).length, (bankState.favoriteIds || []).length, (bankState.masteredIds || []).length,
+  settings.reciteMode, settings.reciteMask, settings.shuffleOptions, settings.strategy, settings.wrongClearStreak,
+  settings.asideCollapsed, settings.immersive,
   Boolean(examSession), Boolean(examSession?.submitted), chapterProg
 ].join("|");
