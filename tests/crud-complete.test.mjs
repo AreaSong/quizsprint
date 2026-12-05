@@ -235,3 +235,23 @@ test("安全边界回归：跨库导入不撞主键、多选去重判分、加�
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("搜题中心多关键词空格分词联合检索（AND）与普通单关键词兼容", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "qb-search-multi-"));
+  try {
+    const store = createStore(tmpDir);
+    const { bank } = store.createBank({ name: "操作系统题库" });
+    store.importQuestions(bank.id, [
+      { title: "在分时系统中，进程死锁的四个必要条件是什么？", type: "4", answers: ["互斥、占有并等待、非抢占、循环等待"], chapter: "进程管理" },
+      { title: "进程从运行态转为就绪态的常见原因是时间片用完", type: "0", options: ["A. 时间片用完", "B. 等待IO"], answers: ["A. 时间片用完"], chapter: "进程调度" },
+      { title: "虚拟内存页表置换算法中避免 Belady 异常的是 LRU", type: "0", options: ["A. FIFO", "B. LRU"], answers: ["B. LRU"], chapter: "内存管理" }
+    ]);
+    const multiHit = store.searchQuestionsPaged({ query: "循环等待 进程" });
+    assert.equal(multiHit.total, 1);
+    assert.match(multiHit.items[0].title, /死锁/);
+    const singleHit = store.searchQuestionsPaged({ query: "进程" });
+    assert.equal(singleHit.total, 2);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

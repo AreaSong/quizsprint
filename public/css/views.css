@@ -289,26 +289,6 @@ body.immersive-mode .practice-nav-footer {
   body.immersive-mode .practice-shell .question-box { padding: 16px 14px 14px; }
 }
 
-/* 搜题中心紧凑分隔列表 */
-.search-list { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
-.search-item { border-top: 1px solid var(--line); }
-.search-item:first-child { border-top: 0; }
-.search-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 14px; cursor: pointer; list-style: none; }
-.search-summary::-webkit-details-marker { display: none; }
-.search-summary:hover { background: var(--surface-soft); }
-.search-sum-main { min-width: 0; flex: 1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.search-q-title { font-weight: 600; color: var(--ink); word-break: break-word; }
-.search-sum-right { flex: none; display: flex; align-items: center; gap: 8px; }
-.search-ans-preview { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.7813rem; font-weight: 600; color: var(--ok); background: var(--ok-soft); padding: 2px 9px; border-radius: 999px; }
-.search-chevron { color: var(--muted); display: inline-flex; transition: transform .16s ease; }
-.search-item[open] .search-chevron { transform: rotate(90deg); }
-.search-detail-body { padding: 12px 14px 14px; border-top: 1px solid var(--line); background: var(--surface-soft); display: flex; flex-direction: column; gap: 8px; }
-.search-opt { padding: 7px 10px; border-radius: 7px; font-size: 0.8438rem; background: var(--surface); border: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.search-opt.is-correct { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); font-weight: 600; }
-.search-ai-card { padding: 14px 16px; border-radius: var(--radius); background: var(--surface); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); margin-bottom: 10px; }
-.search-ai-card .ai-msg-bubble { max-width: none; background: transparent; border: 0; padding: 8px 0 0; }
-@media (max-width: 720px) { .search-ans-preview { max-width: 120px; } }
-
 /* 更新日志紧凑标题胶囊与独立浮出详情卡片 */
 .cl-hint-bar { font-size: 0.75rem; color: var(--muted); margin: 4px 0 8px; }
 .cl-ver-list { display: flex; flex-direction: column; gap: 8px; }
