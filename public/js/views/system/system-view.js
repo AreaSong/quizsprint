@@ -8,13 +8,16 @@ import { renderPaneHtml, renderTabsHtml } from "../../ui/surfaces.js";
 import { bindApiExamples, buildApiKeyCardHtml } from "./system-api-examples.js";
 import {
   bindFeaturePolicyCard,
-  bindServerErrorsCard,
   bindSiteConfigCard,
   buildFeaturePolicyCardHtml,
-  buildServerErrorsCardHtml,
   buildSiteConfigCardHtml
 } from "./system-extra-cards.js";
-import { bindFeedbackInboxCard, buildFeedbackInboxCardHtml } from "./system-feedback-card.js";
+import {
+  bindFeedbackInboxCard,
+  bindServerErrorsCard,
+  buildFeedbackInboxCardHtml,
+  buildServerErrorsCardHtml
+} from "./system-feedback-card.js";
 import {
   bindAutoBackupCard,
   buildAutoBackupCardHtml,
@@ -78,10 +81,14 @@ export const renderSystemView = async (container, ctx) => {
   let dbStats = {};
   let apiKey = "";
   let siteConfig = {};
+  let siteMaintenance = null;
   let featurePolicy = {};
   let featureOrgOverrides = {};
+  let featureOrgNames = {};
   let backupOverview = {};
   let backupUi = { showConfig: false, fmtFilter: "all", snapCollapsed: false };
+  let apiRoutes = [];
+  let apiUi = { mode: "curated", revealKey: false, lang: "curl", group: "all", method: "ALL", q: "", openAll: false };
   let serverErrors = [];
   let serverErrQuery = "";
   let feedbackItems = [];
@@ -112,10 +119,11 @@ export const renderSystemView = async (container, ctx) => {
   const loadAll = async (fresh = false) => {
     if (signal.aborted) return;
     const reqOpts = { fresh, signal };
-    const [st, db, keyRes, siteRes, fpolRes, bakRes, errRes, fbRes] = await Promise.all([
+    const [st, db, keyRes, routesRes, siteRes, fpolRes, bakRes, errRes, fbRes] = await Promise.all([
       apiRequest("/api/admin/system/status", reqOpts),
       apiRequest("/api/admin/db/stats", reqOpts),
       apiRequest("/api/admin/apikey", reqOpts),
+      apiRequest("/api/admin/routes", reqOpts).catch(() => ({ routes: [] })),
       apiRequest("/api/site/info", reqOpts),
       apiRequest("/api/admin/feature-policy", reqOpts).catch(() => ({ policy: {}, orgOverrides: {} })),
       apiRequest("/api/admin/backups", reqOpts),
@@ -135,9 +143,12 @@ export const renderSystemView = async (container, ctx) => {
     }
     dbStats = db;
     apiKey = keyRes.apiKey || "";
+    apiRoutes = Array.isArray(routesRes.routes) ? routesRes.routes : [];
     siteConfig = siteRes.siteConfig || {};
+    siteMaintenance = siteRes.securityPublic?.maintenance || null;
     featurePolicy = fpolRes.policy || {};
     featureOrgOverrides = fpolRes.orgOverrides || {};
+    featureOrgNames = fpolRes.orgNames || {};
     backupOverview = bakRes;
     serverErrors = errRes.errors || [];
     feedbackItems = fbRes.items || [];
@@ -227,11 +238,11 @@ export const renderSystemView = async (container, ctx) => {
         </div>
       `;
     } else if (sysTab === "site") {
-      innerHtml = `<div class="sys-grid">${buildFeaturePolicyCardHtml(featurePolicy, featureOrgOverrides)}${buildSiteConfigCardHtml(siteConfig)}</div>`;
+      innerHtml = `<div class="sys-grid sys-site-grid">${buildSiteConfigCardHtml(siteConfig, siteMaintenance)}${buildFeaturePolicyCardHtml(featurePolicy, featureOrgOverrides, featureOrgNames)}</div>`;
     } else if (sysTab === "feedback") {
-      innerHtml = `<div class="sys-grid">${buildFeedbackInboxCardHtml(feedbackItems, feedbackUnread, feedbackFilter)}${buildServerErrorsCardHtml(serverErrors, serverErrQuery)}</div>`;
+      innerHtml = `<div class="sys-grid sys-fb-grid">${buildFeedbackInboxCardHtml(feedbackItems, feedbackUnread, feedbackFilter)}${buildServerErrorsCardHtml(serverErrors, serverErrQuery)}</div>`;
     } else {
-      innerHtml = `<div class="sys-grid">${buildApiKeyCardHtml(apiKey, location.origin)}</div>`;
+      innerHtml = buildApiKeyCardHtml(apiKey, location.origin, apiUi, apiRoutes);
     }
 
     container.innerHTML = renderPaneHtml({
@@ -239,13 +250,29 @@ export const renderSystemView = async (container, ctx) => {
       headClass: "users-pane-head",
       headHtml,
       bodyClass: "users-pane-body",
-      bodyHtml: `<div class="view-scroll" style="flex:1;min-height:0;padding-right:2px;">${innerHtml}</div>`
+      bodyHtml: `<div class="view-scroll ${sysTab === "feedback" || sysTab === "api" ? "sys-fill-scroll" : ""}" style="flex:1;min-height:0;padding-right:2px;">${innerHtml}</div>`
     });
 
+    const hasUnsavedForm = () => {
+      const siteReset = container.querySelector("#site-cfg-reset");
+      const fpolReset = container.querySelector("#sys-fpol-reset");
+      const bakSave = container.querySelector("#sys-bak-cfg-save");
+      return Boolean((siteReset && !siteReset.hidden) || (fpolReset && !fpolReset.hidden) || (bakSave && bakSave.textContent.includes("*")));
+    };
+
     if (!hasSubbarSlot) bind("#sys-refresh-btn", "click", handleRefresh);
-    container.querySelectorAll("button[data-systab]").forEach((b) => b.addEventListener("click", () => {
+    container.querySelectorAll("button[data-systab]").forEach((b) => b.addEventListener("click", async () => {
       const next = b.dataset.systab || "ops";
       if (!VALID_TABS.includes(next) || next === sysTab) return;
+      if (hasUnsavedForm()) {
+        const ok = await openConfirmDialog({
+          title: "放弃未保存修改",
+          message: "当前页面存在尚未保存的配置修改，切换分栏将丢失这些改动，确定继续吗？",
+          confirmText: "放弃并切换",
+          danger: true
+        });
+        if (!ok || signal.aborted) return;
+      }
       sysTab = next;
       const h = buildHashForRoute("system", next === "ops" ? {} : { tab: next });
       if (location.hash !== h) history.replaceState(null, "", h);
@@ -369,18 +396,9 @@ export const renderSystemView = async (container, ctx) => {
       ctx.onSiteUpdated?.(nextCfg);
       await loadAll(true);
       renderPage();
-    }, { signal: pSig });
-    bindFeedbackInboxCard(container, {
-      signal: pSig,
-      onFilter: async (nextFilter) => {
-        feedbackFilter = nextFilter;
-        try { await loadFeedback(nextFilter); renderPage(); } catch (err) { notify(err.message, "bad"); }
-      },
-      onRefresh: async () => {
-        try { await loadFeedback(feedbackFilter); renderPage(); } catch (err) { notify(err.message, "bad"); }
-      }
-    });
-    bindServerErrorsCard(container, {
+    }, { onGoSecurity: () => ctx.onNavigate?.("security", { tab: "policy" }), signal: pSig });
+    const serrCtrl = bindServerErrorsCard(container, {
+      errors: serverErrors,
       signal: pSig,
       onQuery: async (q) => {
         serverErrQuery = q;
@@ -394,11 +412,42 @@ export const renderSystemView = async (container, ctx) => {
         } catch (err) { notify(err.message, "bad"); return serverErrors; }
       },
       onClear: async () => {
-        try { await apiRequest("/api/admin/server-errors", { method: "DELETE", signal: pSig }); serverErrors = []; notify("已清空服务端异常缓冲", "ok"); renderPage(); }
+        try { await apiRequest("/api/admin/server-errors", { method: "DELETE", signal: pSig }); serverErrors = []; serverErrQuery = ""; notify("已清空服务端异常缓冲", "ok"); renderPage(); }
         catch (err) { notify(err.message, "bad"); }
       }
     });
-    bindApiExamples(container, { signal: pSig, onCopied: () => notify("已复制调用范例", "ok") });
+    bindFeedbackInboxCard(container, {
+      filter: feedbackFilter,
+      signal: pSig,
+      onTraceRequestId: async (reqId) => {
+        if (!reqId) return;
+        await serrCtrl?.searchByReqId(reqId);
+        const card = container.querySelector("#sys-serr-card");
+        if (card) {
+          card.classList.remove("is-flash");
+          void card.offsetWidth;
+          card.classList.add("is-flash");
+        }
+        notify(`已在右侧检索错误编号 ${reqId}`, "ok");
+      },
+      onFilter: async (nextFilter) => {
+        feedbackFilter = nextFilter;
+        try { await loadFeedback(nextFilter); renderPage(); } catch (err) { notify(err.message, "bad"); }
+      },
+      onRefresh: async () => {
+        try { await loadFeedback(feedbackFilter); renderPage(); } catch (err) { notify(err.message, "bad"); }
+      }
+    });
+    bindApiExamples(container, {
+      apiKey,
+      origin: location.origin,
+      ui: apiUi,
+      liveRoutes: apiRoutes,
+      signal: pSig,
+      onUiChange: (patch) => { apiUi = { ...apiUi, ...patch }; renderPage(); },
+      onGoOrgs: () => ctx.onNavigate?.("users", { tab: "orgs" }),
+      onCopied: (msg) => notify(msg || "已复制调用范例", "ok")
+    });
     bind("#apikey-copy", "click", () => {
       navigator.clipboard?.writeText(apiKey).then(() => notify("已复制 API Key", "ok")).catch(() => {});
     });

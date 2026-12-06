@@ -15,12 +15,15 @@ description: 在 QuizSprint 仓库中新增产品功能、后端接口、前端�
 3. **声明式 HTTP 路由**：
    - 放 `lib/routes/<domain>-routes.mjs`，**必须使用 `createRouter()`（`lib/core/router.mjs`）+ 共享中间件（`lib/core/route-guards.mjs`）**，严禁手写 `if (method === ...)`。
    - **路由顺序硬规则**：静态子路径（如 `/batch`、`/config`、`/revoke-others`）必须注册在 `:param` 动态参数路由之前。
-   - 模块导出 `handle` 与 `listRoutes`，在 `lib/routes/index.mjs` 导入并按序加入 `apiModules`。门禁按挂载顺序核验重复路由和静态路径遮蔽，并检查管理、AI、解析路由的访问中间件。
-4. **安全与权限边界核对**：
+   - 模块导出 `handle` 与 `listRoutes`，在 `lib/routes/index.mjs` 导入并按序加入 `ROUTE_ENTRIES` 与 `apiModules`。门禁按挂载顺序核验重复路由、静态路径遮蔽、管理/AI/解析路由访问中间件以及 `listAllMountedRoutes()` 全量一致性。
+4. **API 集成一一对应强契约（后端有什么、API 集成就有什么，且必带中文注释与真实权限）**：
+   - `lib/routes/index.mjs` 的 `ROUTE_ENTRIES` 与 `lib/routes/route-catalog.mjs` 的 `ROUTE_CATALOG` 是「系统与维护 → API 集成 → 全量路由（`GET /api/admin/routes`）」的唯一事实源；**任何新增、改路径或删除的后端路由都必须同步更新 `ROUTE_CATALOG` 的 `[中文说明, 真实权限级别, 可选参数示例]`**，`npm run check` 的 `[ROUTE_DOCS_SYNC]` 门禁会强制校验全量双射（缺注释或残留废弃路由均直接阻断）。
+   - 涉及对外高频集成接口（油猴兼容、题库/试题、考试、组织/学员、安全/溯源、系统/灾备）时，同时更新 `public/js/views/system/system-api-examples.js` 的 `listExtendedApiExamples`，由 `[API_EXAMPLES_SYNC]` 自动校验。
+5. **安全与权限边界核对**：
    - 访客可见只读接口挂 `requireGuestMw`；普通用户写接口挂 `requireLoggedInUser`；分级管理接口挂 `requireOrgActorMw` 并校验 `guardScopedUser` / `guardScopedExam`；超管接口挂 `requireSuperAdminMw`。
    - 写操作涉及删除/变更重要资源时：同步调用 `rc.audit?.(...)`，并检查关联表（`user_progress`、`exam_sessions`、`org_managers`、`invite_codes`、`scoped_api_keys`）的级联清理，避免孤儿数据。
    - 新增考试/题库公开列表或题库预览时，确认脱敏敏感字段（`password`、`accessCode`、`answerImages`、`answers`）。
-5. **时间统一**：所有时间戳与日期计算统一使用 `lib/core/shanghai-time.mjs`（`UTC+08:00`）。
+6. **时间统一**：所有时间戳与日期计算统一使用 `lib/core/shanghai-time.mjs`（`UTC+08:00`）。
 
 ## 2. 前端新增页面 / 组件标准流程
 1. **目录归属**：

@@ -28,7 +28,8 @@
 ## 新增功能开发蓝图（必循）
 1. **新增后端功能**：
    - 数据读写放 `lib/stores/<domain>-store.mjs`；复杂逻辑放 `lib/services/<domain>.mjs`。
-   - HTTP 路由新建 `lib/routes/<domain>-routes.mjs`，使用 `createRouter()` 和 `lib/core/route-guards.mjs` 显式声明鉴权中间件，导出 `handle` 与 `listRoutes` 并在 [lib/routes/index.mjs](./lib/routes/index.mjs) 的 `apiModules` 注册。
+   - HTTP 路由新建 `lib/routes/<domain>-routes.mjs`，使用 `createRouter()` 和 `lib/core/route-guards.mjs` 显式声明鉴权中间件，导出 `handle` 与 `listRoutes` 并在 [lib/routes/index.mjs](./lib/routes/index.mjs) 的 `ROUTE_ENTRIES` 与 `apiModules` 同步注册。
+   - **API 集成单源头一一对应（强约束）**：后端注册的全部路由经 `listAllMountedRoutes()` + [lib/routes/route-catalog.mjs](./lib/routes/route-catalog.mjs) + `GET /api/admin/routes` 实时同步到「系统与维护 → API 集成 → 全量路由」；凡新增、改名或删除任意后端路由，**必须同步维护 [lib/routes/route-catalog.mjs](./lib/routes/route-catalog.mjs) 的中文注释、真实鉴权级别与示例参数**（高频外部接口同时更新 [public/js/views/system/system-api-examples.js](./public/js/views/system/system-api-examples.js) 的 `listExtendedApiExamples`），由 [scripts/repo-route-checks.mjs](./scripts/repo-route-checks.mjs)（`[ROUTE_DOCS_SYNC]` 与 `[API_EXAMPLES_SYNC]`）强制校验全量 1:1 双射匹配。
    - 静态子路径路由（如 `/batch`、`/config`）必须注册在 `:param` 动态参数路由之前。
 2. **新增前端页面 / 功能**：
    - 页面模块放 `public/js/views/<domain>/`，在 [public/js/app.js](./public/js/app.js) 的 `VIEW_LOADERS` 以动态 `import()` 按需注册。
