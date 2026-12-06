@@ -115,15 +115,20 @@
 
     <nav id="admin-subbar" class="admin-subbar" aria-label="管理后台" hidden>
       <div class="admin-subbar-inner">
-        <div class="row-gap">
-          <span class="side-label" style="padding:0 6px 0 0;">管理后台</span>
+        <div class="admin-subbar-left row-gap">
           <button type="button" data-route="manage" data-super-only="1" class="admin-sub-btn">试题管理</button>
           <button type="button" data-route="import" data-super-only="1" class="admin-sub-btn">批量导题</button>
           <button type="button" data-route="users" class="admin-sub-btn">组织与学员</button>
           <button type="button" data-route="exams" data-scoped-only="1" class="admin-sub-btn" hidden>考试管理</button>
           <button type="button" data-route="system" data-super-only="1" class="admin-sub-btn">系统与维护</button>
         </div>
-        <button type="button" class="btn ghost tiny" data-route="banks">← 返回学习空间</button>
+        <div class="admin-subbar-center">
+          <button type="button" class="admin-back-btn" data-route="banks" title="切换回学习空间">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+            <span>返回学习空间</span>
+          </button>
+        </div>
+        <div id="admin-subbar-actions" class="admin-subbar-right"></div>
       </div>
     </nav>
 

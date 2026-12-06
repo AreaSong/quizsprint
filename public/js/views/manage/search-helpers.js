@@ -41,7 +41,7 @@ export const toSummaryPlainText = (title) => {
   return hadTable && !base.includes("[含表格]") ? `${base} [含表格]` : base;
 };
 
-const toAnswerPreviewText = (ansList) => {
+export const toAnswerPreviewText = (ansList) => {
   const raw = ansList.join(" / ");
   const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const firstMeaningful = lines.find((l) => !/^```[a-zA-Z0-9_+-]*$/.test(l)) || "";

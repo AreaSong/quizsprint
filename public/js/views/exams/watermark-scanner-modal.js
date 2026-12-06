@@ -5,7 +5,7 @@ import { iconSvg } from "../../ui/icons.js";
 
 const renderTraceResultHtml = (decoded, trace, lookupErr = "") => {
   if (!decoded) {
-    return `<div class="wm-scan-empty muted-text">点击「选择考场截图」或直接按 <strong>Ctrl / Cmd + V</strong> 粘贴截图（哪怕仅截取 100×100 像素的纯空白区域即可自动解码）</div>`;
+    return `<div class="wm-scan-empty muted-text">点击「选择截图」或直接按 <strong>Ctrl / Cmd + V</strong> 粘贴考场或管理后台截图（哪怕仅截取 100×100 像素的纯空白区域即可自动解码）</div>`;
   }
   if (!decoded.ok) {
     return `
@@ -19,7 +19,17 @@ const renderTraceResultHtml = (decoded, trace, lookupErr = "") => {
     `;
   }
   const traceCode = `WM-${decoded.traceId.toUpperCase()}`;
-  const rows = trace ? [
+  const isAdminTrace = Boolean(trace && String(trace.examId || "").startsWith("admin:"));
+  const rows = trace ? (isAdminTrace ? [
+    ["溯源编号", `<code>${escapeHtml(traceCode)}</code>`],
+    ["操作账号 / 身份", `<strong>${escapeHtml(trace.studentName || trace.nickname || trace.username || "管理员")}</strong>${trace.username ? ` <span class="muted-text">(@${escapeHtml(trace.username)}${trace.studentNo ? ` · ${escapeHtml(trace.studentNo)}` : ""})</span>` : ""}`],
+    ["所属组织", escapeHtml(trace.orgLabel || "全站超管")],
+    ["访问后台页面", `<strong>${escapeHtml(trace.examTitle || trace.examId)}</strong> <span class="muted-text">(#${escapeHtml(String(trace.examId || "").slice(6))})</span>`],
+    ["主机与浏览器", escapeHtml(trace.deviceSummary || "未知终端")],
+    ["设备指纹 ID", `<code>${escapeHtml(trace.deviceId || "—")}</code>`],
+    ["网络 IP / 归属地", `${escapeHtml(trace.ip || "—")}${trace.ipLocation ? ` <span class="muted-text">（${escapeHtml(trace.ipLocation)}）</span>` : ""}`],
+    ["精确存证时间", `${escapeHtml(formatShanghaiDateTime(trace.createdAt) || trace.createdAt || decoded.timeText)} <span class="muted-text">（水印分钟戳 ${escapeHtml(decoded.timeText)}）</span>`]
+  ] : [
     ["溯源编号", `<code>${escapeHtml(traceCode)}</code>`],
     ["考生姓名 / 账号", `<strong>${escapeHtml(trace.studentName || trace.nickname || trace.username || "未知")}</strong>${trace.username ? ` <span class="muted-text">(@${escapeHtml(trace.username)}${trace.studentNo && trace.studentNo !== trace.username ? ` · ${escapeHtml(trace.studentNo)}` : ""})</span>` : ""}`],
     ["所属组织 / 班级", escapeHtml(trace.orgLabel || "未分配组织")],
@@ -28,7 +38,7 @@ const renderTraceResultHtml = (decoded, trace, lookupErr = "") => {
     ["设备指纹 ID", `<code>${escapeHtml(trace.deviceId || "—")}</code>`],
     ["网络 IP / 归属地", `${escapeHtml(trace.ip || "—")}${trace.ipLocation ? ` <span class="muted-text">（${escapeHtml(trace.ipLocation)}）</span>` : ""}`],
     ["入场存证时间", `${escapeHtml(formatShanghaiDateTime(trace.createdAt) || trace.createdAt || decoded.timeText)} <span class="muted-text">（水印分钟戳 ${escapeHtml(decoded.timeText)}）</span>`]
-  ] : [
+  ]) : [
     ["溯源编号", `<code>${escapeHtml(traceCode)}</code>`],
     ["点阵内嵌时间", `${escapeHtml(decoded.timeText)}（东八区）`],
     ["后台档案匹配", `<span class="muted-text">${escapeHtml(lookupErr || "当前环境无对应后台记录（离线解码仍有效）")}</span>`]
@@ -39,6 +49,7 @@ const renderTraceResultHtml = (decoded, trace, lookupErr = "") => {
       <div class="wm-scan-head">
         <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
           <span class="qs-tag qs-tag--ok">数字暗水印解码成功</span>
+          ${isAdminTrace ? '<span class="qs-tag qs-tag--warn">管理后台溯源</span>' : ""}
           <span class="qs-tag">CRC-16 校验通过</span>
           <span class="qs-tag">置信度 ${decoded.confidence}%</span>
           <span class="qs-tag">周期 ${decoded.periodPx}px</span>
@@ -75,17 +86,17 @@ export const openWatermarkRevealDialog = (modalEl) => {
   modalEl.innerHTML = `
     <div class="modal-card" style="max-width:780px;">
       <div class="modal-head">
-        <h3>${iconSvg("eye", 16)} 考场暗水印自动扫描溯源</h3>
+        <h3>${iconSvg("eye", 16)} 暗水印自动扫描溯源</h3>
         <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-modal-close>关闭</button>
       </div>
       <div class="stack-form" style="gap:10px;">
         <p class="muted-text" style="margin:0;font-size:0.8125rem;line-height:1.55;">
-          在<strong>已开考的正式考场</strong>中，页面已自动铺设肉眼不可见的 48px 微格数字隐写水印。选择或按 <code>Ctrl/Cmd+V</code> 粘贴任意考场截图（即使仅截一小块纯空白背景），本地即可自动扫描解出<strong>考生账号、主机设备、IP 与考试时间</strong>（截图原图不上传服务器）。
+          在<strong>正式考场</strong>与<strong>管理后台全页面</strong>中，页面均已自动铺设肉眼不可见的 48px 微格数字隐写水印。选择或按 <code>Ctrl/Cmd+V</code> 粘贴任意截图（哪怕仅截一小块纯空白背景），本地即可自动解出<strong>操作账号、访问页面/考场、主机设备、IP 与精确存证时间</strong>（截图原图不上传服务器）。
         </p>
         <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
           <div class="row-gap" style="gap:8px;">
             <label class="qs-btn qs-btn--primary qs-btn--sm" style="cursor:pointer;">
-              <span>选择考场截图</span>
+              <span>选择截图</span>
               <input id="wm-rev-file" type="file" accept="image/*" hidden>
             </label>
             <button type="button" id="wm-rev-save" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>导出显影图</button>
@@ -170,7 +181,11 @@ export const openWatermarkRevealDialog = (modalEl) => {
     if (decodePanel) decodePanel.innerHTML = renderTraceResultHtml(lastScan, lastTrace, lookupErr);
     if (lastScan.ok) {
       setTab("decode");
-      showToast(lastTrace ? `已溯源至考生「${lastTrace.studentName || lastTrace.username}」` : `已解出数字暗水印 WM-${lastScan.traceId.toUpperCase()}`, "ok");
+      const isAdminTrace = Boolean(lastTrace && String(lastTrace.examId || "").startsWith("admin:"));
+      const toastMsg = lastTrace
+        ? (isAdminTrace ? `已溯源至管理后台「${lastTrace.studentName || lastTrace.username} · ${lastTrace.examTitle}」` : `已溯源至考生「${lastTrace.studentName || lastTrace.username}」`)
+        : `已解出数字暗水印 WM-${lastScan.traceId.toUpperCase()}`;
+      showToast(toastMsg, "ok");
     }
   };
 
@@ -183,42 +198,45 @@ export const openWatermarkRevealDialog = (modalEl) => {
     img.src = url;
   };
 
-  const onPaste = (e) => {
+  const ac = new AbortController();
+  const { signal } = ac;
+  const close = () => { modalEl.hidden = true; ac.abort(); };
+  document.addEventListener("paste", (e) => {
     if (modalEl.hidden) return;
     const item = [...(e.clipboardData?.items || [])].find((it) => it.type.startsWith("image/"));
     if (item) loadBlob(item.getAsFile());
-  };
-  const close = () => { modalEl.hidden = true; document.removeEventListener("paste", onPaste); };
-  document.addEventListener("paste", onPaste);
+  }, { signal });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modalEl.hidden) close(); }, { signal });
   modalEl.addEventListener("click", (e) => {
     if (e.target === modalEl || e.target.closest("[data-modal-close]")) return close();
     const tabBtn = e.target.closest("[data-wm-tab]");
     if (tabBtn) return setTab(tabBtn.dataset.wmTab);
     if (e.target.closest(".js-wm-go-visual")) return setTab("visual");
     if (e.target.closest(".js-wm-copy-report") && lastScan?.ok) {
+      const isAdminTrace = Boolean(lastTrace && String(lastTrace.examId || "").startsWith("admin:"));
       const lines = [
         `溯源编号：WM-${lastScan.traceId.toUpperCase()}`,
-        lastTrace ? `考生：${lastTrace.studentName || ""} (@${lastTrace.username || ""}) ${lastTrace.orgLabel || ""}` : "",
-        lastTrace ? `考试：${lastTrace.examTitle || ""}` : "",
+        lastTrace ? `${isAdminTrace ? "操作账号" : "考生"}：${lastTrace.studentName || ""} (@${lastTrace.username || ""}) ${lastTrace.orgLabel || ""}` : "",
+        lastTrace ? `${isAdminTrace ? "访问页面" : "考试"}：${lastTrace.examTitle || ""}` : "",
         lastTrace ? `终端/主机：${lastTrace.deviceSummary || ""} | 设备指纹：${lastTrace.deviceId || ""}` : "",
         lastTrace ? `IP：${lastTrace.ip || ""} (${lastTrace.ipLocation || ""})` : "",
         `时间：${lastTrace ? (formatShanghaiDateTime(lastTrace.createdAt) || lastScan.timeText) : lastScan.timeText} | 置信度：${lastScan.confidence}%`
       ].filter(Boolean).join("\n");
       navigator.clipboard?.writeText(lines).then(() => showToast("已复制取证溯源报告", "ok")).catch(() => {});
     }
-  });
-  modalEl.querySelector("#wm-rev-file")?.addEventListener("change", (e) => loadBlob(e.target.files?.[0]));
+  }, { signal });
+  modalEl.querySelector("#wm-rev-file")?.addEventListener("change", (e) => loadBlob(e.target.files?.[0]), { signal });
   saveBtn?.addEventListener("click", () => {
     const a = document.createElement("a");
     a.href = canvas.toDataURL("image/png");
     a.download = lastScan?.ok ? `watermark-${lastScan.traceId}.png` : "watermark-reveal.png";
     a.click();
-  });
+  }, { signal });
   gainEl?.addEventListener("input", () => {
     if (gainValEl) gainValEl.textContent = `${gainEl.value}x`;
     if (lastScan?.residual) renderHighPassCanvas(canvas, lastScan.residual, imgW, imgH, Number(gainEl.value || 36), Boolean(invEl.checked));
-  });
+  }, { signal });
   invEl?.addEventListener("change", () => {
     if (lastScan?.residual) renderHighPassCanvas(canvas, lastScan.residual, imgW, imgH, Number(gainEl.value || 36), Boolean(invEl.checked));
-  });
+  }, { signal });
 };

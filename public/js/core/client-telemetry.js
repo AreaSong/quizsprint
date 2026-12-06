@@ -145,6 +145,15 @@ const deriveFallbackTraceHex = (seed) => {
   return `${(h1 >>> 0).toString(16).padStart(8, "0")}${(h2 >>> 0).toString(16).padStart(4, "0").slice(0, 4)}`.slice(0, 12);
 };
 
+const ADMIN_WM_ROUTES = {
+  manage: "管理后台 · 试题管理",
+  import: "管理后台 · 批量导题",
+  users: "管理后台 · 组织与学员",
+  system: "管理后台 · 系统与维护"
+};
+let adminWmSeq = 0;
+let lastAdminWmCache = { key: "", traceId: "", createdAt: "" };
+
 /** 按后台配置与考场安全要求渲染双层防外泄水印（明示斜排水印 + 48px微格数字隐写暗水印，含防删防篡改守护） */
 export const syncSecurityWatermark = ({
   siteInfo, user, route = "", forceExamWatermark = false, blindExamWatermark = false, examTag = "",
@@ -153,7 +162,7 @@ export const syncSecurityWatermark = ({
   if (typeof document === "undefined") return;
   const pub = siteInfo?.securityPublic || {};
   const wm = pub.watermark || {};
-  const sceneKey = route === "exams" ? "exam" : route;
+  const sceneKey = route === "exams" ? "exam" : (ADMIN_WM_ROUTES[route] ? "admin" : route);
   const showVisible = Boolean(forceExamWatermark || (wm.enabled && Array.isArray(wm.scenes) && wm.scenes.includes(sceneKey)));
   const showBlind = Boolean(blindExamWatermark);
   if (!showVisible && !showBlind) { removeWatermark(); return; }
@@ -220,4 +229,32 @@ export const syncSecurityWatermark = ({
   wmObserver.observe(document.body, { childList: true });
   if (showBlind) wmObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-color-scheme"] });
   attachAttrWatch();
+};
+
+/** 路由级水印同步：进入管理后台页面时强制启用与正式考场同级的隐形数字暗水印，并签发服务端精准溯源档案 */
+export const syncRouteSecurityWatermark = ({ siteInfo, user, route = "", canAccessAdmin = false, issueAdminTrace = null } = {}) => {
+  const seq = ++adminWmSeq;
+  const pageLabel = ADMIN_WM_ROUTES[route];
+  if (!canAccessAdmin || !pageLabel) {
+    syncSecurityWatermark({ siteInfo, user, route });
+    return;
+  }
+  const cacheKey = `${user?.id || "admin"}|${route}`;
+  if (lastAdminWmCache.key === cacheKey && lastAdminWmCache.traceId) {
+    syncSecurityWatermark({
+      siteInfo, user, route, blindExamWatermark: true, examTag: pageLabel,
+      watermarkTraceId: lastAdminWmCache.traceId, watermarkCreatedAt: lastAdminWmCache.createdAt
+    });
+    return;
+  }
+  syncSecurityWatermark({ siteInfo, user, route, blindExamWatermark: true, examTag: pageLabel });
+  if (typeof issueAdminTrace !== "function") return;
+  Promise.resolve(issueAdminTrace({ route, pageLabel })).then((res) => {
+    if (seq !== adminWmSeq || !res?.traceId) return;
+    lastAdminWmCache = { key: cacheKey, traceId: res.traceId, createdAt: res.createdAt || "" };
+    syncSecurityWatermark({
+      siteInfo, user, route, blindExamWatermark: true, examTag: pageLabel,
+      watermarkTraceId: res.traceId, watermarkCreatedAt: res.createdAt || ""
+    });
+  }).catch(() => {});
 };

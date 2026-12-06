@@ -148,6 +148,7 @@ const buildPolicyFormHtml = (p, selfInfo, totpState) => {
           <label class="sec-check-chip"><input class="js-sp-wm-sc" type="checkbox" value="exam" ${checked(hasScene("exam"))}><span>考试</span></label>
           <label class="sec-check-chip"><input class="js-sp-wm-sc" type="checkbox" value="search" ${checked(hasScene("search"))}><span>搜题</span></label>
           <label class="sec-check-chip"><input class="js-sp-wm-sc" type="checkbox" value="banks" ${checked(hasScene("banks"))}><span>题库</span></label>
+          <label class="sec-check-chip"><input class="js-sp-wm-sc" type="checkbox" value="admin" ${checked(hasScene("admin"))}><span>管理后台（明水印）</span></label>
         </div>
         <input id="sp-wm-txt" value="${escapeHtml(p.watermark.customText || "")}" placeholder="水印附加文案（可选，默认已含姓名+账号+IP+设备ID）" maxlength="60">
         <div class="sec-check-row">

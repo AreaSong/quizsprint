@@ -1,10 +1,11 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
+import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { mountViewScope } from "../../core/view-host.js";
 import { openDiagnosticsModal } from "../../features/shell/diagnostics.js";
-import { iconSvg } from "../../ui/icons.js";
-import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { openChangelogModal } from "../../features/shell/site-shell.js";
+import { iconSvg } from "../../ui/icons.js";
 import { renderSegmentedHtml } from "../../ui/primitives.js";
+import { renderPaneHtml } from "../../ui/surfaces.js";
 
 const DEFAULT_ABOUT_INTRO =
   "建立这个网站的初心很简单：把大家平时整理的笔记、题库与复习心得收集到一起，打破资料零散难找的壁垒，让每一位同学都能随时刷题、查漏补缺——一起用、一起学习、一起进步。";
@@ -20,24 +21,57 @@ const PILLARS = [
   {
     icon: "book",
     title: "共学题库与多词秒搜",
-    desc: "按学期与科目井然有序地沉淀大家的题库、错题与个人笔记，支持空格多词组合检索、整题粘贴即搜与讲义导出。"
+    desc: "按学期与科目沉淀题库、错题与个人笔记，支持空格多词组合检索、整题粘贴即搜与讲义打印。",
+    tags: ["多词联合检索", "整题提纯", "讲义打印"],
+    actionLabel: "进入题库",
+    route: "banks"
   },
   {
     icon: "sparkles",
-    title: "全题型沉浸刷题与复习",
-    desc: "覆盖单选、多选、不定项、判断、填空、简答、实操、排序配对与交互实验题，配合右侧答题卡/笔记/AI 助教与沉浸模式专注提效。"
+    title: "10 类题型沉浸刷题",
+    desc: "覆盖单选、多选、不定项、判断、填空、简答、实操、排序、配对与交互实验题，右侧集成答题卡、笔记与 AI 助教。",
+    tags: ["全题型支持", "沉浸专注", "AI 助教"],
+    actionLabel: "开始刷题",
+    route: "practice"
   },
   {
     icon: "clock",
-    title: "严肃在线考场与自测",
-    desc: "支持个人模拟考与班级正式考场，提供全屏防切屏监考、单设备互斥防冒考、断点续考与自动/人工阅卷复盘。"
+    title: "严肃考场与防作弊守护",
+    desc: "支持个人模拟考与班级正式考场，内置全屏防切屏、单设备互斥接管、隐形溯源保护、断点续考与自动/人工阅卷。",
+    tags: ["全屏防切屏", "单端互斥", "隐形溯源"],
+    actionLabel: "进入考场",
+    route: "exams"
+  },
+  {
+    icon: "chart",
+    title: "多维学情与复习资产",
+    desc: "提供 180 天热力图、四场景有效学时分布、按章节与题型掌握分析，以及错题本、收藏夹、个人笔记与班级排行。",
+    tags: ["180 天热力图", "章节掌握", "错题与笔记"],
+    actionLabel: "查看学情",
+    route: "stats"
   },
   {
     icon: "layers",
-    title: "隐私优先与 18 套双色主题",
-    desc: "AI 助教密钥仅存于浏览器本地不上传服务器；内置 18 套浅/深双色护眼主题与 360° 环形主题色轮，Logo 与全站界面实时联动。"
+    title: "18 套双色主题与 360° 调色",
+    desc: "内置 18 套浅/深双色护眼预设与环形主题色轮，支持紧凑/标准/大字三档字号与布局密度，Logo 与全站界面实时联动。",
+    tags: ["18 套双色", "环形色轮", "字号密度"],
+    actionLabel: "立即调色",
+    action: "theme"
+  },
+  {
+    icon: "lock",
+    title: "隐私优先与账号安全守护",
+    desc: "个人 AI 密钥仅存当前浏览器本地不上传服务器；支持离线扫码 2FA、在线设备一键下线与带防篡改签名的本账号备份。",
+    tags: ["离线扫码 2FA", "防篡改签名", "设备管控"],
+    actionLabel: "安全设置",
+    route: "account",
+    routeParams: { tab: "security" }
   }
 ];
+
+const FB_STATUS_MAP = { unread: { label: "待查看", tone: "warn" }, read: { label: "已查阅", tone: "" }, resolved: { label: "已处理", tone: "ok" } };
+const FB_KIND_LABEL = Object.fromEntries(FEEDBACK_KINDS.map((k) => [k.value, k.label]));
+const fmtShortTime = (ts) => (formatShanghaiDateTime(ts) || String(ts || "")).slice(0, 16) || "-";
 
 const buildAboutLogoSvg = () => `
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" class="quizsprint-logo-about" role="img" aria-label="QuizSprint Logo">
@@ -63,7 +97,47 @@ const buildAboutLogoSvg = () => `
   </svg>
 `;
 
-const buildFeedbackCardHtml = (user, isAdmin, guestBlocked) => {
+const loadMyFeedbackList = async (modalEl, signal) => {
+  const box = modalEl.querySelector("#about-my-fb-box");
+  if (!box) return;
+  try {
+    const res = await apiRequest("/api/user/feedback?limit=20", { fresh: true, silent: true });
+    if (signal.aborted) return;
+    const items = res.items || [];
+    if (!items.length) {
+      box.innerHTML = '<div class="about-fb-hist-title">我的历史反馈</div><div class="muted-text" style="font-size:0.8rem;line-height:1.6;">暂无历史反馈记录，发送后可在此随时查看处理状态与管理员回复。</div>';
+      return;
+    }
+    box.innerHTML = `
+      <div class="about-fb-hist-title">我的历史反馈与回复 (${items.length})</div>
+      <div class="about-fb-list">
+        ${items.map((it) => {
+          const st = FB_STATUS_MAP[it.status] || { label: it.status, tone: "" };
+          const kLbl = FB_KIND_LABEL[it.kind] || (it.kind === "diagnostics" ? "问题诊断" : "留言");
+          return `
+            <div class="about-fb-item">
+              <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:4px;">
+                <div class="row-gap" style="gap:5px;"><span class="qs-tag">${escapeHtml(kLbl)}</span><span class="qs-tag ${st.tone ? `qs-tag--${st.tone}` : ""}">${st.label}</span></div>
+                <span class="muted-text" style="font-size:0.74rem;">${escapeHtml(fmtShortTime(it.createdAt))}</span>
+              </div>
+              <div style="font-size:0.82rem;white-space:pre-wrap;word-break:break-word;line-height:1.52;">${escapeHtml(it.content)}</div>
+              ${it.adminReply ? `<div class="about-fb-reply"><strong>管理员回复：</strong><div style="white-space:pre-wrap;margin-top:2px;">${escapeHtml(it.adminReply)}</div>${it.repliedAt ? `<div class="muted-text" style="font-size:0.72rem;margin-top:2px;">${escapeHtml(fmtShortTime(it.repliedAt))}</div>` : ""}</div>` : ""}
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+  } catch {
+    box.innerHTML = "";
+  }
+};
+
+const openFeedbackModal = (modalEl, { user, isAdmin, guestBlocked, ctx, viewSignal }) => {
+  if (!modalEl) return;
+  const mc = new AbortController();
+  const sig = mc.signal;
+  viewSignal.addEventListener("abort", () => mc.abort(), { once: true });
+
   const identityLabel = user
     ? `${user.nickname || user.username}（${user.username}）`
     : (isAdmin ? "管理员" : "未登录访客");
@@ -73,71 +147,111 @@ const buildFeedbackCardHtml = (user, isAdmin, guestBlocked) => {
     dataAttr: "fb-kind",
     ariaLabel: "反馈类型"
   });
-  return `
-    <section class="about-section" id="about-feedback-section">
-      <div class="about-section-head">
+
+  modalEl.innerHTML = `
+    <div class="modal-card about-fb-modal-card ${user ? "has-history" : ""}">
+      <div class="about-fb-head">
         <div>
-          <h3>联系管理员 / 反馈与建议</h3>
-          <span class="muted-text" style="font-size:0.7813rem;">留言直达后台收件箱；如遇报错可附带诊断日志一键上报</span>
+          <h3 style="margin:0;font-size:1rem;color:var(--ink);">联系管理员与反馈</h3>
+          <div class="muted-text" style="font-size:0.76rem;margin-top:2px;">错题纠错、题库需求或使用建议；如遇报错可附带脱敏诊断日志</div>
         </div>
-        <button type="button" id="about-open-diag-btn" class="qs-btn qs-btn--secondary qs-btn--sm">问题诊断上报</button>
+        <div class="row-gap" style="gap:6px;">
+          <button type="button" id="about-open-diag-btn" class="qs-btn qs-btn--secondary qs-btn--sm">问题诊断上报</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-close-fb">关闭</button>
+        </div>
       </div>
       ${guestBlocked ? `
-        <div class="qs-subpanel row-gap" style="justify-content:space-between;">
+        <div class="qs-subpanel row-gap" style="justify-content:space-between;margin-top:14px;">
           <span class="muted-text" style="font-size:0.8125rem;">当前站点仅限登录用户发送站内反馈，登录后即可向管理员留言。</span>
           <button type="button" id="about-fb-login" class="qs-btn qs-btn--primary qs-btn--sm">去登录</button>
         </div>
       ` : `
-        <form id="about-fb-form" class="stack-form">
-          <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
-            ${kindSegHtml}
-            <span class="qs-tag">发送身份：${escapeHtml(identityLabel)}</span>
-          </div>
-          ${(!user && !isAdmin) ? `
-            <label><span>你的称呼（可选，方便管理员认识你）</span>
-              <input id="about-fb-guest" maxlength="32" placeholder="例如：软件 2301 小明">
-            </label>
-          ` : ""}
-          <label><span>留言内容（最多 2000 字）</span>
-            <textarea id="about-fb-content" rows="5" maxlength="2000" required placeholder="欢迎反馈错题纠错、想新增的科目题库、功能建议或任何使用问题..."></textarea>
-          </label>
-          <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
-            <span id="about-fb-status" class="muted-text" style="font-size:0.78rem;">管理员可在「系统与维护」查看并回复</span>
-            <button type="submit" id="about-fb-submit" class="qs-btn qs-btn--primary qs-btn--sm">发送给管理员</button>
-          </div>
-        </form>
-        ${user ? '<div id="about-my-fb-box" class="stack-form" style="margin-top:8px;padding-top:10px;border-top:1px dashed var(--line);"></div>' : ""}
-      `}
-    </section>
-  `;
-};
-
-const FB_STATUS_MAP = { unread: { label: "待查看", tone: "warn" }, read: { label: "已查阅", tone: "" }, resolved: { label: "已处理", tone: "ok" } };
-const FB_KIND_LABEL = Object.fromEntries(FEEDBACK_KINDS.map((k) => [k.value, k.label]));
-
-const loadMyFeedbackList = async (container, signal) => {
-  const box = container.querySelector("#about-my-fb-box");
-  if (!box) return;
-  try {
-    const res = await apiRequest("/api/user/feedback?limit=20", { fresh: true, silent: true });
-    if (signal?.aborted) return;
-    const items = res.items || [];
-    if (!items.length) { box.innerHTML = '<div class="muted-text" style="font-size:0.8rem;">暂无本人历史反馈记录。</div>'; return; }
-    box.innerHTML = `<strong style="font-size:0.85rem;">我的历史反馈与回复（${items.length}）</strong>` + items.map((it) => {
-      const st = FB_STATUS_MAP[it.status] || { label: it.status, tone: "" };
-      const kLbl = FB_KIND_LABEL[it.kind] || (it.kind === "diagnostics" ? "问题诊断" : "留言");
-      return `
-        <div class="about-fb-item">
-          <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:4px;">
-            <div class="row-gap" style="gap:5px;"><span class="qs-tag">${escapeHtml(kLbl)}</span><span class="qs-tag ${st.tone ? `qs-tag--${st.tone}` : ""}">${st.label}</span></div>
-            <span class="muted-text" style="font-size:0.75rem;">${escapeHtml(formatShanghaiDateTime(it.createdAt) || it.createdAt)}</span>
-          </div>
-          <div style="font-size:0.84rem;white-space:pre-wrap;word-break:break-word;line-height:1.5;">${escapeHtml(it.content)}</div>
-          ${it.adminReply ? `<div class="about-fb-reply"><strong>管理员回复：</strong><div style="white-space:pre-wrap;margin-top:2px;">${escapeHtml(it.adminReply)}</div>${it.repliedAt ? `<div class="muted-text" style="font-size:0.72rem;margin-top:2px;">${escapeHtml(formatShanghaiDateTime(it.repliedAt))}</div>` : ""}</div>` : ""}
+        <div class="about-fb-grid ${user ? "" : "is-single"}" style="margin-top:14px;">
+          <form id="about-fb-form" class="stack-form">
+            <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
+              ${kindSegHtml}
+              <span class="qs-tag">${escapeHtml(identityLabel)}</span>
+            </div>
+            ${(!user && !isAdmin) ? `
+              <label><span>你的称呼（可选，方便管理员认识你）</span>
+                <input id="about-fb-guest" maxlength="32" placeholder="例如：软件 2301 小明">
+              </label>
+            ` : ""}
+            <div class="about-fb-field">
+              <div class="about-fb-label-row">
+                <label for="about-fb-content">留言内容</label>
+                <span id="about-fb-count" class="muted-text">0 / 2000</span>
+              </div>
+              <textarea id="about-fb-content" rows="6" maxlength="2000" required placeholder="欢迎反馈错题纠错、想新增的科目题库、功能建议或任何使用问题（Ctrl / Cmd + Enter 快捷发送）..."></textarea>
+            </div>
+            <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
+              <span id="about-fb-status" class="muted-text" style="font-size:0.75rem;">留言将送达站点管理员${user ? "，回复会同步显示在右侧" : ""}</span>
+              <button type="submit" id="about-fb-submit" class="qs-btn qs-btn--primary qs-btn--sm">发送给管理员</button>
+            </div>
+          </form>
+          ${user ? '<div id="about-my-fb-box" class="about-fb-history"><div class="muted-text" style="font-size:0.8rem;">正在加载历史反馈...</div></div>' : ""}
         </div>
-      `;
-    }).join("");
-  } catch { box.innerHTML = ""; }
+      `}
+    </div>
+  `;
+  modalEl.hidden = false;
+
+  const close = () => { mc.abort(); modalEl.hidden = true; modalEl.innerHTML = ""; };
+  modalEl.querySelectorAll(".js-close-fb").forEach((b) => b.addEventListener("click", close, { signal: sig }));
+  modalEl.addEventListener("click", (e) => { if (e.target === modalEl) close(); }, { signal: sig });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); close(); } }, { signal: sig });
+
+  modalEl.querySelector("#about-open-diag-btn")?.addEventListener("click", () => { close(); openDiagnosticsModal(); }, { signal: sig });
+  modalEl.querySelector("#about-fb-login")?.addEventListener("click", () => { close(); ctx.onRequireUserLogin?.(); }, { signal: sig });
+
+  let selectedKind = FEEDBACK_KINDS[0].value;
+  modalEl.querySelectorAll("[data-fb-kind]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedKind = btn.dataset.fbKind;
+      modalEl.querySelectorAll("[data-fb-kind]").forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle("is-active", on);
+        b.setAttribute("aria-selected", on ? "true" : "false");
+      });
+    }, { signal: sig });
+  });
+
+  const formEl = modalEl.querySelector("#about-fb-form");
+  const contentEl = modalEl.querySelector("#about-fb-content");
+  const countEl = modalEl.querySelector("#about-fb-count");
+  const syncCount = () => { if (countEl && contentEl) countEl.textContent = `${contentEl.value.length} / 2000`; };
+  contentEl?.focus();
+  contentEl?.addEventListener("input", syncCount, { signal: sig });
+  contentEl?.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); formEl?.requestSubmit(); }
+  }, { signal: sig });
+
+  formEl?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const guestEl = modalEl.querySelector("#about-fb-guest");
+    const submitBtn = modalEl.querySelector("#about-fb-submit");
+    const statusEl = modalEl.querySelector("#about-fb-status");
+    const content = contentEl?.value.trim() || "";
+    if (!content) return showToast("请先填写留言内容", "bad");
+    submitBtn.disabled = true;
+    try {
+      await apiRequest("/api/feedback", {
+        method: "POST",
+        body: JSON.stringify({ kind: selectedKind, content, guestName: guestEl?.value.trim() || "", route: "#about" })
+      });
+      if (sig.aborted) return;
+      if (contentEl) { contentEl.value = ""; syncCount(); }
+      if (statusEl) statusEl.textContent = "已成功送达管理员收件箱，感谢你的反馈！";
+      showToast("留言已发送给管理员", "ok");
+      if (user) loadMyFeedbackList(modalEl, sig);
+    } catch (err) {
+      if (!sig.aborted) showToast(err.message, "bad");
+    } finally {
+      submitBtn.disabled = false;
+    }
+  }, { signal: sig });
+
+  if (user) loadMyFeedbackList(modalEl, sig);
 };
 
 export const renderAboutView = (container, ctx) => {
@@ -150,126 +264,125 @@ export const renderAboutView = (container, ctx) => {
   const introText = String(cfg.aboutIntro || "").trim() || DEFAULT_ABOUT_INTRO;
   const user = getCloudUser();
   const guestBlocked = cfg.allowGuestBrowse === false && !user && !ctx.isAdmin;
+  const banks = Array.isArray(ctx.banks) ? ctx.banks : [];
+  const subjects = Array.isArray(ctx.subjects) ? ctx.subjects : [];
+  const totalQuestions = banks.reduce((sum, b) => sum + Number(b.questionCount || 0), 0);
+  const showMetrics = !guestBlocked && (banks.length > 0 || subjects.length > 0);
 
-  container.innerHTML = `
-    <div class="view-scroll" style="padding-right:4px;">
-      <div class="about-shell qs-split qs-split--balanced">
-        <div class="about-left-col">
-          <section class="about-hero">
-            <div class="about-hero-top">
-              <div class="about-logo-badge">${buildAboutLogoSvg()}</div>
-              <div class="about-hero-meta">
-                <h1 class="about-hero-title">
-                  <span>${escapeHtml(name)}</span>
-                  <span class="qs-tag qs-tag--accent">v${escapeHtml(version)}</span>
-                  <span class="qs-tag">由 AreaSong 设计与维护</span>
-                </h1>
-                <div class="about-hero-sub">${escapeHtml(sub)} · MIT License · 共学题库与笔记平台</div>
-              </div>
-            </div>
-            <p class="about-hero-intro">${escapeHtml(introText)}</p>
-            <div class="about-hero-actions">
-              <button type="button" class="qs-btn qs-btn--primary qs-btn--sm" data-route="banks">返回题库中心</button>
-              <button type="button" id="about-open-log" class="qs-btn qs-btn--secondary qs-btn--sm">查看更新日志</button>
-              <button type="button" id="about-open-theme" class="qs-btn qs-btn--ghost qs-btn--sm">外观与环形色轮</button>
-              ${ctx.isAdmin ? '<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-route="system">后台编辑简介</button>' : ""}
-            </div>
-          </section>
+  const heroStats = showMetrics
+    ? [
+        [String(subjects.length), "已建科目"],
+        [String(banks.length), "沉淀题库"],
+        [String(totalQuestions), "累计试题"],
+        ["10 / 18", "题型 / 主题"]
+      ]
+    : [
+        ["10 类", "全题型覆盖"],
+        ["18 套", "双色主题"],
+        ["离线", "2FA 扫码"],
+        ["本地", "AI 密钥存储"]
+      ];
 
-          <section class="about-pillars" aria-label="平台特点">
-            ${PILLARS.map((p) => `
-              <article class="about-pillar">
-                <div class="about-pillar-head">
-                  <span class="about-pillar-icon" aria-hidden="true">${iconSvg(p.icon, 15)}</span>
-                  <span>${escapeHtml(p.title)}</span>
-                </div>
-                <p>${escapeHtml(p.desc)}</p>
-              </article>
-            `).join("")}
-          </section>
-
-          <section class="about-section" id="about-disclaimer">
-            <div class="about-section-head">
-              <h3>免责声明与使用规范</h3>
-              <span class="qs-tag">学习交流 · 严禁商用与作弊</span>
-            </div>
-            <div class="about-disclaimer-grid">
-              <div class="about-disclaimer-item">
-                <strong>1. 使用定位</strong>
-                本平台（${escapeHtml(name)}）及配套脚本仅供创作者本人学习、技术研究与同学间日常笔记整理、复习交流使用。
-              </div>
-              <div class="about-disclaimer-item">
-                <strong>2. 严禁用途</strong>
-                严禁将本项目用于任何商业盈利、付费售卖或公开盗版传播，严禁用于任何正式考试作弊或违反法律法规与校纪校规的行为。
-              </div>
-              <div class="about-disclaimer-item">
-                <strong>3. 内容免责</strong>
-                系统本身不内置也不提供任何第三方受版权保护的真题或商业题库；所有试题与笔记均由部署者/使用者自行整理导入与维护，相关合规责任由使用者自行承担。
-              </div>
-              <div class="about-disclaimer-item">
-                <strong>4. 隐私与自托管</strong>
-                AI 大模型 API Key 仅保存于当前浏览器本地（<code>localStorage</code>），服务端不会保存或透传个人密钥；自托管部署者请妥善保管服务器凭据与数据备份。
-              </div>
-            </div>
-          </section>
+  const pageBodyHtml = `
+    <div class="about-canvas">
+      <section class="about-hero-banner">
+        <div class="about-logo-badge">${buildAboutLogoSvg()}</div>
+        <div class="about-hero-main">
+          <h1 class="about-hero-title">
+            <span>${escapeHtml(name)}</span>
+            <span class="qs-tag qs-tag--accent">v${escapeHtml(version)}</span>
+            <span class="qs-tag">由 AreaSong 设计与维护</span>
+          </h1>
+          <div class="about-hero-sub">${escapeHtml(sub)} · 保留所有权利（All Rights Reserved） · 仅限内部学习交流</div>
+          <p class="about-hero-intro">${escapeHtml(introText)}</p>
+          <div class="about-hero-actions">
+            <button type="button" id="about-open-fb" class="qs-btn qs-btn--primary qs-btn--sm">联系与反馈</button>
+            <button type="button" id="about-open-log" class="qs-btn qs-btn--secondary qs-btn--sm">查看更新日志</button>
+            ${ctx.isAdmin ? '<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-route="system">编辑站点简介</button>' : ""}
+          </div>
         </div>
+        <div class="about-hero-stats" aria-label="平台概况">
+          ${heroStats.map(([val, lbl]) => `<div class="about-stat-cell"><strong>${escapeHtml(val)}</strong><span>${escapeHtml(lbl)}</span></div>`).join("")}
+        </div>
+      </section>
 
-        <aside class="about-right-col">
-          ${buildFeedbackCardHtml(user, ctx.isAdmin, guestBlocked)}
-        </aside>
-      </div>
+      <section class="about-sec">
+        <div class="about-pillars" aria-label="平台特点">
+          ${PILLARS.map((p, idx) => `
+            <article class="about-pillar js-about-pillar" tabindex="0" role="button" data-pillar-idx="${idx}" aria-label="${escapeHtml(p.title)}：${escapeHtml(p.actionLabel)}">
+              <div class="about-pillar-head">
+                <span class="about-pillar-icon" aria-hidden="true">${iconSvg(p.icon, 15)}</span>
+                <span>${escapeHtml(p.title)}</span>
+              </div>
+              <p>${escapeHtml(p.desc)}</p>
+              <div class="about-pillar-foot">
+                <div class="about-pillar-tags">
+                  ${p.tags.map((t) => `<span class="about-pillar-chip">${escapeHtml(t)}</span>`).join("")}
+                </div>
+                <span class="about-pillar-go" aria-hidden="true">${escapeHtml(p.actionLabel)} →</span>
+              </div>
+            </article>
+          `).join("")}
+        </div>
+      </section>
+
+      <section class="about-sec" id="about-disclaimer">
+        <div class="row-between" style="gap:8px;flex-wrap:wrap;">
+          <span class="acct-group-lbl">版权声明与使用规范</span>
+          <span class="qs-tag">All Rights Reserved · 禁止分发与商用</span>
+        </div>
+        <div class="about-disclaimer-grid">
+          <div class="about-disclaimer-item">
+            <strong>1. 使用定位</strong>
+            本平台（${escapeHtml(name)}）及配套脚本仅供创作者本人及经授权的内部同学用于日常笔记整理、刷题与复习交流。
+          </div>
+          <div class="about-disclaimer-item">
+            <strong>2. 版权与非分发声明</strong>
+            本软件保留所有权利（All Rights Reserved）。未经作者书面许可，严禁任何形式的复制、二次分发、镜像传播、商业盈利或用于正式考试作弊。
+          </div>
+          <div class="about-disclaimer-item">
+            <strong>3. 内容免责</strong>
+            系统本身不内置也不提供任何第三方受版权保护的真题或商业题库；所有试题与笔记均由使用者自行整理维护，合规责任自负。
+          </div>
+          <div class="about-disclaimer-item">
+            <strong>4. 隐私与本地优先</strong>
+            个人 AI 大模型 API Key 仅保存于当前浏览器本地，服务端不会留存或透传个人密钥；账号学习进度备份附带防篡改签名，仅限本账号恢复。
+          </div>
+        </div>
+      </section>
     </div>
   `;
 
-  container.querySelector("#about-open-log")?.addEventListener("click", () => openChangelogModal(info, ctx.isAdmin), { signal });
-  container.querySelector("#about-open-theme")?.addEventListener("click", (e) => {
-    e.stopPropagation();
-    document.getElementById("appearance-btn")?.click();
-  }, { signal });
-  container.querySelector("#about-open-diag-btn")?.addEventListener("click", () => openDiagnosticsModal(), { signal });
-  container.querySelector("#about-fb-login")?.addEventListener("click", () => ctx.onRequireUserLogin?.(), { signal });
+  container.innerHTML = `
+    ${renderPaneHtml({ bodyHtml: pageBodyHtml, bodyClass: "about-page-body" })}
+    <div id="about-fb-modal" class="modal-backdrop" hidden></div>
+  `;
 
-  let selectedKind = FEEDBACK_KINDS[0].value;
-  container.querySelectorAll("[data-fb-kind]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      selectedKind = btn.dataset.fbKind;
-      container.querySelectorAll("[data-fb-kind]").forEach((b) => {
-        const on = b === btn;
-        b.classList.toggle("is-active", on);
-        b.setAttribute("aria-selected", on ? "true" : "false");
-      });
+  const modalEl = container.querySelector("#about-fb-modal");
+  container.querySelector("#about-open-log")?.addEventListener("click", () => openChangelogModal(info, ctx.isAdmin), { signal });
+  container.querySelector("#about-open-fb")?.addEventListener("click", () => {
+    openFeedbackModal(modalEl, { user, isAdmin: Boolean(ctx.isAdmin), guestBlocked, ctx, viewSignal: signal });
+  }, { signal });
+
+  container.querySelectorAll(".js-about-pillar").forEach((card) => {
+    card.addEventListener("pointermove", (e) => {
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty("--mx", `${Math.round(e.clientX - rect.left)}px`);
+      card.style.setProperty("--my", `${Math.round(e.clientY - rect.top)}px`);
+    }, { signal });
+    const trigger = (e) => {
+      const p = PILLARS[Number(card.dataset.pillarIdx)];
+      if (!p) return;
+      if (p.action === "theme") {
+        e.stopPropagation();
+        ctx.onToggleTheme?.();
+        return;
+      }
+      if (p.route) ctx.onNavigate?.(p.route, p.routeParams || {});
+    };
+    card.addEventListener("click", trigger, { signal });
+    card.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); trigger(e); }
     }, { signal });
   });
-
-  container.querySelector("#about-fb-form")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const contentEl = container.querySelector("#about-fb-content");
-    const guestEl = container.querySelector("#about-fb-guest");
-    const submitBtn = container.querySelector("#about-fb-submit");
-    const statusEl = container.querySelector("#about-fb-status");
-    const content = contentEl?.value.trim() || "";
-    if (!content) return showToast("请先填写留言内容", "bad");
-    submitBtn.disabled = true;
-    try {
-      await apiRequest("/api/feedback", {
-        method: "POST",
-        body: JSON.stringify({
-          kind: selectedKind,
-          content,
-          guestName: guestEl?.value.trim() || "",
-          route: "#about"
-        })
-      });
-      if (signal.aborted) return;
-      if (contentEl) contentEl.value = "";
-      if (statusEl) statusEl.textContent = "已成功送达管理员收件箱，感谢你的反馈！";
-      showToast("留言已发送给管理员", "ok");
-      if (user) loadMyFeedbackList(container, signal);
-    } catch (err) {
-      if (!signal.aborted) showToast(err.message, "bad");
-    } finally {
-      submitBtn.disabled = false;
-    }
-  }, { signal });
-  if (user) loadMyFeedbackList(container, signal);
 };

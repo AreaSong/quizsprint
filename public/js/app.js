@@ -3,7 +3,7 @@ import { apiRequest, escapeHtml, fetchBankQuestionsSafe, getCloudUser, getFeatur
 import { applyAppearance, closeAppearanceDrawer, cycleTheme, initAppearanceControl, openAppearanceDrawer, refreshAppearanceMenu } from "./features/appearance/appearance.js";
 import { openEasterCatalogModal } from "./features/easter/easter-catalog.js";
 import { openDiagnosticsModal } from "./features/shell/diagnostics.js";
-import { initClientTelemetry, syncSecurityWatermark } from "./core/client-telemetry.js";
+import { initClientTelemetry, syncRouteSecurityWatermark } from "./core/client-telemetry.js";
 import { initGlobalModalDismiss } from "./ui/dialog.js";
 import { initDiagnostics } from "./features/shell/diagnostics.js";
 import { initEasterEggs } from "./features/easter/easter-eggs.js";
@@ -45,6 +45,7 @@ const ADMIN_ROUTES = new Set(["manage", "import", "users", "system"]);
 const appMain = document.getElementById("app-main");
 const topAdminBtn = document.getElementById("top-admin-btn");
 const adminSubbar = document.getElementById("admin-subbar");
+const adminSubbarActions = document.getElementById("admin-subbar-actions");
 const focusBarLeft = document.getElementById("focus-bar-left");
 const focusTitleEl = document.getElementById("focus-title");
 const focusBackBtn = document.getElementById("focus-back-btn");
@@ -269,9 +270,12 @@ const navigate = async (route, params = {}, { fromHash = false } = {}) => {
   renderCurrentView();
 };
 
+const issueAdminWmTrace = (body) => apiRequest("/api/admin/watermark-traces/issue", { method: "POST", body: JSON.stringify(body), silent: true });
+const syncCurrentWatermark = () => syncRouteSecurityWatermark({ siteInfo: appState.siteInfo, user: getCloudUser(), route: appState.route, canAccessAdmin: appState.canAccessAdmin, issueAdminTrace: issueAdminWmTrace });
+
 const renderCurrentView = () => {
   syncShellMode(appState.route, appState.routeParams);
-  syncSecurityWatermark({ siteInfo: appState.siteInfo, user: getCloudUser(), route: appState.route });
+  syncCurrentWatermark();
   const ctx = {
     banks: appState.banks,
     subjects: appState.subjects,
@@ -294,10 +298,12 @@ const renderCurrentView = () => {
     onRequireUserLogin: () => openAccountModal(false),
     onOpenAi: openAiModal,
     onToggleTheme: () => { if (!appearanceMenu) return cycleTheme(); if (appearanceMenu.hidden) openAppearanceDrawer(appearanceMenu); else closeAppearanceDrawer(appearanceMenu); },
+    adminSubbarActions,
     onUpdateProbeChanged: (probe) => updateWatcher.setProbe(probe)
   };
 
   cleanupActiveViewScope();
+  if (adminSubbarActions) adminSubbarActions.innerHTML = "";
   const seq = ++routeRenderSeq;
   if (appState.siteInfo?.siteConfig?.allowGuestBrowse === false && !ctx.isLoggedIn && appState.route !== "about") {
     appMain.innerHTML = `<div class="panel empty-state"><strong style="font-size:1rem;">站点已开启仅登录访问</strong><p class="muted-text" style="margin:0;">管理员关闭了访客浏览，请先登录账号后查看题库与练习。</p><button type="button" id="guest-go-login" class="btn primary tiny">立即登录</button></div>`;
@@ -480,7 +486,7 @@ const bootstrap = async () => {
   await refreshAuth(true);
   await refreshBanks();
   await preloadView;
-  window.addEventListener("qs-site-info-refresh", async () => { await refreshSiteInfo(true); syncSecurityWatermark({ siteInfo: appState.siteInfo, user: getCloudUser(), route: appState.route }); });
+  window.addEventListener("qs-site-info-refresh", async () => { await refreshSiteInfo(true); syncCurrentWatermark(); });
   window.addEventListener("hashchange", syncRouteFromHash);
   if (hasNavigatedOnce) renderCurrentView();
   else syncRouteFromHash();

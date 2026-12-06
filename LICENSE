@@ -1,21 +1,28 @@
-MIT License
+Copyright (c) 2026 AreaSong. All Rights Reserved.
 
-Copyright (c) 2026 AreaSong (QuizSprint Contributors)
+版权所有 (c) 2026 AreaSong，保留所有权利。
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+本软件及其全部源代码、界面设计、文档与配套脚本（统称“本软件”）均为版权所有者的专有作品，不采用任何开源或可分发许可证。
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. 授权范围
+   本软件仅供版权所有者本人及经版权所有者明确授权的同学、组织成员在内部用于日常学习、笔记整理与复习交流。
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. 禁止行为
+   未经版权所有者事先书面许可，任何个人或组织均不得：
+   - 复制、再分发（Redistribute）、公开传播、镜像、转载或二次打包发布本软件的全部或部分内容；
+   - 将本软件用于任何商业用途、收费服务、盈利性培训或对外提供托管服务（SaaS）；
+   - 修改、反编译、去除或篡改本软件中的版权声明、标识及安全防护机制后对外发布；
+   - 将本软件用于任何正式考试作弊或违反法律法规与校纪校规的用途。
+
+3. 免责声明
+   本软件按“现状”（AS IS）提供，不附带任何明示或默示的担保。因使用本软件或自行导入第三方题库内容而产生的任何直接或间接责任，均由使用者自行承担。
+
+---
+
+PROPRIETARY LICENSE — ALL RIGHTS RESERVED
+
+This software and its associated source code, design assets, documentation, and scripts (the "Software") are proprietary and confidential to AreaSong.
+
+No license or right is granted to copy, modify, publish, distribute, sublicense, sell, mirror, or make the Software available to third parties without the prior express written permission of the copyright holder. Unauthorized copying, redistribution, or commercial use of this Software, via any medium, is strictly prohibited.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.

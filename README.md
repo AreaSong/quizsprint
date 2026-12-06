@@ -90,7 +90,7 @@ docker compose up -d --build
 - 🛠 **[协作开发规范 (AGENTS.md)](./AGENTS.md)** — 四层目录蓝图、更新日志规范与提交前强制验证门禁
 - 🤝 **[参与贡献指南 (CONTRIBUTING.md)](./CONTRIBUTING.md)** — 本地开发、PR 清单与工程红线说明
 - 🔒 **[安全漏洞披露策略 (SECURITY.md)](./SECURITY.md)** — 支持版本、私密漏洞上报流程与自托管安全基线
-- 📄 **[开源协议 (LICENSE)](./LICENSE)** — MIT License
+- 📄 **[版权与许可声明 (LICENSE)](./LICENSE)** — All Rights Reserved（保留所有权利，未经书面授权禁止分发与商用）
 
 ## 外部 CRUD API 与油猴联动
 

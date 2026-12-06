@@ -144,6 +144,46 @@ test("数字盲水印全链路：开考签发 12 位溯源编号，管理员扫�
     assert.equal(adminLookup.payload.trace.deviceId, "DEV-HOST99");
     assert.equal(adminLookup.payload.trace.examTitle, "保密期中考试");
     assert.match(adminLookup.payload.trace.deviceSummary, /Chrome/);
+
+    // 管理后台防泄密暗水印：分级管理员与超管进入后台均签发溯源编号，仅超管可反查 admin:* 档案
+    const { user: scopedMgr } = userStore.register({ username: "orgmgr1", password: "Password123", nickname: "年级管理员" });
+    const orgRes = await call("POST", "/api/admin/orgs", { name: "计算机学院", level: "college" }, { admin: true });
+    assert.equal(orgRes.status, 200);
+    const assignRes = await call("PUT", `/api/admin/orgs/${orgRes.payload.unit.id}/managers`, { userIds: [scopedMgr.id] }, { admin: true });
+    assert.equal(assignRes.status, 200);
+    const mgrCookie = buildUserCookie(createUserToken(scopedMgr), false).split(";")[0];
+
+    // 普通学员无法签发后台水印
+    const stuIssueDeny = await call("POST", "/api/admin/watermark-traces/issue", { route: "manage" }, { cookie: stuCookie });
+    assert.ok(stuIssueDeny.status === 401 || stuIssueDeny.status === 403);
+
+    // 分级管理员进入组织与学员管理页签发后台隐形盲水印
+    const mgrIssue = await call("POST", "/api/admin/watermark-traces/issue", { route: "users" }, {
+      cookie: mgrCookie,
+      headers: {
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edge/131.0.0.0",
+        "x-client-meta": JSON.stringify({ deviceId: "DEV-ADM007", platform: "Windows", mobile: false })
+      }
+    });
+    assert.equal(mgrIssue.status, 200);
+    assert.match(mgrIssue.payload.traceId, /^[0-9a-f]{12}$/);
+    const admGrid = encodeBlindWatermarkGrid(mgrIssue.payload.traceId, Date.parse(mgrIssue.payload.createdAt));
+    const admDec = decodeBlindWatermarkFromRgba(synthExamScreenshot(admGrid, { w: 96, h: 96, bg: [15, 23, 42], offX: 13, offY: 21 }), 96, 96);
+    assert.equal(admDec.ok, true);
+    assert.equal(admDec.traceId, mgrIssue.payload.traceId);
+
+    // 分级管理员无权反查 admin:* 后台溯源档案（防越权窥探其他管理员 IP/设备）
+    const mgrLookupDeny = await call("GET", `/api/admin/watermark-traces/${admDec.traceId}`, {}, { cookie: mgrCookie });
+    assert.equal(mgrLookupDeny.status, 403);
+
+    // 超级管理员可反查完整后台溯源档案（含管理员账号、页面、设备与精确时间）
+    const superLookup = await call("GET", `/api/admin/watermark-traces/${admDec.traceId}`, {}, { admin: true });
+    assert.equal(superLookup.status, 200);
+    assert.equal(superLookup.payload.trace.examId, "admin:users");
+    assert.equal(superLookup.payload.trace.examTitle, "管理后台 · 组织与学员");
+    assert.equal(superLookup.payload.trace.username, "orgmgr1");
+    assert.equal(superLookup.payload.trace.studentNo, "分级管理员");
+    assert.equal(superLookup.payload.trace.deviceId, "DEV-ADM007");
   } finally {
     closeAllDbs();
     fs.rmSync(tmpDir, { recursive: true, force: true });
