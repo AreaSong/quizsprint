@@ -5,7 +5,7 @@ import { iconSvg } from "../../ui/icons.js";
 import { mountCascadeOrgFilter } from "../../ui/org-picker.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
-import { hydrateLearningRailCounts, renderLearningTopHeadHtml } from "./learning-hub-bar.js";
+import { hydrateLearningRailCounts, renderLearningTopHeadHtml, syncLearningUrlTab } from "./learning-hub-bar.js";
 import { openMySubmissionsModal } from "../exams/exam-submissions-modal.js";
 import {
   formatDaySummary,
@@ -157,7 +157,10 @@ export const renderStatsView = async (container, ctx = {}) => {
   let trendMetric = (total30 < 5 && Number(detail.timeSummary?.month?.seconds || 0) >= 120) ? "seconds" : "answered";
   let timeScope = "month";
   let selectedHotBank = "";
-  const expandedBanks = new Set();
+  let bankSort = "weak";
+  let bankSubject = "";
+  const masteryAll = detail.bankMastery || [];
+  const expandedBanks = new Set(masteryAll.length <= 3 ? masteryAll.map((b) => b.bankId) : (masteryAll[0] ? [masteryAll[0].bankId] : []));
 
   const startHotPractice = (bankId) => {
     const targetBank = bankId || hotList[0]?.bankId;
@@ -205,7 +208,7 @@ export const renderStatsView = async (container, ctx = {}) => {
         </div>
       `;
     }
-    if (activeTab === "banks") return renderBankMasteryTabHtml(detail.bankMastery || [], expandedBanks);
+    if (activeTab === "banks") return renderBankMasteryTabHtml(detail.bankMastery || [], expandedBanks, { sortBy: bankSort, subjectFilter: bankSubject });
     if (activeTab === "types") {
       return `
         <div class="stats-stack">
@@ -241,6 +244,12 @@ export const renderStatsView = async (container, ctx = {}) => {
         </div>
       </div>
     `;
+  };
+
+  const setActiveTab = (nextTab) => {
+    activeTab = nextTab;
+    syncLearningUrlTab("stats", activeTab === "overview" ? "" : activeTab);
+    renderPage();
   };
 
   const renderPage = (preserveScroll = false) => {
@@ -406,22 +415,21 @@ export const renderStatsView = async (container, ctx = {}) => {
       if (!btn) return;
       e.stopPropagation();
       const next = btn.dataset.statsTab;
-      if (next && next !== activeTab) { activeTab = next; renderPage(); }
+      if (next && next !== activeTab) setActiveTab(next);
     }, { signal });
     container.querySelector("#stats-toggle-all-ch")?.addEventListener("click", () => {
       if (expandedBanks.size) expandedBanks.clear();
       else (detail.bankMastery || []).forEach((b) => expandedBanks.add(b.bankId));
       renderPage(true);
     }, { signal });
-    container.querySelectorAll(".js-goto-stab").forEach((b) => b.addEventListener("click", () => { activeTab = b.dataset.target || "banks"; renderPage(); }, { signal }));
+    container.querySelectorAll(".js-goto-stab").forEach((b) => b.addEventListener("click", () => setActiveTab(b.dataset.target || "banks"), { signal }));
     container.querySelectorAll(".js-goto-bank").forEach((b) => b.addEventListener("click", () => {
       if (b.dataset.bank) expandedBanks.add(b.dataset.bank);
-      activeTab = "banks";
-      renderPage();
+      setActiveTab("banks");
     }, { signal }));
     container.querySelector("#stats-guest-ranking")?.addEventListener("click", () => onNavigate?.("ranking"), { signal });
     container.querySelector("#stats-guest-login")?.addEventListener("click", () => onRequireUserLogin?.(), { signal });
-    container.querySelector("#stats-go-exams-tab")?.addEventListener("click", () => { activeTab = "exams"; renderPage(); }, { signal });
+    container.querySelector("#stats-go-exams-tab")?.addEventListener("click", () => setActiveTab("exams"), { signal });
     container.querySelector("#stats-open-subs-modal")?.addEventListener("click", () => openMySubmissionsModal(modal).catch((err) => showToast(err.message, "bad")), { signal });
     container.querySelectorAll(".js-stat-exam-detail").forEach((b) => b.addEventListener("click", () => openMySubmissionsModal(modal, b.dataset.sid).catch((err) => showToast(err.message, "bad")), { signal }));
 
@@ -436,6 +444,14 @@ export const renderStatsView = async (container, ctx = {}) => {
     bindTimeBreakdownEvents();
     bindHotWrongEvents();
 
+    container.querySelector("#stats-bank-subject")?.addEventListener("change", (e) => {
+      bankSubject = e.target.value;
+      renderPage(true);
+    }, { signal });
+    container.querySelectorAll(".js-bank-sort").forEach((b) => b.addEventListener("click", () => {
+      bankSort = b.dataset.bsort || "weak";
+      renderPage(true);
+    }, { signal }));
     container.querySelectorAll(".js-toggle-chapters").forEach((b) => b.addEventListener("click", () => {
       const id = b.dataset.bank;
       if (expandedBanks.has(id)) expandedBanks.delete(id); else expandedBanks.add(id);

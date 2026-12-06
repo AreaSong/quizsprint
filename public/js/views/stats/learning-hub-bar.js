@@ -1,4 +1,5 @@
 import { apiRequest, getCloudUser } from "../../api.js";
+import { buildHashForRoute } from "../../core/router-helper.js";
 
 const TOP_GROUPS = [
   [
@@ -64,6 +65,14 @@ export const renderLearningTopHeadHtml = ({ activeKey = "overview", counts = nul
   <div id="${navSlotId}" class="learn-top-nav-slot">${renderLearningHubBarHtml(activeKey, counts)}</div>
   ${rightHtml ? `<div class="learn-top-right">${rightHtml}</div>` : ""}
 `;
+
+/** 同步当前子页签到 URL Hash（不触发 hashchange 重载，刷新或分享链接可精准留在当前子页） */
+export const syncLearningUrlTab = (route, tab) => {
+  try {
+    const nextHash = buildHashForRoute(route, tab ? { tab } : {});
+    if (location.hash !== nextHash) history.replaceState(null, "", nextHash);
+  } catch { /* 忽略不支持 history.replaceState 的受限环境 */ }
+};
 
 /** 静默预热并同步「错题本 / 收藏夹 / 我的笔记」计数（仅 >0 时轻显示数字，全站 8 项保持一致不跳动） */
 export const hydrateLearningRailCounts = async (container, signal) => {

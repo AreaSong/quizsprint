@@ -12,7 +12,7 @@ import { bindActionMenus, renderActionMenuHtml } from "../../ui/menu.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
 import { toSummaryPlainText } from "../manage/search-helpers.js";
-import { renderLearningHubBarHtml, renderLearningTopHeadHtml, setLearningCountsCache } from "./learning-hub-bar.js";
+import { renderLearningHubBarHtml, renderLearningTopHeadHtml, setLearningCountsCache, syncLearningUrlTab } from "./learning-hub-bar.js";
 
 const TAB_TITLES = { wrong: "错题本", favorite: "收藏夹", notes: "个人笔记" };
 const itemKey = (it) => `${it.bankId}\0${it.questionId}`;
@@ -243,6 +243,7 @@ export const renderLearningView = async (container, ctx = {}) => {
         activeTab = next;
         editingKey = "";
         selectedKeys.clear();
+        syncLearningUrlTab("learning", activeTab);
         renderDynamicSlots();
       }
     }, { signal });
