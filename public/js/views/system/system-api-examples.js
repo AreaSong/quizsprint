@@ -118,22 +118,22 @@ export const listApiCurlExamples = (origin, key) => [
 ];
 
 const methodClass = (method) => {
-  if (method === "GET") return "ok";
-  if (method === "DELETE") return "bad";
-  if (method === "PATCH") return "warn";
+  if (method === "GET") return "qs-tag--ok";
+  if (method === "DELETE") return "qs-tag--bad";
+  if (method === "PATCH") return "qs-tag--warn";
   return "";
 };
 
 const buildExampleItemHtml = (item, openFirst, isFirst) => `
   <details class="api-ex-item" data-ex-id="${escapeHtml(item.id)}" ${openFirst && isFirst ? "open" : ""}>
     <summary class="api-ex-sum">
-      <span class="badge ${methodClass(item.method)}">${escapeHtml(item.method)}</span>
+      <span class="qs-tag ${methodClass(item.method)}">${escapeHtml(item.method)}</span>
       <code>${escapeHtml(item.path)}</code>
       <span>${escapeHtml(item.title)}</span>
     </summary>
     <div class="api-ex-body">
       <div class="api-ex-toolbar">
-        <button type="button" class="btn ghost tiny js-copy-api-ex">${iconSvg("copy", 13)}<span>复制</span></button>
+        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-copy-api-ex">${iconSvg("copy", 13)}<span>复制</span></button>
       </div>
       <pre class="api-ex-pre">${escapeHtml(item.curl)}</pre>
     </div>
@@ -161,27 +161,27 @@ export const buildApiKeyCardHtml = (apiKey, origin = "") => {
   <section class="panel sys-card full-span">
     <div class="row-gap" style="justify-content:space-between;">
       <div>
-        <h3 style="margin:0;font-size:1rem;">外部调用 API 密钥（CRUD）</h3>
-        <span class="muted-text">请求头带 <code>X-API-Key</code> 或 <code>Authorization: Bearer</code>，等同超级管理员。type：0 单选 / 1 多选 / 2 填空 / 3 判断 / 4 简答 / 5 不定项 / 6 实操 / 7 排序 / 8 配对 / 9 实验。本机写默认库可免密，范例覆盖油猴、题库与组织/学员接口。</span>
+        <h3 style="margin:0;font-size:0.95rem;">外部调用 API 密钥（CRUD）</h3>
+        <span class="muted-text" style="font-size:0.78rem;">请求头带 <code>X-API-Key</code> 或 <code>Authorization: Bearer</code>，等同超级管理员。type：0 单选 / 1 多选 / 2 填空 / 3 判断 / 4 简答 / 5 不定项 / 6 实操 / 7 排序 / 8 配对 / 9 实验。</span>
       </div>
     </div>
-    <div class="row-gap">
+    <div class="row-gap" style="flex-wrap:wrap;">
       <input id="apikey-value" readonly value="${escapeHtml(apiKey)}" style="flex:1;min-width:220px;font-family:ui-monospace,Menlo,monospace;">
-      <button type="button" id="apikey-copy" class="btn primary tiny">${iconSvg("copy", 13)}<span>复制密钥</span></button>
-      <button type="button" id="apikey-rotate" class="btn ghost-danger tiny">重置密钥</button>
+      <button type="button" id="apikey-copy" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("copy", 13)}<span>复制密钥</span></button>
+      <button type="button" id="apikey-rotate" class="qs-btn qs-btn--danger-ghost qs-btn--sm">重置密钥</button>
     </div>
     <div class="api-ex-list">${listHtml}</div>
   </section>
 `;
 };
 
-export const bindApiExamples = (container, { onCopied } = {}) => {
+export const bindApiExamples = (container, { onCopied, signal } = {}) => {
   container.querySelectorAll(".js-copy-api-ex").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
       const text = btn.closest("details")?.querySelector("pre")?.textContent || "";
       navigator.clipboard?.writeText(text).then(() => onCopied?.()).catch(() => {});
-    });
+    }, { signal });
   });
 };

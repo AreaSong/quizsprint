@@ -3,17 +3,17 @@ import { openConfirmDialog } from "../../ui/dialog.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 
 const KIND_META = {
-  diagnostics: { label: "问题诊断", cls: "bad" },
-  bug: { label: "问题求助", cls: "warn" },
-  content: { label: "题库纠错", cls: "warn" },
-  suggestion: { label: "建议反馈", cls: "project" },
+  diagnostics: { label: "问题诊断", cls: "qs-tag--bad" },
+  bug: { label: "问题求助", cls: "qs-tag--warn" },
+  content: { label: "题库纠错", cls: "qs-tag--warn" },
+  suggestion: { label: "建议反馈", cls: "" },
   feedback: { label: "用户留言", cls: "" }
 };
 
 const STATUS_META = {
-  unread: { label: "未读", cls: "warn" },
+  unread: { label: "未读", cls: "qs-tag--warn" },
   read: { label: "已读", cls: "" },
-  resolved: { label: "已处理", cls: "ok" }
+  resolved: { label: "已处理", cls: "qs-tag--ok" }
 };
 
 const formatSender = (item) => {
@@ -33,11 +33,11 @@ const buildRowHtml = (item) => {
     <div class="fb-inbox-item ${item.status === "unread" ? "is-unread" : ""}" data-fb-id="${escapeHtml(item.id)}">
       <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
         <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-          <span class="badge ${km.cls}">${escapeHtml(km.label)}</span>
-          <span class="badge ${sm.cls}">${escapeHtml(sm.label)}</span>
+          <span class="qs-tag ${km.cls}">${escapeHtml(km.label)}</span>
+          <span class="qs-tag ${sm.cls}">${escapeHtml(sm.label)}</span>
           <strong>${escapeHtml(sender.label)}</strong>
-          ${item.orgPath ? `<span class="badge">${escapeHtml(item.orgPath)}</span>` : ""}
-          ${item.hasDiagnostics ? `<span class="badge ${item.diagErrorCount ? "bad" : "ok"}">异常 ${item.diagErrorCount}/${item.diagEventCount}</span>` : ""}
+          ${item.orgPath ? `<span class="qs-tag">${escapeHtml(item.orgPath)}</span>` : ""}
+          ${item.hasDiagnostics ? `<span class="qs-tag ${item.diagErrorCount ? "qs-tag--bad" : "qs-tag--ok"}">异常 ${item.diagErrorCount}/${item.diagEventCount}</span>` : ""}
           ${item.diagReqIds?.length ? `<code>${escapeHtml(item.diagReqIds[item.diagReqIds.length - 1])}</code>` : ""}
         </div>
         <span class="muted-text" style="font-size:0.75rem;">
@@ -49,9 +49,9 @@ const buildRowHtml = (item) => {
       <div class="fb-inbox-msg">${escapeHtml(preview)}</div>
       ${item.adminNote ? `<div class="muted-text" style="font-size:0.75rem;">管理员备注：${escapeHtml(item.adminNote)}</div>` : ""}
       <div class="row-gap" style="justify-content:flex-end;gap:6px;">
-        <button type="button" class="btn ghost tiny js-fb-view" data-fb-id="${escapeHtml(item.id)}">${item.hasDiagnostics ? "查看诊断详情" : "查看详情"}</button>
-        ${item.status !== "resolved" ? `<button type="button" class="btn ghost tiny js-fb-resolve" data-fb-id="${escapeHtml(item.id)}">标记已处理</button>` : ""}
-        <button type="button" class="btn ghost-danger tiny js-fb-del" data-fb-id="${escapeHtml(item.id)}">删除</button>
+        <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-fb-view" data-fb-id="${escapeHtml(item.id)}">${item.hasDiagnostics ? "查看诊断详情" : "查看详情"}</button>
+        ${item.status !== "resolved" ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-fb-resolve" data-fb-id="${escapeHtml(item.id)}">标记已处理</button>` : ""}
+        <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-fb-del" data-fb-id="${escapeHtml(item.id)}">删除</button>
       </div>
     </div>
   `;
@@ -59,33 +59,33 @@ const buildRowHtml = (item) => {
 
 export const buildFeedbackInboxCardHtml = (items = [], unreadCount = 0, filter = { status: "", kind: "", q: "" }) => `
   <section class="panel sys-card full-span" id="sys-feedback-card">
-    <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
+    <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
       <div>
         <div class="row-gap" style="gap:8px;">
-          <h3 style="margin:0;font-size:1rem;">用户反馈与问题诊断收件箱</h3>
-          <span id="fb-unread-badge" class="badge ${unreadCount ? "warn" : "ok"}">${unreadCount ? `${unreadCount} 条未读` : "全部已读"}</span>
+          <h3 style="margin:0;font-size:0.95rem;">用户反馈与问题诊断收件箱</h3>
+          <span id="fb-unread-badge" class="qs-tag ${unreadCount ? "qs-tag--warn" : "qs-tag--ok"}">${unreadCount ? `${unreadCount} 条未读` : "全部已读"}</span>
         </div>
-        <span class="muted-text">集中接收来自「关于我们」的站内留言与「问题诊断」一键上报的脱敏诊断包（保留最近 300 条）</span>
+        <span class="muted-text" style="font-size:0.78rem;">集中接收来自「关于我们」的站内留言与「问题诊断」一键上报的脱敏诊断包（保留最近 300 条）</span>
       </div>
       <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-        <select id="fb-filter-status" style="width:108px;">
+        <select id="fb-filter-status" class="manage-select-sm" style="min-width:104px;">
           <option value="" ${!filter.status ? "selected" : ""}>全部状态</option>
           <option value="unread" ${filter.status === "unread" ? "selected" : ""}>未读</option>
           <option value="read" ${filter.status === "read" ? "selected" : ""}>已读</option>
           <option value="resolved" ${filter.status === "resolved" ? "selected" : ""}>已处理</option>
         </select>
-        <select id="fb-filter-kind" style="width:104px;">
+        <select id="fb-filter-kind" class="manage-select-sm" style="min-width:104px;">
           <option value="" ${!filter.kind ? "selected" : ""}>全部类型</option>
           <option value="diagnostics" ${filter.kind === "diagnostics" ? "selected" : ""}>问题诊断</option>
           <option value="messages" ${filter.kind === "messages" ? "selected" : ""}>用户留言</option>
         </select>
-        <input id="fb-filter-q" type="search" value="${escapeHtml(filter.q || "")}" placeholder="搜用户/内容/req_..." style="width:160px;">
-        <button type="button" id="fb-search-btn" class="btn ghost tiny">筛选</button>
-        <button type="button" id="fb-clear-resolved-btn" class="btn ghost-danger tiny">清理已处理</button>
+        <input id="fb-filter-q" type="search" value="${escapeHtml(filter.q || "")}" placeholder="搜用户 / 内容 / req_…" style="width:170px;height:32px;padding:0 10px;font-size:0.8125rem;">
+        <button type="button" id="fb-search-btn" class="qs-btn qs-btn--secondary qs-btn--sm">筛选</button>
+        <button type="button" id="fb-clear-resolved-btn" class="qs-btn qs-btn--danger-ghost qs-btn--sm">清理已处理</button>
       </div>
     </div>
-    <div id="fb-inbox-list" class="stack-form" style="gap:8px;max-height:360px;overflow-y:auto;">
-      ${items.length ? items.map(buildRowHtml).join("") : '<div class="muted-text" style="font-size:0.8rem;">当前暂无用户反馈或诊断上报记录。</div>'}
+    <div id="fb-inbox-list" class="stack-form" style="gap:8px;max-height:420px;overflow-y:auto;">
+      ${items.length ? items.map(buildRowHtml).join("") : '<div class="muted-text" style="font-size:0.8rem;padding:12px 2px;">当前暂无用户反馈或诊断上报记录。</div>'}
     </div>
   </section>
 `;
@@ -100,23 +100,23 @@ const buildDiagDetailHtml = (rep) => {
       <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
         <strong style="font-size:0.84rem;">附带问题诊断包（${escapeHtml(rep.mode || "snapshot")}${rep.durationSec ? ` · ${rep.durationSec}s` : ""}）</strong>
         <div class="row-gap" style="gap:6px;">
-          <button type="button" id="fb-diag-copy" class="btn ghost tiny">复制摘要</button>
-          <button type="button" id="fb-diag-dl" class="btn ghost tiny">下载 JSON</button>
+          <button type="button" id="fb-diag-copy" class="qs-btn qs-btn--ghost qs-btn--sm">复制摘要</button>
+          <button type="button" id="fb-diag-dl" class="qs-btn qs-btn--ghost qs-btn--sm">下载 JSON</button>
         </div>
       </div>
       <div class="row-gap" style="flex-wrap:wrap;font-size:0.75rem;">
-        <span class="badge">版本 ${escapeHtml(rep.app?.version || "-")}</span>
-        <span class="badge">路由 ${escapeHtml(rep.app?.route || "-")}</span>
-        <span class="badge">视口 ${escapeHtml(rep.client?.viewport || "-")}</span>
-        <span class="badge ${errs.length ? "bad" : "ok"}">异常 ${errs.length} / 共 ${events.length} 条</span>
-        ${rep.summary?.recentRequestIds?.length ? `<span class="badge warn">编号 ${escapeHtml(rep.summary.recentRequestIds.join(", "))}</span>` : ""}
+        <span class="qs-tag">版本 ${escapeHtml(rep.app?.version || "-")}</span>
+        <span class="qs-tag">路由 ${escapeHtml(rep.app?.route || "-")}</span>
+        <span class="qs-tag">视口 ${escapeHtml(rep.client?.viewport || "-")}</span>
+        <span class="qs-tag ${errs.length ? "qs-tag--bad" : "qs-tag--ok"}">异常 ${errs.length} / 共 ${events.length} 条</span>
+        ${rep.summary?.recentRequestIds?.length ? `<span class="qs-tag qs-tag--warn">编号 ${escapeHtml(rep.summary.recentRequestIds.join(", "))}</span>` : ""}
       </div>
       <div class="panel" style="padding:10px;background:var(--surface-soft);max-height:200px;overflow-y:auto;font-size:0.75rem;">
         ${showEvents.map((e) => `
           <div style="padding:4px 0;border-bottom:1px dashed var(--line);">
             <strong>${escapeHtml(e.kind || "event")}</strong>
             ${e.method ? `<code>${escapeHtml(e.method)} ${escapeHtml(e.url || "")}</code>` : ""}
-            ${e.status ? `<span class="badge bad">${escapeHtml(String(e.status))}</span>` : ""}
+            ${e.status ? `<span class="qs-tag qs-tag--bad">${escapeHtml(String(e.status))}</span>` : ""}
             ${e.requestId ? `<code>${escapeHtml(e.requestId)}</code>` : ""}
             <span class="muted-text">${escapeHtml(String(e.time || "").slice(11, 19))}</span>
             ${e.message ? `<div class="muted-text" style="margin-top:2px;">${escapeHtml(e.message)}</div>` : ""}
@@ -137,16 +137,16 @@ const openFeedbackDetailModal = (item, { onSaved }) => {
       <div class="modal-head">
         <div class="row-gap" style="gap:8px;">
           <h3 style="margin:0;">${escapeHtml(km.label)}详情</h3>
-          <span class="badge ${km.cls}">${escapeHtml(sender.label)}</span>
+          <span class="qs-tag ${km.cls}">${escapeHtml(sender.label)}</span>
         </div>
-        <button type="button" class="btn ghost tiny" data-modal-close>关闭</button>
+        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-modal-close>关闭</button>
       </div>
       <div class="modal-body stack-form">
         <div class="row-gap" style="flex-wrap:wrap;font-size:0.78rem;">
-          <span class="badge">时间 ${escapeHtml(formatShanghaiDateTime(item.createdAt) || item.createdAt)}</span>
-          ${item.orgPath ? `<span class="badge">组织 ${escapeHtml(item.orgPath)}</span>` : ""}
-          ${item.route ? `<span class="badge">来源 ${escapeHtml(item.route)}</span>` : ""}
-          ${item.ip ? `<span class="badge">IP ${escapeHtml(item.ip)}</span>` : ""}
+          <span class="qs-tag">时间 ${escapeHtml(formatShanghaiDateTime(item.createdAt) || item.createdAt)}</span>
+          ${item.orgPath ? `<span class="qs-tag">组织 ${escapeHtml(item.orgPath)}</span>` : ""}
+          ${item.route ? `<span class="qs-tag">来源 ${escapeHtml(item.route)}</span>` : ""}
+          ${item.ip ? `<span class="qs-tag">IP ${escapeHtml(item.ip)}</span>` : ""}
         </div>
         <div class="panel" style="padding:12px;background:var(--surface-soft);white-space:pre-wrap;word-break:break-word;font-size:0.85rem;line-height:1.68;">${escapeHtml(item.content || "")}</div>
         ${buildDiagDetailHtml(item.diagnosticReport)}
@@ -164,8 +164,8 @@ const openFeedbackDetailModal = (item, { onSaved }) => {
           <option value="resolved" ${item.status === "resolved" ? "selected" : ""}>已处理</option>
         </select>
         <div class="row-gap">
-          <button type="button" id="fb-detail-save" class="btn ghost tiny">保存状态与备注</button>
-          <button type="button" id="fb-detail-resolve" class="btn primary tiny">保存并标记已处理</button>
+          <button type="button" id="fb-detail-save" class="qs-btn qs-btn--ghost qs-btn--sm">保存状态与备注</button>
+          <button type="button" id="fb-detail-resolve" class="qs-btn qs-btn--primary qs-btn--sm">保存并标记已处理</button>
         </div>
       </div>
     </div>
@@ -206,7 +206,7 @@ const openFeedbackDetailModal = (item, { onSaved }) => {
   backdrop.querySelector("#fb-detail-resolve")?.addEventListener("click", () => saveStatus("resolved"));
 };
 
-export const bindFeedbackInboxCard = (container, { onFilter, onRefresh }) => {
+export const bindFeedbackInboxCard = (container, { onFilter, onRefresh, signal }) => {
   const card = container.querySelector("#sys-feedback-card");
   if (!card) return;
   const runFilter = () => onFilter?.({
@@ -214,10 +214,14 @@ export const bindFeedbackInboxCard = (container, { onFilter, onRefresh }) => {
     kind: card.querySelector("#fb-filter-kind")?.value || "",
     q: card.querySelector("#fb-filter-q")?.value.trim() || ""
   });
-  card.querySelector("#fb-search-btn")?.addEventListener("click", runFilter);
-  card.querySelector("#fb-filter-status")?.addEventListener("change", runFilter);
-  card.querySelector("#fb-filter-kind")?.addEventListener("change", runFilter);
-  card.querySelector("#fb-filter-q")?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); runFilter(); } });
+  card.querySelector("#fb-search-btn")?.addEventListener("click", runFilter, { signal });
+  card.querySelector("#fb-filter-status")?.addEventListener("change", runFilter, { signal });
+  card.querySelector("#fb-filter-kind")?.addEventListener("change", runFilter, { signal });
+  const qEl = card.querySelector("#fb-filter-q");
+  qEl?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); runFilter(); }
+    else if (e.key === "Escape" && qEl.value) { e.preventDefault(); qEl.value = ""; runFilter(); }
+  }, { signal });
 
   card.querySelector("#fb-clear-resolved-btn")?.addEventListener("click", async () => {
     const ok = await openConfirmDialog({
@@ -226,48 +230,47 @@ export const bindFeedbackInboxCard = (container, { onFilter, onRefresh }) => {
       confirmText: "确认清理",
       danger: true
     });
-    if (!ok) return;
+    if (!ok || signal?.aborted) return;
     try {
-      const res = await apiRequest("/api/admin/feedback?scope=resolved", { method: "DELETE" });
-      showToast(`已清理 ${res.removed || 0} 条已处理记录`, "ok");
-      await onRefresh?.();
-    } catch (err) { showToast(err.message, "bad"); }
-  });
+      const res = await apiRequest("/api/admin/feedback?scope=resolved", { method: "DELETE", signal });
+      if (!signal?.aborted) { showToast(`已清理 ${res.removed || 0} 条已处理记录`, "ok"); await onRefresh?.(); }
+    } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
+  }, { signal });
 
   card.addEventListener("click", async (e) => {
     const viewBtn = e.target.closest(".js-fb-view");
     if (viewBtn) {
       const id = viewBtn.dataset.fbId;
       try {
-        const res = await apiRequest(`/api/admin/feedback/${encodeURIComponent(id)}`, { fresh: true });
+        const res = await apiRequest(`/api/admin/feedback/${encodeURIComponent(id)}`, { fresh: true, signal });
+        if (signal?.aborted) return;
         let detail = res.item;
         if (detail?.status === "unread") {
-          const upd = await apiRequest(`/api/admin/feedback/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ status: "read" }) });
+          const upd = await apiRequest(`/api/admin/feedback/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ status: "read" }), signal });
+          if (signal?.aborted) return;
           detail = upd.item || { ...detail, status: "read" };
           await onRefresh?.();
         }
-        if (detail) openFeedbackDetailModal(detail, { onSaved: onRefresh });
-      } catch (err) { showToast(err.message, "bad"); }
+        if (detail && !signal?.aborted) openFeedbackDetailModal(detail, { onSaved: onRefresh });
+      } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
       return;
     }
     const resBtn = e.target.closest(".js-fb-resolve");
     if (resBtn) {
       try {
-        await apiRequest(`/api/admin/feedback/${encodeURIComponent(resBtn.dataset.fbId)}`, { method: "PATCH", body: JSON.stringify({ status: "resolved" }) });
-        showToast("已标记为已处理", "ok");
-        await onRefresh?.();
-      } catch (err) { showToast(err.message, "bad"); }
+        await apiRequest(`/api/admin/feedback/${encodeURIComponent(resBtn.dataset.fbId)}`, { method: "PATCH", body: JSON.stringify({ status: "resolved" }), signal });
+        if (!signal?.aborted) { showToast("已标记为已处理", "ok"); await onRefresh?.(); }
+      } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
       return;
     }
     const delBtn = e.target.closest(".js-fb-del");
     if (delBtn) {
       const ok = await openConfirmDialog({ title: "删除反馈记录", message: "确定永久删除这条反馈记录吗？", confirmText: "确认删除", danger: true });
-      if (!ok) return;
+      if (!ok || signal?.aborted) return;
       try {
-        await apiRequest(`/api/admin/feedback/${encodeURIComponent(delBtn.dataset.fbId)}`, { method: "DELETE" });
-        showToast("已删除该条反馈", "ok");
-        await onRefresh?.();
-      } catch (err) { showToast(err.message, "bad"); }
+        await apiRequest(`/api/admin/feedback/${encodeURIComponent(delBtn.dataset.fbId)}`, { method: "DELETE", signal });
+        if (!signal?.aborted) { showToast("已删除该条反馈", "ok"); await onRefresh?.(); }
+      } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
     }
-  });
+  }, { signal });
 };
