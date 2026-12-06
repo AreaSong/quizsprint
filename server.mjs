@@ -9,6 +9,7 @@ import {
 import { startAutoBackupScheduler } from "./lib/services/auto-backup.mjs";
 import { isRestoreRecoveryRequired, recoverInterruptedRestore } from "./lib/services/db-restore.mjs";
 import { handleApiRoutes, handleLegacyRoutes } from "./lib/routes/index.mjs";
+import { buildJsonTemplatePayload } from "./lib/services/doc-templates.mjs";
 import { closeAllDbs, getDb } from "./lib/core/db.mjs";
 import { createRequestId, recordServerError } from "./lib/core/error-tracker.mjs";
 import {
@@ -41,20 +42,7 @@ const store = createStore(DATA_DIR);
 const userStore = createUserStore(DATA_DIR);
 const examStore = createExamStore(DATA_DIR);
 
-const TEMPLATE = {
-  说明: "type：0单选 1多选 2填空 3判断 4简答 5不定项 6实操 7排序拖动 8拖拽配对 9交互实验。options 仅客观选择/判断/交互实验填写；answers 填正确答案正文。",
-  questions: [
-    {
-      title: "绿色植物在光照下释放氧气，主要是因为",
-      type: "0",
-      options: ["呼吸作用", "光合作用", "蒸腾作用", "渗透作用"],
-      answers: ["光合作用"],
-      analysis: "光合作用吸收二氧化碳并释放氧气。",
-      chapter: "基础生物",
-      difficulty: "简单"
-    }
-  ]
-};
+const TEMPLATE = buildJsonTemplatePayload();
 
 const sendJson = (res, status, payload, extraHeaders = {}) => {
   const body = JSON.stringify(payload);

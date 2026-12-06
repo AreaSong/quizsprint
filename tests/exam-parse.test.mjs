@@ -4,7 +4,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { buildExcelTemplateBuffer, parseExcelBase64 } from "../lib/services/doc-import.mjs";
+import { buildExcelTemplateBuffer, parseExcelBase64, parseWordBase64 } from "../lib/services/doc-import.mjs";
+import { buildCsvTemplateBuffer, buildDocxTemplateBuffer, buildJsonTemplatePayload, buildTxtTemplateBuffer } from "../lib/services/doc-templates.mjs";
 import { createUserToken, isAdminRequest } from "../lib/services/auth.mjs";
 import { createBackupBuffer, getDatabaseStats, getDb, maintainDatabase } from "../lib/core/db.mjs";
 import { createExamStore, scoreQuestionAnswer } from "../lib/stores/exam-store.mjs";
@@ -61,12 +62,36 @@ test("CLEAN_TOOLS 支持文末答案回填、1-5 ABCDE 转换与横排选项", (
   assert.equal(CLEAN_TOOLS.expandCompactAnswers("1-3 ABC"), "1.A 2.B 3.C");
 });
 
-test("Excel 模板生成与解析正常", () => {
-  const buf = buildExcelTemplateBuffer();
-  const parsed = parseExcelBase64(buf.toString("base64"));
-  assert.equal(parsed.errors.length, 0);
-  assert.equal(parsed.questions.length, 2);
-  assert.equal(parsed.questions[0].chapter, "生物基础");
+test("五格式导入模板（Word/Excel/CSV/JSON/TXT）生成与回环解析全部正常", async () => {
+  const xl = parseExcelBase64(buildExcelTemplateBuffer().toString("base64"));
+  assert.equal(xl.errors.length, 0);
+  assert.equal(xl.questions.length, 9);
+  assert.equal(xl.questions[0].chapter, "生物基础");
+  assert.equal(xl.questions.find((q) => q.type === "7")?.answers.length, 4);
+  assert.equal(xl.questions.find((q) => q.type === "8")?.answers.length, 3);
+
+  const csv = parseExcelBase64(buildCsvTemplateBuffer().toString("base64"));
+  assert.equal(csv.errors.length, 0);
+  assert.equal(csv.questions.length, 9);
+
+  const docx = await parseWordBase64(buildDocxTemplateBuffer().toString("base64"));
+  assert.equal(docx.errors.length, 0);
+  assert.equal(docx.questions.length, 9);
+
+  const txt = parseExamTextDetailed(buildTxtTemplateBuffer().toString("utf8"));
+  assert.equal(txt.errors.length, 0);
+  assert.equal(txt.questions.length, 9);
+
+  const jsonTpl = buildJsonTemplatePayload();
+  assert.equal(jsonTpl.questions.length, 10);
+
+  const bracketJudge = parseExamTextDetailed("(1) 太阳从东方升起（√）\n\n（2）缺少答案的题");
+  assert.equal(bracketJudge.questions.length, 1);
+  assert.equal(bracketJudge.questions[0].type, "3");
+  assert.deepEqual(bracketJudge.questions[0].answers, ["正确"]);
+  assert.equal(bracketJudge.questions[0]._lineStart, 1);
+  assert.equal(bracketJudge.errors.length, 1);
+  assert.equal(bracketJudge.errors[0].lineStart, 3);
 });
 
 test("多选漏选与填空按空计分逻辑正确", () => {
