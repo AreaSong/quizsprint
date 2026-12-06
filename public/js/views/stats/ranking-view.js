@@ -6,9 +6,9 @@ import { getEggSnapshot } from "../../features/easter/easter-catalog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { mountCascadeOrgFilter } from "../../ui/org-picker.js";
 import { renderAvatarCircle } from "../../features/shell/site-shell.js";
-import { renderSegmentedHtml } from "../../ui/primitives.js";
+import { renderEmptyStateHtml, renderSegmentedHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
-import { renderLearningHubBarHtml } from "./learning-hub-bar.js";
+import { hydrateLearningRailCounts, renderLearningTopHeadHtml } from "./learning-hub-bar.js";
 import { formatDuration } from "./stats-charts.js";
 
 const RANK_REVEAL_KEY = "qs_admin_rank_reveal";
@@ -43,13 +43,13 @@ const sortLeaderboard = (rows, sortBy) => [...rows].sort((a, b) => {
 const buildGapHint = (me, prev, idx, sortBy) => {
   if (idx === 0) return "当前稳居榜首";
   if (!me || !prev) return "";
-  if (sortBy === "answered" && prev.totalAnswered > me.totalAnswered) return `距上一名还差 ${prev.totalAnswered - me.totalAnswered} 题`;
-  if (sortBy === "seconds" && prev.totalSeconds > me.totalSeconds) return `距上一名还差 ${formatDuration(prev.totalSeconds - me.totalSeconds)}`;
-  if (sortBy === "rate" && prev.rate > me.rate) return `距上一名正确率还差 ${prev.rate - me.rate}%`;
-  if (sortBy === "mastered" && prev.masteredCount > me.masteredCount) return `距上一名还差 ${prev.masteredCount - me.masteredCount} 道斩题`;
-  if (sortBy === "exam" && prev.avgExamScore > me.avgExamScore) return `距上一名考试均分还差 ${(prev.avgExamScore - me.avgExamScore).toFixed(1)} 分`;
+  if (sortBy === "answered" && prev.totalAnswered > me.totalAnswered) return `距上一名差 ${prev.totalAnswered - me.totalAnswered} 题`;
+  if (sortBy === "seconds" && prev.totalSeconds > me.totalSeconds) return `距上一名差 ${formatDuration(prev.totalSeconds - me.totalSeconds)}`;
+  if (sortBy === "rate" && prev.rate > me.rate) return `距上一名差 ${prev.rate - me.rate}%`;
+  if (sortBy === "mastered" && prev.masteredCount > me.masteredCount) return `距上一名差 ${prev.masteredCount - me.masteredCount} 道斩题`;
+  if (sortBy === "exam" && prev.avgExamScore > me.avgExamScore) return `距上一名差 ${(prev.avgExamScore - me.avgExamScore).toFixed(1)} 分`;
   const cGap = compositeScore(prev) - compositeScore(me);
-  return cGap > 0 ? `距上一名综合分还差 ${cGap}` : "";
+  return cGap > 0 ? `距上一名差 ${cGap} 综合分` : "";
 };
 
 const renderCollectorBadgeHtml = (badge) => {
@@ -57,13 +57,28 @@ const renderCollectorBadgeHtml = (badge) => {
   return `<span class="egg-rank-pill is-${escapeHtml(badge.tier)}" title="彩蛋收集进度 ${badge.unlockedCount}/${badge.totalCount}">${escapeHtml(badge.icon)} ${escapeHtml(badge.label)}</span>`;
 };
 
-const renderMyRankBanner = (sorted, user, period, sortBy = "composite") => {
+const renderMyRankStrip = (sorted, user, period, sortBy = "composite", adminSummary = null) => {
+  const excluded = adminSummary?.excludedUsers || [];
+  const adminNote = adminSummary
+    ? `<span class="muted-text" style="font-size:0.75rem;font-variant-numeric:tabular-nums;">全班 ${adminSummary.totalUsers || 0} 人 · 本周活跃 ${adminSummary.activeWeek || 0} · 累计 ${adminSummary.totalAnswered || 0} 题 / ${formatDuration(adminSummary.totalSeconds || 0)}</span>`
+    : "";
+  const excludedHtml = excluded.length ? `
+    <div class="rank-excluded-strip">
+      <span class="muted-text" style="font-size:0.75rem;">已移出榜单：</span>
+      ${excluded.map((u) => `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-rk-restore" data-uid="${escapeHtml(u.id)}" data-name="${escapeHtml(u.nickname)}">恢复 ${escapeHtml(u.nickname)}</button>`).join("")}
+    </div>
+  ` : "";
+
   if (!user) {
     return `
-      <div class="rank-self-banner">
-        <span>当前为访客浏览模式，榜单已对开启「隐藏姓名」的同学自动匿名。</span>
-        <button type="button" id="rank-go-login" class="btn primary tiny">登录参与排名</button>
+      <div class="rank-strip">
+        <div class="row-gap" style="gap:10px;flex-wrap:wrap;">
+          <span class="muted-text">访客浏览模式 · 开启隐身的同学已自动匿名</span>
+          ${adminNote}
+        </div>
+        <button type="button" id="rank-go-login" class="qs-btn qs-btn--primary qs-btn--sm">登录参与排名</button>
       </div>
+      ${excludedHtml}
     `;
   }
   const idx = sorted.findIndex((u) => u.id === user.id);
@@ -74,47 +89,28 @@ const renderMyRankBanner = (sorted, user, period, sortBy = "composite") => {
   const myBadge = me?.collectorBadge || getEggSnapshot().collector;
 
   return `
-    <div class="rank-self-banner is-logged">
-      <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
-        ${me ? `<span class="badge ok">我的排名 #${idx + 1}</span>` : '<span class="badge warn">当前账号未上榜</span>'}
-        <strong>${escapeHtml(me?.nickname || user.nickname || user.username)}</strong>
+    <div class="rank-strip is-logged">
+      <div class="row-gap" style="gap:8px;flex-wrap:wrap;min-width:0;">
+        ${me ? `<span class="qs-tag qs-tag--ok">我的排名 #${idx + 1}</span>` : '<span class="qs-tag qs-tag--warn">暂未上榜</span>'}
+        <strong style="font-size:0.8438rem;">${escapeHtml(me?.nickname || user.nickname || user.username)}</strong>
         ${renderCollectorBadgeHtml(myBadge)}
-        ${user.hideLeaderboard ? '<span class="badge warn">已开启隐身（他人看为匿名）</span>' : ""}
-        ${me ? `<span class="muted-text" style="font-variant-numeric:tabular-nums;">${periodLbl}刷 ${me.totalAnswered} 题（${me.rate}%）· 学时 ${formatDuration(me.totalSeconds)} · 活跃 ${me.activeDays} 天${gapHint ? ` · ${gapHint}` : ""}</span>` : ""}
+        ${user.hideLeaderboard ? '<span class="qs-tag qs-tag--warn">已隐身</span>' : ""}
+        ${me ? `<span class="muted-text" style="font-size:0.7813rem;font-variant-numeric:tabular-nums;">${periodLbl} ${me.totalAnswered} 题 (${me.rate}%) · ${formatDuration(me.totalSeconds)} · 活跃 ${me.activeDays} 天${gapHint ? ` · ${gapHint}` : ""}</span>` : ""}
+        ${adminNote ? `<span class="muted-text" style="opacity:0.45;">|</span>${adminNote}` : ""}
       </div>
-      <div class="row-gap" style="gap:6px;">
-        <button type="button" id="rank-toggle-hide" class="btn ghost tiny ${user.hideLeaderboard ? "soft-active" : ""}">${user.hideLeaderboard ? "取消隐身" : "匿名上榜"}</button>
-        <button type="button" id="rank-go-stats" class="btn ghost tiny">查看个人统计 →</button>
+      <div class="row-gap" style="gap:6px;flex:none;">
+        <button type="button" id="rank-toggle-hide" class="qs-btn qs-btn--sm ${user.hideLeaderboard ? "qs-btn--soft" : "qs-btn--ghost"}">${user.hideLeaderboard ? "取消隐身" : "匿名上榜"}</button>
+        <button type="button" id="rank-go-stats" class="qs-btn qs-btn--ghost qs-btn--sm">个人统计 →</button>
       </div>
     </div>
-  `;
-};
-
-const renderAdminSummaryBar = (summary) => {
-  if (!summary) return "";
-  const excluded = summary.excludedUsers || [];
-  return `
-    <div class="rank-self-banner" style="margin-top:8px;">
-      <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
-        <span class="badge">班级概览</span>
-        <span class="muted-text" style="font-variant-numeric:tabular-nums;">
-          共 ${summary.totalUsers || 0} 位同学 · 本周活跃 ${summary.activeWeek || 0} 人 · 累计刷题 ${summary.totalAnswered || 0} 题 · 总学时 ${formatDuration(summary.totalSeconds || 0)}
-        </span>
-      </div>
-      ${excluded.length ? `
-        <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-          <span class="muted-text">已移出榜单：</span>
-          ${excluded.map((u) => `<button type="button" class="btn ghost tiny js-rk-restore" data-uid="${escapeHtml(u.id)}" data-name="${escapeHtml(u.nickname)}">恢复 ${escapeHtml(u.nickname)}</button>`).join("")}
-        </div>
-      ` : ""}
-    </div>
+    ${excludedHtml}
   `;
 };
 
 export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = false, sortBy = "composite", canManage = false }) => {
   const sorted = sortLeaderboard(rows, sortBy);
   if (!sorted.length) {
-    return `<div class="empty-state"><div class="empty-state-icon">${iconSvg("book", 20)}</div><strong>暂无排行榜数据</strong><p class="muted-text" style="margin:0;">当前周期还没有同学产生刷题或学时记录。</p></div>`;
+    return `<div style="padding:24px;">${renderEmptyStateHtml({ icon: "trophy", title: "暂无排行榜数据", desc: "当前周期还没有同学产生刷题或学时记录。" })}</div>`;
   }
   let anonIdx = 0;
   const maxRef = Math.max(1, ...sorted.map((u) => (sortBy === "seconds" ? u.totalSeconds : (sortBy === "rate" ? u.rate : (sortBy === "mastered" ? u.masteredCount : (sortBy === "exam" ? u.avgExamScore : (sortBy === "answered" ? u.totalAnswered : compositeScore(u))))))));
@@ -124,15 +120,15 @@ export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = f
       <table class="data-table ranking-table">
         <thead>
           <tr>
-            <th style="width:68px;">排名</th>
+            <th style="width:62px;">排名</th>
             <th>同学</th>
-            <th>刷题与正确率</th>
-            <th>有效学时（分场景）</th>
-            <th>活跃天数</th>
-            <th>斩题数</th>
-            <th>考试表现</th>
+            <th>刷题 / 正确率</th>
+            <th>有效学时</th>
+            <th>活跃</th>
+            <th>斩题</th>
+            <th>考试</th>
             <th>今日动态</th>
-            ${canManage ? '<th style="width:88px;">管理</th>' : ""}
+            ${canManage ? '<th style="width:82px;">管理</th>' : ""}
           </tr>
         </thead>
         <tbody>
@@ -144,33 +140,36 @@ export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = f
             const curVal = sortBy === "seconds" ? u.totalSeconds : (sortBy === "rate" ? u.rate : (sortBy === "mastered" ? u.masteredCount : (sortBy === "exam" ? u.avgExamScore : (sortBy === "answered" ? u.totalAnswered : compositeScore(u)))));
             const pct = Math.min(100, Math.round((Number(curVal || 0) / maxRef) * 100));
             const modeDetail = `刷题 ${formatDuration(u.practiceSeconds)} · 背题 ${formatDuration(u.reciteSeconds)} · 考试 ${formatDuration(u.examSeconds)} · 搜题 ${formatDuration(u.searchSeconds)}`;
+            const rankBadge = i === 0
+              ? '<span class="qs-tag qs-tag--warn">#1</span>'
+              : (i < 3 ? `<span class="qs-tag qs-tag--ok">#${i + 1}</span>` : `<span class="muted-text" style="font-weight:600;padding-left:4px;">#${i + 1}</span>`);
             return `
               <tr class="${isMe ? "is-me-row" : ""}">
-                <td data-label="排名"><span class="badge ${i === 0 ? "warn" : (i < 3 ? "ok" : "")}">#${i + 1}</span></td>
+                <td data-label="排名">${rankBadge}</td>
                 <td data-label="同学">
                   <div class="row-gap" style="gap:7px;">
                     ${renderAvatarCircle({ nickname: name, avatar: masked ? "" : u.avatar }, { size: 22, fallbackName: name })}
                     <strong>${escapeHtml(name)}</strong>
                     ${showUsername ? `<span class="muted-text" style="font-size:0.75rem;font-variant-numeric:tabular-nums;">(${escapeHtml(u.username)})</span>` : ""}
                     ${!masked ? renderCollectorBadgeHtml(u.collectorBadge) : ""}
-                    ${u.groupName ? `<span class="tag-pill" title="${escapeHtml(u.orgPath || u.groupName)}">${escapeHtml(u.groupName)}</span>` : ""}
-                    ${isMe ? '<span class="badge">我</span>' : ""}
-                    ${revealNames && u.hideLeaderboard ? '<span class="badge">隐</span>' : ""}
+                    ${u.groupName ? `<span class="qs-tag" title="${escapeHtml(u.orgPath || u.groupName)}">${escapeHtml(u.groupName)}</span>` : ""}
+                    ${isMe ? '<span class="qs-tag qs-tag--accent">我</span>' : ""}
+                    ${revealNames && u.hideLeaderboard ? '<span class="qs-tag">隐</span>' : ""}
                   </div>
                   <div class="rank-track" style="margin-top:5px;max-width:140px;"><span style="width:${pct}%"></span></div>
                 </td>
-                <td data-label="刷题与正确率" style="font-variant-numeric:tabular-nums;"><strong>${u.totalAnswered} 题</strong> <span class="muted-text">· ${u.rate}%</span></td>
+                <td data-label="刷题 / 正确率" style="font-variant-numeric:tabular-nums;"><strong>${u.totalAnswered} 题</strong> <span class="muted-text">· ${u.rate}%</span></td>
                 <td data-label="有效学时" title="${escapeHtml(modeDetail)}" style="font-variant-numeric:tabular-nums;">
                   <strong>${formatDuration(u.totalSeconds)}</strong>
                   <div class="muted-text" style="font-size:0.72rem;">刷 ${formatDuration(u.practiceSeconds)} · 背 ${formatDuration(u.reciteSeconds)}</div>
                 </td>
-                <td data-label="活跃天数" style="font-variant-numeric:tabular-nums;">${u.activeDays || 0} 天</td>
-                <td data-label="斩题数" style="font-variant-numeric:tabular-nums;">${u.masteredCount || 0} 道</td>
-                <td data-label="考试表现" style="font-variant-numeric:tabular-nums;">${u.examCount ? `${u.examCount} 场 · 均 ${u.avgExamScore} 分` : '<span class="muted-text">暂无</span>'}</td>
+                <td data-label="活跃" style="font-variant-numeric:tabular-nums;">${u.activeDays || 0} 天</td>
+                <td data-label="斩题" style="font-variant-numeric:tabular-nums;">${u.masteredCount || 0} 道</td>
+                <td data-label="考试" style="font-variant-numeric:tabular-nums;">${u.examCount ? `${u.examCount} 场 · ${u.avgExamScore} 分` : '<span class="muted-text">-</span>'}</td>
                 <td data-label="今日动态" style="font-variant-numeric:tabular-nums;">
-                  ${(u.todayAnswered > 0 || u.todaySeconds > 0) ? `<span class="badge ok">+${u.todayAnswered} 题 / ${formatDuration(u.todaySeconds)}</span>` : '<span class="muted-text">今日未学</span>'}
+                  ${(u.todayAnswered > 0 || u.todaySeconds > 0) ? `<span class="qs-tag qs-tag--ok">+${u.todayAnswered} 题 / ${formatDuration(u.todaySeconds)}</span>` : '<span class="muted-text">-</span>'}
                 </td>
-                ${canManage ? `<td data-label="管理">${u.canManageRow !== false ? `<button type="button" class="btn ghost tiny js-rk-exclude" data-uid="${escapeHtml(u.id)}" data-name="${escapeHtml(u.nickname)}">屏蔽上榜</button>` : '<span class="muted-text">-</span>'}</td>` : ""}
+                ${canManage ? `<td data-label="管理">${u.canManageRow !== false ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-rk-exclude" data-uid="${escapeHtml(u.id)}" data-name="${escapeHtml(u.nickname)}">屏蔽上榜</button>` : '<span class="muted-text">-</span>'}</td>` : ""}
               </tr>
             `;
           }).join("")}
@@ -180,7 +179,7 @@ export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = f
   `;
 };
 
-/** 渲染独立全宽「学习排行榜」页面 */
+/** 渲染独立全宽「学习排行榜」页面（单行紧凑顶栏 + 轻提示条 + 直出榜单） */
 export const renderRankingView = async (container, ctx = {}) => {
   const { signal } = mountViewScope("ranking");
   const user = getCloudUser();
@@ -215,44 +214,44 @@ export const renderRankingView = async (container, ctx = {}) => {
       confirmText: excluded ? "屏蔽" : "恢复",
       danger: excluded
     });
-    if (!ok) return;
+    if (!ok || signal.aborted) return;
     try {
       await apiRequest(`/api/admin/users/${encodeURIComponent(uid)}/ranking-exclude`, { method: "PUT", body: JSON.stringify({ excluded }) });
+      if (signal.aborted) return;
       showToast(excluded ? `已将「${name}」移出排行榜` : `已恢复「${name}」参与排名`, "ok");
       await fetchBoard();
-      updateBodyOnly();
+      if (!signal.aborted) updateBodyOnly();
     } catch (err) {
-      showToast(err.message, "bad");
+      if (!signal.aborted) showToast(err.message, "bad");
     }
   };
 
   const updateBodyOnly = () => {
     const sorted = sortLeaderboard(rows, sortBy);
-    const bannerEl = container.querySelector("#rank-banner-slot");
-    const adminEl = container.querySelector("#rank-admin-slot");
+    const stripEl = container.querySelector("#rank-strip-slot");
     const tableEl = container.querySelector("#rank-table-slot");
     const countEl = container.querySelector("#rank-total-count");
-    if (bannerEl) bannerEl.innerHTML = renderMyRankBanner(sorted, user, period, sortBy);
-    if (adminEl) adminEl.innerHTML = isAdmin ? renderAdminSummaryBar(adminSummary) : "";
+    if (stripEl) stripEl.innerHTML = renderMyRankStrip(sorted, user, period, sortBy, isAdmin ? adminSummary : null);
     if (tableEl) tableEl.innerHTML = renderRankingTableHtml({ rows, user, revealNames, sortBy, canManage: isAdmin });
-    if (countEl) countEl.textContent = `共 ${sorted.length} 位同学`;
-    container.querySelector("#rank-go-login")?.addEventListener("click", () => ctx.onRequireUserLogin?.());
-    container.querySelector("#rank-go-stats")?.addEventListener("click", () => ctx.onNavigate?.("stats"));
+    if (countEl) countEl.textContent = `${sorted.length} 人`;
+    container.querySelector("#rank-go-login")?.addEventListener("click", () => ctx.onRequireUserLogin?.(), { signal });
+    container.querySelector("#rank-go-stats")?.addEventListener("click", () => ctx.onNavigate?.("stats"), { signal });
     container.querySelector("#rank-toggle-hide")?.addEventListener("click", async () => {
       if (!user) return;
       const next = !user.hideLeaderboard;
       try {
         await apiRequest("/api/user/profile", { method: "PUT", body: JSON.stringify({ hideLeaderboard: next }) });
+        if (signal.aborted) return;
         user.hideLeaderboard = next;
         showToast(next ? "已开启匿名上榜（他人仅见代号）" : "已恢复显示真实昵称", "ok");
         await fetchBoard();
-        updateBodyOnly();
+        if (!signal.aborted) updateBodyOnly();
       } catch (err) {
-        showToast(err.message, "bad");
+        if (!signal.aborted) showToast(err.message, "bad");
       }
-    });
-    container.querySelectorAll(".js-rk-exclude").forEach((b) => b.addEventListener("click", () => toggleExclude(b.dataset.uid, b.dataset.name, true)));
-    container.querySelectorAll(".js-rk-restore").forEach((b) => b.addEventListener("click", () => toggleExclude(b.dataset.uid, b.dataset.name, false)));
+    }, { signal });
+    container.querySelectorAll(".js-rk-exclude").forEach((b) => b.addEventListener("click", () => toggleExclude(b.dataset.uid, b.dataset.name, true), { signal }));
+    container.querySelectorAll(".js-rk-restore").forEach((b) => b.addEventListener("click", () => toggleExclude(b.dataset.uid, b.dataset.name, false), { signal }));
   };
 
   const periodSegHtml = renderSegmentedHtml({
@@ -268,39 +267,37 @@ export const renderRankingView = async (container, ctx = {}) => {
     ariaLabel: "排序维度",
     scrollable: true
   });
-  const headHtml = `
-    <div class="row-gap" style="justify-content:space-between;width:100%;">
-      <div>
-        <h2 class="qs-pane-title">${iconSvg("star", 16)}<span>学习排行榜</span><span id="rank-total-count" class="qs-tag"></span></h2>
-        <div class="muted-text" style="font-size:0.7813rem;margin-top:2px;">展示刷题量、有效学时、活跃天数、斩题数与考试表现（支持一键匿名上榜）</div>
-      </div>
-      <div class="row-gap" style="gap:6px;">
-        ${isAdmin ? `<button type="button" id="rank-reveal-btn" class="qs-btn qs-btn--sm ${revealNames ? "qs-btn--soft" : "qs-btn--ghost"}">${iconSvg(revealNames ? "eye" : "eyeOff", 14)}<span>${revealNames ? "当前显示真名" : "当前预览匿名"}</span></button>` : ""}
+  const headHtml = renderLearningTopHeadHtml({
+    activeKey: "ranking",
+    rightHtml: isAdmin
+      ? `<button type="button" id="rank-reveal-btn" class="qs-btn qs-btn--sm ${revealNames ? "qs-btn--soft" : "qs-btn--ghost"}" title="切换管理员榜单姓名视图">${iconSvg(revealNames ? "eye" : "eyeOff", 14)}<span>${revealNames ? "显示真名" : "预览匿名"}</span></button>`
+      : ""
+  });
+  const filterBarHtml = `
+    <div class="learn-subbar">
+      <div class="row-gap" style="justify-content:space-between;width:100%;gap:8px;flex-wrap:wrap;">
+        <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
+          ${periodSegHtml}
+          <div id="rank-org-filter"></div>
+          <span id="rank-total-count" class="qs-tag"></span>
+        </div>
+        ${sortSegHtml}
       </div>
     </div>
-    <div class="row-gap" style="justify-content:space-between;width:100%;">
-      <div class="row-gap" style="flex-wrap:wrap;">
-        ${periodSegHtml}
-        <div id="rank-org-filter"></div>
-      </div>
-      ${sortSegHtml}
-    </div>
-    <div id="rank-banner-slot" style="width:100%;"></div>
-    <div id="rank-admin-slot" style="width:100%;"></div>
   `;
   container.innerHTML = `
     <div class="view-frame">
-      ${renderLearningHubBarHtml("ranking")}
       ${renderPaneHtml({
-        headClass: "qs-pane-head--stack",
+        headClass: "learn-pane-head",
         headHtml,
-        bodyId: "rank-table-slot",
-        bodyClass: "qs-pane-body--flush"
+        bodyClass: "qs-pane-body--flush",
+        bodyHtml: `${filterBarHtml}<div id="rank-strip-slot"></div><div id="rank-table-slot"></div>`
       })}
     </div>
   `;
 
   updateBodyOnly();
+  hydrateLearningRailCounts(container, signal);
   mountCascadeOrgFilter(container.querySelector("#rank-org-filter"), orgs, {
     value: orgFilter,
     onChange: async (nextOrg) => { orgFilter = nextOrg; await fetchBoard(); if (!signal.aborted) updateBodyOnly(); }
@@ -322,7 +319,7 @@ export const renderRankingView = async (container, ctx = {}) => {
     const btn = container.querySelector("#rank-reveal-btn");
     if (btn) {
       btn.className = `qs-btn qs-btn--sm ${revealNames ? "qs-btn--soft" : "qs-btn--ghost"}`;
-      btn.innerHTML = `${iconSvg(revealNames ? "eye" : "eyeOff", 14)}<span>${revealNames ? "当前显示真名" : "当前预览匿名"}</span>`;
+      btn.innerHTML = `${iconSvg(revealNames ? "eye" : "eyeOff", 14)}<span>${revealNames ? "显示真名" : "预览匿名"}</span>`;
     }
     updateBodyOnly();
   }, { signal });

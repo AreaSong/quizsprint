@@ -59,13 +59,23 @@ const renderAccountHtml = (user) => {
         <span class="muted-text" style="font-size:0.75rem;">支持 PNG / JPG / WEBP / GIF（≤ 5MB），自动居中裁剪为正方形。</span>
       </div>
     </div>
-    <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-      <button type="button" id="acct-nick" class="qs-btn qs-btn--secondary qs-btn--sm">修改昵称</button>
-      <button type="button" id="acct-pwd" class="qs-btn qs-btn--secondary qs-btn--sm">修改密码</button>
-      <button type="button" id="acct-scores" class="qs-btn qs-btn--secondary qs-btn--sm">我的成绩单</button>
-      <button type="button" id="acct-exp" class="qs-btn qs-btn--ghost qs-btn--sm">导出进度</button>
-      <button type="button" id="acct-imp" class="qs-btn qs-btn--ghost qs-btn--sm">导入进度</button>
-      <button type="button" id="acct-ai" class="qs-btn qs-btn--soft qs-btn--sm">AI 模型设置</button>
+    <div class="acct-action-groups">
+      <div class="acct-action-group">
+        <span class="acct-group-lbl">账号与安全</span>
+        <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+          <button type="button" id="acct-nick" class="qs-btn qs-btn--secondary qs-btn--sm">修改昵称</button>
+          <button type="button" id="acct-pwd" class="qs-btn qs-btn--secondary qs-btn--sm">修改密码</button>
+        </div>
+      </div>
+      <div class="acct-action-group">
+        <span class="acct-group-lbl">学习数据与工具</span>
+        <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+          <button type="button" id="acct-scores" class="qs-btn qs-btn--secondary qs-btn--sm">我的成绩单</button>
+          <button type="button" id="acct-exp" class="qs-btn qs-btn--ghost qs-btn--sm">导出进度</button>
+          <button type="button" id="acct-imp" class="qs-btn qs-btn--ghost qs-btn--sm">导入进度</button>
+          <button type="button" id="acct-ai" class="qs-btn qs-btn--soft qs-btn--sm">AI 模型设置</button>
+        </div>
+      </div>
     </div>
     ${renderCollectorSectionHtml()}
     <div class="qs-subpanel" style="display:flex;flex-direction:column;gap:8px;">
@@ -125,7 +135,7 @@ const loadMySecurityBox = async (container, signal) => {
     const sessions = sesRes.sessions || [];
     const logs = (logRes.logs || []).slice(0, 10);
     box.innerHTML = `
-      <div style="margin-bottom:10px;">
+      <div style="margin-bottom:14px;">
         <strong style="font-size:0.8125rem;">当前在线会话 (${sessions.length})</strong>
         <div class="table-wrap" style="margin-top:6px;">
           <table class="data-table" style="margin-top:0;">
@@ -133,10 +143,10 @@ const loadMySecurityBox = async (container, signal) => {
             <tbody>
               ${sessions.map((s) => `
                 <tr>
-                  <td>${escapeHtml(s.device || "常用设备")} ${s.isCurrent ? '<span class="badge ok">当前设备</span>' : ""}</td>
+                  <td>${escapeHtml(s.device || "常用设备")} ${s.isCurrent ? '<span class="qs-tag qs-tag--ok">当前设备</span>' : ""}</td>
                   <td><code>${escapeHtml(s.ip || "-")}</code><div class="dev-meta-line">${escapeHtml(s.location || "未知")}</div></td>
                   <td class="muted-text">${escapeHtml(formatShanghaiDateTime(s.lastSeenAt) || "-")}</td>
-                  <td>${s.isCurrent ? '<span class="muted-text">本机</span>' : `<button type="button" class="btn ghost-danger tiny js-my-kick" data-sid="${escapeHtml(s.id)}">下线</button>`}</td>
+                  <td>${s.isCurrent ? '<span class="muted-text">本机</span>' : `<button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-my-kick" data-sid="${escapeHtml(s.id)}">下线</button>`}</td>
                 </tr>
               `).join("") || '<tr><td colspan="4" class="muted-text">暂无在线会话记录</td></tr>'}
             </tbody>
@@ -152,7 +162,7 @@ const loadMySecurityBox = async (container, signal) => {
               ${logs.map((l) => `
                 <tr>
                   <td class="muted-text" style="white-space:nowrap;">${escapeHtml(formatShanghaiDateTime(l.createdAt) || "-")}</td>
-                  <td><span class="badge ${l.status === "success" ? "ok" : "bad"}">${l.status === "success" ? "成功" : "失败"}</span></td>
+                  <td><span class="qs-tag ${l.status === "success" ? "qs-tag--ok" : "qs-tag--bad"}">${l.status === "success" ? "成功" : "失败"}</span></td>
                   <td><code>${escapeHtml(l.ip || "-")}</code> <span class="muted-text">${escapeHtml(l.location || "")}</span></td>
                   <td class="muted-text">${escapeHtml(l.device || "-")}</td>
                 </tr>
@@ -165,12 +175,13 @@ const loadMySecurityBox = async (container, signal) => {
     box.querySelectorAll(".js-my-kick").forEach((btn) => btn.addEventListener("click", async () => {
       try {
         await apiRequest(`/api/user/sessions/${encodeURIComponent(btn.dataset.sid)}`, { method: "DELETE" });
+        if (signal?.aborted) return;
         showToast("已退出该设备", "ok");
-        await loadMySecurityBox(container);
-      } catch (err) { showToast(err.message, "bad"); }
-    }));
+        await loadMySecurityBox(container, signal);
+      } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
+    }, { signal }));
   } catch (err) {
-    box.textContent = err.message || "加载失败";
+    if (!signal?.aborted) box.textContent = err.message || "加载失败";
   }
 };
 
@@ -189,7 +200,7 @@ const openChangeNickDialog = async (ctx) => {
   } catch (err) { showToast(err.message, "bad"); }
 };
 
-const openChangePwdDialog = async (container) => {
+const openChangePwdDialog = async (container, signal) => {
   const form = await openFormDialog({
     title: "修改登录密码",
     fields: [
@@ -199,13 +210,14 @@ const openChangePwdDialog = async (container) => {
     ],
     submitText: "确认修改"
   });
-  if (!form) return;
+  if (!form || signal?.aborted) return;
   if (form.newPassword !== form.confirmPassword) return showToast("两次输入的新密码不一致", "bad");
   try {
     await apiRequest("/api/user/password", { method: "POST", body: JSON.stringify({ oldPassword: form.oldPassword, newPassword: form.newPassword }) });
+    if (signal?.aborted) return;
     showToast("密码修改成功，其他设备已自动退出登录", "ok");
-    if (container) await loadMySecurityBox(container);
-  } catch (err) { showToast(err.message, "bad"); }
+    if (container) await loadMySecurityBox(container, signal);
+  } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
 };
 
 const readFileAsDataUrl = (file) => new Promise((resolve, reject) => {
@@ -239,7 +251,7 @@ const readAvatarDataUrl = async (file) => {
 
 const bindAccountActions = (container, ctx, signal) => {
   const avatarFile = container.querySelector("#acct-avatar-file");
-  container.querySelector("#acct-avatar-pick")?.addEventListener("click", () => avatarFile?.click());
+  container.querySelector("#acct-avatar-pick")?.addEventListener("click", () => avatarFile?.click(), { signal });
   avatarFile?.addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -247,44 +259,47 @@ const bindAccountActions = (container, ctx, signal) => {
     try {
       const dataUrl = await readAvatarDataUrl(file);
       await apiRequest("/api/user/avatar", { method: "POST", body: JSON.stringify({ dataUrl }) });
+      if (signal.aborted) return;
       await ctx.onAuthChanged?.();
       showToast("个人头像已更新", "ok");
-    } catch (err) { showToast(err.message || "头像上传失败", "bad"); }
-  });
+    } catch (err) { if (!signal.aborted) showToast(err.message || "头像上传失败", "bad"); }
+  }, { signal });
   container.querySelector("#acct-avatar-reset")?.addEventListener("click", async () => {
     try {
       await apiRequest("/api/user/profile", { method: "PUT", body: JSON.stringify({ avatar: "" }) });
+      if (signal.aborted) return;
       await ctx.onAuthChanged?.();
       showToast("已恢复默认首字母头像", "ok");
-    } catch (err) { showToast(err.message, "bad"); }
-  });
-  container.querySelector("#acct-nick")?.addEventListener("click", () => openChangeNickDialog(ctx));
-  container.querySelector("#acct-pwd")?.addEventListener("click", () => openChangePwdDialog(container));
+    } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
+  }, { signal });
+  container.querySelector("#acct-nick")?.addEventListener("click", () => openChangeNickDialog(ctx), { signal });
+  container.querySelector("#acct-pwd")?.addEventListener("click", () => openChangePwdDialog(container, signal), { signal });
   container.querySelector("#acct-scores")?.addEventListener("click", () => {
     openMySubmissionsModal(container.querySelector("#acct-modal")).catch((err) => showToast(err.message, "bad"));
-  });
-  container.querySelector("#acct-open-eggs")?.addEventListener("click", openEasterCatalogModal);
-  container.querySelector("#acct-exp")?.addEventListener("click", () => exportMyProgressJson());
+  }, { signal });
+  container.querySelector("#acct-open-eggs")?.addEventListener("click", openEasterCatalogModal, { signal });
+  container.querySelector("#acct-exp")?.addEventListener("click", () => exportMyProgressJson(), { signal });
   container.querySelector("#acct-imp")?.addEventListener("click", () => {
     triggerImportMyProgress(async () => { await ctx.onAuthChanged?.(); });
-  });
-  container.querySelector("#acct-ai")?.addEventListener("click", () => ctx.onOpenAi?.());
+  }, { signal });
+  container.querySelector("#acct-ai")?.addEventListener("click", () => ctx.onOpenAi?.(), { signal });
   container.querySelector("#acct-auto-updates")?.addEventListener("change", (e) => {
     const s = getGlobalSettings();
     s.autoPopupUpdates = Boolean(e.target.checked);
     saveGlobalSettings(s);
     showToast(s.autoPopupUpdates ? "已开启：有新更新时将自动弹出提示" : "已关闭：有新更新时仅显示红点提醒", "ok");
-  });
-  container.querySelector("#acct-hide")?.addEventListener("change", (e) => saveHideLeaderboard(e.target, ctx));
+  }, { signal });
+  container.querySelector("#acct-hide")?.addEventListener("change", (e) => saveHideLeaderboard(e.target, ctx), { signal });
   container.querySelector("#acct-revoke-others")?.addEventListener("click", async () => {
     const ok = await openConfirmDialog({ title: "退出其他设备", message: "确定强制退出除当前设备外的其他全部已登录会话吗？", confirmText: "确认退出", danger: true });
-    if (!ok) return;
+    if (!ok || signal.aborted) return;
     try {
       const res = await apiRequest("/api/user/sessions/revoke-others", { method: "POST" });
+      if (signal.aborted) return;
       showToast(res.msg || "已退出其他设备", "ok");
-      await loadMySecurityBox(container);
-    } catch (err) { showToast(err.message, "bad"); }
-  });
+      await loadMySecurityBox(container, signal);
+    } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
+  }, { signal });
   loadMySecurityBox(container, signal);
 };
 

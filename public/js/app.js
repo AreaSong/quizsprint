@@ -362,6 +362,13 @@ const syncUserModalMode = () => {
 };
 
 document.addEventListener("click", (e) => {
+  const stabBtn = e.target.closest("[data-stats-tab]");
+  if (stabBtn) {
+    userDropdownOpen = false;
+    const dd = document.getElementById("user-dropdown");
+    if (dd) dd.hidden = true;
+    return navigate("stats", { tab: stabBtn.dataset.statsTab });
+  }
   const ltabBtn = e.target.closest("[data-learning-tab]");
   if (ltabBtn) {
     userDropdownOpen = false;

@@ -19,23 +19,23 @@ const FEEDBACK_KINDS = [
 const PILLARS = [
   {
     icon: "book",
-    title: "共学笔记与题库沉淀",
-    desc: "按学期与科目井然有序地沉淀大家的题库、错题与个人笔记，支持跨库搜索、笔记复用与讲义导出，让每一次整理都惠及彼此。"
+    title: "共学题库与多词秒搜",
+    desc: "按学期与科目井然有序地沉淀大家的题库、错题与个人笔记，支持空格多词组合检索、整题粘贴即搜与讲义导出。"
   },
   {
     icon: "sparkles",
-    title: "全题型刷题与艾宾浩斯复习",
-    desc: "覆盖单选、多选、不定项、判断、填空、简答、实操、排序配对与交互实验题，配合间隔复习与错题清零机制，高效巩固薄弱点。"
+    title: "全题型沉浸刷题与复习",
+    desc: "覆盖单选、多选、不定项、判断、填空、简答、实操、排序配对与交互实验题，配合右侧答题卡/笔记/AI 助教与沉浸模式专注提效。"
   },
   {
     icon: "clock",
-    title: "组卷自测与在线考场",
-    desc: "支持个人模拟考与班级正式考场，提供定时交卷、断点续考、自动阅卷与考后错题复盘，考前自测心里更有底。"
+    title: "严肃在线考场与自测",
+    desc: "支持个人模拟考与班级正式考场，提供全屏防切屏监考、单设备互斥防冒考、断点续考与自动/人工阅卷复盘。"
   },
   {
     icon: "layers",
-    title: "隐私优先与护眼个性体验",
-    desc: "AI 助教密钥仅保存在你的浏览器本地不上传服务器；内置多套护眼底色与 360° 环形主题色轮，Logo 与全站界面随心联动。"
+    title: "隐私优先与 18 套双色主题",
+    desc: "AI 助教密钥仅存于浏览器本地不上传服务器；内置 18 套浅/深双色护眼主题与 360° 环形主题色轮，Logo 与全站界面实时联动。"
   }
 ];
 
@@ -127,13 +127,13 @@ const loadMyFeedbackList = async (container, signal) => {
       const st = FB_STATUS_MAP[it.status] || { label: it.status, tone: "" };
       const kLbl = FB_KIND_LABEL[it.kind] || (it.kind === "diagnostics" ? "问题诊断" : "留言");
       return `
-        <div class="qs-subpanel">
+        <div class="about-fb-item">
           <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:4px;">
-            <div class="row-gap"><span class="qs-tag">${escapeHtml(kLbl)}</span><span class="qs-tag ${st.tone ? `qs-tag--${st.tone}` : ""}">${st.label}</span></div>
+            <div class="row-gap" style="gap:5px;"><span class="qs-tag">${escapeHtml(kLbl)}</span><span class="qs-tag ${st.tone ? `qs-tag--${st.tone}` : ""}">${st.label}</span></div>
             <span class="muted-text" style="font-size:0.75rem;">${escapeHtml(formatShanghaiDateTime(it.createdAt) || it.createdAt)}</span>
           </div>
-          <div style="font-size:0.84rem;white-space:pre-wrap;word-break:break-word;">${escapeHtml(it.content)}</div>
-          ${it.adminReply ? `<div style="margin-top:8px;padding:8px 10px;border-left:3px solid var(--ok);background:var(--surface);border-radius:6px;font-size:0.82rem;"><strong>管理员回复：</strong><div style="white-space:pre-wrap;margin-top:2px;">${escapeHtml(it.adminReply)}</div>${it.repliedAt ? `<div class="muted-text" style="font-size:0.72rem;margin-top:2px;">${escapeHtml(formatShanghaiDateTime(it.repliedAt))}</div>` : ""}</div>` : ""}
+          <div style="font-size:0.84rem;white-space:pre-wrap;word-break:break-word;line-height:1.5;">${escapeHtml(it.content)}</div>
+          ${it.adminReply ? `<div class="about-fb-reply"><strong>管理员回复：</strong><div style="white-space:pre-wrap;margin-top:2px;">${escapeHtml(it.adminReply)}</div>${it.repliedAt ? `<div class="muted-text" style="font-size:0.72rem;margin-top:2px;">${escapeHtml(formatShanghaiDateTime(it.repliedAt))}</div>` : ""}</div>` : ""}
         </div>
       `;
     }).join("");

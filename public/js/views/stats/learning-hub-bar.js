@@ -1,23 +1,83 @@
-import { iconSvg } from "../../ui/icons.js";
+import { apiRequest, getCloudUser } from "../../api.js";
 
-const HUB_ITEMS = [
-  { id: "stats", label: "学习统计", icon: "chart", attr: 'data-route="stats"' },
-  { id: "wrong", label: "错题本", icon: "alert", attr: 'data-learning-tab="wrong"' },
-  { id: "favorite", label: "收藏夹", icon: "star", attr: 'data-learning-tab="favorite"' },
-  { id: "notes", label: "我的笔记", icon: "note", attr: 'data-learning-tab="notes"' },
-  { id: "ranking", label: "排行榜", icon: "trophy", attr: 'data-route="ranking"' }
+const TOP_GROUPS = [
+  [
+    { id: "overview", label: "总览", attr: 'data-stats-tab="overview"', extraClass: "stats-tab-btn" },
+    { id: "banks", label: "科目与章节", attr: 'data-stats-tab="banks"', extraClass: "stats-tab-btn" },
+    { id: "types", label: "题型与易错", attr: 'data-stats-tab="types"', extraClass: "stats-tab-btn" },
+    { id: "exams", label: "考试走势", attr: 'data-stats-tab="exams"', extraClass: "stats-tab-btn" }
+  ],
+  [
+    { id: "wrong", label: "错题本", attr: 'data-learning-tab="wrong"', countKey: "wrong" },
+    { id: "favorite", label: "收藏夹", attr: 'data-learning-tab="favorite"', countKey: "favorite" },
+    { id: "notes", label: "我的笔记", attr: 'data-learning-tab="notes"', countKey: "notes" }
+  ],
+  [
+    { id: "ranking", label: "排行榜", attr: 'data-route="ranking"' }
+  ]
 ];
 
-/**
- * 学习中心统一顶部频道条（桌面与移动端统一在「学习中心」内一键直达 5 个子页面）
- */
-export const renderLearningHubBarHtml = (activeKey = "stats") => `
-  <nav class="learning-hub-bar" aria-label="学习中心子导航">
-    ${HUB_ITEMS.map((item) => `
-      <button type="button" class="learning-hub-pill ${activeKey === item.id ? "is-active" : ""}" ${item.attr}>
-        ${iconSvg(item.icon, 14)}
-        <span>${item.label}</span>
-      </button>
-    `).join("")}
-  </nav>
+let cachedCounts = { userId: "", ts: 0, counts: null };
+
+export const setLearningCountsCache = (userId, counts) => {
+  if (!userId || !counts) return;
+  cachedCounts = {
+    userId: String(userId),
+    ts: Date.now(),
+    counts: {
+      wrong: Number(counts.wrong || 0),
+      favorite: Number(counts.favorite || 0),
+      notes: Number(counts.notes || 0)
+    }
+  };
+};
+
+export const getLearningCountsCache = (userId) => {
+  if (!userId || cachedCounts.userId !== String(userId)) return null;
+  return cachedCounts.counts;
+};
+
+/** 渲染「学习中心」统一单行下划线主导航条（与全站上下结构保持一致，3 组轻分隔，8 项一键直达） */
+export const renderLearningHubBarHtml = (activeKey = "overview", counts = null) => {
+  const user = getCloudUser();
+  const effectiveCounts = counts || getLearningCountsCache(user?.id);
+  const groupsHtml = TOP_GROUPS.map((group) =>
+    group.map((item) => {
+      const cnt = item.countKey && effectiveCounts && typeof effectiveCounts[item.countKey] === "number"
+        ? effectiveCounts[item.countKey]
+        : null;
+      const isAct = activeKey === item.id;
+      return `
+        <button type="button" class="learn-top-tab ${item.extraClass || ""} ${isAct ? "is-active active" : ""}" ${item.attr} ${isAct ? 'aria-current="page"' : ""}>
+          <span>${item.label}</span>
+          ${item.countKey ? `<span class="learn-top-cnt" data-rail-cnt="${item.countKey}">${cnt !== null && cnt > 0 ? cnt : ""}</span>` : ""}
+        </button>
+      `;
+    }).join("")
+  ).join('<span class="learn-top-sep" aria-hidden="true"></span>');
+
+  return `<nav class="learn-top-tabs" aria-label="学习中心导航">${groupsHtml}</nav>`;
+};
+
+/** 构建学习中心统一顶栏（左侧 8 项单行下划线主导航 + 右侧当前页操作区） */
+export const renderLearningTopHeadHtml = ({ activeKey = "overview", counts = null, rightHtml = "", navSlotId = "learn-hub-slot" } = {}) => `
+  <div id="${navSlotId}" class="learn-top-nav-slot">${renderLearningHubBarHtml(activeKey, counts)}</div>
+  ${rightHtml ? `<div class="learn-top-right">${rightHtml}</div>` : ""}
 `;
+
+/** 静默预热并同步「错题本 / 收藏夹 / 我的笔记」计数（仅 >0 时轻显示数字，全站 8 项保持一致不跳动） */
+export const hydrateLearningRailCounts = async (container, signal) => {
+  const user = getCloudUser();
+  if (!user) return;
+  if (cachedCounts.userId === String(user.id) && cachedCounts.counts && Date.now() - cachedCounts.ts < 30000) return;
+  try {
+    const res = await apiRequest("/api/user/learning-items", { silent: true });
+    if (signal?.aborted || !res?.counts) return;
+    setLearningCountsCache(user.id, res.counts);
+    ["wrong", "favorite", "notes"].forEach((k) => {
+      const el = container.querySelector(`[data-rail-cnt="${k}"]`);
+      const v = Number(res.counts[k] || 0);
+      if (el) el.textContent = v > 0 ? String(v) : "";
+    });
+  } catch { /* 静默忽略计数预热失败 */ }
+};
