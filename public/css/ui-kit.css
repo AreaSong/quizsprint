@@ -211,8 +211,8 @@
 .qs-btn--ghost { color: var(--muted); }
 .qs-btn--ghost:hover:not(:disabled) { background: var(--surface-soft); color: var(--ink); }
 .qs-btn--ghost.is-active { background: var(--accent-soft); color: var(--accent-fg); }
-.qs-btn--danger { color: var(--bad); }
-.qs-btn--danger:hover:not(:disabled) { background: var(--bad-soft); }
+.qs-btn--danger, .qs-btn--danger-ghost { color: var(--bad); }
+.qs-btn--danger:hover:not(:disabled), .qs-btn--danger-ghost:hover:not(:disabled) { background: var(--bad-soft); }
 
 /* 5. 分段切换条（取代成排描边胶囊） */
 .qs-seg {

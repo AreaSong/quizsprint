@@ -1,320 +1,270 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
+import { storageGet, storageSet } from "../../core/storage.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
-import { iconSvg } from "../../ui/icons.js";
 import { renderQrCodeSvg } from "../../ui/qrcode-svg.js";
-import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
-import { openWatermarkRevealDialog } from "../exams/watermark-scanner-modal.js";
-import { renderNetPillHtml } from "./login-logs-panel.js";
+import { renderNetPillHtml, quickBanIpDialog } from "./login-logs-panel.js";
+import {
+  buildPolicyCardsHtml,
+  collectPolicyPayload,
+  getSecurityEventLabel,
+  renderIpRuleRows,
+  renderSecEventRows
+} from "./security-policy-form.js";
 
-const RULE_LABELS = { blacklist: "IP 黑名单", whitelist: "全局白名单", admin_whitelist: "后台白名单" };
-const RULE_BADGE = { blacklist: "qs-tag--bad", whitelist: "qs-tag--ok", admin_whitelist: "qs-tag--warn" };
+/** 挂载「安全中心 → IP 与策略」3 段清爽面板（防护策略 / IP 规则 / 拦截事件） */
+export const mountSecurityCenterPanel = async (host, { signal } = {}) => {
+  if (!host) return;
+  host.innerHTML = '<div class="muted-text" style="padding:12px;">正在加载安全中心配置...</div>';
 
-const renderIpRuleRows = (rules) => {
-  if (!rules.length) return '<tr><td colspan="6" class="muted-text">暂无 IP 规则</td></tr>';
-  return rules.map((r) => `
-    <tr>
-      <td><span class="qs-tag ${RULE_BADGE[r.ruleType] || ""}">${RULE_LABELS[r.ruleType] || r.ruleType}</span></td>
-      <td><code>${escapeHtml(r.cidr)}</code> ${r.source === "auto" ? '<span class="qs-tag qs-tag--warn">自动</span>' : ""}</td>
-      <td class="muted-text">${escapeHtml(r.reason || "-")}</td>
-      <td>${r.hitCount} 次</td>
-      <td class="muted-text" style="white-space:nowrap;">${r.expiresAt ? escapeHtml(formatShanghaiDateTime(r.expiresAt)) : "永久"}</td>
-      <td><button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-ipr-del" data-id="${escapeHtml(r.id)}">移除</button></td>
-    </tr>
-  `).join("");
-};
+  let data;
+  try {
+    const [polRes, rulesRes, evRes, totpRes] = await Promise.all([
+      apiRequest("/api/admin/security/policy", { fresh: true, signal }),
+      apiRequest("/api/admin/ip-rules", { fresh: true, signal }),
+      apiRequest("/api/admin/security/events?limit=120", { fresh: true, signal }),
+      apiRequest("/api/admin/2fa", { fresh: true, signal }).catch(() => ({ unsupported: true }))
+    ]);
+    if (signal?.aborted) return;
+    data = { policy: polRes.policy, selfInfo: polRes.currentClient, rules: rulesRes.rules || [], events: evRes.events || [], totpState: totpRes };
+  } catch (err) {
+    if (!signal?.aborted) host.innerHTML = `<div class="panel"><p class="muted-text">${escapeHtml(err.message)}</p></div>`;
+    return;
+  }
 
-const renderSecEventRows = (events) => {
-  if (!events.length) return '<tr><td colspan="5" class="muted-text">暂无安全拦截或风控告警事件</td></tr>';
-  return events.map((ev) => `
-    <tr>
-      <td class="muted-text" style="white-space:nowrap;">${escapeHtml(formatShanghaiDateTime(ev.createdAt) || "-")}</td>
-      <td><span class="qs-tag ${ev.severity === "high" ? "qs-tag--bad" : (ev.severity === "warn" ? "qs-tag--warn" : "")}">${escapeHtml(ev.eventType)}</span></td>
-      <td><code>${escapeHtml(ev.ip || "-")}</code> ${ev.netType ? renderNetPillHtml(ev.netType) : ""}</td>
-      <td><code>${escapeHtml(ev.username || "-")}</code></td>
-      <td class="muted-text">${escapeHtml(ev.detail || ev.path || "-")}</td>
-    </tr>
-  `).join("");
-};
+  let subView = storageGet("qs_sec_policy_sub") || "policy";
+  if (!["policy", "rules", "events"].includes(subView)) subView = "policy";
+  let ruleFilter = "all";
+  let evSeverity = "all"; // all | high | warn | info
+  let allRules = data.rules;
+  let allEvents = data.events;
+  let inAdminWhitelist = Boolean(data.selfInfo?.inAdminWhitelist);
+  let savedPolicy = data.policy;
+  const selfIp = data.selfInfo?.ip || "";
+  const tel = data.selfInfo?.telemetry || {};
 
-const buildPolicyFormHtml = (p, selfInfo, totpState) => {
-  const checked = (b) => (b ? "checked" : "");
-  const hasDev = (k) => (p.access.allowedDeviceTypes || []).includes(k);
-  const hasScene = (k) => (p.watermark.scenes || []).includes(k);
-  const hasEv = (k) => (p.webhook.events || []).includes(k);
-  const tel = selfInfo?.telemetry || {};
-  return `
-    <div class="sec-self-banner">
-      <div>
-        <strong>当前本机终端自检：</strong>
-        <code>${escapeHtml(selfInfo?.ip || "-")}</code>
-        ${renderNetPillHtml(selfInfo?.netType, selfInfo?.ipVersion)}
-        <span style="margin-left:6px;">${escapeHtml([tel.deviceModel, tel.osDetail, tel.browserDetail, tel.deviceId].filter(Boolean).join(" · "))}</span>
+  host.innerHTML = `
+    <div class="ll-toolbar" style="margin-bottom:10px;">
+      <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
+        <div class="qs-seg" role="tablist" aria-label="IP 与策略子模块">
+          <button type="button" class="qs-seg-btn ${subView === "policy" ? "is-active" : ""} js-sp-sub" data-sub="policy">防护策略</button>
+          <button type="button" class="qs-seg-btn ${subView === "rules" ? "is-active" : ""} js-sp-sub" data-sub="rules">IP 黑白名单 (<span id="sp-rule-cnt">${allRules.length}</span>)</button>
+          <button type="button" class="qs-seg-btn ${subView === "events" ? "is-active" : ""} js-sp-sub" data-sub="events">拦截事件 (<span id="sp-ev-cnt">${allEvents.length}</span>)</button>
+        </div>
+        <div class="row-gap" style="gap:6px;font-size:0.78rem;flex-wrap:wrap;">
+          <span class="muted-text">本机：</span>
+          <code>${escapeHtml(selfIp || "-")}</code>
+          ${renderNetPillHtml(data.selfInfo?.netType, data.selfInfo?.ipVersion, selfIp)}
+          <span class="muted-text">${escapeHtml([tel.deviceModel, tel.osDetail, tel.browserDetail].filter(Boolean).join(" · "))}</span>
+        </div>
       </div>
-      <div class="row-gap" style="gap:6px;flex:none;">
-        <button type="button" id="sec-open-wm-scan" class="qs-btn qs-btn--secondary qs-btn--sm">${iconSvg("eye", 14)}<span>暗水印扫描</span></button>
-        <button type="button" id="sec-whitelist-self" class="qs-btn qs-btn--ghost qs-btn--sm">+ 本机 IP 加后台白名单</button>
+      <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+        <span id="sec-wl-self-wrap"></span>
+        <button type="button" id="sp-reset-top" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>撤销改动</button>
+        <button type="button" id="sp-save-top" class="qs-btn qs-btn--secondary qs-btn--sm" ${subView === "policy" ? "" : "hidden"}>策略已同步</button>
       </div>
     </div>
 
-    <section class="sec-card full-span">
-      <div class="sec-card-head">
-        <h3>IP 黑白名单与 CIDR 网段规则</h3>
-        <span class="muted-text" style="font-size:0.75rem;">支持单个 IPv4/IPv6 或 CIDR 网段（如 192.168.1.0/24）；全局白名单优先级高于黑名单</span>
-      </div>
-      <form id="sec-ipr-form" class="row-gap" style="flex-wrap:wrap;">
-        <select id="sec-ipr-type">
-          <option value="blacklist">IP 黑名单（拦截访问）</option>
-          <option value="whitelist">全局白名单（永久放行）</option>
-          <option value="admin_whitelist">管理后台白名单</option>
+    <div id="sp-pane-policy" class="view-scroll" style="flex:1;min-height:0;padding-right:2px;" ${subView === "policy" ? "" : "hidden"}>
+      ${buildPolicyCardsHtml(data.policy, data.totpState)}
+    </div>
+
+    <div id="sp-pane-rules" class="users-tab-pane" ${subView === "rules" ? "" : "hidden"}>
+      <form id="sec-ipr-form" class="sec-bar-card row-gap" style="flex-wrap:wrap;margin-bottom:10px;gap:6px;">
+        <select id="sec-ipr-type" class="manage-select-sm" style="min-width:132px;">
+          <option value="blacklist">IP 黑名单</option>
+          <option value="whitelist">全局白名单</option>
+          <option value="admin_whitelist">后台白名单</option>
         </select>
-        <input id="sec-ipr-cidr" required placeholder="IP 或 CIDR，如 117.148.0.0/16" style="flex:1;min-width:170px;">
-        <select id="sec-ipr-ttl">
+        <input id="sec-ipr-cidr" required placeholder="单个 IP 或 CIDR 网段，如 117.148.0.0/16" style="flex:1.2;min-width:180px;height:32px;padding:0 10px;">
+        <select id="sec-ipr-ttl" class="manage-select-sm" style="min-width:104px;">
           <option value="0">永久生效</option>
           <option value="15">15 分钟</option>
           <option value="60">1 小时</option>
           <option value="1440">24 小时</option>
           <option value="10080">7 天</option>
         </select>
-        <input id="sec-ipr-reason" placeholder="备注/原因（可选）" style="flex:1;min-width:140px;">
+        <input id="sec-ipr-reason" placeholder="备注/原因（可选）" style="flex:1;min-width:140px;height:32px;padding:0 10px;">
         <button type="submit" class="qs-btn qs-btn--primary qs-btn--sm">添加规则</button>
       </form>
-      <div class="table-wrap" style="max-height:220px;overflow-y:auto;">
-        <table class="data-table" style="margin-top:0;">
+      <div class="ll-toolbar">
+        <div id="sec-ipr-stats" class="row-gap" style="gap:5px;flex-wrap:wrap;"></div>
+        <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
+          <span class="muted-text" style="font-size:0.75rem;">支持 IPv4 / IPv6 与 CIDR；全局白名单优先级高于黑名单</span>
+          <input id="sec-ipr-kw" type="search" placeholder="筛选 IP / CIDR / 原因…" style="min-width:180px;height:30px;padding:0 10px;font-size:0.8125rem;">
+        </div>
+      </div>
+      <div class="admin-table-wrap view-scroll" style="flex:1;min-height:0;">
+        <table class="data-table mobile-card-table" style="margin-top:0;">
           <thead><tr><th>类型</th><th>IP / CIDR</th><th>原因</th><th>命中</th><th>有效期</th><th>操作</th></tr></thead>
           <tbody id="sec-ipr-tbody"></tbody>
         </table>
       </div>
-    </section>
+    </div>
 
-    <form id="sec-policy-form" class="sec-grid">
-      <section class="sec-card">
-        <div class="sec-card-head"><h3>自动防爆破与账号锁定</h3><label class="sec-check-chip"><input id="sp-bf-en" type="checkbox" ${checked(p.bruteForce.enabled)}><span>开启自动防护</span></label></div>
-        <div class="row-gap" style="flex-wrap:wrap;">
-          <label style="flex:1;"><span>时间窗(分)</span><input id="sp-bf-win" type="number" min="1" max="120" value="${p.bruteForce.windowMinutes}"></label>
-          <label style="flex:1;"><span>IP失败阈值</span><input id="sp-bf-ipmax" type="number" min="3" max="200" value="${p.bruteForce.maxIpFails}"></label>
-          <label style="flex:1;"><span>封IP时长(分)</span><input id="sp-bf-ipban" type="number" min="1" max="10080" value="${p.bruteForce.ipBanMinutes}"></label>
-        </div>
-        <div class="row-gap" style="flex-wrap:wrap;">
-          <label style="flex:1;"><span>账号连续输错阈值</span><input id="sp-bf-umax" type="number" min="3" max="50" value="${p.bruteForce.maxUserFails}"></label>
-          <label style="flex:1;"><span>锁定账号时长(分)</span><input id="sp-bf-ulock" type="number" min="1" max="1440" value="${p.bruteForce.userLockMinutes}"></label>
-        </div>
-      </section>
-
-      <section class="sec-card">
-        <div class="sec-card-head"><h3>网络、代理与设备形态准入限定</h3></div>
-        <div class="sec-check-row">
-          <label class="sec-check-chip"><input id="sp-acc-adminwl" type="checkbox" ${checked(p.access.adminIpWhitelistOnly)}><span>管理后台仅限白名单 IP</span></label>
-          <label class="sec-check-chip"><input id="sp-acc-priv" type="checkbox" ${checked(p.access.privateNetOnly)}><span>站点仅限内网/私网</span></label>
-          <label class="sec-check-chip"><input id="sp-acc-proxy" type="checkbox" ${checked(p.access.blockProxyIp)}><span>拦截机房/代理 IP</span></label>
-          <label class="sec-check-chip"><input id="sp-acc-bot" type="checkbox" ${checked(p.access.blockBots)}><span>拦截脚本/无头客户端登录</span></label>
-        </div>
-        <div>
-          <div class="muted-text" style="font-size:0.75rem;margin-bottom:5px;">学员允许登录的设备形态（全不选表示不限）：</div>
-          <div class="sec-check-row">
-            <label class="sec-check-chip"><input class="js-sp-dev" type="checkbox" value="pc" ${checked(hasDev("pc"))}><span>PC 桌面端</span></label>
-            <label class="sec-check-chip"><input class="js-sp-dev" type="checkbox" value="mobile" ${checked(hasDev("mobile"))}><span>手机端</span></label>
-            <label class="sec-check-chip"><input class="js-sp-dev" type="checkbox" value="tablet" ${checked(hasDev("tablet"))}><span>平板端</span></label>
-          </div>
-        </div>
-      </section>
-
-      <section class="sec-card">
-        <div class="sec-card-head"><h3>会话时长、多端并发与设备锁</h3><label class="sec-check-chip"><input id="sp-ses-lock" type="checkbox" ${checked(p.sessions.deviceLockEnabled)}><span>开启账号设备锁</span></label></div>
-        <div class="row-gap" style="flex-wrap:wrap;">
-          <label style="flex:1;"><span>同号最大并发(0不限)</span><input id="sp-ses-conc" type="number" min="0" max="20" value="${p.sessions.maxConcurrentPerUser}"></label>
-          <label style="flex:1;"><span>设备锁上限(台)</span><input id="sp-ses-maxdev" type="number" min="1" max="10" value="${p.sessions.maxTrustedDevices}"></label>
-        </div>
-        <div class="row-gap" style="flex-wrap:wrap;">
-          <label style="flex:1;"><span>学员会话时长(小时)</span><input id="sp-ses-sttl" type="number" min="1" max="720" value="${p.sessions.studentSessionHours}"></label>
-          <label style="flex:1;"><span>管理会话时长(小时)</span><input id="sp-ses-attl" type="number" min="1" max="168" value="${p.sessions.adminSessionHours}"></label>
-        </div>
-      </section>
-
-      <section class="sec-card">
-        <div class="sec-card-head"><h3>密码强度与接口限流阈值</h3></div>
-        <div class="row-gap" style="flex-wrap:wrap;">
-          <label style="flex:0.7;"><span>最短密码</span><input id="sp-pwd-min" type="number" min="4" max="32" value="${p.password.minLength}"></label>
-          <label class="sec-check-chip"><input id="sp-pwd-mix" type="checkbox" ${checked(p.password.requireLetterAndNumber)}><span>必须字母+数字</span></label>
-          <label class="sec-check-chip"><input id="sp-pwd-same" type="checkbox" ${checked(p.password.forbidSameAsUsername)}><span>禁与用户名相同</span></label>
-        </div>
-        <div class="row-gap" style="flex-wrap:wrap;">
-          <label style="flex:1;"><span>限流窗(分)</span><input id="sp-rl-win" type="number" min="1" max="60" value="${p.rateLimit.windowMinutes}"></label>
-          <label style="flex:1;"><span>登录限次</span><input id="sp-rl-auth" type="number" min="5" max="500" value="${p.rateLimit.authMax}"></label>
-          <label style="flex:1;"><span>搜题/AI</span><input id="sp-rl-heavy" type="number" min="10" max="1000" value="${p.rateLimit.heavyMax}"></label>
-          <label style="flex:1;"><span>学时上报</span><input id="sp-rl-study" type="number" min="20" max="2000" value="${p.rateLimit.studyMax}"></label>
-        </div>
-      </section>
-
-      <section class="sec-card">
-        <div class="sec-card-head"><h3>防截屏动态水印与维护模式</h3></div>
-        <div class="sec-check-row">
-          <label class="sec-check-chip"><input id="sp-wm-en" type="checkbox" ${checked(p.watermark.enabled)}><span>开启防外泄水印</span></label>
-          <label class="sec-check-chip"><input class="js-sp-wm-sc" type="checkbox" value="practice" ${checked(hasScene("practice"))}><span>刷题</span></label>
-          <label class="sec-check-chip"><input class="js-sp-wm-sc" type="checkbox" value="exam" ${checked(hasScene("exam"))}><span>考试</span></label>
-          <label class="sec-check-chip"><input class="js-sp-wm-sc" type="checkbox" value="search" ${checked(hasScene("search"))}><span>搜题</span></label>
-          <label class="sec-check-chip"><input class="js-sp-wm-sc" type="checkbox" value="banks" ${checked(hasScene("banks"))}><span>题库</span></label>
-          <label class="sec-check-chip"><input class="js-sp-wm-sc" type="checkbox" value="admin" ${checked(hasScene("admin"))}><span>管理后台（明水印）</span></label>
-        </div>
-        <input id="sp-wm-txt" value="${escapeHtml(p.watermark.customText || "")}" placeholder="水印附加文案（可选，默认已含姓名+账号+IP+设备ID）" maxlength="60">
-        <div class="sec-check-row">
-          <label class="sec-check-chip"><input id="sp-mt-en" type="checkbox" ${checked(p.maintenance.enabled)}><span>紧急维护模式（仅管理员可访）</span></label>
-          <label class="sec-check-chip"><input id="sp-mt-ro" type="checkbox" ${checked(p.maintenance.readonly)}><span>只读保护模式</span></label>
-        </div>
-        <input id="sp-mt-msg" value="${escapeHtml(p.maintenance.message || "")}" placeholder="维护模式提示文案" maxlength="160">
-      </section>
-
-      <section class="sec-card">
-        <div class="sec-card-head"><h3>安全告警推送（Webhook）</h3><label class="sec-check-chip"><input id="sp-wh-en" type="checkbox" ${checked(p.webhook.enabled)}><span>启用推送</span></label></div>
-        <div class="row-gap">
-          <input id="sp-wh-url" value="${escapeHtml(p.webhook.url || "")}" placeholder="飞书 / 钉钉 / 企业微信 / 自定义 Webhook URL" style="flex:1;">
-          <button type="button" id="sp-wh-test" class="qs-btn qs-btn--secondary qs-btn--sm">测试推送</button>
-        </div>
-        <div class="sec-check-row">
-          ${[["brute_force_ban", "防爆破封IP"], ["account_locked", "账号锁定"], ["ip_blocked", "IP拦截"], ["device_blocked", "设备拦截"], ["admin_login", "管理员登录"], ["high_audit", "高危审计"], ["exam_risk", "考场异常"]].map(([k, lbl]) => `
-            <label class="sec-check-chip"><input class="js-sp-wh-ev" type="checkbox" value="${k}" ${checked(hasEv(k))}><span>${lbl}</span></label>
-          `).join("")}
-        </div>
-        <div class="row-gap" style="justify-content:flex-end;margin-top:auto;">
-          <button type="submit" class="qs-btn qs-btn--primary qs-btn--sm">保存全部安全策略</button>
-        </div>
-      </section>
-    </form>
-
-    <section class="sec-card full-span" id="sec-2fa-card">
-      <div class="sec-card-head">
-        <div>
-          <h3>管理员双因素认证（2FA / TOTP）</h3>
-          <span class="muted-text" style="font-size:0.75rem;">支持 Google / 微软 Authenticator，开启后登录管理员账号需输入 6 位动态验证码（亦可在个人中心管理）</span>
-        </div>
-        <span class="qs-tag ${totpState?.enabled ? "qs-tag--ok" : ""}">${totpState?.unsupported ? "需使用管理员用户名登录" : (totpState?.enabled ? `已启用 (${escapeHtml(totpState.username)})` : "未启用")}</span>
-      </div>
-      <div id="sec-2fa-body" class="row-gap" style="flex-wrap:wrap;">
-        ${totpState?.unsupported
-          ? '<span class="muted-text" style="font-size:0.8rem;">当前通过管理口令登录，请使用独立管理员用户名登录后绑定 2FA。</span>'
-          : (totpState?.enabled
-            ? '<button type="button" id="sec-2fa-disable" class="qs-btn qs-btn--danger-ghost qs-btn--sm">关闭 2FA 认证</button>'
-            : '<button type="button" id="sec-2fa-start" class="qs-btn qs-btn--primary qs-btn--sm">开始配置 2FA 密钥</button>')}
-      </div>
-    </section>
-
-    <section class="sec-card full-span">
-      <div class="sec-card-head">
-        <div><h3>安全拦截与风控事件日志</h3><span class="muted-text" style="font-size:0.75rem;">自动记录黑名单拦截、限流触发、防爆破封禁、设备锁拦截与考场异常</span></div>
-        <div class="row-gap" style="gap:6px;">
-          <input id="sec-ev-kw" type="search" placeholder="筛选 IP / 账号 / 详情..." style="width:180px;height:30px;padding:0 9px;font-size:0.8125rem;">
+    <div id="sp-pane-events" class="users-tab-pane" ${subView === "events" ? "" : "hidden"}>
+      <div class="ll-toolbar">
+        <div id="sec-ev-stats" class="row-gap" style="gap:5px;flex-wrap:wrap;"></div>
+        <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+          <input id="sec-ev-kw" type="search" placeholder="筛选事件 / IP / 账号 / 详情…" style="min-width:195px;height:32px;padding:0 10px;font-size:0.8125rem;">
           <button type="button" id="sec-ev-refresh" class="qs-btn qs-btn--secondary qs-btn--sm">刷新</button>
           <button type="button" id="sec-ev-clear" class="qs-btn qs-btn--danger-ghost qs-btn--sm">清空</button>
         </div>
       </div>
-      <div class="table-wrap" style="max-height:240px;overflow-y:auto;">
-        <table class="data-table" style="margin-top:0;">
-          <thead><tr><th>时间</th><th>事件类型</th><th>IP / 网络</th><th>账号</th><th>详情</th></tr></thead>
+      <div class="admin-table-wrap view-scroll" style="flex:1;min-height:0;">
+        <table class="data-table mobile-card-table" style="margin-top:0;">
+          <thead><tr><th>时间</th><th>事件类型</th><th>IP / 网络</th><th>账号</th><th>详情</th><th style="width:86px;">操作</th></tr></thead>
           <tbody id="sec-ev-tbody"></tbody>
         </table>
       </div>
-    </section>
+    </div>
   `;
-};
 
-const collectPolicyPayload = (host) => ({
-  bruteForce: {
-    enabled: host.querySelector("#sp-bf-en").checked,
-    windowMinutes: Number(host.querySelector("#sp-bf-win").value || 10),
-    maxIpFails: Number(host.querySelector("#sp-bf-ipmax").value || 10),
-    ipBanMinutes: Number(host.querySelector("#sp-bf-ipban").value || 15),
-    maxUserFails: Number(host.querySelector("#sp-bf-umax").value || 6),
-    userLockMinutes: Number(host.querySelector("#sp-bf-ulock").value || 15)
-  },
-  access: {
-    adminIpWhitelistOnly: host.querySelector("#sp-acc-adminwl").checked,
-    privateNetOnly: host.querySelector("#sp-acc-priv").checked,
-    blockProxyIp: host.querySelector("#sp-acc-proxy").checked,
-    blockBots: host.querySelector("#sp-acc-bot").checked,
-    allowedDeviceTypes: [...host.querySelectorAll(".js-sp-dev:checked")].map((i) => i.value)
-  },
-  sessions: {
-    deviceLockEnabled: host.querySelector("#sp-ses-lock").checked,
-    maxConcurrentPerUser: Number(host.querySelector("#sp-ses-conc").value || 0),
-    maxTrustedDevices: Number(host.querySelector("#sp-ses-maxdev").value || 2),
-    studentSessionHours: Number(host.querySelector("#sp-ses-sttl").value || 168),
-    adminSessionHours: Number(host.querySelector("#sp-ses-attl").value || 24)
-  },
-  password: {
-    minLength: Number(host.querySelector("#sp-pwd-min").value || 4),
-    requireLetterAndNumber: host.querySelector("#sp-pwd-mix").checked,
-    forbidSameAsUsername: host.querySelector("#sp-pwd-same").checked
-  },
-  rateLimit: {
-    windowMinutes: Number(host.querySelector("#sp-rl-win").value || 5),
-    authMax: Number(host.querySelector("#sp-rl-auth").value || 25),
-    heavyMax: Number(host.querySelector("#sp-rl-heavy").value || 60),
-    studyMax: Number(host.querySelector("#sp-rl-study").value || 120)
-  },
-  watermark: {
-    enabled: host.querySelector("#sp-wm-en").checked,
-    scenes: [...host.querySelectorAll(".js-sp-wm-sc:checked")].map((i) => i.value),
-    customText: host.querySelector("#sp-wm-txt").value.trim()
-  },
-  maintenance: {
-    enabled: host.querySelector("#sp-mt-en").checked,
-    readonly: host.querySelector("#sp-mt-ro").checked,
-    message: host.querySelector("#sp-mt-msg").value.trim()
-  },
-  webhook: {
-    enabled: host.querySelector("#sp-wh-en").checked,
-    url: host.querySelector("#sp-wh-url").value.trim(),
-    events: [...host.querySelectorAll(".js-sp-wh-ev:checked")].map((i) => i.value)
-  }
-});
+  const saveTopBtn = host.querySelector("#sp-save-top");
+  const resetTopBtn = host.querySelector("#sp-reset-top");
+  const policyPane = host.querySelector("#sp-pane-policy");
+  const wlSelfWrap = host.querySelector("#sec-wl-self-wrap");
+  const iprTbody = host.querySelector("#sec-ipr-tbody");
+  const iprStats = host.querySelector("#sec-ipr-stats");
+  const iprKw = host.querySelector("#sec-ipr-kw");
+  const evTbody = host.querySelector("#sec-ev-tbody");
+  const evStats = host.querySelector("#sec-ev-stats");
+  const evKw = host.querySelector("#sec-ev-kw");
+  const ruleCntEl = host.querySelector("#sp-rule-cnt");
+  const evCntEl = host.querySelector("#sp-ev-cnt");
 
-/** 挂载管理后台「IP 防护与安全策略中心」面板 */
-export const mountSecurityCenterPanel = async (host) => {
-  if (!host) return;
-  host.innerHTML = '<div class="muted-text" style="padding:12px;">正在加载安全中心配置...</div>';
+  let savedSnapshot = JSON.stringify(collectPolicyPayload(host));
 
-  const loadAll = async () => {
-    const [polRes, rulesRes, evRes, totpRes] = await Promise.all([
-      apiRequest("/api/admin/security/policy", { fresh: true }),
-      apiRequest("/api/admin/ip-rules", { fresh: true }),
-      apiRequest("/api/admin/security/events?limit=100", { fresh: true }),
-      apiRequest("/api/admin/2fa", { fresh: true }).catch(() => ({ unsupported: true }))
-    ]);
-    return { policy: polRes.policy, selfInfo: polRes.currentClient, rules: rulesRes.rules || [], events: evRes.events || [], totpState: totpRes };
+  const syncDirtyUi = () => {
+    const dirty = JSON.stringify(collectPolicyPayload(host)) !== savedSnapshot;
+    saveTopBtn.className = `qs-btn ${dirty ? "qs-btn--primary" : "qs-btn--secondary"} qs-btn--sm`;
+    saveTopBtn.textContent = dirty ? "保存安全策略 *" : "策略已同步";
+    if (resetTopBtn) resetTopBtn.hidden = !(dirty && subView === "policy");
   };
 
-  let data;
-  try { data = await loadAll(); }
-  catch (err) { host.innerHTML = `<div class="panel"><p class="muted-text">${escapeHtml(err.message)}</p></div>`; return; }
+  const syncSelfWlBtn = () => {
+    wlSelfWrap.innerHTML = inAdminWhitelist
+      ? '<span class="qs-tag qs-tag--ok">本机已在白名单 ✓</span>'
+      : '<button type="button" id="sec-whitelist-self" class="qs-btn qs-btn--ghost qs-btn--sm">+ 本机加后台白名单</button>';
+  };
 
-  host.innerHTML = `<div class="view-scroll stack-form" style="flex:1;min-height:0;gap:12px;padding-right:2px;">${buildPolicyFormHtml(data.policy, data.selfInfo, data.totpState)}</div><div id="sec-wm-modal" class="modal-backdrop" hidden></div>`;
-  const iprTbody = host.querySelector("#sec-ipr-tbody");
-  const evTbody = host.querySelector("#sec-ev-tbody");
-  const wmModal = host.querySelector("#sec-wm-modal");
-  iprTbody.innerHTML = renderIpRuleRows(data.rules);
-  evTbody.innerHTML = renderSecEventRows(data.events);
-  host.querySelector("#sec-open-wm-scan")?.addEventListener("click", () => openWatermarkRevealDialog(wmModal));
+  const renderRules = () => {
+    const blCnt = allRules.filter((r) => r.ruleType === "blacklist").length;
+    const wlCnt = allRules.filter((r) => r.ruleType === "whitelist").length;
+    const awCnt = allRules.filter((r) => r.ruleType === "admin_whitelist").length;
+    if (ruleCntEl) ruleCntEl.textContent = String(allRules.length);
+    iprStats.innerHTML = `
+      <button type="button" class="ll-stat-btn ${ruleFilter === "all" ? "is-active" : ""}" data-rf="all">全部 ${allRules.length}</button>
+      <button type="button" class="ll-stat-btn ${blCnt ? "is-bad" : ""} ${ruleFilter === "blacklist" ? "is-active" : ""}" data-rf="blacklist">黑名单 ${blCnt}</button>
+      <button type="button" class="ll-stat-btn ${wlCnt ? "is-ok" : ""} ${ruleFilter === "whitelist" ? "is-active" : ""}" data-rf="whitelist">全局白名单 ${wlCnt}</button>
+      <button type="button" class="ll-stat-btn ${awCnt ? "is-warn" : ""} ${ruleFilter === "admin_whitelist" ? "is-active" : ""}" data-rf="admin_whitelist">后台白名单 ${awCnt}</button>
+    `;
+    const kw = (iprKw?.value || "").trim().toLowerCase();
+    const list = allRules.filter((r) => {
+      if (ruleFilter !== "all" && r.ruleType !== ruleFilter) return false;
+      if (!kw) return true;
+      return `${r.cidr || ""} ${r.reason || ""} ${r.ruleType || ""}`.toLowerCase().includes(kw);
+    });
+    iprTbody.innerHTML = renderIpRuleRows(list, allRules.length);
+    syncSelfWlBtn();
+  };
 
   const reloadRules = async () => {
-    const res = await apiRequest("/api/admin/ip-rules", { fresh: true });
-    iprTbody.innerHTML = renderIpRuleRows(res.rules || []);
-  };
-  const reloadEvents = async () => {
-    const q = host.querySelector("#sec-ev-kw")?.value.trim() || "";
-    const res = await apiRequest(`/api/admin/security/events?limit=100&q=${encodeURIComponent(q)}`, { fresh: true });
-    evTbody.innerHTML = renderSecEventRows(res.events || []);
+    const res = await apiRequest("/api/admin/ip-rules", { fresh: true, signal });
+    if (signal?.aborted) return;
+    allRules = res.rules || [];
+    if (typeof res.inAdminWhitelist === "boolean") inAdminWhitelist = res.inAdminWhitelist;
+    renderRules();
   };
 
-  host.querySelector("#sec-whitelist-self")?.addEventListener("click", async () => {
-    const ip = data.selfInfo?.ip;
-    if (!ip || ip === "unknown") return showToast("无法识别本机 IP", "bad");
+  const renderEventsLocal = () => {
+    const q = (evKw?.value || "").trim().toLowerCase();
+    const highCnt = allEvents.filter((e) => e.severity === "high").length;
+    const warnCnt = allEvents.filter((e) => e.severity === "warn").length;
+    const infoCnt = allEvents.length - highCnt - warnCnt;
+    if (evCntEl) evCntEl.textContent = String(allEvents.length);
+    evStats.innerHTML = `
+      <button type="button" class="ll-stat-btn ${evSeverity === "all" ? "is-active" : ""}" data-ef="all">全部 ${allEvents.length}</button>
+      <button type="button" class="ll-stat-btn ${highCnt ? "is-bad" : ""} ${evSeverity === "high" ? "is-active" : ""}" data-ef="high">高危 ${highCnt}</button>
+      <button type="button" class="ll-stat-btn ${warnCnt ? "is-warn" : ""} ${evSeverity === "warn" ? "is-active" : ""}" data-ef="warn">警告 ${warnCnt}</button>
+      <button type="button" class="ll-stat-btn ${evSeverity === "info" ? "is-active" : ""}" data-ef="info">普通 ${infoCnt}</button>
+    `;
+    const list = allEvents.filter((ev) => {
+      if (evSeverity === "high" && ev.severity !== "high") return false;
+      if (evSeverity === "warn" && ev.severity !== "warn") return false;
+      if (evSeverity === "info" && (ev.severity === "high" || ev.severity === "warn")) return false;
+      if (!q) return true;
+      return `${ev.eventType || ""} ${getSecurityEventLabel(ev.eventType)} ${ev.ip || ""} ${ev.username || ""} ${ev.detail || ""} ${ev.path || ""}`.toLowerCase().includes(q);
+    });
+    evTbody.innerHTML = renderSecEventRows(list, { totalAll: allEvents.length, selfIp });
+  };
+
+  const reloadEvents = async () => {
+    const res = await apiRequest("/api/admin/security/events?limit=200", { fresh: true, signal });
+    if (signal?.aborted) return;
+    allEvents = res.events || [];
+    renderEventsLocal();
+  };
+
+  const savePolicy = async () => {
+    const payload = collectPolicyPayload(host);
+    if (payload.access.adminIpWhitelistOnly && !inAdminWhitelist) {
+      const ok = await openConfirmDialog({
+        title: "确认开启后台 IP 白名单",
+        message: `开启后仅允许白名单内的 IP 访问管理后台（你当前 IP 为 ${selfIp || "-"}）。请先将本机加入白名单再开启，避免自锁。`,
+        confirmText: "继续保存"
+      });
+      if (!ok || signal?.aborted) return;
+    }
+    try {
+      const res = await apiRequest("/api/admin/security/policy", { method: "PUT", body: JSON.stringify(payload), signal });
+      if (signal?.aborted) return;
+      savedPolicy = res.policy || payload;
+      savedSnapshot = JSON.stringify(collectPolicyPayload(host));
+      syncDirtyUi();
+      window.dispatchEvent(new CustomEvent("qs-site-info-refresh"));
+      showToast("全部安全与风控策略已保存生效", "ok");
+    } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
+  };
+
+  host.querySelectorAll(".js-sp-sub").forEach((btn) => btn.addEventListener("click", () => {
+    subView = btn.dataset.sub;
+    storageSet("qs_sec_policy_sub", subView);
+    host.querySelectorAll(".js-sp-sub").forEach((b) => b.classList.toggle("is-active", b.dataset.sub === subView));
+    ["policy", "rules", "events"].forEach((k) => { const el = host.querySelector(`#sp-pane-${k}`); if (el) el.hidden = k !== subView; });
+    saveTopBtn.hidden = subView !== "policy";
+    syncDirtyUi();
+  }, { signal }));
+
+  policyPane.addEventListener("input", (e) => { if (e.target.closest("#sec-policy-form")) syncDirtyUi(); }, { signal });
+  policyPane.addEventListener("change", (e) => { if (e.target.closest("#sec-policy-form")) syncDirtyUi(); }, { signal });
+  policyPane.addEventListener("submit", (e) => { if (e.target.id === "sec-policy-form") { e.preventDefault(); savePolicy(); } }, { signal });
+  saveTopBtn.addEventListener("click", savePolicy, { signal });
+  resetTopBtn?.addEventListener("click", () => {
+    policyPane.innerHTML = buildPolicyCardsHtml(savedPolicy, data.totpState);
+    savedSnapshot = JSON.stringify(collectPolicyPayload(host));
+    syncDirtyUi();
+    showToast("已撤销未保存的安全策略改动", "");
+  }, { signal });
+
+  wlSelfWrap.addEventListener("click", async (e) => {
+    if (!e.target.closest("#sec-whitelist-self")) return;
+    if (!selfIp || selfIp === "unknown") return showToast("无法识别本机 IP", "bad");
     try {
       await apiRequest("/api/admin/ip-rules", {
-        method: "POST", body: JSON.stringify({ ruleType: "admin_whitelist", cidr: ip, reason: "管理员本机一键加白" })
+        method: "POST", body: JSON.stringify({ ruleType: "admin_whitelist", cidr: selfIp, reason: "管理员本机一键加白" }), signal
       });
-      showToast(`已将 ${ip} 加入管理后台白名单`, "ok");
-      await reloadRules();
-    } catch (err) { showToast(err.message, "bad"); }
-  });
+      if (!signal?.aborted) { showToast(`已将 ${selfIp} 加入管理后台白名单`, "ok"); await reloadRules(); }
+    } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
+  }, { signal });
+
+  iprStats.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-rf]");
+    if (!btn) return;
+    ruleFilter = btn.dataset.rf;
+    renderRules();
+  }, { signal });
+  iprKw?.addEventListener("input", renderRules, { signal });
+  iprKw?.addEventListener("keydown", (e) => { if (e.key === "Escape" && iprKw.value) { e.preventDefault(); iprKw.value = ""; renderRules(); } }, { signal });
 
   host.querySelector("#sec-ipr-form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -326,103 +276,113 @@ export const mountSecurityCenterPanel = async (host) => {
           cidr: host.querySelector("#sec-ipr-cidr").value.trim(),
           durationMinutes: Number(host.querySelector("#sec-ipr-ttl").value || 0),
           reason: host.querySelector("#sec-ipr-reason").value.trim()
-        })
+        }),
+        signal
       });
+      if (signal?.aborted) return;
       host.querySelector("#sec-ipr-cidr").value = "";
       host.querySelector("#sec-ipr-reason").value = "";
       showToast("IP 规则已添加并生效", "ok");
       await reloadRules();
-    } catch (err) { showToast(err.message, "bad"); }
-  });
+    } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
+  }, { signal });
 
   iprTbody.addEventListener("click", async (e) => {
     const btn = e.target.closest(".js-ipr-del");
     if (!btn) return;
     try {
-      await apiRequest(`/api/admin/ip-rules/${encodeURIComponent(btn.dataset.id)}`, { method: "DELETE" });
-      showToast("已移除 IP 规则", "ok");
-      await reloadRules();
-    } catch (err) { showToast(err.message, "bad"); }
-  });
+      await apiRequest(`/api/admin/ip-rules/${encodeURIComponent(btn.dataset.id)}`, { method: "DELETE", signal });
+      if (!signal?.aborted) { showToast("已移除 IP 规则", "ok"); await reloadRules(); }
+    } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
+  }, { signal });
 
-  host.querySelector("#sec-policy-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const payload = collectPolicyPayload(host);
-    if (payload.access.adminIpWhitelistOnly) {
-      const ok = await openConfirmDialog({
-        title: "确认开启后台 IP 白名单",
-        message: `开启后仅允许白名单内的 IP 访问管理后台（你当前 IP 为 ${data.selfInfo?.ip || "-"}）。请确认已将本机 IP 加入白名单，避免将自己锁在外面。`,
-        confirmText: "确认保存"
-      });
-      if (!ok) return;
+  policyPane.addEventListener("click", async (e) => {
+    if (e.target.closest("#sp-wh-test")) {
+      const url = host.querySelector("#sp-wh-url").value.trim();
+      try {
+        const res = await apiRequest("/api/admin/security/webhook-test", { method: "POST", body: JSON.stringify({ url }), signal });
+        if (!signal?.aborted) showToast(res.msg || "推送成功", "ok");
+      } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
+      return;
     }
-    try {
-      await apiRequest("/api/admin/security/policy", { method: "PUT", body: JSON.stringify(payload) });
-      window.dispatchEvent(new CustomEvent("qs-site-info-refresh"));
-      showToast("全部安全与风控策略已保存生效", "ok");
-    } catch (err) { showToast(err.message, "bad"); }
-  });
-
-  host.querySelector("#sp-wh-test")?.addEventListener("click", async () => {
-    const url = host.querySelector("#sp-wh-url").value.trim();
-    try {
-      const res = await apiRequest("/api/admin/security/webhook-test", { method: "POST", body: JSON.stringify({ url }) });
-      showToast(res.msg || "推送成功", "ok");
-    } catch (err) { showToast(err.message, "bad"); }
-  });
-
-  host.querySelector("#sec-2fa-start")?.addEventListener("click", async () => {
-    try {
-      const res = await apiRequest("/api/admin/2fa/setup", { method: "POST" });
-      const box = host.querySelector("#sec-2fa-body");
-      const qrSvg = renderQrCodeSvg(res.otpauthUri, { size: 156 });
-      box.innerHTML = `
-        <div class="totp-secret-box" style="width:100%;display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;">
-          <div style="padding:8px;background:#fff;border-radius:10px;line-height:0;flex:none;">${qrSvg}</div>
-          <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:8px;">
-            <div><strong>1. 使用验证器 App 扫描左侧二维码</strong>（或手动输入密钥：<code>${escapeHtml(res.secret)}</code>）</div>
-            <div class="row-gap">
-              <input id="sec-2fa-code" placeholder="2. 输入 6 位动态验证码" maxlength="6" style="width:180px;">
-              <button type="button" id="sec-2fa-confirm" class="qs-btn qs-btn--primary qs-btn--sm">验证并启用 2FA</button>
+    if (e.target.closest("#sec-2fa-start")) {
+      try {
+        const res = await apiRequest("/api/admin/2fa/setup", { method: "POST", signal });
+        if (signal?.aborted) return;
+        const box = host.querySelector("#sec-2fa-body");
+        const qrSvg = renderQrCodeSvg(res.otpauthUri, { size: 148 });
+        box.innerHTML = `
+          <div class="totp-secret-box" style="width:100%;display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin-top:6px;">
+            <div style="padding:8px;background:#fff;border-radius:10px;line-height:0;flex:none;">${qrSvg}</div>
+            <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:8px;">
+              <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+                <strong>1. 使用验证器 App 扫描左侧二维码</strong>
+                <span class="muted-text">或手动输入密钥：</span><code>${escapeHtml(res.secret)}</code>
+                <button type="button" id="sec-2fa-copy" class="qs-btn qs-btn--ghost qs-btn--sm" data-sec="${escapeHtml(res.secret)}">复制密钥</button>
+              </div>
+              <div class="row-gap">
+                <input id="sec-2fa-code" placeholder="2. 输入 6 位动态验证码" maxlength="6" style="width:180px;">
+                <button type="button" id="sec-2fa-confirm" class="qs-btn qs-btn--primary qs-btn--sm">验证并启用 2FA</button>
+              </div>
             </div>
           </div>
-        </div>
-      `;
-      box.querySelector("#sec-2fa-confirm").addEventListener("click", async () => {
-        try {
-          await apiRequest("/api/admin/2fa/confirm", { method: "POST", body: JSON.stringify({ code: box.querySelector("#sec-2fa-code").value.trim() }) });
-          showToast("2FA 双因素认证已启用", "ok");
-          mountSecurityCenterPanel(host);
-        } catch (err) { showToast(err.message, "bad"); }
+        `;
+      } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
+      return;
+    }
+    const copyBtn = e.target.closest("#sec-2fa-copy");
+    if (copyBtn) {
+      navigator.clipboard?.writeText(copyBtn.dataset.sec || "").then(() => showToast("已复制 2FA 密钥", "ok")).catch(() => {});
+      return;
+    }
+    if (e.target.closest("#sec-2fa-confirm")) {
+      try {
+        const code = host.querySelector("#sec-2fa-code")?.value.trim() || "";
+        await apiRequest("/api/admin/2fa/confirm", { method: "POST", body: JSON.stringify({ code }), signal });
+        if (!signal?.aborted) { showToast("2FA 双因素认证已启用", "ok"); mountSecurityCenterPanel(host, { signal }); }
+      } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
+      return;
+    }
+    if (e.target.closest("#sec-2fa-disable")) {
+      const form = await openFormDialog({
+        title: "关闭 2FA 双因素认证",
+        description: "关闭后登录该管理员账号将不再校验动态验证码，请输入当前 6 位 2FA 动态验证码以确认关闭：",
+        fields: [{ name: "code", label: "6 位动态验证码", placeholder: "输入 6 位动态验证码", required: true }],
+        submitText: "验证并关闭"
       });
-    } catch (err) { showToast(err.message, "bad"); }
-  });
+      const code = String(form?.code || "").trim();
+      if (!code || signal?.aborted) return;
+      try {
+        await apiRequest("/api/admin/2fa", { method: "DELETE", body: JSON.stringify({ code }), signal });
+        if (!signal?.aborted) { showToast("已关闭 2FA 双因素认证", "ok"); mountSecurityCenterPanel(host, { signal }); }
+      } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
+    }
+  }, { signal });
 
-  host.querySelector("#sec-2fa-disable")?.addEventListener("click", async () => {
-    const form = await openFormDialog({
-      title: "关闭 2FA 双因素认证",
-      description: "关闭后登录该管理员账号将不再校验动态验证码，请输入当前 6 位 2FA 动态验证码以确认关闭：",
-      fields: [{ name: "code", label: "6 位动态验证码", placeholder: "输入 6 位动态验证码", required: true }],
-      submitText: "验证并关闭"
-    });
-    const code = String(form?.code || "").trim();
-    if (!code) return;
-    try {
-      await apiRequest("/api/admin/2fa", { method: "DELETE", body: JSON.stringify({ code }) });
-      showToast("已关闭 2FA 双因素认证", "ok");
-      mountSecurityCenterPanel(host);
-    } catch (err) { showToast(err.message, "bad"); }
-  });
-
-  host.querySelector("#sec-ev-refresh")?.addEventListener("click", reloadEvents);
-  host.querySelector("#sec-ev-kw")?.addEventListener("keydown", (e) => { if (e.key === "Enter") reloadEvents(); });
+  evStats.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-ef]");
+    if (!btn) return;
+    evSeverity = btn.dataset.ef;
+    renderEventsLocal();
+  }, { signal });
+  evKw?.addEventListener("input", renderEventsLocal, { signal });
+  evKw?.addEventListener("keydown", (e) => { if (e.key === "Escape" && evKw.value) { e.preventDefault(); evKw.value = ""; renderEventsLocal(); } }, { signal });
+  evTbody.addEventListener("click", (e) => {
+    const pick = e.target.closest(".js-ev-pick");
+    if (pick) { evKw.value = pick.dataset.q || ""; renderEventsLocal(); return; }
+    const ban = e.target.closest(".js-ev-ban");
+    if (ban) quickBanIpDialog(ban.dataset.ip, reloadRules);
+  }, { signal });
+  host.querySelector("#sec-ev-refresh")?.addEventListener("click", reloadEvents, { signal });
   host.querySelector("#sec-ev-clear")?.addEventListener("click", async () => {
     const ok = await openConfirmDialog({ title: "清空安全事件日志", message: "确定清空全部安全拦截与告警日志吗？", confirmText: "清空", danger: true });
-    if (!ok) return;
+    if (!ok || signal?.aborted) return;
     try {
-      await apiRequest("/api/admin/security/events", { method: "DELETE" });
-      showToast("已清空安全事件日志", "ok");
-      await reloadEvents();
-    } catch (err) { showToast(err.message, "bad"); }
-  });
+      await apiRequest("/api/admin/security/events", { method: "DELETE", signal });
+      if (!signal?.aborted) { showToast("已清空安全事件日志", "ok"); await reloadEvents(); }
+    } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
+  }, { signal });
+
+  renderRules();
+  renderEventsLocal();
 };

@@ -1,6 +1,7 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
-import { openConfirmDialog } from "../../ui/dialog.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
+import { storageGet, storageSet } from "../../core/storage.js";
+import { openConfirmDialog } from "../../ui/dialog.js";
 import { formatDetailedDeviceHtml, quickBanIpDialog, renderNetPillHtml } from "./login-logs-panel.js";
 import {
   buildSessionSearchText,
@@ -9,16 +10,68 @@ import {
   openSessionGroupModal,
   summarizeDeviceName
 } from "./session-group-modal.js";
+import { openUserHistoryModal } from "./user-history-modal.js";
+
+const formatRelativeSeen = (iso) => {
+  const ts = Date.parse(String(iso || ""));
+  if (!Number.isFinite(ts)) return { label: "未知", tone: "is-idle" };
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (diffSec < 90) return { label: "刚刚活跃", tone: "is-live" };
+  if (diffSec < 600) return { label: `${Math.floor(diffSec / 60)} 分钟前`, tone: "is-live" };
+  if (diffSec < 3600) return { label: `${Math.floor(diffSec / 60)} 分钟前`, tone: "is-warm" };
+  if (diffSec < 86400) return { label: `${Math.floor(diffSec / 3600)} 小时前`, tone: "is-idle" };
+  return { label: `${Math.floor(diffSec / 86400)} 天前`, tone: "is-idle" };
+};
+
+const renderSeenCellHtml = (createdAt, lastSeenAt) => {
+  const rel = formatRelativeSeen(lastSeenAt || createdAt);
+  const fullSeen = formatShanghaiDateTime(lastSeenAt) || "-";
+  const fullLogin = formatShanghaiDateTime(createdAt) || "-";
+  return `
+    <div class="ses-seen-live" title="最近活跃：${escapeHtml(fullSeen)}">
+      <span class="ses-dot ${rel.tone}" aria-hidden="true"></span>
+      <strong>${escapeHtml(rel.label)}</strong>
+    </div>
+    <div class="dev-meta-line" title="登录时间：${escapeHtml(fullLogin)}">登录：${escapeHtml(fullLogin)}</div>
+  `;
+};
+
+const renderUserNameHtml = (item) => {
+  const canProfile = Boolean(item.userId && item.userId !== "__admin_password__");
+  const codeHtml = `<code>${escapeHtml(item.username || "-")}</code>`;
+  return canProfile
+    ? `<button type="button" class="ll-pick-link js-ses-profile" data-uid="${escapeHtml(item.userId)}" data-uname="${escapeHtml(item.username || "")}" data-nick="${escapeHtml(item.nickname || "")}" title="点击查看账号安全画像">${codeHtml}</button>`
+    : codeHtml;
+};
+
+const renderSingleActionsHtml = (s) => {
+  const canProfile = Boolean(s.userId && s.userId !== "__admin_password__");
+  if (s.isCurrent) {
+    return `
+      <div class="row-gap" style="gap:4px;">
+        ${canProfile ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ses-profile" data-uid="${escapeHtml(s.userId)}" data-uname="${escapeHtml(s.username || "")}" data-nick="${escapeHtml(s.nickname || "")}">安全画像</button>` : '<span class="muted-text" style="font-size:0.75rem;">本机当前</span>'}
+      </div>
+    `;
+  }
+  return `
+    <div class="row-gap" style="gap:4px;">
+      <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-ses-kick" data-sid="${escapeHtml(s.id)}">踢下线</button>
+      ${s.ip && s.ip !== "unknown" ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ses-ban" data-ip="${escapeHtml(s.ip)}">封 IP</button>` : ""}
+    </div>
+  `;
+};
 
 const renderFlatSessionRowsHtml = (sessions) => {
-  if (!sessions.length) return '<tr><td colspan="5" class="muted-text">当前暂无活跃在线会话</td></tr>';
+  if (!sessions.length) return '<tr class="inv-empty-row"><td colspan="5" class="muted-text" style="text-align:center;padding:24px;">暂无匹配的在线会话</td></tr>';
   return sessions.map((s) => `
     <tr>
       <td data-label="账号与角色">
-        <code>${escapeHtml(s.username)}</code>
-        ${s.nickname ? `<span class="muted-text" style="margin-left:4px;">(${escapeHtml(s.nickname)})</span>` : ""}
-        ${s.role === "admin" ? '<span class="qs-tag qs-tag--warn" style="margin-left:4px;">管理</span>' : ""}
-        ${s.isCurrent ? '<span class="qs-tag qs-tag--ok" style="margin-left:4px;">本机当前</span>' : ""}
+        <div class="row-gap" style="gap:5px;flex-wrap:wrap;">
+          ${renderUserNameHtml(s)}
+          ${s.nickname ? `<span class="muted-text">(${escapeHtml(s.nickname)})</span>` : ""}
+          ${s.role === "admin" ? '<span class="qs-tag qs-tag--warn">管理</span>' : ""}
+          ${s.isCurrent ? '<span class="qs-tag qs-tag--ok">本机当前</span>' : ""}
+        </div>
       </td>
       <td data-label="设备 / 机型 / 系统">${formatDetailedDeviceHtml(s)}</td>
       <td data-label="IP 与归属地">
@@ -28,16 +81,8 @@ const renderFlatSessionRowsHtml = (sessions) => {
         </div>
         <div class="dev-meta-line">${escapeHtml(s.location || "未知")}</div>
       </td>
-      <td data-label="登录 / 最近活跃" class="muted-text" style="font-size:0.75rem;white-space:nowrap;">
-        <div>登录：${escapeHtml(formatShanghaiDateTime(s.createdAt) || "-")}</div>
-        <div>活跃：${escapeHtml(formatShanghaiDateTime(s.lastSeenAt) || "-")}</div>
-      </td>
-      <td data-label="操作">
-        <div class="row-gap" style="gap:4px;">
-          <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-ses-kick" data-sid="${escapeHtml(s.id)}" ${s.isCurrent ? 'disabled title="不能直接踢出当前本机会话"' : ""}>踢下线</button>
-          ${s.ip && s.ip !== "unknown" ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ses-ban" data-ip="${escapeHtml(s.ip)}">封 IP</button>` : ""}
-        </div>
-      </td>
+      <td data-label="活跃状态" style="white-space:nowrap;">${renderSeenCellHtml(s.createdAt, s.lastSeenAt)}</td>
+      <td data-label="操作">${renderSingleActionsHtml(s)}</td>
     </tr>
   `).join("");
 };
@@ -55,15 +100,7 @@ const renderGroupedDeviceCell = (g) => {
 };
 
 const renderGroupedActionsCell = (g) => {
-  if (g.sessions.length === 1) {
-    const s = g.primary;
-    return `
-      <div class="row-gap" style="gap:4px;flex-wrap:wrap;">
-        <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-ses-kick" data-sid="${escapeHtml(s.id)}" ${s.isCurrent ? 'disabled title="不能直接踢出当前本机会话"' : ""}>踢下线</button>
-        ${s.ip && s.ip !== "unknown" ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ses-ban" data-ip="${escapeHtml(s.ip)}">封 IP</button>` : ""}
-      </div>
-    `;
-  }
+  if (g.sessions.length === 1) return renderSingleActionsHtml(g.primary);
   const otherCount = g.sessions.filter((s) => !s.isCurrent).length;
   const canKickAll = Boolean(!g.hasCurrent && g.userId && g.userId !== "__admin_password__");
   return `
@@ -75,7 +112,7 @@ const renderGroupedActionsCell = (g) => {
 };
 
 const renderGroupedRowsHtml = (groups) => {
-  if (!groups.length) return '<tr><td colspan="5" class="muted-text">当前暂无活跃在线会话</td></tr>';
+  if (!groups.length) return '<tr class="inv-empty-row"><td colspan="5" class="muted-text" style="text-align:center;padding:24px;">暂无匹配的在线会话</td></tr>';
   return groups.map((g) => {
     const p = g.primary;
     const isMulti = g.sessions.length > 1;
@@ -83,7 +120,7 @@ const renderGroupedRowsHtml = (groups) => {
       <tr>
         <td data-label="账号与角色">
           <div class="row-gap" style="gap:5px;flex-wrap:wrap;">
-            <code>${escapeHtml(g.username)}</code>
+            ${renderUserNameHtml(g)}
             ${g.nickname ? `<span class="muted-text">(${escapeHtml(g.nickname)})</span>` : ""}
             ${g.role === "admin" ? '<span class="qs-tag qs-tag--warn">管理</span>' : ""}
             ${g.hasCurrent ? '<span class="qs-tag qs-tag--ok">本机当前</span>' : ""}
@@ -99,89 +136,138 @@ const renderGroupedRowsHtml = (groups) => {
           </div>
           <div class="dev-meta-line">${escapeHtml(p.location || "未知")}${g.uniqueIps.length > 1 ? ` · 共 ${g.uniqueIps.length} 个 IP` : ""}</div>
         </td>
-        <td data-label="登录 / 最近活跃" class="muted-text" style="font-size:0.75rem;white-space:nowrap;">
-          <div>登录：${escapeHtml(formatShanghaiDateTime(p.createdAt) || "-")}</div>
-          <div>活跃：${escapeHtml(formatShanghaiDateTime(g.latestSeenAt) || "-")}</div>
-        </td>
+        <td data-label="活跃状态" style="white-space:nowrap;">${renderSeenCellHtml(p.createdAt, g.latestSeenAt)}</td>
         <td data-label="操作">${renderGroupedActionsCell(g)}</td>
       </tr>
     `;
   }).join("");
 };
 
-/** 挂载管理后台「在线会话与设备监控」面板 */
-export const mountSecuritySessionsPanel = async (host) => {
+const isMobileDevice = (s) => s.deviceType === "mobile" || s.deviceType === "tablet";
+
+/** 挂载「安全中心 → 在线会话与设备监控」面板（可点击快筛、活跃状态微点、15s 自动轮询与安全画像直达） */
+export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
   if (!host) return;
+  let mode = storageGet("qs_sec_sessions_mode") === "flat" ? "flat" : "grouped";
   host.innerHTML = `
-    <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:10px;">
+    <div class="ll-toolbar">
       <div class="row-gap" style="flex-wrap:wrap;gap:8px;">
         <div class="qs-seg">
-          <button type="button" class="qs-seg-btn is-active js-ses-mode" data-mode="grouped">按账号聚合</button>
-          <button type="button" class="qs-seg-btn js-ses-mode" data-mode="flat">全部会话平铺</button>
+          <button type="button" class="qs-seg-btn ${mode === "grouped" ? "is-active" : ""} js-ses-mode" data-mode="grouped">按账号聚合</button>
+          <button type="button" class="qs-seg-btn ${mode === "flat" ? "is-active" : ""} js-ses-mode" data-mode="flat">全部会话平铺</button>
         </div>
         <div id="ses-stats" class="row-gap" style="flex-wrap:wrap;gap:5px;"></div>
       </div>
       <div class="row-gap" style="flex-wrap:wrap;gap:6px;">
-        <input id="ses-kw" type="search" placeholder="筛选账号 / IP / 机型 / 设备ID..." style="min-width:190px;height:32px;padding:0 10px;font-size:0.8125rem;">
-        <button type="button" id="ses-refresh" class="qs-btn qs-btn--secondary qs-btn--sm">刷新在线</button>
+        <input id="ses-kw" type="search" placeholder="筛选账号 / IP / 机型 / 设备ID…" style="min-width:188px;height:32px;padding:0 10px;font-size:0.8125rem;">
+        <label class="sec-check-chip" title="每 15 秒自动静默刷新在线会话"><input id="ses-auto" type="checkbox"><span>自动刷新</span></label>
+        <button type="button" id="ses-refresh" class="qs-btn qs-btn--secondary qs-btn--sm">刷新</button>
         <button type="button" id="ses-kick-all" class="qs-btn qs-btn--danger-ghost qs-btn--sm">全员应急下线</button>
       </div>
     </div>
     <div class="admin-table-wrap view-scroll" style="flex:1;min-height:0;">
       <table class="data-table mobile-card-table" style="margin-top:0;">
-        <thead><tr><th>账号与角色</th><th>设备 / 机型 / 系统</th><th>IP 与归属地</th><th>登录 / 最近活跃</th><th>操作</th></tr></thead>
+        <thead><tr><th>账号与角色</th><th>设备 / 机型 / 系统</th><th>IP 与归属地</th><th>活跃状态</th><th>操作</th></tr></thead>
         <tbody id="ses-tbody"><tr><td colspan="5" class="muted-text">加载中...</td></tr></tbody>
       </table>
     </div>
   `;
 
-  let mode = "grouped";
+  let quickFilter = "all"; // all | multi | mobile | admin
   let allSessions = [];
   let visibleGroups = [];
+  let pollTimer = null;
+
   const kwInput = host.querySelector("#ses-kw");
+  const autoChk = host.querySelector("#ses-auto");
   const statsEl = host.querySelector("#ses-stats");
+  const kickAllBtn = host.querySelector("#ses-kick-all");
   const tbody = host.querySelector("#ses-tbody");
+
+  const stopPoll = () => { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } };
+  signal?.addEventListener("abort", stopPoll, { once: true });
 
   const draw = () => {
     const kw = kwInput.value.trim().toLowerCase();
     const allGroups = groupSessionsByUser(allSessions, "");
     const multiUsers = allGroups.filter((g) => g.sessions.length > 1).length;
     const uniqIps = new Set(allSessions.map((s) => s.ip).filter(Boolean)).size;
-    const mobileCnt = allSessions.filter((s) => s.deviceType === "mobile" || s.deviceType === "tablet").length;
+    const mobileCnt = allSessions.filter(isMobileDevice).length;
+    const adminCnt = allGroups.filter((g) => g.role === "admin").length;
+    const otherCnt = allSessions.filter((s) => !s.isCurrent).length;
+    const multiKeySet = new Set(allGroups.filter((g) => g.sessions.length > 1).map((g) => g.key));
+    if (kickAllBtn) {
+      kickAllBtn.disabled = otherCnt === 0;
+      kickAllBtn.textContent = otherCnt > 0 ? `全员应急下线 (${otherCnt})` : "全员应急下线";
+      kickAllBtn.title = otherCnt > 0 ? `强制下线除本机外的其余 ${otherCnt} 个在线会话` : "当前仅有本机在线，无其他会话可下线";
+    }
+
     statsEl.innerHTML = `
-      <span class="qs-tag qs-tag--ok">在线会话 ${allSessions.length}</span>
-      <span class="qs-tag">在线人数 ${allGroups.length}</span>
-      ${multiUsers ? `<span class="qs-tag qs-tag--warn">多端账号 ${multiUsers}</span>` : ""}
+      <button type="button" class="ll-stat-btn is-ok ${quickFilter === "all" ? "is-active" : ""}" data-sf="all">在线 ${allSessions.length}（${allGroups.length} 人）</button>
+      <button type="button" class="ll-stat-btn ${multiUsers ? "is-warn" : ""} ${quickFilter === "multi" ? "is-active" : ""}" data-sf="multi">多端账号 ${multiUsers}</button>
+      <button type="button" class="ll-stat-btn ${quickFilter === "mobile" ? "is-active" : ""}" data-sf="mobile">移动端 ${mobileCnt}</button>
+      <button type="button" class="ll-stat-btn ${quickFilter === "admin" ? "is-active" : ""}" data-sf="admin">管理员 ${adminCnt}</button>
       <span class="qs-tag">独立 IP ${uniqIps}</span>
-      <span class="qs-tag">移动端 ${mobileCnt}</span>
     `;
+
     if (mode === "grouped") {
-      visibleGroups = groupSessionsByUser(allSessions, kw);
+      visibleGroups = groupSessionsByUser(allSessions, kw).filter((g) => {
+        if (quickFilter === "multi") return g.sessions.length > 1;
+        if (quickFilter === "mobile") return g.sessions.some(isMobileDevice);
+        if (quickFilter === "admin") return g.role === "admin";
+        return true;
+      });
       tbody.innerHTML = renderGroupedRowsHtml(visibleGroups);
       return;
     }
-    const filtered = kw ? allSessions.filter((s) => buildSessionSearchText(s).includes(kw)) : allSessions;
+
+    const filtered = allSessions.filter((s) => {
+      if (kw && !buildSessionSearchText(s).includes(kw)) return false;
+      if (quickFilter === "multi") return multiKeySet.has(s.userId || s.username || s.id);
+      if (quickFilter === "mobile") return isMobileDevice(s);
+      if (quickFilter === "admin") return s.role === "admin";
+      return true;
+    });
     tbody.innerHTML = renderFlatSessionRowsHtml(filtered);
   };
 
-  const reload = async () => {
+  const reload = async (silent = false) => {
     try {
-      const res = await apiRequest("/api/admin/sessions", { fresh: true });
+      const res = await apiRequest("/api/admin/sessions", { fresh: true, signal });
+      if (signal?.aborted) return;
       allSessions = res.sessions || [];
       draw();
     } catch (err) {
-      showToast(err.message, "bad");
+      if (!signal?.aborted && !silent) showToast(err.message, "bad");
     }
   };
 
   host.querySelectorAll(".js-ses-mode").forEach((btn) => btn.addEventListener("click", () => {
     mode = btn.dataset.mode;
+    storageSet("qs_sec_sessions_mode", mode);
     host.querySelectorAll(".js-ses-mode").forEach((b) => b.classList.toggle("is-active", b.dataset.mode === mode));
     draw();
-  }));
+  }, { signal }));
 
-  kwInput.addEventListener("input", draw);
-  host.querySelector("#ses-refresh").addEventListener("click", reload);
+  statsEl.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-sf]");
+    if (!btn) return;
+    quickFilter = btn.dataset.sf;
+    draw();
+  }, { signal });
+
+  kwInput.addEventListener("input", draw, { signal });
+  kwInput.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && kwInput.value) { e.preventDefault(); kwInput.value = ""; draw(); }
+  }, { signal });
+  autoChk.addEventListener("change", () => {
+    stopPoll();
+    if (autoChk.checked) {
+      pollTimer = setInterval(() => { if (!document.hidden && !signal?.aborted) reload(true); }, 15000);
+      showToast("已开启每 15 秒自动刷新", "ok");
+    }
+  }, { signal });
+  host.querySelector("#ses-refresh").addEventListener("click", () => reload(false), { signal });
   host.querySelector("#ses-kick-all").addEventListener("click", async () => {
     const ok = await openConfirmDialog({
       title: "全员应急下线",
@@ -189,42 +275,49 @@ export const mountSecuritySessionsPanel = async (host) => {
       confirmText: "确认全员下线",
       danger: true
     });
-    if (!ok) return;
+    if (!ok || signal?.aborted) return;
     try {
       const res = await apiRequest("/api/admin/security/kick-all", {
         method: "POST",
-        body: JSON.stringify({ keepSelf: true, rotateSecret: false })
+        body: JSON.stringify({ keepSelf: true, rotateSecret: false }),
+        signal
       });
-      showToast(res.msg || "已完成全员下线", "ok");
-      await reload();
-    } catch (err) { showToast(err.message, "bad"); }
-  });
+      if (!signal?.aborted) { showToast(res.msg || "已完成全员下线", "ok"); await reload(false); }
+    } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
+  }, { signal });
 
   tbody.addEventListener("click", async (e) => {
+    const profBtn = e.target.closest(".js-ses-profile");
+    if (profBtn) {
+      openUserHistoryModal(
+        { id: profBtn.dataset.uid, username: profBtn.dataset.uname, nickname: profBtn.dataset.nick },
+        { onChanged: () => reload(true) }
+      );
+      return;
+    }
     const openBtn = e.target.closest(".js-ses-open-group");
     if (openBtn) {
       const group = visibleGroups.find((g) => g.key === openBtn.dataset.gkey);
-      if (group) openSessionGroupModal({ group, keyword: kwInput.value, getAllSessions: () => allSessions, reloadParent: reload });
+      if (group) openSessionGroupModal({ group, keyword: kwInput.value, getAllSessions: () => allSessions, reloadParent: () => reload(false) });
       return;
     }
     const kickGroupBtn = e.target.closest(".js-ses-kick-group");
     if (kickGroupBtn) {
       const group = visibleGroups.find((g) => g.key === kickGroupBtn.dataset.gkey);
-      if (group) await kickGroupSessions(group, reload);
+      if (group) await kickGroupSessions(group, () => reload(false));
       return;
     }
     const kickBtn = e.target.closest(".js-ses-kick");
     if (kickBtn) {
       try {
-        await apiRequest(`/api/admin/sessions/${encodeURIComponent(kickBtn.dataset.sid)}`, { method: "DELETE" });
-        showToast("已强制下线该设备", "ok");
-        await reload();
-      } catch (err) { showToast(err.message, "bad"); }
+        await apiRequest(`/api/admin/sessions/${encodeURIComponent(kickBtn.dataset.sid)}`, { method: "DELETE", signal });
+        if (!signal?.aborted) { showToast("已强制下线该设备", "ok"); await reload(false); }
+      } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
       return;
     }
     const banBtn = e.target.closest(".js-ses-ban");
-    if (banBtn) quickBanIpDialog(banBtn.dataset.ip, reload);
-  });
+    if (banBtn) quickBanIpDialog(banBtn.dataset.ip, () => reload(false));
+  }, { signal });
 
-  await reload();
+  await reload(false);
 };

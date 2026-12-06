@@ -1,5 +1,6 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime, shanghaiNowParts } from "../../core/shanghai-time.js";
+import { storageGet, storageSet } from "../../core/storage.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { bindActionMenus, renderActionMenuHtml } from "../../ui/menu.js";
 
@@ -12,25 +13,53 @@ const NET_LABELS = {
   reserved: ["保留地址", ""]
 };
 
-export const renderNetPillHtml = (netType = "", ipVersion = "") => {
-  const [label, cls] = NET_LABELS[netType] || [netType ? netType : "未知", ""];
-  const ver = ipVersion && ipVersion !== "unknown" ? `${ipVersion} · ` : "";
+const inferNetFallback = (ip = "") => {
+  const s = String(ip || "").trim();
+  if (!s) return { netType: "", ipVersion: "" };
+  const ipVersion = s.includes(":") ? "IPv6" : (/^\d{1,3}(\.\d{1,3}){3}$/.test(s) ? "IPv4" : "");
+  if (s === "127.0.0.1" || s === "::1" || s.startsWith("127.")) return { netType: "loopback", ipVersion };
+  if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|fc|fd)/i.test(s)) return { netType: "private", ipVersion };
+  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(s)) return { netType: "cgnat", ipVersion };
+  return { netType: "", ipVersion };
+};
+
+export const renderNetPillHtml = (netType = "", ipVersion = "", ip = "") => {
+  const fb = (!netType || !ipVersion) ? inferNetFallback(ip) : {};
+  const nt = netType || fb.netType || "";
+  const iv = ipVersion || fb.ipVersion || "";
+  const [label, cls] = NET_LABELS[nt] || [nt ? nt : "未知", ""];
+  const ver = iv && iv !== "unknown" ? `${iv} · ` : "";
   return `<span class="net-pill ${cls}">${escapeHtml(`${ver}${label}`)}</span>`;
 };
 
 export const renderRiskPillsHtml = (flags = []) =>
   (Array.isArray(flags) ? flags : []).map((f) => `<span class="risk-pill">${escapeHtml(f)}</span>`).join(" ");
 
+const formatGpuShort = (raw = "") => {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  const metal = s.match(/ANGLE Metal Renderer:\s*([^,)]+)/i);
+  if (metal) return metal[1].trim().slice(0, 32);
+  const cleaned = s
+    .replace(/^ANGLE\s*\([^,]+,\s*/i, "")
+    .replace(/\s*\(0x[0-9a-f]+\)/gi, "")
+    .replace(/\s*Direct3D\d+.*$/i, "")
+    .replace(/\)$/, "")
+    .trim();
+  return (cleaned || s).slice(0, 32);
+};
+
 export const formatDetailedDeviceHtml = (item) => {
   const titleParts = [item.deviceModel, item.osDetail, item.browserDetail].filter(Boolean);
   const main = titleParts.length ? titleParts.join(" · ") : (item.device || "-");
   const m = item.clientMeta || {};
+  const gpu = formatGpuShort(m.gpu);
   const extras = [
     item.deviceId ? `ID:${item.deviceId}` : "",
     m.screen ? `${m.screen}${m.dpr ? `@${m.dpr}x` : ""}` : "",
     m.netType ? m.netType.toUpperCase() : "",
     m.timezone || "",
-    m.gpu ? m.gpu.slice(0, 32) : ""
+    gpu
   ].filter(Boolean);
   return `<div>${escapeHtml(main)}</div>${extras.length ? `<div class="dev-meta-line">${escapeHtml(extras.join(" · "))}</div>` : ""}`;
 };
@@ -121,7 +150,7 @@ const renderDetailRowsHtml = (logs, expandedId) => {
         <td data-label="IP 与网络">
           <div class="row-gap" style="gap:4px;flex-wrap:wrap;">
             <button type="button" class="ll-pick-link js-ll-pick" data-q="${escapeHtml(l.ip || "")}" title="点击钻取此 IP 登录记录"><code>${escapeHtml(l.ip || "-")}</code></button>
-            ${renderNetPillHtml(l.netType, l.ipVersion)}
+            ${renderNetPillHtml(l.netType, l.ipVersion, l.ip)}
           </div>
         </td>
         <td data-label="归属地 / 运营商">${escapeHtml(l.location || "未知")}</td>
@@ -144,7 +173,7 @@ const renderAggRowsHtml = (groups) => {
       <td data-label="IP 与网络">
         <div class="row-gap" style="gap:4px;flex-wrap:wrap;">
           <code>${escapeHtml(g.ip)}</code>
-          ${renderNetPillHtml(g.netType, g.ipVersion)}
+          ${renderNetPillHtml(g.netType, g.ipVersion, g.ip)}
         </div>
       </td>
       <td data-label="归属地 / 运营商">${escapeHtml(g.location || "未知")}</td>
@@ -189,17 +218,23 @@ const downloadCsv = (filenamePrefix, head, rows, okMsg) => {
 /** 挂载「登录轨迹与 IP 日志」面板（可点击快筛、时间范围、IP 聚合搜索、行内钻取与完整环境展开） */
 export const mountLoginLogsPanel = async (host, { signal } = {}) => {
   if (!host) return;
+  let mode = storageGet("qs_sec_logs_mode") === "agg" ? "agg" : "detail";
   host.innerHTML = `
     <div class="ll-toolbar">
       <div class="row-gap" style="flex-wrap:wrap;gap:8px;">
         <div class="qs-seg">
-          <button type="button" class="qs-seg-btn is-active js-ll-mode" data-mode="detail">明细轨迹</button>
-          <button type="button" class="qs-seg-btn js-ll-mode" data-mode="agg">按 IP 聚合排查</button>
+          <button type="button" class="qs-seg-btn ${mode === "detail" ? "is-active" : ""} js-ll-mode" data-mode="detail">明细轨迹</button>
+          <button type="button" class="qs-seg-btn ${mode === "agg" ? "is-active" : ""} js-ll-mode" data-mode="agg">按 IP 聚合排查</button>
         </div>
         <div id="ll-stats" class="row-gap" style="gap:5px;flex-wrap:wrap;"></div>
       </div>
       <div class="row-gap" style="flex-wrap:wrap;gap:6px;">
-        <select id="ll-hours" class="manage-select-sm js-ll-detail-only" aria-label="按时间范围筛选">
+        <select id="ll-agg-sort" class="manage-select-sm js-ll-agg-only" aria-label="IP 聚合排序方式" hidden>
+          <option value="users">按关联账号数</option>
+          <option value="fails">按失败次数</option>
+          <option value="recent">按最近活跃</option>
+        </select>
+        <select id="ll-hours" class="manage-select-sm" aria-label="按时间范围筛选">
           <option value="0">全部时间</option>
           <option value="24">近 24 小时</option>
           <option value="168">近 7 天</option>
@@ -221,20 +256,22 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
       </div>
     </div>
     <div class="admin-table-wrap view-scroll" style="flex:1;min-height:0;">
-      <table class="data-table mobile-card-table" style="margin-top:0;">
-        <thead id="ll-thead"><tr><th>登录时间</th><th>账号与角色</th><th>状态与风险</th><th>IP 与网络</th><th>归属地 / 运营商</th><th>终端环境（点行展开）</th></tr></thead>
+      <table class="data-table mobile-card-table ll-fixed-table" style="margin-top:0;">
+        <thead id="ll-thead"><tr><th style="width:162px;">登录时间</th><th style="width:18%;">账号与角色</th><th style="width:17%;">状态与风险</th><th style="width:18%;">IP 与网络</th><th style="width:13%;">归属地 / 运营商</th><th>终端环境（点行展开）</th></tr></thead>
         <tbody id="ll-tbody"><tr><td colspan="6" class="muted-text">加载中...</td></tr></tbody>
       </table>
     </div>
   `;
 
-  let mode = "detail";
   let detailFilter = "all"; // all | success | failed | risk
   let aggFilter = "all"; // all | multi | fail
   let expandedId = "";
-  let lastLogs = [];
+  let allDetailLogs = [];
+  let visibleLogs = [];
   let lastGroups = [];
+  let visibleGroups = [];
 
+  const aggSortSel = host.querySelector("#ll-agg-sort");
   const hoursSel = host.querySelector("#ll-hours");
   const kwInput = host.querySelector("#ll-kw");
   const resetBtn = host.querySelector("#ll-reset");
@@ -244,19 +281,45 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
 
   const syncControls = () => {
     host.querySelectorAll(".js-ll-detail-only").forEach((el) => { el.hidden = mode !== "detail"; });
-    const hasFilter = mode === "detail"
-      ? Boolean(kwInput.value.trim() || detailFilter !== "all" || hoursSel.value !== "0")
-      : Boolean(kwInput.value.trim() || aggFilter !== "all");
-    resetBtn.hidden = !hasFilter;
+    host.querySelectorAll(".js-ll-agg-only").forEach((el) => { el.hidden = mode !== "agg"; });
+    resetBtn.hidden = !(kwInput.value.trim() || hoursSel.value !== "0");
+  };
+
+  const renderDetailLocal = () => {
+    const okCnt = allDetailLogs.filter((l) => l.status === "success").length;
+    const failCnt = allDetailLogs.length - okCnt;
+    const riskCnt = allDetailLogs.filter((l) => (l.riskFlags || []).length > 0).length;
+    const uniqIps = new Set(allDetailLogs.map((l) => l.ip).filter(Boolean)).size;
+    visibleLogs = allDetailLogs.filter((l) => {
+      if (detailFilter === "success") return l.status === "success";
+      if (detailFilter === "failed") return l.status !== "success";
+      if (detailFilter === "risk") return (l.riskFlags || []).length > 0;
+      return true;
+    });
+    if (expandedId && !visibleLogs.some((l) => l.id === expandedId)) expandedId = "";
+    statsEl.innerHTML = `
+      <button type="button" class="ll-stat-btn ${detailFilter === "all" ? "is-active" : ""}" data-df="all">全部 ${allDetailLogs.length}</button>
+      <button type="button" class="ll-stat-btn is-ok ${detailFilter === "success" ? "is-active" : ""}" data-df="success">成功 ${okCnt}</button>
+      <button type="button" class="ll-stat-btn ${failCnt ? "is-bad" : ""} ${detailFilter === "failed" ? "is-active" : ""}" data-df="failed">失败 ${failCnt}</button>
+      <button type="button" class="ll-stat-btn ${riskCnt ? "is-warn" : ""} ${detailFilter === "risk" ? "is-active" : ""}" data-df="risk">风险 ${riskCnt}</button>
+      <span class="qs-tag">独立 IP ${uniqIps}</span>
+    `;
+    tbody.innerHTML = renderDetailRowsHtml(visibleLogs, expandedId);
+    syncControls();
   };
 
   const renderAggLocal = () => {
     const q = kwInput.value.trim().toLowerCase();
-    const filtered = lastGroups.filter((g) => {
+    const sortBy = aggSortSel?.value || "users";
+    visibleGroups = lastGroups.filter((g) => {
       if (aggFilter === "multi" && g.uniqueUsers < 2) return false;
       if (aggFilter === "fail" && !g.failCount) return false;
       if (!q) return true;
       return `${g.ip} ${g.location || ""} ${(g.usernames || []).join(" ")}`.toLowerCase().includes(q);
+    }).sort((a, b) => {
+      if (sortBy === "fails") return (b.failCount - a.failCount) || (b.uniqueUsers - a.uniqueUsers) || (b.total - a.total);
+      if (sortBy === "recent") return String(b.lastAt || "").localeCompare(String(a.lastAt || ""));
+      return (b.uniqueUsers - a.uniqueUsers) || (b.failCount - a.failCount) || (b.total - a.total);
     });
     const multiCnt = lastGroups.filter((g) => g.uniqueUsers >= 2).length;
     const failCnt = lastGroups.filter((g) => g.failCount > 0).length;
@@ -265,7 +328,7 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
       <button type="button" class="ll-stat-btn ${multiCnt ? "is-warn" : ""} ${aggFilter === "multi" ? "is-active" : ""}" data-af="multi">同 IP 多号 ${multiCnt}</button>
       <button type="button" class="ll-stat-btn ${failCnt ? "is-bad" : ""} ${aggFilter === "fail" ? "is-active" : ""}" data-af="fail">含失败 ${failCnt}</button>
     `;
-    tbody.innerHTML = renderAggRowsHtml(filtered);
+    tbody.innerHTML = renderAggRowsHtml(visibleGroups);
     syncControls();
   };
 
@@ -273,35 +336,19 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
     syncControls();
     try {
       if (mode === "agg") {
-        thead.innerHTML = "<tr><th>IP 与网络</th><th>归属地 / 运营商</th><th>关联账号</th><th>统计</th><th>最近活跃</th><th>操作</th></tr>";
-        const res = await apiRequest("/api/admin/login-logs/aggregate", { fresh: true, signal });
+        thead.innerHTML = '<tr><th style="width:20%;">IP 与网络</th><th style="width:15%;">归属地 / 运营商</th><th style="width:20%;">关联账号</th><th style="width:20%;">统计</th><th style="width:155px;">最近活跃</th><th style="width:140px;">操作</th></tr>';
+        const res = await apiRequest(`/api/admin/login-logs/aggregate?hours=${encodeURIComponent(hoursSel.value)}`, { fresh: true, signal });
         if (signal?.aborted) return;
         lastGroups = res.groups || [];
         renderAggLocal();
         return;
       }
-      thead.innerHTML = "<tr><th>登录时间</th><th>账号与角色</th><th>状态与风险</th><th>IP 与网络</th><th>归属地 / 运营商</th><th>终端环境（点行展开）</th></tr>";
-      const statusParam = detailFilter === "success" || detailFilter === "failed" ? detailFilter : "";
-      const riskParam = detailFilter === "risk" ? "1" : "0";
-      const url = `/api/admin/login-logs?status=${encodeURIComponent(statusParam)}&riskOnly=${riskParam}&hours=${encodeURIComponent(hoursSel.value)}&q=${encodeURIComponent(kwInput.value.trim())}&limit=200`;
+      thead.innerHTML = '<tr><th style="width:162px;">登录时间</th><th style="width:18%;">账号与角色</th><th style="width:17%;">状态与风险</th><th style="width:18%;">IP 与网络</th><th style="width:13%;">归属地 / 运营商</th><th>终端环境（点行展开）</th></tr>';
+      const url = `/api/admin/login-logs?hours=${encodeURIComponent(hoursSel.value)}&q=${encodeURIComponent(kwInput.value.trim())}&limit=300`;
       const res = await apiRequest(url, { fresh: Boolean(fresh), signal });
       if (signal?.aborted) return;
-      const logs = res.logs || [];
-      lastLogs = logs;
-      if (expandedId && !logs.some((l) => l.id === expandedId)) expandedId = "";
-      const okCnt = logs.filter((l) => l.status === "success").length;
-      const failCnt = logs.length - okCnt;
-      const riskCnt = logs.filter((l) => (l.riskFlags || []).length > 0).length;
-      const uniqIps = new Set(logs.map((l) => l.ip).filter(Boolean)).size;
-      statsEl.innerHTML = `
-        <button type="button" class="ll-stat-btn ${detailFilter === "all" ? "is-active" : ""}" data-df="all">全部 ${logs.length}</button>
-        <button type="button" class="ll-stat-btn is-ok ${detailFilter === "success" ? "is-active" : ""}" data-df="success">成功 ${okCnt}</button>
-        <button type="button" class="ll-stat-btn ${failCnt ? "is-bad" : ""} ${detailFilter === "failed" ? "is-active" : ""}" data-df="failed">失败 ${failCnt}</button>
-        <button type="button" class="ll-stat-btn ${riskCnt ? "is-warn" : ""} ${detailFilter === "risk" ? "is-active" : ""}" data-df="risk">风险 ${riskCnt}</button>
-        <span class="qs-tag">独立 IP ${uniqIps}</span>
-      `;
-      tbody.innerHTML = renderDetailRowsHtml(logs, expandedId);
-      syncControls();
+      allDetailLogs = res.logs || [];
+      renderDetailLocal();
     } catch (err) {
       if (!signal?.aborted) showToast(err.message, "bad");
     }
@@ -309,13 +356,14 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
 
   host.querySelectorAll(".js-ll-mode").forEach((btn) => btn.addEventListener("click", () => {
     mode = btn.dataset.mode;
+    storageSet("qs_sec_logs_mode", mode);
     host.querySelectorAll(".js-ll-mode").forEach((b) => b.classList.toggle("is-active", b.dataset.mode === mode));
     reload(true);
   }, { signal }));
 
   statsEl.addEventListener("click", (e) => {
     const dfBtn = e.target.closest("[data-df]");
-    if (dfBtn) { detailFilter = dfBtn.dataset.df; reload(true); return; }
+    if (dfBtn) { detailFilter = dfBtn.dataset.df; renderDetailLocal(); return; }
     const afBtn = e.target.closest("[data-af]");
     if (afBtn) { aggFilter = afBtn.dataset.af; renderAggLocal(); }
   }, { signal });
@@ -326,6 +374,7 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
     const filtBtn = e.target.closest(".js-ll-filter-ip");
     if (filtBtn) {
       mode = "detail"; detailFilter = "all";
+      storageSet("qs_sec_logs_mode", mode);
       host.querySelectorAll(".js-ll-mode").forEach((b) => b.classList.toggle("is-active", b.dataset.mode === "detail"));
       kwInput.value = filtBtn.dataset.ip || "";
       reload(true);
@@ -338,12 +387,13 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
     if (row) {
       const id = row.dataset.lid;
       expandedId = expandedId === id ? "" : id;
-      tbody.innerHTML = renderDetailRowsHtml(lastLogs, expandedId);
+      tbody.innerHTML = renderDetailRowsHtml(visibleLogs, expandedId);
     }
   }, { signal });
 
   let timer = null;
   signal?.addEventListener("abort", () => clearTimeout(timer), { once: true });
+  aggSortSel?.addEventListener("change", renderAggLocal, { signal });
   hoursSel.addEventListener("change", () => reload(true), { signal });
   kwInput.addEventListener("input", () => {
     clearTimeout(timer);
@@ -371,20 +421,20 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
       }
       if (value === "export") {
         if (mode === "agg") {
-          if (!lastGroups.length) return showToast("当前没有可导出的聚合数据", "bad");
+          if (!visibleGroups.length) return showToast("当前没有可导出的聚合数据", "bad");
           return downloadCsv(
             "quizsprint-ip-aggregate",
             ["IP", "协议", "网络性质", "归属地", "关联账号数", "账号列表", "成功", "失败", "设备数", "最近活跃"],
-            lastGroups.map((g) => [g.ip, g.ipVersion, g.netType, g.location, g.uniqueUsers, (g.usernames || []).join("|"), g.successCount, g.failCount, g.uniqueDevices, formatShanghaiDateTime(g.lastAt)]),
-            `已导出 ${lastGroups.length} 条 IP 聚合记录`
+            visibleGroups.map((g) => [g.ip, g.ipVersion, g.netType, g.location, g.uniqueUsers, (g.usernames || []).join("|"), g.successCount, g.failCount, g.uniqueDevices, formatShanghaiDateTime(g.lastAt)]),
+            `已导出 ${visibleGroups.length} 条 IP 聚合记录`
           );
         }
-        if (!lastLogs.length) return showToast("当前没有可导出的登录记录", "bad");
+        if (!visibleLogs.length) return showToast("当前没有可导出的登录记录", "bad");
         return downloadCsv(
           "quizsprint-login-logs",
           ["登录时间", "用户名", "昵称", "角色", "状态", "风险标记", "IP", "协议", "网络性质", "归属地", "机型", "操作系统", "浏览器", "设备ID", "说明"],
-          lastLogs.map((l) => [formatShanghaiDateTime(l.createdAt), l.username, l.nickname, l.role, l.status, (l.riskFlags || []).join("|"), l.ip, l.ipVersion, l.netType, l.location, l.deviceModel, l.osDetail, l.browserDetail, l.deviceId, l.reason]),
-          `已导出 ${lastLogs.length} 条登录轨迹`
+          visibleLogs.map((l) => [formatShanghaiDateTime(l.createdAt), l.username, l.nickname, l.role, l.status, (l.riskFlags || []).join("|"), l.ip, l.ipVersion, l.netType, l.location, l.deviceModel, l.osDetail, l.browserDetail, l.deviceId, l.reason]),
+          `已导出 ${visibleLogs.length} 条登录轨迹`
         );
       }
       if (value === "clear") {

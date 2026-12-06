@@ -110,16 +110,17 @@
   flex-wrap: wrap;
 }
 
-.sec-check-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 9px;
-  border-radius: 8px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  font-size: 0.78rem;
-  cursor: pointer;
+label.sec-check-chip, .sec-check-chip {
+  display: inline-flex; flex-direction: row !important; align-items: center !important;
+  gap: 6px; padding: 5px 10px; border-radius: 8px;
+  background: var(--surface); border: 1px solid var(--line);
+  font-size: 0.78rem; cursor: pointer; white-space: nowrap;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+.sec-check-chip:has(input:checked) {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--ink);
 }
 
 .totp-secret-box {
@@ -427,6 +428,11 @@
   border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface));
   color: var(--accent);
 }
+.ll-stat-btn.is-ok.is-active { border-color: var(--ok, #16a34a); background: color-mix(in srgb, var(--ok, #16a34a) 15%, var(--surface)); color: var(--ok, #16a34a); }
+.ll-stat-btn.is-warn.is-active { border-color: #f59e0b; background: rgba(245, 158, 11, 0.16); color: #f59e0b; }
+.ll-stat-btn.is-bad.is-active { border-color: var(--bad, #dc2626); background: color-mix(in srgb, var(--bad, #dc2626) 16%, var(--surface)); color: var(--bad, #dc2626); }
+.ll-fixed-table { table-layout: fixed; }
+.ll-fixed-table td { overflow: hidden; text-overflow: ellipsis; }
 .ll-pick-link {
   padding: 0; border: 0; background: transparent; color: inherit; font: inherit;
   cursor: pointer; text-align: left;
@@ -476,3 +482,7 @@ table.data-table tbody tr.inv-empty-row:hover td { background: transparent !impo
   width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;
   background: var(--surface-soft); color: var(--muted); border: 1px solid var(--line);
 }
+.ses-seen-live { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; }
+.ses-dot { width: 7px; height: 7px; border-radius: 999px; flex: none; background: var(--muted); opacity: 0.55; }
+.ses-dot.is-live { background: #10b981; opacity: 1; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2); }
+.ses-dot.is-warm { background: #f59e0b; opacity: 1; }
