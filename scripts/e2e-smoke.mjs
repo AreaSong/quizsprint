@@ -243,7 +243,7 @@ const run = async () => {
       });
       assert.equal(r.status, 200);
     }
-    await cdp.evalJs(`document.querySelector(".js-usr-tab[data-tab='sessions']").click()`);
+    await cdp.evalJs(`document.querySelector('#admin-subbar [data-route="security"]').click()`);
     await cdp.waitSelector("#ses-tbody .js-ses-open-group");
     const groupedCheck = await cdp.evalJs(`(() => {
       const rows = [...document.querySelectorAll("#ses-tbody tr")].filter((tr) => tr.innerText.includes("e2e_stu1"));

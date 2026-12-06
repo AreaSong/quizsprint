@@ -149,6 +149,7 @@ const ADMIN_WM_ROUTES = {
   manage: "管理后台 · 试题管理",
   import: "管理后台 · 批量导题",
   users: "管理后台 · 组织与学员",
+  security: "管理后台 · 安全中心",
   system: "管理后台 · 系统与维护"
 };
 let adminWmSeq = 0;

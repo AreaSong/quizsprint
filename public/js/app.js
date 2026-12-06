@@ -30,6 +30,7 @@ const VIEW_LOADERS = {
   manage: () => import("./views/manage/manage-view.js").then((m) => m.renderManageView),
   import: () => import("./views/manage/import-view.js").then((m) => m.renderImportView),
   users: () => import("./views/users/users-view.js").then((m) => m.renderUsersView),
+  security: () => import("./views/users/security-view.js").then((m) => m.renderSecurityView),
   system: () => import("./views/system/system-view.js").then((m) => m.renderSystemView)
 };
 let routeRenderSeq = 0;
@@ -38,9 +39,9 @@ const ROUTE_TITLES = {
   banks: "题库中心", practice: "在线刷题", exams: "在线考试", search: "搜题中心",
   learning: "我的学习", stats: "学习统计", ranking: "学习排行榜", account: "个人中心",
   about: "关于我们",
-  manage: "试题管理", import: "批量导题", users: "用户管理", system: "系统与维护"
+  manage: "试题管理", import: "批量导题", users: "组织与学员", security: "安全中心", system: "系统与维护"
 };
-const ADMIN_ROUTES = new Set(["manage", "import", "users", "system"]);
+const ADMIN_ROUTES = new Set(["manage", "import", "users", "security", "system"]);
 
 const appMain = document.getElementById("app-main");
 const topAdminBtn = document.getElementById("top-admin-btn");

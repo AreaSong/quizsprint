@@ -1,0 +1,116 @@
+import { buildHashForRoute } from "../../core/router-helper.js";
+import { mountViewScope } from "../../core/view-host.js";
+import { iconSvg } from "../../ui/icons.js";
+import { renderEmptyStateHtml } from "../../ui/primitives.js";
+import { renderPaneHtml, renderTabsHtml } from "../../ui/surfaces.js";
+import { openWatermarkRevealDialog } from "../exams/watermark-scanner-modal.js";
+import { mountAuditLogsPanel } from "./audit-logs-panel.js";
+import { mountLoginLogsPanel } from "./login-logs-panel.js";
+import { mountSecurityCenterPanel } from "./security-center-panel.js";
+import { mountSecuritySessionsPanel } from "./security-sessions-panel.js";
+
+const SECURITY_TABS = [
+  { value: "sessions", label: "在线会话" },
+  { value: "logs", label: "登录轨迹" },
+  { value: "policy", label: "IP 与策略" },
+  { value: "audit", label: "审计日志" }
+];
+
+const VALID_TABS = SECURITY_TABS.map((t) => t.value);
+
+const buildSecuritySubbarActionsHtml = () => `
+  <button id="sec-sub-wm-scan" type="button" class="qs-btn qs-btn--secondary qs-btn--sm" title="扫描考场或管理后台截图中的隐形数字暗水印">
+    ${iconSvg("eye", 14)}<span>暗水印扫描</span>
+  </button>
+`;
+
+/** 独立「安全中心（#security）」视图：统一收纳在线会话、登录轨迹、IP 与风控策略、操作审计日志 */
+export const renderSecurityView = async (container, ctx) => {
+  const { signal, onCleanup } = mountViewScope("security");
+  const { isAdmin, onRequireLogin, adminSubbarActions, routeParams } = ctx;
+
+  if (!isAdmin) {
+    container.innerHTML = renderPaneHtml({
+      bodyHtml: renderEmptyStateHtml({
+        icon: "lock",
+        title: "需要超级管理员权限",
+        desc: "在线会话管控、登录轨迹溯源、IP 防护策略与审计日志仅对超级管理员开放。",
+        actionHtml: '<button id="sec-go-admin" class="qs-btn qs-btn--primary qs-btn--sm">管理员账号登录</button>'
+      })
+    });
+    container.querySelector("#sec-go-admin")?.addEventListener("click", onRequireLogin, { signal });
+    return;
+  }
+
+  let activeTab = VALID_TABS.includes(routeParams?.tab) ? routeParams.tab : "sessions";
+  const hasSubbarSlot = Boolean(adminSubbarActions);
+
+  const headHtml = `
+    <div class="users-head-row">
+      ${renderTabsHtml({ items: SECURITY_TABS, activeValue: activeTab, dataAttr: "tab", btnClass: "js-sec-tab", ariaLabel: "安全中心子模块切换" })}
+      ${hasSubbarSlot ? "" : `<div class="row-gap" style="gap:6px;flex:none;">${buildSecuritySubbarActionsHtml()}</div>`}
+    </div>
+  `;
+
+  const bodyHtml = SECURITY_TABS.map((t) => (
+    `<div id="sec-tab-${t.value}" class="users-tab-pane" ${activeTab === t.value ? "" : "hidden"}></div>`
+  )).join("");
+
+  container.innerHTML = renderPaneHtml({
+    className: "users-main-pane",
+    headClass: "users-pane-head",
+    headHtml,
+    bodyClass: "users-pane-body",
+    bodyHtml
+  });
+
+  if (hasSubbarSlot) {
+    adminSubbarActions.innerHTML = buildSecuritySubbarActionsHtml();
+    onCleanup(() => { adminSubbarActions.innerHTML = ""; });
+  }
+  const actionHost = hasSubbarSlot ? adminSubbarActions : container;
+  actionHost.querySelector("#sec-sub-wm-scan")?.addEventListener("click", () => openWatermarkRevealDialog(), { signal });
+
+  const tabPanes = {
+    sessions: container.querySelector("#sec-tab-sessions"),
+    logs: container.querySelector("#sec-tab-logs"),
+    policy: container.querySelector("#sec-tab-policy"),
+    audit: container.querySelector("#sec-tab-audit")
+  };
+
+  let tabAc = null;
+  onCleanup(() => { tabAc?.abort(); tabAc = null; });
+
+  const tabMount = {
+    sessions: (el, tabSignal) => mountSecuritySessionsPanel(el, { signal: tabSignal }),
+    logs: (el, tabSignal) => mountLoginLogsPanel(el, { signal: tabSignal }),
+    policy: (el, tabSignal) => mountSecurityCenterPanel(el, { signal: tabSignal }),
+    audit: (el, tabSignal) => mountAuditLogsPanel(el, { signal: tabSignal })
+  };
+
+  const switchTab = (next, updateHash = true) => {
+    if (!VALID_TABS.includes(next)) return;
+    tabAc?.abort();
+    tabAc = new AbortController();
+    const tabSignal = tabAc.signal;
+    activeTab = next;
+    container.querySelectorAll(".js-sec-tab").forEach((b) => {
+      const on = b.dataset.tab === next;
+      b.classList.toggle("is-active", on);
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    Object.entries(tabPanes).forEach(([k, el]) => { if (el) el.hidden = k !== next; });
+    if (updateHash) {
+      const h = buildHashForRoute("security", next === "sessions" ? {} : { tab: next });
+      if (location.hash !== h) history.replaceState(null, "", h);
+    }
+    tabMount[next]?.(tabPanes[next], tabSignal);
+  };
+
+  container.querySelectorAll(".js-sec-tab").forEach((btn) => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab), { signal });
+  });
+
+  switchTab(activeTab, false);
+};

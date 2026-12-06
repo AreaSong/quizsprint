@@ -31,13 +31,12 @@ export const buildUsersShellHtml = (regPolicy, isSuperAdmin, activeTab = "accoun
   const tabs = [
     { value: "accounts", label: "账号管理" },
     { value: "orgs", label: "组织架构" },
-    ...(isSuperAdmin ? [{ value: "logs", label: "登录轨迹" }, { value: "sessions", label: "在线会话" }, { value: "security", label: "IP 与策略" }] : []),
     { value: "invites", label: isSuperAdmin ? "邀请码与门禁" : "邀请码" }
   ];
   const inlineActions = useSubbarSlot ? "" : `<div class="row-gap" style="gap:6px;flex:none;">${buildUsersSubbarActionsHtml()}</div>`;
   const headHtml = `
     <div class="users-head-row">
-      ${renderTabsHtml({ items: tabs, activeValue: activeTab, dataAttr: "tab", btnClass: "js-usr-tab", ariaLabel: "用户与安全模块切换" })}
+      ${renderTabsHtml({ items: tabs, activeValue: activeTab, dataAttr: "tab", btnClass: "js-usr-tab", ariaLabel: "组织与学员子模块切换" })}
       <div class="row-gap" style="gap:8px;flex:none;flex-wrap:wrap;">
         <div id="usr-stats" class="row-gap" style="gap:5px;flex-wrap:wrap;"></div>
         ${inlineActions}
@@ -74,9 +73,6 @@ export const buildUsersShellHtml = (regPolicy, isSuperAdmin, activeTab = "accoun
       </div>
     </div>
     <div id="usr-tab-orgs" class="users-tab-pane" ${activeTab === "orgs" ? "" : "hidden"}></div>
-    <div id="usr-tab-logs" class="users-tab-pane" ${activeTab === "logs" ? "" : "hidden"}></div>
-    <div id="usr-tab-sessions" class="users-tab-pane" ${activeTab === "sessions" ? "" : "hidden"}></div>
-    <div id="usr-tab-security" class="users-tab-pane" ${activeTab === "security" ? "" : "hidden"}></div>
     <div id="usr-tab-invites" class="users-tab-pane" ${activeTab === "invites" ? "" : "hidden"}></div>
   `;
   const footHtml = `

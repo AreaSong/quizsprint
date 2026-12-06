@@ -7,11 +7,8 @@ import { bindActionMenus } from "../../ui/menu.js";
 import { buildOrgSelectOptions, mountCascadeOrgFilter } from "../../ui/org-picker.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
-import { mountLoginLogsPanel } from "./login-logs-panel.js";
 import { mountOrgPanel } from "./org-panel.js";
-import { mountSecurityCenterPanel } from "./security-center-panel.js";
 import { mountSecurityInvitesPanel } from "./security-invites-panel.js";
-import { mountSecuritySessionsPanel } from "./security-sessions-panel.js";
 import { openUserHistoryModal } from "./user-history-modal.js";
 import { openBatchCreateUsersModal, renderAccountsReceiptModal } from "./users-batch-modal.js";
 import {
@@ -61,9 +58,13 @@ export const renderUsersView = async (container, ctx) => {
   const state = { keyword: "", role: "", orgId: "", page: 1, pageSize: 30 };
   const selectedIds = new Set();
 
-  const validTabs = isAdmin
-    ? ["accounts", "orgs", "logs", "sessions", "security", "invites"]
-    : ["accounts", "orgs", "invites"];
+  const LEGACY_SEC_TABS = { logs: "logs", sessions: "sessions", security: "policy" };
+  if (isAdmin && routeParams?.tab && LEGACY_SEC_TABS[routeParams.tab]) {
+    ctx.onNavigate?.("security", { tab: LEGACY_SEC_TABS[routeParams.tab] });
+    return;
+  }
+
+  const validTabs = ["accounts", "orgs", "invites"];
   let activeTab = validTabs.includes(routeParams?.tab) ? routeParams.tab : "accounts";
 
   const buildUsersUrl = () => {
@@ -178,25 +179,25 @@ export const renderUsersView = async (container, ctx) => {
   const tabPanes = {
     accounts: container.querySelector("#usr-tab-accounts"),
     orgs: container.querySelector("#usr-tab-orgs"),
-    logs: container.querySelector("#usr-tab-logs"),
-    sessions: container.querySelector("#usr-tab-sessions"),
-    security: container.querySelector("#usr-tab-security"),
     invites: container.querySelector("#usr-tab-invites")
   };
+  let subTabAc = null;
+  onCleanup(() => { subTabAc?.abort(); subTabAc = null; });
+
   const tabMount = {
     orgs: (el) => mountOrgPanel(el, { onOrgChanged: async () => { await loadUsers(); if (!signal.aborted) { syncOrgFilterMount(); renderListPart(); } } }),
-    logs: (el) => mountLoginLogsPanel(el, { signal }),
-    sessions: mountSecuritySessionsPanel,
-    security: mountSecurityCenterPanel,
-    invites: (el) => mountSecurityInvitesPanel(el, {
+    invites: (el, tabSignal) => mountSecurityInvitesPanel(el, {
       isSuperAdmin: isAdmin,
       regPolicy,
-      onRegPolicyChanged: (nextPol) => { regPolicy = nextPol; syncRegChip(); }
+      onRegPolicyChanged: (nextPol) => { regPolicy = nextPol; syncRegChip(); },
+      signal: tabSignal
     })
   };
 
   const switchTab = (next, updateHash = true) => {
     if (!validTabs.includes(next)) return;
+    subTabAc?.abort();
+    subTabAc = new AbortController();
     activeTab = next;
     container.querySelectorAll(".js-usr-tab").forEach((b) => {
       const on = b.dataset.tab === next;
@@ -210,7 +211,7 @@ export const renderUsersView = async (container, ctx) => {
       const h = buildHashForRoute("users", next === "accounts" ? {} : { tab: next });
       if (location.hash !== h) history.replaceState(null, "", h);
     }
-    if (tabMount[next]) tabMount[next](tabPanes[next]);
+    if (tabMount[next]) tabMount[next](tabPanes[next], subTabAc.signal);
   };
 
   container.querySelectorAll(".js-usr-tab").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab), { signal }));
@@ -412,5 +413,8 @@ export const renderUsersView = async (container, ctx) => {
 
   renderListPart();
   if (footEl) footEl.hidden = activeTab !== "accounts";
-  if (activeTab !== "accounts" && tabMount[activeTab]) tabMount[activeTab](tabPanes[activeTab]);
+  if (activeTab !== "accounts" && tabMount[activeTab]) {
+    subTabAc = new AbortController();
+    tabMount[activeTab](tabPanes[activeTab], subTabAc.signal);
+  }
 };

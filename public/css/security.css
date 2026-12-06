@@ -407,3 +407,72 @@
   .org-pol-row { flex-direction: column; align-items: stretch; }
   .org-pol-select { width: 100%; }
 }
+
+/* 登录轨迹 & 审计日志增强（可点击快筛、行内钻取与展开详情） */
+.ll-toolbar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; flex-wrap: wrap; margin-bottom: 10px;
+}
+.ll-stat-btn {
+  display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface-soft); color: var(--muted);
+  font: inherit; font-size: 0.74rem; font-weight: 600; cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+.ll-stat-btn:hover { border-color: var(--line-strong); color: var(--ink); }
+.ll-stat-btn.is-ok { color: var(--ok, #16a34a); }
+.ll-stat-btn.is-warn { color: #d97706; }
+.ll-stat-btn.is-bad { color: var(--bad, #dc2626); }
+.ll-stat-btn.is-active {
+  border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  color: var(--accent);
+}
+.ll-pick-link {
+  padding: 0; border: 0; background: transparent; color: inherit; font: inherit;
+  cursor: pointer; text-align: left;
+}
+.ll-pick-link:hover { color: var(--accent); text-decoration: underline; }
+.ll-row { cursor: pointer; transition: background-color 0.12s ease; }
+.ll-row.is-fail td:first-child { box-shadow: inset 3px 0 0 var(--bad, #dc2626); }
+.ll-row.is-risk td:first-child { box-shadow: inset 3px 0 0 #f59e0b; }
+.ll-row.is-open { background: color-mix(in srgb, var(--accent) 5%, var(--surface)); }
+.ll-expand-chev { flex: none; font-size: 0.75rem; }
+.ll-detail-row td { padding: 0 12px 12px !important; background: color-mix(in srgb, var(--surface-soft) 72%, var(--surface)); }
+.ll-detail-box {
+  padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface);
+}
+.ll-detail-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; font-size: 0.78rem;
+}
+.ll-detail-wide { grid-column: 1 / -1; }
+@media (max-width: 720px) { .ll-detail-grid { grid-template-columns: 1fr; } }
+
+/* 邀请码与门禁联动提示、快捷有效期与用量微进度条 */
+.inv-gate-notice {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  margin-top: 8px; padding: 7px 10px; border-radius: 8px; font-size: 0.78rem; color: var(--muted);
+  background: var(--surface-soft); border: 1px solid var(--line);
+}
+.inv-gate-notice.is-warn {
+  color: #d97706; background: rgba(245, 158, 11, 0.1); border-color: rgba(245, 158, 11, 0.34);
+}
+.inv-exp-presets { display: inline-flex; gap: 3px; }
+.inv-preset-btn {
+  border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px;
+  background: var(--surface-soft); color: var(--muted); font: inherit; font-size: 0.6875rem; cursor: pointer;
+}
+.inv-preset-btn:hover { border-color: var(--accent); color: var(--accent); }
+.inv-usage { min-width: 96px; display: flex; flex-direction: column; gap: 4px; }
+.inv-usage-txt { display: flex; justify-content: space-between; font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.inv-usage-bar { height: 4px; border-radius: 999px; background: var(--surface-soft); overflow: hidden; }
+.inv-usage-fill { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+.inv-usage-fill.is-warn { background: #f59e0b; }
+.inv-usage-fill.is-bad { background: var(--bad, #dc2626); }
+.inv-row-muted { opacity: 0.72; }
+table.data-table tbody tr.inv-empty-row:hover,
+table.data-table tbody tr.inv-empty-row:hover td { background: transparent !important; }
+.inv-empty { display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center; }
+.inv-empty-ico {
+  width: 36px; height: 36px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--surface-soft); color: var(--muted); border: 1px solid var(--line);
+}
