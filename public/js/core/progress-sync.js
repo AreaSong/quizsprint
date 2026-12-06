@@ -91,15 +91,20 @@ export const getLocalAiConfig = () => readJsonStorage("ai_config", {
   models: []
 });
 
-export const saveLocalAiConfig = (cfg) => writeJsonStorage("ai_config", {
-  baseUrl: String(cfg.baseUrl || "https://api.openai.com/v1").trim().replace(/\/+$/, ""),
-  apiKey: String(cfg.apiKey || "").trim(),
-  model: String(cfg.model || "gpt-4o-mini").trim(),
-  models: Array.isArray(cfg.models) ? cfg.models.map((m) => String(m || "").trim()).filter(Boolean) : []
-});
+export const saveLocalAiConfig = (cfg) => {
+  const next = {
+    baseUrl: String(cfg.baseUrl || "https://api.openai.com/v1").trim().replace(/\/+$/, ""),
+    apiKey: String(cfg.apiKey || "").trim(),
+    model: String(cfg.model || "gpt-4o-mini").trim(),
+    models: Array.isArray(cfg.models) ? cfg.models.map((m) => String(m || "").trim()).filter(Boolean) : []
+  };
+  writeJsonStorage("ai_config", next);
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("qs-ai-config-changed", { detail: next }));
+};
 
 export const clearLocalAiConfig = () => {
   storageRemove(`${STORAGE_PREFIX}ai_config`);
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("qs-ai-config-changed", { detail: null }));
 };
 
 export const aiRequest = async (url, payload = {}) => {

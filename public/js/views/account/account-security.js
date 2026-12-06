@@ -147,7 +147,7 @@ const render2faSetupHtml = (res) => {
           <button type="button" id="acct-2fa-copy" class="qs-btn qs-btn--ghost qs-btn--sm">复制密钥</button>
         </div>
         <div class="row-gap" style="gap:8px;flex-wrap:wrap;margin-top:4px;">
-          <input id="acct-2fa-code" inputmode="numeric" autocomplete="one-time-code" placeholder="2. 输入 6 位动态验证码" maxlength="6" style="width:190px;">
+          <input id="acct-2fa-code" inputmode="numeric" autocomplete="one-time-code" placeholder="2. 输入 6 位动态验证码" maxlength="6" style="width:190px;letter-spacing:0.14em;font-variant-numeric:tabular-nums;">
           <button type="button" id="acct-2fa-confirm" class="qs-btn qs-btn--primary qs-btn--sm">验证并启用</button>
           <button type="button" id="acct-2fa-cancel" class="qs-btn qs-btn--ghost qs-btn--sm">取消</button>
         </div>
@@ -189,6 +189,10 @@ const bindUser2fa = async (container, signal) => {
           setupSlot.innerHTML = render2faSetupHtml(res);
           const codeInput = setupSlot.querySelector("#acct-2fa-code");
           codeInput?.focus();
+          codeInput?.addEventListener("input", () => {
+            const digits = codeInput.value.replace(/\D+/g, "").slice(0, 6);
+            if (codeInput.value !== digits) codeInput.value = digits;
+          }, { signal });
           setupSlot.querySelector("#acct-2fa-copy")?.addEventListener("click", () => {
             navigator.clipboard?.writeText(res.secret)
               .then(() => showToast("密钥已复制", "ok"))

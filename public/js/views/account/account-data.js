@@ -30,6 +30,8 @@ const SHORTCUT_ITEMS = [
 
 const openShortcutsModal = (modalEl, signal) => {
   if (!modalEl) return;
+  const mc = new AbortController();
+  signal.addEventListener("abort", () => mc.abort(), { once: true });
   modalEl.innerHTML = `
     <div class="modal-card" style="max-width:520px;width:min(92vw,520px);">
       <div class="row-between" style="margin-bottom:12px;">
@@ -47,13 +49,16 @@ const openShortcutsModal = (modalEl, signal) => {
     </div>
   `;
   modalEl.hidden = false;
-  const close = () => { modalEl.hidden = true; modalEl.innerHTML = ""; };
-  modalEl.querySelector(".js-close-kbd")?.addEventListener("click", close, { signal });
-  modalEl.addEventListener("click", (e) => { if (e.target === modalEl) close(); }, { signal, once: true });
+  const close = () => { mc.abort(); modalEl.hidden = true; modalEl.innerHTML = ""; };
+  modalEl.querySelector(".js-close-kbd")?.addEventListener("click", close, { signal: mc.signal });
+  modalEl.addEventListener("click", (e) => { if (e.target === modalEl) close(); }, { signal: mc.signal });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); close(); } }, { signal: mc.signal });
 };
 
 const openResetBankModal = async (modalEl, banks, ctx, signal) => {
   if (!modalEl || !banks?.length) return showToast("当前没有可重置的题库", "bad");
+  const mc = new AbortController();
+  signal.addEventListener("abort", () => mc.abort(), { once: true });
   modalEl.innerHTML = `
     <div class="modal-card" style="max-width:460px;width:min(92vw,460px);">
       <div class="row-between" style="margin-bottom:10px;">
@@ -82,9 +87,10 @@ const openResetBankModal = async (modalEl, banks, ctx, signal) => {
     </div>
   `;
   modalEl.hidden = false;
-  const close = () => { modalEl.hidden = true; modalEl.innerHTML = ""; };
-  modalEl.querySelectorAll(".js-close-rb").forEach((b) => b.addEventListener("click", close, { signal }));
-  modalEl.addEventListener("click", (e) => { if (e.target === modalEl) close(); }, { signal, once: true });
+  const close = () => { mc.abort(); modalEl.hidden = true; modalEl.innerHTML = ""; };
+  modalEl.querySelectorAll(".js-close-rb").forEach((b) => b.addEventListener("click", close, { signal: mc.signal }));
+  modalEl.addEventListener("click", (e) => { if (e.target === modalEl) close(); }, { signal: mc.signal });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); close(); } }, { signal: mc.signal });
   modalEl.querySelector("#acct-rb-submit")?.addEventListener("click", async () => {
     const bankId = modalEl.querySelector("#acct-rb-select")?.value;
     if (!bankId) return;
@@ -105,7 +111,7 @@ const openResetBankModal = async (modalEl, banks, ctx, signal) => {
     } catch (err) {
       if (!signal.aborted) showToast(err.message, "bad");
     }
-  }, { signal });
+  }, { signal: mc.signal });
 };
 
 export const renderDataTabHtml = (ctx = {}) => {
@@ -134,10 +140,10 @@ export const renderDataTabHtml = (ctx = {}) => {
           <div class="row-gap" style="gap:6px;">
             <strong>AI 助教配置</strong>
             ${canAi
-              ? `<span class="qs-tag ${hasAi ? "qs-tag--ok" : ""}">${hasAi ? "已配置" : "未配置"}</span>`
+              ? `<span id="acct-ai-tag" class="qs-tag ${hasAi ? "qs-tag--ok" : ""}">${hasAi ? "已配置" : "未配置"}</span>`
               : '<span class="qs-tag">组织已禁用</span>'}
           </div>
-          <span class="muted-text">${escapeHtml(aiDesc)}</span>
+          <span id="acct-ai-desc" class="muted-text">${escapeHtml(aiDesc)}</span>
         </div>
         <div class="acct-row-ctrl">
           ${canAi ? '<button type="button" id="acct-ai" class="qs-btn qs-btn--secondary qs-btn--sm">AI 设置</button>' : ""}
@@ -213,6 +219,19 @@ export const renderDataTabHtml = (ctx = {}) => {
 
 export const bindDataTab = (container, ctx, signal) => {
   const modalEl = container.querySelector("#acct-modal");
+  const syncAiSummary = () => {
+    const tagEl = container.querySelector("#acct-ai-tag");
+    const descEl = container.querySelector("#acct-ai-desc");
+    if (!tagEl || !descEl) return;
+    const cfg = getLocalAiConfig();
+    const hasAi = Boolean(cfg.apiKey);
+    tagEl.textContent = hasAi ? "已配置" : "未配置";
+    tagEl.className = `qs-tag ${hasAi ? "qs-tag--ok" : ""}`;
+    descEl.textContent = hasAi
+      ? `已配置个人独立模型${cfg.model ? `（${cfg.model}）` : ""}，仅保存在当前浏览器。`
+      : "未配置个人模型；可填入 OpenAI 兼容接口密钥，用于刷题解析与智能出题。";
+  };
+  window.addEventListener("qs-ai-config-changed", syncAiSummary, { signal });
   container.querySelector("#acct-ai")?.addEventListener("click", () => ctx.onOpenAi?.(), { signal });
   container.querySelector("#acct-sync-now")?.addEventListener("click", async () => {
     try {

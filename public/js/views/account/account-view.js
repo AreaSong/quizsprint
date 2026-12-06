@@ -221,11 +221,18 @@ const hydrateDailyGoal = async (container, signal) => {
   const fieldsEl = container.querySelector("#acct-goal-fields");
   const qEl = container.querySelector("#acct-goal-q");
   const mEl = container.querySelector("#acct-goal-m");
+  const saveBtn = container.querySelector("#acct-goal-save");
   if (!descEl || !enabledEl || !qEl || !mEl) return;
+  const setDirty = (dirty) => {
+    if (!saveBtn) return;
+    saveBtn.classList.toggle("qs-btn--primary", Boolean(dirty));
+    saveBtn.classList.toggle("qs-btn--secondary", !dirty);
+  };
   const syncGoalUi = (g) => {
     const on = g.enabled !== false;
     enabledEl.checked = on;
     if (fieldsEl) fieldsEl.hidden = !on;
+    setDirty(false);
     descEl.textContent = on
       ? `已开启 · 目标每日 ${g.questions || 30} 题 / ${g.minutes || 30} 分钟（与学习中心实时联动）`
       : "未开启；打开右侧开关后，可设定每日目标并在学习中心显示进度条。";
@@ -259,7 +266,13 @@ const hydrateDailyGoal = async (container, signal) => {
   enabledEl.addEventListener("change", () => {
     saveGoal(enabledEl.checked ? "已开启每日学习目标" : "已关闭每日学习目标");
   }, { signal });
-  container.querySelector("#acct-goal-save")?.addEventListener("click", () => {
+  [qEl, mEl].forEach((inp) => {
+    inp.addEventListener("input", () => setDirty(true), { signal });
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); saveGoal("每日学习目标已保存"); }
+    }, { signal });
+  });
+  saveBtn?.addEventListener("click", () => {
     saveGoal("每日学习目标已保存");
   }, { signal });
 };
@@ -331,9 +344,14 @@ const bindProfileTab = (container, ctx, signal) => {
     patchSetting({ eggMode: mode }, `彩蛋氛围模式已切换为「${btn.textContent}」`);
   }, { signal }));
 
-  window.addEventListener("qs-settings-changed", () => {
+  window.addEventListener("qs-settings-saved", () => {
+    const cur = getGlobalSettings();
     const el = container.querySelector("#acct-appearance-desc");
-    if (el) el.textContent = getAppearanceSummaryText(getGlobalSettings());
+    if (el) el.textContent = getAppearanceSummaryText(cur);
+    const curMode = EGG_MODES.some(([k]) => k === cur.eggMode) ? cur.eggMode : "full";
+    container.querySelectorAll("[data-egg-mode]").forEach((b) => b.classList.toggle("is-active", b.dataset.eggMode === curMode));
+    const curStreak = [1, 2, 3].includes(Number(cur.wrongClearStreak)) ? Number(cur.wrongClearStreak) : 1;
+    container.querySelectorAll("[data-clear-streak]").forEach((b) => b.classList.toggle("is-active", Number(b.dataset.clearStreak) === curStreak));
   }, { signal });
 
   hydrateDailyGoal(container, signal);
