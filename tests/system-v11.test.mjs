@@ -72,7 +72,8 @@ test("v1.1 版本与 Schema 版本、滑动窗口限流、首装向导、站点�
     const info0 = await call("GET", "/api/site/info");
     assert.equal(info0.status, 200);
     assert.equal(info0.payload.version, APP_VERSION);
-    assert.equal(APP_VERSION, "1.4.0");
+    const pkgVersion = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+    assert.equal(APP_VERSION, pkgVersion);
     assert.equal(info0.payload.needsSetup, true);
     assert.ok(Array.isArray(info0.payload.contentUpdates));
 

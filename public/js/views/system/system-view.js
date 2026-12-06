@@ -164,7 +164,7 @@ export const renderSystemView = async (container, ctx) => {
 
   const hasSubbarSlot = Boolean(adminSubbarActions);
   const buildSubbarHtml = () => `
-    <span id="sys-sub-ver" class="qs-tag qs-tag--ok">v${escapeHtml(statusData.appVersion || "1.4.0")}</span>
+    <span id="sys-sub-ver" class="qs-tag qs-tag--ok">v${escapeHtml(statusData.appVersion || "2.0.0")}</span>
     <span id="sys-sub-up" class="sys-live-uptime" title="服务端进程实时运行时长">
       <span class="sys-live-dot" aria-hidden="true"></span>
       <span id="sys-sub-up-text">运行 ${escapeHtml(formatLiveUptime(currentUptimeSeconds()))}</span>
@@ -175,7 +175,7 @@ export const renderSystemView = async (container, ctx) => {
   const syncSubbarMeta = () => {
     const vEl = document.querySelector("#sys-sub-ver");
     const uEl = document.querySelector("#sys-sub-up-text");
-    if (vEl) vEl.textContent = `v${statusData.appVersion || "1.4.0"}`;
+    if (vEl) vEl.textContent = `v${statusData.appVersion || "2.0.0"}`;
     if (uEl) uEl.textContent = `运行 ${formatLiveUptime(currentUptimeSeconds())}`;
   };
 

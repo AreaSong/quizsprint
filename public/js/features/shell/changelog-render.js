@@ -274,7 +274,7 @@ export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount
     <div class="modal-head cl-modal-head">
       <div class="row-gap" style="gap:8px;flex:none;">
         <h3 style="margin:0;">版本与更新日志</h3>
-        <span class="qs-tag qs-tag--ok">v${escapeHtml(info?.version || "1.4.0")}</span>
+        <span class="qs-tag qs-tag--ok">v${escapeHtml(info?.version || "2.0.0")}</span>
       </div>
       <div class="row-gap" style="gap:8px;flex:1;justify-content:flex-end;min-width:0;">
         <div class="cl-search-wrap">

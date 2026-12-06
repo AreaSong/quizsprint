@@ -51,7 +51,7 @@ export const applySiteInfo = (info, isAdmin) => {
 
   const verBtn = document.getElementById("app-version-btn");
   if (verBtn) {
-    verBtn.textContent = `v${info.version || "1.4.0"}`;
+    verBtn.textContent = `v${info.version || "2.0.0"}`;
     verBtn.onclick = () => openChangelogModal(latestSiteInfo, latestIsAdmin);
   }
   syncUpdateRedDots(info, getCloudUser());
