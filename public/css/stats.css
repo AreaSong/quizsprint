@@ -443,14 +443,6 @@
 .rk-today-val { color: var(--ok); font-weight: 600; font-size: 0.7813rem; }
 .rk-subbar .qs-seg-btn { padding: 0 9px; font-size: 0.7813rem; }
 
-/* 个人中心 & 关于页收口样式 */
-.acct-action-groups { display: flex; flex-direction: column; gap: 10px; }
-.acct-action-group { display: flex; flex-direction: column; gap: 6px; }
-.acct-group-lbl { font-size: 0.72rem; font-weight: 700; color: var(--muted); letter-spacing: 0.02em; }
-.about-fb-item { padding: 10px 0; border-bottom: 1px solid var(--line); }
-.about-fb-item:last-child { border-bottom: 0; padding-bottom: 0; }
-.about-fb-reply { margin-top: 8px; padding: 7px 10px; border-left: 3px solid var(--ok); background: var(--surface-soft); border-radius: 0 6px 6px 0; font-size: 0.82rem; }
-
 .mobile-only-menu-item { display: none; }
 @media (max-width: 1220px) {
   .top-nav { gap: 2px; }

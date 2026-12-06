@@ -1,5 +1,6 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+import { renderQrCodeSvg } from "../../ui/qrcode-svg.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { renderNetPillHtml } from "./login-logs-panel.js";
 
@@ -366,13 +367,16 @@ export const mountSecurityCenterPanel = async (host) => {
     try {
       const res = await apiRequest("/api/admin/2fa/setup", { method: "POST" });
       const box = host.querySelector("#sec-2fa-body");
+      const qrSvg = renderQrCodeSvg(res.otpauthUri, { size: 156 });
       box.innerHTML = `
-        <div class="totp-secret-box" style="width:100%;">
-          <div><strong>1. 在验证器 App（Google / Microsoft Authenticator）中手动添加密钥：</strong><code>${escapeHtml(res.secret)}</code></div>
-          <div class="dev-meta-line" style="word-break:break-all;">OTP URI：<code>${escapeHtml(res.otpauthUri)}</code></div>
-          <div class="row-gap">
-            <input id="sec-2fa-code" placeholder="2. 输入 6 位动态验证码" maxlength="6" style="width:180px;">
-            <button type="button" id="sec-2fa-confirm" class="btn primary tiny">验证并启用 2FA</button>
+        <div class="totp-secret-box" style="width:100%;display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;">
+          <div style="padding:8px;background:#fff;border-radius:10px;line-height:0;flex:none;">${qrSvg}</div>
+          <div style="flex:1;min-width:220px;display:flex;flex-direction:column;gap:8px;">
+            <div><strong>1. 使用验证器 App 扫描左侧二维码</strong>（或手动输入密钥：<code>${escapeHtml(res.secret)}</code>）</div>
+            <div class="row-gap">
+              <input id="sec-2fa-code" placeholder="2. 输入 6 位动态验证码" maxlength="6" style="width:180px;">
+              <button type="button" id="sec-2fa-confirm" class="btn primary tiny">验证并启用 2FA</button>
+            </div>
           </div>
         </div>
       `;

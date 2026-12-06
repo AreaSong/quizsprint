@@ -11,6 +11,7 @@ export {
   clearLocalAiConfig,
   getBankPracticeState,
   getCloudUser,
+  getFeaturePolicy,
   getGlobalSettings,
   getLocalAiConfig,
   getLocalDailyStats,

@@ -12,7 +12,7 @@ import { createExamStore } from "../lib/stores/exam-store.mjs";
 import { handleApiRoutes } from "../lib/routes/index.mjs";
 import { createRateLimiter } from "../lib/core/http-guard.mjs";
 import { classifyIpLocal, parseUserAgent } from "../lib/services/login-log.mjs";
-import { getSiteConfig } from "../lib/stores/site-store.mjs";
+import { exportUserProgressBundle, getSiteConfig } from "../lib/stores/site-store.mjs";
 import { createStore } from "../lib/stores/store.mjs";
 import { createUserStore } from "../lib/stores/user-store.mjs";
 import { APP_VERSION, DB_SCHEMA_VERSION } from "../lib/core/version.mjs";
@@ -168,7 +168,7 @@ test("v1.1 含图片全量备份 (.qsbak) 还原、自动滚动备份与学员�
     const { user } = userStore.register({ username: "stu1", password: "123456", nickname: "学员1" });
     const stuCookie = buildUserCookie(createUserToken(user), false).split(";")[0];
     userStore.saveBankProgress(user.id, bank.id, { notes: { "img-q1": "重要笔记" }, wrongIds: ["img-q1"] }, { answered: 2, correct: 1, questionId: "img-q1" });
-    const exported = { format: "quizsprint-progress-v1", ...userStore.loadProgress(user.id) };
+    const exported = exportUserProgressBundle(userStore, user, tmpDir);
 
     userStore.adminClearUserProgress(user.id);
     assert.deepEqual(userStore.loadProgress(user.id), { banks: {}, dailyStats: {} });

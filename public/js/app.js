@@ -1,5 +1,5 @@
 import { initAiConfigModal } from "./features/ai/ai-modal.js";
-import { apiRequest, escapeHtml, fetchBankQuestionsSafe, getCloudUser, getLocalAiConfig, setApiSessionIdentity, setCloudSession, showToast } from "./api.js";
+import { apiRequest, escapeHtml, fetchBankQuestionsSafe, getCloudUser, getFeaturePolicy, getLocalAiConfig, setApiSessionIdentity, setCloudSession, showToast } from "./api.js";
 import { applyAppearance, closeAppearanceDrawer, cycleTheme, initAppearanceControl, openAppearanceDrawer, refreshAppearanceMenu } from "./features/appearance/appearance.js";
 import { openEasterCatalogModal } from "./features/easter/easter-catalog.js";
 import { openDiagnosticsModal } from "./features/shell/diagnostics.js";
@@ -91,6 +91,7 @@ const renderUserMenu = () => {
   }
 
   const displayName = user ? (user.nickname || user.username) : "管理员";
+  const canAi = appState.isAdmin || getFeaturePolicy().allowUserAi !== false;
   userMenuWrap.innerHTML = `
     <button type="button" id="user-avatar-btn" class="avatar-btn">
       ${renderAvatarCircle(user, { fallbackName: displayName })}
@@ -99,12 +100,12 @@ const renderUserMenu = () => {
     </button>
     <div id="user-dropdown" class="dropdown-menu" ${userDropdownOpen ? "" : "hidden"}>
       ${user ? `<button type="button" class="dropdown-item js-menu-account">个人中心</button>` : ""}
-      <button type="button" class="dropdown-item js-menu-ai">${hasAiKey ? "AI 设置（已配置）" : "AI 设置"}</button>
-      <button type="button" class="dropdown-item js-menu-eggs">彩蛋图鉴</button>
-      <div class="dropdown-sep"></div>
-      <button type="button" class="dropdown-item js-open-changelog">版本与更新日志</button>
-      <button type="button" class="dropdown-item js-menu-diag">问题诊断</button>
-      <button type="button" class="dropdown-item" data-route="about">关于我们</button>
+      ${canAi ? `<button type="button" class="dropdown-item js-menu-ai">${hasAiKey ? "AI 设置（已配置）" : "AI 设置"}</button>` : ""}
+      <button type="button" class="dropdown-item mobile-only-menu-item js-menu-eggs">彩蛋图鉴</button>
+      <div class="dropdown-sep mobile-only-menu-item"></div>
+      <button type="button" class="dropdown-item mobile-only-menu-item js-open-changelog">版本与更新日志</button>
+      <button type="button" class="dropdown-item mobile-only-menu-item js-menu-diag">问题诊断</button>
+      <button type="button" class="dropdown-item mobile-only-menu-item" data-route="about">关于我们</button>
       <div class="dropdown-sep"></div>
       <button type="button" class="dropdown-item danger js-menu-logout">退出登录</button>
     </div>
@@ -169,7 +170,7 @@ const refreshAuth = async (reloadSite = false) => {
   appState.manageableOrgIds = adminRes.manageableOrgIds || [];
   appState.registrationMode = userRes.registrationMode || "open";
   applySiteInfo(appState.siteInfo, appState.isAdmin);
-  if (changed) setCloudSession(userRes.user || null);
+  if (changed) setCloudSession(userRes.user || null, null, userRes.featurePolicy || null);
   const [progress, siteInfo] = await Promise.all([
     userRes.user ? apiRequest("/api/user/progress").catch((err) => {
       if (err.name === "AbortError") throw err;
@@ -177,7 +178,7 @@ const refreshAuth = async (reloadSite = false) => {
     }) : null,
     (reloadSite || changed) ? apiRequest("/api/site/info", { fresh: true }).catch(() => null) : null
   ]);
-  setCloudSession(userRes.user || null, progress?.progress);
+  setCloudSession(userRes.user || null, progress?.progress, userRes.featurePolicy || null);
   if (siteInfo) {
     appState.siteInfo = siteInfo;
     applySiteInfo(siteInfo, appState.isAdmin);

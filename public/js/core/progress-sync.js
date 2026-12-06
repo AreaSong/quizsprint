@@ -6,7 +6,16 @@ import { apiRequest, clearApiCache, showToast } from "./http.js";
 import { storageGetJson, storageRemove, storageSetJson } from "./storage.js";
 
 const STORAGE_PREFIX = "as_qb_v2_";
+const DEFAULT_FEATURE_POLICY = {
+  allowUserAi: true,
+  allowUser2fa: false,
+  progressTransferMode: "self_signed",
+  allowUserBankReset: true,
+  allowUserHideLeaderboard: true,
+  unrestricted: false
+};
 let currentCloudUser = null;
+let currentFeaturePolicy = { ...DEFAULT_FEATURE_POLICY };
 let cloudBanksCache = {};
 const syncPendingMap = new Map();
 let syncQueueTimer = null;
@@ -18,7 +27,7 @@ const createEmptyBankState = () => ({ records: {}, wrongIds: [], wrongStreaks: {
 const readJsonStorage = (key, fallback) => storageGetJson(STORAGE_PREFIX + key, fallback);
 const writeJsonStorage = (key, value) => { storageSetJson(STORAGE_PREFIX + key, value); };
 
-export const setCloudSession = (user, progress = null) => {
+export const setCloudSession = (user, progress = null, featurePolicy = null) => {
   const prevId = currentCloudUser?.id || "";
   const nextId = user?.id || "";
   if (prevId !== nextId) {
@@ -28,10 +37,16 @@ export const setCloudSession = (user, progress = null) => {
     syncPendingMap.clear();
   }
   currentCloudUser = user || null;
+  if (featurePolicy && typeof featurePolicy === "object") {
+    currentFeaturePolicy = { ...DEFAULT_FEATURE_POLICY, ...featurePolicy };
+  } else if (!user) {
+    currentFeaturePolicy = { ...DEFAULT_FEATURE_POLICY };
+  }
   cloudBanksCache = progress?.banks || {};
 };
 
 export const getCloudUser = () => currentCloudUser;
+export const getFeaturePolicy = () => ({ ...currentFeaturePolicy });
 
 export const getGlobalSettings = () => {
   const s = readJsonStorage("settings", {
