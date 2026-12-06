@@ -20,14 +20,6 @@ const writeRankReveal = (on) => { storageSet(RANK_REVEAL_KEY, on ? "1" : "0"); }
 const anonRankName = (i) => (i < 10 ? `${RANK_STEMS[i]}同学` : (i < 22 ? `${RANK_BRANCHES[i - 10]}同学` : `${i + 1}号同学`));
 
 const PERIODS = [["all", "总榜"], ["week", "近 7 天"], ["today", "今日"]];
-const SORTS = [
-  ["composite", "综合"],
-  ["answered", "刷题量"],
-  ["seconds", "有效学时"],
-  ["rate", "正确率"],
-  ["mastered", "斩题数"],
-  ["exam", "考试均分"]
-];
 
 const compositeScore = (u) =>
   Number(u.totalAnswered || 0) * 2 + Math.floor(Number(u.totalSeconds || 0) / 30) + Number(u.masteredCount || 0) * 3 + Math.round(Number(u.avgExamScore || 0));
@@ -38,6 +30,8 @@ const sortLeaderboard = (rows, sortBy) => [...rows].sort((a, b) => {
   if (sortBy === "rate") return ((b.totalAnswered > 0 ? b.rate : -1) - (a.totalAnswered > 0 ? a.rate : -1)) || (b.totalAnswered - a.totalAnswered);
   if (sortBy === "mastered") return (b.masteredCount - a.masteredCount) || (b.totalAnswered - a.totalAnswered);
   if (sortBy === "exam") return (b.avgExamScore - a.avgExamScore) || (b.examCount - a.examCount) || (b.totalAnswered - a.totalAnswered);
+  if (sortBy === "active") return ((b.activeDays || 0) - (a.activeDays || 0)) || (b.totalAnswered - a.totalAnswered);
+  if (sortBy === "today") return ((b.todayAnswered || 0) - (a.todayAnswered || 0)) || ((b.todaySeconds || 0) - (a.todaySeconds || 0));
   return (compositeScore(b) - compositeScore(a)) || (b.totalAnswered - a.totalAnswered) || (b.totalSeconds - a.totalSeconds);
 });
 
@@ -101,49 +95,65 @@ const renderMyRankStrip = (sorted, user, period, sortBy = "composite", adminSumm
       </div>
       <div class="row-gap" style="gap:6px;flex:none;">
         <button type="button" id="rank-toggle-hide" class="qs-btn qs-btn--sm ${user.hideLeaderboard ? "qs-btn--soft" : "qs-btn--ghost"}">${user.hideLeaderboard ? "取消隐身" : "匿名上榜"}</button>
-        <button type="button" id="rank-go-stats" class="qs-btn qs-btn--ghost qs-btn--sm">个人统计 →</button>
       </div>
     </div>
     ${excludedHtml}
   `;
 };
 
-export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = false, sortBy = "composite", canManage = false }) => {
-  const sorted = sortLeaderboard(rows, sortBy);
-  if (!sorted.length) {
+export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = false, sortBy = "composite", sortDir = "desc", query = "", canManage = false }) => {
+  const descSorted = sortLeaderboard(rows, sortBy);
+  if (!descSorted.length) {
     return `<div style="padding:24px;">${renderEmptyStateHtml({ icon: "trophy", title: "暂无排行榜数据", desc: "当前周期还没有同学产生刷题或学时记录。" })}</div>`;
   }
   let anonIdx = 0;
-  const maxRef = Math.max(1, ...sorted.map((u) => (sortBy === "seconds" ? u.totalSeconds : (sortBy === "rate" ? u.rate : (sortBy === "mastered" ? u.masteredCount : (sortBy === "exam" ? u.avgExamScore : (sortBy === "answered" ? u.totalAnswered : compositeScore(u))))))));
+  const enriched = descSorted.map((u, idx) => {
+    const isMe = Boolean(user?.id && u.id === user.id);
+    const masked = !revealNames && u.hideLeaderboard && !isMe;
+    const name = masked ? anonRankName(anonIdx++) : u.nickname;
+    const showUsername = !masked && u.username && u.username !== name;
+    return { u, rank: idx + 1, isMe, masked, name, showUsername };
+  });
+  const kw = String(query || "").trim().toLowerCase();
+  const matched = kw
+    ? enriched.filter((r) => `${r.name} ${r.showUsername ? r.u.username : ""} ${r.u.groupName || ""}`.toLowerCase().includes(kw))
+    : enriched;
+  if (!matched.length) {
+    return `<div style="padding:24px;">${renderEmptyStateHtml({ icon: "search", title: "未找到匹配的同学", desc: "换个昵称、账号或清空搜索条件试试。" })}</div>`;
+  }
+  const displayRows = sortDir === "asc" ? [...matched].reverse() : matched;
+
+  const thSort = (key, label, width = "") => {
+    const isAct = sortBy === key;
+    const arr = isAct ? (sortDir === "asc" ? "↑" : "↓") : "⇅";
+    const tip = isAct ? `点击切换为${sortDir === "asc" ? "降序" : "升序"}` : `按${label}排序`;
+    return `<th${width ? ` style="width:${width};"` : ""}><button type="button" class="rk-th-btn js-rk-th-sort ${isAct ? "is-active" : ""}" data-sort="${key}" title="${tip}">${label}<span class="rk-sort-arr ${isAct ? "" : "is-idle"}">${arr}</span></button></th>`;
+  };
 
   return `
     <div class="ranking-table-wrap">
       <table class="data-table ranking-table">
         <thead>
           <tr>
-            <th style="width:62px;">排名</th>
+            ${thSort("composite", "排名", "68px")}
             <th>同学</th>
-            <th>刷题 / 正确率</th>
-            <th>有效学时</th>
-            <th>活跃</th>
-            <th>斩题</th>
-            <th>考试</th>
-            <th>今日动态</th>
+            ${thSort("answered", "刷题量")}
+            ${thSort("rate", "正确率")}
+            ${thSort("seconds", "有效学时")}
+            ${thSort("active", "活跃")}
+            ${thSort("mastered", "斩题")}
+            ${thSort("exam", "考试")}
+            ${thSort("today", "今日动态")}
             ${canManage ? '<th style="width:88px;">管理</th>' : ""}
           </tr>
         </thead>
         <tbody>
-          ${sorted.map((u, i) => {
-            const isMe = Boolean(user?.id && u.id === user.id);
-            const masked = !revealNames && u.hideLeaderboard && !isMe;
-            const name = masked ? anonRankName(anonIdx++) : u.nickname;
-            const showUsername = !masked && u.username && u.username !== name;
-            const curVal = sortBy === "seconds" ? u.totalSeconds : (sortBy === "rate" ? u.rate : (sortBy === "mastered" ? u.masteredCount : (sortBy === "exam" ? u.avgExamScore : (sortBy === "answered" ? u.totalAnswered : compositeScore(u)))));
-            const pct = Math.min(100, Math.round((Number(curVal || 0) / maxRef) * 100));
+          ${displayRows.map(({ u, rank, isMe, masked, name, showUsername }) => {
             const modeDetail = `刷题 ${formatDuration(u.practiceSeconds)} · 背题 ${formatDuration(u.reciteSeconds)} · 考试 ${formatDuration(u.examSeconds)} · 搜题 ${formatDuration(u.searchSeconds)}`;
-            const rankBadge = i === 0
-              ? '<span class="qs-tag qs-tag--warn">#1</span>'
-              : (i < 3 ? `<span class="qs-tag qs-tag--ok">#${i + 1}</span>` : `<span class="muted-text" style="font-weight:600;padding-left:4px;">#${i + 1}</span>`);
+            const hasSubTime = u.practiceSeconds > 0 || u.reciteSeconds > 0;
+            const rankBadge = rank <= 3
+              ? `<span class="rk-medal is-${rank}">#${rank}</span>`
+              : `<span class="muted-text" style="font-weight:600;padding-left:6px;">#${rank}</span>`;
             return `
               <tr class="${isMe ? "is-me-row" : ""}">
                 <td data-label="排名">${rankBadge}</td>
@@ -157,18 +167,17 @@ export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = f
                     ${isMe ? '<span class="qs-tag qs-tag--accent">我</span>' : ""}
                     ${revealNames && u.hideLeaderboard ? '<span class="qs-tag">隐</span>' : ""}
                   </div>
-                  <div class="rank-track" style="margin-top:5px;max-width:140px;"><span style="width:${pct}%"></span></div>
                 </td>
-                <td data-label="刷题 / 正确率" style="font-variant-numeric:tabular-nums;"><strong>${u.totalAnswered} 题</strong> <span class="muted-text">· ${u.rate}%</span></td>
-                <td data-label="有效学时" title="${escapeHtml(modeDetail)}" style="font-variant-numeric:tabular-nums;">
-                  <strong>${formatDuration(u.totalSeconds)}</strong>
-                  <div class="muted-text" style="font-size:0.72rem;">刷 ${formatDuration(u.practiceSeconds)} · 背 ${formatDuration(u.reciteSeconds)}</div>
+                <td data-label="刷题量" class="${sortBy === "answered" ? "is-sort-col" : ""}" style="font-variant-numeric:tabular-nums;">${u.totalAnswered > 0 ? `<strong>${u.totalAnswered} 题</strong>` : '<span class="muted-text">0 题</span>'}</td>
+                <td data-label="正确率" class="${sortBy === "rate" ? "is-sort-col" : ""}" style="font-variant-numeric:tabular-nums;">${u.totalAnswered > 0 ? `<strong>${u.rate}%</strong>` : '<span class="muted-text">-</span>'}</td>
+                <td data-label="有效学时" class="${sortBy === "seconds" ? "is-sort-col" : ""}" title="${escapeHtml(modeDetail)}" style="font-variant-numeric:tabular-nums;">
+                  ${u.totalSeconds > 0 ? `<strong>${formatDuration(u.totalSeconds)}</strong>${hasSubTime ? `<div class="muted-text" style="font-size:0.72rem;">刷 ${formatDuration(u.practiceSeconds)} · 背 ${formatDuration(u.reciteSeconds)}</div>` : ""}` : '<span class="muted-text">-</span>'}
                 </td>
-                <td data-label="活跃" style="font-variant-numeric:tabular-nums;">${u.activeDays || 0} 天</td>
-                <td data-label="斩题" style="font-variant-numeric:tabular-nums;">${u.masteredCount || 0} 道</td>
-                <td data-label="考试" style="font-variant-numeric:tabular-nums;">${u.examCount ? `${u.examCount} 场 · ${u.avgExamScore} 分` : '<span class="muted-text">-</span>'}</td>
-                <td data-label="今日动态" style="font-variant-numeric:tabular-nums;">
-                  ${(u.todayAnswered > 0 || u.todaySeconds > 0) ? `<span class="qs-tag qs-tag--ok">+${u.todayAnswered} 题 / ${formatDuration(u.todaySeconds)}</span>` : '<span class="muted-text">-</span>'}
+                <td data-label="活跃" class="${sortBy === "active" ? "is-sort-col" : ""}" style="font-variant-numeric:tabular-nums;">${u.activeDays > 0 ? `${u.activeDays} 天` : '<span class="muted-text">-</span>'}</td>
+                <td data-label="斩题" class="${sortBy === "mastered" ? "is-sort-col" : ""}" style="font-variant-numeric:tabular-nums;">${u.masteredCount > 0 ? `${u.masteredCount} 道` : '<span class="muted-text">-</span>'}</td>
+                <td data-label="考试" class="${sortBy === "exam" ? "is-sort-col" : ""}" style="font-variant-numeric:tabular-nums;">${u.examCount ? `${u.examCount} 场 · ${u.avgExamScore} 分` : '<span class="muted-text">-</span>'}</td>
+                <td data-label="今日动态" class="${sortBy === "today" ? "is-sort-col" : ""}" style="font-variant-numeric:tabular-nums;">
+                  ${(u.todayAnswered > 0 || u.todaySeconds > 0) ? `<span class="rk-today-val">+${u.todayAnswered} 题 · ${formatDuration(u.todaySeconds)}</span>` : '<span class="muted-text">-</span>'}
                 </td>
                 ${canManage ? `<td data-label="管理">${u.canManageRow !== false ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-rk-exclude" data-uid="${escapeHtml(u.id)}" data-name="${escapeHtml(u.nickname)}">屏蔽上榜</button>` : '<span class="muted-text">-</span>'}</td>` : ""}
               </tr>
@@ -189,6 +198,8 @@ export const renderRankingView = async (container, ctx = {}) => {
   let rankMode = ctx.routeParams?.tab === "hot" ? "hot" : "board";
   let period = "all";
   let sortBy = "composite";
+  let sortDir = "desc";
+  let searchQuery = "";
   let orgFilter = "";
   let orgs = [];
   let revealNames = isAdmin && readRankReveal();
@@ -281,26 +292,49 @@ export const renderRankingView = async (container, ctx = {}) => {
     }, { signal }));
   };
 
+  const applySortBy = (nextSort) => {
+    const key = nextSort || "composite";
+    if (sortBy === key) sortDir = sortDir === "desc" ? "asc" : "desc";
+    else { sortBy = key; sortDir = "desc"; }
+    updateBodyOnly();
+  };
+
   const updateBodyOnly = () => {
     const isHot = rankMode === "hot";
-    const boardCtrls = container.querySelectorAll(".js-board-only");
-    boardCtrls.forEach((el) => { el.hidden = isHot; });
+    container.querySelectorAll(".js-board-only").forEach((el) => { el.hidden = isHot; });
+    const hotRightEl = container.querySelector("#rank-hot-right");
     const stripEl = container.querySelector("#rank-strip-slot");
     const tableEl = container.querySelector("#rank-table-slot");
     const countEl = container.querySelector("#rank-total-count");
     if (isHot) {
+      const bankMap = new Map();
+      hotList.forEach((it) => { if (!bankMap.has(it.bankId)) bankMap.set(it.bankId, it.bankName); });
+      if (hotRightEl) {
+        hotRightEl.hidden = false;
+        hotRightEl.innerHTML = `
+          ${hotList.length && bankMap.size > 1 ? `
+            <select id="stats-hot-bank" class="learn-filter-select">
+              <option value="">全部题库 (${hotList.length})</option>
+              ${[...bankMap.entries()].map(([id, name]) => `<option value="${escapeHtml(id)}" ${id === selectedHotBank ? "selected" : ""}>${escapeHtml(name)}</option>`).join("")}
+            </select>
+          ` : ""}
+          ${isSuper && hotList.length ? '<button type="button" id="stats-hot-clear" class="qs-btn qs-btn--danger-ghost qs-btn--sm">重置错题榜</button>' : ""}
+          ${hotList.length ? `<button type="button" id="stats-hot-start" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("play", 13)}<span>专项攻克</span></button>` : ""}
+        `;
+      }
       if (stripEl) stripEl.innerHTML = "";
-      if (countEl) countEl.textContent = `${hotList.length} 题`;
-      if (tableEl) tableEl.innerHTML = `<div class="rank-hot-body">${renderHotWrongSectionHtml(hotList, selectedHotBank, isSuper, true)}</div>`;
+      if (countEl) countEl.textContent = `Top ${hotList.length}`;
+      if (tableEl) tableEl.innerHTML = `<div class="rank-hot-body">${renderHotWrongSectionHtml(hotList, selectedHotBank, isSuper, true, { hideHeader: true })}</div>`;
       bindHotWrongEvents();
       return;
     }
+    if (hotRightEl) { hotRightEl.hidden = true; hotRightEl.innerHTML = ""; }
     const sorted = sortLeaderboard(rows, sortBy);
     if (stripEl) stripEl.innerHTML = renderMyRankStrip(sorted, user, period, sortBy, isAdmin ? adminSummary : null);
-    if (tableEl) tableEl.innerHTML = renderRankingTableHtml({ rows, user, revealNames, sortBy, canManage: isAdmin });
+    if (tableEl) tableEl.innerHTML = renderRankingTableHtml({ rows, user, revealNames, sortBy, sortDir, query: searchQuery, canManage: isAdmin });
     if (countEl) countEl.textContent = `${sorted.length} 人`;
     container.querySelector("#rank-go-login")?.addEventListener("click", () => ctx.onRequireUserLogin?.(), { signal });
-    container.querySelector("#rank-go-stats")?.addEventListener("click", () => ctx.onNavigate?.("stats"), { signal });
+    container.querySelectorAll(".js-rk-th-sort").forEach((b) => b.addEventListener("click", () => applySortBy(b.dataset.sort), { signal }));
     container.querySelector("#rank-toggle-hide")?.addEventListener("click", async () => {
       if (!user) return;
       const next = !user.hideLeaderboard;
@@ -329,13 +363,6 @@ export const renderRankingView = async (container, ctx = {}) => {
     dataAttr: "period",
     ariaLabel: "统计周期"
   });
-  const sortSegHtml = renderSegmentedHtml({
-    items: SORTS.map(([k, lbl]) => ({ value: k, label: lbl })),
-    activeValue: sortBy,
-    dataAttr: "sort",
-    ariaLabel: "排序维度",
-    scrollable: true
-  });
   const headHtml = renderLearningTopHeadHtml({
     activeKey: "ranking",
     rightHtml: isAdmin
@@ -343,15 +370,19 @@ export const renderRankingView = async (container, ctx = {}) => {
       : ""
   });
   const filterBarHtml = `
-    <div class="learn-subbar">
+    <div class="learn-subbar rk-subbar">
       <div class="row-gap" style="justify-content:space-between;width:100%;gap:8px;flex-wrap:wrap;">
-        <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
+        <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
           ${modeSegHtml}
           <span class="js-board-only">${periodSegHtml}</span>
           <div id="rank-org-filter"></div>
           <span id="rank-total-count" class="qs-tag"></span>
         </div>
-        <span class="js-board-only">${sortSegHtml}</span>
+        <div class="learn-search-wrap rk-search-wrap js-board-only">
+          <span class="learn-search-ico" aria-hidden="true">${iconSvg("search", 13)}</span>
+          <input id="rank-search-input" type="search" value="${escapeHtml(searchQuery)}" placeholder="搜同学昵称 / 账号...">
+        </div>
+        <div id="rank-hot-right" class="row-gap" style="gap:6px;flex-wrap:wrap;" hidden></div>
       </div>
     </div>
   `;
@@ -393,11 +424,10 @@ export const renderRankingView = async (container, ctx = {}) => {
     await fetchBoard();
     if (!signal.aborted) updateBodyOnly();
   }, { signal }));
-  container.querySelectorAll("button[data-sort]").forEach((b) => b.addEventListener("click", () => {
-    sortBy = b.dataset.sort || "composite";
-    container.querySelectorAll("button[data-sort]").forEach((x) => { const on = x.dataset.sort === sortBy; x.classList.toggle("is-active", on); x.setAttribute("aria-selected", on ? "true" : "false"); });
+  container.querySelector("#rank-search-input")?.addEventListener("input", (e) => {
+    searchQuery = e.target.value;
     updateBodyOnly();
-  }, { signal }));
+  }, { signal });
   container.querySelector("#rank-reveal-btn")?.addEventListener("click", () => {
     revealNames = !revealNames;
     writeRankReveal(revealNames);

@@ -242,9 +242,11 @@
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+  outline: none;
   transition: background-color var(--qs-transition), color var(--qs-transition);
 }
 .qs-seg-btn:hover { color: var(--ink); }
+.qs-seg-btn:focus-visible { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .qs-seg-btn.is-active {
   background: var(--surface);
   color: var(--ink);

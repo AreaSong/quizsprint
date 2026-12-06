@@ -192,7 +192,7 @@ export const renderTypeMasteryHtml = (typeMastery = []) => {
   `;
 };
 
-export const renderHotWrongSectionHtml = (hotList, selectedBankId, isAdmin = false, isFirst = false) => {
+export const renderHotWrongSectionHtml = (hotList, selectedBankId, isAdmin = false, isFirst = false, { hideHeader = false } = {}) => {
   const bankMap = new Map();
   hotList.forEach((it) => { if (!bankMap.has(it.bankId)) bankMap.set(it.bankId, it.bankName); });
   const visible = selectedBankId ? hotList.filter((i) => i.bankId === selectedBankId) : hotList;
@@ -220,6 +220,8 @@ export const renderHotWrongSectionHtml = (hotList, selectedBankId, isAdmin = fal
           </div>
         `).join("")}
       </div>`;
+
+  if (hideHeader) return body;
 
   return `
     <section class="stats-section ${isFirst ? "is-first" : ""}">
