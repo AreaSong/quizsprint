@@ -4,8 +4,7 @@ import { buildHashForRoute } from "../../core/router-helper.js";
 const TOP_GROUPS = [
   [
     { id: "overview", label: "总览", attr: 'data-stats-tab="overview"', extraClass: "stats-tab-btn" },
-    { id: "banks", label: "科目与章节", attr: 'data-stats-tab="banks"', extraClass: "stats-tab-btn" },
-    { id: "types", label: "题型与易错", attr: 'data-stats-tab="types"', extraClass: "stats-tab-btn" },
+    { id: "banks", label: "掌握分析", attr: 'data-stats-tab="banks"', extraClass: "stats-tab-btn" },
     { id: "exams", label: "考试走势", attr: 'data-stats-tab="exams"', extraClass: "stats-tab-btn" }
   ],
   [
@@ -38,8 +37,9 @@ export const getLearningCountsCache = (userId) => {
   return cachedCounts.counts;
 };
 
-/** 渲染「学习中心」统一单行下划线主导航条（与全站上下结构保持一致，3 组轻分隔，8 项一键直达） */
+/** 渲染「学习中心」统一单行下划线主导航条（3｜3｜1 结构：个人学情 / 我的题单 / 全班榜单） */
 export const renderLearningHubBarHtml = (activeKey = "overview", counts = null) => {
+  const normalizedKey = activeKey === "types" ? "banks" : activeKey;
   const user = getCloudUser();
   const effectiveCounts = counts || getLearningCountsCache(user?.id);
   const groupsHtml = TOP_GROUPS.map((group) =>
@@ -47,7 +47,7 @@ export const renderLearningHubBarHtml = (activeKey = "overview", counts = null) 
       const cnt = item.countKey && effectiveCounts && typeof effectiveCounts[item.countKey] === "number"
         ? effectiveCounts[item.countKey]
         : null;
-      const isAct = activeKey === item.id;
+      const isAct = normalizedKey === item.id;
       return `
         <button type="button" class="learn-top-tab ${item.extraClass || ""} ${isAct ? "is-active active" : ""}" ${item.attr} ${isAct ? 'aria-current="page"' : ""}>
           <span>${item.label}</span>

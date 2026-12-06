@@ -8,8 +8,9 @@ import { mountCascadeOrgFilter } from "../../ui/org-picker.js";
 import { renderAvatarCircle } from "../../features/shell/site-shell.js";
 import { renderEmptyStateHtml, renderSegmentedHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
-import { hydrateLearningRailCounts, renderLearningTopHeadHtml } from "./learning-hub-bar.js";
+import { hydrateLearningRailCounts, renderLearningTopHeadHtml, syncLearningUrlTab } from "./learning-hub-bar.js";
 import { formatDuration } from "./stats-charts.js";
+import { renderHotWrongSectionHtml } from "./stats-tabs.js";
 
 const RANK_REVEAL_KEY = "qs_admin_rank_reveal";
 const RANK_STEMS = "甲乙丙丁戊己庚辛壬癸";
@@ -128,7 +129,7 @@ export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = f
             <th>斩题</th>
             <th>考试</th>
             <th>今日动态</th>
-            ${canManage ? '<th style="width:82px;">管理</th>' : ""}
+            ${canManage ? '<th style="width:88px;">管理</th>' : ""}
           </tr>
         </thead>
         <tbody>
@@ -179,12 +180,13 @@ export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = f
   `;
 };
 
-/** 渲染独立全宽「学习排行榜」页面（单行紧凑顶栏 + 轻提示条 + 直出榜单） */
+/** 渲染全班公共视角「排行榜」页面（支持「学习排行 ⇄ 全班易错榜」双视图） */
 export const renderRankingView = async (container, ctx = {}) => {
   const { signal } = mountViewScope("ranking");
   const user = getCloudUser();
   const isSuper = Boolean(ctx.isAdmin || user?.userRole === "admin");
   const isAdmin = Boolean(isSuper || ctx.isOrgManager);
+  let rankMode = ctx.routeParams?.tab === "hot" ? "hot" : "board";
   let period = "all";
   let sortBy = "composite";
   let orgFilter = "";
@@ -192,6 +194,9 @@ export const renderRankingView = async (container, ctx = {}) => {
   let revealNames = isAdmin && readRankReveal();
   let rows = [];
   let adminSummary = null;
+  let hotList = [];
+  let hotLoaded = false;
+  let selectedHotBank = "";
 
   const fetchBoard = async () => {
     try {
@@ -204,8 +209,27 @@ export const renderRankingView = async (container, ctx = {}) => {
       if (!signal.aborted) showToast(err.message, "bad");
     }
   };
-  await fetchBoard();
+
+  const fetchHotWrong = async () => {
+    try {
+      const q = orgFilter ? `?orgId=${encodeURIComponent(orgFilter)}` : "";
+      const res = await apiRequest(`/api/stats${q}`, { fresh: true });
+      hotList = res.hotWrongQuestions || [];
+      hotLoaded = true;
+    } catch (err) {
+      if (!signal.aborted) showToast(err.message, "bad");
+    }
+  };
+
+  await Promise.all([fetchBoard(), ...(rankMode === "hot" ? [fetchHotWrong()] : [])]);
   if (signal.aborted) return;
+
+  const startHotPractice = (bankId) => {
+    const targetBank = bankId || hotList[0]?.bankId;
+    if (!targetBank) return;
+    ctx.onSelectBank?.(targetBank);
+    ctx.onNavigate?.("practice", { mode: "hotWrong", hotIds: hotList.filter((i) => i.bankId === targetBank).map((i) => i.questionId) });
+  };
 
   const toggleExclude = async (uid, name, excluded) => {
     const ok = await openConfirmDialog({
@@ -226,11 +250,52 @@ export const renderRankingView = async (container, ctx = {}) => {
     }
   };
 
+  const bindHotWrongEvents = () => {
+    container.querySelector("#stats-hot-bank")?.addEventListener("change", (e) => {
+      selectedHotBank = e.target.value;
+      updateBodyOnly();
+    }, { signal });
+    container.querySelector("#stats-hot-start")?.addEventListener("click", () => startHotPractice(selectedHotBank), { signal });
+    container.querySelectorAll(".js-practice-hot").forEach((b) => b.addEventListener("click", () => startHotPractice(b.dataset.bank), { signal }));
+    container.querySelector("#stats-hot-clear")?.addEventListener("click", async () => {
+      const ok = await openConfirmDialog({ title: "重置全班错题榜", message: selectedHotBank ? "确定清空所选题库的全班错题聚合统计吗？" : "确定清空全部公开题库的全班错题统计吗？", confirmText: "确认重置", danger: true });
+      if (!ok || signal.aborted) return;
+      try {
+        await apiRequest(`/api/admin/wrong-stats${selectedHotBank ? `?bankId=${encodeURIComponent(selectedHotBank)}` : ""}`, { method: "DELETE" });
+        if (signal.aborted) return;
+        showToast("已重置高频错题统计", "ok");
+        await fetchHotWrong();
+        if (!signal.aborted) updateBodyOnly();
+      } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
+    }, { signal });
+    container.querySelectorAll(".js-del-hot").forEach((b) => b.addEventListener("click", async () => {
+      const ok = await openConfirmDialog({ title: "移除错题记录", message: "确定从全班高频错题榜中移除该题的累计记录吗？", confirmText: "确认移除", danger: true });
+      if (!ok || signal.aborted) return;
+      try {
+        await apiRequest(`/api/admin/wrong-stats?bankId=${encodeURIComponent(b.dataset.bank)}&questionId=${encodeURIComponent(b.dataset.qid)}`, { method: "DELETE" });
+        if (signal.aborted) return;
+        showToast("已移除该题错题统计", "ok");
+        await fetchHotWrong();
+        if (!signal.aborted) updateBodyOnly();
+      } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
+    }, { signal }));
+  };
+
   const updateBodyOnly = () => {
-    const sorted = sortLeaderboard(rows, sortBy);
+    const isHot = rankMode === "hot";
+    const boardCtrls = container.querySelectorAll(".js-board-only");
+    boardCtrls.forEach((el) => { el.hidden = isHot; });
     const stripEl = container.querySelector("#rank-strip-slot");
     const tableEl = container.querySelector("#rank-table-slot");
     const countEl = container.querySelector("#rank-total-count");
+    if (isHot) {
+      if (stripEl) stripEl.innerHTML = "";
+      if (countEl) countEl.textContent = `${hotList.length} 题`;
+      if (tableEl) tableEl.innerHTML = `<div class="rank-hot-body">${renderHotWrongSectionHtml(hotList, selectedHotBank, isSuper, true)}</div>`;
+      bindHotWrongEvents();
+      return;
+    }
+    const sorted = sortLeaderboard(rows, sortBy);
     if (stripEl) stripEl.innerHTML = renderMyRankStrip(sorted, user, period, sortBy, isAdmin ? adminSummary : null);
     if (tableEl) tableEl.innerHTML = renderRankingTableHtml({ rows, user, revealNames, sortBy, canManage: isAdmin });
     if (countEl) countEl.textContent = `${sorted.length} 人`;
@@ -246,14 +311,18 @@ export const renderRankingView = async (container, ctx = {}) => {
         showToast(next ? "已开启匿名上榜（他人仅见代号）" : "已恢复显示真实昵称", "ok");
         await fetchBoard();
         if (!signal.aborted) updateBodyOnly();
-      } catch (err) {
-        if (!signal.aborted) showToast(err.message, "bad");
-      }
+      } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
     }, { signal });
     container.querySelectorAll(".js-rk-exclude").forEach((b) => b.addEventListener("click", () => toggleExclude(b.dataset.uid, b.dataset.name, true), { signal }));
     container.querySelectorAll(".js-rk-restore").forEach((b) => b.addEventListener("click", () => toggleExclude(b.dataset.uid, b.dataset.name, false), { signal }));
   };
 
+  const modeSegHtml = renderSegmentedHtml({
+    items: [{ value: "board", label: "学习排行" }, { value: "hot", label: "全班易错榜" }],
+    activeValue: rankMode,
+    dataAttr: "rmode",
+    ariaLabel: "公共榜单切换"
+  });
   const periodSegHtml = renderSegmentedHtml({
     items: PERIODS.map(([k, lbl]) => ({ value: k, label: lbl })),
     activeValue: period,
@@ -270,18 +339,19 @@ export const renderRankingView = async (container, ctx = {}) => {
   const headHtml = renderLearningTopHeadHtml({
     activeKey: "ranking",
     rightHtml: isAdmin
-      ? `<button type="button" id="rank-reveal-btn" class="qs-btn qs-btn--sm ${revealNames ? "qs-btn--soft" : "qs-btn--ghost"}" title="切换管理员榜单姓名视图">${iconSvg(revealNames ? "eye" : "eyeOff", 14)}<span>${revealNames ? "显示真名" : "预览匿名"}</span></button>`
+      ? `<button type="button" id="rank-reveal-btn" class="qs-btn qs-btn--sm js-board-only ${revealNames ? "qs-btn--soft" : "qs-btn--ghost"}" title="切换管理员榜单姓名视图">${iconSvg(revealNames ? "eye" : "eyeOff", 14)}<span>${revealNames ? "显示真名" : "预览匿名"}</span></button>`
       : ""
   });
   const filterBarHtml = `
     <div class="learn-subbar">
       <div class="row-gap" style="justify-content:space-between;width:100%;gap:8px;flex-wrap:wrap;">
         <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
-          ${periodSegHtml}
+          ${modeSegHtml}
+          <span class="js-board-only">${periodSegHtml}</span>
           <div id="rank-org-filter"></div>
           <span id="rank-total-count" class="qs-tag"></span>
         </div>
-        ${sortSegHtml}
+        <span class="js-board-only">${sortSegHtml}</span>
       </div>
     </div>
   `;
@@ -300,8 +370,23 @@ export const renderRankingView = async (container, ctx = {}) => {
   hydrateLearningRailCounts(container, signal);
   mountCascadeOrgFilter(container.querySelector("#rank-org-filter"), orgs, {
     value: orgFilter,
-    onChange: async (nextOrg) => { orgFilter = nextOrg; await fetchBoard(); if (!signal.aborted) updateBodyOnly(); }
+    onChange: async (nextOrg) => {
+      orgFilter = nextOrg;
+      selectedHotBank = "";
+      if (rankMode === "hot") await fetchHotWrong();
+      else await fetchBoard();
+      if (!signal.aborted) updateBodyOnly();
+    }
   });
+  container.querySelectorAll("button[data-rmode]").forEach((b) => b.addEventListener("click", async () => {
+    const next = b.dataset.rmode || "board";
+    if (next === rankMode) return;
+    rankMode = next;
+    syncLearningUrlTab("ranking", rankMode === "hot" ? "hot" : "");
+    container.querySelectorAll("button[data-rmode]").forEach((x) => { const on = x.dataset.rmode === rankMode; x.classList.toggle("is-active", on); x.setAttribute("aria-selected", on ? "true" : "false"); });
+    if (rankMode === "hot" && !hotLoaded) await fetchHotWrong();
+    if (!signal.aborted) updateBodyOnly();
+  }, { signal }));
   container.querySelectorAll("button[data-period]").forEach((b) => b.addEventListener("click", async () => {
     period = b.dataset.period || "all";
     container.querySelectorAll("button[data-period]").forEach((x) => { const on = x.dataset.period === period; x.classList.toggle("is-active", on); x.setAttribute("aria-selected", on ? "true" : "false"); });
@@ -318,7 +403,7 @@ export const renderRankingView = async (container, ctx = {}) => {
     writeRankReveal(revealNames);
     const btn = container.querySelector("#rank-reveal-btn");
     if (btn) {
-      btn.className = `qs-btn qs-btn--sm ${revealNames ? "qs-btn--soft" : "qs-btn--ghost"}`;
+      btn.className = `qs-btn qs-btn--sm js-board-only ${revealNames ? "qs-btn--soft" : "qs-btn--ghost"}`;
       btn.innerHTML = `${iconSvg(revealNames ? "eye" : "eyeOff", 14)}<span>${revealNames ? "显示真名" : "预览匿名"}</span>`;
     }
     updateBodyOnly();

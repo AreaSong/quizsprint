@@ -1,7 +1,10 @@
-import { escapeHtml } from "../../api.js";
+import { escapeHtml, TYPE_LABELS } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
+import { toSummaryPlainText } from "../manage/search-helpers.js";
+
+const shortType = (t) => (TYPE_LABELS[t] || "其他").replace("选择题", "").replace("交互实验题", "实验题");
 
 const fillColorClass = (pct) => (pct >= 80 ? "ok" : (pct >= 60 ? "" : (pct > 0 ? "bad" : "")));
 
@@ -20,6 +23,13 @@ const sortBanks = (list, sortBy) => [...list].sort((a, b) => {
   const bScore = b.done > 0 ? b.accuracy : 101;
   return aScore - bScore || b.wrongCount - a.wrongCount || b.done - a.done;
 });
+
+const renderMasteryModeSwitchHtml = (mode = "banks") => `
+  <div class="stats-micro-tabs" role="tablist" aria-label="掌握分析维度">
+    <button type="button" class="stats-micro-btn js-goto-stab ${mode === "banks" ? "is-active" : ""}" data-target="banks">按科目与章节</button>
+    <button type="button" class="stats-micro-btn js-goto-stab ${mode === "types" ? "is-active" : ""}" data-target="types">按题型</button>
+  </div>
+`;
 
 export const renderBankMasteryTabHtml = (bankMastery = [], expandedBankIds = new Set(), { sortBy = "weak", subjectFilter = "" } = {}) => {
   if (!bankMastery.length) {
@@ -42,12 +52,15 @@ export const renderBankMasteryTabHtml = (bankMastery = [], expandedBankIds = new
 
   return `
     <div class="mastery-toolbar">
-      <div class="mastery-summary">
-        <span>共 <strong>${filtered.length}</strong> 个题库</span>
-        <span>已刷 <strong>${sumDone}/${sumTotal}</strong> 题 (${sumCov}%)</span>
-        <span>待巩固错题 <strong style="color:${sumWrong ? "var(--bad)" : "inherit"};">${sumWrong}</strong></span>
-        <span>已斩题 <strong>${sumMastered}</strong></span>
-        ${sumSec > 0 ? `<span>累计投入 <strong>${formatDur(sumSec)}</strong></span>` : ""}
+      <div class="row-gap" style="gap:12px;flex-wrap:wrap;">
+        ${renderMasteryModeSwitchHtml("banks")}
+        <div class="mastery-summary">
+          <span>共 <strong>${filtered.length}</strong> 个题库</span>
+          <span>已刷 <strong>${sumDone}/${sumTotal}</strong> 题 (${sumCov}%)</span>
+          <span>待巩固错题 <strong style="color:${sumWrong ? "var(--bad)" : "inherit"};">${sumWrong}</strong></span>
+          <span>已斩题 <strong>${sumMastered}</strong></span>
+          ${sumSec > 0 ? `<span>累计投入 <strong>${formatDur(sumSec)}</strong></span>` : ""}
+        </div>
       </div>
       <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
         ${subjects.length > 1 ? `
@@ -126,29 +139,109 @@ export const renderBankMasteryTabHtml = (bankMastery = [], expandedBankIds = new
   `;
 };
 
+const OBJECTIVE_TYPES = new Set(["0", "1", "2", "3", "5"]);
+
+const renderTypeCleanRowHtml = (t) => {
+  const isWeak = t.done > 0 && t.accuracy < 70;
+  const barW = !t.done ? 0 : (t.accuracy > 0 ? t.accuracy : 6);
+  const barCls = !t.done ? "" : (t.accuracy === 0 ? "bad" : fillColorClass(t.accuracy));
+  const accColor = !t.done ? "var(--muted)" : (isWeak ? "var(--bad)" : (t.accuracy >= 80 ? "var(--ok)" : "var(--ink)"));
+  return `
+    <button type="button" class="type-clean-row ${t.done ? "" : "is-idle"} ${isWeak ? "is-weak" : ""} js-stat-type" data-type="${escapeHtml(t.type)}" title="点击开始「${escapeHtml(t.label)}」专项练习">
+      <div class="type-clean-top">
+        <span class="type-clean-name">${escapeHtml(t.label)}</span>
+        <span class="type-clean-nums">
+          <span class="muted-text">已做 ${t.done}/${t.total}${t.wrongCount ? ` · 错 ${t.wrongCount}` : ""}</span>
+          <strong style="color:${accColor};min-width:36px;text-align:right;">${t.done ? `${t.accuracy}%` : "未刷"}</strong>
+        </span>
+      </div>
+      <div class="progress-track is-thin"><div class="progress-fill ${barCls}" style="width:${barW}%;"></div></div>
+    </button>
+  `;
+};
+
 export const renderTypeMasteryHtml = (typeMastery = []) => {
-  if (!typeMastery.length) return '<p class="muted-text" style="margin:0;">暂无题型分布数据</p>';
+  if (!typeMastery.length) {
+    return `<div class="mastery-toolbar">${renderMasteryModeSwitchHtml("types")}</div><p class="muted-text" style="margin:12px 0 0;">暂无题型分布数据</p>`;
+  }
   const practiced = typeMastery.filter((t) => t.done > 0);
   const weakest = practiced.length ? practiced.reduce((m, t) => (t.accuracy < m.accuracy ? t : m), practiced[0]) : null;
+  const objective = typeMastery.filter((t) => OBJECTIVE_TYPES.has(String(t.type)));
+  const subjective = typeMastery.filter((t) => !OBJECTIVE_TYPES.has(String(t.type)));
   return `
-    ${weakest && weakest.accuracy < 80 ? `<div class="stats-weak-tip">薄弱题型提醒：<strong>${escapeHtml(weakest.label)}</strong> 当前正确率 <strong>${weakest.accuracy}%</strong>（已做 ${weakest.done} 题，待巩固错题 ${weakest.wrongCount} 道）</div>` : ""}
-    <div class="type-mastery-list">
-      ${typeMastery.map((t) => `
-        <div class="stats-type-row">
-          <div class="row-gap" style="justify-content:space-between;">
-            <span class="row-gap" style="gap:8px;">
-              <span class="type-pill" data-qtype="${escapeHtml(t.type)}">${escapeHtml(t.label)}</span>
-              <span class="muted-text" style="font-size:0.7813rem;font-variant-numeric:tabular-nums;">已做 ${t.done}/${t.total} 题 · 错题 ${t.wrongCount}</span>
-            </span>
-            <span class="row-gap" style="gap:8px;">
-              <strong style="font-variant-numeric:tabular-nums;color:${t.done && t.accuracy < 60 ? "var(--bad)" : "var(--ink)"};">${t.done ? `${t.accuracy}%` : "未刷"}</strong>
-              <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-stat-type" data-type="${escapeHtml(t.type)}">专项练习</button>
-            </span>
-          </div>
-          <div class="progress-track"><div class="progress-fill ${fillColorClass(t.accuracy)}" style="width:${t.done ? t.accuracy : 0}%;"></div></div>
+    <div class="mastery-toolbar">
+      <div class="row-gap" style="gap:12px;flex-wrap:wrap;">
+        ${renderMasteryModeSwitchHtml("types")}
+        <div class="mastery-summary">
+          <span>覆盖 <strong>${practiced.length}/${typeMastery.length}</strong> 种题型</span>
+          ${weakest && weakest.accuracy < 80 ? `<span>当前薄弱 <strong style="color:var(--bad);">${escapeHtml(weakest.label)} (${weakest.accuracy}%)</strong></span>` : ""}
         </div>
-      `).join("")}
+      </div>
+      <span class="muted-text" style="font-size:0.75rem;">点击任意题型直接发起专项练习</span>
     </div>
+    <div class="types-2col">
+      <div class="types-2col-pane">
+        <div class="types-group-lbl">客观题型</div>
+        <div class="type-clean-list">${objective.map(renderTypeCleanRowHtml).join("") || '<span class="muted-text" style="font-size:0.78rem;">暂无客观题型</span>'}</div>
+      </div>
+      <div class="types-2col-pane is-right">
+        <div class="types-group-lbl">主观与交互题型</div>
+        <div class="type-clean-list">${subjective.map(renderTypeCleanRowHtml).join("") || '<span class="muted-text" style="font-size:0.78rem;">暂无主观与交互题型</span>'}</div>
+      </div>
+    </div>
+  `;
+};
+
+export const renderHotWrongSectionHtml = (hotList, selectedBankId, isAdmin = false, isFirst = false) => {
+  const bankMap = new Map();
+  hotList.forEach((it) => { if (!bankMap.has(it.bankId)) bankMap.set(it.bankId, it.bankName); });
+  const visible = selectedBankId ? hotList.filter((i) => i.bankId === selectedBankId) : hotList;
+  const body = !hotList.length
+    ? renderEmptyStateHtml({ icon: "check", title: "暂无高频错题", desc: "同学们开始刷题后将自动汇总高错误率题目。" })
+    : `<div class="stats-flat-list">
+        ${visible.map((item, idx) => `
+          <div class="hot-item">
+            <span class="hot-rank ${idx < 3 ? "is-top" : ""}">${idx + 1}</span>
+            <div class="hot-item-main">
+              <div class="hot-item-title" title="${escapeHtml(toSummaryPlainText(item.title))}">${escapeHtml(toSummaryPlainText(item.title))}</div>
+              <div class="hot-item-meta">
+                <span>${escapeHtml(shortType(item.type))}</span>
+                <span aria-hidden="true">·</span>
+                <span>${escapeHtml(item.bankName)}</span>
+              </div>
+            </div>
+            <div class="hot-item-right">
+              <span class="hot-err-stat">错 ${item.wrongCount} 次 · ${item.wrongRate}%</span>
+              <div class="hot-item-ops">
+                <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-practice-hot" data-bank="${escapeHtml(item.bankId)}">练同库</button>
+                ${isAdmin ? `<button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-del-hot" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}">移除</button>` : ""}
+              </div>
+            </div>
+          </div>
+        `).join("")}
+      </div>`;
+
+  return `
+    <section class="stats-section ${isFirst ? "is-first" : ""}">
+      <div class="stats-section-head">
+        <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
+          <h3 class="stats-section-title">全班高频易错题 Top ${hotList.length || 0}</h3>
+          <span class="muted-text" style="font-size:0.75rem;">按答错频次排序</span>
+        </div>
+        <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+          <div id="stats-hot-org-filter"></div>
+          ${hotList.length && bankMap.size > 1 ? `
+            <select id="stats-hot-bank" class="learn-filter-select">
+              <option value="">全部题库 (${hotList.length})</option>
+              ${[...bankMap.entries()].map(([id, name]) => `<option value="${escapeHtml(id)}" ${id === selectedBankId ? "selected" : ""}>${escapeHtml(name)}</option>`).join("")}
+            </select>
+          ` : ""}
+          ${isAdmin && hotList.length ? '<button type="button" id="stats-hot-clear" class="qs-btn qs-btn--danger-ghost qs-btn--sm">重置错题榜</button>' : ""}
+          ${hotList.length ? `<button type="button" id="stats-hot-start" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("play", 13)}<span>专项攻克</span></button>` : ""}
+        </div>
+      </div>
+      ${body}
+    </section>
   `;
 };
 

@@ -1,8 +1,6 @@
-import { apiRequest, escapeHtml, getCloudUser, getLocalDailyStats, replaceLocalBankCache, showToast, TYPE_LABELS } from "../../api.js";
+import { apiRequest, escapeHtml, getCloudUser, getLocalDailyStats, replaceLocalBankCache, showToast } from "../../api.js";
 import { mountViewScope } from "../../core/view-host.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
-import { iconSvg } from "../../ui/icons.js";
-import { mountCascadeOrgFilter } from "../../ui/org-picker.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
 import { hydrateLearningRailCounts, renderLearningTopHeadHtml, syncLearningUrlTab } from "./learning-hub-bar.js";
@@ -21,8 +19,6 @@ import {
   renderTypeMasteryHtml,
   renderWeaknessOverviewHtml
 } from "./stats-charts.js";
-
-const shortType = (t) => (TYPE_LABELS[t] || "其他").replace("选择题", "").replace("交互实验题", "实验题");
 
 const renderCompactKpiStripHtml = ({ summary, timeSummary, examTrend, bankMastery }) => {
   const m = timeSummary?.month || {};
@@ -60,55 +56,6 @@ const renderCompactKpiStripHtml = ({ summary, timeSummary, examTrend, bankMaster
   `;
 };
 
-const renderHotWrongSectionHtml = (hotList, selectedBankId, isAdmin = false, isFirst = false) => {
-  const bankMap = new Map();
-  hotList.forEach((it) => { if (!bankMap.has(it.bankId)) bankMap.set(it.bankId, it.bankName); });
-  const visible = selectedBankId ? hotList.filter((i) => i.bankId === selectedBankId) : hotList;
-  const body = !hotList.length
-    ? renderEmptyStateHtml({ icon: "check", title: "暂无高频错题", desc: "同学们开始刷题后将自动汇总高错误率题目。" })
-    : `<div class="stats-flat-list">
-        ${visible.map((item, idx) => `
-          <div class="stats-flat-row">
-            <div style="flex:1;min-width:220px;">
-              <div class="row-gap" style="gap:6px;">
-                <span class="qs-tag qs-tag--bad">#${idx + 1} 错 ${item.wrongCount} 次 · ${item.wrongRate}%</span>
-                <span class="type-pill search-type-col" data-qtype="${escapeHtml(item.type)}">${shortType(item.type)}</span>
-                <span class="muted-text" style="font-size:0.75rem;">${escapeHtml(item.bankName)}</span>
-              </div>
-              <div style="margin-top:5px;font-weight:600;font-size:0.875rem;line-height:1.45;">${escapeHtml(item.title)}</div>
-            </div>
-            <div class="row-gap" style="gap:6px;flex-wrap:nowrap;">
-              <button type="button" class="qs-btn qs-btn--soft qs-btn--sm js-practice-hot" data-bank="${escapeHtml(item.bankId)}">刷同库错题</button>
-              ${isAdmin ? `<button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-del-hot" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}">移除</button>` : ""}
-            </div>
-          </div>
-        `).join("")}
-      </div>`;
-
-  return `
-    <section class="stats-section ${isFirst ? "is-first" : ""}">
-      <div class="stats-section-head">
-        <div>
-          <h3 class="stats-section-title">全班高频易错题 Top ${hotList.length || 0}</h3>
-          <span class="muted-text" style="font-size:0.7813rem;">汇总公开题库中答错最多的题目，支持按组织与题库筛选</span>
-        </div>
-        <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-          <div id="stats-hot-org-filter"></div>
-          ${hotList.length && bankMap.size > 1 ? `
-            <select id="stats-hot-bank" class="learn-filter-select">
-              <option value="">全部题库 (${hotList.length})</option>
-              ${[...bankMap.entries()].map(([id, name]) => `<option value="${escapeHtml(id)}" ${id === selectedBankId ? "selected" : ""}>${escapeHtml(name)}</option>`).join("")}
-            </select>
-          ` : ""}
-          ${isAdmin && hotList.length ? '<button type="button" id="stats-hot-clear" class="qs-btn qs-btn--danger-ghost qs-btn--sm">重置错题榜</button>' : ""}
-          ${hotList.length ? `<button type="button" id="stats-hot-start" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("play", 13)}<span>专项攻克</span></button>` : ""}
-        </div>
-      </div>
-      ${body}
-    </section>
-  `;
-};
-
 const sumLocalBucket = (arr) => arr.reduce((a, d) => ({
   answered: a.answered + Number(d.answered || 0), correct: a.correct + Number(d.correct || 0),
   seconds: a.seconds + Number(d.seconds || 0), practiceSeconds: a.practiceSeconds + Number(d.practiceSeconds || 0),
@@ -116,33 +63,26 @@ const sumLocalBucket = (arr) => arr.reduce((a, d) => ({
   searchSeconds: a.searchSeconds + Number(d.searchSeconds || 0), sessions: a.sessions + Number(d.sessions || 0)
 }), { answered: 0, correct: 0, seconds: 0, practiceSeconds: 0, reciteSeconds: 0, examSeconds: 0, searchSeconds: 0, sessions: 0 });
 
-const loadAllStatsData = async (user, isAdmin) => {
-  const [baseRes, detailRes] = await Promise.all([
-    apiRequest("/api/stats", { fresh: true }).catch(() => ({ days: [], hotWrongQuestions: [] })),
-    apiRequest("/api/stats/detail", { fresh: true }).catch(() => ({ heatmapDays: [], timeSummary: {}, bankMastery: [], typeMastery: [], examTrend: [], dailyGoal: {} }))
-  ]);
-  const data = baseRes || { days: [], hotWrongQuestions: [] };
+const loadPersonalStatsData = async (user, isAdmin) => {
+  const detailRes = await apiRequest("/api/stats/detail", { fresh: true })
+    .catch(() => ({ heatmapDays: [], timeSummary: {}, bankMastery: [], typeMastery: [], examTrend: [], dailyGoal: {} }));
   const detail = detailRes || { heatmapDays: [], timeSummary: {}, bankMastery: [], typeMastery: [], examTrend: [], dailyGoal: {} };
   if (!user && isAdmin) {
     const localStats = getLocalDailyStats();
     const mapDay = (d) => ({ date: d.date, answered: 0, correct: 0, seconds: 0, practiceSeconds: 0, reciteSeconds: 0, examSeconds: 0, searchSeconds: 0, sessions: 0, ...(localStats[d.date] || {}) });
-    data.days = (data.days || []).map(mapDay);
-    detail.heatmapDays = (detail.heatmapDays || data.days).map(mapDay);
+    detail.heatmapDays = (detail.heatmapDays || []).map(mapDay);
     detail.timeSummary = { today: sumLocalBucket(detail.heatmapDays.slice(-1)), week: sumLocalBucket(detail.heatmapDays.slice(-7)), month: sumLocalBucket(detail.heatmapDays.slice(-30)), allTime: sumLocalBucket(detail.heatmapDays), currentStreakDays: 0, bestStreakDays: 0, activeDays30: 0, avgSecPerQuestion: 0, avgSessionSeconds: 0 };
   }
-  return { data, detail };
+  return detail;
 };
 
 export const renderStatsView = async (container, ctx = {}) => {
   const { signal } = mountViewScope("stats");
   const user = getCloudUser();
   const { isAdmin, activeBankId, onSelectBank, onNavigate, onRequireUserLogin } = ctx;
-  const { data, detail } = await loadAllStatsData(user, isAdmin);
+  const detail = await loadPersonalStatsData(user, isAdmin);
   if (signal.aborted) return;
-  const days = detail.heatmapDays?.length ? detail.heatmapDays.slice(-30) : (data.days || []);
-  let hotList = data.hotWrongQuestions || [];
-  const orgUnits = data.orgs || [];
-  let selectedOrgId = "";
+  const days = (detail.heatmapDays || []).slice(-30);
   const total30 = days.reduce((s, d) => s + Number(d.answered || 0), 0);
   const correct30 = days.reduce((s, d) => s + Number(d.correct || 0), 0);
   const summary = {
@@ -156,18 +96,10 @@ export const renderStatsView = async (container, ctx = {}) => {
   let rangeDays = 30;
   let trendMetric = (total30 < 5 && Number(detail.timeSummary?.month?.seconds || 0) >= 120) ? "seconds" : "answered";
   let timeScope = "month";
-  let selectedHotBank = "";
   let bankSort = "weak";
   let bankSubject = "";
   const masteryAll = detail.bankMastery || [];
   const expandedBanks = new Set(masteryAll.length <= 3 ? masteryAll.map((b) => b.bankId) : (masteryAll[0] ? [masteryAll[0].bankId] : []));
-
-  const startHotPractice = (bankId) => {
-    const targetBank = bankId || hotList[0]?.bankId;
-    if (!targetBank) return;
-    onSelectBank?.(targetBank);
-    onNavigate?.("practice", { mode: "hotWrong", hotIds: hotList.filter((i) => i.bankId === targetBank).map((i) => i.questionId) });
-  };
 
   const renderTrendCardInner = (slice, activeIdx) => `
     <div class="stats-block-head" style="margin-bottom:6px;">
@@ -192,39 +124,20 @@ export const renderStatsView = async (container, ctx = {}) => {
 
   const renderTabBody = (slice, activeIdx) => {
     if (!showPersonal) {
-      return `
-        <div class="stats-stack">
-          <div class="rank-self-banner">
-            <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
-              <strong>登录后查看个人学习统计</strong>
-              <span class="muted-text">记录刷题量、有效学时、薄弱章节/题型诊断与考试成绩走势。</span>
-            </div>
-            <div class="row-gap" style="gap:6px;">
-              <button type="button" id="stats-guest-ranking" class="qs-btn qs-btn--ghost qs-btn--sm">查看排行榜 →</button>
-              <button type="button" id="stats-guest-login" class="qs-btn qs-btn--primary qs-btn--sm">立即登录</button>
-            </div>
+      return renderEmptyStateHtml({
+        icon: "chart",
+        title: "登录后查看个人学习统计",
+        desc: "记录你的刷题量、有效学时、科目/题型掌握度与正式考试成绩走势；全班排行榜与高频易错榜无需登录也可浏览。",
+        actionHtml: `
+          <div class="row-gap" style="gap:8px;justify-content:center;">
+            <button type="button" id="stats-guest-login" class="qs-btn qs-btn--primary qs-btn--sm">立即登录</button>
+            <button type="button" id="stats-guest-ranking" class="qs-btn qs-btn--secondary qs-btn--sm">查看全班排行榜 →</button>
           </div>
-          <div id="stats-hot-slot">${renderHotWrongSectionHtml(hotList, selectedHotBank, false, true)}</div>
-        </div>
-      `;
+        `
+      });
     }
     if (activeTab === "banks") return renderBankMasteryTabHtml(detail.bankMastery || [], expandedBanks, { sortBy: bankSort, subjectFilter: bankSubject });
-    if (activeTab === "types") {
-      return `
-        <div class="stats-stack">
-          <section class="stats-section is-first">
-            <div class="stats-section-head">
-              <div>
-                <h3 class="stats-section-title">各题型能力分布</h3>
-                <span class="muted-text" style="font-size:0.7813rem;">识别薄弱题型，直接发起专项突破练习</span>
-              </div>
-            </div>
-            ${renderTypeMasteryHtml(detail.typeMastery || [])}
-          </section>
-          <div id="stats-hot-slot">${renderHotWrongSectionHtml(hotList, selectedHotBank, isAdmin, false)}</div>
-        </div>
-      `;
-    }
+    if (activeTab === "types") return renderTypeMasteryHtml(detail.typeMastery || []);
     if (activeTab === "exams") return renderExamTrendTabHtml(detail.examTrend || [], user);
 
     return `
@@ -360,54 +273,6 @@ export const renderStatsView = async (container, ctx = {}) => {
     }, { signal }));
   };
 
-  const bindHotWrongEvents = () => {
-    const orgHost = container.querySelector("#stats-hot-org-filter");
-    if (orgHost && orgUnits.length) {
-      mountCascadeOrgFilter(orgHost, orgUnits, {
-        value: selectedOrgId,
-        onChange: async (nextOrgId) => {
-          selectedOrgId = nextOrgId || "";
-          selectedHotBank = "";
-          try {
-            const q = selectedOrgId ? `?orgId=${encodeURIComponent(selectedOrgId)}` : "";
-            const next = await apiRequest(`/api/stats${q}`, { fresh: true });
-            if (signal.aborted) return;
-            hotList = next.hotWrongQuestions || [];
-            const slot = container.querySelector("#stats-hot-slot");
-            if (slot) { slot.innerHTML = renderHotWrongSectionHtml(hotList, selectedHotBank, isAdmin, !showPersonal); bindHotWrongEvents(); }
-          } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
-        }
-      });
-    }
-    container.querySelector("#stats-hot-bank")?.addEventListener("change", (e) => {
-      selectedHotBank = e.target.value;
-      const slot = container.querySelector("#stats-hot-slot");
-      if (slot) { slot.innerHTML = renderHotWrongSectionHtml(hotList, selectedHotBank, isAdmin, !showPersonal); bindHotWrongEvents(); }
-    }, { signal });
-    container.querySelector("#stats-hot-start")?.addEventListener("click", () => startHotPractice(selectedHotBank), { signal });
-    container.querySelectorAll(".js-practice-hot").forEach((b) => b.addEventListener("click", () => startHotPractice(b.dataset.bank), { signal }));
-    container.querySelector("#stats-hot-clear")?.addEventListener("click", async () => {
-      const ok = await openConfirmDialog({ title: "重置全班错题榜", message: selectedHotBank ? "确定清空所选题库的全班错题聚合统计吗？" : "确定清空全部公开题库的全班错题统计吗？", confirmText: "确认重置", danger: true });
-      if (!ok || signal.aborted) return;
-      try {
-        await apiRequest(`/api/admin/wrong-stats${selectedHotBank ? `?bankId=${encodeURIComponent(selectedHotBank)}` : ""}`, { method: "DELETE" });
-        if (signal.aborted) return;
-        showToast("已重置高频错题统计", "ok");
-        renderStatsView(container, ctx);
-      } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
-    }, { signal });
-    container.querySelectorAll(".js-del-hot").forEach((b) => b.addEventListener("click", async () => {
-      const ok = await openConfirmDialog({ title: "移除错题记录", message: "确定从全班高频错题榜中移除该题的累计记录吗？", confirmText: "确认移除", danger: true });
-      if (!ok || signal.aborted) return;
-      try {
-        await apiRequest(`/api/admin/wrong-stats?bankId=${encodeURIComponent(b.dataset.bank)}&questionId=${encodeURIComponent(b.dataset.qid)}`, { method: "DELETE" });
-        if (signal.aborted) return;
-        showToast("已移除该题错题统计", "ok");
-        renderStatsView(container, ctx);
-      } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
-    }, { signal }));
-  };
-
   const bindPageEvents = (slice) => {
     const modal = container.querySelector("#stats-modal");
     container.querySelector("#learn-rail-slot")?.addEventListener("click", (e) => {
@@ -442,16 +307,9 @@ export const renderStatsView = async (container, ctx = {}) => {
     bindGoalAndResetEvents();
     bindTrendEvents(slice);
     bindTimeBreakdownEvents();
-    bindHotWrongEvents();
 
-    container.querySelector("#stats-bank-subject")?.addEventListener("change", (e) => {
-      bankSubject = e.target.value;
-      renderPage(true);
-    }, { signal });
-    container.querySelectorAll(".js-bank-sort").forEach((b) => b.addEventListener("click", () => {
-      bankSort = b.dataset.bsort || "weak";
-      renderPage(true);
-    }, { signal }));
+    container.querySelector("#stats-bank-subject")?.addEventListener("change", (e) => { bankSubject = e.target.value; renderPage(true); }, { signal });
+    container.querySelectorAll(".js-bank-sort").forEach((b) => b.addEventListener("click", () => { bankSort = b.dataset.bsort || "weak"; renderPage(true); }, { signal }));
     container.querySelectorAll(".js-toggle-chapters").forEach((b) => b.addEventListener("click", () => {
       const id = b.dataset.bank;
       if (expandedBanks.has(id)) expandedBanks.delete(id); else expandedBanks.add(id);
