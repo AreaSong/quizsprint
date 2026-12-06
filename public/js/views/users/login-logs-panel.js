@@ -70,11 +70,11 @@ const renderDetailRowsHtml = (logs) => {
       <td data-label="账号与角色">
         <code>${escapeHtml(l.username || "-")}</code>
         ${l.nickname ? `<span class="muted-text" style="margin-left:4px;">(${escapeHtml(l.nickname)})</span>` : ""}
-        ${l.role === "admin" ? '<span class="badge warn" style="margin-left:4px;">管理</span>' : ""}
+        ${l.role === "admin" ? '<span class="qs-tag qs-tag--warn" style="margin-left:4px;">管理</span>' : ""}
       </td>
       <td data-label="状态与风险">
         <div class="row-gap" style="gap:4px;flex-wrap:wrap;">
-          <span class="badge ${l.status === "success" ? "ok" : "bad"}">${l.status === "success" ? "成功" : "失败"}</span>
+          <span class="qs-tag ${l.status === "success" ? "qs-tag--ok" : "qs-tag--bad"}">${l.status === "success" ? "成功" : "失败"}</span>
           ${renderRiskPillsHtml(l.riskFlags)}
         </div>
         ${l.reason ? `<div class="dev-meta-line">${escapeHtml(l.reason)}</div>` : ""}
@@ -83,7 +83,7 @@ const renderDetailRowsHtml = (logs) => {
         <div class="row-gap" style="gap:4px;flex-wrap:wrap;">
           <code>${escapeHtml(l.ip || "-")}</code>
           ${renderNetPillHtml(l.netType, l.ipVersion)}
-          ${l.ip && l.ip !== "unknown" ? `<button type="button" class="btn ghost-danger tiny js-ll-ban" data-ip="${escapeHtml(l.ip)}" style="padding:1px 6px;font-size:0.7rem;">封IP</button>` : ""}
+          ${l.ip && l.ip !== "unknown" ? `<button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-ll-ban" data-ip="${escapeHtml(l.ip)}" style="padding:0 6px;height:22px;font-size:0.7rem;">封IP</button>` : ""}
         </div>
       </td>
       <td data-label="归属地 / 运营商">${escapeHtml(l.location || "未知")}</td>
@@ -104,19 +104,19 @@ const renderAggRowsHtml = (groups) => {
       </td>
       <td data-label="归属地 / 运营商">${escapeHtml(g.location || "未知")}</td>
       <td data-label="关联账号数">
-        <span class="badge ${g.uniqueUsers >= 3 ? "bad" : (g.uniqueUsers >= 2 ? "warn" : "ok")}">${g.uniqueUsers} 个账号</span>
+        <span class="qs-tag ${g.uniqueUsers >= 3 ? "qs-tag--bad" : (g.uniqueUsers >= 2 ? "qs-tag--warn" : "qs-tag--ok")}">${g.uniqueUsers} 个账号</span>
         <div class="dev-meta-line">${escapeHtml((g.usernames || []).join("、"))}</div>
       </td>
       <td data-label="成功 / 失败 / 设备">
-        <span class="badge ok">成功 ${g.successCount}</span>
-        <span class="badge ${g.failCount ? "bad" : ""}">失败 ${g.failCount}</span>
-        <span class="badge">${g.uniqueDevices} 台设备</span>
+        <span class="qs-tag qs-tag--ok">成功 ${g.successCount}</span>
+        <span class="qs-tag ${g.failCount ? "qs-tag--bad" : ""}">失败 ${g.failCount}</span>
+        <span class="qs-tag">${g.uniqueDevices} 台设备</span>
       </td>
       <td data-label="最近活跃" class="muted-text" style="white-space:nowrap;">${escapeHtml(formatShanghaiDateTime(g.lastAt) || "-")}</td>
       <td data-label="操作">
         <div class="row-gap" style="gap:4px;">
-          <button type="button" class="btn ghost tiny js-ll-filter-ip" data-ip="${escapeHtml(g.ip)}">看明细</button>
-          <button type="button" class="btn ghost-danger tiny js-ll-ban" data-ip="${escapeHtml(g.ip)}">封禁 IP</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ll-filter-ip" data-ip="${escapeHtml(g.ip)}">看明细</button>
+          <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-ll-ban" data-ip="${escapeHtml(g.ip)}">封禁 IP</button>
         </div>
       </td>
     </tr>
@@ -163,25 +163,25 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
   if (!host) return;
   host.innerHTML = `
     <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:10px;">
-      <div class="row-gap" style="flex-wrap:wrap;">
-        <div class="exam-seg">
-          <button type="button" class="btn tiny primary js-ll-mode" data-mode="detail">明细轨迹</button>
-          <button type="button" class="btn tiny ghost js-ll-mode" data-mode="agg">按 IP 聚合排查</button>
+      <div class="row-gap" style="flex-wrap:wrap;gap:8px;">
+        <div class="qs-seg">
+          <button type="button" class="qs-seg-btn is-active js-ll-mode" data-mode="detail">明细轨迹</button>
+          <button type="button" class="qs-seg-btn js-ll-mode" data-mode="agg">按 IP 聚合排查</button>
         </div>
-        <div id="ll-stats" class="row-gap"></div>
+        <div id="ll-stats" class="row-gap" style="gap:5px;flex-wrap:wrap;"></div>
       </div>
-      <div class="row-gap" style="flex-wrap:wrap;">
-        <select id="ll-status" class="js-ll-detail-only">
+      <div class="row-gap" style="flex-wrap:wrap;gap:6px;">
+        <select id="ll-status" class="manage-select-sm js-ll-detail-only">
           <option value="">全部状态</option>
           <option value="success">仅登录成功</option>
           <option value="failed">仅登录失败</option>
         </select>
         <label class="sec-check-chip js-ll-detail-only"><input id="ll-risk" type="checkbox"><span>仅看风险异常</span></label>
-        <input id="ll-kw" class="js-ll-detail-only" type="search" placeholder="筛选账号 / IP / 地区 / 机型 / 设备ID..." style="flex:1;min-width:170px;">
-        <button type="button" id="ll-backfill" class="btn ghost tiny" title="重新查询停留在“公网 IP”的历史记录">补查归属地</button>
-        <button type="button" id="ll-export" class="btn ghost tiny">导出 CSV</button>
-        <button type="button" id="ll-refresh" class="btn ghost tiny">刷新</button>
-        <button type="button" id="ll-clear" class="btn ghost-danger tiny">清空日志</button>
+        <input id="ll-kw" class="js-ll-detail-only" type="search" placeholder="筛选账号 / IP / 地区 / 机型..." style="flex:1;min-width:170px;height:32px;padding:0 10px;font-size:0.8125rem;">
+        <button type="button" id="ll-backfill" class="qs-btn qs-btn--ghost qs-btn--sm" title="重新查询停留在“公网 IP”的历史记录">补查归属地</button>
+        <button type="button" id="ll-export" class="qs-btn qs-btn--ghost qs-btn--sm">导出 CSV</button>
+        <button type="button" id="ll-refresh" class="qs-btn qs-btn--secondary qs-btn--sm">刷新</button>
+        <button type="button" id="ll-clear" class="qs-btn qs-btn--danger-ghost qs-btn--sm">清空日志</button>
       </div>
     </div>
     <div class="admin-table-wrap view-scroll" style="flex:1;min-height:0;">
@@ -213,7 +213,7 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
         const groups = res.groups || [];
         lastGroups = groups;
         const multiCnt = groups.filter((g) => g.uniqueUsers >= 2).length;
-        statsEl.innerHTML = `<span class="badge">独立 IP ${groups.length}</span><span class="badge ${multiCnt ? "warn" : ""}">同 IP 多号 ${multiCnt}</span>`;
+        statsEl.innerHTML = `<span class="qs-tag">独立 IP ${groups.length}</span><span class="qs-tag ${multiCnt ? "qs-tag--warn" : ""}">同 IP 多号 ${multiCnt}</span>`;
         tbody.innerHTML = renderAggRowsHtml(groups);
         return;
       }
@@ -228,11 +228,11 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
       const riskCnt = logs.filter((l) => (l.riskFlags || []).length > 0).length;
       const uniqIps = new Set(logs.map((l) => l.ip).filter(Boolean)).size;
       statsEl.innerHTML = `
-        <span class="badge">记录 ${logs.length}</span>
-        <span class="badge ok">成功 ${okCnt}</span>
-        <span class="badge ${failCnt ? "bad" : ""}">失败 ${failCnt}</span>
-        ${riskCnt ? `<span class="badge bad">风险 ${riskCnt}</span>` : ""}
-        <span class="badge">独立 IP ${uniqIps}</span>
+        <span class="qs-tag">记录 ${logs.length}</span>
+        <span class="qs-tag qs-tag--ok">成功 ${okCnt}</span>
+        <span class="qs-tag ${failCnt ? "qs-tag--bad" : ""}">失败 ${failCnt}</span>
+        ${riskCnt ? `<span class="qs-tag qs-tag--bad">风险 ${riskCnt}</span>` : ""}
+        <span class="qs-tag">独立 IP ${uniqIps}</span>
       `;
       tbody.innerHTML = renderDetailRowsHtml(logs);
     } catch (err) {
@@ -242,10 +242,7 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
 
   host.querySelectorAll(".js-ll-mode").forEach((btn) => btn.addEventListener("click", () => {
     mode = btn.dataset.mode;
-    host.querySelectorAll(".js-ll-mode").forEach((b) => {
-      b.classList.toggle("primary", b.dataset.mode === mode);
-      b.classList.toggle("ghost", b.dataset.mode !== mode);
-    });
+    host.querySelectorAll(".js-ll-mode").forEach((b) => b.classList.toggle("is-active", b.dataset.mode === mode));
     reload(true);
   }));
 
@@ -255,10 +252,7 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
     const filtBtn = e.target.closest(".js-ll-filter-ip");
     if (filtBtn) {
       mode = "detail";
-      host.querySelectorAll(".js-ll-mode").forEach((b) => {
-        b.classList.toggle("primary", b.dataset.mode === "detail");
-        b.classList.toggle("ghost", b.dataset.mode !== "detail");
-      });
+      host.querySelectorAll(".js-ll-mode").forEach((b) => b.classList.toggle("is-active", b.dataset.mode === "detail"));
       kwInput.value = filtBtn.dataset.ip;
       reload(true);
     }

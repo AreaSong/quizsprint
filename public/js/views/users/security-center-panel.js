@@ -1,22 +1,24 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+import { iconSvg } from "../../ui/icons.js";
 import { renderQrCodeSvg } from "../../ui/qrcode-svg.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
+import { openWatermarkRevealDialog } from "../exams/watermark-scanner-modal.js";
 import { renderNetPillHtml } from "./login-logs-panel.js";
 
 const RULE_LABELS = { blacklist: "IP 黑名单", whitelist: "全局白名单", admin_whitelist: "后台白名单" };
-const RULE_BADGE = { blacklist: "bad", whitelist: "ok", admin_whitelist: "warn" };
+const RULE_BADGE = { blacklist: "qs-tag--bad", whitelist: "qs-tag--ok", admin_whitelist: "qs-tag--warn" };
 
 const renderIpRuleRows = (rules) => {
   if (!rules.length) return '<tr><td colspan="6" class="muted-text">暂无 IP 规则</td></tr>';
   return rules.map((r) => `
     <tr>
-      <td><span class="badge ${RULE_BADGE[r.ruleType] || ""}">${RULE_LABELS[r.ruleType] || r.ruleType}</span></td>
-      <td><code>${escapeHtml(r.cidr)}</code> ${r.source === "auto" ? '<span class="badge warn">自动</span>' : ""}</td>
+      <td><span class="qs-tag ${RULE_BADGE[r.ruleType] || ""}">${RULE_LABELS[r.ruleType] || r.ruleType}</span></td>
+      <td><code>${escapeHtml(r.cidr)}</code> ${r.source === "auto" ? '<span class="qs-tag qs-tag--warn">自动</span>' : ""}</td>
       <td class="muted-text">${escapeHtml(r.reason || "-")}</td>
       <td>${r.hitCount} 次</td>
       <td class="muted-text" style="white-space:nowrap;">${r.expiresAt ? escapeHtml(formatShanghaiDateTime(r.expiresAt)) : "永久"}</td>
-      <td><button type="button" class="btn ghost-danger tiny js-ipr-del" data-id="${escapeHtml(r.id)}">移除</button></td>
+      <td><button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-ipr-del" data-id="${escapeHtml(r.id)}">移除</button></td>
     </tr>
   `).join("");
 };
@@ -26,7 +28,7 @@ const renderSecEventRows = (events) => {
   return events.map((ev) => `
     <tr>
       <td class="muted-text" style="white-space:nowrap;">${escapeHtml(formatShanghaiDateTime(ev.createdAt) || "-")}</td>
-      <td><span class="badge ${ev.severity === "high" ? "bad" : (ev.severity === "warn" ? "warn" : "")}">${escapeHtml(ev.eventType)}</span></td>
+      <td><span class="qs-tag ${ev.severity === "high" ? "qs-tag--bad" : (ev.severity === "warn" ? "qs-tag--warn" : "")}">${escapeHtml(ev.eventType)}</span></td>
       <td><code>${escapeHtml(ev.ip || "-")}</code> ${ev.netType ? renderNetPillHtml(ev.netType) : ""}</td>
       <td><code>${escapeHtml(ev.username || "-")}</code></td>
       <td class="muted-text">${escapeHtml(ev.detail || ev.path || "-")}</td>
@@ -48,7 +50,10 @@ const buildPolicyFormHtml = (p, selfInfo, totpState) => {
         ${renderNetPillHtml(selfInfo?.netType, selfInfo?.ipVersion)}
         <span style="margin-left:6px;">${escapeHtml([tel.deviceModel, tel.osDetail, tel.browserDetail, tel.deviceId].filter(Boolean).join(" · "))}</span>
       </div>
-      <button type="button" id="sec-whitelist-self" class="btn ghost tiny">+ 将本机 IP 加入后台白名单</button>
+      <div class="row-gap" style="gap:6px;flex:none;">
+        <button type="button" id="sec-open-wm-scan" class="qs-btn qs-btn--secondary qs-btn--sm">${iconSvg("eye", 14)}<span>暗水印扫描</span></button>
+        <button type="button" id="sec-whitelist-self" class="qs-btn qs-btn--ghost qs-btn--sm">+ 本机 IP 加后台白名单</button>
+      </div>
     </div>
 
     <section class="sec-card full-span">
@@ -71,7 +76,7 @@ const buildPolicyFormHtml = (p, selfInfo, totpState) => {
           <option value="10080">7 天</option>
         </select>
         <input id="sec-ipr-reason" placeholder="备注/原因（可选）" style="flex:1;min-width:140px;">
-        <button type="submit" class="btn primary tiny">添加规则</button>
+        <button type="submit" class="qs-btn qs-btn--primary qs-btn--sm">添加规则</button>
       </form>
       <div class="table-wrap" style="max-height:220px;overflow-y:auto;">
         <table class="data-table" style="margin-top:0;">
@@ -162,7 +167,7 @@ const buildPolicyFormHtml = (p, selfInfo, totpState) => {
         <div class="sec-card-head"><h3>安全告警推送（Webhook）</h3><label class="sec-check-chip"><input id="sp-wh-en" type="checkbox" ${checked(p.webhook.enabled)}><span>启用推送</span></label></div>
         <div class="row-gap">
           <input id="sp-wh-url" value="${escapeHtml(p.webhook.url || "")}" placeholder="飞书 / 钉钉 / 企业微信 / 自定义 Webhook URL" style="flex:1;">
-          <button type="button" id="sp-wh-test" class="btn ghost tiny">测试推送</button>
+          <button type="button" id="sp-wh-test" class="qs-btn qs-btn--secondary qs-btn--sm">测试推送</button>
         </div>
         <div class="sec-check-row">
           ${[["brute_force_ban", "防爆破封IP"], ["account_locked", "账号锁定"], ["ip_blocked", "IP拦截"], ["device_blocked", "设备拦截"], ["admin_login", "管理员登录"], ["high_audit", "高危审计"], ["exam_risk", "考场异常"]].map(([k, lbl]) => `
@@ -170,7 +175,7 @@ const buildPolicyFormHtml = (p, selfInfo, totpState) => {
           `).join("")}
         </div>
         <div class="row-gap" style="justify-content:flex-end;margin-top:auto;">
-          <button type="submit" class="btn primary tiny">保存全部安全策略</button>
+          <button type="submit" class="qs-btn qs-btn--primary qs-btn--sm">保存全部安全策略</button>
         </div>
       </section>
     </form>
@@ -179,26 +184,26 @@ const buildPolicyFormHtml = (p, selfInfo, totpState) => {
       <div class="sec-card-head">
         <div>
           <h3>管理员双因素认证（2FA / TOTP）</h3>
-          <span class="muted-text" style="font-size:0.75rem;">支持 Google / 微软 Authenticator，开启后登录管理员账号需输入 6 位动态验证码</span>
+          <span class="muted-text" style="font-size:0.75rem;">支持 Google / 微软 Authenticator，开启后登录管理员账号需输入 6 位动态验证码（亦可在个人中心管理）</span>
         </div>
-        <span class="badge ${totpState?.enabled ? "ok" : ""}">${totpState?.unsupported ? "需使用管理员用户名登录" : (totpState?.enabled ? `已启用 (${escapeHtml(totpState.username)})` : "未启用")}</span>
+        <span class="qs-tag ${totpState?.enabled ? "qs-tag--ok" : ""}">${totpState?.unsupported ? "需使用管理员用户名登录" : (totpState?.enabled ? `已启用 (${escapeHtml(totpState.username)})` : "未启用")}</span>
       </div>
       <div id="sec-2fa-body" class="row-gap" style="flex-wrap:wrap;">
         ${totpState?.unsupported
           ? '<span class="muted-text" style="font-size:0.8rem;">当前通过管理口令登录，请使用独立管理员用户名登录后绑定 2FA。</span>'
           : (totpState?.enabled
-            ? '<button type="button" id="sec-2fa-disable" class="btn ghost-danger tiny">关闭 2FA 认证</button>'
-            : '<button type="button" id="sec-2fa-start" class="btn primary tiny">开始配置 2FA 密钥</button>')}
+            ? '<button type="button" id="sec-2fa-disable" class="qs-btn qs-btn--danger-ghost qs-btn--sm">关闭 2FA 认证</button>'
+            : '<button type="button" id="sec-2fa-start" class="qs-btn qs-btn--primary qs-btn--sm">开始配置 2FA 密钥</button>')}
       </div>
     </section>
 
     <section class="sec-card full-span">
       <div class="sec-card-head">
         <div><h3>安全拦截与风控事件日志</h3><span class="muted-text" style="font-size:0.75rem;">自动记录黑名单拦截、限流触发、防爆破封禁、设备锁拦截与考场异常</span></div>
-        <div class="row-gap">
-          <input id="sec-ev-kw" type="search" placeholder="筛选 IP / 账号 / 详情..." style="width:180px;">
-          <button type="button" id="sec-ev-refresh" class="btn ghost tiny">刷新</button>
-          <button type="button" id="sec-ev-clear" class="btn ghost-danger tiny">清空</button>
+        <div class="row-gap" style="gap:6px;">
+          <input id="sec-ev-kw" type="search" placeholder="筛选 IP / 账号 / 详情..." style="width:180px;height:30px;padding:0 9px;font-size:0.8125rem;">
+          <button type="button" id="sec-ev-refresh" class="qs-btn qs-btn--secondary qs-btn--sm">刷新</button>
+          <button type="button" id="sec-ev-clear" class="qs-btn qs-btn--danger-ghost qs-btn--sm">清空</button>
         </div>
       </div>
       <div class="table-wrap" style="max-height:240px;overflow-y:auto;">
@@ -281,11 +286,13 @@ export const mountSecurityCenterPanel = async (host) => {
   try { data = await loadAll(); }
   catch (err) { host.innerHTML = `<div class="panel"><p class="muted-text">${escapeHtml(err.message)}</p></div>`; return; }
 
-  host.innerHTML = `<div class="view-scroll stack-form" style="flex:1;min-height:0;gap:12px;padding-right:2px;">${buildPolicyFormHtml(data.policy, data.selfInfo, data.totpState)}</div>`;
+  host.innerHTML = `<div class="view-scroll stack-form" style="flex:1;min-height:0;gap:12px;padding-right:2px;">${buildPolicyFormHtml(data.policy, data.selfInfo, data.totpState)}</div><div id="sec-wm-modal" class="modal-backdrop" hidden></div>`;
   const iprTbody = host.querySelector("#sec-ipr-tbody");
   const evTbody = host.querySelector("#sec-ev-tbody");
+  const wmModal = host.querySelector("#sec-wm-modal");
   iprTbody.innerHTML = renderIpRuleRows(data.rules);
   evTbody.innerHTML = renderSecEventRows(data.events);
+  host.querySelector("#sec-open-wm-scan")?.addEventListener("click", () => openWatermarkRevealDialog(wmModal));
 
   const reloadRules = async () => {
     const res = await apiRequest("/api/admin/ip-rules", { fresh: true });
@@ -376,7 +383,7 @@ export const mountSecurityCenterPanel = async (host) => {
             <div><strong>1. 使用验证器 App 扫描左侧二维码</strong>（或手动输入密钥：<code>${escapeHtml(res.secret)}</code>）</div>
             <div class="row-gap">
               <input id="sec-2fa-code" placeholder="2. 输入 6 位动态验证码" maxlength="6" style="width:180px;">
-              <button type="button" id="sec-2fa-confirm" class="btn primary tiny">验证并启用 2FA</button>
+              <button type="button" id="sec-2fa-confirm" class="qs-btn qs-btn--primary qs-btn--sm">验证并启用 2FA</button>
             </div>
           </div>
         </div>

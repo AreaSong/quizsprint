@@ -356,3 +356,54 @@
 .ses-row-hit {
   background: var(--accent-soft);
 }
+
+/* 组织与学员管理（单行平铺子页签、零跳动底栏、组织功能策略三态配置） */
+.users-main-pane { flex: 1; min-height: 0; }
+.users-pane-head { padding-top: 0; padding-bottom: 0; min-height: 46px; }
+.users-head-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; flex-wrap: wrap; }
+.users-head-row .qs-tabs { border-bottom: 0; margin: 0; }
+.users-pane-body { padding: 12px 14px; display: flex; flex-direction: column; overflow: hidden; }
+.users-tab-pane { display: flex; flex-direction: column; flex: 1; min-height: 0; height: 100%; }
+.users-tab-pane[hidden] { display: none !important; }
+.users-filter-row { flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.users-org-filter { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.users-org-filter select { height: 34px; padding: 0 8px; font-size: 0.8125rem; border-radius: 9px; }
+.users-table-wrap { flex: 1; min-height: 0; }
+.users-row-acts { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.users-row-acts .qs-btn { padding: 0 8px; }
+.usr-reg-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 9px;
+  border-radius: 9px; border: 1px solid var(--line); background: var(--surface-soft);
+  font: inherit; font-size: 0.7813rem; cursor: pointer; white-space: nowrap;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.usr-reg-chip:hover { border-color: color-mix(in srgb, var(--accent) 44%, var(--line)); background: var(--accent-soft); }
+
+.org-pol-list { display: flex; flex-direction: column; gap: 8px; }
+.org-pol-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--surface-soft);
+}
+.org-pol-info { flex: 1; min-width: 0; }
+.org-pol-select { flex: none; width: 176px; height: 32px; padding: 0 8px; font-size: 0.8125rem; border-radius: 8px; }
+.sec-check-chip input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none;
+  display: inline-block; box-sizing: border-box;
+  width: 15px; height: 15px; min-width: 15px; min-height: 15px;
+  padding: 0 !important; margin: 0; border-radius: 4px;
+  border: 1.5px solid var(--line-strong); background: var(--surface);
+  cursor: pointer; position: relative; flex: none;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.sec-check-chip input[type="checkbox"]:hover { border-color: var(--accent); }
+.sec-check-chip input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
+.sec-check-chip input[type="checkbox"]:checked::after {
+  content: ""; position: absolute; left: 50%; top: 50%;
+  width: 4px; height: 7.5px; border: solid #ffffff; border-width: 0 1.8px 1.8px 0;
+  transform: translate(-50%, -58%) rotate(45deg);
+}
+@media (max-width: 640px) {
+  .org-pol-row { flex-direction: column; align-items: stretch; }
+  .org-pol-select { width: 100%; }
+}

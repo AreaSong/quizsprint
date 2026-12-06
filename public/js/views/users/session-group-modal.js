@@ -100,8 +100,8 @@ const renderModalSessionRows = (group) => group.sessions.map((s, idx) => {
     <tr class="${isHit ? "ses-row-hit" : ""}">
       <td data-label="终端状态">
         <div class="row-gap" style="gap:4px;flex-wrap:wrap;">
-          <span class="badge ${idx === 0 ? "ok" : ""}">${idx === 0 ? "最近活跃" : `终端 #${idx + 1}`}</span>
-          ${s.isCurrent ? '<span class="badge ok">本机当前</span>' : ""}
+          <span class="qs-tag ${idx === 0 ? "qs-tag--ok" : ""}">${idx === 0 ? "最近活跃" : `终端 #${idx + 1}`}</span>
+          ${s.isCurrent ? '<span class="qs-tag qs-tag--ok">本机当前</span>' : ""}
           ${isHit ? '<span class="ses-hit-pill">命中筛选</span>' : ""}
         </div>
       </td>
@@ -118,9 +118,9 @@ const renderModalSessionRows = (group) => group.sessions.map((s, idx) => {
         <div>活跃：${escapeHtml(formatShanghaiDateTime(s.lastSeenAt) || "-")}</div>
       </td>
       <td data-label="操作">
-        <div class="row-gap" style="gap:5px;">
-          <button type="button" class="btn ghost-danger tiny js-sg-kick" data-sid="${escapeHtml(s.id)}" ${s.isCurrent ? 'disabled title="不能直接踢出当前本机会话"' : ""}>踢下线</button>
-          ${s.ip && s.ip !== "unknown" ? `<button type="button" class="btn ghost tiny js-sg-ban" data-ip="${escapeHtml(s.ip)}">封 IP</button>` : ""}
+        <div class="row-gap" style="gap:4px;">
+          <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-sg-kick" data-sid="${escapeHtml(s.id)}" ${s.isCurrent ? 'disabled title="不能直接踢出当前本机会话"' : ""}>踢下线</button>
+          ${s.ip && s.ip !== "unknown" ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-sg-ban" data-ip="${escapeHtml(s.ip)}">封 IP</button>` : ""}
         </div>
       </td>
     </tr>
@@ -149,18 +149,18 @@ export const openSessionGroupModal = ({ group, keyword = "", getAllSessions, rel
             <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
               <h3 style="margin:0;">多端在线会话 · <code>${escapeHtml(g.username)}</code></h3>
               ${g.nickname ? `<span class="muted-text">(${escapeHtml(g.nickname)})</span>` : ""}
-              ${g.role === "admin" ? '<span class="badge warn">管理</span>' : ""}
-              <span class="badge ${g.sessions.length > 1 ? "warn" : "ok"}">${g.sessions.length} 端在线</span>
-              ${g.uniqueIps.length > 1 ? `<span class="badge">${g.uniqueIps.length} 个独立 IP</span>` : ""}
+              ${g.role === "admin" ? '<span class="qs-tag qs-tag--warn">管理</span>' : ""}
+              <span class="qs-tag ${g.sessions.length > 1 ? "qs-tag--warn" : "qs-tag--ok"}">${g.sessions.length} 端在线</span>
+              ${g.uniqueIps.length > 1 ? `<span class="qs-tag">${g.uniqueIps.length} 个独立 IP</span>` : ""}
             </div>
             <div class="dev-meta-line">
               最近活跃：${escapeHtml(formatShanghaiDateTime(g.latestSeenAt) || "-")} · 最早登录：${escapeHtml(formatShanghaiDateTime(g.earliestLoginAt) || "-")}
             </div>
           </div>
-          <div class="row-gap" style="flex-wrap:wrap;">
-            ${canViewHistory ? '<button type="button" class="btn ghost tiny js-sg-history">账号安全画像</button>' : ""}
-            ${otherCount > 0 ? `<button type="button" class="btn ghost-danger tiny js-sg-kick-all">${kickLabel}</button>` : ""}
-            <button type="button" class="btn ghost tiny js-sg-close" data-modal-close>关闭</button>
+          <div class="row-gap" style="flex-wrap:wrap;gap:6px;">
+            ${canViewHistory ? '<button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-sg-history">账号安全画像</button>' : ""}
+            ${otherCount > 0 ? `<button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-sg-kick-all">${kickLabel}</button>` : ""}
+            <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-sg-close" data-modal-close>关闭</button>
           </div>
         </div>
         <div class="modal-body" style="padding-top:10px;">

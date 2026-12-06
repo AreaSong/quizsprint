@@ -1,0 +1,196 @@
+import { escapeHtml } from "../../api.js";
+import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
+import { iconSvg } from "../../ui/icons.js";
+import { renderActionMenuHtml } from "../../ui/menu.js";
+import { renderPaneHtml, renderTabsHtml } from "../../ui/surfaces.js";
+import { renderNetPillHtml, renderRiskPillsHtml } from "./login-logs-panel.js";
+
+export const REG_MODE_LABELS = {
+  open: "开放注册",
+  invite: "凭邀请码",
+  closed: "仅管理员开号"
+};
+
+export const buildUsersSubbarActionsHtml = () => `
+  <button id="usr-batch-btn" type="button" class="qs-btn qs-btn--secondary qs-btn--sm">批量开号 / 花名册</button>
+  <button id="usr-add-btn" type="button" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("plus", 14)}<span>新建账号</span></button>
+`;
+
+export const buildRegGateChipHtml = (regPolicy) => {
+  const mode = regPolicy?.mode || "open";
+  const cls = mode === "closed" ? "qs-tag--bad" : (mode === "invite" ? "qs-tag--warn" : "qs-tag--ok");
+  return `
+    <button type="button" id="usr-reg-chip" class="usr-reg-chip" title="点击前往「邀请码与门禁」调整公网注册设置">
+      <span class="muted-text">注册门禁</span>
+      <span class="qs-tag ${cls}">${REG_MODE_LABELS[mode] || mode}</span>
+    </button>
+  `;
+};
+
+export const buildUsersShellHtml = (regPolicy, isSuperAdmin, activeTab = "accounts", useSubbarSlot = true) => {
+  const tabs = [
+    { value: "accounts", label: "账号管理" },
+    { value: "orgs", label: "组织架构" },
+    ...(isSuperAdmin ? [{ value: "logs", label: "登录轨迹" }, { value: "sessions", label: "在线会话" }, { value: "security", label: "IP 与策略" }] : []),
+    { value: "invites", label: isSuperAdmin ? "邀请码与门禁" : "邀请码" }
+  ];
+  const inlineActions = useSubbarSlot ? "" : `<div class="row-gap" style="gap:6px;flex:none;">${buildUsersSubbarActionsHtml()}</div>`;
+  const headHtml = `
+    <div class="users-head-row">
+      ${renderTabsHtml({ items: tabs, activeValue: activeTab, dataAttr: "tab", btnClass: "js-usr-tab", ariaLabel: "用户与安全模块切换" })}
+      <div class="row-gap" style="gap:8px;flex:none;flex-wrap:wrap;">
+        <div id="usr-stats" class="row-gap" style="gap:5px;flex-wrap:wrap;"></div>
+        ${inlineActions}
+      </div>
+    </div>
+  `;
+  const bodyHtml = `
+    <div id="usr-tab-accounts" class="users-tab-pane" ${activeTab === "accounts" ? "" : "hidden"}>
+      <div class="users-filter-row">
+        ${isSuperAdmin ? '<select id="usr-role-filter" class="manage-select-sm" aria-label="按角色筛选"><option value="">全部角色</option><option value="student">学员</option><option value="admin">超管</option></select>' : ""}
+        <div id="usr-org-filter" class="users-org-filter"></div>
+        <div class="search-input-wrap manage-search-wrap">
+          <span class="search-input-ico">${iconSvg("search", 15)}</span>
+          <input id="usr-kw" type="search" autocomplete="off" placeholder="搜用户名、昵称或组织班级...">
+          <kbd class="search-kbd-hint" title="按 / 快速聚焦，Esc 清空">/</kbd>
+        </div>
+        ${isSuperAdmin ? `<div id="usr-reg-chip-wrap">${buildRegGateChipHtml(regPolicy)}</div>` : ""}
+      </div>
+      <div class="admin-table-wrap view-scroll users-table-wrap">
+        <table class="data-table mobile-card-table">
+          <thead>
+            <tr>
+              <th style="width:36px;"><input id="usr-check-all" class="manage-chk" type="checkbox" title="全选当前页"></th>
+              <th>用户名与状态</th>
+              <th>昵称</th>
+              <th>所属组织 / 班级</th>
+              <th>角色与职责</th>
+              <th>最近登录（IP / 地区）</th>
+              <th style="width:148px;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="usr-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="usr-tab-orgs" class="users-tab-pane" ${activeTab === "orgs" ? "" : "hidden"}></div>
+    <div id="usr-tab-logs" class="users-tab-pane" ${activeTab === "logs" ? "" : "hidden"}></div>
+    <div id="usr-tab-sessions" class="users-tab-pane" ${activeTab === "sessions" ? "" : "hidden"}></div>
+    <div id="usr-tab-security" class="users-tab-pane" ${activeTab === "security" ? "" : "hidden"}></div>
+    <div id="usr-tab-invites" class="users-tab-pane" ${activeTab === "invites" ? "" : "hidden"}></div>
+  `;
+  const footHtml = `
+    <div class="manage-foot-left">
+      <div id="usr-pager" class="manage-foot-pager"></div>
+      <label class="search-psize-wrap">
+        <span class="muted-text" style="font-size:0.75rem;">每页</span>
+        <select id="usr-page-size" title="每页显示条数"><option value="30" selected>30 条</option><option value="50">50 条</option><option value="100">100 条</option></select>
+      </label>
+    </div>
+    <div class="manage-foot-center">
+      <div id="usr-batch-bar" class="manage-foot-batch" role="region" aria-label="账号批量操作" hidden>
+        <span id="usr-sel-count" class="manage-batch-count">已选 <strong>0</strong> 人</span>
+        <span class="manage-batch-sep" aria-hidden="true"></span>
+        <div class="manage-batch-acts">
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ub-act" data-act="set_group">设班级</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ub-act" data-act="force_pwd">强制改密</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ub-act" data-act="reset_password">重置密码</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ub-act" data-act="disable">冻结</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ub-act" data-act="enable">解封</button>
+          <span class="manage-batch-sep" aria-hidden="true"></span>
+          <button type="button" class="qs-btn qs-btn--danger qs-btn--sm js-ub-act" data-act="delete">批量删除</button>
+          <button type="button" id="usr-sel-clear" class="qs-btn qs-btn--ghost qs-btn--sm">取消</button>
+        </div>
+      </div>
+    </div>
+    <div class="manage-foot-right">
+      <button type="button" id="usr-refresh-btn" class="qs-btn qs-btn--ghost qs-btn--sm">${iconSvg("rotate", 13)}<span>刷新</span></button>
+    </div>
+  `;
+  return renderPaneHtml({
+    className: "users-main-pane",
+    headClass: "users-pane-head",
+    headHtml,
+    bodyClass: "users-pane-body",
+    bodyHtml,
+    footId: "usr-foot",
+    footClass: "manage-foot",
+    footHtml
+  });
+};
+
+export const buildLastLoginHtml = (ll, isSuperAdmin = false) => {
+  if (!isSuperAdmin) return '<span class="muted-text" style="font-size:0.75rem;">仅超管可见</span>';
+  if (!ll) return '<button type="button" class="usr-login-trigger js-usr-hist"><span class="muted-text" style="font-size:0.75rem;">暂无登录记录</span></button>';
+  const timeText = formatShanghaiDateTime(ll.createdAt) || "-";
+  const devText = [ll.deviceModel, ll.osDetail, ll.browserDetail].filter(Boolean).join(" · ") || ll.device || "";
+  const riskHtml = (ll.riskFlags || []).length ? `<div style="margin-top:2px;">${renderRiskPillsHtml(ll.riskFlags)}</div>` : "";
+  return `
+    <button type="button" class="usr-login-trigger js-usr-hist" title="点击查看该账号完整登录轨迹与信任设备">
+      <div style="font-size:0.75rem;line-height:1.45;">
+        <code>${escapeHtml(ll.ip)}</code> ${renderNetPillHtml(ll.netType, ll.ipVersion)} <span>${escapeHtml(ll.location || "未知")}</span>
+        <div class="muted-text">${escapeHtml(devText)}${ll.deviceId ? ` · ${escapeHtml(ll.deviceId)}` : ""} · ${escapeHtml(timeText)}</div>
+        ${riskHtml}
+      </div>
+    </button>
+  `;
+};
+
+export const buildUsersRowsHtml = (pageUsers, me, selectedIds, isSuperAdmin) => {
+  if (!pageUsers.length) return '<tr><td colspan="7" class="muted-text" style="text-align:center;padding:28px;">没有匹配的账号</td></tr>';
+  return pageUsers.map((u) => {
+    const isMe = Boolean(me && (u.id === me.id || u.username === me.username));
+    const checked = selectedIds.has(u.id) ? "checked" : "";
+    const orgText = u.orgPath || u.groupName || "";
+    const mgrPills = (u.managedOrgs || []).map((m) => `<span class="qs-tag qs-tag--ok" title="${escapeHtml(m.pathLabel)}">管·${escapeHtml(m.name)}</span>`).join(" ");
+    const menuItems = [
+      { value: "pwd", label: "重置密码", icon: "lock" },
+      ...(isSuperAdmin ? [{ value: "hist", label: "登录轨迹与设备", icon: "eye" }] : []),
+      ...(isSuperAdmin && !isMe ? [{ value: "kick", label: "强制踢下线", icon: "rotate" }] : []),
+      ...(isSuperAdmin && !isMe ? [{ value: "role", label: u.role === "admin" ? "降级为学员" : "设为超级管理员", icon: "settings" }] : []),
+      { type: "sep" },
+      { value: "clr", label: "清空刷题进度", icon: "layers" },
+      ...(!isMe ? [{ value: "status", label: u.disabled ? "解封账号" : "冻结账号", icon: "lock", danger: !u.disabled }] : []),
+      ...(!isMe ? [{ value: "del", label: "删除账号", icon: "alert", danger: true }] : [])
+    ];
+    const moreMenu = renderActionMenuHtml({
+      menuId: `usr-act:${u.id}`,
+      label: "更多",
+      variant: "ghost",
+      size: "sm",
+      align: "right",
+      items: menuItems
+    });
+    return `
+      <tr data-uid="${escapeHtml(u.id)}">
+        <td data-label="选择"><input type="checkbox" class="manage-chk js-usr-chk" value="${escapeHtml(u.id)}" ${checked}></td>
+        <td data-label="用户名">
+          <div class="row-gap" style="gap:5px;flex-wrap:wrap;">
+            <code>${escapeHtml(u.username)}</code>
+            ${isMe ? '<span class="qs-tag">当前</span>' : ""}
+            ${u.totpEnabled ? '<span class="qs-tag qs-tag--ok">2FA</span>' : ""}
+            ${u.mustChangePassword ? '<span class="qs-tag qs-tag--warn">待改密</span>' : ""}
+            ${u.lockedUntil ? '<span class="qs-tag qs-tag--bad">已锁定</span>' : ""}
+            ${u.disabled ? '<span class="qs-tag qs-tag--bad">已冻结</span>' : ""}
+          </div>
+        </td>
+        <td data-label="昵称">${escapeHtml(u.nickname)}</td>
+        <td data-label="所属组织 / 班级">${orgText ? `<span class="qs-tag" title="${escapeHtml(orgText)}">${escapeHtml(orgText)}</span>` : '<span class="muted-text">-</span>'}</td>
+        <td data-label="角色与职责">
+          <div class="row-gap" style="gap:4px;flex-wrap:wrap;">
+            <span class="qs-tag ${u.role === "admin" ? "qs-tag--warn" : ""}">${u.role === "admin" ? "超管" : "学员"}</span>
+            ${mgrPills}
+          </div>
+        </td>
+        <td data-label="最近登录">${buildLastLoginHtml(u.lastLogin, isSuperAdmin)}</td>
+        <td data-label="操作" class="mobile-card-actions">
+          <div class="users-row-acts">
+            <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-usr-nick">编辑</button>
+            ${isSuperAdmin && u.lockedUntil ? '<button type="button" class="qs-btn qs-btn--soft qs-btn--sm js-usr-unlock">解锁</button>' : ""}
+            ${moreMenu}
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join("");
+};

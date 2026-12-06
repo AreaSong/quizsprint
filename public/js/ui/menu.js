@@ -65,8 +65,16 @@ const closeAllMenusIn = (root) => {
 
 const clampMenuToViewport = (pop) => {
   pop.style.transform = "";
+  pop.style.top = "";
+  pop.style.bottom = "";
   const rect = pop.getBoundingClientRect();
   const pad = 10;
+  const scrollWrap = pop.closest(".admin-table-wrap, .qs-pane-body");
+  const bottomLimit = scrollWrap ? Math.min(window.innerHeight - pad, scrollWrap.getBoundingClientRect().bottom - 4) : window.innerHeight - pad;
+  if (rect.bottom > bottomLimit && rect.top - rect.height > pad) {
+    pop.style.top = "auto";
+    pop.style.bottom = "calc(100% + 6px)";
+  }
   let shiftX = 0;
   if (rect.right > window.innerWidth - pad) shiftX = window.innerWidth - pad - rect.right;
   if (rect.left + shiftX < pad) shiftX += pad - (rect.left + shiftX);
