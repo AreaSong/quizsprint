@@ -20,7 +20,7 @@ export const renderPaneHtml = ({
   <section${id ? ` id="${escapeHtml(id)}"` : ""} class="qs-pane${className ? ` ${className}` : ""}">
     ${headHtml ? `<div class="qs-pane-head${headClass ? ` ${headClass}` : ""}">${headHtml}</div>` : ""}
     <div${bodyId ? ` id="${escapeHtml(bodyId)}"` : ""} class="qs-pane-body${bodyClass ? ` ${bodyClass}` : ""}">${bodyHtml}</div>
-    ${footHtml ? `<div${footId ? ` id="${escapeHtml(footId)}"` : ""} class="qs-pane-foot${footClass ? ` ${footClass}` : ""}">${footHtml}</div>` : ""}
+    ${(footHtml || footId) ? `<div${footId ? ` id="${escapeHtml(footId)}"` : ""} class="qs-pane-foot${footClass ? ` ${footClass}` : ""}">${footHtml}</div>` : ""}
   </section>
 `;
 

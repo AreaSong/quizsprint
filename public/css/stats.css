@@ -406,39 +406,19 @@
 .chapter-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.8375rem; color: var(--ink); }
 .chapter-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 
-/* 学习中心·我的学习（单行工具栏 + 扁平列表 + 纯内容展开） */
+/* 学习中心·我的学习（复用搜题中心纯内容手风琴，仅补充复选框与笔记条） */
 .learn-toolbar { display: flex; align-items: center; gap: 8px; width: 100%; flex-wrap: wrap; }
 .learn-filter-select { height: var(--qs-h-sm); padding: 0 9px; font-size: 0.8125rem; max-width: 220px; }
 .learn-search-wrap { position: relative; flex: 1 1 200px; min-width: 160px; display: flex; align-items: center; }
 .learn-search-ico { position: absolute; left: 10px; color: var(--muted); display: inline-flex; pointer-events: none; }
 .learn-search-wrap input { width: 100%; height: var(--qs-h-sm); padding: 0 10px 0 30px; font-size: 0.8125rem; }
 .learn-search-wrap input::-webkit-search-cancel-button { display: none; }
-.learn-list { display: flex; flex-direction: column; }
-.learn-item { padding: 12px var(--qs-pane-px); border-bottom: 1px solid var(--line); transition: background-color 0.14s ease; }
-.learn-item:last-child { border-bottom: 0; }
-.learn-item:hover { background: color-mix(in srgb, var(--surface-soft) 60%, transparent); }
-.learn-item.is-selected { background: color-mix(in srgb, var(--accent-soft) 36%, var(--surface)); }
-.learn-item-top { display: flex; align-items: flex-start; gap: 10px; }
-.learn-chk { margin-top: 4px; flex: none; cursor: pointer; }
-.learn-item-main { flex: 1; min-width: 0; }
-.learn-item-title { font-size: 0.875rem; font-weight: 600; color: var(--ink); line-height: 1.48; word-break: break-word; }
-.learn-item-meta { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 3px; font-size: 0.75rem; color: var(--muted); }
-.learn-item-actions { display: flex; align-items: center; gap: 4px; flex: none; flex-wrap: wrap; }
-.learn-ans-details { margin-top: 6px; }
-.learn-ans-summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font-size: 0.7813rem; color: var(--muted); user-select: none; outline: none; }
-.learn-ans-summary::-webkit-details-marker { display: none; }
-.learn-ans-summary:hover { color: var(--accent-fg); }
-.learn-ans-summary::after { content: "▾"; font-size: 0.72rem; transition: transform 0.16s ease; }
-.learn-ans-details[open] .learn-ans-summary::after { transform: rotate(180deg); }
-.learn-ans-body { margin-top: 8px; padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--accent) 42%, transparent); display: flex; flex-direction: column; gap: 6px; font-size: 0.8375rem; line-height: 1.6; }
-.learn-opts-list { display: flex; flex-direction: column; gap: 3px; }
-.learn-opt-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); }
-.learn-opt-line.is-correct { color: var(--ok); font-weight: 600; }
-.learn-plain-ans { color: var(--ink); }
-.learn-ans-lbl { color: var(--ok); font-weight: 700; }
-.learn-plain-ana { display: flex; gap: 4px; color: var(--muted); font-size: 0.8125rem; }
-.learn-ana-lbl { flex: none; font-weight: 600; color: var(--muted); }
-.learn-note-quote { margin-top: 8px; padding: 6px 10px; border-left: 2px solid var(--accent); background: color-mix(in srgb, var(--surface-soft) 55%, transparent); border-radius: 0 6px 6px 0; font-size: 0.8375rem; }
+.learn-row-wrap.is-selected .search-item { background: color-mix(in srgb, var(--accent-soft) 36%, var(--surface)); }
+.learn-row-chk { flex: none; margin: 2px 2px 0 0; cursor: pointer; }
+.learn-quick-ops { opacity: 0.65; transition: opacity 0.14s ease; }
+.learn-row:hover .learn-quick-ops { opacity: 1; }
+.learn-note-bar { padding: 0 var(--qs-pane-px) 12px calc(var(--qs-pane-px) + 26px); }
+.learn-note-quote { padding: 7px 10px; border-left: 2px solid var(--accent); background: color-mix(in srgb, var(--surface-soft) 55%, transparent); border-radius: 0 6px 6px 0; font-size: 0.8375rem; }
 .learning-note-editor { width: 100%; min-height: 74px; resize: vertical; font-size: 0.8438rem; }
 
 /* 学习中心·排行榜（紧凑单行状态条） */
@@ -478,8 +458,7 @@
 @media (max-width: 720px) {
   .mastery-meter { width: 100%; }
   .chapter-grid { padding-left: 0; grid-template-columns: 1fr; }
-  .learn-item-top { flex-wrap: wrap; }
-  .learn-item-actions { width: 100%; padding-left: 24px; }
+  .learn-note-bar { padding-left: var(--qs-pane-px); }
 }
 
 /* 自定义下拉选单（qs-select） */

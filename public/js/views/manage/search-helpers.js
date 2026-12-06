@@ -69,7 +69,7 @@ export const formatFullQuestionCopyText = (item) => {
   return parts.filter(Boolean).join("\n\n");
 };
 
-const renderStructuredAnswerHtml = (item, ansList, q) => {
+export const renderStructuredAnswerHtml = (item, ansList, q) => {
   if (!ansList.length) return '<span class="muted-text">暂无参考答案</span>';
   const t = String(item.type);
   if (t === "8") {
