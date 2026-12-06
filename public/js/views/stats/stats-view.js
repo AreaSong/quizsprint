@@ -98,6 +98,9 @@ export const renderStatsView = async (container, ctx = {}) => {
   let timeScope = "month";
   let bankSort = "weak";
   let bankSubject = "";
+  let examLimit = (detail.examTrend || []).length > 10 ? "10" : "all";
+  let examFilter = "all";
+  let examTitleFilter = "";
   const masteryAll = detail.bankMastery || [];
   const expandedBanks = new Set(masteryAll.length <= 3 ? masteryAll.map((b) => b.bankId) : (masteryAll[0] ? [masteryAll[0].bankId] : []));
 
@@ -138,7 +141,7 @@ export const renderStatsView = async (container, ctx = {}) => {
     }
     if (activeTab === "banks") return renderBankMasteryTabHtml(detail.bankMastery || [], expandedBanks, { sortBy: bankSort, subjectFilter: bankSubject });
     if (activeTab === "types") return renderTypeMasteryHtml(detail.typeMastery || []);
-    if (activeTab === "exams") return renderExamTrendTabHtml(detail.examTrend || [], user);
+    if (activeTab === "exams") return renderExamTrendTabHtml(detail.examTrend || [], user, { limit: examLimit, filter: examFilter, examTitle: examTitleFilter });
 
     return `
       <div class="stats-overview-layout">
@@ -295,8 +298,23 @@ export const renderStatsView = async (container, ctx = {}) => {
     container.querySelector("#stats-guest-ranking")?.addEventListener("click", () => onNavigate?.("ranking"), { signal });
     container.querySelector("#stats-guest-login")?.addEventListener("click", () => onRequireUserLogin?.(), { signal });
     container.querySelector("#stats-go-exams-tab")?.addEventListener("click", () => setActiveTab("exams"), { signal });
-    container.querySelector("#stats-open-subs-modal")?.addEventListener("click", () => openMySubmissionsModal(modal).catch((err) => showToast(err.message, "bad")), { signal });
     container.querySelectorAll(".js-stat-exam-detail").forEach((b) => b.addEventListener("click", () => openMySubmissionsModal(modal, b.dataset.sid).catch((err) => showToast(err.message, "bad")), { signal }));
+    container.querySelector("#stats-exam-title")?.addEventListener("change", (e) => { examTitleFilter = e.target.value; renderPage(true); }, { signal });
+    container.querySelectorAll(".js-exam-limit").forEach((b) => b.addEventListener("click", () => { examLimit = b.dataset.elimit || "all"; renderPage(true); }, { signal }));
+    container.querySelectorAll(".js-exam-filter").forEach((b) => b.addEventListener("click", () => { examFilter = b.dataset.efilter || "all"; renderPage(true); }, { signal }));
+    const examTip = container.querySelector("#exam-chart-detail span");
+    const examDots = [...container.querySelectorAll(".js-exam-dot")];
+    examDots.forEach((g) => {
+      g.addEventListener("mouseenter", () => {
+        if (examTip && g.dataset.tip) examTip.textContent = g.dataset.tip;
+        examDots.forEach((x) => {
+          const hit = x === g;
+          x.classList.toggle("is-active", hit);
+          x.querySelector(".exam-dot")?.setAttribute("r", hit ? "5" : "3.6");
+        });
+      }, { signal });
+      g.addEventListener("click", () => openMySubmissionsModal(modal, g.dataset.sid).catch((err) => showToast(err.message, "bad")), { signal });
+    });
 
     const hmTip = container.querySelector("#hm-day-tip");
     container.querySelectorAll(".hm-cell[data-hm-tip]").forEach((c) => {

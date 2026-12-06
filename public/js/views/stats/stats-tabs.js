@@ -245,74 +245,184 @@ export const renderHotWrongSectionHtml = (hotList, selectedBankId, isAdmin = fal
   `;
 };
 
-export const renderExamTrendTabHtml = (examTrend = [], user = null) => {
+const formatExamPointTip = (e) => {
+  if (!e) return "";
+  const dt = (formatShanghaiDateTime(e.submittedAt) || String(e.submittedAt || "")).slice(0, 16).replace("T", " ");
+  return `${e.title} · ${e.score}/${e.totalScore} 分 (${e.passed ? "及格" : "不及格"}) · 对 ${e.correctCount}/${e.totalCount} (${e.accuracy}%) · 用时 ${formatDur(e.usedSeconds)} · ${dt}`;
+};
+
+export const renderExamTrendTabHtml = (examTrend = [], user = null, { limit = "all", filter = "all", examTitle = "" } = {}) => {
   if (!user) {
     return renderEmptyStateHtml({ icon: "lock", title: "登录后查看考试成绩走势", desc: "系统将自动记录你的历次在线考试得分、用时与及格率。" });
   }
   if (!examTrend.length) {
     return renderEmptyStateHtml({ icon: "clock", title: "暂无正式考试记录", desc: "前往「在线考试」完成一场测验后，这里会生成成绩趋势曲线。" });
   }
-  const avg = Math.round((examTrend.reduce((s, e) => s + e.score, 0) / examTrend.length) * 10) / 10;
-  const max = Math.max(...examTrend.map((e) => e.score));
-  const passRate = Math.round((examTrend.filter((e) => e.passed).length / examTrend.length) * 100);
-  const W = 820;
-  const H = 165;
+  const distinctTitles = [...new Set(examTrend.map((e) => e.title).filter(Boolean))];
+  const activeTitle = distinctTitles.includes(examTitle) ? examTitle : "";
+  const scoped = activeTitle ? examTrend.filter((e) => e.title === activeTitle) : examTrend;
+  const rateOf = (e) => (Number(e.totalScore || 100) > 0 ? Math.round((Number(e.score || 0) / Number(e.totalScore || 100)) * 100) : 0);
+  const passCount = scoped.filter((e) => e.passed).length;
+  const pendingCount = scoped.filter((e) => !e.manualGraded).length;
+  const avg = Math.round((scoped.reduce((s, e) => s + e.score, 0) / scoped.length) * 10) / 10;
+  const avgPct = Math.round(scoped.reduce((s, e) => s + rateOf(e), 0) / scoped.length);
+  const max = Math.max(...scoped.map((e) => e.score));
+  const min = Math.min(...scoped.map((e) => e.score));
+  const passRate = Math.round((passCount / scoped.length) * 100);
+  const avgSec = Math.round(scoped.reduce((s, e) => s + Number(e.usedSeconds || 0), 0) / scoped.length);
+
+  const slice = limit === "10" && scoped.length > 10 ? scoped.slice(-10) : scoped;
+  const offset = scoped.length - slice.length;
+  const W = 1280;
+  const H = 122;
   const padL = 34;
-  const padR = 20;
-  const padT = 18;
-  const padB = 24;
+  const padR = 14;
+  const padT = 16;
+  const padB = 20;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
-  const rateOf = (e) => (Number(e.totalScore || 100) > 0 ? Math.round((Number(e.score || 0) / Number(e.totalScore || 100)) * 100) : 0);
-  const xAt = (i) => (examTrend.length === 1 ? padL + plotW / 2 : padL + (i / (examTrend.length - 1)) * plotW);
+  const xAt = (i) => (slice.length === 1 ? padL + plotW / 2 : padL + (i / (slice.length - 1)) * plotW);
   const yAt = (pct) => padT + plotH - (Math.max(0, Math.min(100, pct)) / 100) * plotH;
-  const pts = examTrend.map((e, i) => `${xAt(i).toFixed(1)},${yAt(rateOf(e)).toFixed(1)}`).join(" ");
-  const lastExam = examTrend[examTrend.length - 1];
+  const pts = slice.map((e, i) => `${xAt(i).toFixed(1)},${yAt(rateOf(e)).toFixed(1)}`).join(" ");
+  const areaPts = slice.length > 1
+    ? `${xAt(0).toFixed(1)},${(padT + plotH).toFixed(1)} ${pts} ${xAt(slice.length - 1).toFixed(1)},${(padT + plotH).toFixed(1)}`
+    : "";
+  const lastExam = slice[slice.length - 1];
   const passPct = Number(lastExam.totalScore || 100) > 0 ? Math.round((Number(lastExam.passScore || 60) / Number(lastExam.totalScore || 100)) * 100) : 60;
   const passY = yAt(passPct);
+  const maxIdx = slice.reduce((best, e, i) => (rateOf(e) > rateOf(slice[best]) ? i : best), 0);
+  const showAllLabels = slice.length <= 8;
+
+  const filteredRows = [...scoped].reverse().filter((e) => {
+    if (filter === "passed") return e.passed;
+    if (filter === "failed") return !e.passed;
+    if (filter === "pending") return !e.manualGraded;
+    return true;
+  });
+  const filterItems = [
+    ["all", `全部 (${scoped.length})`],
+    ["passed", `及格 (${passCount})`],
+    ["failed", `不及格 (${scoped.length - passCount})`],
+    ...(pendingCount ? [["pending", `待核分 (${pendingCount})`]] : [])
+  ];
 
   return `
-    <div class="stats-stack">
-      <section class="stats-section is-first">
-        <div class="stats-section-head">
-          <div>
-            <h3 class="stats-section-title">历次考试得分率走势</h3>
-            <span class="muted-text" style="font-size:0.7813rem;">共 ${examTrend.length} 场 · 平均 ${avg} 分 · 最高 ${max} 分 · 及格率 ${passRate}%（按百分比归一化对比）</span>
+    <div class="stats-overview-layout">
+      <div class="exam-top-grid">
+        <div class="exam-kpi-2x2">
+          <div class="exam-kpi-item">
+            <span class="stats-kpi-lbl">参考场次</span>
+            <div class="exam-kpi-val">${scoped.length}<small>场</small></div>
+            <div class="stats-kpi-sub">及格 ${passCount} · 不及格 ${scoped.length - passCount}</div>
           </div>
-          <button type="button" id="stats-open-subs-modal" class="qs-btn qs-btn--secondary qs-btn--sm">打开详细成绩单</button>
+          <div class="exam-kpi-item">
+            <span class="stats-kpi-lbl">平均得分</span>
+            <div class="exam-kpi-val is-accent">${avg}<small>分</small></div>
+            <div class="stats-kpi-sub">得分率 ${avgPct}%</div>
+          </div>
+          <div class="exam-kpi-item">
+            <span class="stats-kpi-lbl">最高得分</span>
+            <div class="exam-kpi-val is-ok">${max}<small>分</small></div>
+            <div class="stats-kpi-sub">最低 ${min} 分</div>
+          </div>
+          <div class="exam-kpi-item">
+            <span class="stats-kpi-lbl">综合及格率</span>
+            <div class="exam-kpi-val" style="color:${passRate >= 60 ? "var(--ok)" : "var(--bad)"};">${passRate}%</div>
+            <div class="stats-kpi-sub">均时 ${formatDur(avgSec)}</div>
+          </div>
         </div>
-        <svg class="line-chart-svg" viewBox="0 0 ${W} ${H}">
-          ${[0, 50, 100].map((v) => `<line x1="${padL}" y1="${yAt(v)}" x2="${W - padR}" y2="${yAt(v)}" stroke="var(--line)" /><text x="4" y="${yAt(v) + 4}" font-size="10" fill="var(--muted)">${v}%</text>`).join("")}
-          <line x1="${padL}" y1="${passY}" x2="${W - padR}" y2="${passY}" stroke="var(--warn)" stroke-dasharray="4 3" />
-          <text x="${W - padR - 4}" y="${passY - 5}" text-anchor="end" font-size="10" fill="var(--warn)">及格线 ${passPct}%</text>
-          ${examTrend.length > 1 ? `<polyline fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />` : ""}
-          ${examTrend.map((e, i) => {
-            const cx = xAt(i);
-            const pct = rateOf(e);
-            const cy = yAt(pct);
-            return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="${e.passed ? "var(--accent)" : "var(--bad)"}" stroke="var(--surface)" stroke-width="1.8" /><text x="${cx.toFixed(1)}" y="${(cy - 7).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--ink)">${e.score}/${e.totalScore}</text><text x="${cx.toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="10" fill="var(--muted)">#${i + 1}</text>`;
-          }).join("")}
-        </svg>
-      </section>
-      <section class="stats-section">
-        <div class="stats-section-head"><h3 class="stats-section-title">考试档案明细</h3></div>
-        <div class="stats-flat-list">
-          ${[...examTrend].reverse().map((e) => `
-            <div class="stats-flat-row">
-              <div style="flex:1;min-width:220px;">
-                <div class="row-gap" style="gap:6px;">
-                  <strong>${escapeHtml(e.title)}</strong>
-                  <span class="qs-tag ${e.passed ? "qs-tag--ok" : "qs-tag--bad"}">${e.score} / ${e.totalScore} 分 (${e.passed ? "及格" : "不及格"})</span>
-                  ${e.manualGraded ? "" : '<span class="qs-tag qs-tag--warn">待人工核分</span>'}
-                </div>
-                <div class="muted-text" style="font-size:0.7813rem;margin-top:4px;font-variant-numeric:tabular-nums;">
-                  答对 ${e.correctCount}/${e.totalCount} 题 (${e.accuracy}%) · 用时 ${formatDur(e.usedSeconds)} · 切屏 ${e.tabSwitches} 次 · ${escapeHtml(formatShanghaiDateTime(e.submittedAt).slice(0, 16) || String(e.submittedAt || "").slice(0, 16).replace("T", " "))}
-                </div>
-              </div>
-              <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-stat-exam-detail" data-sid="${escapeHtml(e.submissionId)}">查看答卷明细</button>
+
+        <section class="exam-chart-pane">
+          <div class="stats-block-head" style="margin-bottom:4px;">
+            <div id="exam-chart-detail" class="chart-tip-row" style="margin-bottom:0;flex:1;min-width:0;">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(formatExamPointTip(lastExam))}</span>
             </div>
-          `).join("")}
+            ${scoped.length > 10 ? `
+              <div class="stats-micro-tabs" role="tablist" aria-label="考试场次范围">
+                <button type="button" class="stats-micro-btn js-exam-limit ${limit === "10" ? "is-active" : ""}" data-elimit="10">近 10 场</button>
+                <button type="button" class="stats-micro-btn js-exam-limit ${limit !== "10" ? "is-active" : ""}" data-elimit="all">全部 ${scoped.length} 场</button>
+              </div>
+            ` : ""}
+          </div>
+          <svg class="line-chart-svg" viewBox="0 0 ${W} ${H}" aria-label="历次考试得分率走势">
+            <defs>
+              <linearGradient id="qs-exam-area" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.18" />
+                <stop offset="100%" stop-color="var(--accent)" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+            ${[0, 50, 100].map((v) => `<line x1="${padL}" y1="${yAt(v)}" x2="${W - padR}" y2="${yAt(v)}" stroke="var(--line)" stroke-dasharray="3 3" /><text x="0" y="${yAt(v) + 3}" font-size="10.5" fill="var(--muted)">${v}%</text>`).join("")}
+            <line x1="${padL}" y1="${passY}" x2="${W - padR}" y2="${passY}" stroke="var(--warn)" stroke-dasharray="4 3" />
+            <text x="${W - padR}" y="${passY - 4}" text-anchor="end" font-size="10" fill="var(--warn)">及格线 ${passPct}%</text>
+            ${areaPts ? `<polygon fill="url(#qs-exam-area)" points="${areaPts}" />` : ""}
+            ${slice.length > 1 ? `<polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />` : ""}
+            ${slice.map((e, i) => {
+              const cx = xAt(i);
+              const cy = yAt(rateOf(e));
+              const isLast = i === slice.length - 1;
+              const showLbl = showAllLabels || isLast || i === maxIdx;
+              const tip = formatExamPointTip(e);
+              return `
+                <g class="exam-dot-g js-exam-dot ${isLast ? "is-active" : ""}" data-sid="${escapeHtml(e.submissionId)}" data-tip="${escapeHtml(tip)}">
+                  <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="10" fill="transparent" />
+                  <circle class="exam-dot" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${isLast ? 4.4 : 3.2}" fill="${e.passed ? "var(--accent)" : "var(--bad)"}" stroke="var(--surface)" stroke-width="1.6"><title>${escapeHtml(tip)}</title></circle>
+                  ${showLbl ? `<text x="${cx.toFixed(1)}" y="${Math.max(10, cy - 7).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--ink)">${e.score}/${e.totalScore}</text>` : ""}
+                  <text x="${cx.toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="10" fill="var(--muted)">#${offset + i + 1}</text>
+                </g>
+              `;
+            }).join("")}
+          </svg>
+        </section>
+      </div>
+
+      <section class="stats-section">
+        <div class="stats-section-head">
+          <div class="row-gap" style="gap:10px;flex-wrap:wrap;">
+            <h3 class="stats-section-title">考试档案明细</h3>
+            ${distinctTitles.length > 1 ? `
+              <select id="stats-exam-title" class="learn-filter-select" aria-label="按试卷筛选">
+                <option value="">全部试卷 (${distinctTitles.length})</option>
+                ${distinctTitles.map((t) => `<option value="${escapeHtml(t)}" ${t === activeTitle ? "selected" : ""}>${escapeHtml(t)}</option>`).join("")}
+              </select>
+            ` : ""}
+          </div>
+          <div class="stats-micro-tabs" role="tablist" aria-label="考试状态筛选">
+            ${filterItems.map(([k, lbl]) => `<button type="button" class="stats-micro-btn js-exam-filter ${filter === k ? "is-active" : ""}" data-efilter="${k}">${lbl}</button>`).join("")}
+          </div>
         </div>
+        ${filteredRows.length ? `
+          <div class="qs-table-wrap">
+            <table class="data-table exam-table">
+              <thead>
+                <tr>
+                  <th>考试名称</th>
+                  <th style="width:120px;">成绩</th>
+                  <th style="width:140px;">答对 / 正确率</th>
+                  <th style="width:92px;">用时</th>
+                  <th style="width:74px;">切屏</th>
+                  <th style="width:148px;">交卷时间</th>
+                  <th style="width:68px;text-align:right;">答卷</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filteredRows.map((e) => `
+                  <tr class="exam-row js-stat-exam-detail" data-sid="${escapeHtml(e.submissionId)}" title="点击查看答卷明细">
+                    <td>
+                      <strong>${escapeHtml(e.title)}</strong>
+                      ${e.manualGraded ? "" : '<span class="muted-text" style="font-size:0.72rem;margin-left:6px;">· 待核分</span>'}
+                    </td>
+                    <td><strong style="color:${e.passed ? "var(--ok)" : "var(--bad)"};">${e.score} / ${e.totalScore} 分</strong></td>
+                    <td>${e.correctCount}/${e.totalCount} 题 <span class="muted-text">· ${e.accuracy}%</span></td>
+                    <td>${formatDur(e.usedSeconds)}</td>
+                    <td class="${e.tabSwitches > 0 ? "" : "muted-text"}">${e.tabSwitches} 次</td>
+                    <td class="muted-text" style="white-space:nowrap;">${escapeHtml(formatShanghaiDateTime(e.submittedAt).slice(0, 16) || String(e.submittedAt || "").slice(0, 16).replace("T", " "))}</td>
+                    <td style="text-align:right;"><span class="stats-link-btn">查看 →</span></td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        ` : '<div class="muted-text" style="font-size:0.8125rem;padding:12px 0;">当前筛选条件下暂无考试记录。</div>'}
       </section>
     </div>
   `;

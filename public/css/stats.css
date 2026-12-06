@@ -351,7 +351,21 @@
 .dual-bar.has-val { fill: color-mix(in srgb, var(--accent) 55%, var(--surface)); }
 .dual-bar.has-val.is-active, .dual-bar.has-val:hover { fill: var(--accent); }
 .dual-dot { fill: var(--ok); stroke: var(--surface); stroke-width: 1.5; cursor: pointer; }
-.line-chart-svg { width: 100%; height: auto; aspect-ratio: 820 / 165; max-height: 185px; display: block; overflow: visible; }
+.line-chart-svg { width: 100%; height: auto; aspect-ratio: 1280 / 122; display: block; overflow: visible; }
+.exam-top-grid { display: grid; grid-template-columns: 296px minmax(0, 1fr); gap: 20px; align-items: stretch; }
+.exam-kpi-2x2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--surface-soft) 40%, var(--surface)); overflow: hidden; }
+.exam-kpi-item { padding: 9px 12px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; }
+.exam-kpi-item:nth-child(2n) { border-right: 0; }
+.exam-kpi-item:nth-child(n+3) { border-bottom: 0; }
+.exam-kpi-val { margin-top: 2px; font-size: 1.0625rem; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+.exam-kpi-val small { font-size: 0.72rem; font-weight: 600; color: var(--muted); margin-left: 2px; }
+.exam-kpi-val.is-accent { color: var(--accent-fg); }
+.exam-kpi-val.is-ok { color: var(--ok); }
+.exam-chart-pane { min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+.exam-dot-g { cursor: pointer; }
+.exam-dot { transition: r 0.12s ease; }
+.exam-table tbody td { padding: 7px 10px; }
+.exam-row { cursor: pointer; }
 .chart-tip-row {
   display: flex;
   align-items: center;
@@ -453,7 +467,7 @@
   .stats-kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stats-kpi-cell:nth-child(2) { border-right: 0; }
   .stats-kpi-cell:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
-  .stats-bento, .types-2col { grid-template-columns: 1fr; }
+  .stats-bento, .types-2col, .exam-top-grid { grid-template-columns: 1fr; }
   .stats-bento-aside, .types-2col-pane.is-right { padding-left: 0; padding-top: 14px; border-left: 0; border-top: 1px solid var(--line); }
 }
 @media (max-width: 860px) {
