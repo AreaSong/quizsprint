@@ -396,7 +396,7 @@ export const renderSystemView = async (container, ctx) => {
       ctx.onSiteUpdated?.(nextCfg);
       await loadAll(true);
       renderPage();
-    }, { onGoSecurity: () => ctx.onNavigate?.("security", { tab: "policy" }), signal: pSig });
+    }, { announcements: siteConfig.announcements || [], onGoSecurity: () => ctx.onNavigate?.("security", { tab: "policy" }), signal: pSig });
     const serrCtrl = bindServerErrorsCard(container, {
       errors: serverErrors,
       signal: pSig,

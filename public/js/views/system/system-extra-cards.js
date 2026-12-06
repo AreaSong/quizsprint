@@ -2,6 +2,7 @@ import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { FEATURE_POLICY_ITEMS, formatFeaturePolicyVal } from "../users/org-policy-modal.js";
+import { bindAnnouncementsSection, buildAnnouncementsSectionHtml } from "./system-announcement-modal.js";
 
 const FEATURE_PRESETS = {
   daily: {
@@ -202,35 +203,28 @@ const EN_EMPTY_HINT = '<div class="muted-text js-en-empty" style="font-size:0.75
 
 export const buildSiteConfigCardHtml = (cfg = {}, maintenance = null) => {
   const notices = Array.isArray(cfg.examNotices) ? cfg.examNotices : [];
-  const annText = String(cfg.announcement || "").trim();
-  const hasAnn = Boolean(annText);
+  const anns = Array.isArray(cfg.announcements) ? cfg.announcements : [];
+  const hasAnn = Boolean(anns.some((a) => a.enabled !== false) || String(cfg.announcement || "").trim());
   const maintLabel = maintenance?.enabled ? "维护模式开启中 ↗" : (maintenance?.readonly ? "全站只读中 ↗" : "");
   return `
     <section class="panel sys-card" id="sys-site-card">
       <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
         <div>
-          <h3 style="margin:0;font-size:0.95rem;">站点基础设置与公告</h3>
-          <span class="muted-text" style="font-size:0.76rem;">品牌标题、顶部公告栏、首页考试日程、访客访问门禁与关于页简介</span>
+          <h3 style="margin:0;font-size:0.95rem;">站点基础设置与通告</h3>
+          <span class="muted-text" style="font-size:0.76rem;">品牌标题、多级优先级通告、首页考试日程、访客门禁与关于页简介</span>
         </div>
         <div class="row-gap" style="gap:6px;flex:none;flex-wrap:wrap;">
           ${maintLabel ? `<button type="button" id="site-cfg-maint-btn" class="qs-tag qs-tag--bad" style="cursor:pointer;border:0;" title="点击前往安全中心调整维护模式">${maintLabel}</button>` : ""}
-          <span id="site-cfg-ann-tag" class="qs-tag qs-tag--warn" ${hasAnn ? "" : "hidden"}>公告展示中</span>
+          <span id="site-cfg-ann-tag" class="qs-tag qs-tag--warn" ${hasAnn ? "" : "hidden"}>通告展示中</span>
           <span id="site-cfg-guest-tag" class="qs-tag ${cfg.allowGuestBrowse === false ? "qs-tag--warn" : "qs-tag--ok"}">${cfg.allowGuestBrowse === false ? "仅登录可见" : "允许访客浏览"}</span>
         </div>
       </div>
+      ${buildAnnouncementsSectionHtml(anns, cfg.announcement)}
       <form id="sys-site-form" class="stack-form">
         <div class="row-gap" style="flex-wrap:wrap;">
-          <label style="flex:1;min-width:160px;"><span>站点名称</span><input id="site-cfg-name" value="${escapeHtml(cfg.siteName || "QuizSprint")}" required maxlength="40"></label>
-          <label style="flex:1;min-width:160px;"><span>副标题</span><input id="site-cfg-sub" value="${escapeHtml(cfg.subtitle ?? "Question Bank")}" maxlength="60"></label>
-        </div>
-        <div class="row-gap" style="flex-wrap:wrap;">
-          <label style="flex:1.2;min-width:190px;"><span>顶部通知公告栏（留空则隐藏）</span><input id="site-cfg-ann" value="${escapeHtml(cfg.announcement || "")}" placeholder="如：期末模拟考将于本周五 20:00 开放" maxlength="300"></label>
-          <label style="flex:1;min-width:160px;"><span>页脚自定义备注（留空保持默认）</span><input id="site-cfg-footer" value="${escapeHtml(cfg.footerNote || "")}" placeholder="如：计科学院内部共学题库" maxlength="120"></label>
-        </div>
-        <div id="site-ann-preview" class="sys-ann-preview" ${hasAnn ? "" : "hidden"}>
-          <span class="sys-ann-preview-lbl">公告预览</span>
-          <span id="site-ann-preview-text" class="sys-ann-preview-txt">${escapeHtml(annText)}</span>
-          <button type="button" id="site-ann-clear" class="qs-btn qs-btn--ghost qs-btn--sm">清空</button>
+          <label style="flex:1;min-width:140px;"><span>站点名称</span><input id="site-cfg-name" value="${escapeHtml(cfg.siteName || "QuizSprint")}" required maxlength="40"></label>
+          <label style="flex:1;min-width:140px;"><span>副标题</span><input id="site-cfg-sub" value="${escapeHtml(cfg.subtitle ?? "Question Bank")}" maxlength="60"></label>
+          <label style="flex:1.2;min-width:160px;"><span>页脚自定义备注（留空默认）</span><input id="site-cfg-footer" value="${escapeHtml(cfg.footerNote || "")}" placeholder="如：计科学院内部共学题库" maxlength="120"></label>
         </div>
         <label><span>关于我们页自定义简介（留空则展示默认介绍）</span><textarea id="site-cfg-about" rows="2" maxlength="1200" placeholder="例如：把笔记、题库与经验收集起来，让大家一起用、一起学习、一起进步...">${escapeHtml(cfg.aboutIntro || "")}</textarea></label>
         <div class="exam-notice-editor">
@@ -259,7 +253,7 @@ export const buildSiteConfigCardHtml = (cfg = {}, maintenance = null) => {
   `;
 };
 
-export const bindSiteConfigCard = (container, onUpdated, { onGoSecurity, signal } = {}) => {
+export const bindSiteConfigCard = (container, onUpdated, { announcements = [], onGoSecurity, signal } = {}) => {
   const form = container.querySelector("#sys-site-form");
   if (!form) return;
   const listEl = form.querySelector("#site-exam-notices-list");
@@ -267,16 +261,30 @@ export const bindSiteConfigCard = (container, onUpdated, { onGoSecurity, signal 
   const saveBtn = form.querySelector("#site-cfg-save");
   const resetBtn = form.querySelector("#site-cfg-reset");
   const guestTag = container.querySelector("#site-cfg-guest-tag");
-  const annTag = container.querySelector("#site-cfg-ann-tag");
-  const annPrev = form.querySelector("#site-ann-preview");
-  const annPrevTxt = form.querySelector("#site-ann-preview-text");
 
   container.querySelector("#site-cfg-maint-btn")?.addEventListener("click", () => onGoSecurity?.(), { signal });
+  bindAnnouncementsSection(container, {
+    announcements,
+    signal,
+    onSaveList: async (nextList, msg) => {
+      try {
+        const res = await apiRequest("/api/admin/site", { method: "PUT", body: JSON.stringify({ announcements: nextList }), signal });
+        if (!signal?.aborted) {
+          window.dispatchEvent(new CustomEvent("qs-site-info-refresh"));
+          showToast(msg || "站点通告已更新", "ok");
+          await onUpdated?.(res.siteConfig);
+        }
+        return true;
+      } catch (err) {
+        if (!signal?.aborted) showToast(err.message, "bad");
+        return false;
+      }
+    }
+  });
 
   const readState = () => ({
     siteName: form.querySelector("#site-cfg-name").value.trim(),
     subtitle: form.querySelector("#site-cfg-sub").value.trim(),
-    announcement: form.querySelector("#site-cfg-ann").value.trim(),
     footerNote: form.querySelector("#site-cfg-footer")?.value.trim() || "",
     aboutIntro: form.querySelector("#site-cfg-about")?.value.trim() || "",
     allowGuestBrowse: form.querySelector("#site-cfg-guest").checked,
@@ -303,16 +311,7 @@ export const bindSiteConfigCard = (container, onUpdated, { onGoSecurity, signal 
       guestTag.className = `qs-tag ${cur.allowGuestBrowse ? "qs-tag--ok" : "qs-tag--warn"}`;
       guestTag.textContent = cur.allowGuestBrowse ? "允许访客浏览" : "仅登录可见";
     }
-    if (annTag) annTag.hidden = !cur.announcement;
-    if (annPrev) annPrev.hidden = !cur.announcement;
-    if (annPrevTxt) annPrevTxt.textContent = cur.announcement;
   };
-
-  form.querySelector("#site-ann-clear")?.addEventListener("click", () => {
-    const el = form.querySelector("#site-cfg-ann");
-    if (el) el.value = "";
-    syncDirty();
-  }, { signal });
 
   form.querySelector("#site-import-exams")?.addEventListener("click", async () => {
     if (!pickerEl) return;
@@ -373,7 +372,6 @@ export const bindSiteConfigCard = (container, onUpdated, { onGoSecurity, signal 
   resetBtn?.addEventListener("click", () => {
     form.querySelector("#site-cfg-name").value = initialObj.siteName;
     form.querySelector("#site-cfg-sub").value = initialObj.subtitle;
-    form.querySelector("#site-cfg-ann").value = initialObj.announcement;
     if (form.querySelector("#site-cfg-footer")) form.querySelector("#site-cfg-footer").value = initialObj.footerNote;
     if (form.querySelector("#site-cfg-about")) form.querySelector("#site-cfg-about").value = initialObj.aboutIntro;
     form.querySelector("#site-cfg-guest").checked = initialObj.allowGuestBrowse;
@@ -423,6 +421,7 @@ export const bindSiteConfigCard = (container, onUpdated, { onGoSecurity, signal 
         initialObj = readState();
         initialSnap = JSON.stringify(initialObj);
         syncDirty();
+        window.dispatchEvent(new CustomEvent("qs-site-info-refresh"));
         showToast("站点设置已保存并实时生效", "ok");
         await onUpdated?.(res.siteConfig);
       }

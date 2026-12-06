@@ -95,10 +95,17 @@
 .sys-ov-details summary { cursor: pointer; font-weight: 600; color: var(--warn, #d97706); }
 .sys-ov-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 140px; overflow-y: auto; }
 .sys-ov-row { display: flex; flex-direction: column; gap: 3px; padding: 6px 8px; border-radius: 7px; background: var(--surface); border: 1px solid var(--line); font-size: 0.74rem; }
-.sys-ann-preview { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 9px; background: color-mix(in srgb, var(--accent) 10%, var(--surface-soft)); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); font-size: 0.78rem; }
-.sys-ann-preview[hidden] { display: none; }
-.sys-ann-preview-lbl { flex: none; font-size: 0.7rem; font-weight: 700; color: var(--accent-fg); padding: 1px 6px; border-radius: 999px; background: var(--accent-soft); }
-.sys-ann-preview-txt { flex: 1; min-width: 0; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sys-ann-list { display: flex; flex-direction: column; gap: 6px; }
+.sys-ann-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface);
+}
+.sys-ann-row.is-paused { opacity: 0.62; }
+.sys-ann-row-main { flex: 1; min-width: 190px; }
+.sys-ann-live-prev { border-radius: 9px; border: 1px solid var(--line); padding: 7px 12px; }
+.sys-org-checks { padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface-soft); }
+.sys-org-checks[hidden] { display: none; }
+.sys-org-check-grid { display: flex; flex-wrap: wrap; gap: 6px; max-height: 120px; overflow-y: auto; }
 .sys-exam-picker { margin-bottom: 8px; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line-strong); background: var(--surface); max-height: 180px; overflow-y: auto; }
 .sys-exam-picker[hidden] { display: none; }
 .sys-pick-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 6px; font-size: 0.78rem; }
