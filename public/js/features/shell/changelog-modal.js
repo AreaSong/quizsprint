@@ -1,5 +1,6 @@
 import { apiRequest, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
 import { buildChangelogShellHtml, matchesChangelogQuery, parseChangelogVersions, renderContentStageHtml, renderTimelineStageHtml } from "./changelog-render.js";
+import { matchesTodoQuery, parseTodoDocument, renderTodoStageHtml } from "./todo-render.js";
 import { markAllUpdatesRead } from "./update-notice.js";
 
 let activeModalTeardown = null;
@@ -16,7 +17,16 @@ export const openChangelogModal = (info, isAdmin = false) => {
   const versions = parseChangelogVersions(info?.changelog || "");
   const totalItems = versions.reduce((sum, v) => sum + v.items.length, 0);
   const updates = () => (Array.isArray(info?.contentUpdates) ? info.contentUpdates : []);
-  const state = { view: "version", activeVerId: versions[0]?.id || "", searchVerId: "", q: "", cat: "all", expandAll: false };
+  const todoDoc = isAdmin ? parseTodoDocument(info?.todo || "") : null;
+  const state = {
+    view: "version",
+    activeVerId: versions[0]?.id || "",
+    searchVerId: "",
+    q: "",
+    cat: "all",
+    todoFilter: todoDoc?.openCount > 0 ? "open" : "all",
+    expandAll: false
+  };
 
   const modalAc = new AbortController();
   const modalSig = modalAc.signal;
@@ -33,15 +43,21 @@ export const openChangelogModal = (info, isAdmin = false) => {
   activeModalTeardown = teardown;
   const closeModal = () => { teardown(); modal.hidden = true; };
 
-  modal.innerHTML = buildChangelogShellHtml(info, versions, totalItems, updates().length, Boolean(getGlobalSettings().autoPopupUpdates));
+  modal.innerHTML = buildChangelogShellHtml(info, versions, totalItems, updates().length, Boolean(getGlobalSettings().autoPopupUpdates), todoDoc);
 
   const stageEl = modal.querySelector("#cl-stage");
   const qEl = modal.querySelector("#cl-search-q");
   const clearBtn = modal.querySelector("#cl-search-clear");
   const verBtns = [...modal.querySelectorAll(".js-cl-ver")];
   const contentBtn = modal.querySelector(".js-cl-content");
+  const todoBtn = modal.querySelector(".js-cl-todo");
+  const todoHitEl = modal.querySelector(".js-todo-hit");
   const cuCntEl = modal.querySelector(".js-cu-cnt");
-  const railOrder = [...versions.map((v) => ({ view: "version", id: v.id })), { view: "content", id: "__content__" }];
+  const railOrder = [
+    ...versions.map((v) => ({ view: "version", id: v.id })),
+    { view: "content", id: "__content__" },
+    ...(todoDoc ? [{ view: "todo", id: "__todo__" }] : [])
+  ];
 
   const syncRail = () => {
     const ql = String(state.q || "").trim().toLowerCase();
@@ -63,6 +79,17 @@ export const openChangelogModal = (info, isAdmin = false) => {
       }
     });
     contentBtn?.classList.toggle("is-active", state.view === "content");
+    if (todoBtn && todoDoc) {
+      todoBtn.classList.toggle("is-active", state.view === "todo");
+      if (isSearching) {
+        const hits = todoDoc.items.filter((it) => matchesTodoQuery(it, ql)).length;
+        todoBtn.classList.toggle("is-dimmed", hits === 0);
+        if (todoHitEl) { todoHitEl.hidden = false; todoHitEl.textContent = hits > 0 ? `${hits} 命中` : "0"; }
+      } else {
+        todoBtn.classList.remove("is-dimmed");
+        if (todoHitEl) todoHitEl.hidden = true;
+      }
+    }
     if (cuCntEl) {
       const len = updates().length;
       cuCntEl.textContent = String(len);
@@ -76,7 +103,9 @@ export const openChangelogModal = (info, isAdmin = false) => {
     const sig = stageAc.signal;
     stageEl.innerHTML = state.view === "content"
       ? renderContentStageHtml(updates(), isAdmin)
-      : renderTimelineStageHtml(versions, state);
+      : (state.view === "todo" && todoDoc
+          ? renderTodoStageHtml(todoDoc, state)
+          : renderTimelineStageHtml(versions, state));
     if (resetScroll) {
       const scroller = stageEl.querySelector(".cl-scroll-body");
       if (scroller) scroller.scrollTop = 0;
@@ -102,6 +131,14 @@ export const openChangelogModal = (info, isAdmin = false) => {
       const next = btn.dataset.cat || "all";
       if (state.cat === next) return;
       state.cat = next;
+      state.expandAll = false;
+      renderStage(true);
+    }, { signal: sig }));
+
+    stageEl.querySelectorAll(".js-todo-filter").forEach((btn) => btn.addEventListener("click", () => {
+      const next = btn.dataset.todoFilter || "open";
+      if (state.todoFilter === next) return;
+      state.todoFilter = next;
       state.expandAll = false;
       renderStage(true);
     }, { signal: sig }));
@@ -135,11 +172,12 @@ export const openChangelogModal = (info, isAdmin = false) => {
 
   const applySearch = (val) => {
     const next = String(val || "").trim();
-    if (next === state.q && state.view === "version") return;
+    const keepView = state.view === "todo" && Boolean(todoDoc);
+    if (next === state.q && (state.view === "version" || keepView)) return;
     state.q = next;
     state.searchVerId = "";
     state.cat = "all";
-    if (next) state.view = "version";
+    if (next && !keepView) state.view = "version";
     syncRail();
     renderStage(true);
   };
@@ -163,6 +201,14 @@ export const openChangelogModal = (info, isAdmin = false) => {
   contentBtn?.addEventListener("click", () => {
     if (state.view === "content") return;
     state.view = "content";
+    syncRail();
+    renderStage(true);
+  }, { signal: modalSig });
+
+  todoBtn?.addEventListener("click", () => {
+    if (state.view === "todo") return;
+    state.view = "todo";
+    state.expandAll = false;
     syncRail();
     renderStage(true);
   }, { signal: modalSig });
@@ -198,7 +244,7 @@ export const openChangelogModal = (info, isAdmin = false) => {
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
     e.preventDefault();
-    const curIdx = railOrder.findIndex((r) => (r.view === "content" ? state.view === "content" : state.view === "version" && state.activeVerId === r.id));
+    const curIdx = railOrder.findIndex((r) => (r.view === "version" ? state.view === "version" && state.activeVerId === r.id : state.view === r.view));
     const nextIdx = (curIdx + (e.key === "ArrowDown" ? 1 : -1) + railOrder.length) % railOrder.length;
     const target = railOrder[nextIdx];
     state.view = target.view;
@@ -206,6 +252,8 @@ export const openChangelogModal = (info, isAdmin = false) => {
     if (target.view === "version") {
       if (state.q) state.searchVerId = target.id;
       else { state.activeVerId = target.id; state.expandAll = false; }
+    } else if (target.view === "todo") {
+      state.expandAll = false;
     }
     syncRail();
     renderStage(true);
