@@ -111,6 +111,10 @@ select, input, textarea {
   outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
+textarea {
+  max-width: 100%;
+  resize: vertical;
+}
 select:focus, input:focus, textarea:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);

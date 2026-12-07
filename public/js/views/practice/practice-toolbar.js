@@ -112,12 +112,12 @@ export const buildPracticeModeBarHtml = ({
       </div>
       <div class="qs-bar-end">
         ${examSession ? "" : `
-          ${settings.reciteMode ? `<button type="button" id="btn-quick-mask" class="qs-btn qs-btn--sm ${settings.reciteMask ? "qs-btn--soft" : "qs-btn--ghost"}" title="背题遮罩自测（按 Space 翻卡）">${iconSvg("sliders", 13)}<span>遮罩</span></button>` : ""}
-          <button type="button" id="btn-quick-recite" class="qs-btn qs-btn--sm ${settings.reciteMode ? "qs-btn--soft" : "qs-btn--ghost"}" title="开启或关闭背题直出答案 (R)">${iconSvg("eye", 14)}<span>背题</span></button>
+          ${settings.reciteMode ? `<button type="button" id="btn-quick-mask" class="qs-btn qs-btn--sm ${settings.reciteMask ? "qs-btn--soft" : "qs-btn--ghost"}" title="背题遮罩自测（按 Space 翻卡）" aria-label="背题遮罩自测">${iconSvg("sliders", 14)}<span>遮罩</span></button>` : ""}
+          <button type="button" id="btn-quick-recite" class="qs-btn qs-btn--sm ${settings.reciteMode ? "qs-btn--soft" : "qs-btn--ghost"}" title="开启或关闭背题直出答案 (R)" aria-label="背题模式">${iconSvg("eye", 14)}<span>背题</span></button>
           <span class="qs-bar-sep desktop-only-btn" aria-hidden="true"></span>
         `}
         <button type="button" id="btn-toggle-aside" class="qs-btn qs-btn--ghost qs-btn--sm desktop-only-btn" title="${settings.asideCollapsed ? "展开右侧辅助栏" : "收起右侧辅助栏"}">${iconSvg("sidebar", 14)}<span>辅助栏</span></button>
-        <button type="button" id="btn-toggle-immersive" class="qs-btn qs-btn--ghost qs-btn--sm" title="全屏沉浸作答">${iconSvg("maximize", 14)}<span>沉浸</span></button>
+        <button type="button" id="btn-toggle-immersive" class="qs-btn qs-btn--ghost qs-btn--sm" title="全屏沉浸作答" aria-label="沉浸模式">${iconSvg("maximize", 14)}<span>沉浸</span></button>
         <div class="p-settings-wrap">
           <button type="button" id="btn-p-settings" class="qs-btn qs-btn--ghost qs-btn--sm" aria-haspopup="dialog" aria-expanded="false" title="练习偏好设置">${iconSvg("settings", 14)}<span class="desktop-only-lbl">偏好</span></button>
           ${buildPracticeSettingsPopHtml({ settings, examSession })}

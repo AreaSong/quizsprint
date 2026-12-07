@@ -1,25 +1,110 @@
 /* 各业务视图移动端与平板端专项精修（位于 mobile.css 之后，仅作用于窄屏/平板断点，桌面端零影响） */
 
 @media (max-width: 860px) {
-  /* === 1. 在线刷题（#practice）：吸底栏去除触屏无用快捷键按钮、紧凑工具栏与沉浸条 === */
-  .practice-toolbar { gap: 6px; margin-bottom: 8px; }
-  .bank-select-inline, .toolbar-bank-name { flex: 1 1 130px; min-width: 0; max-width: 100%; height: 32px; padding: 3px 8px; }
-  .toolbar-sub-select { width: 100%; padding: 4px 8px; }
+  /* === 1. 在线刷题（#practice）：顶栏 2 行紧凑排布、工具与吸底按钮极简纯图标化 === */
+  .practice-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    padding: 7px 10px;
+    margin-bottom: 8px;
+  }
+  .practice-toolbar > .qs-bar-start { display: contents; }
+  .practice-toolbar .qs-bar-sep { display: none; }
+  .practice-toolbar .bank-select-inline,
+  .practice-toolbar .toolbar-bank-name {
+    order: 1;
+    flex: 1 1 calc(100% - 144px);
+    min-width: 0;
+    max-width: 100%;
+    height: 30px;
+    padding: 0 6px 0 2px;
+  }
+  .practice-toolbar .toolbar-bank-name span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .practice-toolbar > .qs-bar-end {
+    order: 2;
+    flex: none;
+    margin-left: auto;
+    gap: 4px;
+  }
+  .practice-toolbar > .qs-bar-end .qs-btn {
+    width: 30px;
+    min-width: 30px;
+    height: 30px;
+    min-height: 30px;
+    padding: 0;
+    justify-content: center;
+  }
+  .practice-toolbar > .qs-bar-end .qs-btn > span { display: none; }
+  .practice-toolbar .qs-menu-wrap { order: 3; flex: none; }
+  .practice-toolbar > .qs-bar-mid {
+    order: 4;
+    flex: 1 1 160px;
+    min-width: 0;
+    padding: 0;
+    justify-content: flex-end;
+  }
+  .practice-toolbar .qs-bar-progress { gap: 6px; }
+  .practice-toolbar .toolbar-sub-select { order: 5; width: 100%; padding: 4px 8px; }
+
+  /* 练习偏好设置浮窗：按移动端视口紧凑缩放，始终靠右锚定在设置图标下方 */
+  .p-settings-pop {
+    width: min(262px, calc(100vw - 24px));
+    max-height: calc(100dvh - 170px);
+    overflow-y: auto;
+    right: 0;
+    left: auto;
+  }
+  .p-settings-head { padding: 7px 11px; font-size: 0.7813rem; }
+  .p-settings-body { padding: 4px 11px 7px; gap: 0; }
+  .p-settings-pop .switch-row { padding: 5px 0; font-size: 0.76rem; gap: 8px; }
+  .p-settings-pop .p-set-sel,
+  .p-settings-pop .qs-select-trigger {
+    height: 26px;
+    min-height: 26px;
+    padding: 2px 7px;
+    font-size: 0.75rem !important;
+  }
+
+  /* 答案区掌握程度自评：隐藏桌面端 1/2/3 快捷键徽标，三枚自评按钮单行等宽排布 */
+  .eval-pill kbd { display: none; }
+  .flashcard-bar { gap: 5px; margin-top: 10px; padding-top: 8px; }
+  .flashcard-lbl { width: 100%; margin-bottom: 1px; }
+  .eval-pill { flex: 1 1 0; min-height: 30px; height: 30px; padding: 0 6px; font-size: 0.74rem; justify-content: center; }
+
+  /* 简答 / 填空输入区：移动端自适应卡片宽度、初始高度收紧并严禁横向撑破 */
+  #essay-input,
+  .er-fill.er-essay {
+    width: 100%;
+    height: 92px;
+    min-height: 76px;
+    max-height: 220px;
+  }
+  .multi-blank-row { gap: 6px; }
+  .multi-blank-row input,
+  #fill-input { min-width: 0; width: 100%; }
 
   .question-box { padding: 12px 13px; border-radius: 11px; }
-  .q-head { flex-wrap: nowrap; gap: 6px; }
+  .q-head { flex-wrap: nowrap; gap: 6px; padding-bottom: 10px; }
   .q-head > .row-gap:first-child { min-width: 0; gap: 5px; }
-  .q-head > .row-gap:last-child { flex-wrap: nowrap; flex-shrink: 0; gap: 5px; }
+  .q-head > .row-gap:last-child { flex-wrap: nowrap; flex-shrink: 0; gap: 4px; }
   .q-title { margin: 9px 0 11px; line-height: 1.62; }
   .options-list { gap: 7px; }
   .option-item { min-height: 42px; padding: 9px 11px; gap: 8px; border-radius: 8px; align-items: center; }
   .opt-key { width: 22px; height: 22px; }
   .answer-box { margin-top: 10px; padding: 10px 11px; border-radius: 8px; }
-  .answer-box > .row-gap { gap: 6px; }
+  .answer-box .row-gap { gap: 4px; }
+  .answer-box .row-gap .btn.tiny,
+  .answer-box .row-gap .qs-btn { padding: 0 6px; font-size: 0.75rem; gap: 3px; }
 
   .practice-nav-footer {
-    position: fixed; left: 0; right: 0; bottom: calc(46px + env(safe-area-inset-bottom)); z-index: 44;
-    display: flex; flex-wrap: nowrap !important; align-items: center; justify-content: space-between; gap: 5px;
+    position: fixed; left: 0; right: 0; bottom: calc(43px + env(safe-area-inset-bottom)); z-index: 44;
+    display: flex; flex-wrap: nowrap !important; align-items: center; justify-content: space-between; gap: 6px;
     background: var(--surface);
     border-top: 1px solid var(--line);
     padding: 6px 10px !important; margin-top: 0 !important;
@@ -27,8 +112,22 @@
   .practice-nav-footer .js-fav-btn,
   .practice-nav-footer .kbd-help-wrap,
   .practice-nav-footer .kbd-hint { display: none !important; }
-  .practice-nav-footer .qs-btn { min-height: 32px; padding: 0 9px; white-space: nowrap; flex-shrink: 0; }
-  .practice-nav-footer .p-nav-btn { min-width: 0; height: 34px; padding: 0 11px; }
+  .practice-nav-footer .qs-btn { min-height: 34px; padding: 0 10px; white-space: nowrap; flex-shrink: 0; }
+  .practice-nav-footer .p-foot-icon-btn {
+    position: relative;
+    width: 36px;
+    min-width: 36px;
+    height: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+  .practice-nav-footer .p-foot-icon-btn > span { display: none; }
+  .practice-nav-footer .p-foot-icon-btn .notes-tab-dot {
+    position: absolute;
+    top: 5px;
+    right: 6px;
+  }
+  .practice-nav-footer .p-nav-btn { min-width: 0; height: 34px; padding: 0 12px; }
   body.focus-mode .practice-nav-footer,
   body.immersive-mode .practice-nav-footer {
     bottom: 0;
@@ -37,7 +136,9 @@
   body.immersive-mode .immersive-bar { padding: 8px 10px; gap: 6px; flex-wrap: wrap; }
   body.immersive-mode .immersive-bar > .row-gap:first-child { min-width: 0; }
   body.immersive-mode .immersive-bar strong { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  body.immersive-mode .immersive-bar > .row-gap:last-child { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  body.immersive-mode .immersive-bar .imm-bar-right { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; gap: 4px; }
+  body.immersive-mode .immersive-bar .imm-bar-right .qs-btn { width: 32px; min-width: 32px; padding: 0; justify-content: center; }
+  body.immersive-mode .immersive-bar .imm-bar-right .qs-btn > span { display: none; }
   #modal-sheet-body .sheet-grid { grid-template-columns: repeat(6, 1fr); gap: 6px; max-height: 44dvh; }
   .sheet-cell { height: 34px; }
 
@@ -128,6 +229,18 @@
 }
 
 @media (max-width: 640px) {
+  /* 刷题题头右上角：收藏与斩题统一为纯图标按钮，给题型/章节/题号留出完整单行空间 */
+  .q-head .js-fav-btn,
+  .q-head #btn-master {
+    width: 30px;
+    min-width: 30px;
+    height: 30px;
+    padding: 0;
+    justify-content: center;
+  }
+  .q-head .js-fav-btn > span,
+  .q-head #btn-master > span { display: none; }
+
   /* 题库中心工具栏：把筛选输入框与视图切换紧凑排布 */
   .banks-toolbar { gap: 7px; }
   .banks-tb-right { gap: 6px; }

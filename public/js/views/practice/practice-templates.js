@@ -402,9 +402,9 @@ export const buildPracticeShellHtml = () => `
             </div>
           </div>
           <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm mobile-only-btn js-fav-btn">${iconSvg("star", 14)}</button>
-          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm mobile-only-btn js-open-notes-modal">笔记</button>
-          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm mobile-sheet-trigger js-open-sheet">答题卡</button>
-          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm mobile-only-btn js-open-ai-modal">AI</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm mobile-only-btn p-foot-icon-btn js-open-notes-modal" title="本题笔记" aria-label="本题笔记">${iconSvg("note", 16)}<span>笔记</span><i class="notes-tab-dot js-notes-tab-dot" hidden></i></button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm mobile-sheet-trigger p-foot-icon-btn js-open-sheet" title="答题卡" aria-label="答题卡">${iconSvg("grid", 16)}<span>答题卡</span></button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm mobile-only-btn p-foot-icon-btn js-open-ai-modal" title="AI 助教" aria-label="AI 助教">${iconSvg("sparkles", 16)}<span>AI</span></button>
           <button type="button" id="btn-next" class="qs-btn qs-btn--primary p-nav-btn"><span>下一题</span>${iconSvg("chevronRight", 15)}</button>
         </div>
       </section>
@@ -434,8 +434,8 @@ export const buildQuestionHeadHtml = ({ q, currentIndex, total, examSession, sco
   </div>
   <div class="row-gap" style="gap:4px;">
     <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon js-copy-qlink" title="复制本题分享链接">${iconSvg("copy", 14)}</button>
-    <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-fav-btn ${isFav ? "is-fav-active" : ""}" title="收藏 (F)">${iconSvg("star", 14)}<span>${isFav ? "已收藏" : "收藏"}</span></button>
-    <button type="button" id="btn-master" class="qs-btn qs-btn--ghost qs-btn--sm ${isMastered ? "is-master-active" : ""}" title="斩题 (M)">${iconSvg("check", 14)}<span>${isMastered ? "已斩题" : "斩题"}</span></button>
+    <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-fav-btn ${isFav ? "is-fav-active" : ""}" title="收藏 (F)" aria-label="${isFav ? "取消收藏" : "收藏"}">${iconSvg("star", 14)}<span>${isFav ? "已收藏" : "收藏"}</span></button>
+    <button type="button" id="btn-master" class="qs-btn qs-btn--ghost qs-btn--sm ${isMastered ? "is-master-active" : ""}" title="斩题 (M)" aria-label="${isMastered ? "取消斩题" : "斩题"}">${iconSvg("check", 14)}<span>${isMastered ? "已斩题" : "斩题"}</span></button>
   </div>
 `;
 
