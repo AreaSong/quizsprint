@@ -342,13 +342,17 @@ export const bindFeedbackInboxCard = (container, { filter = {}, onFilter, onRefr
         const res = await apiRequest(`/api/admin/feedback/${encodeURIComponent(id)}`, { fresh: true, signal });
         if (signal?.aborted) return;
         let detail = res.item;
+        let markedRead = false;
         if (detail?.status === "unread") {
           const upd = await apiRequest(`/api/admin/feedback/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify({ status: "read" }), signal });
           if (signal?.aborted) return;
           detail = upd.item || { ...detail, status: "read" };
-          await onRefresh?.();
+          markedRead = true;
         }
-        if (detail && !signal?.aborted) openFeedbackDetailModal(detail, { onSaved: onRefresh, onTraceRequestId });
+        if (detail && !signal?.aborted) {
+          openFeedbackDetailModal(detail, { onSaved: onRefresh, onTraceRequestId });
+          if (markedRead) onRefresh?.();
+        }
       } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
       return;
     }

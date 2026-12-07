@@ -174,7 +174,7 @@ const maybeAutoPopup = (items, info) => {
   if (document.body.classList.contains("exam-immersive-mode")
     || document.body.classList.contains("focus-mode")
     || document.body.classList.contains("immersive-mode")) return;
-  if (document.querySelector(".modal-backdrop") || !document.getElementById("site-modal")?.hidden) return;
+  if (document.querySelector(".modal-backdrop:not([hidden])")) return;
   const target = items.find((x) => x.popup || x.priority === "urgent");
   if (!target) return;
   const seen = storageGetJson(SEEN_POPUP_KEY, {}) || {};

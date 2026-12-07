@@ -47,7 +47,7 @@ AI 和安全 Webhook 共用 `lib/services/outbound-http.mjs` 执行地址校验�
 - **题库与内容**：`subjects`、`banks`、`questions`（支持 0~9 共 10 种题型，含实操答案图分离与交互实验脱敏）。
 - **用户与学情**：`users`、`user_progress`（`study_seconds` 独立列防覆盖）、`user_daily_stats`、`question_wrong_stats`。
 - **在线考试与隐形盲水印**：`exams`、`exam_sessions`（防作弊开考会话/单端租约/切屏/超时）、`exam_submissions`、`watermark_traces`（48px 隐形数字盲水印溯源档案）。
-- **组织与分级权限**：`org_units`（4 级树：校/院/专业/班）、`org_managers`（多对多兼管）、`scoped_api_keys`。
+- **组织与分级权限**：`org_units`（4 级树：学院/专业/年级/班级）、`org_managers`（多对多兼管）、`scoped_api_keys`。
 - **安全与会话**：`user_sessions`（支持即时吊销/踢下线）、`user_trusted_devices`、`invite_codes`、`ip_rules`、`ip_geo_cache`、`security_events`、`login_logs`、`audit_logs`。
 - **站点与反馈**：`kv_store`（站点配置、内容更新动态、已读游标、自动备份配置、安全策略等 JSON 键值）、`user_feedback`。
 

@@ -21,11 +21,12 @@ export const exportSubmissionsCsv = (examTitle, subs) => {
   a.click();
 };
 
-const formatDetailAnswer = (d) => (
-  String(d.type) === "9"
-    ? (d.selected?.length ? `已提交交互实验作答（得分率 ${Math.round(Number(d.ratio || 0) * 100)}%）` : "未作答")
-    : ((d.selected || []).join(" | ") || "未作答")
-);
+const formatDetailAnswer = (d) => {
+  const list = Array.isArray(d.selected) ? d.selected : (d.selected ? [String(d.selected)] : []);
+  return String(d.type) === "9"
+    ? (list.length ? `已提交交互实验作答（得分率 ${Math.round(Number(d.ratio || 0) * 100)}%）` : "未作答")
+    : (list.join(" | ") || "未作答");
+};
 
 const renderGradeDetail = (modal, { exam, sub, subs, onBack, onSaved, onOpenSub }) => {
   let onlySubj = sub.details.some((d) => d.type === "4" || d.type === "6" || d.needManual);

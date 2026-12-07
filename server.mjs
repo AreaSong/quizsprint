@@ -101,6 +101,10 @@ const readBody = async (req) => {
 
 const requireAdmin = (req, res) => {
   if (isAdminRequest(req, userStore.getApiKey(), userStore)) return true;
+  if (getUserFromRequest(req, userStore) || resolveScopedApiKeyFromReq(req, DATA_DIR)) {
+    sendJson(res, 403, { code: 403, msg: "当前账号权限不足，仅限超级管理员操作" });
+    return false;
+  }
   sendJson(res, 401, { code: 401, msg: "需要管理员登录或有效 X-API-Key" });
   return false;
 };

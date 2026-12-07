@@ -91,6 +91,7 @@ export const renderSystemView = async (container, ctx) => {
   let apiUi = { mode: "curated", revealKey: false, lang: "curl", group: "all", method: "ALL", q: "", openAll: false };
   let serverErrors = [];
   let serverErrQuery = "";
+  let activeSerrCtrl = null;
   let feedbackItems = [];
   let feedbackUnread = 0;
   let feedbackFilter = { status: "", kind: "", q: "" };
@@ -397,7 +398,7 @@ export const renderSystemView = async (container, ctx) => {
       await loadAll(true);
       renderPage();
     }, { announcements: siteConfig.announcements || [], onGoSecurity: () => ctx.onNavigate?.("security", { tab: "policy" }), signal: pSig });
-    const serrCtrl = bindServerErrorsCard(container, {
+    activeSerrCtrl = bindServerErrorsCard(container, {
       errors: serverErrors,
       signal: pSig,
       onQuery: async (q) => {
@@ -421,7 +422,7 @@ export const renderSystemView = async (container, ctx) => {
       signal: pSig,
       onTraceRequestId: async (reqId) => {
         if (!reqId) return;
-        await serrCtrl?.searchByReqId(reqId);
+        await activeSerrCtrl?.searchByReqId(reqId);
         const card = container.querySelector("#sys-serr-card");
         if (card) {
           card.classList.remove("is-flash");

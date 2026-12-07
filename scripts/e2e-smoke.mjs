@@ -298,7 +298,7 @@ const run = async () => {
       return { oldResult, newStatus, username: user?.username || "", authNotice, bankUnlockCleared: !getBankPassword("e2e-cache-fixture") };
     })()`);
     assert.deepEqual(switchedSession, {
-      oldResult: "AbortError", newStatus: 401, username: "e2e_stu1", authNotice: "credentials-changed", bankUnlockCleared: true
+      oldResult: "AbortError", newStatus: 403, username: "e2e_stu1", authNotice: "credentials-changed", bankUnlockCleared: true
     });
     await cdp.evalJs(`location.hash = "#banks"; location.reload();`);
 
