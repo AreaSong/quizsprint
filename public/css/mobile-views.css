@@ -142,26 +142,49 @@
   #modal-sheet-body .sheet-grid { grid-template-columns: repeat(6, 1fr); gap: 6px; max-height: 44dvh; }
   .sheet-cell { height: 34px; }
 
-  /* === 2. 题库中心（#banks）：工作台与工具栏收紧 === */
+  /* === 2. 题库中心（#banks）与在线考试（#exams）：工具栏纯图标视图切换 + 双行满宽收口 === */
   .subject-ov-prog { flex: 1; min-width: 90px; }
   .wb-sub { -webkit-line-clamp: 2; }
   .wb-primary-cta, .wb-alt-cta { height: 36px; }
   .wb-action-row { padding: 7px 6px; }
-  .banks-filter-input { flex: 1 1 100%; min-width: 0; width: 100%; }
+  .banks-filter-input { flex: 1 1 160px; min-width: 0; width: auto; }
+  .ex-toolbar { gap: 7px; }
+  .ex-tb-right { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; width: 100%; }
+  .ex-tb-right #ex-kw { order: -2; flex: 1 1 calc(100% - 76px); width: auto; min-width: 0; }
+  .ex-tb-right .qs-seg { order: -1; flex: none; }
+  .ex-tb-right #ex-create-btn { order: 1; }
+  .ex-tb-right #ex-my-subs-btn { order: 2; }
+  .ex-tb-right #ex-wm-reveal-btn { order: 3; border-color: var(--line); }
+  .ex-tb-right > .qs-btn {
+    flex: 1 1 28%;
+    min-width: 0;
+    justify-content: center;
+    padding: 0 6px;
+    font-size: 0.76rem;
+    white-space: nowrap;
+  }
 
   /* === 3. 正式考场（#exams）：精简移动端沉浸顶栏 === */
   .er-imm-bar { padding: 8px 10px !important; gap: 6px !important; }
   .er-fs-banner { padding: 6px 10px; font-size: 0.76rem; gap: 8px; }
 
-  /* === 4. 学习中心（#stats / #learning / #ranking） === */
+  /* === 4. 学习中心（#stats / #learning / #ranking）：筛选等宽齐平 === */
   .kpi-grid { gap: 8px; }
   .kpi-card { padding: 9px 11px; border-radius: 10px; }
   .kpi-icon { width: 22px; height: 22px; border-radius: 6px; }
   .kpi-val { font-size: 1.1875rem; margin-top: 2px; line-height: 1.2; }
   .kpi-sub { margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rank-row { padding: 5px 8px; gap: 4px; }
+  .learn-toolbar { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px !important; }
+  .learn-toolbar .qs-select-trigger { width: 100%; min-width: 0; }
+  .learn-toolbar .learn-search-wrap { grid-column: 1 / -1; width: 100%; }
   /* 修复 #learning 搜索框放大镜与输入文字重叠 */
   #learn-kw { padding-left: 30px !important; }
+  .rk-subbar > .row-gap { gap: 6px !important; }
+  .rk-subbar > .row-gap > .row-gap:first-child { width: 100%; align-items: center; }
+  .rk-subbar .qs-seg-btn { padding: 4px 8px; font-size: 0.76rem; }
+  .rk-search-wrap { flex: 1 1 100%; width: 100% !important; max-width: none !important; }
+  .rk-search-wrap input { width: 100%; }
   /* 考试走势图 SVG 保持清晰可读尺寸并支持平滑横滑 */
   .stats-chart-block .stats-svg-scroll,
   .stats-exam-chart-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -172,8 +195,13 @@
   .ranking-table td:nth-child(2) .row-gap { flex-wrap: nowrap; white-space: nowrap; }
   .ranking-table .avatar-circle { flex: none; }
 
-  /* === 5. 搜题中心（#search）与试题管理（#manage）筛选控件 === */
-  #search-bank, #search-type, #f-type, #f-chapter { flex: 1 1 42%; min-width: 0; }
+  /* === 5. 搜题中心（#search）与试题管理（#manage）：等宽筛选网格与动作行 === */
+  .search-filter-selects { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+  .search-filter-selects .qs-select-trigger { width: 100%; min-width: 0; }
+  .search-bar-btns { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; }
+  .search-bar-btns .qs-btn { width: 100%; justify-content: center; padding: 0 6px; font-size: 0.78rem; }
+  .manage-filters-group { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; }
+  .manage-filters-group .qs-select-trigger { width: 100%; min-width: 0; padding: 4px 7px; font-size: 0.76rem; }
   #search-input, #f-kw, #imp-bank, #imp-chapter { min-width: 0 !important; max-width: 100%; }
   #search-input, #f-kw { flex: 1 1 100% !important; }
   .search-summary { padding: 10px 11px; gap: 8px; }
@@ -241,11 +269,40 @@
   .q-head .js-fav-btn > span,
   .q-head #btn-master > span { display: none; }
 
-  /* 题库中心工具栏：把筛选输入框与视图切换紧凑排布 */
+  /* 视图切换分段器（横条/卡片）在手机端转为纯图标，与搜索框/管理按钮完美同行 */
+  .banks-tb-right .qs-seg-btn,
+  .ex-tb-right .qs-seg-btn {
+    width: 30px;
+    min-width: 30px;
+    height: 30px;
+    padding: 0;
+    justify-content: center;
+  }
+  .banks-tb-right .qs-seg-btn > span,
+  .ex-tb-right .qs-seg-btn > span { display: none; }
+
+  /* 题库中心工具栏：搜索框 + 纯图标视图切换 + 管理按钮三者齐平单行 */
   .banks-toolbar { gap: 7px; }
-  .banks-tb-right { gap: 6px; }
-  .banks-tb-right .banks-filter-input { flex: 1 1 160px; width: auto; }
-  .banks-tb-right .qs-seg { flex: none; }
+  #banks-count-lbl { display: none; }
+  .banks-tb-right { gap: 6px; flex-wrap: nowrap; width: 100%; }
+  .banks-tb-right .banks-filter-input { flex: 1 1 0; width: auto; min-width: 0; }
+  .banks-tb-right .qs-seg,
+  .banks-tb-right .qs-menu-wrap { flex: none; }
+
+  /* 管理后台子栏：试题管理（题库 + 齿轮纯图标 + 单题录入）单行齐平；组织与学员双按钮等宽 */
+  #admin-subbar-actions:has(#m-bank-select) { flex-wrap: nowrap !important; width: 100%; gap: 6px; }
+  #admin-subbar-actions:has(#m-bank-select) .qs-select-trigger { flex: 1 1 0; min-width: 0; }
+  #admin-subbar-actions [data-qs-menu-id="manage-tools"] .js-qs-menu-trigger {
+    width: 32px;
+    min-width: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+  #admin-subbar-actions [data-qs-menu-id="manage-tools"] .js-qs-menu-trigger > span,
+  #admin-subbar-actions [data-qs-menu-id="manage-tools"] .js-qs-menu-trigger > svg:last-child { display: none; }
+  #admin-subbar-actions #btn-add-one { flex: none; padding: 0 9px; white-space: nowrap; }
+  #admin-subbar-actions:has(#usr-add-btn) { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+  #admin-subbar-actions:has(#usr-add-btn) .qs-btn { width: 100%; justify-content: center; }
 
   /* 个人中心 2FA 二维码与关于页反馈弹窗头部收齐 */
   .acct-2fa-box { justify-content: center; }
@@ -309,13 +366,37 @@
   .org-graph-controls::-webkit-scrollbar { display: none; }
   .org-graph-controls .qs-btn { flex: none; }
 
+  /* #users 账号筛选与组织架构动作条：等宽双列收口，消灭半行留白 */
+  .users-filter-row { display: grid !important; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+  .users-filter-row .qs-select-trigger,
+  .users-org-filter,
+  .users-org-filter .qs-select-trigger { width: 100% !important; max-width: none !important; min-width: 0; }
+  .users-filter-row .manage-search-wrap,
+  #usr-reg-chip-wrap { grid-column: 1 / -1; width: 100%; }
+  .usr-reg-chip { width: 100%; justify-content: space-between; }
+  .sec-bar-card > .row-gap:first-child { flex-wrap: nowrap !important; overflow-x: auto; max-width: 100%; scrollbar-width: none; padding-bottom: 2px; }
+  .sec-bar-card > .row-gap:first-child::-webkit-scrollbar { display: none; }
+  .sec-bar-card > .row-gap:first-child > * { flex: none; }
+  .sec-bar-card > .row-gap:last-child { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+  .sec-bar-card > .row-gap:last-child .qs-btn { width: 100%; justify-content: center; }
+  #org-scoped-keys-btn { border-color: var(--line); }
+
+  /* #security 在线会话工具栏：统计胶囊单行横滑 + 搜索框满宽 + 操作同行 */
+  #ses-stats { flex-wrap: nowrap !important; overflow-x: auto; max-width: 100%; scrollbar-width: none; padding-bottom: 2px; }
+  #ses-stats::-webkit-scrollbar { display: none; }
+  #ses-stats > * { flex: none; }
+  .ll-toolbar > .row-gap { width: 100%; }
+  .ll-toolbar #ses-kw { flex: 1 1 100% !important; width: 100%; min-width: 0 !important; }
+
   /* #security 登录轨迹与审计日志：风险左色条移至卡片 tr，不压住首列文字 */
   table.mobile-card-table tbody tr.ll-row.is-fail { border-left: 3px solid var(--bad, #dc2626); }
   table.mobile-card-table tbody tr.ll-row.is-risk { border-left: 3px solid #f59e0b; }
   table.mobile-card-table tbody tr.ll-row td:first-child { box-shadow: none !important; }
 
-  /* #system 反馈收件箱：防止分段筛选器右溢出裁切 */
+  /* #system 反馈收件箱：分类分段器满宽 + 搜索框与筛选按钮严格同行不掉孤儿 */
   .sys-fb-toolbar > .row-gap { width: 100%; justify-content: flex-start !important; flex-wrap: wrap; }
-  .sys-fb-toolbar #fb-filter-q { flex: 1 1 150px; width: auto !important; min-height: 36px; height: auto !important; }
-  .sys-fb-toolbar .sys-fpol-seg { max-width: 100%; }
+  .sys-fb-toolbar .sys-fpol-seg { flex: 1 1 100%; max-width: 100%; display: flex; }
+  .sys-fb-toolbar .sys-fpol-seg .qs-seg-btn { flex: 1 1 0; justify-content: center; }
+  .sys-fb-toolbar #fb-filter-q { flex: 1 1 0; width: auto !important; min-width: 0; min-height: 36px; height: auto !important; }
+  .sys-fb-toolbar #fb-search-btn { flex: none; }
 }

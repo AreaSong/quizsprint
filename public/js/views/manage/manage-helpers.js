@@ -50,6 +50,7 @@ export const buildManageSubbarActionsHtml = (bank, banks, isAdmin) => {
   const toolsMenuHtml = isAdmin ? renderActionMenuHtml({
     menuId: "manage-tools",
     label: "题库工具",
+    title: "题库工具",
     icon: "settings",
     variant: "secondary",
     size: "sm",

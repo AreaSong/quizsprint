@@ -98,6 +98,8 @@
     height: auto;
   }
   .badge, .type-pill, .cat-pill, .tag-pill { padding: 2px 6px; }
+  /* 移动端隐藏桌面快捷键提示徽标，释放搜索框右侧空间防截断占位文案 */
+  .search-kbd-hint { display: none !important; }
 
   /* 3. 顶栏与管理员态防碰撞 */
   .topbar-inner { height: calc(48px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 10px 0; gap: 6px; }
