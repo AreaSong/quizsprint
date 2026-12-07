@@ -394,7 +394,7 @@ export const renderExamTrendTabHtml = (examTrend = [], user = null, { limit = "a
         </div>
         ${filteredRows.length ? `
           <div class="qs-table-wrap">
-            <table class="data-table exam-table">
+            <table class="data-table exam-table mobile-card-table">
               <thead>
                 <tr>
                   <th>考试名称</th>
@@ -409,16 +409,16 @@ export const renderExamTrendTabHtml = (examTrend = [], user = null, { limit = "a
               <tbody>
                 ${filteredRows.map((e) => `
                   <tr class="exam-row js-stat-exam-detail" data-sid="${escapeHtml(e.submissionId)}" title="点击查看答卷明细">
-                    <td>
+                    <td data-label="考试名称">
                       <strong>${escapeHtml(e.title)}</strong>
                       ${e.manualGraded ? "" : '<span class="muted-text" style="font-size:0.72rem;margin-left:6px;">· 待核分</span>'}
                     </td>
-                    <td><strong style="color:${e.passed ? "var(--ok)" : "var(--bad)"};">${e.score} / ${e.totalScore} 分</strong></td>
-                    <td>${e.correctCount}/${e.totalCount} 题 <span class="muted-text">· ${e.accuracy}%</span></td>
-                    <td>${formatDur(e.usedSeconds)}</td>
-                    <td class="${e.tabSwitches > 0 ? "" : "muted-text"}">${e.tabSwitches} 次</td>
-                    <td class="muted-text" style="white-space:nowrap;">${escapeHtml(formatShanghaiDateTime(e.submittedAt).slice(0, 16) || String(e.submittedAt || "").slice(0, 16).replace("T", " "))}</td>
-                    <td style="text-align:right;"><span class="stats-link-btn">查看 →</span></td>
+                    <td data-label="成绩"><strong style="color:${e.passed ? "var(--ok)" : "var(--bad)"};">${e.score} / ${e.totalScore} 分</strong></td>
+                    <td data-label="答对 / 正确率">${e.correctCount}/${e.totalCount} 题 <span class="muted-text">· ${e.accuracy}%</span></td>
+                    <td data-label="用时">${formatDur(e.usedSeconds)}</td>
+                    <td data-label="切屏" class="${e.tabSwitches > 0 ? "" : "muted-text"}">${e.tabSwitches} 次</td>
+                    <td data-label="交卷时间" class="muted-text" style="white-space:nowrap;">${escapeHtml(formatShanghaiDateTime(e.submittedAt).slice(0, 16) || String(e.submittedAt || "").slice(0, 16).replace("T", " "))}</td>
+                    <td data-label="答卷" style="text-align:right;"><span class="stats-link-btn">查看 →</span></td>
                   </tr>
                 `).join("")}
               </tbody>

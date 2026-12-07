@@ -357,8 +357,9 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
     }
     const lockEl = container.querySelector("#er-fs-lock");
     if (lockEl) lockEl.hidden = !strictFs || fs || finished;
+    const canFs = Boolean(document.fullscreenEnabled || document.webkitFullscreenEnabled);
     const banner = container.querySelector("#er-fs-banner");
-    if (banner) banner.hidden = strictFs || fs || finished;
+    if (banner) banner.hidden = !canFs || strictFs || fs || finished;
   };
   const onFsChange = () => { if (!finished) syncFsUi(true); };
 

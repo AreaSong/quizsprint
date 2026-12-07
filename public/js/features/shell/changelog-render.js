@@ -276,7 +276,7 @@ export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount
         <h3 style="margin:0;">版本与更新日志</h3>
         <span class="qs-tag qs-tag--ok">v${escapeHtml(info?.version || "2.0.0")}</span>
       </div>
-      <div class="row-gap" style="gap:8px;flex:1;justify-content:flex-end;min-width:0;">
+      <div class="row-gap cl-modal-head-right" style="gap:8px;flex:1;justify-content:flex-end;min-width:0;">
         <div class="cl-search-wrap">
           <input id="cl-search-q" type="text" autocomplete="off" placeholder="实时搜索全版本更新关键词…">
           <button type="button" id="cl-search-clear" class="cl-search-clear" title="清空搜索 (Esc)" hidden>×</button>
@@ -311,7 +311,7 @@ export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount
         <span class="qs-toggle"><input type="checkbox" id="cl-auto-pop" class="qs-toggle-input" ${autoPopup ? "checked" : ""}><span class="qs-toggle-track" aria-hidden="true"></span></span>
         <span>有新更新时自动弹出提示</span>
       </label>
-      <span class="muted-text" style="font-size:0.74rem;">↑/↓ 切换版本 · 点击条目展开详情 · Esc 关闭</span>
+      <span class="muted-text cl-foot-kbd" style="font-size:0.74rem;">↑/↓ 切换版本 · 点击条目展开详情 · Esc 关闭</span>
     </div>
   </div>
 `;

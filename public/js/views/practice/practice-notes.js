@@ -245,8 +245,10 @@ export const restoreQuestionScroll = (container, snap, { changed, justAnswered }
 const SWIPE_IGNORE_SELECTOR = [
   "input", "textarea", "select", "pre", "table", ".table-wrap",
   "img", ".q-img", ".md-img-wrap", ".answer-img-wrap",
-  ".md-math", ".md-code-block", ".embedded-lab-slot", "svg", "canvas",
-  ".order-item", ".match-chip", ".match-slot", ".match-board", "[draggable=\"true\"]"
+  ".md-math", ".md-code-block", ".embedded-lab-slot", ".lab-svg-wrap",
+  ".se-lab-stage", ".lab-studio-shell", ".pert-float-editor", ".pert-grid-box",
+  "svg", "canvas", ".order-item", ".match-chip", ".match-slot", ".match-board",
+  "[draggable=\"true\"]"
 ].join(", ");
 
 const hasHorizontalScrollAncestor = (target, rootEl) => {

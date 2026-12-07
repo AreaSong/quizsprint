@@ -5,7 +5,7 @@ import { iconSvg } from "../../ui/icons.js";
 
 const renderTraceResultHtml = (decoded, trace, lookupErr = "") => {
   if (!decoded) {
-    return `<div class="wm-scan-empty muted-text">点击「选择截图」或直接按 <strong>Ctrl / Cmd + V</strong> 粘贴考场或管理后台截图（哪怕仅截取 100×100 像素的纯空白区域即可自动解码）</div>`;
+    return `<div class="wm-scan-empty muted-text"><span>点击「选择截图」或直接按 <strong>Ctrl / Cmd + V</strong> 粘贴考场或管理后台截图（哪怕仅截取 100×100 像素的纯空白区域即可自动解码）</span></div>`;
   }
   if (!decoded.ok) {
     return `
@@ -104,8 +104,8 @@ export const openWatermarkRevealDialog = (modalEl = document.getElementById("sit
           </div>
           <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
             <div class="qs-seg" role="tablist">
-              <button type="button" class="qs-seg-item is-active" data-wm-tab="decode">自动解码溯源</button>
-              <button type="button" class="qs-seg-item" data-wm-tab="visual">高通显影预览</button>
+              <button type="button" class="qs-seg-btn is-active" data-wm-tab="decode">自动解码溯源</button>
+              <button type="button" class="qs-seg-btn" data-wm-tab="visual">高通显影预览</button>
             </div>
           </div>
         </div>

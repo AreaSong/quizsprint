@@ -150,7 +150,9 @@ export const mountOrgPanel = async (host, { onOrgChanged } = {}) => {
   let units = [];
   let isSuperAdmin = false;
   let candidates = [];
-  let displayMode = storageGet("qs_org_view_mode") === "graph" ? "graph" : "list";
+  let displayMode = (typeof window !== "undefined" && window.innerWidth <= 860)
+    ? "list"
+    : (storageGet("qs_org_view_mode") === "graph" ? "graph" : "list");
   const graphState = createOrgGraphState();
   let cleanupGraph = null;
 

@@ -93,15 +93,15 @@ export const renderSecurityTabHtml = (_user, ctx = {}) => {
 
 const renderSessionsTableHtml = (sessions) => `
   <div class="table-wrap">
-    <table class="data-table acct-sec-table" style="margin-top:0;">
+    <table class="data-table acct-sec-table mobile-card-table" style="margin-top:0;">
       <thead><tr><th>设备 / 系统</th><th>IP 与归属地</th><th style="width:136px;">最近活跃</th><th style="width:74px;">操作</th></tr></thead>
       <tbody>
         ${sessions.map((s) => `
           <tr>
-            <td>${escapeHtml(s.device || "常用设备")} ${s.isCurrent ? '<span class="qs-tag qs-tag--ok">当前设备</span>' : ""}</td>
-            <td><code>${escapeHtml(s.ip || "-")}</code> <span class="muted-text">${escapeHtml(s.location || "未知")}</span></td>
-            <td class="muted-text" style="white-space:nowrap;" title="最近活跃：${escapeHtml(fmtFull(s.lastSeenAt))}${s.createdAt ? `\n首次登录：${escapeHtml(fmtFull(s.createdAt))}` : ""}">${escapeHtml(fmtShort(s.lastSeenAt))}</td>
-            <td>${s.isCurrent ? '<span class="muted-text">本机</span>' : `<button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-my-kick" data-sid="${escapeHtml(s.id)}">下线</button>`}</td>
+            <td data-label="设备 / 系统">${escapeHtml(s.device || "常用设备")} ${s.isCurrent ? '<span class="qs-tag qs-tag--ok">当前设备</span>' : ""}</td>
+            <td data-label="IP 与归属地"><code>${escapeHtml(s.ip || "-")}</code> <span class="muted-text">${escapeHtml(s.location || "未知")}</span></td>
+            <td data-label="最近活跃" class="muted-text" style="white-space:nowrap;" title="最近活跃：${escapeHtml(fmtFull(s.lastSeenAt))}${s.createdAt ? `\n首次登录：${escapeHtml(fmtFull(s.createdAt))}` : ""}">${escapeHtml(fmtShort(s.lastSeenAt))}</td>
+            <td data-label="操作">${s.isCurrent ? '<span class="muted-text">本机</span>' : `<button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-my-kick" data-sid="${escapeHtml(s.id)}">下线</button>`}</td>
           </tr>
         `).join("") || '<tr><td colspan="4" class="muted-text">暂无在线会话记录</td></tr>'}
       </tbody>
@@ -115,15 +115,15 @@ const renderLoginLogsTableHtml = (logs, filter, expanded) => {
   const restCount = Math.max(0, filtered.length - 10);
   return `
     <div class="table-wrap">
-      <table class="data-table acct-sec-table" style="margin-top:0;">
+      <table class="data-table acct-sec-table mobile-card-table" style="margin-top:0;">
         <thead><tr><th style="width:136px;">时间</th><th style="width:62px;">状态</th><th>IP 与归属地</th><th>设备</th></tr></thead>
         <tbody>
           ${visible.map((l) => `
             <tr>
-              <td class="muted-text" style="white-space:nowrap;" title="${escapeHtml(fmtFull(l.createdAt))}">${escapeHtml(fmtShort(l.createdAt))}</td>
-              <td><span class="${l.status === "success" ? "acct-st-ok" : "acct-st-bad"}">${l.status === "success" ? "成功" : "失败"}</span></td>
-              <td><code>${escapeHtml(l.ip || "-")}</code> <span class="muted-text">${escapeHtml(l.location || "")}</span></td>
-              <td class="muted-text">${escapeHtml(l.device || "-")}</td>
+              <td data-label="时间" class="muted-text" style="white-space:nowrap;" title="${escapeHtml(fmtFull(l.createdAt))}">${escapeHtml(fmtShort(l.createdAt))}</td>
+              <td data-label="状态"><span class="${l.status === "success" ? "acct-st-ok" : "acct-st-bad"}">${l.status === "success" ? "成功" : "失败"}</span></td>
+              <td data-label="IP 与归属地"><code>${escapeHtml(l.ip || "-")}</code> <span class="muted-text">${escapeHtml(l.location || "")}</span></td>
+              <td data-label="设备" class="muted-text">${escapeHtml(l.device || "-")}</td>
             </tr>
           `).join("") || '<tr><td colspan="4" class="muted-text">暂无匹配的登录记录</td></tr>'}
         </tbody>

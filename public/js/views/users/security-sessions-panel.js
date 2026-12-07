@@ -73,7 +73,7 @@ const renderFlatSessionRowsHtml = (sessions) => {
           ${s.isCurrent ? '<span class="qs-tag qs-tag--ok">本机当前</span>' : ""}
         </div>
       </td>
-      <td data-label="设备 / 机型 / 系统">${formatDetailedDeviceHtml(s)}</td>
+      <td data-label="设备 / 机型 / 系统" class="mobile-card-full">${formatDetailedDeviceHtml(s)}</td>
       <td data-label="IP 与归属地">
         <div class="row-gap" style="gap:4px;flex-wrap:wrap;">
           <code>${escapeHtml(s.ip || "-")}</code>
@@ -128,7 +128,7 @@ const renderGroupedRowsHtml = (groups) => {
             ${g.uniqueIps.length > 1 ? `<span class="qs-tag">${g.uniqueIps.length} 个 IP</span>` : ""}
           </div>
         </td>
-        <td data-label="设备 / 机型 / 系统">${renderGroupedDeviceCell(g)}</td>
+        <td data-label="设备 / 机型 / 系统" class="mobile-card-full">${renderGroupedDeviceCell(g)}</td>
         <td data-label="IP 与归属地">
           <div class="row-gap" style="gap:4px;flex-wrap:wrap;">
             <code>${escapeHtml(p.ip || "-")}</code>

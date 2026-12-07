@@ -8,6 +8,7 @@ import { initGlobalModalDismiss } from "./ui/dialog.js";
 import { initDiagnostics } from "./features/shell/diagnostics.js";
 import { initEasterEggs } from "./features/easter/easter-eggs.js";
 import { initNiceSelects } from "./ui/nice-select.js";
+import { scrollActiveTabsIntoView } from "./ui/surfaces.js";
 import { buildHashForRoute, initGlobalHelpers, parseHashLocation } from "./core/router-helper.js";
 import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, openChangelogModal, renderAvatarCircle } from "./features/shell/site-shell.js";
 import { createAdminUpdateWatcher, initSystemAndDisclaimerModals } from "./features/shell/system-modal.js";
@@ -291,7 +292,9 @@ const renderCurrentView = () => {
   loader()
     .then((renderFn) => {
       if (seq !== routeRenderSeq) return;
-      renderFn(appMain, ctx);
+      return Promise.resolve(renderFn(appMain, ctx)).finally(() => {
+        if (seq === routeRenderSeq) scrollActiveTabsIntoView(document);
+      });
     })
     .catch((err) => {
       if (seq !== routeRenderSeq) return;
@@ -375,6 +378,7 @@ document.addEventListener("click", (e) => {
     closeAppearanceDrawer(appearanceMenu);
     navigate(routeBtn.dataset.route);
   }
+  if (e.target.closest(".qs-tab-btn, .learn-top-tab, .admin-sub-btn")) scrollActiveTabsIntoView(document);
 });
 const goHomeEl = document.getElementById("go-home");
 goHomeEl.addEventListener("click", () => navigate("banks"));

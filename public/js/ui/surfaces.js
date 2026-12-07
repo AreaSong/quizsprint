@@ -48,3 +48,24 @@ export const renderTabsHtml = ({
     }).join("")}
   </div>
 `;
+
+/** 将横向可滚页签条中当前激活项温和滚入可视区，避免移动端激活页签被裁切在边缘 */
+export const scrollActiveTabsIntoView = (root = document) => {
+  if (typeof requestAnimationFrame !== "function" || !root?.querySelectorAll) return;
+  requestAnimationFrame(() => {
+    const pairs = [
+      [".qs-tabs", ".qs-tab-btn.is-active, .qs-tab-btn.active"],
+      [".learn-top-nav-slot", ".learn-top-tab.is-active"],
+      [".admin-subbar-left", ".admin-sub-btn.active"]
+    ];
+    for (const [wrapSel, activeSel] of pairs) {
+      root.querySelectorAll(wrapSel).forEach((wrap) => {
+        if (wrap.scrollWidth <= wrap.clientWidth + 2) return;
+        const active = wrap.querySelector(activeSel);
+        if (!active) return;
+        const target = active.offsetLeft - Math.max(12, Math.round((wrap.clientWidth - active.offsetWidth) / 2));
+        wrap.scrollLeft = Math.max(0, target);
+      });
+    }
+  });
+};

@@ -1,4 +1,4 @@
-/* 控件等比例紧凑化（保持标准阅读字号，仅按视口缩小按钮/输入框/留白壳体）与移动端左右滑动轨道适配 */
+/* 全局外壳、底层滚动架构、弹窗与移动端基础控件适配（仅作用于窄屏/平板断点，桌面端 1440×900 零影响） */
 .appearance-mobile-links { display: none; }
 
 @media (max-width: 1120px) {
@@ -13,8 +13,27 @@
 }
 
 @media (max-width: 960px) {
+  /* 1. 全站移动端统一由 .app-main 纵向流式滚动，根治 .qs-pane Flex 塌陷与底栏叠压列表 */
   .app-main { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
   .app-main.practice-full { padding: 10px 12px calc(116px + env(safe-area-inset-bottom)); }
+  .view-frame,
+  .view-scroll,
+  .app-main > .qs-pane,
+  .app-main > .qs-pane > .qs-pane-body,
+  .qs-pane.manage-main-pane,
+  .qs-pane.import-main-pane,
+  .qs-pane.search-main-pane,
+  .practice-shell,
+  .practice-shell .practice-layout,
+  .practice-shell .question-box,
+  .q-body-scroll,
+  .aside-body-scroll {
+    flex: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
   .practice-shell .practice-layout,
   .practice-shell.aside-collapsed .practice-layout {
     grid-template-columns: minmax(0, 1fr) !important;
@@ -25,11 +44,6 @@
   .mobile-only-inline { display: inline !important; }
   .desktop-only-lbl { display: none !important; }
   .mobile-sheet-trigger, .mobile-only-btn { display: inline-flex !important; }
-  .view-frame, .view-scroll, .practice-shell, .practice-shell .practice-layout,
-  .practice-shell .question-box, .q-body-scroll, .aside-body-scroll {
-    flex: none !important; height: auto !important; min-height: 0 !important;
-    max-height: none !important; overflow: visible !important;
-  }
   .practice-shell .question-box { width: 100%; min-width: 0; max-width: none; touch-action: pan-y; }
 }
 
@@ -44,27 +58,97 @@
 
 @media (max-width: 860px) {
   button, a, select, input, textarea, .option-item, .mode-tile, .m-tab-btn {
-    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 
-  /* 仅缩小控件框体与内边距，保持阅读文字字号清晰 */
-  .btn { padding: 5px 10px; border-radius: 7px; gap: 4px; }
-  .btn.tiny { min-height: 26px; padding: 3px 8px; border-radius: 6px; gap: 3px; }
-  input:not([type="checkbox"]):not([type="radio"]), select, textarea, .qs-select-trigger { padding: 5px 8px; border-radius: 7px; }
-  .badge, .type-pill, .cat-pill, .tag-pill { padding: 1px 6px; }
+  /* 2. 基础控件触控热区与 iOS Safari 16px 防自动缩放（不覆盖带前缀图标输入框的左侧内边距） */
+  .btn { padding: 6px 11px; border-radius: 7px; gap: 4px; }
+  .btn.tiny { min-height: 30px; padding: 3px 9px; border-radius: 6px; gap: 3px; }
+  .qs-btn--sm { min-height: 30px; }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+    border-radius: 7px;
+  }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not(#learn-kw):not(.org-gsearch-input):not(#cl-search-q):not(#docs-search),
+  select,
+  textarea,
+  .qs-select-trigger {
+    padding-top: 5px;
+    padding-bottom: 5px;
+  }
+  .banks-filter-input,
+  .cl-search-wrap input,
+  .docs-search-box input,
+  .search-input-wrap,
+  .manage-search-wrap,
+  .manage-select-sm,
+  .import-chapter-input,
+  .org-gsearch-input {
+    min-height: 36px;
+    height: auto;
+  }
+  .badge, .type-pill, .cat-pill, .tag-pill { padding: 2px 6px; }
 
-  .topbar-inner { height: calc(48px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 10px 0; }
+  /* 3. 顶栏与管理员态防碰撞 */
+  .topbar-inner { height: calc(48px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 10px 0; gap: 6px; }
+  .brand-logo { gap: 6px; padding: 3px 4px 3px 0; min-width: 0; }
   .brand-icon { width: 26px; height: 26px; border-radius: 7px; }
-  .appearance-trigger { height: 28px; padding: 0 8px 0 6px; font-size: 0.75rem; }
-  .topbar-admin-btn { height: 28px; padding: 0 9px; font-size: 0.75rem; }
-  .avatar-btn { max-width: 136px; padding: 2px 8px 2px 4px; gap: 5px; }
+  .brand-text { min-width: 0; }
+  .brand-text strong { font-size: 0.92rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar-right { gap: 5px; }
+  .appearance-trigger { height: 30px; padding: 0 8px 0 6px; font-size: 0.75rem; }
+  .topbar-admin-btn { height: 30px; padding: 0 8px; font-size: 0.75rem; }
+  .avatar-btn { max-width: 132px; padding: 2px 8px 2px 4px; gap: 5px; }
   .avatar-btn > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .avatar-circle { width: 21px; height: 21px; }
+  /* 仅缩小顶栏小头像且禁止 Flex 压扁，避免误伤个人中心 52px 大头像与排行榜头像 */
+  .app-topbar .avatar-circle { width: 21px; height: 21px; flex: none; }
 
-  .admin-subbar-inner { padding: 6px 10px; scrollbar-width: none; }
-  .admin-subbar-inner::-webkit-scrollbar { display: none; }
+  /* 4. 顶部通告条：收紧为单行不溢出，保障「全部 N 条」与关闭按钮始终完整可见 */
+  .announcement-bar {
+    padding: 6px 10px;
+    gap: 6px;
+    min-height: 34px;
+    font-size: 0.78rem;
+  }
+  #site-announcement-text { flex: 1 1 auto; min-width: 0; overflow: hidden; display: flex; align-items: center; }
+  .ann-bar-main { width: 100%; flex-wrap: nowrap; overflow: hidden; gap: 6px; }
+  .ann-bar-txt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #site-announcement-close { flex: none; min-width: 28px; min-height: 28px; padding: 0; justify-content: center; }
+
+  /* 5. 管理后台子栏瘦身：隐藏与底部 Tab 栏重复的「返回学习空间」，支持横滑与换行操作槽 */
+  .admin-subbar-inner {
+    padding: 0 10px;
+    min-height: 0;
+    gap: 0;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .admin-subbar-left {
+    width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    gap: 2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .admin-subbar-left::-webkit-scrollbar { display: none; }
+  .admin-sub-btn { flex: none; padding: 9px 10px 8px; font-size: 0.8125rem; }
+  .admin-subbar-center { display: none !important; }
+  .admin-subbar-right {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 6px 0 7px;
+    border-top: 1px dashed var(--line);
+  }
+  .admin-subbar-right:empty { display: none; }
   .admin-subbar-inner .side-label { display: none; }
 
+  /* 6. 全局浮窗与安全区留白 */
   .appearance-popover {
     left: 10px !important;
     right: 10px !important;
@@ -77,10 +161,10 @@
   #user-dropdown { max-width: calc(100vw - 20px); max-height: calc(100dvh - 70px); overflow-y: auto; z-index: 58; }
 
   .panel { padding: 11px 12px; border-radius: 11px; }
-  .app-main { padding: 9px 10px calc(62px + env(safe-area-inset-bottom)); }
-  .app-main.practice-full { padding: 8px 10px calc(106px + env(safe-area-inset-bottom)); }
-  body.focus-mode .app-main { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
-  body.immersive-mode .app-main { padding: 0 0 calc(64px + env(safe-area-inset-bottom)); }
+  .app-main { padding: 10px 10px calc(76px + env(safe-area-inset-bottom)); }
+  .app-main.practice-full { padding: 8px 10px calc(116px + env(safe-area-inset-bottom)); }
+  body.focus-mode .app-main { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  body.immersive-mode .app-main { padding: 0 0 calc(68px + env(safe-area-inset-bottom)); }
 
   .mobile-tabbar {
     background: var(--surface);
@@ -88,7 +172,7 @@
     gap: 3px;
   }
   .m-tab-btn {
-    min-height: 38px; padding: 3px 2px; border-radius: 8px; gap: 1px;
+    min-height: 40px; padding: 3px 2px; border-radius: 8px; gap: 1px;
     transition: background-color .14s ease, color .14s ease;
   }
   .m-tab-btn svg { width: 16px; height: 16px; }
@@ -96,100 +180,55 @@
 
   .toast-container { top: calc(50px + env(safe-area-inset-top)); bottom: auto; left: 10px; right: 10px; align-items: center; pointer-events: none; }
   .toast { max-width: 100%; text-align: center; padding: 7px 12px; }
-
-  /* 刷题页紧凑工具栏、缩窄控件盒体与吸底切题栏 */
-  .practice-toolbar { gap: 6px; margin-bottom: 8px; }
-  .bank-select-inline, .toolbar-bank-name { flex: 1 1 130px; min-width: 0; max-width: 100%; height: 28px; padding: 3px 8px; }
-  .toolbar-sub-select { width: 100%; padding: 4px 8px; }
-
-  .question-box { padding: 11px 12px; border-radius: 11px; }
-  .q-head { flex-wrap: nowrap; gap: 6px; }
-  .q-head > .row-gap:first-child { min-width: 0; gap: 5px; }
-  .q-head > .row-gap:last-child { flex-wrap: nowrap; flex-shrink: 0; gap: 5px; }
-  .q-title { margin: 9px 0 11px; line-height: 1.62; }
-  .options-list { gap: 7px; }
-  .option-item { min-height: 40px; padding: 8px 11px; gap: 8px; border-radius: 8px; align-items: center; }
-  .opt-key { width: 21px; height: 21px; }
-  .answer-box { margin-top: 10px; padding: 10px 11px; border-radius: 8px; }
-  .answer-box > .row-gap { gap: 6px; }
-
-  .practice-nav-footer {
-    position: fixed; left: 0; right: 0; bottom: calc(45px + env(safe-area-inset-bottom)); z-index: 44;
-    display: flex; flex-wrap: nowrap !important; align-items: center; justify-content: space-between; gap: 5px;
-    background: var(--surface);
-    border-top: 1px solid var(--line);
-    padding: 5px 10px !important; margin-top: 0 !important;
-  }
-  /* 移动端避让底部刷题切题栏，避免诊断录制条重叠 */
   .diag-rec-bar { bottom: calc(104px + env(safe-area-inset-bottom)); }
-  .practice-nav-footer .js-fav-btn { display: none !important; }
-  .practice-nav-footer .qs-btn { min-height: 30px; padding: 0 9px; white-space: nowrap; flex-shrink: 0; }
-  .practice-nav-footer .p-nav-btn { min-width: 0; height: 32px; padding: 0 11px; }
-  body.focus-mode .practice-nav-footer, body.immersive-mode .practice-nav-footer {
-    bottom: 0; padding-bottom: calc(6px + env(safe-area-inset-bottom)) !important;
-  }
-  body.immersive-mode .immersive-bar { padding: 8px 10px; gap: 6px; flex-wrap: wrap; }
-  body.immersive-mode .immersive-bar > .row-gap:first-child { min-width: 0; }
-  body.immersive-mode .immersive-bar strong { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  body.immersive-mode .immersive-bar > .row-gap:last-child { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
-  #modal-sheet-body .sheet-grid { grid-template-columns: repeat(6, 1fr); gap: 6px; max-height: 44dvh; }
-  .sheet-cell { height: 32px; }
 
-  /* 题库中心：三栏折叠与工作台移动端适配 */
-  .subject-ov-prog { flex: 1; min-width: 90px; }
-  .wb-sub { -webkit-line-clamp: 2; }
-  .wb-primary-cta, .wb-alt-cta { height: 34px; }
-  .wb-action-row { padding: 7px 6px; }
-  .banks-filter-input { flex: 1 1 100%; min-width: 0; width: 100%; }
-
-  /* 学习统计页（#stats）：紧凑 KPI 与排行行 */
-  .kpi-grid { gap: 8px; }
-  .kpi-card { padding: 9px 11px; border-radius: 10px; }
-  .kpi-icon { width: 22px; height: 22px; border-radius: 6px; }
-  .kpi-val { font-size: 1.1875rem; margin-top: 2px; line-height: 1.2; }
-  .kpi-sub { margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .rank-row { padding: 5px 8px; gap: 4px; }
-
-  /* 搜题、考试、试题管理与批量导题页紧凑横滑适配 */
-  #search-bank, #search-type, #f-type, #f-chapter { flex: 1 1 42%; min-width: 0; }
-  #search-input, #f-kw, #imp-bank, #imp-chapter { min-width: 0 !important; max-width: 100%; }
-  #search-input, #f-kw { flex: 1 1 100% !important; }
-  .search-summary { padding: 9px 11px; gap: 8px; }
-  .bank-card { padding: 12px 13px; gap: 9px; border-radius: 11px; }
-  #m-stats-row { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
-  #m-stats-row::-webkit-scrollbar { display: none; }
-  #m-stats-row > * { flex: none; }
-  #m-foot { gap: 8px; }
-  #usr-kw { min-width: 0 !important; }
-  .workbench-textarea { min-height: 170px; }
-  .preview-scroll { max-height: 280px; }
-
-  /* 管理后台与弹窗表格响应式卡片化 */
+  /* 7. 卡片化表格统一底座：标签靠左，多子元素值区紧挨右对齐，长徽章允许折行 */
   .admin-table-wrap { border: 0; background: transparent; overflow: visible; }
   table.mobile-card-table { border-collapse: separate; }
   table.mobile-card-table thead { display: none; }
   table.mobile-card-table tbody { display: flex; flex-direction: column; gap: 8px; padding: 2px 0; }
   table.mobile-card-table tbody tr {
-    display: flex; flex-direction: column; gap: 5px; padding: 10px; border: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 5px; padding: 10px 11px; border: 1px solid var(--line);
     border-radius: 9px; background: var(--surface); box-shadow: var(--shadow-sm);
   }
   table.mobile-card-table tbody td {
-    display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+    display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px 6px;
     padding: 2px 0; border-bottom: 0; text-align: right; word-break: break-word; white-space: normal !important;
   }
   table.mobile-card-table tbody td::before {
-    content: attr(data-label); flex: none; font-weight: 600; color: var(--muted); text-align: left;
+    content: attr(data-label); flex: none; margin-right: auto; font-weight: 600; color: var(--muted); text-align: left;
+  }
+  table.mobile-card-table tbody td .badge,
+  table.mobile-card-table tbody td .qs-tag {
+    max-width: 100%; white-space: normal; height: auto; line-height: 1.35; padding-top: 2px; padding-bottom: 2px; text-align: left;
   }
   table.mobile-card-table tbody td[colspan] { justify-content: center; text-align: center; padding: 12px 8px; }
   table.mobile-card-table tbody td[colspan]::before { display: none; }
   table.mobile-card-table tbody td.mobile-card-full { flex-direction: column; align-items: stretch; text-align: left; }
+  table.mobile-card-table tbody td.mobile-card-full::before { margin-right: 0; margin-bottom: 2px; }
   table.mobile-card-table tbody td.mobile-card-actions {
     flex-direction: column; align-items: stretch; text-align: left; margin-top: 4px; padding-top: 6px; border-top: 1px dashed var(--line);
   }
-  table.mobile-card-table tbody td.mobile-card-actions .row-gap { flex-wrap: wrap !important; justify-content: flex-start; gap: 5px; }
+  table.mobile-card-table tbody td.mobile-card-actions::before { margin-right: 0; }
+  table.mobile-card-table tbody td.mobile-card-actions .row-gap { flex-wrap: wrap !important; justify-content: flex-start; gap: 6px; }
+}
+
+@media (max-width: 720px) {
+  /* 更新日志弹窗移动端顶栏与底栏收齐 */
+  .cl-wide-modal { height: 88dvh; max-height: 90dvh; }
+  .cl-modal-head { flex-wrap: wrap; row-gap: 8px; }
+  .cl-modal-head-right { flex: 1 1 100% !important; justify-content: space-between !important; gap: 8px; }
+  .cl-search-wrap { flex: 1 1 auto; width: auto; min-width: 0; }
+  .cl-foot-kbd { display: none !important; }
 }
 
 @media (max-width: 640px) {
+  /* 管理员登录态在窄屏收起「外观」文字，仅留色块图标，彻底消除顶栏品牌碰撞 */
+  .topbar-right:has(#top-admin-btn:not([hidden])) .appearance-trigger > span:last-child { display: none; }
+  .topbar-right:has(#top-admin-btn:not([hidden])) .appearance-trigger { padding: 0 7px; }
+  .topbar-right:has(#top-admin-btn:not([hidden])) .avatar-btn { max-width: 112px; }
+  #ann-bar-detail { display: none; }
+
   .cards-grid { grid-template-columns: minmax(0, 1fr); }
   .hot-row { flex-direction: column; align-items: stretch; gap: 8px; }
   .hot-row > div:first-child { min-width: 0 !important; }
@@ -197,20 +236,28 @@
   #sys-site-form > .row-gap { flex-direction: column; align-items: stretch; }
   .exam-notice-edit-row { grid-template-columns: minmax(0, 1fr); gap: 6px; padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
 
+  /* 全局底部抽屉弹窗（移除会压垮行内徽章的泛化 column 规则） */
   .modal-backdrop { align-items: flex-end; padding: 0; }
-  .modal-card { width: 100%; max-width: 100% !important; max-height: 90dvh; border-radius: 16px 16px 0 0; padding: 14px 12px calc(14px + env(safe-area-inset-bottom)); }
-  .modal-card.modal-shell { padding: 0; }
+  .modal-card {
+    width: 100%; max-width: 100% !important; max-height: 90dvh; overflow-y: auto;
+    border-radius: 16px 16px 0 0; padding: 14px 14px calc(16px + env(safe-area-inset-bottom));
+  }
+  .modal-card.modal-shell { padding: 0; overflow: hidden; }
   .modal-shell > .modal-head { padding: 12px 14px; flex-wrap: wrap; gap: 6px; }
   .modal-shell .modal-body { padding: 12px 14px; }
-  .modal-shell .modal-body > .row-gap { flex-direction: column; align-items: stretch; }
-  .modal-shell .modal-foot { padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); flex-wrap: wrap; gap: 6px; }
-  .modal-shell .modal-foot > .row-gap { width: 100%; justify-content: flex-end; }
+  .modal-shell .modal-foot {
+    padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
+    flex-wrap: wrap; justify-content: space-between; gap: 8px;
+  }
+  .modal-shell .modal-foot > .row-gap { width: auto; flex-wrap: wrap; justify-content: flex-end; }
   #modal-ai-chat { height: 70dvh; max-height: none; }
 }
 
 @media (max-width: 480px) {
-  .app-main { padding: 8px 10px calc(58px + env(safe-area-inset-bottom)); }
-  .app-main.practice-full { padding: 8px 10px calc(100px + env(safe-area-inset-bottom)); }
-  .btn.tiny { min-height: 24px; padding: 2px 7px; }
-  .option-item { min-height: 38px; padding: 7px 10px; }
+  .app-main { padding: 8px 10px calc(74px + env(safe-area-inset-bottom)); }
+  .app-main.practice-full { padding: 8px 10px calc(112px + env(safe-area-inset-bottom)); }
+  .topbar-right:has(#top-admin-btn:not([hidden])) .avatar-btn { max-width: 98px; }
+  .topbar-right:has(#top-admin-btn:not([hidden])) .topbar-admin-btn { padding: 0 7px; font-size: 0.72rem; }
+  .brand-text strong { font-size: 0.88rem; }
+  .option-item { min-height: 40px; padding: 8px 10px; }
 }

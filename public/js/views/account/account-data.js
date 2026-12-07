@@ -34,7 +34,7 @@ const openShortcutsModal = (modalEl, signal) => {
   signal.addEventListener("abort", () => mc.abort(), { once: true });
   modalEl.innerHTML = `
     <div class="modal-card" style="max-width:520px;width:min(92vw,520px);">
-      <div class="row-between" style="margin-bottom:12px;">
+      <div class="modal-head" style="margin-bottom:12px;">
         <h3 style="margin:0;font-size:1rem;">键盘快捷键速查</h3>
         <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-close-kbd">关闭</button>
       </div>
@@ -61,7 +61,7 @@ const openResetBankModal = async (modalEl, banks, ctx, signal) => {
   signal.addEventListener("abort", () => mc.abort(), { once: true });
   modalEl.innerHTML = `
     <div class="modal-card" style="max-width:460px;width:min(92vw,460px);">
-      <div class="row-between" style="margin-bottom:10px;">
+      <div class="modal-head" style="margin-bottom:10px;">
         <h3 style="margin:0;font-size:1rem;">重置单题库学习进度</h3>
         <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-close-rb">取消</button>
       </div>

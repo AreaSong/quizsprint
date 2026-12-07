@@ -1,0 +1,208 @@
+/* 各业务视图移动端与平板端专项精修（位于 mobile.css 之后，仅作用于窄屏/平板断点，桌面端零影响） */
+
+@media (max-width: 860px) {
+  /* === 1. 在线刷题（#practice）：吸底栏去除触屏无用快捷键按钮、紧凑工具栏与沉浸条 === */
+  .practice-toolbar { gap: 6px; margin-bottom: 8px; }
+  .bank-select-inline, .toolbar-bank-name { flex: 1 1 130px; min-width: 0; max-width: 100%; height: 32px; padding: 3px 8px; }
+  .toolbar-sub-select { width: 100%; padding: 4px 8px; }
+
+  .question-box { padding: 12px 13px; border-radius: 11px; }
+  .q-head { flex-wrap: nowrap; gap: 6px; }
+  .q-head > .row-gap:first-child { min-width: 0; gap: 5px; }
+  .q-head > .row-gap:last-child { flex-wrap: nowrap; flex-shrink: 0; gap: 5px; }
+  .q-title { margin: 9px 0 11px; line-height: 1.62; }
+  .options-list { gap: 7px; }
+  .option-item { min-height: 42px; padding: 9px 11px; gap: 8px; border-radius: 8px; align-items: center; }
+  .opt-key { width: 22px; height: 22px; }
+  .answer-box { margin-top: 10px; padding: 10px 11px; border-radius: 8px; }
+  .answer-box > .row-gap { gap: 6px; }
+
+  .practice-nav-footer {
+    position: fixed; left: 0; right: 0; bottom: calc(46px + env(safe-area-inset-bottom)); z-index: 44;
+    display: flex; flex-wrap: nowrap !important; align-items: center; justify-content: space-between; gap: 5px;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    padding: 6px 10px !important; margin-top: 0 !important;
+  }
+  .practice-nav-footer .js-fav-btn,
+  .practice-nav-footer .kbd-help-wrap,
+  .practice-nav-footer .kbd-hint { display: none !important; }
+  .practice-nav-footer .qs-btn { min-height: 32px; padding: 0 9px; white-space: nowrap; flex-shrink: 0; }
+  .practice-nav-footer .p-nav-btn { min-width: 0; height: 34px; padding: 0 11px; }
+  body.focus-mode .practice-nav-footer,
+  body.immersive-mode .practice-nav-footer {
+    bottom: 0;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom)) !important;
+  }
+  body.immersive-mode .immersive-bar { padding: 8px 10px; gap: 6px; flex-wrap: wrap; }
+  body.immersive-mode .immersive-bar > .row-gap:first-child { min-width: 0; }
+  body.immersive-mode .immersive-bar strong { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body.immersive-mode .immersive-bar > .row-gap:last-child { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  #modal-sheet-body .sheet-grid { grid-template-columns: repeat(6, 1fr); gap: 6px; max-height: 44dvh; }
+  .sheet-cell { height: 34px; }
+
+  /* === 2. 题库中心（#banks）：工作台与工具栏收紧 === */
+  .subject-ov-prog { flex: 1; min-width: 90px; }
+  .wb-sub { -webkit-line-clamp: 2; }
+  .wb-primary-cta, .wb-alt-cta { height: 36px; }
+  .wb-action-row { padding: 7px 6px; }
+  .banks-filter-input { flex: 1 1 100%; min-width: 0; width: 100%; }
+
+  /* === 3. 正式考场（#exams）：精简移动端沉浸顶栏 === */
+  .er-imm-bar { padding: 8px 10px !important; gap: 6px !important; }
+  .er-fs-banner { padding: 6px 10px; font-size: 0.76rem; gap: 8px; }
+
+  /* === 4. 学习中心（#stats / #learning / #ranking） === */
+  .kpi-grid { gap: 8px; }
+  .kpi-card { padding: 9px 11px; border-radius: 10px; }
+  .kpi-icon { width: 22px; height: 22px; border-radius: 6px; }
+  .kpi-val { font-size: 1.1875rem; margin-top: 2px; line-height: 1.2; }
+  .kpi-sub { margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rank-row { padding: 5px 8px; gap: 4px; }
+  /* 修复 #learning 搜索框放大镜与输入文字重叠 */
+  #learn-kw { padding-left: 30px !important; }
+  /* 考试走势图 SVG 保持清晰可读尺寸并支持平滑横滑 */
+  .stats-chart-block .stats-svg-scroll,
+  .stats-exam-chart-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .stats-exam-chart-wrap svg { min-width: 520px; }
+  /* 排行榜表格：头像与昵称同行排布不折行，支持横滑浏览多维指标 */
+  .ranking-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .ranking-table { min-width: 620px; }
+  .ranking-table td:nth-child(2) .row-gap { flex-wrap: nowrap; white-space: nowrap; }
+  .ranking-table .avatar-circle { flex: none; }
+
+  /* === 5. 搜题中心（#search）与试题管理（#manage）筛选控件 === */
+  #search-bank, #search-type, #f-type, #f-chapter { flex: 1 1 42%; min-width: 0; }
+  #search-input, #f-kw, #imp-bank, #imp-chapter { min-width: 0 !important; max-width: 100%; }
+  #search-input, #f-kw { flex: 1 1 100% !important; }
+  .search-summary { padding: 10px 11px; gap: 8px; }
+  .bank-card { padding: 12px 13px; gap: 9px; border-radius: 11px; }
+  #m-stats-row { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
+  #m-stats-row::-webkit-scrollbar { display: none; }
+  #m-stats-row > * { flex: none; }
+  #m-foot { gap: 8px; }
+  #usr-kw { min-width: 0 !important; }
+  .workbench-textarea { min-height: 180px; }
+  .preview-scroll { max-height: none; }
+}
+
+@media (max-width: 720px) {
+  /* 搜题中心与试题管理：双层卡片化手风琴行，彻底消除题干被压成 4 字竖条 */
+  .search-summary {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    row-gap: 6px;
+  }
+  .search-sum-main {
+    display: contents;
+  }
+  .search-summary .manage-chk-hit,
+  .search-summary .search-type-col {
+    order: 1;
+    align-self: center;
+  }
+  .search-sum-right {
+    order: 2;
+    margin-left: auto;
+    align-self: center;
+  }
+  .search-title-col {
+    order: 3;
+    flex: 1 1 100%;
+    width: 100%;
+    padding-top: 2px;
+  }
+  .search-q-title {
+    white-space: normal;
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .search-item[open] .search-q-title {
+    -webkit-line-clamp: unset;
+    display: block;
+  }
+  .search-ans-preview { max-width: 132px; }
+}
+
+@media (max-width: 640px) {
+  /* 题库中心工具栏：把筛选输入框与视图切换紧凑排布 */
+  .banks-toolbar { gap: 7px; }
+  .banks-tb-right { gap: 6px; }
+  .banks-tb-right .banks-filter-input { flex: 1 1 160px; width: auto; }
+  .banks-tb-right .qs-seg { flex: none; }
+
+  /* 个人中心 2FA 二维码与关于页反馈弹窗头部收齐 */
+  .acct-2fa-box { justify-content: center; }
+  .acct-2fa-steps { min-width: 0; width: 100%; }
+  .about-fb-head > .row-gap { width: 100%; justify-content: space-between; }
+}
+
+/* === 6. 内置使用文档中心（#docs）：Flex 自适应剩余高度防底栏遮挡，表格与跳转胶囊不折行 === */
+@media (max-width: 860px) {
+  .app-main:has(.docs-shell) {
+    overflow: hidden;
+    padding: 8px 8px calc(56px + env(safe-area-inset-bottom));
+  }
+  .docs-shell {
+    flex: 1 1 auto !important;
+    height: 100% !important;
+    min-height: 0 !important;
+  }
+  .docs-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .docs-table { min-width: 460px; }
+  .docs-jump-pill { white-space: nowrap; }
+}
+
+/* === 7. 管理后台 5 大工作台移动端精修（#manage / #import / #users / #security / #system） === */
+@media (max-width: 960px) {
+  /* #import 批量导题：解除双栏定高锁死，上下自然流式滚动 */
+  .import-pane-body,
+  .import-workbench,
+  .import-col,
+  .import-col-card,
+  .import-editor-wrap {
+    flex: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .import-workbench { display: flex; flex-direction: column; gap: 12px; }
+  .import-textarea { min-height: 180px; }
+  .import-empty-center { min-height: 160px; }
+
+  /* #system 反馈与 API 双栏：解除内层定高，统一随 .app-main 顺畅滚动 */
+  .sys-fill-scroll,
+  .sys-fb-list,
+  .sys-api-ex-scroll {
+    flex: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}
+
+@media (max-width: 860px) {
+  /* #users 组织架构无限画布：全屏高于底栏、搜索框不截断、底栏按钮不贴边遮挡 */
+  .org-graph-host { flex: none; }
+  .org-graph-stage { min-height: 440px; height: 60dvh; max-height: 540px; margin-bottom: 12px; }
+  .org-graph-stage.is-fullscreen { height: 100dvh; max-height: none; margin-bottom: 0; z-index: 90; }
+  .org-gsearch { width: min(220px, calc(100vw - 56px)); }
+  .org-gsearch-input { padding-left: 30px !important; }
+  .org-graph-controls { left: 8px; right: 8px; bottom: 8px; justify-content: flex-start; overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+  .org-graph-controls::-webkit-scrollbar { display: none; }
+  .org-graph-controls .qs-btn { flex: none; }
+
+  /* #security 登录轨迹与审计日志：风险左色条移至卡片 tr，不压住首列文字 */
+  table.mobile-card-table tbody tr.ll-row.is-fail { border-left: 3px solid var(--bad, #dc2626); }
+  table.mobile-card-table tbody tr.ll-row.is-risk { border-left: 3px solid #f59e0b; }
+  table.mobile-card-table tbody tr.ll-row td:first-child { box-shadow: none !important; }
+
+  /* #system 反馈收件箱：防止分段筛选器右溢出裁切 */
+  .sys-fb-toolbar > .row-gap { width: 100%; justify-content: flex-start !important; flex-wrap: wrap; }
+  .sys-fb-toolbar #fb-filter-q { flex: 1 1 150px; width: auto !important; min-height: 36px; height: auto !important; }
+  .sys-fb-toolbar .sys-fpol-seg { max-width: 100%; }
+}
