@@ -14,7 +14,7 @@ export const AUDIENCE_LABELS = Object.freeze({
   all: "全站可见",
   logged_in: "仅登录学员",
   orgs: "指定组织",
-  admin: "仅管理员"
+  admin: "仅超管"
 });
 
 export const ACTION_ROUTE_OPTIONS = Object.freeze([

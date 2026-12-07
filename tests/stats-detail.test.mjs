@@ -18,6 +18,8 @@ import { handleStatsDetailRoutes } from "../lib/routes/stats-routes.mjs";
 import { buildPublicLeaderboard, getClassRankingSummary, getStatsDetail, getUserLearningItems, recordStudyTime } from "../lib/services/stats-detail.mjs";
 import { createStore } from "../lib/stores/store.mjs";
 import { createUserStore } from "../lib/stores/user-store.mjs";
+import { getBankPracticeState, setCloudSession } from "../public/js/core/progress-sync.js";
+import { calcPracticeBarProgress } from "../public/js/views/practice/practice-toolbar.js";
 import { renderRankingTableHtml } from "../public/js/views/stats/ranking-view.js";
 import {
   formatDuration,
@@ -266,6 +268,38 @@ test("多场景学习时长记录、多维学情统计、跨库学习资产与�
     const rkHtml = renderRankingTableHtml({ rows: boardAsUser1, user, revealNames: false, sortBy: "seconds", canManage: true });
     assert.ok(rkHtml.includes("甲同学") && rkHtml.includes("测试同学") && rkHtml.includes("屏蔽上榜"));
   } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("先上报学时后首次刷题及历史残缺云端进度均不触发 records 缺失崩溃", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "qs-study-init-"));
+  try {
+    const store = createStore(tmpDir);
+    const userStore = createUserStore(tmpDir);
+    const { bank } = store.createBank({ name: "考后首刷题库" });
+    const { user } = userStore.register({ username: "fresh_exam_stu", password: "password123", nickname: "考后新学员" });
+
+    // 仅先通过考试/学时心跳写入 user_progress（从未刷题保存 records）
+    const st = recordStudyTime(tmpDir, userStore, user.id, { mode: "exam", bankId: bank.id, seconds: 45 });
+    assert.equal(st.ok, true);
+    const prog = userStore.loadProgress(user.id);
+    assert.deepEqual(prog.banks[bank.id].records, {});
+    assert.deepEqual(prog.banks[bank.id].wrongIds, []);
+
+    // 模拟历史库中残留的残缺进度对象（无 records 等字段）
+    setCloudSession(user, { banks: { [bank.id]: { studySeconds: 45, lastStudiedAt: "2026-12-07T12:00:00+08:00" } } });
+    const state = getBankPracticeState(bank.id);
+    assert.deepEqual(state.records, {});
+    assert.deepEqual(state.wrongIds, []);
+    assert.deepEqual(state.favoriteIds, []);
+    assert.deepEqual(state.notes, {});
+
+    const barProg = calcPracticeBarProgress([{ id: "q1" }, { id: "q2" }], 0, state.records);
+    assert.deepEqual(barProg, { current: 0, total: 2, ok: 0, bad: 0 });
+    assert.deepEqual(calcPracticeBarProgress([{ id: "q1" }], 0, undefined), { current: 0, total: 1, ok: 0, bad: 0 });
+  } finally {
+    setCloudSession(null, null);
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

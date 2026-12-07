@@ -24,6 +24,23 @@ let lastSyncWarnAt = 0;
 
 const bankStorageKey = (bankId) => (currentCloudUser?.id ? `u_${currentCloudUser.id}_bank_${bankId}` : `guest_bank_${bankId}`);
 const createEmptyBankState = () => ({ records: {}, wrongIds: [], wrongStreaks: {}, fuzzyIds: [], srs: {}, favoriteIds: [], masteredIds: [], notes: {}, lastIndex: 0 });
+const normalizeBankState = (raw) => {
+  const base = createEmptyBankState();
+  if (!raw || typeof raw !== "object") return base;
+  return {
+    ...base,
+    ...raw,
+    records: raw.records && typeof raw.records === "object" ? raw.records : {},
+    wrongIds: Array.isArray(raw.wrongIds) ? raw.wrongIds : [],
+    wrongStreaks: raw.wrongStreaks && typeof raw.wrongStreaks === "object" ? raw.wrongStreaks : {},
+    fuzzyIds: Array.isArray(raw.fuzzyIds) ? raw.fuzzyIds : [],
+    srs: raw.srs && typeof raw.srs === "object" ? raw.srs : {},
+    favoriteIds: Array.isArray(raw.favoriteIds) ? raw.favoriteIds : [],
+    masteredIds: Array.isArray(raw.masteredIds) ? raw.masteredIds : [],
+    notes: raw.notes && typeof raw.notes === "object" ? raw.notes : {},
+    lastIndex: Number.isFinite(Number(raw.lastIndex)) ? Number(raw.lastIndex) : 0
+  };
+};
 const readJsonStorage = (key, fallback) => storageGetJson(STORAGE_PREFIX + key, fallback);
 const writeJsonStorage = (key, value) => { storageSetJson(STORAGE_PREFIX + key, value); };
 
@@ -120,10 +137,12 @@ export const aiRequest = async (url, payload = {}) => {
 
 export const getBankPracticeState = (bankId) => {
   if (currentCloudUser) {
-    if (!cloudBanksCache[bankId]) cloudBanksCache[bankId] = createEmptyBankState();
-    return { wrongStreaks: {}, fuzzyIds: [], srs: {}, ...cloudBanksCache[bankId] };
+    // 兼容仅由学时心跳或历史接口创建的残缺进度记录（缺少 records 等字段）
+    const normalized = normalizeBankState(cloudBanksCache[bankId]);
+    cloudBanksCache[bankId] = normalized;
+    return normalized;
   }
-  return readJsonStorage(bankStorageKey(bankId), createEmptyBankState());
+  return normalizeBankState(readJsonStorage(bankStorageKey(bankId), null));
 };
 
 const recordLocalDailyDelta = (dailyDelta) => {

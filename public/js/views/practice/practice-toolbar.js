@@ -210,12 +210,15 @@ export const bindPracticeBarEvents = (container, handlers) => {
   }
 };
 
-export const calcPracticeBarProgress = (list, currentIndex, activeRecords) => ({
-  current: currentIndex,
-  total: list.length,
-  ok: list.filter((it) => activeRecords[it.id]?.correct === true).length,
-  bad: list.filter((it) => activeRecords[it.id]?.correct === false).length
-});
+export const calcPracticeBarProgress = (list, currentIndex, activeRecords) => {
+  const recMap = activeRecords && typeof activeRecords === "object" ? activeRecords : {};
+  return {
+    current: currentIndex,
+    total: list.length,
+    ok: list.filter((it) => recMap[it.id]?.correct === true).length,
+    bad: list.filter((it) => recMap[it.id]?.correct === false).length
+  };
+};
 
 export const computeModeBarKey = ({ bankId, mode, typeFilter, chapterFilter, dueReviewCount, bankState, settings, examSession, chapterProg }) => [
   bankId, mode, typeFilter, chapterFilter, dueReviewCount,

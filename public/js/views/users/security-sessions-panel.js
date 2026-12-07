@@ -1,7 +1,7 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { storageGet, storageSet } from "../../core/storage.js";
-import { openConfirmDialog } from "../../ui/dialog.js";
+import { openFormDialog } from "../../ui/dialog.js";
 import { formatDetailedDeviceHtml, quickBanIpDialog, renderNetPillHtml } from "./login-logs-panel.js";
 import {
   buildSessionSearchText,
@@ -269,17 +269,25 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
   }, { signal });
   host.querySelector("#ses-refresh").addEventListener("click", () => reload(false), { signal });
   host.querySelector("#ses-kick-all").addEventListener("click", async () => {
-    const ok = await openConfirmDialog({
+    const vals = await openFormDialog({
       title: "全员应急下线",
-      message: "确定强制下线除你当前本机会话以外的所有在线用户吗？所有其他用户需要重新登录。",
+      description: "将立即强制下线除你当前本机会话以外的所有在线用户，其他用户均需重新登录。",
       confirmText: "确认全员下线",
-      danger: true
+      danger: true,
+      fields: [
+        {
+          name: "rotateSecret",
+          label: "同时轮换服务端签名密钥（令历史签发的全部旧令牌永久失效；若通过环境变量固定 AUTH_SECRET 则需改环境变量）",
+          type: "checkbox",
+          value: false
+        }
+      ]
     });
-    if (!ok || signal?.aborted) return;
+    if (!vals || signal?.aborted) return;
     try {
       const res = await apiRequest("/api/admin/security/kick-all", {
         method: "POST",
-        body: JSON.stringify({ keepSelf: true, rotateSecret: false }),
+        body: JSON.stringify({ keepSelf: true, rotateSecret: Boolean(vals.rotateSecret) }),
         signal
       });
       if (!signal?.aborted) { showToast(res.msg || "已完成全员下线", "ok"); await reload(false); }
