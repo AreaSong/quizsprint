@@ -67,7 +67,17 @@ test("用户偏好云端保存、彩蛋只增不减并集、15枚传奇收藏家
     assert.equal(profRes1.status, 200);
     assert.equal(profRes1.payload.user.preferences.theme, "midnight");
     assert.equal(profRes1.payload.user.preferences.customHue, 188);
+    assert.equal(profRes1.payload.user.preferences.eggMode, "visual");
     assert.equal("invalidHack" in profRes1.payload.user.preferences, false);
+
+    // 兼容历史遗留的 eggMode="quiet" 自动归一化为 "visual"，并过滤非法值
+    const quietRes = await call("PUT", "/api/user/profile", { preferences: { eggMode: "quiet" } }, { cookie });
+    assert.equal(quietRes.status, 200);
+    assert.equal(quietRes.payload.user.preferences.eggMode, "visual");
+    const badEggRes = await call("PUT", "/api/user/profile", { preferences: { eggMode: "invalid_mode" } }, { cookie });
+    assert.equal(badEggRes.status, 200);
+    assert.equal(badEggRes.payload.user.preferences.eggMode, undefined);
+    await call("PUT", "/api/user/profile", { preferences: { eggMode: "visual" } }, { cookie });
 
     // 再次增量修改字号与界面密度、双色主题时保留已有设置
     await call("PUT", "/api/user/profile", { preferences: { fontScale: "large", density: "relaxed" } }, { cookie });

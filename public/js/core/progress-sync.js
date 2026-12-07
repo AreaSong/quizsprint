@@ -90,6 +90,7 @@ export const getGlobalSettings = () => {
   if (!s.fontScale) s.fontScale = "normal";
   if (!s.density) s.density = "normal";
   if (!s.eggMode) s.eggMode = "full";
+  else if (s.eggMode === "quiet") s.eggMode = "visual";
   s.autoPopupUpdates = Boolean(s.autoPopupUpdates);
   return s;
 };

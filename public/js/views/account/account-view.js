@@ -25,7 +25,7 @@ const ACCT_TABS = [
   { id: "data", label: "数据与工具" }
 ];
 const VALID_TABS = new Set(ACCT_TABS.map((t) => t.id));
-const EGG_MODES = [["full", "完整"], ["quiet", "静默"], ["off", "关闭"]];
+const EGG_MODES = [["full", "完整"], ["visual", "静默"], ["off", "关闭"]];
 const CLEAR_STREAKS = [[1, "连对 1 次"], [2, "连对 2 次"], [3, "连对 3 次"]];
 
 const syncAccountUrlTab = (tab) => {
