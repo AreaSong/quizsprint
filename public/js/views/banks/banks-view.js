@@ -165,23 +165,29 @@ export const renderBanksView = (container, ctx) => {
       ${renderSubjectOverviewHtml(curSubject, scopeBanks)}
     `;
 
-    container.innerHTML = `
-      <div class="view-frame banks-view-frame">
-        <div id="banks-upcoming-exams">${renderBanksTickerHtml({ upcomingExams, examNotices, isAdmin })}</div>
-        <div class="banks-duo">
-          ${renderPaneHtml({
-            className: "banks-main-pane",
-            headClass: curSubject ? "qs-pane-head--stack" : "",
-            headHtml: centerHeadHtml,
-            bodyId: "banks-scroll-body",
-            bodyClass: "banks-scroll-body"
-          })}
-          <aside id="banks-workbench-slot" class="banks-side-col">
-            ${renderWorkbenchHtml(curBank, isAdmin)}
-          </aside>
-        </div>
-      </div>
+    const duoHtml = `
+      ${renderPaneHtml({
+        className: "banks-main-pane",
+        headClass: curSubject ? "qs-pane-head--stack" : "",
+        headHtml: centerHeadHtml,
+        bodyId: "banks-scroll-body",
+        bodyClass: "banks-scroll-body"
+      })}
+      <aside id="banks-workbench-slot" class="banks-side-col">
+        ${renderWorkbenchHtml(curBank, isAdmin)}
+      </aside>
     `;
+    const duoEl = container.querySelector(".banks-duo");
+    if (duoEl) {
+      duoEl.innerHTML = duoHtml;
+    } else {
+      container.innerHTML = `
+        <div class="view-frame banks-view-frame">
+          <div id="banks-upcoming-exams">${renderBanksTickerHtml({ upcomingExams, examNotices, isAdmin })}</div>
+          <div class="banks-duo">${duoHtml}</div>
+        </div>
+      `;
+    }
     pickerOpen = false;
     pickerKw = "";
     renderListArea();
@@ -368,7 +374,7 @@ export const renderBanksView = (container, ctx) => {
         const end = parseExamTimeMs(ex.endTime);
         return !Number.isFinite(end) || end > now;
       });
-      renderTickerSlot();
+      if (upcomingExams.length) renderTickerSlot();
     }).catch(() => {});
   }
 };

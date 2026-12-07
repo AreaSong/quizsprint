@@ -38,16 +38,43 @@ const getLinkTargets = (line) => {
   return inline;
 };
 
+const SPA_ROUTES = new Set([
+  "banks", "practice", "exams", "search", "learning", "stats", "ranking",
+  "account", "about", "docs", "manage", "import", "users", "security", "system"
+]);
+
+const loadManualSlugs = (root) => {
+  const manifestPath = path.join(root, "docs", "manual", "manifest.json");
+  if (!fs.existsSync(manifestPath)) return new Set();
+  try {
+    const raw = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+    return new Set((raw.sections || []).flatMap((s) => (s.pages || []).map((p) => String(p.slug || ""))));
+  } catch {
+    return new Set();
+  }
+};
+
 export const checkMarkdownLinks = (root, files) => {
+  const manualDir = path.join(root, "docs", "manual") + path.sep;
+  const manualSlugs = loadManualSlugs(root);
   const documents = new Map(files.map((file) => [file, getMarkdownBody(fs.readFileSync(file, "utf8"))]));
   const anchors = new Map([...documents].map(([file, lines]) => [file, getHeadingAnchors(lines)]));
   const issues = [];
   for (const [file, lines] of documents) {
+    const isManualDoc = file.startsWith(manualDir);
     for (const [index, line] of lines.entries()) {
       for (const url of getLinkTargets(line)) {
         if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(url)) continue;
         try {
           const [name, fragment] = url.split("#", 2).map(decodeURIComponent);
+          if (isManualDoc && !name && fragment) {
+            const docM = fragment.match(/^docs\?doc=([a-z0-9][a-z0-9/_-]{0,120})$/);
+            if (docM) {
+              if (manualSlugs.has(docM[1])) continue;
+            } else if (SPA_ROUTES.has(fragment.split("?")[0])) {
+              continue;
+            }
+          }
           const link = name?.split("?")[0];
           const target = !link ? file : link.startsWith("/") ? path.join(root, link) : path.resolve(path.dirname(file), link);
           if (fs.existsSync(target) && (!fragment || !anchors.has(target) || anchors.get(target).has(fragment))) continue;

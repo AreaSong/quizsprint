@@ -26,6 +26,7 @@ export const ACTION_ROUTE_OPTIONS = Object.freeze([
   { value: "#stats", label: "学习中心 (#stats)" },
   { value: "#ranking", label: "排行榜 (#ranking)" },
   { value: "#account", label: "个人中心 (#account)" },
+  { value: "#docs", label: "使用文档 (#docs)" },
   { value: "#about", label: "关于我们 (#about)" }
 ]);
 

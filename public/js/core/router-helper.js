@@ -17,6 +17,7 @@ export const parseHashLocation = (hashStr, validRoutes) => {
     if (sp.get("chapter")) params.chapterFilter = sp.get("chapter");
     if (sp.get("type")) params.typeFilter = sp.get("type");
     if (sp.get("tab")) params.tab = sp.get("tab");
+    if (sp.get("doc")) params.doc = sp.get("doc");
   }
   return { route, params };
 };
@@ -33,6 +34,8 @@ export const buildHashForRoute = (route, params = {}) => {
     if (params.typeFilter) sp.set("type", params.typeFilter);
   } else if (["learning", "stats", "ranking", "account", "users", "security", "system"].includes(route) && params.tab) {
     sp.set("tab", params.tab);
+  } else if (route === "docs" && params.doc) {
+    sp.set("doc", params.doc);
   }
   const qs = sp.toString();
   return qs ? `#${route}?${qs}` : `#${route}`;

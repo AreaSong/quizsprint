@@ -4,7 +4,7 @@
 
 ## 1. 运行时与零构建架构
 - **后端**：Node.js `^22.13.0 || >=24.0.0` 原生 HTTP 服务 + 内置 `node:sqlite`（WAL 模式 + 并发 PRAGMA 调优，文档和表格解析使用 `mammoth` / `xlsx`，应用出站请求使用 `undici` 绑定已验证的连接地址）。
-- **前端**：原生 ES Modules 单页应用（零打包），13 个视图通过 `public/js/app.js` 的 `VIEW_LOADERS` 按需动态 `import()`；静态资源由 `lib/core/static-server.mjs` 提供弱 `ETag` + `Cache-Control: no-cache` + `304 Not Modified` 协商缓存。
+- **前端**：原生 ES Modules 单页应用（零打包），15 个视图经由 `public/js/core/route-registry.js` 的 `VIEW_LOADERS` 按需动态 `import()`；静态资源由 `lib/core/static-server.mjs` 提供弱 `ETag` + `Cache-Control: no-cache` + `304 Not Modified` 协商缓存。
 - **时间基准**：前后端统一东八区 `UTC+08:00`（`lib/core/shanghai-time.mjs` / `public/js/core/shanghai-time.js`）。
 
 ## 2. 后端请求管道与分层（`server.mjs` + `lib/`）
@@ -23,7 +23,8 @@ HTTP Request
       ├── ai-exam-routes.mjs      (AI 解析/流式对话/考场会话/批量用户操作)
       ├── exam-routes.mjs         (考试 CRUD/交卷/成绩与阅卷)
       ├── security-routes.mjs     (安全策略/IP 规则/会话治理/邀请码/2FA)
-      ├── site-routes.mjs         (站点配置/首装向导/反馈/审计/备份还原/诊断)
+      ├── site-routes.mjs         (站点配置/4 级多通告/首装向导/反馈/审计/备份还原/路由清单)
+      ├── docs-routes.mjs         (内置三栏使用文档树、正文与深浅双主题配图三级权限隔离)
       ├── admin-crud-routes.mjs   (个人资料头像/用户状态与进度管理/库热恢复)
       └── core-routes.mjs         (/health, /api/auth/*, /api/search, /api/banks/* 题库题目 CRUD)
   → /uploads/* (受访客门禁约束) → static-server.mjs
@@ -38,14 +39,14 @@ AI 和安全 Webhook 共用 `lib/services/outbound-http.mjs` 执行地址校验�
 | 目录 | 职责 | 典型模块 |
 |---|---|---|
 | `lib/core/` | 基础设施底座（其中 `route-guards.mjs` 为路由鉴权适配薄层） | `db.mjs`, `db-legacy-migrate.mjs`, `router.mjs`, `route-guards.mjs`, `http-guard.mjs`, `static-server.mjs`, `shanghai-time.mjs`, `version.mjs`, `error-tracker.mjs`, `fs-utils.mjs`, `load-env.mjs` |
-| `lib/routes/` | 全部声明式 HTTP 路由（必须用 `createRouter()`） | `index.mjs`, `core-routes.mjs`, `extra-routes.mjs`, `stats-routes.mjs`, `exam-routes.mjs`, `ai-exam-routes.mjs`, `org-routes.mjs`, `security-routes.mjs`, `site-routes.mjs`, `admin-crud-routes.mjs`, `legacy-routes.mjs` |
+| `lib/routes/` | 全部声明式 HTTP 路由（11 个业务模块 / 204 条接口，须与 `route-catalog.mjs` 1:1 双射） | `index.mjs`, `route-catalog.mjs`, `core-routes.mjs`, `extra-routes.mjs`, `stats-routes.mjs`, `exam-routes.mjs`, `ai-exam-routes.mjs`, `org-routes.mjs`, `security-routes.mjs`, `site-routes.mjs`, `docs-routes.mjs`, `admin-crud-routes.mjs`, `legacy-routes.mjs` |
 | `lib/stores/` | 数据持久化、Schema 与事务封装 | `store.mjs`, `store-ops.mjs`, `question-record.mjs`, `user-store.mjs`, `user-batch.mjs`, `user-eggs.mjs`, `exam-store.mjs`, `org-store.mjs`, `org-schema.mjs`, `site-store.mjs`, `session-store.mjs`, `security-schema.mjs`, `scoped-key-store.mjs`, `feedback-store.mjs`, `learning-crud.mjs` |
 | `lib/services/` | 认证、权限计算、安全风控、AI、文档解析与运维（解析/判分复用同构引擎 `public/exam-parse.js`） | `auth.mjs`, `org-auth.mjs`, `security-guard.mjs`, `security-policy.mjs`, `exam-security.mjs`, `exam-analytics.mjs`, `stats-detail.mjs`, `ai.mjs`, `doc-import.mjs`, `ip-intel.mjs`, `device-telemetry.mjs`, `totp.mjs`, `audit.mjs`, `login-log.mjs`, `auto-backup.mjs`, `db-restore.mjs`, `system-updater.mjs` |
 
-## 3. 核心数据表清单（23 张表）与级联清理不变量
+## 3. 核心数据表清单（24 张表）与级联清理不变量
 - **题库与内容**：`subjects`、`banks`、`questions`（支持 0~9 共 10 种题型，含实操答案图分离与交互实验脱敏）。
 - **用户与学情**：`users`、`user_progress`（`study_seconds` 独立列防覆盖）、`user_daily_stats`、`question_wrong_stats`。
-- **在线考试**：`exams`、`exam_sessions`（防作弊开考会话/切屏/超时）、`exam_submissions`。
+- **在线考试与隐形盲水印**：`exams`、`exam_sessions`（防作弊开考会话/单端租约/切屏/超时）、`exam_submissions`、`watermark_traces`（48px 隐形数字盲水印溯源档案）。
 - **组织与分级权限**：`org_units`（4 级树：校/院/专业/班）、`org_managers`（多对多兼管）、`scoped_api_keys`。
 - **安全与会话**：`user_sessions`（支持即时吊销/踢下线）、`user_trusted_devices`、`invite_codes`、`ip_rules`、`ip_geo_cache`、`security_events`、`login_logs`、`audit_logs`。
 - **站点与反馈**：`kv_store`（站点配置、内容更新动态、已读游标、自动备份配置、安全策略等 JSON 键值）、`user_feedback`。
@@ -76,12 +77,12 @@ AI 和安全 Webhook 共用 `lib/services/outbound-http.mjs` 执行地址校验�
   - `store.js`（全局状态与正式离场路由守卫 `setBeforeLeaveGuard`）
   - `view-host.js`（`mountViewScope`：切换路由自动 `AbortController.abort()` 并执行 `onCleanup`）
 - **组件层 `public/js/ui/`**：`surfaces.js`（`qs-pane` / `qs-tabs`）、`primitives.js`（`qs-seg`）、`menu.js`（`bindActionMenus`）、`ticker.js`（跑马灯）、`dialog.js`、`icons.js`、`nice-select.js`、`markdown.js`、`org-picker.js`。
-- **样式层叠顺序**：`main.css` → `ui-tokens.css` → `ui-kit.css` → `ui-surfaces.css` → `layout.css` / `views.css` / 业务模块样式 → `themes.css`（护眼底色 + 360° 环形色轮）→ 其余页面模块样式（`motion.css` / `stats.css` / `security.css` / `easter.css` / `about.css`）→ `mobile.css`（始终位于层叠最末以保证窄屏覆写生效）。
+- **样式层叠顺序**：`main.css` → `ui-tokens.css` → `ui-kit.css` → `ui-surfaces.css` → `layout.css` / `views.css` / 业务模块样式（含 `admin.css` / `system.css`）→ `themes.css`（18 套双色主题 + 360° 环形色轮）→ `appearance-drawer.css` / `motion.css` / `stats.css` / `security.css` / `org-graph.css` / `easter.css` / `about.css` / `docs.css` → `mobile.css`（始终位于层叠最末以保证窄屏覆写生效）。
 
 ## 6. E2E 回归强依赖 DOM 契约（`scripts/e2e-smoke.mjs`）
 修改相关页面时严禁破坏以下选择器与行为：
 - 题库中心顶部公告与考场跳转：`#banks-upcoming-exams #banks-go-exams`
-- 组织与学员在线会话面板：`.js-usr-tab[data-tab='sessions']`、`#ses-tbody .js-ses-open-group`、`.js-sg-kick`、`.js-sg-close`、`.js-ses-mode[data-mode='flat']`
+- 安全中心在线会话面板：`.js-sec-tab[data-tab='sessions']`、`#ses-tbody .js-ses-open-group`、`.js-sg-kick`、`.js-sg-close`、`.js-ses-mode[data-mode='flat']`
 - 组织层级切换：`.js-org-lvl`
 - 系统维护切换路由：`#sys-refresh-btn` 的延迟响应不能覆盖新的 `#about-open-log` 视图。
 - 个人中心彩蛋图鉴入口：`#acct-open-eggs`

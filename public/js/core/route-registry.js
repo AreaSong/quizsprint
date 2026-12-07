@@ -1,0 +1,28 @@
+/** 全站视图按需懒加载注册表与路由元信息（单一事实源） */
+export const VIEW_LOADERS = {
+  banks: () => import("../views/banks/banks-view.js").then((m) => m.renderBanksView),
+  practice: () => import("../views/practice/practice-view.js").then((m) => m.renderPracticeView),
+  exams: () => import("../views/exams/exams-view.js").then((m) => m.renderExamsView),
+  search: () => import("../views/manage/search-view.js").then((m) => m.renderSearchView),
+  learning: () => import("../views/stats/learning-view.js").then((m) => m.renderLearningView),
+  stats: () => import("../views/stats/stats-view.js").then((m) => m.renderStatsView),
+  ranking: () => import("../views/stats/ranking-view.js").then((m) => m.renderRankingView),
+  account: () => import("../views/account/account-view.js").then((m) => m.renderAccountView),
+  about: () => import("../views/account/about-view.js").then((m) => m.renderAboutView),
+  docs: () => import("../views/docs/docs-view.js").then((m) => m.renderDocsView),
+  manage: () => import("../views/manage/manage-view.js").then((m) => m.renderManageView),
+  import: () => import("../views/manage/import-view.js").then((m) => m.renderImportView),
+  users: () => import("../views/users/users-view.js").then((m) => m.renderUsersView),
+  security: () => import("../views/users/security-view.js").then((m) => m.renderSecurityView),
+  system: () => import("../views/system/system-view.js").then((m) => m.renderSystemView)
+};
+
+export const ROUTE_TITLES = {
+  banks: "题库中心", practice: "在线刷题", exams: "在线考试", search: "搜题中心",
+  learning: "我的学习", stats: "学习统计", ranking: "学习排行榜", account: "个人中心",
+  about: "关于我们", docs: "使用文档",
+  manage: "试题管理", import: "批量导题", users: "组织与学员", security: "安全中心", system: "系统与维护"
+};
+
+export const ADMIN_ROUTES = new Set(["manage", "import", "users", "security", "system"]);
+export const VALID_ROUTES = new Set(Object.keys(ROUTE_TITLES));

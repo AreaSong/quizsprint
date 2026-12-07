@@ -297,7 +297,8 @@ export const renderAboutView = (container, ctx) => {
           <p class="about-hero-intro">${escapeHtml(introText)}</p>
           <div class="about-hero-actions">
             <button type="button" id="about-open-fb" class="qs-btn qs-btn--primary qs-btn--sm">联系与反馈</button>
-            <button type="button" id="about-open-log" class="qs-btn qs-btn--secondary qs-btn--sm">查看更新日志</button>
+            <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm" data-route="docs">使用文档</button>
+            <button type="button" id="about-open-log" class="qs-btn qs-btn--ghost qs-btn--sm">查看更新日志</button>
             ${ctx.isAdmin ? '<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-route="system">编辑站点简介</button>' : ""}
           </div>
         </div>

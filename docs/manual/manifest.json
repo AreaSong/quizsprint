@@ -1,0 +1,197 @@
+{
+  "version": "2.0.0",
+  "assets": {
+    "banks-center": "public",
+    "changelog-modal": "public",
+    "announcement-center": "public",
+    "appearance-popover": "public",
+    "easter-catalog": "public",
+    "shortcuts-modal": "public",
+    "practice-workbench": "public",
+    "practice-notes-ai": "public",
+    "interactive-lab-studio": "public",
+    "exam-lobby": "public",
+    "exam-room-immersive": "public",
+    "search-center": "public",
+    "learning-hub-stats": "public",
+    "learning-assets": "public",
+    "ranking-board": "public",
+    "account-security-2fa": "public",
+    "about-feedback": "public",
+    "diagnostics-modal": "public",
+    "docs-portal": "public",
+    "org-graph-canvas": "scoped_admin",
+    "users-accounts": "scoped_admin",
+    "users-invites": "scoped_admin",
+    "exam-grading": "scoped_admin",
+    "manage-questions": "super_admin",
+    "import-wysiwyg": "super_admin",
+    "security-center": "super_admin",
+    "security-logs": "super_admin",
+    "security-policy": "super_admin",
+    "security-audit": "super_admin",
+    "watermark-scanner": "super_admin",
+    "system-ops": "super_admin",
+    "system-site": "super_admin",
+    "system-feedback": "super_admin",
+    "system-api": "super_admin"
+  },
+  "sections": [
+    {
+      "id": "getting-started",
+      "title": "快速上手",
+      "role": "public",
+      "pages": [
+        {
+          "slug": "getting-started/intro",
+          "title": "平台简介与功能总览",
+          "summary": "了解 QuizSprint v2.0.0 五大核心模块、顶部通告中心、更新日志弹窗与角色体系。",
+          "file": "getting-started/intro.md",
+          "role": "public"
+        },
+        {
+          "slug": "getting-started/account-and-login",
+          "title": "账号登录、首次改密与 2FA",
+          "summary": "注册/邀请码加入班级、初始密码强制改密、离线扫码两步验证与设备管控。",
+          "file": "getting-started/account-and-login.md",
+          "role": "public"
+        },
+        {
+          "slug": "getting-started/appearance",
+          "title": "18 套双色主题、排版与彩蛋图鉴",
+          "summary": "12 套默认双色主题、360° 环形色轮、字号/密度/氛围设置及 15 枚隐藏彩蛋与段位。",
+          "file": "getting-started/appearance.md",
+          "role": "public"
+        },
+        {
+          "slug": "getting-started/shortcuts",
+          "title": "快捷键与触控手势速查",
+          "summary": "刷题、自评、搜题、文档与更新日志的精准快捷键及移动端防误触手势。",
+          "file": "getting-started/shortcuts.md",
+          "role": "public"
+        }
+      ]
+    },
+    {
+      "id": "user",
+      "title": "学员指南",
+      "role": "public",
+      "pages": [
+        {
+          "slug": "user/banks-center",
+          "title": "题库中心与选科工作台",
+          "summary": "复合选科浮层、6 项性质页签、加密题库解锁与 Excel/JSON/讲义导出。",
+          "file": "user/banks-center.md",
+          "role": "public"
+        },
+        {
+          "slug": "user/practice-modes",
+          "title": "在线刷题与 8 大练习模式",
+          "summary": "两栏专注工作台、8 大练习模式、独立背题遮罩、选题策略与沉浸专注态。",
+          "file": "user/practice-modes.md",
+          "role": "public"
+        },
+        {
+          "slug": "user/question-types",
+          "title": "全题型（0~9）作答与交互实验画布",
+          "summary": "0~9 标准题型编号对照、主观题 1/2/3 快速自评与 Canvas Studio 交互实验画布。",
+          "file": "user/question-types.md",
+          "role": "public"
+        },
+        {
+          "slug": "user/ai-and-notes",
+          "title": "AI 助教与个人笔记系统",
+          "summary": "本地 AI 密钥配置、宽/窄屏与多会话切换、划选解析入笔记与跨库整理。",
+          "file": "user/ai-and-notes.md",
+          "role": "public"
+        },
+        {
+          "slug": "user/online-exams",
+          "title": "在线考试与考场规则",
+          "summary": "全屏沉浸作答、单题/整卷切换、防切屏提醒、多端接管与我的成绩单。",
+          "file": "user/online-exams.md",
+          "role": "public"
+        },
+        {
+          "slug": "user/search-and-learning",
+          "title": "搜题中心、学习中心与个人中心",
+          "summary": "多词联合搜题、180 天热力图、8 维排行榜与个人中心 3 页签设置。",
+          "file": "user/search-and-learning.md",
+          "role": "public"
+        },
+        {
+          "slug": "user/faq",
+          "title": "常见问题解答（FAQ）",
+          "summary": "进度同步与二刷保留笔记、考试切屏/接管、AI 隐私与 15/30/60 秒诊断录制。",
+          "file": "user/faq.md",
+          "role": "public"
+        }
+      ]
+    },
+    {
+      "id": "admin",
+      "title": "管理后台",
+      "badge": "权限专属",
+      "role": "scoped_admin",
+      "pages": [
+        {
+          "slug": "admin/org-and-users",
+          "title": "组织架构、学员与权限策略",
+          "summary": "无限画布组织拓扑图、批量建树/开号、分级向下继承与学员功能策略覆写。",
+          "file": "admin/org-and-users.md",
+          "role": "scoped_admin"
+        },
+        {
+          "slug": "admin/exam-governance",
+          "title": "在线考务、阅卷与防作弊治理",
+          "summary": "组卷策略、多端互斥管控、空白纸质卷打印、三标签阅卷与高频错题分析。",
+          "file": "admin/exam-governance.md",
+          "role": "scoped_admin"
+        },
+        {
+          "slug": "admin/banks-and-import",
+          "title": "科目题库、试题管理与批量导题",
+          "summary": "科目/合库管理、质检快筛、6 项批量治理、5 格式模板与文本清洗/AI 出题。",
+          "file": "admin/banks-and-import.md",
+          "role": "super_admin"
+        },
+        {
+          "slug": "admin/security-center",
+          "title": "安全中心与暗水印溯源扫描",
+          "summary": "在线会话与应急下线、登录轨迹、明示水印、IP/设备风控、64 项审计与盲水印解码。",
+          "file": "admin/security-center.md",
+          "role": "super_admin"
+        },
+        {
+          "slug": "admin/system-and-ops",
+          "title": "系统与维护：首装、通告、灾备与更新",
+          "summary": "首次部署向导、4 级通告治理、定时热备份与应急快照、反馈诊断与在线更新。",
+          "file": "admin/system-and-ops.md",
+          "role": "super_admin"
+        }
+      ]
+    },
+    {
+      "id": "architecture",
+      "title": "架构与开发",
+      "badge": "超管专属",
+      "role": "super_admin",
+      "pages": [
+        {
+          "slug": "architecture/system-overview",
+          "title": "分层架构、数据模型与不变量",
+          "summary": "15 个懒加载视图、11 个路由模块、24 张数据表与 5 大级联清理不变量。",
+          "file": "architecture/system-overview.md",
+          "role": "super_admin"
+        },
+        {
+          "slug": "architecture/api-and-security",
+          "title": "REST API、油猴集成与盲水印原理",
+          "summary": "204 条实时路由清单、分级 X-API-Key 鉴权、油猴同步与 48px 微格隐写规范。",
+          "file": "architecture/api-and-security.md",
+          "role": "super_admin"
+        }
+      ]
+    }
+  ]
+}

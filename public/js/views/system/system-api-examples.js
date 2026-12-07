@@ -166,29 +166,33 @@ const renderExamplesListHtml = (items, lang, openAll) => {
   }).join("");
 };
 
+const filterApiExamples = (pool, ui = {}) => {
+  const group = ui.group || "all";
+  const methodFilter = HTTP_METHODS.includes(ui.method) ? ui.method : "ALL";
+  const q = String(ui.q || "").trim().toLowerCase();
+  const groupNames = [...new Set(pool.map((x) => x.group))];
+  const activeGroup = group === "all" || groupNames.includes(group) ? group : "all";
+  const visible = pool.filter((it) => {
+    if (activeGroup !== "all" && it.group !== activeGroup) return false;
+    if (methodFilter !== "ALL" && it.method !== methodFilter) return false;
+    if (!q) return true;
+    return `${it.method} ${it.path} ${it.title} ${it.group} ${it.auth || ""}`.toLowerCase().includes(q);
+  });
+  return { groupNames, activeGroup, methodFilter, q: String(ui.q || "").trim(), visible };
+};
+
 /** 双栏构建「API 集成」：左栏凭证与速查 / 右栏「精选范例 + 全量实时路由（1:1 中文注释同步）」 */
 export const buildApiKeyCardHtml = (apiKey, origin = "", ui = {}, liveRoutes = []) => {
   const revealKey = Boolean(ui.revealKey);
   const mode = ui.mode === "all" ? "all" : "curated";
   const lang = ui.lang === "fetch" ? "fetch" : "curl";
-  const group = ui.group || "all";
-  const methodFilter = HTTP_METHODS.includes(ui.method) ? ui.method : "ALL";
-  const q = String(ui.q || "").trim();
   const openAll = Boolean(ui.openAll);
   const displayKey = revealKey ? apiKey : "<YOUR_API_KEY>";
 
   const curatedItems = listExtendedApiExamples(origin, displayKey);
   const liveItems = toLiveExamples(liveRoutes, origin, displayKey);
   const pool = mode === "all" ? liveItems : curatedItems;
-  const groupNames = [...new Set(pool.map((x) => x.group))];
-  const activeGroup = group === "all" || groupNames.includes(group) ? group : "all";
-  const ql = q.toLowerCase();
-  const visible = pool.filter((it) => {
-    if (activeGroup !== "all" && it.group !== activeGroup) return false;
-    if (methodFilter !== "ALL" && it.method !== methodFilter) return false;
-    if (!ql) return true;
-    return `${it.method} ${it.path} ${it.title} ${it.group} ${it.auth || ""}`.toLowerCase().includes(ql);
-  });
+  const { groupNames, activeGroup, methodFilter, q, visible } = filterApiExamples(pool, ui);
 
   return `
     <div class="sys-grid sys-api-grid">
@@ -247,7 +251,8 @@ export const buildApiKeyCardHtml = (apiKey, origin = "", ui = {}, liveRoutes = [
               <button type="button" class="qs-seg-btn js-api-lang ${lang === "fetch" ? "is-active" : ""}" data-lang="fetch">JS fetch</button>
             </div>
             <button type="button" id="api-ex-toggle-all" class="qs-btn qs-btn--ghost qs-btn--sm">${openAll ? "全部收起" : "展开全部"}</button>
-            <button type="button" id="api-export-json" class="qs-btn qs-btn--ghost qs-btn--sm" title="导出全量 201 条路由与中文注释清单 JSON">导出清单</button>
+            <button type="button" id="api-copy-all" class="qs-btn qs-btn--ghost qs-btn--sm" title="复制当前显示的 ${visible.length} 条接口代码与说明"${visible.length ? "" : " disabled"}>${iconSvg("copy", 13)}<span>全部复制</span></button>
+            <button type="button" id="api-export-json" class="qs-btn qs-btn--ghost qs-btn--sm" title="导出全量 ${liveItems.length} 条路由与中文注释清单 JSON">导出清单</button>
           </div>
         </div>
         <div class="sys-fb-toolbar">
@@ -293,6 +298,20 @@ export const bindApiExamples = (container, { apiKey = "", origin = "", ui = {}, 
     else if (e.key === "Escape" && qEl.value) { e.preventDefault(); onUiChange?.({ q: "" }); }
   }, { signal });
   qEl?.addEventListener("search", () => { if (qEl.value.trim() !== (ui.q || "")) onUiChange?.({ q: qEl.value.trim() }); }, { signal });
+
+  container.querySelector("#api-copy-all")?.addEventListener("click", () => {
+    const { visible } = filterApiExamples(realPool, ui);
+    if (!visible.length) return;
+    const isFetch = ui.lang === "fetch";
+    const commentPrefix = isFetch ? "//" : "#";
+    const text = visible.map((it) => {
+      const head = `${commentPrefix} [${it.group}] ${it.method} ${it.path}${it.title ? ` — ${it.title}` : ""}${it.auth ? `（权限：${it.auth}）` : ""}`;
+      return `${head}\n${isFetch ? it.fetchSnippet : it.curl}`;
+    }).join("\n\n");
+    navigator.clipboard?.writeText(text).then(() => {
+      onCopied?.(`已复制当前 ${visible.length} 条接口代码（${isFetch ? "JS fetch" : "cURL"}）`);
+    }).catch(() => {});
+  }, { signal });
 
   container.querySelector("#api-export-json")?.addEventListener("click", () => {
     const now = shanghaiNowParts();

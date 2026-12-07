@@ -81,8 +81,9 @@ const renderHighPassCanvas = (canvas, residual, w, h, gain, invert) => {
 };
 
 /** 管理员本地暗水印自动扫描溯源弹窗（原图不上传，纯本地解码 48px 微格点阵并匹配后台考场档案） */
-export const openWatermarkRevealDialog = (modalEl) => {
+export const openWatermarkRevealDialog = (modalEl = document.getElementById("site-modal")) => {
   if (!modalEl) return;
+  delete modalEl.dataset.lockDismiss;
   modalEl.innerHTML = `
     <div class="modal-card" style="max-width:780px;">
       <div class="modal-head">

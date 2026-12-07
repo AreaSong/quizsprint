@@ -14,34 +14,10 @@ import { createAdminUpdateWatcher, initSystemAndDisclaimerModals } from "./featu
 import { maybeShowUnreadUpdatesModal, syncUpdateRedDots } from "./features/shell/update-notice.js";
 import { initUserCloudSync, syncUserCloudStateOnAuth } from "./features/shell/user-sync.js";
 import { appState, patchAppState, runBeforeLeaveGuard } from "./core/store.js";
+import { ADMIN_ROUTES, VALID_ROUTES, VIEW_LOADERS } from "./core/route-registry.js";
 import { cleanupActiveViewScope } from "./core/view-host.js";
 
-/** 全站 13 个视图按需动态懒加载，普通学员访问首页不再下载管理后台与实验画布代码 */
-const VIEW_LOADERS = {
-  banks: () => import("./views/banks/banks-view.js").then((m) => m.renderBanksView),
-  practice: () => import("./views/practice/practice-view.js").then((m) => m.renderPracticeView),
-  exams: () => import("./views/exams/exams-view.js").then((m) => m.renderExamsView),
-  search: () => import("./views/manage/search-view.js").then((m) => m.renderSearchView),
-  learning: () => import("./views/stats/learning-view.js").then((m) => m.renderLearningView),
-  stats: () => import("./views/stats/stats-view.js").then((m) => m.renderStatsView),
-  ranking: () => import("./views/stats/ranking-view.js").then((m) => m.renderRankingView),
-  account: () => import("./views/account/account-view.js").then((m) => m.renderAccountView),
-  about: () => import("./views/account/about-view.js").then((m) => m.renderAboutView),
-  manage: () => import("./views/manage/manage-view.js").then((m) => m.renderManageView),
-  import: () => import("./views/manage/import-view.js").then((m) => m.renderImportView),
-  users: () => import("./views/users/users-view.js").then((m) => m.renderUsersView),
-  security: () => import("./views/users/security-view.js").then((m) => m.renderSecurityView),
-  system: () => import("./views/system/system-view.js").then((m) => m.renderSystemView)
-};
 let routeRenderSeq = 0;
-
-const ROUTE_TITLES = {
-  banks: "题库中心", practice: "在线刷题", exams: "在线考试", search: "搜题中心",
-  learning: "我的学习", stats: "学习统计", ranking: "学习排行榜", account: "个人中心",
-  about: "关于我们",
-  manage: "试题管理", import: "批量导题", users: "组织与学员", security: "安全中心", system: "系统与维护"
-};
-const ADMIN_ROUTES = new Set(["manage", "import", "users", "security", "system"]);
 
 const appMain = document.getElementById("app-main");
 const topAdminBtn = document.getElementById("top-admin-btn");
@@ -103,6 +79,7 @@ const renderUserMenu = () => {
     <div id="user-dropdown" class="dropdown-menu" ${userDropdownOpen ? "" : "hidden"}>
       ${user ? `<button type="button" class="dropdown-item js-menu-account">个人中心</button>` : ""}
       ${canAi ? `<button type="button" class="dropdown-item js-menu-ai">${hasAiKey ? "AI 设置（已配置）" : "AI 设置"}</button>` : ""}
+      <button type="button" class="dropdown-item" data-route="docs">帮助文档</button>
       <button type="button" class="dropdown-item mobile-only-menu-item js-menu-eggs">彩蛋图鉴</button>
       <div class="dropdown-sep mobile-only-menu-item"></div>
       <button type="button" class="dropdown-item mobile-only-menu-item js-open-changelog">版本与更新日志</button>
@@ -205,8 +182,6 @@ const openAccountModal = (requireAdmin = false) => {
   document.getElementById("u-name").focus();
 };
 
-const VALID_ROUTES = new Set(Object.keys(ROUTE_TITLES));
-
 const setFocusMode = (enabled, label = "", backRoute = "banks") => {
   document.body.classList.toggle("focus-mode", Boolean(enabled));
   if (focusBarLeft) focusBarLeft.hidden = !enabled;
@@ -306,7 +281,7 @@ const renderCurrentView = () => {
   cleanupActiveViewScope();
   if (adminSubbarActions) adminSubbarActions.innerHTML = "";
   const seq = ++routeRenderSeq;
-  if (appState.siteInfo?.siteConfig?.allowGuestBrowse === false && !ctx.isLoggedIn && appState.route !== "about") {
+  if (appState.siteInfo?.siteConfig?.allowGuestBrowse === false && !ctx.isLoggedIn && appState.route !== "about" && appState.route !== "docs") {
     appMain.innerHTML = `<div class="panel empty-state"><strong style="font-size:1rem;">站点已开启仅登录访问</strong><p class="muted-text" style="margin:0;">管理员关闭了访客浏览，请先登录账号后查看题库与练习。</p><button type="button" id="guest-go-login" class="btn primary tiny">立即登录</button></div>`;
     appMain.querySelector("#guest-go-login")?.addEventListener("click", () => openAccountModal(false));
     return;
