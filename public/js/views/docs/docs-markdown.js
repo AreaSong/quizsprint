@@ -20,8 +20,8 @@ const renderDualShot = (id, caption) => {
   return `
     <figure class="docs-shot js-docs-shot" data-shot-id="${escapeHtml(id)}" data-shot-cap="${alt}" role="button" tabindex="0" title="点击放大预览（自动跟随当前浅色/深色主题）">
       <div class="docs-shot-frame">
-        <img class="docs-shot-img is-light" src="/api/docs/asset/light/${escapeHtml(id)}.webp" alt="${alt}（浅色主题）" loading="lazy">
-        <img class="docs-shot-img is-dark" src="/api/docs/asset/dark/${escapeHtml(id)}.webp" alt="${alt}（深色主题）" loading="lazy">
+        <img class="docs-shot-img is-light" src="/api/docs/asset/light/${escapeHtml(id)}.webp" alt="${alt}（浅色主题）" width="2160" height="1350" loading="lazy">
+        <img class="docs-shot-img is-dark" src="/api/docs/asset/dark/${escapeHtml(id)}.webp" alt="${alt}（深色主题）" width="2160" height="1350" loading="lazy">
         <span class="docs-shot-zoom">点击放大</span>
       </div>
       ${cap ? `<figcaption class="docs-shot-cap">${cap}</figcaption>` : ""}

@@ -155,7 +155,8 @@ export const renderDocsView = async (container, ctx) => {
     const id = shotEl?.dataset?.shotId;
     if (!id) return;
     const cap = shotEl.dataset.shotCap || "";
-    const isDark = document.documentElement.dataset.colorScheme === "dark";
+    const ready = shotEl.querySelector(".docs-shot-frame")?.dataset.shotReady;
+    const isDark = ready === "dark" || (ready !== "light" && document.documentElement.dataset.colorScheme === "dark");
     const src = `/api/docs/asset/${isDark ? "dark" : "light"}/${encodeURIComponent(id)}.webp`;
     document.getElementById("docs-lightbox")?.remove();
     const lb = document.createElement("div");
@@ -292,6 +293,15 @@ export const renderDocsView = async (container, ctx) => {
       `
       : '<div class="docs-search-empty muted-text">没有匹配的文档内容，试试更短的关键词。</div>';
   };
+
+  shell.addEventListener("load", (e) => {
+    const img = e.target;
+    if (!img.matches?.(".docs-shot-img")) return;
+    const frame = img.parentElement;
+    const theme = img.classList.contains("is-dark") ? "dark" : "light";
+    const ready = frame.dataset.shotReady;
+    frame.dataset.shotReady = ready && ready !== theme ? "both" : theme;
+  }, { capture: true, signal });
 
   shell.addEventListener("click", (e) => {
     const navBtn = e.target.closest(".js-doc-nav, .js-doc-link");

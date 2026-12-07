@@ -240,6 +240,7 @@
 .docs-shot { margin: 16px 0 20px; cursor: zoom-in; outline: none; }
 .docs-shot-frame {
   position: relative;
+  display: grid;
   border-radius: 11px;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -251,9 +252,14 @@
   border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
   box-shadow: var(--shadow-md);
 }
-.docs-shot-img { display: block; width: 100%; height: auto; }
-html[data-color-scheme="dark"] .docs-shot-img.is-light { display: none; }
-html:not([data-color-scheme="dark"]) .docs-shot-img.is-dark { display: none; }
+.docs-shot-img { grid-area: 1 / 1; display: block; width: 100%; height: auto; }
+/* 两张图保留布局位置，让浏览器一起懒加载。首张图就绪后可暂时用于另一主题。 */
+html[data-color-scheme="dark"] .docs-shot-frame:not([data-shot-ready="light"]) .is-light,
+html[data-color-scheme="dark"] .docs-shot-frame[data-shot-ready="light"] .is-dark,
+html:not([data-color-scheme="dark"]) .docs-shot-frame:not([data-shot-ready="dark"]) .is-dark,
+html:not([data-color-scheme="dark"]) .docs-shot-frame[data-shot-ready="dark"] .is-light {
+  visibility: hidden;
+}
 .docs-shot-zoom {
   position: absolute;
   right: 10px;

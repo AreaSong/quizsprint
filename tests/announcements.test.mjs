@@ -6,7 +6,13 @@ import test from "node:test";
 import { closeAllDbs, getDb } from "../lib/core/db.mjs";
 import { filterAnnouncementsForViewer, normalizeAnnouncements } from "../lib/stores/announcement-store.mjs";
 import { batchImportOrgPaths } from "../lib/stores/org-store.mjs";
-import { getSiteConfig, saveSiteConfig } from "../lib/stores/site-store.mjs";
+import { getSiteConfig, getUserSeenUpdateIds, markUserSeenUpdates, saveSiteConfig } from "../lib/stores/site-store.mjs";
+import {
+  announcementSeenToken,
+  isPopupAnnouncement,
+  parseCloudSeenPopupVersion,
+  readViewerSeenPopups
+} from "../public/js/features/shell/announcement-center.js";
 
 test("多级优先级通告：排序、受众组织向下继承、时间窗、静默改字/重推版本与路由防注入", () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "qs-ann-test-"));
@@ -77,6 +83,116 @@ test("多级优先级通告：排序、受众组织向下继承、时间窗、�
     const legacyView = filterAnnouncementsForViewer(legacyCfg.announcements, { legacyText: legacyCfg.announcement });
     assert.equal(legacyView.length, 1);
     assert.equal(legacyView[0].title, "旧版单行公告");
+  } finally {
+    closeAllDbs();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("通告时间戳稳定性、缺失 ID 确定性兜底与云端已读防挤出回归", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "qs-ann-stable-"));
+  try {
+    const db = getDb(tmpDir);
+    const oldTime = "2026-12-06T10:20:30.000+08:00";
+    db.prepare(`
+      INSERT INTO kv_store (key, value_json) VALUES ('site_config', ?)
+      ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json
+    `).run(JSON.stringify({
+      siteName: "QuizSprint",
+      announcements: [
+        {
+          id: "ann_fixed",
+          title: "题型变化",
+          content: "请注意最新考试题型",
+          priority: "urgent",
+          audience: "all",
+          popup: true,
+          pinned: true,
+          enabled: true,
+          notifyVersion: 1,
+          createdAt: oldTime,
+          updatedAt: oldTime
+        },
+        {
+          title: "历史无 ID 紧急通知",
+          priority: "urgent",
+          audience: "all",
+          createdAt: oldTime,
+          updatedAt: oldTime
+        }
+      ]
+    }));
+
+    // 1. 读库绝不把 updatedAt 覆写成当前时间，缺失 ID 多次读取也保持稳定一致
+    const read1 = getSiteConfig(tmpDir);
+    const read2 = getSiteConfig(tmpDir);
+    const fixed1 = read1.announcements.find((x) => x.id === "ann_fixed");
+    const fixed2 = read2.announcements.find((x) => x.id === "ann_fixed");
+    assert.equal(fixed1.updatedAt, oldTime);
+    assert.equal(fixed2.updatedAt, oldTime);
+
+    const legacy1 = read1.announcements.find((x) => x.title === "历史无 ID 紧急通知");
+    const legacy2 = read2.announcements.find((x) => x.title === "历史无 ID 紧急通知");
+    assert.ok(legacy1.id.startsWith("ann_"));
+    assert.equal(legacy1.id, legacy2.id);
+
+    // 2. 保存无关站点字段或新增其他通告时，未改动通告的 updatedAt 保持不变
+    const afterRename = saveSiteConfig(tmpDir, { siteName: "QuizSprint Pro" });
+    assert.equal(afterRename.announcements.find((x) => x.id === "ann_fixed").updatedAt, oldTime);
+
+    const afterAddOther = saveSiteConfig(tmpDir, {
+      announcements: [
+        ...afterRename.announcements,
+        { id: "ann_other", title: "另一条普通提示", priority: "info", audience: "all" }
+      ]
+    });
+    assert.equal(afterAddOther.announcements.find((x) => x.id === "ann_fixed").updatedAt, oldTime);
+    assert.ok(afterAddOther.announcements.find((x) => x.id === "ann_other").updatedAt !== oldTime);
+
+    // 3. 真正修改内容或勾选重推时，updatedAt 正常刷新
+    const afterEdit = saveSiteConfig(tmpDir, {
+      announcements: afterAddOther.announcements.map((x) =>
+        x.id === "ann_fixed" ? { ...x, content: "补充说明：新增综合题" } : x
+      )
+    });
+    assert.notEqual(afterEdit.announcements.find((x) => x.id === "ann_fixed").updatedAt, oldTime);
+
+    // 4. 云端通告已读令牌独立保留，不会被后续 150 条更新动态挤出
+    const tokV1 = announcementSeenToken({ id: "ann_fixed", notifyVersion: 1 });
+    const tokV2 = announcementSeenToken({ id: "ann_fixed", notifyVersion: 2 });
+    assert.equal(tokV1, "ann:ann_fixed:v1");
+    markUserSeenUpdates(tmpDir, "u_test", [tokV1]);
+    const manyUpdates = Array.from({ length: 150 }, (_, i) => `cu_${i}`);
+    markUserSeenUpdates(tmpDir, "u_test", manyUpdates);
+    const seenAfter = getUserSeenUpdateIds(tmpDir, "u_test");
+    assert.ok(seenAfter.includes(tokV1), "通告已读记录不应被普通更新动态截断挤出");
+    assert.equal(parseCloudSeenPopupVersion(seenAfter, "ann_fixed"), 1);
+
+    markUserSeenUpdates(tmpDir, "u_test", [tokV2]);
+    assert.equal(parseCloudSeenPopupVersion(getUserSeenUpdateIds(tmpDir, "u_test"), "ann_fixed"), 2);
+
+    // 5. 强弹窗判定仅覆盖 urgent 或 popup=true，不把普通/提醒详情记入弹窗已读配额
+    assert.equal(isPopupAnnouncement({ id: "a1", priority: "urgent", popup: false }), true);
+    assert.equal(isPopupAnnouncement({ id: "a2", priority: "important", popup: true }), true);
+    assert.equal(isPopupAnnouncement({ id: "a3", priority: "info", popup: false }), false);
+
+    // 6. 本地旧键一次性平滑迁移到当前账号并立即清理，切到另一账号后零污染
+    const memStore = new Map([["qs_seen_ann_popups", JSON.stringify({ ann_fixed: 1 })]]);
+    const prevLocalStorage = globalThis.localStorage;
+    globalThis.localStorage = {
+      getItem: (k) => (memStore.has(k) ? memStore.get(k) : null),
+      setItem: (k, v) => { memStore.set(k, String(v)); },
+      removeItem: (k) => { memStore.delete(k); }
+    };
+    try {
+      const userASeen = readViewerSeenPopups("u_alpha");
+      assert.equal(userASeen.ann_fixed, 1);
+      assert.equal(memStore.has("qs_seen_ann_popups"), false, "旧共享键迁移后必须清除");
+      assert.deepEqual(readViewerSeenPopups("u_beta"), {}, "后续切换新账号不得继承旧账号已读");
+    } finally {
+      if (prevLocalStorage === undefined) delete globalThis.localStorage;
+      else globalThis.localStorage = prevLocalStorage;
+    }
   } finally {
     closeAllDbs();
     fs.rmSync(tmpDir, { recursive: true, force: true });

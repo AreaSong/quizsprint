@@ -1,6 +1,6 @@
-import { escapeHtml } from "../../api.js";
+import { apiRequest, escapeHtml, getCloudUser } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
-import { sessionGet, sessionSet, storageGetJson, storageSetJson } from "../../core/storage.js";
+import { sessionGet, sessionSet, storageGetJson, storageRemove, storageSetJson } from "../../core/storage.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
 
 export const ANNOUNCEMENT_PRIORITIES = Object.freeze({
@@ -32,10 +32,105 @@ export const ACTION_ROUTE_OPTIONS = Object.freeze([
 
 const SEEN_POPUP_KEY = "qs_seen_ann_popups";
 const DISMISS_BAR_KEY = "qs_dismiss_ann_bar";
+const syncedCloudTokens = new Set();
+const viewerStorageKey = (key, viewerId) => `${key}:${viewerId || "guest"}`;
 
 const getMeta = (priority) => ANNOUNCEMENT_PRIORITIES[priority] || ANNOUNCEMENT_PRIORITIES.info;
 
 const dismissToken = (item) => `${item.id}:${item.notifyVersion || 1}:${item.title}`;
+
+export const isPopupAnnouncement = (item) => Boolean(item && (item.popup || item.priority === "urgent"));
+
+export const announcementSeenToken = (item) => `ann:${item.id}:v${Math.max(1, Number(item.notifyVersion || 1))}`;
+
+/** 读取当前账号的本地弹窗已读记录，并对历史无账号后缀旧键做一次性平滑迁移后清除 */
+export const readViewerSeenPopups = (viewerId = getCloudUser()?.id || "") => {
+  const key = viewerStorageKey(SEEN_POPUP_KEY, viewerId);
+  const current = storageGetJson(key, null);
+  const map = current && typeof current === "object" && !Array.isArray(current) ? { ...current } : {};
+  const legacy = storageGetJson(SEEN_POPUP_KEY, null);
+  if (legacy && typeof legacy === "object" && !Array.isArray(legacy)) {
+    let changed = false;
+    for (const [id, ver] of Object.entries(legacy)) {
+      const n = Math.trunc(Number(ver) || 0);
+      if (id && n > Number(map[id] || 0)) {
+        map[id] = n;
+        changed = true;
+      }
+    }
+    if (changed || !current) storageSetJson(key, map);
+    storageRemove(SEEN_POPUP_KEY);
+  }
+  return map;
+};
+
+/** 从服务端 seenUpdateIds 列表解析指定通告已确认的最高推送版本号 */
+export const parseCloudSeenPopupVersion = (seenIds, annId) => {
+  if (!annId || !Array.isArray(seenIds)) return 0;
+  const prefix = `ann:${annId}:v`;
+  let maxVer = 0;
+  for (const raw of seenIds) {
+    const s = String(raw || "");
+    if (!s.startsWith(prefix)) continue;
+    const v = Math.trunc(Number(s.slice(prefix.length)) || 0);
+    if (v > maxVer) maxVer = v;
+  }
+  return maxVer;
+};
+
+const syncPopupTokensToCloud = (tokens, { info, viewerId }) => {
+  if ((getCloudUser()?.id || "") !== viewerId) return;
+  const clean = [...new Set((tokens || []).filter(Boolean))];
+  if (!clean.length) return;
+  if (info) {
+    info.seenUpdateIds = [...new Set([...clean, ...(Array.isArray(info.seenUpdateIds) ? info.seenUpdateIds : [])])];
+  }
+  if (!viewerId) return;
+  const pending = clean.filter((t) => !syncedCloudTokens.has(`${viewerId}:${t}`));
+  if (!pending.length) return;
+  pending.forEach((t) => syncedCloudTokens.add(`${viewerId}:${t}`));
+  apiRequest("/api/user/updates/read", {
+    method: "POST",
+    body: JSON.stringify({ ids: pending }),
+    silent: true
+  }).catch(() => {
+    pending.forEach((t) => syncedCloudTokens.delete(`${viewerId}:${t}`));
+  });
+};
+
+const markPopupsSeen = (items, viewer) => {
+  if ((getCloudUser()?.id || "") !== viewer.viewerId) return;
+  const list = (Array.isArray(items) ? items : [items]).filter((x) => x?.id && isPopupAnnouncement(x));
+  if (!list.length) return;
+  const key = viewerStorageKey(SEEN_POPUP_KEY, viewer.viewerId);
+  const next = readViewerSeenPopups(viewer.viewerId);
+  const tokens = [];
+  for (const item of list) {
+    const ver = Math.max(1, Number(item.notifyVersion || 1));
+    next[item.id] = Math.max(Number(next[item.id] || 0), ver);
+    tokens.push(announcementSeenToken(item));
+  }
+  storageSetJson(key, next);
+  syncPopupTokensToCloud(tokens, viewer);
+};
+
+const isPopupSeen = (item, viewer) => {
+  if (!item?.id) return true;
+  const ver = Math.max(1, Number(item.notifyVersion || 1));
+  const key = viewerStorageKey(SEEN_POPUP_KEY, viewer.viewerId);
+  const localSeen = readViewerSeenPopups(viewer.viewerId);
+  const localVer = Number(localSeen[item.id] || 0);
+  const cloudVer = parseCloudSeenPopupVersion(viewer.info?.seenUpdateIds, item.id);
+  if (cloudVer >= ver) {
+    if (localVer < cloudVer) storageSetJson(key, { ...localSeen, [item.id]: cloudVer });
+    return true;
+  }
+  if (localVer >= ver) {
+    syncPopupTokensToCloud([`ann:${item.id}:v${localVer}`], viewer);
+    return true;
+  }
+  return false;
+};
 
 const navigateSafeHash = (route) => {
   if (!route || !route.startsWith("#")) return;
@@ -89,7 +184,10 @@ export const openAnnouncementPopupModal = (item, { isPreview = false, totalCount
   `;
   document.body.appendChild(backdrop);
   const ac = new AbortController();
+  let closed = false;
   const close = (ack = false) => {
+    if (closed) return;
+    closed = true;
     ac.abort();
     backdrop.remove();
     if (ack && !isPreview) onAck?.(item);
@@ -111,8 +209,9 @@ export const openAnnouncementPopupModal = (item, { isPreview = false, totalCount
 };
 
 /** 站点通告中心弹窗：按 4 级优先级展示当前全部生效通告及详细正文 */
-export const openAnnouncementCenterModal = (items = [], { activeId = "" } = {}) => {
+export const openAnnouncementCenterModal = (items = [], { activeId = "", info = null, viewerId = getCloudUser()?.id || "" } = {}) => {
   if (!items.length) return;
+  markPopupsSeen(items.filter((x) => x.popup || x.priority === "urgent"), { info, viewerId });
   document.querySelector(".js-ann-center-modal")?.remove();
   const backdrop = document.createElement("div");
   backdrop.className = "modal-backdrop js-ann-center-modal";
@@ -169,24 +268,19 @@ export const openAnnouncementCenterModal = (items = [], { activeId = "" } = {}) 
   }, { signal: ac.signal }));
 };
 
-const maybeAutoPopup = (items, info) => {
+const maybeAutoPopup = (items, viewer) => {
+  const { info } = viewer;
   if (!items.length || info?.needsSetup) return;
   if (document.body.classList.contains("exam-immersive-mode")
     || document.body.classList.contains("focus-mode")
     || document.body.classList.contains("immersive-mode")) return;
   if (document.querySelector(".modal-backdrop:not([hidden])")) return;
-  const target = items.find((x) => x.popup || x.priority === "urgent");
+  const target = items.find((x) => (x.popup || x.priority === "urgent") && !isPopupSeen(x, viewer));
   if (!target) return;
-  const seen = storageGetJson(SEEN_POPUP_KEY, {}) || {};
-  const ver = Math.max(1, Number(target.notifyVersion || 1));
-  if (Number(seen[target.id] || 0) >= ver) return;
   openAnnouncementPopupModal(target, {
     totalCount: items.length,
-    onAck: (item) => {
-      const next = { ...(storageGetJson(SEEN_POPUP_KEY, {}) || {}), [item.id]: Math.max(1, Number(item.notifyVersion || 1)) };
-      storageSetJson(SEEN_POPUP_KEY, next);
-    },
-    onOpenAll: () => openAnnouncementCenterModal(items)
+    onAck: (item) => markPopupsSeen(item, viewer),
+    onOpenAll: () => openAnnouncementCenterModal(items, viewer)
   });
 };
 
@@ -196,6 +290,8 @@ export const renderAnnouncementBar = (info, { isAdmin = false } = {}) => {
   const barText = document.getElementById("site-announcement-text");
   const barClose = document.getElementById("site-announcement-close");
   if (!bar || !barText) return;
+  const viewer = { info, viewerId: getCloudUser()?.id || "" };
+  const dismissKey = viewerStorageKey(DISMISS_BAR_KEY, viewer.viewerId);
 
   const maint = info?.securityPublic?.maintenance || {};
   const maintMsg = maint.enabled
@@ -216,7 +312,7 @@ export const renderAnnouncementBar = (info, { isAdmin = false } = {}) => {
     `;
     bar.hidden = false;
     if (barClose) barClose.hidden = true;
-    barText.querySelector("#ann-bar-more")?.addEventListener("click", () => openAnnouncementCenterModal(items));
+    barText.querySelector("#ann-bar-more")?.addEventListener("click", () => openAnnouncementCenterModal(items, viewer));
     return;
   }
 
@@ -230,7 +326,7 @@ export const renderAnnouncementBar = (info, { isAdmin = false } = {}) => {
   const meta = getMeta(top.priority);
   const pinned = Boolean(top.pinned || top.priority === "urgent");
   const token = dismissToken(top);
-  const dismissed = !pinned && sessionGet(DISMISS_BAR_KEY) === token;
+  const dismissed = !pinned && sessionGet(dismissKey) === token;
   const hasDetail = Boolean(top.content || top.actionRoute);
 
   bar.classList.add(meta.barCls);
@@ -247,18 +343,25 @@ export const renderAnnouncementBar = (info, { isAdmin = false } = {}) => {
   if (barClose) {
     barClose.hidden = pinned;
     barClose.onclick = () => {
-      sessionSet(DISMISS_BAR_KEY, token);
+      sessionSet(dismissKey, token);
       bar.hidden = true;
     };
   }
   const openTopDetail = () => {
-    if (hasDetail) openAnnouncementPopupModal(top, { totalCount: items.length, onOpenAll: () => openAnnouncementCenterModal(items) });
-    else if (items.length > 1) openAnnouncementCenterModal(items, { activeId: top.id });
+    if (hasDetail) {
+      openAnnouncementPopupModal(top, {
+        totalCount: items.length,
+        onAck: isPopupAnnouncement(top) ? (item) => markPopupsSeen(item, viewer) : undefined,
+        onOpenAll: () => openAnnouncementCenterModal(items, viewer)
+      });
+    } else if (items.length > 1) {
+      openAnnouncementCenterModal(items, { ...viewer, activeId: top.id });
+    }
   };
   if (hasDetail || items.length > 1) barText.querySelector("#ann-bar-title")?.addEventListener("click", openTopDetail);
   barText.querySelector("#ann-bar-detail")?.addEventListener("click", openTopDetail);
-  barText.querySelector("#ann-bar-more")?.addEventListener("click", () => openAnnouncementCenterModal(items, { activeId: top.id }));
+  barText.querySelector("#ann-bar-more")?.addEventListener("click", () => openAnnouncementCenterModal(items, { ...viewer, activeId: top.id }));
   barText.querySelector("#ann-bar-cta")?.addEventListener("click", () => navigateSafeHash(top.actionRoute));
 
-  maybeAutoPopup(items, info);
+  maybeAutoPopup(items, viewer);
 };

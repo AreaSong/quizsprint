@@ -134,6 +134,71 @@ const checkSystemRefreshAfterNavigation = async (cdp) => {
   await cdp.waitSelector(".js-usr-tab[data-tab='orgs']");
 };
 
+const checkDocsThemeImages = async (cdp) => {
+  await cdp.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await cdp.evalJs(`location.hash = "#docs?doc=user%2Fbanks-center"`);
+  await cdp.waitSelector(".docs-shot-frame img");
+  const state = await cdp.evalJs(`(async () => {
+    const frame = document.querySelector(".docs-shot-frame");
+    frame.scrollIntoView();
+    const images = [...frame.querySelectorAll("img")];
+    const deadline = Date.now() + 3000;
+    while (images.some((img) => !img.naturalWidth) && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    }
+    const loaded = images.filter((img) => img.naturalWidth).length;
+    document.querySelector("#appearance-btn").click();
+    const switchTo = (theme) => {
+      document.querySelector("[data-set-theme='" + theme + "']").click();
+      return images.filter((img) => img.naturalWidth && getComputedStyle(img).visibility === "visible"
+        && img.getBoundingClientRect().height > 0).map((img) => img.classList.contains("is-dark") ? "dark" : "light");
+    };
+    const dark = switchTo("midnight");
+    const light = switchTo("bay");
+    document.querySelector("[data-close-appearance]").click();
+    return { loaded, dark, light };
+  })()`);
+  assert.deepEqual(state, { loaded: 2, dark: ["dark"], light: ["light"] }, "使用文档双主题配图须在切换前加载，切换时即时可见");
+};
+
+const checkAnnouncementAccountIsolation = async (cdp, baseUrl) => {
+  const credentials = JSON.stringify({ username: "e2e_admin", password: "pw123456" });
+  const login = await fetch(`${baseUrl}/api/user/login`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: credentials
+  });
+  assert.equal(login.status, 200);
+  const cookie = login.headers.get("set-cookie").split(";")[0];
+  const site = await fetch(`${baseUrl}/api/admin/site`, {
+    method: "PUT", headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({ announcements: [{ id: "e2e_ack", title: "验收同浏览器通告隔离", priority: "urgent" }] })
+  });
+  assert.equal(site.status, 200);
+
+  await cdp.evalJs(`location.hash = "#banks"; location.reload();`);
+  await cdp.waitSelector("#ann-pop-ack");
+  const studentSeen = await cdp.evalJs(`(async () => {
+    document.querySelector("#ann-pop-ack").click();
+    const deadline = Date.now() + 3000;
+    do {
+      const info = await (await fetch("/api/site/info")).json();
+      if (info.seenUpdateIds.includes("ann:e2e_ack:v1")) return true;
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    } while (Date.now() < deadline);
+    return false;
+  })()`);
+  assert.equal(studentSeen, true, "学员确认后应该写入本账号的已读记录");
+
+  await cdp.evalJs(`(async () => {
+    const { apiRequest } = await import("/js/api.js");
+    await apiRequest("/api/user/logout", { method: "POST" });
+    await apiRequest("/api/user/login", { method: "POST", body: ${JSON.stringify(credentials)} });
+    location.reload();
+  })()`);
+  await cdp.waitSelector("#ann-pop-ack");
+  const adminSeen = await cdp.evalJs(`fetch("/api/site/info").then((r) => r.json()).then((info) => info.seenUpdateIds.includes("ann:e2e_ack:v1"))`);
+  assert.equal(adminSeen, false, "同一浏览器切换账号后不得继承学员的通告已读记录");
+};
+
 const run = async () => {
   const chromeBin = findChromeBin();
   const appPort = await findFreePort();
@@ -335,6 +400,7 @@ const run = async () => {
 
     await cdp.evalJs(`location.hash = "#stats"`);
     await cdp.waitSelector(".stats-tab-btn");
+    await checkDocsThemeImages(cdp);
 
     // 5. 移动端视口 390x844 无横向溢出检查
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
@@ -344,6 +410,7 @@ const run = async () => {
       const overflow = await cdp.evalJs(`document.documentElement.scrollWidth - window.innerWidth`);
       assert.ok(overflow <= 4, `Mobile overflow on ${h}: ${overflow}px`);
     }
+    await checkAnnouncementAccountIsolation(cdp, baseUrl);
 
     assert.equal(cdp.pageErrors.length, 0, `Page runtime errors: ${cdp.pageErrors.join("; ")}`);
     console.log("E2E_SMOKE_OK");

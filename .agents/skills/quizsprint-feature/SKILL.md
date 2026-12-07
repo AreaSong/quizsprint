@@ -27,7 +27,7 @@ description: 在 QuizSprint 仓库中新增产品功能、后端接口、前端�
 
 ## 2. 前端新增页面 / 组件标准流程
 1. **目录归属**：
-   - 新页面放 `public/js/views/<domain>/<name>-view.js`，在 `public/js/app.js` 的 `VIEW_LOADERS` 以动态 `import()` 懒加载注册。
+   - 新页面放 `public/js/views/<domain>/<name>-view.js`，在 `public/js/core/route-registry.js` 的 `VIEW_LOADERS` 以动态 `import()` 懒加载注册。
    - 跨页面复用功能放 `public/js/features/<feature>/`；通用 UI 控件放 `public/js/ui/`；底层原语放 `public/js/core/`。
 2. **视图生命周期**：
    - 视图入口首行从 `mountViewScope("<name>")` 解构 `signal`，有需要释放的副作用时同时解构 `onCleanup`。
