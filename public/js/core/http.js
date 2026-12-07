@@ -46,6 +46,25 @@ let fgLoadingCount = 0;
 let loadShowTimer = null;
 let loadDoneTimer = null;
 
+const createAbortError = () => {
+  try {
+    if (typeof DOMException === "function") return new DOMException("The operation was aborted.", "AbortError");
+  } catch {}
+  const err = new Error("The operation was aborted.");
+  err.name = "AbortError";
+  return err;
+};
+
+/** 兼容旧版移动端/平板浏览器（缺少 AbortSignal.prototype.throwIfAborted）的中止校验 */
+export const throwIfAborted = (signal) => {
+  if (!signal?.aborted) return;
+  if (typeof signal.throwIfAborted === "function") {
+    signal.throwIfAborted();
+    return;
+  }
+  throw signal.reason !== undefined ? signal.reason : createAbortError();
+};
+
 const cloneJsonData = (val) => {
   try { return typeof structuredClone === "function" ? structuredClone(val) : JSON.parse(JSON.stringify(val)); }
   catch { return val; }
@@ -142,7 +161,7 @@ const rawFetchJson = async (url, fetchOpts, silent) => {
       ...(body !== undefined ? { body } : {})
     });
     const data = await res.json().catch(() => ({}));
-    fetchOpts.signal?.throwIfAborted();
+    throwIfAborted(fetchOpts.signal);
     if (!res.ok) {
       const err = new Error(data.msg || `请求失败 (${res.status})`);
       err.status = res.status;
@@ -176,7 +195,7 @@ export const apiRequest = async (url, options = {}) => {
   const cacheKey = rule ? `${url}\0${headers.get("x-bank-password") || ""}` : "";
   const sessionSignal = sessionController.signal;
   if (method === "GET") {
-    fetchOpts.signal = callerSignal && typeof AbortSignal.any === "function"
+    fetchOpts.signal = callerSignal && typeof AbortSignal !== "undefined" && typeof AbortSignal.any === "function"
       ? AbortSignal.any([callerSignal, sessionSignal]) : (callerSignal || sessionSignal);
   }
 
@@ -196,12 +215,12 @@ export const apiRequest = async (url, options = {}) => {
 
   if (rule) {
     const data = await (inflightGets.get(cacheKey) || startCachedGet(url, cacheKey, fetchOpts, silent));
-    fetchOpts.signal.throwIfAborted();
+    throwIfAborted(fetchOpts.signal);
     return cloneJsonData(data);
   }
 
   const out = await rawFetchJson(url, fetchOpts, silent);
-  if (method === "GET") sessionSignal.throwIfAborted();
+  if (method === "GET") throwIfAborted(sessionSignal);
   else invalidateCacheOnWrite(url);
   return out;
 };

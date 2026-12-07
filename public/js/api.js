@@ -1,7 +1,7 @@
 /**
  * 前端公共 API 聚合门面（向后兼容 re-export core/http 与 core/progress-sync，并承接题库常量与加密读写）。
  */
-import { apiRequest, escapeHtml, getApiSessionSignal, showToast } from "./core/http.js";
+import { apiRequest, escapeHtml, getApiSessionSignal, showToast, throwIfAborted } from "./core/http.js";
 import { sessionGet, sessionRemovePrefix, sessionSet } from "./core/storage.js";
 import { openFormDialog } from "./ui/dialog.js";
 
@@ -95,7 +95,7 @@ export const fetchBankQuestionsSafe = async (bankId, opts = {}) => {
         fields: [{ name: "password", label: "访问密码", type: "password", required: true }]
       });
       if (!form) throw err;
-      signal.throwIfAborted();
+      throwIfAborted(signal);
       const out = await apiRequest(`/api/banks/${encodeURIComponent(bankId)}/questions`, {
         headers: { "x-bank-password": form.password },
         fresh: Boolean(opts.fresh)
@@ -130,7 +130,7 @@ export const downloadBankFileSafe = async (bank, format = "xlsx") => {
         fields: [{ name: "password", label: "访问密码", type: "password", required: true }]
       });
       if (!form) return;
-      signal.throwIfAborted();
+      throwIfAborted(signal);
       setBankPassword(bank.id, form.password);
       res = await tryFetch(form.password);
     }
@@ -140,7 +140,7 @@ export const downloadBankFileSafe = async (bank, format = "xlsx") => {
     throw new Error(errData.msg || `导出失败 (${res.status})`);
   }
   const blob = await res.blob();
-  signal.throwIfAborted();
+  throwIfAborted(signal);
   const a = document.createElement("a");
   const objectUrl = URL.createObjectURL(blob);
   a.href = objectUrl;

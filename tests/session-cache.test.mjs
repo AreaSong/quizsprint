@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
-import { apiRequest, clearApiCache, setApiSessionIdentity } from "../public/js/core/http.js";
+import { apiRequest, clearApiCache, setApiSessionIdentity, throwIfAborted } from "../public/js/core/http.js";
 
 const json = (data = {}) => new Response(JSON.stringify(data), { status: 200 });
 
@@ -88,4 +88,35 @@ test("离线缓存限定为静态资源并清理旧的 QuizSprint 会话数据�
   for (const url of ["/api/banks", "/api/admin/backups", "/banks", "/questions", "/export.json", "/uploads/a.png"]) {
     listeners.fetch({ request: { method: "GET", url: origin + url }, respondWith: () => assert.fail(`响应不应进入离线缓存: ${url}`) });
   }
+});
+
+test("兼容缺少 AbortSignal.prototype.throwIfAborted 的旧版浏览器内核", async (t) => {
+  assert.doesNotThrow(() => throwIfAborted(null));
+  assert.doesNotThrow(() => throwIfAborted({ aborted: false }));
+  assert.throws(() => throwIfAborted({ aborted: true }), { name: "AbortError" });
+  const customReason = new Error("custom-abort");
+  assert.throws(() => throwIfAborted({ aborted: true, reason: customReason }), (err) => err === customReason);
+
+  const origThrowIfAborted = Object.getOwnPropertyDescriptor(AbortSignal.prototype, "throwIfAborted");
+  Object.defineProperty(AbortSignal.prototype, "throwIfAborted", { value: undefined, configurable: true, writable: true });
+  t.after(() => {
+    if (origThrowIfAborted) Object.defineProperty(AbortSignal.prototype, "throwIfAborted", origThrowIfAborted);
+  });
+
+  setApiSessionIdentity("legacy-browser-a");
+  const pending = [];
+  const url = "/api/auth/me";
+  t.mock.method(globalThis, "fetch", (input) => input === url
+    ? new Promise((resolve) => pending.push(resolve))
+    : Promise.resolve(json({ ok: true })));
+
+  const okRead = apiRequest(url);
+  pending[0](json({ admin: false }));
+  assert.deepEqual(await okRead, { admin: false });
+
+  const abortedRead = apiRequest(url);
+  const abortedAssertion = assert.rejects(abortedRead, { name: "AbortError" });
+  setApiSessionIdentity("legacy-browser-b");
+  pending[1](json({ admin: true }));
+  await abortedAssertion;
 });
