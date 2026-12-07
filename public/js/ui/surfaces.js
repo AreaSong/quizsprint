@@ -69,3 +69,21 @@ export const scrollActiveTabsIntoView = (root = document) => {
     }
   });
 };
+
+/** 广播浮层/下拉菜单打开事件，确保全站浮窗互斥（同时仅展开一个） */
+export const notifyPopoverOpen = (ownerEl, anchorEl = ownerEl) => {
+  if (typeof document === "undefined") return;
+  document.dispatchEvent(new CustomEvent("qs:popover-open", { detail: { ownerEl, anchorEl } }));
+};
+
+/** 监听站内其他浮层打开事件；若新浮层锚点不在当前浮层内部，则执行关闭回调 */
+export const onOtherPopoverOpen = (ownerOrGetter, onClose, signal) => {
+  if (typeof document === "undefined") return;
+  document.addEventListener("qs:popover-open", (e) => {
+    const owner = typeof ownerOrGetter === "function" ? ownerOrGetter() : ownerOrGetter;
+    const { ownerEl: other, anchorEl } = e.detail || {};
+    if (owner && other === owner) return;
+    if (owner && anchorEl && owner.contains(anchorEl)) return;
+    onClose();
+  }, signal ? { signal } : undefined);
+};

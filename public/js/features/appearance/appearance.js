@@ -7,6 +7,7 @@ import {
   DUO_THEME_GROUPS, findThemeMeta, FONT_SCALES, LEGEND_THEME_OPTIONS, SECRET_THEME_OPTIONS, THEME_IDS
 } from "./theme-presets.js";
 import { getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
+import { notifyPopoverOpen } from "../../ui/surfaces.js";
 import { getEggSnapshot, hasUnlockedHiddenSkins, hasUnlockedLegendSkin } from "../easter/easter-catalog.js";
 
 export { ACCENT_OPTIONS, LEGEND_THEME_OPTIONS, SECRET_THEME_OPTIONS } from "./theme-presets.js";
@@ -228,6 +229,7 @@ export const closeAppearanceDrawer = (hostEl = document.getElementById("appearan
 
 export const openAppearanceDrawer = (hostEl = document.getElementById("appearance-menu")) => {
   if (!hostEl) return;
+  notifyPopoverOpen(hostEl);
   refreshAppearanceMenu(hostEl);
   hostEl.hidden = false;
   hostEl.style.removeProperty("top");

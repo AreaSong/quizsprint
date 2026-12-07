@@ -1,3 +1,5 @@
+import { notifyPopoverOpen, onOtherPopoverOpen } from "./surfaces.js";
+
 const CHEVRON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;opacity:.62;"><polyline points="6 9 12 15 18 9"></polyline></svg>';
 const CHECK_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><polyline points="20 6 9 17 4 12"></polyline></svg>';
 
@@ -100,6 +102,7 @@ const openMenu = (sel, btn) => {
     }
   });
 
+  notifyPopoverOpen(menu, btn);
   document.body.appendChild(menu);
   activeState = { sel, btn, menu };
   btn.setAttribute("aria-expanded", "true");
@@ -169,6 +172,7 @@ export const initNiceSelects = () => {
     if (!activeState) return;
     if (!activeState.menu.contains(e.target) && !activeState.btn.contains(e.target)) closeMenu();
   });
+  onOtherPopoverOpen(() => activeState?.menu || null, closeMenu);
   window.addEventListener("resize", closeMenu);
   window.addEventListener("hashchange", closeMenu);
   window.addEventListener("scroll", (e) => {

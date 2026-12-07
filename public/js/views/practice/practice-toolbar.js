@@ -1,6 +1,7 @@
 import { buildBankOptionsHtml, escapeHtml, TYPE_LABELS } from "../../api.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderActionMenuHtml } from "../../ui/menu.js";
+import { notifyPopoverOpen, onOtherPopoverOpen } from "../../ui/surfaces.js";
 
 const PRACTICE_MODES = [
   { id: "order", label: "顺序练习", icon: "play" },
@@ -185,6 +186,7 @@ export const bindImmersiveEscape = ({ container, signal, getImmersive, onExit, o
 export const bindPracticeSettingsDismiss = (container, signal) => {
   document.addEventListener("click", (e) => { if (!e.target.closest(".p-settings-wrap")) closePracticeSettingsPop(container); }, { signal });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePracticeSettingsPop(container); }, { signal });
+  onOtherPopoverOpen(() => container.querySelector("#p-settings-pop"), () => closePracticeSettingsPop(container), signal);
 };
 
 export const bindPracticeBarEvents = (container, handlers) => {
@@ -202,6 +204,7 @@ export const bindPracticeBarEvents = (container, handlers) => {
     setBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       const willOpen = pop.hidden;
+      if (willOpen) notifyPopoverOpen(pop, setBtn);
       pop.hidden = !willOpen;
       setBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
       setBtn.classList.toggle("is-active", willOpen);

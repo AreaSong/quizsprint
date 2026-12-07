@@ -12,7 +12,7 @@ import { mountViewScope } from "../../core/view-host.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { bindActionMenus } from "../../ui/menu.js";
 import { renderSegmentedHtml } from "../../ui/primitives.js";
-import { renderPaneHtml } from "../../ui/surfaces.js";
+import { notifyPopoverOpen, onOtherPopoverOpen, renderPaneHtml } from "../../ui/surfaces.js";
 import { openBankConfigModal, openBankCreateModal, openBankMergeModal, openSubjectModal } from "./banks-modals.js";
 import {
   renderBanksTickerHtml,
@@ -120,6 +120,7 @@ export const renderBanksView = (container, ctx) => {
       btn.classList.toggle("is-open", pickerOpen);
     }
     if (pickerOpen) {
+      notifyPopoverOpen(pop, btn);
       closeAll();
       const kwInput = container.querySelector("#sub-picker-kw");
       if (kwInput) { kwInput.value = pickerKw; requestAnimationFrame(() => kwInput.focus()); }
@@ -261,6 +262,7 @@ export const renderBanksView = (container, ctx) => {
   document.addEventListener("keydown", (e) => {
     if (pickerOpen && e.key === "Escape") setPickerOpen(false);
   }, { signal });
+  onOtherPopoverOpen(() => container.querySelector("#sub-picker-pop"), () => { if (pickerOpen) setPickerOpen(false); }, signal);
 
   container.addEventListener("input", (e) => {
     if (e.target.id === "banks-kw") { keyword = e.target.value; renderListArea(); }

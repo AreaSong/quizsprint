@@ -8,7 +8,7 @@ import { initGlobalModalDismiss } from "./ui/dialog.js";
 import { initDiagnostics } from "./features/shell/diagnostics.js";
 import { initEasterEggs } from "./features/easter/easter-eggs.js";
 import { initNiceSelects } from "./ui/nice-select.js";
-import { scrollActiveTabsIntoView } from "./ui/surfaces.js";
+import { notifyPopoverOpen, onOtherPopoverOpen, scrollActiveTabsIntoView } from "./ui/surfaces.js";
 import { buildHashForRoute, initGlobalHelpers, parseHashLocation } from "./core/router-helper.js";
 import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, openChangelogModal, renderAvatarCircle } from "./features/shell/site-shell.js";
 import { createAdminUpdateWatcher, initSystemAndDisclaimerModals } from "./features/shell/system-modal.js";
@@ -94,6 +94,7 @@ const renderUserMenu = () => {
   const setUserDropdown = (open) => {
     userDropdownOpen = Boolean(open);
     const dd = document.getElementById("user-dropdown");
+    if (userDropdownOpen) notifyPopoverOpen(dd, document.getElementById("user-avatar-btn"));
     if (dd) dd.hidden = !userDropdownOpen;
   };
 
@@ -395,6 +396,12 @@ document.getElementById("appearance-btn")?.addEventListener("click", (e) => {
   if (appearanceMenu.hidden) openAppearanceDrawer(appearanceMenu);
   else closeAppearanceDrawer(appearanceMenu);
 });
+onOtherPopoverOpen(() => document.getElementById("user-dropdown"), () => {
+  userDropdownOpen = false;
+  const dd = document.getElementById("user-dropdown");
+  if (dd) dd.hidden = true;
+});
+onOtherPopoverOpen(() => appearanceMenu, () => closeAppearanceDrawer(appearanceMenu));
 
 document.getElementById("user-close").addEventListener("click", () => { userModal.hidden = true; });
 document.getElementById("u-toggle-mode").addEventListener("click", () => {

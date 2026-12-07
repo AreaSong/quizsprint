@@ -1,5 +1,6 @@
 import { escapeHtml } from "../api.js";
 import { iconSvg } from "./icons.js";
+import { notifyPopoverOpen } from "./surfaces.js";
 
 const buildItemHtml = (item) => {
   if (item.type === "sep") return '<div class="qs-menu-sep" role="separator"></div>';
@@ -99,6 +100,7 @@ export const bindActionMenus = (root, { signal, onSelect } = {}) => {
       const willOpen = pop.hidden;
       closeAll();
       if (willOpen) {
+        notifyPopoverOpen(pop, trig);
         pop.hidden = false;
         trig.setAttribute("aria-expanded", "true");
         clampMenuToViewport(pop);
@@ -126,6 +128,12 @@ export const bindActionMenus = (root, { signal, onSelect } = {}) => {
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") closeAll();
+  }, { signal });
+
+  document.addEventListener("qs:popover-open", (e) => {
+    const other = e.detail?.ownerEl;
+    if (other && root.contains(other) && other.classList?.contains("qs-menu-pop")) return;
+    closeAll();
   }, { signal });
 
   return { closeAll };
