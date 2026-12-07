@@ -395,7 +395,7 @@ export const buildPracticeShellHtml = () => `
           <div class="kbd-help-wrap kbd-hint" tabindex="0" aria-label="快捷键说明">
             <span class="kbd-help-trigger">? 快捷键</span>
             <div class="kbd-help-pop" role="tooltip">
-              <div><kbd>A-F</kbd> / <kbd>1-6</kbd> 选择选项</div>
+              <div><kbd>A-I</kbd> / <kbd>1-9</kbd> 选择选项</div>
               <div><kbd>Enter</kbd> 确认或下一题 · <kbd>←</kbd><kbd>→</kbd> 切题</div>
               <div><kbd>Space</kbd> 背题翻卡 · <kbd>F</kbd> 收藏 · <kbd>M</kbd> 斩题</div>
               <div><kbd>R</kbd> 背题模式 · <kbd>I</kbd> AI 解析</div>

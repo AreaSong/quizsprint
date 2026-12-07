@@ -164,7 +164,7 @@ export const syncImmersiveBarSlot = ({ container, bankName, currentIndex, total,
 
 export const bindImmersiveEscape = ({ container, signal, getImmersive, onExit, onFlushNotes, onCloseAi }) => {
   document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || !getImmersive()) return;
+    if (e.key !== "Escape") return;
     const appMenu = document.getElementById("appearance-menu");
     if (appMenu && !appMenu.hidden) return;
     const notesM = container.querySelector("#notes-modal");
@@ -173,6 +173,7 @@ export const bindImmersiveEscape = ({ container, signal, getImmersive, onExit, o
     if (sheetM && !sheetM.hidden) { e.preventDefault(); sheetM.hidden = true; return; }
     const aiM = container.querySelector("#ai-chat-modal");
     if (aiM && !aiM.hidden) { e.preventDefault(); onCloseAi?.(); return; }
+    if (!getImmersive()) return;
     if (document.querySelector(".modal-backdrop:not([hidden]), .modal-mask:not([hidden])")) return;
     const tag = document.activeElement?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") { document.activeElement.blur(); return; }

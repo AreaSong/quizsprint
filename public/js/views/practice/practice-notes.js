@@ -391,22 +391,23 @@ export const createPracticeKeydown = ({ container, getContext, onPrev, onNext, o
     else if (showAnswerNow) { e.preventDefault(); onNext(); }
     return;
   }
-  const lower = e.key.toLowerCase();
-  if (lower === "f" && onShortcut?.("fav")) { e.preventDefault(); return; }
-  if (lower === "m" && onShortcut?.("master")) { e.preventDefault(); return; }
-  if (lower === "r" && onShortcut?.("recite")) { e.preventDefault(); return; }
-  if (lower === "i" && onShortcut?.("ai")) { e.preventDefault(); return; }
   if (showAnswerNow && isSubj) {
     if (e.key === "1") { e.preventDefault(); container.querySelector("#btn-eval-master")?.click(); return; }
     if (e.key === "2") { e.preventDefault(); container.querySelector("#btn-eval-fuzzy")?.click(); return; }
     if (e.key === "3") { e.preventDefault(); container.querySelector("#btn-eval-bad")?.click(); return; }
   }
   if (!showAnswerNow && opts.length) {
+    // 客观题未作答时优先响应当前有效选项字母/数字，避免 6~9 选项题按 F/I 误触发收藏或 AI
     const idx = LETTERS.indexOf(e.key.toUpperCase());
     const numIdx = /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : -1;
     const target = idx >= 0 && idx < opts.length ? idx : (numIdx >= 0 && numIdx < opts.length ? numIdx : -1);
-    if (target >= 0) { e.preventDefault(); container.querySelectorAll(".option-item")[target]?.click(); }
+    if (target >= 0) { e.preventDefault(); container.querySelectorAll(".option-item")[target]?.click(); return; }
   }
+  const lower = e.key.toLowerCase();
+  if (lower === "f" && onShortcut?.("fav")) { e.preventDefault(); return; }
+  if (lower === "m" && onShortcut?.("master")) { e.preventDefault(); return; }
+  if (lower === "r" && onShortcut?.("recite")) { e.preventDefault(); return; }
+  if (lower === "i" && onShortcut?.("ai")) { e.preventDefault(); return; }
 };
 
 const SRS_INTERVAL_DAYS = [0.5, 1, 2, 4, 7, 15, 30];

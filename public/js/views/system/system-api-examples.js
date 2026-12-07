@@ -79,7 +79,7 @@ export const listExtendedApiExamples = (origin, key) => [
     { group: "组织与用户 API", id: "user-list", method: "GET", path: "/api/admin/users", reqPath: "/api/admin/users?page=1&pageSize=20", title: "分页查询学员列表" },
     { group: "组织与用户 API", id: "user-batch", method: "POST", path: "/api/admin/users/roster", title: "花名册批量开号", body: '{"rows":[{"username":"2024001","nickname":"张三"}],"orgId":"班级ID"}' },
     { group: "组织与用户 API", id: "org-policy-put", method: "PUT", path: "/api/admin/orgs/:orgId/policy", reqPath: "/api/admin/orgs/组织ID/policy", title: "覆写组织学员功能策略", body: '{"allowUserAi":false}' },
-    { group: "安全与溯源 API", id: "sec-ip-add", method: "POST", path: "/api/admin/ip-rules", title: "添加 IP 黑白名单规则", body: '{"type":"blacklist","cidr":"198.51.100.0/24","reason":"异常刷题"}' },
+    { group: "安全与溯源 API", id: "sec-ip-add", method: "POST", path: "/api/admin/ip-rules", title: "添加 IP 黑白名单规则", body: '{"ruleType":"blacklist","cidr":"198.51.100.0/24","reason":"异常刷题"}' },
     { group: "安全与溯源 API", id: "sec-sessions", method: "GET", path: "/api/admin/sessions", title: "查询当前在线会话" },
     { group: "安全与溯源 API", id: "sec-wm-trace", method: "GET", path: "/api/admin/watermark-traces/:traceId", reqPath: "/api/admin/watermark-traces/12位溯源编号", title: "暗水印溯源反查档案" },
     { group: "安全与溯源 API", id: "sec-audit", method: "GET", path: "/api/admin/audit-logs", reqPath: "/api/admin/audit-logs?limit=50", title: "查询管理审计日志" },

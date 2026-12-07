@@ -175,7 +175,7 @@ export const renderPracticeView = async (container, ctx) => {
         if (act === "fav") { container.querySelector(".js-fav-btn")?.click(); return true; }
         if (act === "master") { container.querySelector("#btn-master")?.click(); return true; }
         if (act === "recite") { container.querySelector("#btn-quick-recite")?.click(); return true; }
-        if (act === "ai") { container.querySelector("#btn-ai-explain")?.click(); return true; }
+        if (act === "ai") { const b = container.querySelector("#btn-ai-explain"); if (b) b.click(); else if (window.innerWidth > 960) openAsideTab("ai"); else container.querySelector(".js-open-ai-modal")?.click(); return true; }
         return false;
       }
     });

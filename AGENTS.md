@@ -1,7 +1,7 @@
 # QuizSprint 项目协作与开发规范
 
 ## 项目专属 AI 协作入口与架构地图
-- **系统架构与数据模型速查**：[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)（23 张表、级联清理不变量、权限矩阵与 E2E DOM 契约）。
+- **系统架构与数据模型速查**：[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)（24 张表、级联清理不变量、权限矩阵与 E2E DOM 契约）。
 - **灾备与运维验证**：[docs/OPERATIONS.md](./docs/OPERATIONS.md)（备份告警、恢复核验、回滚与隔离演练）。
 - **项目级专属技能（`.agents/skills/`）**：
   - 功能迭代 / 页面改造：[.agents/skills/quizsprint-feature/SKILL.md](./.agents/skills/quizsprint-feature/SKILL.md)

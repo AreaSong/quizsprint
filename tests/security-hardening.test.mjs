@@ -204,3 +204,30 @@ test("安全加固：禁止备份写入 public/源码目录，且全量还原自
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("安全加固：IP 规则缺省 ruleType 仍受防自锁拦截，误传 type 字段拒绝静默转黑名单", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "qb-sec-ipr-"));
+  const uploadsDir = path.join(tmpDir, "uploads");
+  fs.mkdirSync(uploadsDir, { recursive: true });
+  try {
+    const store = createStore(tmpDir);
+    const userStore = createUserStore(tmpDir);
+    const examStore = createExamStore(tmpDir);
+    const call = makeRouteCaller({ store, userStore, examStore, dataDir: tmpDir, uploadsDir });
+
+    const rNoType = await call("POST", "/api/admin/ip-rules", { cidr: "127.0.0.1" }, { admin: true, remoteAddress: "127.0.0.1" });
+    assert.equal(rNoType.status, 400);
+    assert.match(String(rNoType.payload?.msg || ""), /自我锁定/);
+
+    const rWrongKey = await call("POST", "/api/admin/ip-rules", { type: "whitelist", cidr: "198.51.100.10" }, { admin: true, remoteAddress: "127.0.0.1" });
+    assert.equal(rWrongKey.status, 400);
+    assert.match(String(rWrongKey.payload?.msg || ""), /ruleType/);
+
+    const rOk = await call("POST", "/api/admin/ip-rules", { ruleType: "whitelist", cidr: "198.51.100.10" }, { admin: true, remoteAddress: "127.0.0.1" });
+    assert.equal(rOk.status, 200);
+    assert.equal(rOk.payload?.ruleType, "whitelist");
+  } finally {
+    closeAllDbs();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

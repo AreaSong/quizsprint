@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createPracticeKeydown } from "../public/js/views/practice/practice-notes.js";
+import { bindImmersiveEscape } from "../public/js/views/practice/practice-toolbar.js";
+
+const makeKeyEvent = (key) => {
+  let prevented = false;
+  return {
+    key,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    target: { tagName: "DIV", isContentEditable: false },
+    preventDefault() { prevented = true; },
+    get prevented() { return prevented; }
+  };
+};
+
+test("刷题快捷键：6~9 选项题未作答优先命中选项字母不误触发收藏/AI，常规 4 选题及揭晓后正常触发", () => {
+  const prevDoc = globalThis.document;
+  const prevLoc = globalThis.location;
+  globalThis.document = { body: { contains: () => true }, querySelector: () => null };
+  globalThis.location = { hash: "#practice" };
+  try {
+    const clickedOptions = [];
+    const shortcuts = [];
+    const makeContainer = (optCount) => ({
+      isConnected: true,
+      querySelector: () => null,
+      querySelectorAll: (sel) => sel === ".option-item"
+        ? Array.from({ length: optCount }, (_, i) => ({ click: () => clickedOptions.push(i) }))
+        : []
+    });
+
+    // 1. 9 选项题未作答：按 F 选第 6 项(idx=5)，按 I 选第 9 项(idx=8)
+    let showAnswerNow = false;
+    let opts = Array.from({ length: 9 }, (_, i) => `Opt ${i}`);
+    const handler9 = createPracticeKeydown({
+      container: makeContainer(9),
+      getContext: () => ({ opts, showAnswerNow, isSubj: false, isMulti: false, reciteMask: false }),
+      onPrev: () => {},
+      onNext: () => {},
+      onShortcut: (act) => { shortcuts.push(act); return true; }
+    });
+    handler9(makeKeyEvent("f"));
+    handler9(makeKeyEvent("i"));
+    assert.deepEqual(clickedOptions, [5, 8]);
+    assert.deepEqual(shortcuts, []);
+
+    // 2. 揭晓答案后：按 F / I 触发收藏与 AI
+    showAnswerNow = true;
+    handler9(makeKeyEvent("f"));
+    handler9(makeKeyEvent("i"));
+    assert.deepEqual(shortcuts, ["fav", "ai"]);
+
+    // 3. 常规 4 选项题未作答：F/I 超出选项范围，正常触发收藏与 AI
+    clickedOptions.length = 0;
+    shortcuts.length = 0;
+    showAnswerNow = false;
+    opts = ["A", "B", "C", "D"];
+    const handler4 = createPracticeKeydown({
+      container: makeContainer(4),
+      getContext: () => ({ opts, showAnswerNow, isSubj: false, isMulti: false, reciteMask: false }),
+      onPrev: () => {},
+      onNext: () => {},
+      onShortcut: (act) => { shortcuts.push(act); return true; }
+    });
+    handler4(makeKeyEvent("f"));
+    handler4(makeKeyEvent("i"));
+    assert.deepEqual(clickedOptions, []);
+    assert.deepEqual(shortcuts, ["fav", "ai"]);
+  } finally {
+    globalThis.document = prevDoc;
+    globalThis.location = prevLoc;
+  }
+});
+
+test("刷题 Esc 分层关闭：非沉浸模式下可正常关闭笔记/答题卡/AI 弹窗且不误触发退出沉浸", () => {
+  const prevDoc = globalThis.document;
+  const listeners = [];
+  globalThis.document = {
+    activeElement: { tagName: "BODY" },
+    getElementById: () => null,
+    querySelector: () => null,
+    addEventListener: (type, fn, opts) => {
+      if (type === "keydown") listeners.push(fn);
+      opts?.signal?.addEventListener?.("abort", () => {
+        const i = listeners.indexOf(fn);
+        if (i >= 0) listeners.splice(i, 1);
+      });
+    }
+  };
+  try {
+    const notesM = { hidden: false };
+    const sheetM = { hidden: false };
+    const aiM = { hidden: false };
+    const container = {
+      querySelector: (sel) => ({ "#notes-modal": notesM, "#sheet-modal": sheetM, "#ai-chat-modal": aiM }[sel] || null)
+    };
+    let immersive = false;
+    let exited = 0;
+    let flushed = 0;
+    let aiClosed = 0;
+    const ac = new AbortController();
+    bindImmersiveEscape({
+      container,
+      signal: ac.signal,
+      getImmersive: () => immersive,
+      onExit: () => { exited += 1; },
+      onFlushNotes: () => { flushed += 1; },
+      onCloseAi: () => { aiClosed += 1; aiM.hidden = true; }
+    });
+
+    const fireEsc = () => listeners.forEach((fn) => fn(makeKeyEvent("Escape")));
+    fireEsc();
+    assert.equal(notesM.hidden, true);
+    assert.equal(flushed, 1);
+    assert.equal(exited, 0);
+
+    fireEsc();
+    assert.equal(sheetM.hidden, true);
+    assert.equal(exited, 0);
+
+    fireEsc();
+    assert.equal(aiM.hidden, true);
+    assert.equal(aiClosed, 1);
+    assert.equal(exited, 0);
+
+    // 非沉浸模式下全部弹窗关闭后再按 Esc 不触发 onExit
+    fireEsc();
+    assert.equal(exited, 0);
+
+    // 沉浸模式下无弹窗时按 Esc 触发退出沉浸
+    immersive = true;
+    fireEsc();
+    assert.equal(exited, 1);
+    ac.abort();
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});
