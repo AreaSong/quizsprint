@@ -269,7 +269,7 @@ export const renderContentStageHtml = (updates = [], isAdmin = false) => `
   </div>
 `;
 
-export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount, autoPopup, todoMeta = null) => `
+export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount, autoPopup) => `
   <div class="modal-card modal-shell cl-wide-modal">
     <div class="modal-head cl-modal-head">
       <div class="row-gap" style="gap:8px;flex:none;">
@@ -302,17 +302,6 @@ export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount
           <span class="cl-rail-ver"><strong>题库与内容动态</strong><span class="qs-tag js-cu-cnt ${updatesCount ? "qs-tag--ok" : ""}">${updatesCount}</span></span>
           <span class="cl-rail-sub"><span>新题库、导题与考试</span></span>
         </button>
-        ${todoMeta ? `
-          <div class="cl-rail-sep"></div>
-          <div class="cl-rail-group">超管规划</div>
-          <button type="button" class="cl-rail-item js-cl-todo">
-            <span class="cl-rail-ver"><strong>项目待办清单</strong><span class="qs-tag js-todo-cnt ${todoMeta.openCount ? "qs-tag--warn" : "qs-tag--ok"}">${todoMeta.openCount}</span></span>
-            <span class="cl-rail-sub">
-              <span>TODO.md · 仅超管</span>
-              <span class="cl-rail-hit js-todo-hit" hidden></span>
-            </span>
-          </button>
-        ` : ""}
         <div class="cl-rail-foot">共 ${versions.length} 个版本 · ${totalItems} 项记录</div>
       </aside>
       <main class="cl-stage" id="cl-stage"></main>

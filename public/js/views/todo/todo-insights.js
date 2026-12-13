@@ -15,158 +15,168 @@ const exportTextFile = (filename, content, mime = "text/plain;charset=utf-8") =>
 
 const isSafeHttpUrl = (u) => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || "").trim());
 
-const toCsv = (items) => {
-  // 钝化以公式触发字符开头的单元格，防止 CSV 公式注入
-  const q = (v) => {
-    const raw = String(v ?? "");
-    const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
-    return `"${safe.replace(/"/g, '""')}"`;
-  };
-  const rows = [["编号", "状态", "优先级", "标题", "分组", "标签", "里程碑", "工作量", "截止日", "焦点", "公开"].map(q).join(",")];
-  for (const it of items || []) {
-    rows.push([
-      `#${it.num}`, it.status, it.priority?.toUpperCase() || "", it.title, it.group,
-      (it.labels || []).join("|"), it.milestone || "", it.estimate?.toUpperCase() || "",
-      it.dueDate || "", it.starred ? "是" : "", it.isPublic ? "公开" : ""
-    ].map(q).join(","));
-  }
-  return `\uFEFF${rows.join("\n")}\n`;
-};
+const renderSwitchRow = ({ id, checked, title, desc }) => `
+  <label class="qti-toggle-row">
+    <span class="qti-toggle-copy">
+      <strong>${escapeHtml(title)}</strong>
+      <span class="muted-text">${escapeHtml(desc)}</span>
+    </span>
+    <span class="qs-toggle">
+      <input type="checkbox" id="${id}" class="qs-toggle-input" ${checked ? "checked" : ""}>
+      <span class="qs-toggle-track" aria-hidden="true"></span>
+    </span>
+  </label>
+`;
 
-/** 渲染「洞察与联动」页（效能统计、近14天趋势、逾期/停滞预警、AI 简报、GitHub 同步、自动化规则、回收站、导出） */
-export const renderInsightsPanelHtml = ({ insights, trash, prefs, todoDoc }) => {
-  const ins = insights || { total: 0, open: 0, done: 0, byStatus: {}, byPriority: {}, byLabel: {}, milestones: [], overdue: [], stale: [], trend: [] };
-  const maxTrend = Math.max(1, ...(ins.trend || []).map((t) => Math.max(t.created || 0, t.done || 0)));
-  const totalSafe = Math.max(1, ins.total);
+/** 渲染全宽「工具与偏好设置」页（零死角留白、全站 .qs-toggle 开关、去掉空洞图表） */
+export const renderInsightsPanelHtml = ({ insights, trash, prefs }) => {
+  const ins = insights || { total: 0, open: 0, done: 0, byStatus: {}, byPriority: {}, byLabel: {}, milestones: [], overdue: [], stale: [] };
+  const statusRows = TODO_STATUS_META.map((s) => {
+    const cnt = ins.byStatus?.[s.key] || 0;
+    const pct = ins.total ? Math.round((cnt / ins.total) * 100) : 0;
+    return `
+      <div class="qti-bar-row">
+        <span class="qti-bar-lbl"><span class="qtp-dot is-${s.tone}"></span>${s.label}</span>
+        <div class="qti-bar-track"><span class="qti-bar-fill is-${s.tone}" style="width:${pct}%"></span></div>
+        <strong class="qti-bar-val">${cnt}</strong>
+      </div>
+    `;
+  }).join("");
+
+  const msRows = (ins.milestones || []).filter((m) => m.name !== "未规划版本").slice(0, 5).map((m) => {
+    const pct = m.total ? Math.round((m.done / m.total) * 100) : 0;
+    return `
+      <div class="qti-bar-row">
+        <span class="qti-bar-lbl"><strong>@${escapeHtml(m.name)}</strong></span>
+        <div class="qti-bar-track"><span class="qti-bar-fill is-ok" style="width:${pct}%"></span></div>
+        <strong class="qti-bar-val">${m.done}/${m.total}</strong>
+      </div>
+    `;
+  }).join("");
+
+  const labelChips = Object.entries(ins.byLabel || {}).sort((a, b) => b[1] - a[1]).map(([k, cnt]) => {
+    const m = TODO_LABEL_MAP[k] || { label: k, tone: "muted" };
+    return `<span class="qtb-lbl is-${m.tone}">${escapeHtml(m.label)} ${cnt}</span>`;
+  }).join("") || '<span class="muted-text" style="font-size:0.75rem;">暂无标签统计</span>';
+
+  const alerts = [
+    ...(ins.overdue || []).map((o) => ({ ...o, kind: "bad", tag: `逾期 ${o.dueDate}` })),
+    ...(ins.stale || []).map((s) => ({ ...s, kind: "warn", tag: `进行中停滞 ${s.days} 天` }))
+  ];
+
+  const trashItems = Array.isArray(trash) ? trash : [];
 
   return `
-    <div class="qti-ins-wrap">
-      <div class="qti-ins-grid">
-        <section class="qti-ins-card">
-          <div class="qti-ins-head"><strong>五态流转分布</strong><span class="muted-text">共 ${ins.total} 项</span></div>
-          <div class="qti-bar-list">
-            ${TODO_STATUS_META.map((s) => {
-              const cnt = ins.byStatus?.[s.key] || 0;
-              const pct = Math.round((cnt / totalSafe) * 100);
-              return `
-                <div class="qti-bar-row">
-                  <span class="qti-bar-lbl"><span class="qtp-dot is-${s.tone}"></span>${s.label}</span>
-                  <span class="qti-bar-track"><span class="qti-bar-fill is-${s.tone}" style="width:${pct}%"></span></span>
-                  <strong class="qti-bar-val">${cnt}</strong>
-                </div>
-              `;
-            }).join("")}
+    <div class="qti-tools-wrap">
+      ${alerts.length ? `
+        <section class="qti-ins-card qti-alert-banner">
+          <div class="qti-ins-head">
+            <strong>逾期与停滞提醒</strong>
+            <span class="qs-tag qs-tag--bad">${alerts.length} 条关注</span>
           </div>
-        </section>
-
-        <section class="qti-ins-card">
-          <div class="qti-ins-head"><strong>类型标签与优先级</strong><span class="muted-text">P0:${ins.byPriority?.p0 || 0} · P1:${ins.byPriority?.p1 || 0} · P2:${ins.byPriority?.p2 || 0}</span></div>
-          <div class="qti-chip-stats">
-            ${Object.entries(ins.byLabel || {}).length
-              ? Object.entries(ins.byLabel).sort((a, b) => b[1] - a[1]).map(([k, cnt]) => {
-                  const meta = TODO_LABEL_MAP[k] || { label: k, tone: "muted" };
-                  return `<span class="qtb-lbl is-${meta.tone}">${escapeHtml(meta.label)} <strong>${cnt}</strong></span>`;
-                }).join("")
-              : '<span class="muted-text" style="font-size:0.78rem;">为任务打上 #bug / #feat / #ui 等标签后自动统计分布</span>'}
-          </div>
-          <div class="qti-ins-head" style="margin-top:10px;"><strong>近 14 天新增 vs 完成</strong><span class="muted-text">蓝新增 · 绿完成</span></div>
-          <div class="qti-trend">
-            ${(ins.trend || []).map((t) => `
-              <div class="qti-trend-col" title="${t.day}：新增 ${t.created} / 完成 ${t.done}">
-                <div class="qti-trend-bars">
-                  <span class="qti-tb-c" style="height:${Math.round(((t.created || 0) / maxTrend) * 100)}%"></span>
-                  <span class="qti-tb-d" style="height:${Math.round(((t.done || 0) / maxTrend) * 100)}%"></span>
-                </div>
-                <span class="qti-trend-day">${t.day.slice(8)}</span>
-              </div>
+          <div class="qti-alert-list">
+            ${alerts.slice(0, 6).map((a) => `
+              <button type="button" class="qti-alert-row is-${a.kind} js-ins-open" data-id="${escapeHtml(a.id)}">
+                <span>#${a.num} ${escapeHtml(a.title)}</span>
+                <span class="qs-tag qs-tag--${a.kind}">${escapeHtml(a.tag)}</span>
+              </button>
             `).join("")}
           </div>
+        </section>
+      ` : ""}
+
+      <div class="qti-tools-grid">
+        <section class="qti-ins-card">
+          <div class="qti-ins-head">
+            <strong>研发进度与版本概览</strong>
+            <span class="qs-tag">共 ${ins.total} 项 · P0:${ins.byPriority?.p0 || 0} / P1:${ins.byPriority?.p1 || 0} / P2:${ins.byPriority?.p2 || 0}</span>
+          </div>
+          <div class="qti-bar-list">${statusRows}</div>
+          ${msRows ? `<div class="qti-sub-div">版本里程碑进度</div><div class="qti-bar-list">${msRows}</div>` : ""}
+          <div class="qti-chip-stats">${labelChips}</div>
         </section>
 
         <section class="qti-ins-card">
           <div class="qti-ins-head">
             <strong>AI 研发助手 & 更新日志草稿</strong>
             <div class="row-gap" style="gap:6px;">
-              <button type="button" id="qti-ai-brief" class="qs-btn qs-btn--primary qs-btn--sm">AI 今日建议与周报</button>
-              <button type="button" id="qti-gen-cl" class="qs-btn qs-btn--ghost qs-btn--sm">生成 CHANGELOG 草稿</button>
+              <button type="button" id="qti-ai-brief" class="qs-btn qs-btn--primary qs-btn--sm">AI 今日建议</button>
+              <button type="button" id="qti-gen-cl" class="qs-btn qs-btn--secondary qs-btn--sm">生成 CHANGELOG</button>
             </div>
           </div>
-          <div id="qti-ai-out" class="qti-ai-out muted-text">点击上方按钮，结合当前待办优先级与进展，自动生成「今日最建议推进 3 件事」或符合本仓规范的更新日志草稿。</div>
+          <div id="qti-ai-out" class="qti-ai-out muted-text">结合当前未完成项优先级与状态，一键生成今日推进建议或符合本仓规范（带东八区时间戳与 [仅管理] 隔离标记）的更新日志草稿。</div>
         </section>
 
         <section class="qti-ins-card">
           <div class="qti-ins-head">
-            <strong>逾期与停滞预警</strong>
-            <span class="qs-tag ${(ins.overdue?.length || ins.stale?.length) ? "qs-tag--warn" : "qs-tag--ok"}">${(ins.overdue?.length || 0) + (ins.stale?.length || 0)} 条预警</span>
+            <strong>规则、公开路线图与导出</strong>
+            <button type="button" id="qti-exp-md" class="qs-btn qs-btn--ghost qs-btn--sm">下载 TODO.md</button>
           </div>
-          ${(ins.overdue?.length || ins.stale?.length)
-            ? `
-              <div class="qti-alert-list">
-                ${(ins.overdue || []).map((o) => `<button type="button" class="qti-alert-row is-bad js-ins-open" data-id="${escapeHtml(o.id)}"><span>逾期 · #${o.num} ${escapeHtml(o.title)}</span><strong>${escapeHtml(o.dueDate)}</strong></button>`).join("")}
-                ${(ins.stale || []).map((s) => `<button type="button" class="qti-alert-row is-warn js-ins-open" data-id="${escapeHtml(s.id)}"><span>停滞 ${s.days} 天 · #${s.num} ${escapeHtml(s.title)}</span><strong>进行中</strong></button>`).join("")}
-              </div>
-            `
-            : '<div class="muted-text" style="font-size:0.8rem;">当前没有逾期或长时间停滞的任务，节奏健康！</div>'}
+          <div class="qti-rules-list">
+            ${renderSwitchRow({
+              id: "qti-rule-pub",
+              checked: prefs?.publicRoadmapEnabled !== false,
+              title: "开启「关于我们」公开路线图与学员投票",
+              desc: "仅脱敏展示勾选「公开」的条目，绝不泄露内部明细与截图"
+            })}
+            ${renderSwitchRow({
+              id: "qti-rule-sub",
+              checked: prefs?.autoReviewOnSubtasksDone !== false,
+              title: "子任务全部勾完时自动流转至「待验收」",
+              desc: "在详情面板保存且所有子项均已勾选时自动推进状态"
+            })}
+            ${renderSwitchRow({
+              id: "qti-rule-norm",
+              checked: Boolean(prefs?.autoNormalizeOnSync),
+              title: "写回 TODO.md 时自动按状态与优先级规整排序",
+              desc: "保持仓库 Markdown 始终按进行中 → 待办 → 想法 → 已完成有序排列"
+            })}
+          </div>
         </section>
 
         <section class="qti-ins-card">
           <div class="qti-ins-head">
             <strong>Git 与 GitHub 仓库联动</strong>
-            <button type="button" id="qti-gh-load" class="qs-btn qs-btn--ghost qs-btn--sm">探测 GitHub Issues / PR</button>
+            <button type="button" id="qti-gh-load" class="qs-btn qs-btn--ghost qs-btn--sm">探测 PR / Issues</button>
           </div>
-          <div id="qti-gh-box" class="muted-text" style="font-size:0.8rem;">点击探测读取本地 Git 状态与远端 GitHub Issues / PR 列表（单条待办可在右侧详情抽屉一键推送为 GitHub Issue）。</div>
-        </section>
-
-        <section class="qti-ins-card">
-          <div class="qti-ins-head">
-            <strong>自动化规则、公开路线图与导出</strong>
-            <div class="row-gap" style="gap:5px;">
-              <button type="button" id="qti-exp-csv" class="qs-btn qs-btn--ghost qs-btn--sm">导出 CSV</button>
-              <button type="button" id="qti-exp-json" class="qs-btn qs-btn--ghost qs-btn--sm">导出 JSON</button>
-              <button type="button" id="qti-exp-md" class="qs-btn qs-btn--ghost qs-btn--sm">导出 MD</button>
-            </div>
-          </div>
-          <div class="qti-rules-list">
-            <label class="qti-rule-row"><input type="checkbox" id="qti-rule-pub" ${prefs?.publicRoadmapEnabled !== false ? "checked" : ""}><span>开启「关于我们」公开路线图与学员点赞投票（仅展示带 <code>[公开]</code> 标记项）</span></label>
-            <label class="qti-rule-row"><input type="checkbox" id="qti-rule-sub" ${prefs?.autoReviewOnSubtasksDone !== false ? "checked" : ""}><span>子任务全部勾完时自动流转至「待验收」</span></label>
-            <label class="qti-rule-row"><input type="checkbox" id="qti-rule-norm" ${prefs?.autoNormalizeOnSync ? "checked" : ""}><span>写回 <code>TODO.md</code> 时自动按状态与优先级规整排序</span></label>
-          </div>
+          <div id="qti-gh-box" class="muted-text" style="font-size:0.79rem;line-height:1.6;">点击探测读取本地 Git 分支状态及远端 GitHub Open Issues / PR 列表（单条待办可在详情面板底部二次确认后推送为 GitHub Issue）。</div>
         </section>
       </div>
 
       <section class="qti-ins-card">
         <div class="qti-ins-head">
-          <strong>回收站（最近删除 ${trash?.length || 0} 条）</strong>
-          ${trash?.length ? `<button type="button" id="qti-trash-clear" class="qs-btn qs-btn--danger-ghost qs-btn--sm">清空回收站</button>` : ""}
+          <strong>回收站（最近删除 ${trashItems.length} 条）</strong>
+          ${trashItems.length ? '<button type="button" id="qti-trash-clear" class="qs-btn qs-btn--danger-ghost qs-btn--sm">清空回收站</button>' : ""}
         </div>
-        ${trash?.length
-          ? `<div class="qti-trash-list">${trash.map((tr) => `
+        ${trashItems.length
+          ? `<div class="qti-trash-list">${trashItems.slice(0, 12).map((t) => `
               <div class="qti-trash-row">
-                <span class="qti-trash-title"><strong>${escapeHtml(tr.item?.title || "")}</strong> <span class="muted-text">· ${escapeHtml(tr.groupName || "")} · ${escapeHtml(String(tr.deletedAt || "").slice(0, 16).replace("T", " "))}</span></span>
-                <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-restore-trash" data-trash-id="${escapeHtml(tr.trashId)}">恢复</button>
+                <span><strong>${escapeHtml(t.item?.title || "")}</strong> <span class="muted-text">· ${escapeHtml(t.groupName || "")} · ${escapeHtml(String(t.deletedAt || "").slice(5, 16).replace("T", " "))}</span></span>
+                <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-restore-trash" data-trash-id="${escapeHtml(t.trashId)}">恢复</button>
               </div>
             `).join("")}</div>`
-          : '<div class="muted-text" style="font-size:0.8rem;">回收站为空。删除单条或批量待办后会自动暂存在此，随时可一键恢复。</div>'}
+          : '<div class="muted-text" style="font-size:0.78rem;">回收站为空。删除单条或批量待办后会自动暂存在此，支持随时一键恢复。</div>'}
       </section>
     </div>
   `;
 };
 
-/** 绑定「洞察与联动」页所有交互 */
-export const bindInsightsEvents = ({ hostEl, todoDoc, curTodoMd, signal, onSelectItem, onWorkspacePayload }) => {
+export const bindInsightsEvents = ({ hostEl, curTodoMd, signal, onSelectItem, onWorkspacePayload }) => {
   hostEl.querySelectorAll(".js-ins-open").forEach((b) => b.addEventListener("click", () => onSelectItem?.(b.dataset.id), { signal }));
 
   hostEl.querySelector("#qti-ai-brief")?.addEventListener("click", async () => {
     const box = hostEl.querySelector("#qti-ai-out");
-    box.innerHTML = "AI 正在分析当前待办清单并生成推进建议…";
+    box.textContent = "AI 正在结合当前待办生成今日推进建议…";
     try {
       const res = await apiRequest("/api/admin/todo/ai-assist", {
         method: "POST",
         body: JSON.stringify({ mode: "briefing", aiConfig: getLocalAiConfig() }),
         signal
       });
-      if (signal.aborted) return;
-      box.innerHTML = `<div class="md-content">${renderRichMarkdown(res.report || "暂无建议")}</div>`;
+      if (!signal.aborted) {
+        box.classList.remove("muted-text");
+        box.innerHTML = `<div class="md-content">${renderRichMarkdown(res.report || "暂无输出")}</div>`;
+      }
     } catch (err) {
       if (!signal.aborted) {
         box.textContent = err.message || "AI 调用失败";
@@ -213,7 +223,7 @@ export const bindInsightsEvents = ({ hostEl, todoDoc, curTodoMd, signal, onSelec
       const prHtml = (res.prs || []).slice(0, 6).map((p) => renderGhLink("PR", p)).join("");
       const issHtml = (res.issues || []).slice(0, 6).map((i) => renderGhLink("Issue", i)).join("");
       box.innerHTML = `
-        <div style="margin-bottom:6px;">${gitLine}</div>
+        <div style="margin-bottom:8px;">${gitLine}</div>
         ${res.ghAvailable
           ? `<div class="qti-gh-cols"><div><strong>Open PR (${res.prs.length})</strong><ul>${prHtml || '<li class="muted-text">无</li>'}</ul></div><div><strong>Open Issues (${res.issues.length})</strong><ul>${issHtml || '<li class="muted-text">无</li>'}</ul></div></div>`
           : `<div class="muted-text">${escapeHtml(res.message || "未连接 GitHub CLI")}</div>`}
@@ -239,8 +249,6 @@ export const bindInsightsEvents = ({ hostEl, todoDoc, curTodoMd, signal, onSelec
     hostEl.querySelector(sel)?.addEventListener("change", saveRules, { signal });
   });
 
-  hostEl.querySelector("#qti-exp-csv")?.addEventListener("click", () => exportTextFile("quizsprint-todo.csv", toCsv(todoDoc?.items), "text/csv;charset=utf-8"), { signal });
-  hostEl.querySelector("#qti-exp-json")?.addEventListener("click", () => exportTextFile("quizsprint-todo.json", `${JSON.stringify(todoDoc?.items || [], null, 2)}\n`, "application/json;charset=utf-8"), { signal });
   hostEl.querySelector("#qti-exp-md")?.addEventListener("click", () => exportTextFile("TODO.md", curTodoMd || "", "text/markdown;charset=utf-8"), { signal });
 
   hostEl.querySelectorAll(".js-restore-trash").forEach((b) => b.addEventListener("click", async () => {

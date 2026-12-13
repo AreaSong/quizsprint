@@ -5,12 +5,20 @@ import { closeTodoFloat, toggleTodoFloat } from "../../features/shell/todo-float
 import { parseTodoDocument } from "../../features/shell/todo-render.js";
 import { openFormDialog } from "../../ui/dialog.js";
 import { renderSegmentedHtml } from "../../ui/primitives.js";
+import { notifyPopoverOpen, onOtherPopoverOpen } from "../../ui/surfaces.js";
 import { bindWorkspaceStageEvents, buildWorkspaceSidebarHtml, renderWorkspaceStageHtml } from "./todo-board.js";
 import { bindInsightsEvents, renderInsightsPanelHtml } from "./todo-insights.js";
 import { mountTodoInspector } from "./todo-inspector.js";
-import { bindTodoQuickAddAndShortcuts, bindWorkspaceResizers, buildTodoWorkspaceShellHtml, loadWorkspacePref, persistWorkspacePref, SCOPE_LABELS } from "./todo-view-shell.js";
+import {
+  bindTodoComposerAndShortcuts,
+  bindWorkspaceResizers,
+  buildTodoWorkspaceShellHtml,
+  loadWorkspacePref,
+  persistWorkspacePref,
+  SCOPE_LABELS
+} from "./todo-view-shell.js";
 
-/** 渲染超管工业级全页「项目规划中台」（#todo） */
+/** 渲染超管全页「项目规划工作台」（#todo）— 极简单顶栏 + 3 大视图（看板 / 清单 / 工具） */
 export const renderTodoView = async (container, ctx) => {
   const { signal, onCleanup } = mountViewScope("todo");
   if (!ctx?.isAdmin) {
@@ -30,7 +38,7 @@ export const renderTodoView = async (container, ctx) => {
   };
   let activityMap = ws?.activity || {};
   let trashList = ws?.trash || [];
-  let prefs = ws?.prefs || { savedViews: [] };
+  let prefs = ws?.prefs || {};
   let githubLinks = ws?.githubLinks || {};
   let voteCounts = ws?.voteCounts || {};
   let insights = ws?.insights || null;
@@ -46,14 +54,16 @@ export const renderTodoView = async (container, ctx) => {
   const state = {
     mode: savedPref.mode,
     boardBy: savedPref.boardBy,
+    listBy: savedPref.listBy,
     sideCollapsed: savedPref.sideCollapsed,
     sideWidth: savedPref.sideWidth,
     inspWidth: savedPref.inspWidth,
+    expandedCols: new Set(savedPref.expandedCols || []),
+    collapsedCols: new Set(savedPref.collapsedCols || []),
     scope: todoDoc.openCount > 0 ? "open" : "all",
     group: "",
     label: "",
     milestone: "",
-    activeSavedView: "",
     q: "",
     sortBy: "priority",
     sortDir: "asc",
@@ -73,15 +83,66 @@ export const renderTodoView = async (container, ctx) => {
   const syncPillEl = container.querySelector("#qtp-sync-pill");
   const sideToggleBtn = container.querySelector("#qtp-side-toggle");
   const modeSlot = container.querySelector("#qtp-mode-slot");
-  const boardBySlot = container.querySelector("#qtp-boardby-slot");
-  const savedTabsEl = container.querySelector("#qtp-saved-tabs");
-  const focusStripEl = container.querySelector("#qtp-focus-strip");
+  const subModeSlot = container.querySelector("#qtp-submode-slot");
+  const filterBtn = container.querySelector("#qtp-filter-btn");
+  const filterDot = container.querySelector("#qtp-filter-dot");
+  const filterPop = container.querySelector("#qtp-filter-pop");
+  const filterMsBox = container.querySelector("#qtp-fp-ms");
   const undoBarEl = container.querySelector("#qtp-undo-bar");
-  const labelSel = container.querySelector("#qtp-f-label");
-  const msSel = container.querySelector("#qtp-f-ms");
   const qEl = container.querySelector("#qtp-q");
   const qClearEl = container.querySelector("#qtp-q-clear");
   const groupInput = container.querySelector("#qtp-group");
+
+  const closeFilterPop = () => {
+    filterPop.hidden = true;
+    filterBtn.setAttribute("aria-expanded", "false");
+  };
+  onOtherPopoverOpen("todo-filter", closeFilterPop, signal);
+  document.addEventListener("click", (e) => {
+    if (!filterPop.hidden && !container.querySelector("#qtp-filter-anchor")?.contains(e.target)) closeFilterPop();
+  }, { signal });
+
+  const syncFilterUi = () => {
+    const hasFilter = Boolean(state.label || state.milestone);
+    filterDot.hidden = !hasFilter;
+    filterBtn.classList.toggle("is-active", hasFilter);
+    filterPop.querySelectorAll(".js-fp-lbl").forEach((b) => b.classList.toggle("is-on", b.dataset.lbl === state.label));
+    const msList = [...new Set(todoDoc.items.map((i) => i.milestone).filter(Boolean))].sort();
+    filterMsBox.innerHTML = msList.length
+      ? msList.map((m) => `<button type="button" class="qtb-ms-pill js-fp-ms ${state.milestone === m ? "is-on" : ""}" data-ms="${escapeHtml(m)}">@${escapeHtml(m)}</button>`).join("")
+      : '<span class="muted-text" style="font-size:0.74rem;">暂无版本标签</span>';
+  };
+
+  filterBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const open = filterPop.hidden;
+    if (open) { notifyPopoverOpen("todo-filter"); syncFilterUi(); }
+    filterPop.hidden = !open;
+    filterBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  }, { signal });
+
+  filterPop.addEventListener("click", (e) => {
+    const lblBtn = e.target.closest(".js-fp-lbl");
+    if (lblBtn) {
+      state.label = state.label === lblBtn.dataset.lbl ? "" : (lblBtn.dataset.lbl || "");
+      syncFilterUi();
+      renderStage(true);
+      return;
+    }
+    const msBtn = e.target.closest(".js-fp-ms");
+    if (msBtn) {
+      state.milestone = state.milestone === msBtn.dataset.ms ? "" : (msBtn.dataset.ms || "");
+      syncFilterUi();
+      renderStage(true);
+    }
+  }, { signal });
+  container.querySelector("#qtp-fp-clear")?.addEventListener("click", () => {
+    state.label = "";
+    state.milestone = "";
+    syncFilterUi();
+    renderStage(true);
+  }, { signal });
+  container.querySelector("#qtp-fp-close")?.addEventListener("click", closeFilterPop, { signal });
 
   const showUndoBar = (trashId, title) => {
     if (!trashId) return;
@@ -100,55 +161,6 @@ export const renderTodoView = async (container, ctx) => {
       const res = await apiRequest("/api/admin/todo", { method: "PUT", body: JSON.stringify({ action: "restore_trash", trashId: btn.dataset.trashId }), signal });
       if (!signal.aborted) { showToast("已撤销删除", "ok"); applyWorkspacePayload(res); }
     } catch (err) { if (!signal.aborted) showToast(err.message || "撤销失败", "bad"); }
-  }, { signal });
-
-  const renderSavedTabsAndFocus = () => {
-    const views = prefs?.savedViews || [];
-    savedTabsEl.innerHTML = views.map((v) => `
-      <button type="button" class="qtp-sv-tab js-sv-tab ${state.activeSavedView === v.id ? "is-active" : ""}" data-sv-id="${escapeHtml(v.id)}">${escapeHtml(v.name)}</button>
-    `).join("");
-
-    const msList = [...new Set(todoDoc.items.map((i) => i.milestone).filter(Boolean))].sort();
-    msSel.innerHTML = `<option value="">全里程碑</option>${msList.map((m) => `<option value="${escapeHtml(m)}" ${state.milestone === m ? "selected" : ""}>@${escapeHtml(m)}</option>`).join("")}`;
-
-    const starred = todoDoc.items.filter((i) => !i.done && i.starred);
-    focusStripEl.hidden = starred.length === 0 || state.mode === "insights";
-    if (!focusStripEl.hidden) {
-      focusStripEl.innerHTML = `
-        <span class="qtp-focus-lbl">★ 今日焦点</span>
-        <div class="qtp-focus-items">
-          ${starred.slice(0, 6).map((it) => `<button type="button" class="qtp-focus-chip js-focus-open" data-id="${escapeHtml(it.id)}">#${it.num} ${escapeHtml(it.title)}</button>`).join("")}
-        </div>
-      `;
-    }
-  };
-
-  savedTabsEl.addEventListener("click", (e) => {
-    const btn = e.target.closest(".js-sv-tab");
-    if (!btn) return;
-    const v = (prefs?.savedViews || []).find((x) => x.id === btn.dataset.svId);
-    if (!v) return;
-    state.activeSavedView = v.id;
-    const f = v.filter || {};
-    state.scope = f.scope || "open";
-    state.group = f.group || "";
-    state.label = f.label || "";
-    state.milestone = f.milestone || "";
-    if (state.mode === "insights") state.mode = "board";
-    if ((state.label || state.milestone || state.scope !== "open") && state.mode === "board" && state.boardBy === "status" && state.scope !== "review") {
-      state.boardBy = "module";
-    }
-    labelSel.value = state.label;
-    msSel.value = state.milestone;
-    syncModeControls();
-    renderSavedTabsAndFocus();
-    renderSidebar();
-    renderStage(true);
-  }, { signal });
-
-  focusStripEl.addEventListener("click", (e) => {
-    const btn = e.target.closest(".js-focus-open");
-    if (btn) selectItem(btn.dataset.id);
   }, { signal });
 
   const renderInspector = () => {
@@ -188,27 +200,37 @@ export const renderTodoView = async (container, ctx) => {
   };
 
   const syncModeControls = () => {
+    const isTools = state.mode === "tools";
+    container.querySelector("#qtp-search-wrap").hidden = isTools;
+    container.querySelector("#qtp-filter-anchor").hidden = isTools;
     modeSlot.innerHTML = renderSegmentedHtml({
       items: [
         { value: "board", label: "看板" },
-        { value: "table", label: "表格" },
-        { value: "list", label: "列表" },
-        { value: "milestones", label: "里程碑" },
-        { value: "insights", label: "洞察" }
+        { value: "list", label: "清单" },
+        { value: "tools", label: "工具" }
       ],
       activeValue: state.mode,
       dataAttr: "todo-mode",
       ariaLabel: "规划视图切换"
     });
-    boardBySlot.hidden = state.mode !== "board";
-    boardBySlot.innerHTML = state.mode === "board"
-      ? renderSegmentedHtml({
-        items: [{ value: "status", label: "五态" }, { value: "module", label: "模块" }],
+    subModeSlot.hidden = isTools;
+    if (state.mode === "board") {
+      subModeSlot.innerHTML = renderSegmentedHtml({
+        items: [{ value: "status", label: "状态" }, { value: "module", label: "分组" }],
         activeValue: state.boardBy,
         dataAttr: "todo-boardby",
         ariaLabel: "看板分列维度"
-      })
-      : "";
+      });
+    } else if (state.mode === "list") {
+      subModeSlot.innerHTML = renderSegmentedHtml({
+        items: [{ value: "group", label: "分组" }, { value: "milestone", label: "版本" }, { value: "priority", label: "表格" }],
+        activeValue: state.listBy,
+        dataAttr: "todo-listby",
+        ariaLabel: "清单组织方式"
+      });
+    } else {
+      subModeSlot.innerHTML = "";
+    }
   };
 
   modeSlot.addEventListener("click", (e) => {
@@ -219,19 +241,29 @@ export const renderTodoView = async (container, ctx) => {
     state.mode = next;
     persistWorkspacePref(state);
     syncModeControls();
-    renderSavedTabsAndFocus();
     renderStage(true);
   }, { signal });
 
-  boardBySlot.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-todo-boardby]");
-    if (!btn) return;
-    const next = btn.dataset.todoBoardby === "module" ? "module" : "status";
-    if (state.boardBy === next) return;
-    state.boardBy = next;
-    persistWorkspacePref(state);
-    syncModeControls();
-    renderStage(true);
+  subModeSlot.addEventListener("click", (e) => {
+    const bBtn = e.target.closest("[data-todo-boardby]");
+    if (bBtn) {
+      const next = bBtn.dataset.todoBoardby === "module" ? "module" : "status";
+      if (state.boardBy === next) return;
+      state.boardBy = next;
+      persistWorkspacePref(state);
+      syncModeControls();
+      renderStage(true);
+      return;
+    }
+    const lBtn = e.target.closest("[data-todo-listby]");
+    if (lBtn) {
+      const next = lBtn.dataset.todoListby || "group";
+      if (state.listBy === next) return;
+      state.listBy = next;
+      persistWorkspacePref(state);
+      syncModeControls();
+      renderStage(true);
+    }
   }, { signal });
 
   const applyWorkspacePayload = (payload) => {
@@ -256,7 +288,7 @@ export const renderTodoView = async (container, ctx) => {
     if (payload.voteCounts) voteCounts = payload.voteCounts;
     if (payload.insights) insights = payload.insights;
     if (state.group && !todoDoc.groups.some((g) => g.name === state.group)) state.group = "";
-    renderSavedTabsAndFocus();
+    syncFilterUi();
     renderSidebar();
     renderStage(false);
     if (state.selectedId) renderInspector();
@@ -270,27 +302,26 @@ export const renderTodoView = async (container, ctx) => {
     syncPillEl.hidden = !(state.sideCollapsed && curInfo.todoMeta?.dirtyInDb);
     const dl = container.querySelector("#qtp-groups-dl");
     if (dl) {
-      const names = [...new Set([...todoDoc.groups.map((g) => g.name), "新需求规划", "性能与架构优化", "学员学习与刷题闭环", "考务治理与题库智能"])];
+      const names = [...new Set([...todoDoc.groups.map((g) => g.name), "工程治理与发布收口", "产品演进想法池", "新需求规划"])];
       dl.innerHTML = names.map((g) => `<option value="${escapeHtml(g)}"></option>`).join("");
     }
     sideEl.querySelectorAll(".js-qtp-scope").forEach((btn) => btn.addEventListener("click", () => {
       state.scope = btn.dataset.scope || "open";
       state.group = "";
-      state.activeSavedView = "";
-      if (state.mode === "insights") state.mode = "board";
-      if (state.mode === "board" && state.boardBy === "status") { state.boardBy = "module"; persistWorkspacePref(state); }
+      if (state.mode === "tools") state.mode = "board";
+      if (state.mode === "board" && state.boardBy === "status" && state.scope !== "all" && state.scope !== "open") {
+        state.boardBy = "module";
+        persistWorkspacePref(state);
+      }
       syncModeControls();
-      renderSavedTabsAndFocus();
       renderSidebar();
       renderStage(true);
     }, { signal: sSig }));
     sideEl.querySelectorAll(".js-qtp-grp").forEach((btn) => btn.addEventListener("click", () => {
       state.group = btn.dataset.grp || "";
-      state.activeSavedView = "";
       if (state.group) groupInput.value = state.group;
-      if (state.mode === "insights") state.mode = "board";
+      if (state.mode === "tools") state.mode = "board";
       syncModeControls();
-      renderSavedTabsAndFocus();
       renderSidebar();
       renderStage(true);
     }, { signal: sSig }));
@@ -325,12 +356,10 @@ export const renderTodoView = async (container, ctx) => {
     stageAc.abort();
     stageAc = new AbortController();
     const sSig = stageAc.signal;
-    const isInsights = state.mode === "insights";
-    container.querySelector("#qtp-views-bar").hidden = isInsights;
-    container.querySelector("#qtp-add-form").hidden = isInsights;
+    const isTools = state.mode === "tools";
     scrollEl.classList.toggle("is-board-scroll", state.mode === "board");
-    if (isInsights) {
-      headingEl.textContent = "研发洞察与联动";
+    if (isTools) {
+      headingEl.textContent = "工具与偏好设置";
       countTagEl.textContent = `${todoDoc.totalCount} 项`;
       scrollEl.innerHTML = renderInsightsPanelHtml({ insights, trash: trashList, prefs, todoDoc });
       bindInsightsEvents({
@@ -345,12 +374,21 @@ export const renderTodoView = async (container, ctx) => {
     }
     const { html, count } = renderWorkspaceStageHtml(todoDoc, state, voteCounts);
     headingEl.textContent = state.mode === "board" && state.boardBy === "status"
-      ? (state.group ? `${state.group} · 五态流转` : "五态流转看板")
+      ? (state.group ? `${state.group} · 看板` : "五态流转看板")
       : (state.group || SCOPE_LABELS[state.scope] || "全部事项");
     countTagEl.textContent = `${count} 项`;
     scrollEl.innerHTML = html;
     if (resetScroll) scrollEl.scrollTop = 0;
-    bindWorkspaceStageEvents({ scrollEl, todoDoc, state, signal: sSig, onSelectItem: selectItem, onRerender: () => renderStage(false), onWorkspacePayload: applyWorkspacePayload });
+    bindWorkspaceStageEvents({
+      scrollEl,
+      todoDoc,
+      state,
+      signal: sSig,
+      onSelectItem: selectItem,
+      onRerender: () => renderStage(false),
+      onPersistPref: () => persistWorkspacePref(state),
+      onWorkspacePayload: applyWorkspacePayload
+    });
   };
 
   sideToggleBtn.addEventListener("click", () => {
@@ -369,30 +407,10 @@ export const renderTodoView = async (container, ctx) => {
     persistWorkspacePref(state);
   }, { signal });
 
-  labelSel.addEventListener("change", () => { state.label = labelSel.value; state.activeSavedView = ""; renderSavedTabsAndFocus(); renderStage(true); }, { signal });
-  msSel.addEventListener("change", () => { state.milestone = msSel.value; state.activeSavedView = ""; renderSavedTabsAndFocus(); renderStage(true); }, { signal });
-
-  container.querySelector("#qtp-save-view").addEventListener("click", async () => {
-    if ((prefs?.savedViews || []).length >= 12) {
-      return showToast("快捷视图最多保存 12 个，已达上限", "bad");
-    }
-    const vals = await openFormDialog({
-      title: "保存当前筛选为快捷视图",
-      submitText: "保存视图",
-      fields: [{ name: "name", label: "视图名称", required: true, placeholder: "例如：v2.1 性能优化" }]
-    });
-    if (!vals?.name || signal.aborted) return;
-    const nextViews = [...(prefs?.savedViews || []), { name: vals.name.trim(), filter: { scope: state.scope, group: state.group, label: state.label, milestone: state.milestone } }];
-    try {
-      const res = await apiRequest("/api/admin/todo/prefs", { method: "PUT", body: JSON.stringify({ savedViews: nextViews }), signal });
-      if (!signal.aborted) { prefs = res.prefs; renderSavedTabsAndFocus(); showToast("已保存快捷视图", "ok"); }
-    } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
-  }, { signal });
-
   qEl.addEventListener("input", () => { state.q = qEl.value.trim(); qClearEl.hidden = !state.q; renderStage(true); }, { signal });
   qClearEl.addEventListener("click", () => { qEl.value = ""; state.q = ""; qClearEl.hidden = true; renderStage(true); qEl.focus(); }, { signal });
 
-  bindTodoQuickAddAndShortcuts({
+  bindTodoComposerAndShortcuts({
     container,
     inspHostEl,
     scrollEl,
@@ -403,14 +421,13 @@ export const renderTodoView = async (container, ctx) => {
     onWorkspacePayload: applyWorkspacePayload,
     onRenderInspector: renderInspector
   });
-
   bindWorkspaceResizers({ shellEl, state, signal });
 
   document.getElementById("top-todo-btn")?.classList.add("active");
   onCleanup(() => { if (!document.getElementById("qs-todo-float")) document.getElementById("top-todo-btn")?.classList.remove("active"); });
 
   syncModeControls();
-  renderSavedTabsAndFocus();
+  syncFilterUi();
   renderSidebar();
   renderStage(true);
 };

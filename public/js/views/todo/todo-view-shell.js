@@ -2,25 +2,21 @@ import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { storageGetJson, storageSetJson } from "../../core/storage.js";
 import { uploadTodoScreenshotFile } from "../../features/shell/todo-actions.js";
 import { TODO_LABEL_META } from "../../features/shell/todo-render.js";
-import { openFormDialog } from "../../ui/dialog.js";
 import { filterWorkspaceItems } from "./todo-board.js";
 
 const PREF_KEY = "qs_todo_workspace_pref";
 const MAX_PENDING_SHOTS = 6;
+export const DEFAULT_SIDE_W = 228;
+export const DEFAULT_INSP_W = 430;
 
 export const SCOPE_LABELS = {
-  open: "全部未完成", starred: "今日焦点 ★", doing: "进行中", review: "待验收",
-  priority: "高优重点 (P0/P1)", backlog: "想法池", all: "全部事项", done: "已完成"
+  open: "待处理事项",
+  starred: "今日焦点 ★",
+  priority: "高优重点 (P0/P1)",
+  done: "已完成归档",
+  all: "全部事项"
 };
 
-export const TASK_TEMPLATES = {
-  bug: { label: "Bug 缺陷", labels: ["bug"], priority: "p1", group: "近期发布与测试治理", details: "复现步骤：\n预期结果：\n实际表现：" },
-  feat: { label: "新功能", labels: ["feat"], priority: "p1", group: "学员学习与刷题闭环", details: "需求背景：\n设计要点：\n验收标准：" },
-  perf: { label: "性能优化", labels: ["perf"], priority: "p1", group: "性能与架构优化", details: "当前瓶颈指标：\n优化方案：\n目标提升：" }
-};
-
-export const DEFAULT_SIDE_W = 238;
-export const DEFAULT_INSP_W = 430;
 const clamp = (v, lo, hi, fb) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.max(lo, Math.min(hi, Math.round(n))) : fb;
@@ -28,22 +24,29 @@ const clamp = (v, lo, hi, fb) => {
 
 export const loadWorkspacePref = () => {
   const raw = storageGetJson(PREF_KEY, null);
-  const validModes = new Set(["board", "table", "list", "milestones", "insights"]);
+  const validModes = new Set(["board", "list", "tools"]);
+  const validListBy = new Set(["group", "milestone", "priority"]);
   return {
     mode: validModes.has(raw?.mode) ? raw.mode : "board",
     boardBy: raw?.boardBy === "module" ? "module" : "status",
+    listBy: validListBy.has(raw?.listBy) ? raw.listBy : "group",
     sideCollapsed: Boolean(raw?.sideCollapsed),
-    sideWidth: clamp(raw?.sideWidth, 180, 380, DEFAULT_SIDE_W),
-    inspWidth: clamp(raw?.inspWidth, 340, 680, DEFAULT_INSP_W)
+    sideWidth: clamp(raw?.sideWidth, 180, 360, DEFAULT_SIDE_W),
+    inspWidth: clamp(raw?.inspWidth, 340, 680, DEFAULT_INSP_W),
+    expandedCols: Array.isArray(raw?.expandedCols) ? raw.expandedCols.slice(0, 12) : [],
+    collapsedCols: Array.isArray(raw?.collapsedCols) ? raw.collapsedCols.slice(0, 12) : []
   };
 };
 
 export const persistWorkspacePref = (state) => storageSetJson(PREF_KEY, {
   mode: state.mode,
   boardBy: state.boardBy,
+  listBy: state.listBy,
   sideCollapsed: state.sideCollapsed,
   sideWidth: state.sideWidth,
-  inspWidth: state.inspWidth
+  inspWidth: state.inspWidth,
+  expandedCols: [...(state.expandedCols || [])],
+  collapsedCols: [...(state.collapsedCols || [])]
 });
 
 export const buildTodoWorkspaceShellHtml = (state) => `
@@ -59,46 +62,54 @@ export const buildTodoWorkspaceShellHtml = (state) => `
           <span id="qtp-sync-pill" class="qs-tag qs-tag--warn" hidden>未写回</span>
         </div>
         <div class="qtp-head-r">
-          <div class="qtp-search">
-            <input id="qtp-q" type="text" autocomplete="off" placeholder="搜 #编号、标题、#标签、@版本…">
+          <div class="qtp-search" id="qtp-search-wrap">
+            <input id="qtp-q" type="text" autocomplete="off" placeholder="搜 #编号、标题、#标签…">
             <button type="button" id="qtp-q-clear" class="cl-search-clear" title="清空" hidden>×</button>
           </div>
-          <div id="qtp-boardby-slot"></div>
+          <div class="qtp-filter-anchor" id="qtp-filter-anchor">
+            <button type="button" id="qtp-filter-btn" class="qs-btn qs-btn--ghost qs-btn--sm" aria-expanded="false">筛选<span id="qtp-filter-dot" class="qtp-filter-dot" hidden></span></button>
+            <div id="qtp-filter-pop" class="qtp-filter-pop" hidden>
+              <div class="qtp-fp-sec">
+                <div class="qtp-fp-lbl">按类型标签</div>
+                <div class="qtp-fp-chips" id="qtp-fp-labels">
+                  ${TODO_LABEL_META.map((l) => `<button type="button" class="qtb-lbl is-${l.tone} js-fp-lbl" data-lbl="${l.key}">${l.label}</button>`).join("")}
+                </div>
+              </div>
+              <div class="qtp-fp-sec">
+                <div class="qtp-fp-lbl">按版本里程碑</div>
+                <div class="qtp-fp-chips" id="qtp-fp-ms"></div>
+              </div>
+              <div class="qtp-fp-foot">
+                <button type="button" id="qtp-fp-clear" class="qs-btn qs-btn--ghost qs-btn--sm">清空筛选</button>
+                <button type="button" id="qtp-fp-close" class="qs-btn qs-btn--primary qs-btn--sm">完成</button>
+              </div>
+            </div>
+          </div>
+          <div id="qtp-submode-slot"></div>
           <div id="qtp-mode-slot"></div>
+          <button type="button" id="qtp-new-btn" class="qs-btn qs-btn--primary qs-btn--sm" title="按 C 快速新建">+ 新建</button>
         </div>
       </header>
 
-      <div class="qtp-views-bar" id="qtp-views-bar">
-        <div class="qtp-saved-tabs" id="qtp-saved-tabs"></div>
-        <div class="qtp-filter-pills">
-          <select id="qtp-f-label" class="manage-select-sm qtp-mini-sel" aria-label="按标签筛选">
-            <option value="">全标签</option>
-            ${TODO_LABEL_META.map((l) => `<option value="${l.key}">#${l.label}</option>`).join("")}
-          </select>
-          <select id="qtp-f-ms" class="manage-select-sm qtp-mini-sel" aria-label="按里程碑筛选"><option value="">全里程碑</option></select>
-          <button type="button" id="qtp-save-view" class="qtf-icon-btn" title="将当前筛选存为快捷视图">+ 存视图</button>
-        </div>
-      </div>
-
-      <div id="qtp-focus-strip" class="qtp-focus-strip" hidden></div>
       <div id="qtp-undo-bar" class="qtp-undo-bar" hidden></div>
 
-      <form id="qtp-add-form" class="qtp-quick-bar">
-        <span class="qtp-plus" aria-hidden="true">+</span>
-        <input id="qtp-title" type="text" placeholder="按 C 快速新建待办（支持 Ctrl+V 直接粘贴截图，回车入库）…" maxlength="120" required class="qtp-quick-in">
-        <input id="qtp-group" list="qtp-groups-dl" value="新需求规划" placeholder="分组" maxlength="40" class="qtp-quick-grp">
-        <datalist id="qtp-groups-dl"></datalist>
-        <select id="qtp-pri" class="manage-select-sm qtp-quick-pri" aria-label="优先级">
-          <option value="p1" selected>P1 高优</option><option value="p0">P0 紧急</option><option value="p2">P2 常规</option><option value="">无标记</option>
-        </select>
-        <select id="qtp-tpl" class="manage-select-sm qtp-mini-sel" aria-label="套用任务模板">
-          <option value="">快速模板…</option>
-          <option value="bug">Bug 缺陷</option><option value="feat">新功能</option><option value="perf">性能优化</option>
-        </select>
-        <input id="qtp-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
-        <button type="button" id="qtp-pick-shot" class="qs-btn qs-btn--ghost qs-btn--sm">贴图</button>
-        <button type="submit" class="qs-btn qs-btn--primary qs-btn--sm">添加</button>
-        <div class="qtf-attach-list" id="qtp-attach-list" hidden style="width:100%;"></div>
+      <form id="qtp-composer" class="qtp-composer" hidden>
+        <div class="qtp-comp-row">
+          <input id="qtp-title" type="text" placeholder="输入待办标题（支持 Ctrl+V 直接粘贴截图，回车入库，Esc 收起）…" maxlength="120" required class="qtp-comp-in">
+          <input id="qtp-group" list="qtp-groups-dl" value="工程治理与发布收口" placeholder="分组" maxlength="40" class="qtp-comp-grp">
+          <datalist id="qtp-groups-dl"></datalist>
+          <div class="qtp-comp-pri" id="qtp-comp-pri" role="group" aria-label="优先级">
+            <button type="button" class="qti-seg-btn js-comp-pri" data-val="p0">P0</button>
+            <button type="button" class="qti-seg-btn js-comp-pri is-active" data-val="p1">P1</button>
+            <button type="button" class="qti-seg-btn js-comp-pri" data-val="p2">P2</button>
+            <button type="button" class="qti-seg-btn js-comp-pri" data-val="">无</button>
+          </div>
+          <input id="qtp-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+          <button type="button" id="qtp-pick-shot" class="qs-btn qs-btn--ghost qs-btn--sm">贴图</button>
+          <button type="submit" class="qs-btn qs-btn--primary qs-btn--sm">添加</button>
+          <button type="button" id="qtp-comp-close" class="qtf-icon-btn is-close" title="收起 (Esc)" aria-label="收起">×</button>
+        </div>
+        <div class="qtf-attach-list" id="qtp-attach-list" hidden></div>
       </form>
 
       <div class="qtp-work-area">
@@ -110,7 +121,7 @@ export const buildTodoWorkspaceShellHtml = (state) => `
   </div>
 `;
 
-export const bindTodoQuickAddAndShortcuts = ({
+export const bindTodoComposerAndShortcuts = ({
   container,
   inspHostEl,
   scrollEl,
@@ -121,10 +132,33 @@ export const bindTodoQuickAddAndShortcuts = ({
   onWorkspacePayload,
   onRenderInspector
 }) => {
+  const composerEl = container.querySelector("#qtp-composer");
+  const titleEl = container.querySelector("#qtp-title");
   const attachListEl = container.querySelector("#qtp-attach-list");
+  let curPri = "p1";
   let pendingShots = [];
   let uploading = false;
   let submitting = false;
+
+  const openComposer = () => {
+    composerEl.hidden = false;
+    if (state.group) groupInput.value = state.group;
+    titleEl.focus();
+  };
+  const closeComposer = () => { composerEl.hidden = true; };
+
+  container.querySelector("#qtp-new-btn")?.addEventListener("click", () => {
+    if (composerEl.hidden) openComposer();
+    else closeComposer();
+  }, { signal });
+  container.querySelector("#qtp-comp-close")?.addEventListener("click", closeComposer, { signal });
+
+  container.querySelector("#qtp-comp-pri")?.addEventListener("click", (e) => {
+    const btn = e.target.closest(".js-comp-pri");
+    if (!btn) return;
+    curPri = btn.dataset.val ?? "";
+    container.querySelectorAll(".js-comp-pri").forEach((b) => b.classList.toggle("is-active", b === btn));
+  }, { signal });
 
   const renderPendingShots = () => {
     attachListEl.hidden = pendingShots.length === 0;
@@ -143,6 +177,7 @@ export const bindTodoQuickAddAndShortcuts = ({
     if (!imgs.length || uploading) return;
     const remain = MAX_PENDING_SHOTS - pendingShots.length;
     if (remain <= 0) return showToast(`单条待办最多附带 ${MAX_PENDING_SHOTS} 张截图`, "bad");
+    composerEl.hidden = false;
     uploading = true;
     try {
       for (const f of imgs.slice(0, remain)) {
@@ -156,32 +191,9 @@ export const bindTodoQuickAddAndShortcuts = ({
     finally { uploading = false; }
   };
 
-  container.querySelector("#qtp-tpl").addEventListener("change", async (e) => {
-    const tpl = TASK_TEMPLATES[e.target.value];
-    e.target.value = "";
-    if (!tpl) return;
-    const vals = await openFormDialog({
-      title: `使用「${tpl.label}」模板新建待办`,
-      submitText: "创建待办",
-      maxWidth: 520,
-      fields: [
-        { name: "title", label: "标题", required: true, placeholder: "输入简明标题…" },
-        { name: "group", label: "分组", value: tpl.group, required: true },
-        { name: "milestone", label: "里程碑（可选）", placeholder: "如 v2.0.0" },
-        { name: "details", label: "说明（已预填模板）", type: "textarea", rows: 5, value: tpl.details }
-      ]
-    });
-    if (!vals || signal.aborted) return;
-    try {
-      const res = await apiRequest("/api/admin/todo", { method: "PUT", body: JSON.stringify({ action: "add", ...vals, priority: tpl.priority, labels: tpl.labels, status: "todo" }), signal });
-      if (!signal.aborted) { showToast("已按模板创建待办", "ok"); onWorkspacePayload(res); }
-    } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
-  }, { signal });
-
-  container.querySelector("#qtp-add-form").addEventListener("submit", async (e) => {
+  composerEl.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (submitting || uploading) return;
-    const titleEl = container.querySelector("#qtp-title");
     const title = titleEl.value.trim();
     if (!title) return;
     submitting = true;
@@ -190,9 +202,9 @@ export const bindTodoQuickAddAndShortcuts = ({
         method: "PUT",
         body: JSON.stringify({
           action: "add",
-          group: groupInput.value.trim() || state.group || "新需求规划",
-          status: state.scope === "doing" ? "doing" : (state.scope === "backlog" ? "backlog" : "todo"),
-          priority: container.querySelector("#qtp-pri").value || "",
+          group: groupInput.value.trim() || state.group || "工程治理与发布收口",
+          status: "todo",
+          priority: curPri,
           labels: state.label ? [state.label] : [],
           milestone: state.milestone || "",
           title,
@@ -218,23 +230,28 @@ export const bindTodoQuickAddAndShortcuts = ({
   }, { signal });
 
   const fileInput = container.querySelector("#qtp-file");
-  container.querySelector("#qtp-pick-shot").addEventListener("click", () => fileInput.click(), { signal });
+  container.querySelector("#qtp-pick-shot")?.addEventListener("click", () => fileInput.click(), { signal });
   fileInput.addEventListener("change", () => { handleFiles(fileInput.files); fileInput.value = ""; }, { signal });
 
-  // Linear 风格键盘流：C 聚焦新建、J/K 上下切任务、Esc 关检查器
+  // Linear 键盘流：C 唤起新建、J/K 上下切任务、Esc 收起新建或检查器
   window.addEventListener("keydown", (e) => {
     if (document.querySelector(".modal-backdrop:not([hidden])")) return;
     const tag = document.activeElement?.tagName;
     const editing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || document.activeElement?.isContentEditable;
-    if (e.key === "Escape" && state.selectedId) {
-      state.selectedId = "";
-      onRenderInspector();
-      scrollEl.querySelectorAll(".is-selected").forEach((n) => n.classList.remove("is-selected"));
+    if (e.key === "Escape") {
+      if (!composerEl.hidden && composerEl.contains(document.activeElement)) { closeComposer(); return; }
+      if (state.selectedId) {
+        state.selectedId = "";
+        onRenderInspector();
+        scrollEl.querySelectorAll(".is-selected").forEach((n) => n.classList.remove("is-selected"));
+        return;
+      }
+      if (!composerEl.hidden) closeComposer();
       return;
     }
     if (editing || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = String(e.key || "").toLowerCase();
-    if (k === "c") { e.preventDefault(); container.querySelector("#qtp-title")?.focus(); return; }
+    if (k === "c") { e.preventDefault(); openComposer(); return; }
     if (k === "j" || k === "k") {
       const { list } = filterWorkspaceItems(getTodoDoc(), state);
       if (!list.length) return;
@@ -250,7 +267,7 @@ export const bindTodoQuickAddAndShortcuts = ({
   }, { signal });
 };
 
-/** 绑定左右分隔条拖拽调宽（支持 PointerCapture 顺滑拖拽、双击还原默认宽度与持久化记忆） */
+/** 绑定左右分隔条拖拽调宽（顺滑拖拽、双击还原默认宽度并持久化记忆） */
 export const bindWorkspaceResizers = ({ shellEl, state, signal }) => {
   const bindDrag = (handleEl, { min, max, fallback, cssVar, stateKey, invert = false }) => {
     if (!handleEl) return;
@@ -292,7 +309,7 @@ export const bindWorkspaceResizers = ({ shellEl, state, signal }) => {
   };
 
   bindDrag(shellEl.querySelector("#qtp-side-resizer"), {
-    min: 180, max: 380, fallback: DEFAULT_SIDE_W, cssVar: "--qtp-side-w", stateKey: "sideWidth", invert: false
+    min: 180, max: 360, fallback: DEFAULT_SIDE_W, cssVar: "--qtp-side-w", stateKey: "sideWidth", invert: false
   });
   bindDrag(shellEl.querySelector("#qti-resizer"), {
     min: 340, max: 680, fallback: DEFAULT_INSP_W, cssVar: "--qti-w", stateKey: "inspWidth", invert: true
