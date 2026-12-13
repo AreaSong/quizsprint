@@ -19,17 +19,19 @@ export const buildWorkspaceSidebarHtml = (todoDoc, state, meta, trashCount = 0) 
     { id: "all", label: "全部事项", count: todoDoc.totalCount, dot: "muted" }
   ];
 
-  const syncBlock = meta?.dirtyInDb
+  const syncBlock = (meta?.dirtyInDb && meta?.writable)
     ? `
       <div class="qtp-dirty-card">
         <div class="qtp-dirty-tip">${meta.hasBaseUpdate ? "仓库有更新 · 已自动合并" : "站内改动尚未写回仓库"}</div>
         <div class="qtp-foot-row">
-          ${meta.writable ? '<button type="button" id="cl-todo-sync-file" class="qs-btn qs-btn--primary qs-btn--sm" style="flex:1;">写回 TODO.md</button>' : ""}
+          <button type="button" id="cl-todo-sync-file" class="qs-btn qs-btn--primary qs-btn--sm" style="flex:1;">写回 TODO.md</button>
           <button type="button" id="cl-todo-discard" class="qs-btn qs-btn--ghost qs-btn--sm">还原</button>
         </div>
       </div>
     `
-    : `<div class="qtp-sync-clean">已与仓库 <code>TODO.md</code> 同步${trashCount ? ` · 回收站 ${trashCount}` : ""}</div>`;
+    : (meta?.dirtyInDb && !meta?.writable
+      ? `<div class="qtp-sync-clean">公网规划已实时存库${trashCount ? ` · 回收站 ${trashCount}` : ""} <button type="button" id="cl-todo-discard" class="qs-btn qs-btn--ghost qs-btn--sm" style="padding:1px 6px;font-size:0.7rem;margin-left:4px;" title="清空数据库覆写并还原为仓库基线">重置</button></div>`
+      : `<div class="qtp-sync-clean">已与仓库 <code>TODO.md</code> 同步${trashCount ? ` · 回收站 ${trashCount}` : ""}</div>`);
 
   return `
     <div class="qtp-side-head">

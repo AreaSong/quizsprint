@@ -300,7 +300,7 @@ export const renderTodoView = async (container, ctx) => {
     sideAc = new AbortController();
     const sSig = sideAc.signal;
     sideEl.innerHTML = buildWorkspaceSidebarHtml(todoDoc, state, curInfo.todoMeta, trashList.length);
-    syncPillEl.hidden = !(state.sideCollapsed && curInfo.todoMeta?.dirtyInDb);
+    syncPillEl.hidden = !(state.sideCollapsed && curInfo.todoMeta?.dirtyInDb && curInfo.todoMeta?.writable);
     const dl = container.querySelector("#qtp-groups-dl");
     if (dl) {
       const names = [...new Set([...todoDoc.groups.map((g) => g.name), "工程治理与发布收口", "产品演进想法池", "新需求规划"])];
@@ -396,7 +396,7 @@ export const renderTodoView = async (container, ctx) => {
     state.sideCollapsed = !state.sideCollapsed;
     shellEl.classList.toggle("is-side-collapsed", state.sideCollapsed);
     sideToggleBtn.textContent = state.sideCollapsed ? "☰" : "◧";
-    syncPillEl.hidden = !(state.sideCollapsed && curInfo.todoMeta?.dirtyInDb);
+    syncPillEl.hidden = !(state.sideCollapsed && curInfo.todoMeta?.dirtyInDb && curInfo.todoMeta?.writable);
     persistWorkspacePref(state);
   }, { signal });
 
