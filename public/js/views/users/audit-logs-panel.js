@@ -173,6 +173,7 @@ export const mountAuditLogsPanel = async (host, { signal } = {}) => {
         </select>
         <input id="aud-kw" type="search" placeholder="搜操作人 / 动作 / 对象 / IP…" style="min-width:190px;height:32px;padding:0 10px;font-size:0.8125rem;">
         <button type="button" id="aud-reset" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>重置</button>
+        <button type="button" id="aud-apikey-logs" class="qs-btn qs-btn--soft qs-btn--sm">API Key 调用日志</button>
         <button type="button" id="aud-export" class="qs-btn qs-btn--ghost qs-btn--sm">导出 CSV</button>
         <button type="button" id="aud-refresh" class="qs-btn qs-btn--secondary qs-btn--sm">刷新</button>
       </div>
@@ -246,6 +247,10 @@ export const mountAuditLogsPanel = async (host, { signal } = {}) => {
     if (e.key === "Escape" && kwInput.value) { e.preventDefault(); kwInput.value = ""; renderLocal(); }
   }, { signal });
   resetBtn.addEventListener("click", () => { kwInput.value = ""; groupSel.value = ""; exactAction = ""; riskFilter = "all"; renderLocal(); }, { signal });
+  host.querySelector("#aud-apikey-logs")?.addEventListener("click", async () => {
+    const { openApiKeyLogsModal } = await import("./api-key-logs-modal.js");
+    openApiKeyLogsModal();
+  }, { signal });
   host.querySelector("#aud-refresh").addEventListener("click", reload, { signal });
   host.querySelector("#aud-export").addEventListener("click", () => exportAuditCsv(visibleLogs), { signal });
 

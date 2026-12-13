@@ -137,9 +137,9 @@ const createAuditLogger = (req) => (action, target = "", detail = "") => {
   const sk = req._qsApiKey || (u ? null : resolveScopedApiKeyFromReq(req, DATA_DIR));
   const actor = sk
     ? `Key[${sk.tier || "org"}]: ${sk.name} (${sk.id}${sk.createdBy ? ` · by ${sk.createdBy}` : ""})`
-    : (u ? `${u.nickname || u.username} (${u.username})` : "管理员");
+    : (req._qsRootApiKey ? "Key[root]: 超级管理员根密钥 (L0)" : (u ? `${u.nickname || u.username} (${u.username})` : "管理员"));
   const ip = getClientIp(req);
-  recordAuditLog(DATA_DIR, { actor, actorRole: sk ? `api_key_${sk.tier || "org"}` : (u?.userRole || "admin"), action, target, detail, ip });
+  recordAuditLog(DATA_DIR, { actor, actorRole: sk ? `api_key_${sk.tier || "org"}` : (req._qsRootApiKey ? "api_key_root" : (u?.userRole || "admin")), action, target, detail, ip });
   if (/delete|clear|restore|kick_all|2fa|policy|rotate/i.test(action)) {
     notifySecurityWebhook(DATA_DIR, { eventType: "high_audit", severity: "high", ip, username: actor, detail: `${action} ${target} ${detail}`.trim() });
   }
