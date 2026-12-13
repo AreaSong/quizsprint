@@ -54,6 +54,8 @@
   <link rel="stylesheet" href="/css/easter.css">
   <link rel="stylesheet" href="/css/about.css">
   <link rel="stylesheet" href="/css/docs.css">
+  <link rel="stylesheet" href="/css/todo-float.css">
+  <link rel="stylesheet" href="/css/todo-workspace.css">
   <link rel="stylesheet" href="/css/mobile.css">
   <link rel="stylesheet" href="/css/mobile-views.css">
 </head>
@@ -107,6 +109,11 @@
         </nav>
 
         <div class="topbar-right">
+          <button type="button" id="top-todo-btn" class="topbar-todo-btn" title="项目规划与待办浮窗（仅超管 · Alt+T）" hidden>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            <span class="topbar-todo-lbl">规划</span>
+            <span id="top-todo-badge" class="topbar-todo-badge" hidden>0</span>
+          </button>
           <button type="button" id="top-admin-btn" data-route="manage" class="topbar-admin-btn" hidden>管理后台</button>
           <button type="button" id="appearance-btn" class="appearance-trigger" title="双色主题与阅读排版">
             <span class="accent-swatch" aria-hidden="true"></span>

@@ -35,6 +35,19 @@ const renderFieldHtml = (f) => {
       </label>
     `;
   }
+  if (f.type === "textarea") {
+    const rows = Math.max(3, Math.min(20, Number(f.rows) || 6));
+    const attrs = [
+      f.required ? "required" : "",
+      f.placeholder ? `placeholder="${escapeHtml(f.placeholder)}"` : ""
+    ].filter(Boolean).join(" ");
+    const monoStyle = f.mono ? ' style="font-family:var(--font-mono,monospace);font-size:0.78rem;line-height:1.55;"' : "";
+    return `
+      <label><span>${escapeHtml(f.label)}</span>
+        <textarea id="${id}" name="${escapeHtml(f.name)}" rows="${rows}" ${attrs}${monoStyle}>${escapeHtml(f.value ?? "")}</textarea>
+      </label>
+    `;
+  }
   const type = f.type || "text";
   const attrs = [
     f.required ? "required" : "",
@@ -91,12 +104,13 @@ export const openConfirmDialog = ({
     backdrop.querySelector(".js-dlg-yes").focus();
   });
 
-export const openFormDialog = ({ title = "输入信息", description = "", fields = [], submitText = "确定" }) =>
+export const openFormDialog = ({ title = "输入信息", description = "", fields = [], submitText = "确定", maxWidth = 460 }) =>
   new Promise((resolve) => {
     const backdrop = document.createElement("div");
     backdrop.className = "modal-backdrop";
+    const widthPx = Math.max(360, Math.min(820, Number(maxWidth) || 460));
     backdrop.innerHTML = `
-      <div class="modal-card" style="max-width:460px;">
+      <div class="modal-card" style="max-width:${widthPx}px;">
         <div class="modal-head">
           <h3>${escapeHtml(title)}</h3>
           <button type="button" class="btn ghost tiny js-dlg-cancel">取消</button>
@@ -131,12 +145,12 @@ export const openFormDialog = ({ title = "输入信息", description = "", field
       close(out);
     });
 
-    const first = backdrop.querySelector("input, select");
+    const first = backdrop.querySelector("input, select, textarea");
     first?.focus();
   });
 
 let modalDismissInited = false;
-const LIGHTBOX_IMG_SELECTOR = "img.q-img, .md-content img, .answer-img-wrap img, .search-detail-body img, .q-table-detail-box img";
+const LIGHTBOX_IMG_SELECTOR = "img.q-img, .md-content img, .answer-img-wrap img, .search-detail-body img, .q-table-detail-box img, img.cl-todo-thumb";
 
 /** 打开全屏图片放大灯箱，支持适应屏幕与 1:1 原图尺寸切换 */
 export const openImageLightbox = (src, alt = "") => {

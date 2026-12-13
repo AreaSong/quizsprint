@@ -1,6 +1,8 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
 import { renderAnnouncementBar } from "./announcement-center.js";
 import { openChangelogModal as openChangelogDialog } from "./changelog-modal.js";
+import { closeTodoFloat, syncOpenTodoFloat, toggleTodoFloat } from "./todo-float.js";
+import { parseTodoDocument } from "./todo-render.js";
 import { syncUpdateRedDots } from "./update-notice.js";
 
 const SAFE_AVATAR_RE = /^\/uploads\/[a-zA-Z0-9._-]+$/;
@@ -20,6 +22,58 @@ export const renderAvatarCircle = (user, { cls = "avatar-circle", size = 0, fall
 let latestSiteInfo = null;
 let latestIsAdmin = false;
 let changelogClickBound = false;
+let todoShellBound = false;
+
+const syncTopTodoButton = () => {
+  const btn = document.getElementById("top-todo-btn");
+  const badge = document.getElementById("top-todo-badge");
+  if (!btn) return;
+  if (!latestIsAdmin) {
+    btn.hidden = true;
+    btn.classList.remove("active");
+    closeTodoFloat();
+    return;
+  }
+  btn.hidden = false;
+  const openCount = parseTodoDocument(latestSiteInfo?.todo || "").openCount;
+  if (badge) {
+    badge.hidden = openCount <= 0;
+    badge.textContent = openCount > 99 ? "99+" : String(openCount);
+  }
+  btn.classList.toggle("has-dirty", Boolean(latestSiteInfo?.todoMeta?.dirtyInDb));
+  syncOpenTodoFloat(latestSiteInfo);
+};
+
+const ensureTodoShellBindings = () => {
+  if (todoShellBound) return;
+  todoShellBound = true;
+  document.getElementById("top-todo-btn")?.addEventListener("click", () => {
+    if (!latestIsAdmin) return;
+    if (String(window.location.hash || "").split("?")[0] === "#todo") {
+      window.location.hash = "#banks";
+      setTimeout(() => toggleTodoFloat(latestSiteInfo, { forceOpen: true }), 40);
+      return;
+    }
+    toggleTodoFloat(latestSiteInfo);
+  });
+  window.addEventListener("qs:todo-updated", (e) => {
+    const d = e.detail;
+    if (!d || typeof d.todo !== "string") return;
+    if (latestSiteInfo) {
+      latestSiteInfo.todo = d.todo;
+      latestSiteInfo.todoMeta = d.todoMeta || null;
+    }
+    syncTopTodoButton();
+  });
+  window.addEventListener("keydown", (e) => {
+    if (!latestIsAdmin || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (e.code !== "KeyT" && String(e.key || "").toLowerCase() !== "t") return;
+    const tag = document.activeElement?.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || document.activeElement?.isContentEditable) return;
+    e.preventDefault();
+    toggleTodoFloat(latestSiteInfo);
+  });
+};
 
 export const openChangelogModal = (info, isAdmin = latestIsAdmin) => openChangelogDialog(info, isAdmin);
 
@@ -27,6 +81,8 @@ export const openChangelogModal = (info, isAdmin = latestIsAdmin) => openChangel
 export const applySiteInfo = (info, isAdmin) => {
   if (isAdmin !== undefined) latestIsAdmin = Boolean(isAdmin);
   latestSiteInfo = info;
+  ensureTodoShellBindings();
+  syncTopTodoButton();
   if (!info) return;
   if (!changelogClickBound) {
     changelogClickBound = true;

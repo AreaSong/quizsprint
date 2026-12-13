@@ -6,6 +6,7 @@ import { openChangelogModal } from "../../features/shell/site-shell.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderSegmentedHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
+import { mountAboutPublicRoadmap } from "./about-roadmap.js";
 
 const DEFAULT_ABOUT_INTRO =
   "建立这个网站的初心很简单：把大家平时整理的笔记、题库与复习心得收集到一起，打破资料零散难找的壁垒，让每一位同学都能随时刷题、查漏补缺——一起用、一起学习、一起进步。";
@@ -327,6 +328,8 @@ export const renderAboutView = (container, ctx) => {
         </div>
       </section>
 
+      <section class="about-sec" id="about-roadmap-slot" hidden></section>
+
       <section class="about-sec" id="about-disclaimer">
         <div class="row-between" style="gap:8px;flex-wrap:wrap;">
           <span class="acct-group-lbl">版权声明与使用规范</span>
@@ -360,6 +363,12 @@ export const renderAboutView = (container, ctx) => {
   `;
 
   const modalEl = container.querySelector("#about-fb-modal");
+  mountAboutPublicRoadmap({
+    slotEl: container.querySelector("#about-roadmap-slot"),
+    isLoggedIn: Boolean(user),
+    onRequireLogin: () => ctx.onRequireUserLogin?.(),
+    signal
+  });
   container.querySelector("#about-open-log")?.addEventListener("click", () => openChangelogModal(info, ctx.isAdmin), { signal });
   container.querySelector("#about-open-fb")?.addEventListener("click", () => {
     openFeedbackModal(modalEl, { user, isAdmin: Boolean(ctx.isAdmin), guestBlocked, ctx, viewSignal: signal });

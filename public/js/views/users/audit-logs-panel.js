@@ -11,6 +11,13 @@ const AUDIT_ACTIONS = {
   "bank.merge": ["合并题库", "warn"],
   "content_update.add": ["发布内容更新动态", "ok"],
   "content_update.delete": ["删除内容动态", "danger"],
+  "todo.update": ["编辑项目待办清单", "normal"],
+  "todo.sync_file": ["同步写回仓库 TODO.md", "warn"],
+  "todo.asset_upload": ["上传待办规划截图", "ok"],
+  "todo.prefs": ["修改规划视图与规则", "normal"],
+  "todo.trash_clear": ["清空待办回收站", "danger"],
+  "todo.from_feedback": ["用户反馈转为待办", "ok"],
+  "todo.github_push": ["推送待办至 GitHub", "ok"],
   "db.maintain": ["清理压缩数据库", "normal"],
   "db.restore": ["热恢复数据库", "danger"],
   "db.restore_snapshot": ["从快照恢复数据库", "danger"],
@@ -86,7 +93,7 @@ const ACTION_GROUPS = [
   { value: "session", label: "在线会话", prefixes: ["session."] },
   { value: "bank", label: "题库与试题", prefixes: ["bank.", "question.", "wrong_stats."] },
   { value: "exam", label: "考试管理", prefixes: ["exam."] },
-  { value: "system", label: "系统与灾备", prefixes: ["system.", "site.", "backup.", "db.", "apikey.", "feedback.", "content_update."] }
+  { value: "system", label: "系统与灾备", prefixes: ["system.", "site.", "backup.", "db.", "apikey.", "feedback.", "content_update.", "todo."] }
 ];
 
 const describeAuditAction = (action = "") => {

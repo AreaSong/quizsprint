@@ -117,7 +117,7 @@ const buildDiagDetailHtml = (rep) => {
   return `
     <div style="border-top:1px dashed var(--line);padding-top:10px;" class="stack-form">
       <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
-        <strong style="font-size:0.84rem;">附带问题诊断包（${escapeHtml(rep.mode || "snapshot")}${rep.durationSec ? ` · ${rep.durationSec}s` : ""}）</strong>
+        <strong style="font-size:0.84rem;">附带问题诊断包（${escapeHtml(rep.mode || "snapshot")}${rep.durationSec ? ` · ${escapeHtml(String(rep.durationSec))}s` : ""}）</strong>
         <div class="row-gap" style="gap:6px;">
           <button type="button" id="fb-diag-copy" class="qs-btn qs-btn--ghost qs-btn--sm">复制摘要</button>
           <button type="button" id="fb-diag-dl" class="qs-btn qs-btn--ghost qs-btn--sm">下载 JSON</button>
@@ -189,6 +189,7 @@ const openFeedbackDetailModal = (item, { onSaved, onTraceRequestId }) => {
           <option value="resolved" ${item.status === "resolved" ? "selected" : ""}>已处理</option>
         </select>
         <div class="row-gap">
+          <button type="button" id="fb-to-todo" class="qs-btn qs-btn--ghost qs-btn--sm" title="将此反馈一键转为超管规划看板 Bug 待办">转为规划待办</button>
           <button type="button" id="fb-detail-save" class="qs-btn qs-btn--ghost qs-btn--sm">保存状态与备注</button>
           <button type="button" id="fb-detail-resolve" class="qs-btn qs-btn--primary qs-btn--sm">保存并标记已处理</button>
         </div>
@@ -227,6 +228,21 @@ const openFeedbackDetailModal = (item, { onSaved, onTraceRequestId }) => {
     const rep = item.diagnosticReport;
     const summary = `[${item.id}] ${sender.label} | ${rep?.app?.version || ""} | ${rep?.app?.route || ""}\n${item.content}\n请求编号: ${(rep?.summary?.recentRequestIds || []).join(", ") || "无"}`;
     navigator.clipboard?.writeText(summary).then(() => showToast("已复制诊断摘要", "ok")).catch(() => showToast("复制失败", "bad"));
+  }, { signal: ac.signal });
+
+  let convertingTodo = false;
+  backdrop.querySelector("#fb-to-todo")?.addEventListener("click", async (e) => {
+    if (convertingTodo) return;
+    convertingTodo = true;
+    const btn = e.currentTarget;
+    if (btn) btn.disabled = true;
+    try {
+      const res = await apiRequest("/api/admin/todo/from-feedback", { method: "POST", body: JSON.stringify({ feedbackId: item.id }), signal: ac.signal });
+      if (ac.signal.aborted) return;
+      window.dispatchEvent(new CustomEvent("qs:todo-updated", { detail: { todo: res.todo, todoMeta: res.todoMeta } }));
+      showToast("已一键转为规划看板待办", "ok");
+    } catch (err) { if (!ac.signal.aborted) showToast(err.message || "转待办失败", "bad"); }
+    finally { convertingTodo = false; if (btn) btn.disabled = false; }
   }, { signal: ac.signal });
 
   const saveStatus = async (status) => {

@@ -314,6 +314,12 @@ textarea {
 .cl-cu-txt { flex: 1; min-width: 0; color: var(--ink); word-break: break-word; }
 .cl-todo-src { margin-left: auto; font-size: 0.72rem; }
 .cl-todo-src code { padding: 1px 5px; border-radius: 4px; background: var(--surface-soft); border: 1px solid var(--line); color: var(--ink); font-size: 0.7rem; }
+.cl-todo-sync-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; flex: none; padding: 8px 10px; border-radius: 9px; border: 1px solid color-mix(in srgb, var(--warn, #d97706) 36%, var(--line)); background: color-mix(in srgb, var(--warn, #d97706) 9%, var(--surface)); font-size: 0.78rem; color: var(--ink); }
+.cl-todo-sync-txt { flex: 1; min-width: 200px; line-height: 1.45; }
+.cl-todo-add-form { gap: 6px; }
+.cl-todo-in-group { width: 124px; height: 30px; padding: 0 8px; font-size: 0.78rem; }
+.cl-todo-in-pri { width: 88px; height: 30px; font-size: 0.78rem; }
+.cl-todo-in-title { flex: 1; min-width: 160px; height: 30px; padding: 0 10px; font-size: 0.8rem; }
 .cl-todo-sec { display: flex; flex-direction: column; gap: 6px; }
 .cl-todo-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px; }
 .cl-todo-list { display: flex; flex-direction: column; gap: 6px; }
@@ -321,8 +327,16 @@ textarea {
 .cl-todo-item[open] { background: color-mix(in srgb, var(--surface-soft) 92%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 32%, var(--line)); }
 .cl-todo-item.is-done { opacity: 0.76; }
 .cl-todo-item.is-done .cl-tl-title { text-decoration: line-through; color: var(--muted); font-weight: 500; }
-.cl-todo-box { flex: none; width: 16px; height: 16px; margin-top: 2px; border-radius: 5px; border: 1.5px solid var(--line-strong); background: var(--surface); display: inline-flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 700; color: #fff; }
+.cl-todo-box { appearance: none; padding: 0; flex: none; width: 18px; height: 18px; margin-top: 2px; border-radius: 5px; border: 1.5px solid var(--line-strong); background: var(--surface); display: inline-flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 700; color: #fff; cursor: pointer; transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.12s ease; }
+.cl-todo-box:hover { border-color: var(--accent); transform: scale(1.06); }
 .cl-todo-box.is-done { border-color: var(--ok); background: var(--ok); }
+.cl-todo-ops { display: inline-flex; align-items: center; gap: 4px; margin-left: 2px; opacity: 0; pointer-events: none; transition: opacity 0.14s ease; }
+.cl-todo-item:hover .cl-todo-ops, .cl-todo-item:focus-within .cl-todo-ops, .cl-todo-item[open] .cl-todo-ops { opacity: 1; pointer-events: auto; }
+@media (hover: none), (max-width: 720px) { .cl-todo-ops { opacity: 1; pointer-events: auto; } }
+.cl-todo-img-tag { padding: 1px 6px; border-radius: 999px; font-size: 0.68rem; font-weight: 600; color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent); background: color-mix(in srgb, var(--ok) 10%, transparent); }
+.cl-todo-op-btn { appearance: none; border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 6px; height: 22px; padding: 0 6px; font: inherit; font-size: 0.7rem; font-weight: 600; cursor: pointer; line-height: 1; transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease; }
+.cl-todo-op-btn:hover { color: var(--ink); border-color: var(--line-strong); background: var(--surface-soft); }
+.cl-todo-op-btn.is-bad:hover { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: color-mix(in srgb, var(--bad) 10%, transparent); }
 .cl-todo-pri { padding: 1px 6px; border-radius: 999px; font-size: 0.68rem; font-weight: 600; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
 .cl-todo-pri.is-p0 { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 38%, transparent); background: color-mix(in srgb, var(--bad) 10%, transparent); }
 .cl-todo-pri.is-p1 { color: var(--warn, #d97706); border-color: color-mix(in srgb, var(--warn, #d97706) 38%, transparent); background: color-mix(in srgb, var(--warn, #d97706) 10%, transparent); }
@@ -335,4 +349,5 @@ textarea {
   .cl-rail-item::before { display: none; }
   .cl-stage { padding: 12px 14px; }
   .cl-todo-src { width: 100%; margin-left: 0; }
+  .cl-todo-in-group, .cl-todo-in-pri { flex: 1 1 110px; width: auto; }
 }

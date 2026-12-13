@@ -1,5 +1,6 @@
 import { apiRequest, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
 import { buildChangelogShellHtml, matchesChangelogQuery, parseChangelogVersions, renderContentStageHtml, renderTimelineStageHtml } from "./changelog-render.js";
+import { bindTodoStageActions } from "./todo-actions.js";
 import { matchesTodoQuery, parseTodoDocument, renderTodoStageHtml } from "./todo-render.js";
 import { markAllUpdatesRead } from "./update-notice.js";
 
@@ -17,7 +18,19 @@ export const openChangelogModal = (info, isAdmin = false) => {
   const versions = parseChangelogVersions(info?.changelog || "");
   const totalItems = versions.reduce((sum, v) => sum + v.items.length, 0);
   const updates = () => (Array.isArray(info?.contentUpdates) ? info.contentUpdates : []);
-  const todoDoc = isAdmin ? parseTodoDocument(info?.todo || "") : null;
+  let todoDoc = isAdmin ? parseTodoDocument(info?.todo || "") : null;
+  let lastTodoSig = `${info?.todo || ""}\n::${Boolean(info?.todoMeta?.dirtyInDb)}::${Boolean(info?.todoMeta?.hasBaseUpdate)}`;
+  const applyModalTodoUpdate = ({ todo, todoMeta }) => {
+    const nextTodo = typeof todo === "string" ? todo : "";
+    const nextMeta = todoMeta ? { ...todoMeta } : null;
+    const nextSig = `${nextTodo}\n::${Boolean(nextMeta?.dirtyInDb)}::${Boolean(nextMeta?.hasBaseUpdate)}`;
+    if (nextSig === lastTodoSig) return;
+    lastTodoSig = nextSig;
+    if (info) { info.todo = nextTodo; info.todoMeta = nextMeta; }
+    todoDoc = parseTodoDocument(nextTodo);
+    syncRail();
+    if (state.view === "todo") renderStage(false);
+  };
   const state = {
     view: "version",
     activeVerId: versions[0]?.id || "",
@@ -51,6 +64,7 @@ export const openChangelogModal = (info, isAdmin = false) => {
   const verBtns = [...modal.querySelectorAll(".js-cl-ver")];
   const contentBtn = modal.querySelector(".js-cl-content");
   const todoBtn = modal.querySelector(".js-cl-todo");
+  const todoCntEl = modal.querySelector(".js-todo-cnt");
   const todoHitEl = modal.querySelector(".js-todo-hit");
   const cuCntEl = modal.querySelector(".js-cu-cnt");
   const railOrder = [
@@ -81,6 +95,11 @@ export const openChangelogModal = (info, isAdmin = false) => {
     contentBtn?.classList.toggle("is-active", state.view === "content");
     if (todoBtn && todoDoc) {
       todoBtn.classList.toggle("is-active", state.view === "todo");
+      if (todoCntEl) {
+        todoCntEl.textContent = String(todoDoc.openCount);
+        todoCntEl.classList.toggle("qs-tag--warn", todoDoc.openCount > 0);
+        todoCntEl.classList.toggle("qs-tag--ok", todoDoc.openCount === 0);
+      }
       if (isSearching) {
         const hits = todoDoc.items.filter((it) => matchesTodoQuery(it, ql)).length;
         todoBtn.classList.toggle("is-dimmed", hits === 0);
@@ -104,7 +123,7 @@ export const openChangelogModal = (info, isAdmin = false) => {
     stageEl.innerHTML = state.view === "content"
       ? renderContentStageHtml(updates(), isAdmin)
       : (state.view === "todo" && todoDoc
-          ? renderTodoStageHtml(todoDoc, state)
+          ? renderTodoStageHtml(todoDoc, state, { editable: isAdmin, meta: info?.todoMeta || null })
           : renderTimelineStageHtml(versions, state));
     if (resetScroll) {
       const scroller = stageEl.querySelector(".cl-scroll-body");
@@ -142,6 +161,16 @@ export const openChangelogModal = (info, isAdmin = false) => {
       state.expandAll = false;
       renderStage(true);
     }, { signal: sig }));
+
+    if (isAdmin && state.view === "todo" && todoDoc) {
+      bindTodoStageActions({
+        stageEl,
+        info,
+        todoDoc,
+        signal: sig,
+        onUpdated: applyModalTodoUpdate
+      });
+    }
 
     if (isAdmin && state.view === "content") {
       stageEl.querySelector("#cl-cu-form")?.addEventListener("submit", async (e) => {
@@ -259,6 +288,14 @@ export const openChangelogModal = (info, isAdmin = false) => {
     renderStage(true);
     modal.querySelector(".cl-rail-item.is-active")?.scrollIntoView({ block: "nearest" });
   }, { signal: modalSig });
+
+  if (isAdmin) {
+    window.addEventListener("qs:todo-updated", (e) => {
+      const d = e.detail;
+      if (!d || typeof d.todo !== "string") return;
+      applyModalTodoUpdate({ todo: d.todo, todoMeta: d.todoMeta || null });
+    }, { signal: modalSig });
+  }
 
   syncRail();
   renderStage(true);

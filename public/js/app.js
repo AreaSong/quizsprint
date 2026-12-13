@@ -245,6 +245,7 @@ const navigate = async (route, params = {}, { fromHash = false } = {}) => {
   const inLearningHub = ["learning", "stats", "ranking"].includes(nextRoute);
   document.getElementById("learning-nav-btn")?.classList.toggle("active", inLearningHub);
   document.getElementById("mobile-learning-tab")?.classList.toggle("active", inLearningHub);
+  window.dispatchEvent(new CustomEvent("qs:route-changed", { detail: { route: nextRoute, params } }));
   renderCurrentView();
 };
 
