@@ -7,6 +7,9 @@ let pollTimer = null;
 let latestSiteInfo = null;
 let panelEl = null;
 let activeFilter = "all";
+let cachedItems = [];
+let cacheLoaded = false;
+let fetchSeq = 0;
 
 const fmtTime = (ts) => (formatShanghaiDateTime(ts) || String(ts || "")).slice(5, 16) || "";
 
@@ -33,11 +36,10 @@ export const refreshUnreadBadge = async () => {
   } catch { /* ignore */ }
 };
 
-const renderPanelBody = async () => {
+const renderFilteredBody = () => {
   if (!panelEl) return;
   const body = panelEl.querySelector("#qs-msg-pop-body");
   if (!body) return;
-  body.innerHTML = '<div class="muted-text" style="padding:20px;text-align:center;font-size:0.8rem;">加载消息中…</div>';
 
   const announcements = Array.isArray(latestSiteInfo?.announcements) ? latestSiteInfo.announcements : [];
   if (activeFilter === "ann") {
@@ -57,41 +59,57 @@ const renderPanelBody = async () => {
     return;
   }
 
-  try {
-    const qKind = activeFilter === "all" ? "" : (activeFilter === "notify" ? "notify" : "dm");
-    const res = await apiRequest(`/api/messages?kind=${encodeURIComponent(qKind)}&limit=20`, { fresh: true });
-    updateBadge(res?.unread?.total || 0);
-    const items = Array.isArray(res?.items) ? res.items : [];
-    const mixedAnn = activeFilter === "all" ? announcements.slice(0, 3) : [];
-    if (!items.length && !mixedAnn.length) {
-      body.innerHTML = '<div class="muted-text" style="padding:24px;text-align:center;font-size:0.8rem;">暂无新消息</div>';
-      return;
-    }
-    const annHtml = mixedAnn.map((a) => `
-      <button type="button" class="qs-msg-pop-row" data-go-route="#messages?tab=ann" style="width:100%;text-align:left;padding:9px 12px;border:none;border-bottom:1px solid var(--line);background:transparent;cursor:pointer;display:flex;flex-direction:column;gap:3px;color:var(--ink);">
+  const items = activeFilter === "all"
+    ? cachedItems
+    : (activeFilter === "notify" ? cachedItems.filter((m) => m.kind !== "dm") : cachedItems.filter((m) => m.kind === "dm"));
+  const mixedAnn = activeFilter === "all" ? announcements.slice(0, 3) : [];
+  if (!items.length && !mixedAnn.length) {
+    body.innerHTML = '<div class="muted-text" style="padding:24px;text-align:center;font-size:0.8rem;">暂无新消息</div>';
+    return;
+  }
+  const annHtml = mixedAnn.map((a) => `
+    <button type="button" class="qs-msg-pop-row" data-go-route="#messages?tab=ann" style="width:100%;text-align:left;padding:9px 12px;border:none;border-bottom:1px solid var(--line);background:transparent;cursor:pointer;display:flex;flex-direction:column;gap:3px;color:var(--ink);">
+      <div class="row-gap" style="justify-content:space-between;gap:6px;">
+        <strong style="font-size:0.8rem;">[公告] ${escapeHtml(a.title || "站点公告")}</strong>
+        <span class="qs-tag qs-tag--warn" style="font-size:0.68rem;">公告</span>
+      </div>
+    </button>
+  `).join("");
+  const msgHtml = items.slice(0, 25).map((m) => {
+    const isDm = m.kind === "dm";
+    const route = isDm ? `#messages?peer=${encodeURIComponent(m.peerId)}` : (m.actionRoute || "#messages");
+    const titleText = isDm ? `私信 · ${m.meta?.peerName || m.senderName || "同学"}` : (m.title || m.senderName || "系统通知");
+    return `
+      <button type="button" class="qs-msg-pop-row" data-mid="${escapeHtml(m.id)}" data-go-route="${escapeHtml(route)}" style="width:100%;text-align:left;padding:10px 12px;border:none;border-bottom:1px solid var(--line);background:${m.isRead ? "transparent" : "var(--accent-soft,rgba(59,130,246,0.08))"};cursor:pointer;display:flex;flex-direction:column;gap:3px;color:var(--ink);">
         <div class="row-gap" style="justify-content:space-between;gap:6px;">
-          <strong style="font-size:0.8rem;">[公告] ${escapeHtml(a.title || "站点公告")}</strong>
-          <span class="qs-tag qs-tag--warn" style="font-size:0.68rem;">公告</span>
+          <strong style="font-size:0.81rem;">${m.isRead ? "" : '<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-right:5px;vertical-align:middle;"></span>'}${escapeHtml(titleText)}</strong>
+          <span class="muted-text" style="font-size:0.7rem;flex:none;">${escapeHtml(fmtTime(m.createdAt))}</span>
         </div>
+        <div class="muted-text" style="font-size:0.76rem;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${escapeHtml(m.content || "")}</div>
       </button>
-    `).join("");
-    const msgHtml = items.map((m) => {
-      const isDm = m.kind === "dm";
-      const route = isDm ? `#messages?peer=${encodeURIComponent(m.peerId)}` : (m.actionRoute || "#messages");
-      const titleText = isDm ? `私信 · ${m.meta?.peerName || m.senderName || "同学"}` : (m.title || m.senderName || "系统通知");
-      return `
-        <button type="button" class="qs-msg-pop-row" data-mid="${escapeHtml(m.id)}" data-go-route="${escapeHtml(route)}" style="width:100%;text-align:left;padding:10px 12px;border:none;border-bottom:1px solid var(--line);background:${m.isRead ? "transparent" : "var(--accent-soft,rgba(59,130,246,0.08))"};cursor:pointer;display:flex;flex-direction:column;gap:3px;color:var(--ink);">
-          <div class="row-gap" style="justify-content:space-between;gap:6px;">
-            <strong style="font-size:0.81rem;">${m.isRead ? "" : '<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-right:5px;vertical-align:middle;"></span>'}${escapeHtml(titleText)}</strong>
-            <span class="muted-text" style="font-size:0.7rem;flex:none;">${escapeHtml(fmtTime(m.createdAt))}</span>
-          </div>
-          <div class="muted-text" style="font-size:0.76rem;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${escapeHtml(m.content || "")}</div>
-        </button>
-      `;
-    }).join("");
-    body.innerHTML = `${annHtml}${msgHtml}`;
+    `;
+  }).join("");
+  body.innerHTML = `${annHtml}${msgHtml}`;
+};
+
+const fetchPopoverMessages = async ({ showLoader = false } = {}) => {
+  if (!panelEl) return;
+  const body = panelEl.querySelector("#qs-msg-pop-body");
+  if (showLoader && body && activeFilter !== "ann") {
+    body.innerHTML = '<div class="muted-text" style="padding:20px;text-align:center;font-size:0.8rem;">加载消息中…</div>';
+  }
+  const seq = ++fetchSeq;
+  try {
+    const res = await apiRequest("/api/messages?limit=40", { fresh: true, silent: !showLoader });
+    if (seq !== fetchSeq) return;
+    cachedItems = Array.isArray(res?.items) ? res.items : [];
+    cacheLoaded = true;
+    updateBadge(res?.unread?.total || 0);
+    if (panelEl) renderFilteredBody();
   } catch (err) {
-    body.innerHTML = `<div class="muted-text" style="padding:18px;text-align:center;font-size:0.78rem;">${escapeHtml(err.message || "加载失败")}</div>`;
+    if (seq === fetchSeq && panelEl && !cacheLoaded && body) {
+      body.innerHTML = `<div class="muted-text" style="padding:18px;text-align:center;font-size:0.78rem;">${escapeHtml(err.message || "加载失败")}</div>`;
+    }
   }
 };
 
@@ -128,20 +146,23 @@ const openPanel = (anchorBtn) => {
   notifyPopoverOpen(panelEl, anchorBtn);
 
   panelEl.querySelectorAll(".js-msg-tab").forEach((b) => b.addEventListener("click", () => {
-    activeFilter = b.dataset.tab || "all";
+    const next = b.dataset.tab || "all";
+    if (next === activeFilter) return;
+    activeFilter = next;
     panelEl.querySelectorAll(".js-msg-tab").forEach((x) => {
       x.classList.toggle("qs-btn--soft", x.dataset.tab === activeFilter);
       x.classList.toggle("qs-btn--ghost", x.dataset.tab !== activeFilter);
     });
-    renderPanelBody();
+    renderFilteredBody();
   }));
 
   panelEl.querySelector("#qs-msg-pop-readall")?.addEventListener("click", async () => {
     try {
       const res = await apiRequest("/api/messages/read", { method: "POST", body: JSON.stringify({ all: true }) });
+      cachedItems = cachedItems.map((m) => ({ ...m, isRead: true }));
       updateBadge(res?.unread?.total || 0);
       showToast("已全部标记为已读", "ok");
-      renderPanelBody();
+      renderFilteredBody();
     } catch (err) { showToast(err.message, "bad"); }
   });
 
@@ -156,6 +177,7 @@ const openPanel = (anchorBtn) => {
     const mid = row.dataset.mid;
     const route = row.dataset.goRoute || "#messages";
     if (mid) {
+      cachedItems = cachedItems.map((m) => (m.id === mid ? { ...m, isRead: true } : m));
       apiRequest("/api/messages/read", { method: "POST", body: JSON.stringify({ ids: [mid] }), silent: true })
         .then((r) => updateBadge(r?.unread?.total || 0))
         .catch(() => {});
@@ -164,7 +186,8 @@ const openPanel = (anchorBtn) => {
     location.hash = route.startsWith("#") ? route : `#${route}`;
   });
 
-  renderPanelBody();
+  if (cacheLoaded) renderFilteredBody();
+  fetchPopoverMessages({ showLoader: !cacheLoaded });
 };
 
 /** 同步顶栏铃铛按钮显隐与未读红点，并启动 30 秒静默轮询 */
@@ -176,6 +199,8 @@ export const syncTopMessageBell = (siteInfo = null) => {
   btn.hidden = !user;
   if (!user) {
     closePanel();
+    cachedItems = [];
+    cacheLoaded = false;
     updateBadge(0);
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
     return;

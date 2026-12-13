@@ -11,6 +11,7 @@ import {
   listDmThread,
   listUserMessages,
   markMessagesRead,
+  searchMessagePeers,
   sendAdminMessages,
   sendStudentDm,
   setUserMessageBlock
@@ -96,4 +97,25 @@ test("同学私信：同组织限制、考场静默锁防作弊、拉黑拦截�
   setUserMessageBlock(dir, s2.id, s1.id, true);
   const blockDenied = sendStudentDm(dir, { senderUser: s1, recipientId: s2.id, content: "能看到吗", siteConfig: { allowStudentDm: true, studentDmScope: "org" } });
   assert.equal(blockDenied.statusCode, 403);
+
+  // 管理员（getUserById 返回 userRole: 'admin'，或仅带 role: 'admin'）均可跨组织搜索与私信全站启用用户
+  const admRow = userStore.register({ username: "dm_admin", password: "Password123", nickname: "老师" }).user;
+  db.prepare("UPDATE users SET role = 'admin', org_id = '' WHERE id = ?").run(admRow.id);
+  const admUser = userStore.getUserById(admRow.id);
+  assert.equal(admUser.userRole, "admin");
+  const admPeers = searchMessagePeers(dir, admUser, "", { allowStudentDm: false, studentDmScope: "org" });
+  assert.ok(admPeers.some((p) => p.id === s1.id));
+  assert.ok(admPeers.some((p) => p.id === s3.id));
+  const admPeersByRole = searchMessagePeers(dir, { id: admUser.id, role: "admin", orgId: "" }, "", { allowStudentDm: false, studentDmScope: "org" });
+  assert.ok(admPeersByRole.some((p) => p.id === s1.id));
+  const admSend = sendStudentDm(dir, { senderUser: admUser, recipientId: s3.id, content: "请查收作业", siteConfig: { allowStudentDm: false, studentDmScope: "org" } });
+  assert.equal(admSend.ok, true);
+
+  // 未分配组织的学员在 org 范围内可搜到管理员与同为未分班的学员，但不可跨组搜到已分班学员
+  const lone = userStore.register({ username: "dm_lone", password: "Password123", nickname: "未分班学员" }).user;
+  const lone2 = userStore.register({ username: "dm_lone2", password: "Password123", nickname: "未分班学员2" }).user;
+  const lonePeers = searchMessagePeers(dir, userStore.getUserById(lone.id), "", { allowStudentDm: true, studentDmScope: "org" });
+  assert.ok(lonePeers.some((p) => p.id === admUser.id));
+  assert.ok(lonePeers.some((p) => p.id === lone2.id));
+  assert.ok(!lonePeers.some((p) => p.id === s1.id));
 });

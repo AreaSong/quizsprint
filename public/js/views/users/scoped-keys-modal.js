@@ -1,6 +1,7 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { mountOrgTreeMultiPicker } from "../../ui/org-picker.js";
+import { openApiKeyLogsModal } from "./api-key-logs-modal.js";
 
 const createModalBox = () => {
   const backdrop = document.createElement("div");
@@ -64,6 +65,7 @@ const renderKeysRows = (keys) => {
         <td>${statusHtml}</td>
         <td>
           <div class="row-gap" style="gap:4px;flex-wrap:wrap;">
+            <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-sk-logs" title="查看该密钥的调用审计日志">日志</button>
             <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-sk-toggle">${k.enabled ? "停用" : "启用"}</button>
             <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-sk-rotate" title="签发新密钥，旧密钥宽限 10 分钟平滑过渡">轮换</button>
             <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-sk-del">吊销</button>
@@ -147,7 +149,10 @@ export const openScopedKeysModal = async (units = []) => {
       <div class="modal-card modal-shell" style="max-width:860px;max-height:90vh;display:flex;flex-direction:column;">
         <div class="modal-head">
           <h3>分层 API Key 管理${meta.isSuperAdmin ? "（研发协作 / 组织分级）" : "（管辖组织范围 · 单调衰减）"}</h3>
-          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" id="sk-close">关闭</button>
+          <div class="row-gap" style="gap:6px;">
+            <button type="button" class="qs-btn qs-btn--soft qs-btn--sm" id="sk-open-logs">调用日志</button>
+            <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" id="sk-close">关闭</button>
+          </div>
         </div>
         <div class="modal-body stack-form" style="overflow:auto;flex:1;">
           <div class="muted-text" style="font-size:0.78rem;">
@@ -204,6 +209,7 @@ export const openScopedKeysModal = async (units = []) => {
     renderTableRows();
 
     backdrop.querySelector("#sk-close").addEventListener("click", close);
+    backdrop.querySelector("#sk-open-logs")?.addEventListener("click", () => openApiKeyLogsModal());
     backdrop.querySelector("#sk-tier")?.addEventListener("change", (e) => {
       activeTier = e.target.value;
       activePresetId = "";
@@ -286,7 +292,9 @@ export const openScopedKeysModal = async (units = []) => {
       const id = e.target.closest("tr")?.dataset.kid;
       const item = keys.find((k) => k.id === id);
       if (!item) return;
-      if (e.target.closest(".js-sk-toggle")) {
+      if (e.target.closest(".js-sk-logs")) {
+        openApiKeyLogsModal({ keyId: item.id, keyName: item.name });
+      } else if (e.target.closest(".js-sk-toggle")) {
         try {
           await apiRequest(`/api/admin/scoped-keys/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ enabled: !item.enabled }) });
           showToast(item.enabled ? "已停用密钥" : "已启用密钥", "ok");

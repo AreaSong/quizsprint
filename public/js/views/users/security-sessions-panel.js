@@ -23,16 +23,52 @@ const formatRelativeSeen = (iso) => {
   return { label: `${Math.floor(diffSec / 86400)} 天前`, tone: "is-idle" };
 };
 
-const renderSeenCellHtml = (createdAt, lastSeenAt) => {
+const SCENE_NAMES = {
+  practice: "刷题",
+  recite: "背题",
+  exam: "考试",
+  search: "搜题",
+  manage: "管理",
+  browse: "浏览"
+};
+
+const formatDurationShort = (sec) => {
+  const s = Math.max(0, Math.floor(Number(sec || 0)));
+  if (s < 60) return `${s}秒`;
+  if (s < 3600) return `${Math.floor(s / 60)}分`;
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return m ? `${h}时${m}分` : `${h}小时`;
+};
+
+const renderSeenCellHtml = (session, latestSeenOverride = "") => {
+  const createdAt = session?.createdAt || "";
+  const lastSeenAt = latestSeenOverride || session?.lastSeenAt || createdAt;
   const rel = formatRelativeSeen(lastSeenAt || createdAt);
   const fullSeen = formatShanghaiDateTime(lastSeenAt) || "-";
   const fullLogin = formatShanghaiDateTime(createdAt) || "-";
+  const aliveSec = Number.isFinite(Number(session?.aliveSeconds))
+    ? Number(session.aliveSeconds)
+    : Math.max(0, Math.floor((Date.now() - Date.parse(createdAt || "")) / 1000) || 0);
+  const activeSec = Math.max(0, Number(session?.activeSeconds || 0));
+  const ratio = aliveSec > 0 ? Math.min(100, Math.round((activeSec / aliveSec) * 100)) : 0;
+  const sceneLabel = session?.lastActivityLabel || SCENE_NAMES[session?.lastActivity] || "";
+  const stats = session?.activityStats && typeof session.activityStats === "object" ? session.activityStats : {};
+  const breakdown = Object.entries(stats)
+    .filter(([, v]) => Number(v) > 0)
+    .sort((a, b) => Number(b[1]) - Number(a[1]))
+    .slice(0, 3)
+    .map(([k, v]) => `${SCENE_NAMES[k] || k} ${formatDurationShort(v)}`)
+    .join(" · ");
+  const hoverTip = `登录：${fullLogin}\n最近活跃：${fullSeen}\n会话存活：${formatDurationShort(aliveSec)}\n累计活跃：${formatDurationShort(activeSec)} (${ratio}%)${breakdown ? `\n场景分布：${breakdown}` : ""}`;
   return `
-    <div class="ses-seen-live" title="最近活跃：${escapeHtml(fullSeen)}">
+    <div class="ses-seen-live" title="${escapeHtml(hoverTip)}">
       <span class="ses-dot ${rel.tone}" aria-hidden="true"></span>
       <strong>${escapeHtml(rel.label)}</strong>
+      ${sceneLabel ? `<span class="qs-tag" style="font-size:0.68rem;padding:1px 6px;">${escapeHtml(sceneLabel)}</span>` : ""}
     </div>
-    <div class="dev-meta-line" title="登录时间：${escapeHtml(fullLogin)}">登录：${escapeHtml(fullLogin)}</div>
+    <div class="dev-meta-line" title="${escapeHtml(hoverTip)}">存活 ${escapeHtml(formatDurationShort(aliveSec))}${activeSec > 0 ? ` · 活跃 ${escapeHtml(formatDurationShort(activeSec))} (${ratio}%)` : ""}</div>
+    ${breakdown ? `<div class="dev-meta-line" style="color:var(--ink-2);">${escapeHtml(breakdown)}</div>` : `<div class="dev-meta-line" title="登录时间：${escapeHtml(fullLogin)}">登录：${escapeHtml(fullLogin)}</div>`}
   `;
 };
 
@@ -81,7 +117,7 @@ const renderFlatSessionRowsHtml = (sessions) => {
         </div>
         <div class="dev-meta-line">${escapeHtml(s.location || "未知")}</div>
       </td>
-      <td data-label="活跃状态" style="white-space:nowrap;">${renderSeenCellHtml(s.createdAt, s.lastSeenAt)}</td>
+      <td data-label="活跃状态" style="white-space:nowrap;">${renderSeenCellHtml(s)}</td>
       <td data-label="操作">${renderSingleActionsHtml(s)}</td>
     </tr>
   `).join("");
@@ -136,7 +172,7 @@ const renderGroupedRowsHtml = (groups) => {
           </div>
           <div class="dev-meta-line">${escapeHtml(p.location || "未知")}${g.uniqueIps.length > 1 ? ` · 共 ${g.uniqueIps.length} 个 IP` : ""}</div>
         </td>
-        <td data-label="活跃状态" style="white-space:nowrap;">${renderSeenCellHtml(p.createdAt, g.latestSeenAt)}</td>
+        <td data-label="活跃状态" style="white-space:nowrap;">${renderSeenCellHtml(p, g.latestSeenAt)}</td>
         <td data-label="操作">${renderGroupedActionsCell(g)}</td>
       </tr>
     `;

@@ -202,7 +202,10 @@ export const buildApiKeyCardHtml = (apiKey, origin = "", ui = {}, liveRoutes = [
             <h3 style="margin:0;font-size:0.95rem;">全局接口凭证与速查</h3>
             <span class="qs-tag qs-tag--warn">超级管理员权限</span>
           </div>
-          <button type="button" id="apikey-rotate" class="qs-btn qs-btn--danger-ghost qs-btn--sm">重置密钥</button>
+          <div class="row-gap" style="gap:6px;">
+            <button type="button" id="apikey-logs-btn" class="qs-btn qs-btn--soft qs-btn--sm">调用日志</button>
+            <button type="button" id="apikey-rotate" class="qs-btn qs-btn--danger-ghost qs-btn--sm">重置密钥</button>
+          </div>
         </div>
         <div class="muted-text sys-card-sub">请求头携带 <code>X-API-Key</code> 或 <code>Authorization: Bearer</code>，默认掩码防截屏泄露。</div>
 
@@ -328,6 +331,11 @@ export const bindApiExamples = (container, { apiKey = "", origin = "", ui = {}, 
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1500);
     onCopied?.(`已导出 ${liveRoutes.length} 条全量接口清单 JSON`);
+  }, { signal });
+
+  container.querySelector("#apikey-logs-btn")?.addEventListener("click", async () => {
+    const { openApiKeyLogsModal } = await import("../users/api-key-logs-modal.js");
+    openApiKeyLogsModal();
   }, { signal });
 
   container.querySelector("#api-origin-copy")?.addEventListener("click", (e) => {

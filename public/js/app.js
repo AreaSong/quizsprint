@@ -18,6 +18,7 @@ import { initMobileTabbar } from "./features/shell/mobile-tabbar.js";
 import { appState, patchAppState, runBeforeLeaveGuard } from "./core/store.js";
 import { ADMIN_ROUTES, VALID_ROUTES, VIEW_LOADERS } from "./core/route-registry.js";
 import { cleanupActiveViewScope } from "./core/view-host.js";
+import { startSessionHeartbeat } from "./core/session-heartbeat.js";
 
 let routeRenderSeq = 0;
 
@@ -466,7 +467,7 @@ const syncRouteFromHash = () => { const { route, params } = parseHashLocation(lo
 
 const bootstrap = async () => {
   window.addEventListener("qs-auth-session-changed", () => location.reload());
-  initClientTelemetry(); initDiagnostics(); initSystemAndDisclaimerModals(); initGlobalModalDismiss(); initGlobalHelpers(); initNiceSelects();
+  initClientTelemetry(); startSessionHeartbeat(); initDiagnostics(); initSystemAndDisclaimerModals(); initGlobalModalDismiss(); initGlobalHelpers(); initNiceSelects();
   initMobileTabbar({ onSelectRoute: (route) => navigate(route) });
   initUserCloudSync();
   initAppearanceControl(appearanceMenu); applyAppearance();
