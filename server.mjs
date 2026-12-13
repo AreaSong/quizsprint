@@ -157,7 +157,7 @@ const scheduleGracefulRestart = () => {
 };
 
 const handleApi = async (req, res, url) => {
-  if (await tryProxyRemoteTodo(req, res, url, { dataDir: DATA_DIR, userStore, readRawBody, sendJson })) return;
+  if (await tryProxyRemoteTodo(req, res, url, { dataDir: DATA_DIR, repoDir: __dirname, userStore, readRawBody, sendJson })) return;
   const apiCtx = {
     store, userStore, examStore, uploadsDir: UPLOADS_DIR, dataDir: DATA_DIR, repoDir: __dirname,
     template: TEMPLATE, readBody, readRawBody, sendJson, sendDownload, requireAdmin, requireGuestAllowed,
