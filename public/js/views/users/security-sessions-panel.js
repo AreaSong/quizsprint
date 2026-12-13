@@ -1,5 +1,4 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
-import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { storageGet, storageSet } from "../../core/storage.js";
 import { openFormDialog } from "../../ui/dialog.js";
 import { formatDetailedDeviceHtml, quickBanIpDialog, renderNetPillHtml } from "./login-logs-panel.js";
@@ -10,80 +9,8 @@ import {
   openSessionGroupModal,
   summarizeDeviceName
 } from "./session-group-modal.js";
+import { attachSessionActivityTooltip, renderSeenCellHtml } from "./session-activity-card.js";
 import { openUserHistoryModal } from "./user-history-modal.js";
-
-const formatRelativeSeen = (iso) => {
-  const ts = Date.parse(String(iso || ""));
-  if (!Number.isFinite(ts)) return { label: "未知", tone: "is-idle" };
-  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-  if (diffSec < 90) return { label: "刚刚活跃", tone: "is-live" };
-  if (diffSec < 600) return { label: `${Math.floor(diffSec / 60)} 分钟前`, tone: "is-live" };
-  if (diffSec < 3600) return { label: `${Math.floor(diffSec / 60)} 分钟前`, tone: "is-warm" };
-  if (diffSec < 86400) return { label: `${Math.floor(diffSec / 3600)} 小时前`, tone: "is-idle" };
-  return { label: `${Math.floor(diffSec / 86400)} 天前`, tone: "is-idle" };
-};
-
-const SCENE_NAMES = {
-  practice: "刷题",
-  recite: "背题",
-  exam: "考试",
-  search: "搜题",
-  manage: "管理",
-  browse: "浏览"
-};
-
-const formatDurationShort = (sec) => {
-  const s = Math.max(0, Math.floor(Number(sec || 0)));
-  if (s < 60) return `${s}秒`;
-  if (s < 3600) return `${Math.floor(s / 60)}分`;
-  if (s < 86400) {
-    const h = Math.floor(s / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    return m ? `${h}时${m}分` : `${h}小时`;
-  }
-  return `${Math.floor(s / 86400)}天`;
-};
-
-const formatDurationExact = (sec) => {
-  const s = Math.max(0, Math.floor(Number(sec || 0)));
-  if (s < 86400) return formatDurationShort(s);
-  const d = Math.floor(s / 86400);
-  const totalH = Math.floor(s / 3600);
-  const remH = Math.floor((s % 86400) / 3600);
-  const remM = Math.floor((s % 3600) / 60);
-  return `${d}天 ${remH}小时${remM ? `${remM}分` : ""}（共 ${totalH}小时${remM ? `${remM}分` : ""}）`;
-};
-
-const renderSeenCellHtml = (session, latestSeenOverride = "") => {
-  const createdAt = session?.createdAt || "";
-  const lastSeenAt = latestSeenOverride || session?.lastSeenAt || createdAt;
-  const rel = formatRelativeSeen(lastSeenAt || createdAt);
-  const fullSeen = formatShanghaiDateTime(lastSeenAt) || "-";
-  const fullLogin = formatShanghaiDateTime(createdAt) || "-";
-  const aliveSec = Number.isFinite(Number(session?.aliveSeconds))
-    ? Number(session.aliveSeconds)
-    : Math.max(0, Math.floor((Date.now() - Date.parse(createdAt || "")) / 1000) || 0);
-  const activeSec = Math.max(0, Number(session?.activeSeconds || 0));
-  const ratio = aliveSec > 0 ? Math.min(100, Math.round((activeSec / aliveSec) * 100)) : 0;
-  const sceneLabel = session?.lastActivityLabel || SCENE_NAMES[session?.lastActivity] || "";
-  const stats = session?.activityStats && typeof session.activityStats === "object" ? session.activityStats : {};
-  const breakdown = Object.entries(stats)
-    .filter(([, v]) => Number(v) > 0)
-    .sort((a, b) => Number(b[1]) - Number(a[1]))
-    .slice(0, 3)
-    .map(([k, v]) => `${SCENE_NAMES[k] || k} ${formatDurationShort(v)}`)
-    .join(" · ");
-  const hoverTip = `登录：${fullLogin}\n最近活跃：${fullSeen}\n会话存活：${formatDurationExact(aliveSec)}\n累计活跃：${formatDurationExact(activeSec)} (${ratio}%)${breakdown ? `\n场景分布：${breakdown}` : ""}`;
-  return `
-    <div class="ses-seen-live" title="${escapeHtml(hoverTip)}">
-      <span class="ses-dot ${rel.tone}" aria-hidden="true"></span>
-      <strong>${escapeHtml(rel.label)}</strong>
-      ${sceneLabel ? `<span class="qs-tag" style="font-size:0.68rem;padding:1px 6px;">${escapeHtml(sceneLabel)}</span>` : ""}
-    </div>
-    <div class="dev-meta-line" title="${escapeHtml(hoverTip)}">存活 ${escapeHtml(formatDurationShort(aliveSec))}${activeSec > 0 ? ` · 活跃 ${escapeHtml(formatDurationShort(activeSec))} (${ratio}%)` : ""}</div>
-    ${breakdown ? `<div class="dev-meta-line" style="color:var(--ink-2);">${escapeHtml(breakdown)}</div>` : `<div class="dev-meta-line" title="登录时间：${escapeHtml(fullLogin)}">登录：${escapeHtml(fullLogin)}</div>`}
-  `;
-};
 
 const renderUserNameHtml = (item) => {
   const canProfile = Boolean(item.userId && item.userId !== "__admin_password__");
@@ -130,7 +57,7 @@ const renderFlatSessionRowsHtml = (sessions) => {
         </div>
         <div class="dev-meta-line">${escapeHtml(s.location || "未知")}</div>
       </td>
-      <td data-label="活跃状态" style="white-space:nowrap;">${renderSeenCellHtml(s)}</td>
+      <td data-label="活跃状态" style="white-space:nowrap;">${renderSeenCellHtml(s, "", `s:${s.id}`)}</td>
       <td data-label="操作">${renderSingleActionsHtml(s)}</td>
     </tr>
   `).join("");
@@ -185,7 +112,7 @@ const renderGroupedRowsHtml = (groups) => {
           </div>
           <div class="dev-meta-line">${escapeHtml(p.location || "未知")}${g.uniqueIps.length > 1 ? ` · 共 ${g.uniqueIps.length} 个 IP` : ""}</div>
         </td>
-        <td data-label="活跃状态" style="white-space:nowrap;">${renderSeenCellHtml(p, g.latestSeenAt)}</td>
+        <td data-label="活跃状态" style="white-space:nowrap;">${renderSeenCellHtml(p, g.latestSeenAt, `g:${g.key}`)}</td>
         <td data-label="操作">${renderGroupedActionsCell(g)}</td>
       </tr>
     `;
@@ -232,6 +159,16 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
   const statsEl = host.querySelector("#ses-stats");
   const kickAllBtn = host.querySelector("#ses-kick-all");
   const tbody = host.querySelector("#ses-tbody");
+
+  attachSessionActivityTooltip(tbody, (tipKey) => {
+    if (tipKey.startsWith("g:")) {
+      const g = visibleGroups.find((x) => x.key === tipKey.slice(2));
+      return g ? { session: g.primary, latestSeenAt: g.latestSeenAt } : null;
+    }
+    const sid = tipKey.startsWith("s:") ? tipKey.slice(2) : tipKey;
+    const s = allSessions.find((x) => x.id === sid);
+    return s ? { session: s, latestSeenAt: s.lastSeenAt } : null;
+  }, { signal });
 
   const stopPoll = () => { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } };
   signal?.addEventListener("abort", stopPoll, { once: true });
