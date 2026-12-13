@@ -8,6 +8,7 @@ const TOP_GROUPS = [
     { id: "exams", label: "考试走势", attr: 'data-stats-tab="exams"', extraClass: "stats-tab-btn" }
   ],
   [
+    { id: "review", label: "今日待复习", attr: 'data-learning-tab="review"', countKey: "review" },
     { id: "wrong", label: "错题本", attr: 'data-learning-tab="wrong"', countKey: "wrong" },
     { id: "favorite", label: "收藏夹", attr: 'data-learning-tab="favorite"', countKey: "favorite" },
     { id: "notes", label: "我的笔记", attr: 'data-learning-tab="notes"', countKey: "notes" }
@@ -25,6 +26,7 @@ export const setLearningCountsCache = (userId, counts) => {
     userId: String(userId),
     ts: Date.now(),
     counts: {
+      review: Number(counts.review || 0),
       wrong: Number(counts.wrong || 0),
       favorite: Number(counts.favorite || 0),
       notes: Number(counts.notes || 0)
@@ -83,7 +85,7 @@ export const hydrateLearningRailCounts = async (container, signal) => {
     const res = await apiRequest("/api/user/learning-items", { silent: true });
     if (signal?.aborted || !res?.counts) return;
     setLearningCountsCache(user.id, res.counts);
-    ["wrong", "favorite", "notes"].forEach((k) => {
+    ["review", "wrong", "favorite", "notes"].forEach((k) => {
       const el = container.querySelector(`[data-rail-cnt="${k}"]`);
       const v = Number(res.counts[k] || 0);
       if (el) el.textContent = v > 0 ? String(v) : "";

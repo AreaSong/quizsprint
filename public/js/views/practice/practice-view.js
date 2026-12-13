@@ -154,7 +154,7 @@ export const renderPracticeView = async (container, ctx) => {
     }
     document.body.classList.remove("immersive-mode");
     return mountExamSetup({
-      container, bankName: bank.name, allQuestions,
+      container, bankName: bank.name, allQuestions, bankState,
       onCancel: () => { mode = "order"; document.body.classList.toggle("immersive-mode", Boolean(settings.immersive)); buildList(); renderMain(); },
       onStart: ({ list: picked, scoreMap, totalScore, passScore, mins }) => {
         document.body.classList.toggle("immersive-mode", Boolean(settings.immersive));

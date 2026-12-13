@@ -174,7 +174,23 @@ export const renderManageView = async (container, ctx) => {
           renderListPart();
         },
         onDedup: runDedupAuto,
-        onAiFill: runAiFillAna
+        onAiFill: runAiFillAna,
+        onCleanBrokenImages: async () => {
+          const ok = await openConfirmDialog({
+            title: "一键清理失效图片引用",
+            message: `确定从当前题库的 ${report.summary?.brokenImage || 0} 道题中剥离所有已丢失的 /uploads/ 图片引用吗？（不影响正常存在的图片）`,
+            confirmText: "确认清理",
+            danger: true
+          });
+          if (!ok || signal.aborted) return;
+          try {
+            const done = await apiRequest(`/api/banks/${encodeURIComponent(bank.id)}/quality-check/clean-broken-images`, { method: "POST" });
+            if (signal.aborted) return;
+            state.brokenImageIds.clear();
+            showToast(`已清理 ${done.cleanedQuestions} 题共 ${done.removedRefs} 处失效图片引用`, "ok");
+            await reloadQuestions();
+          } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
+        }
       });
     } catch (err) {
       if (!signal.aborted) showToast(err.message, "bad");

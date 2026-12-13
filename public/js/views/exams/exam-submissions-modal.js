@@ -280,6 +280,7 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated }) => {
                       <td data-label="操作" class="mobile-card-actions">
                         <div class="row-gap" style="gap:6px;flex-wrap:nowrap;">
                           <button class="btn ghost tiny js-grade-sub" data-sid="${escapeHtml(s.id)}">${s.manualGraded ? "查看/改分" : "去阅卷"}</button>
+                          ${s.userId ? `<button class="btn ghost tiny js-grant-retake" data-uid="${escapeHtml(s.userId)}" data-name="${escapeHtml(s.studentName || "")}" title="保留本次交卷记录，为该考生额外开放 1 次补考机会">准予补考</button>` : ""}
                           <button class="btn ghost-danger tiny js-del-sub" data-sid="${escapeHtml(s.id)}">删除</button>
                         </div>
                       </td>
@@ -325,6 +326,15 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated }) => {
     });
     const openSub = (sub) => renderGradeDetail(modal, { exam, sub, subs, onBack: renderModal, onOpenSub: openSub, onSaved: async () => { const list = await reload(); onUpdated?.(list.length); return list; } });
     modal.querySelectorAll(".js-grade-sub").forEach((btn) => btn.addEventListener("click", () => { const sub = subs.find((x) => x.id === btn.dataset.sid); if (sub) openSub(sub); }));
+    modal.querySelectorAll(".js-grant-retake").forEach((btn) => btn.addEventListener("click", async () => {
+      const uid = btn.dataset.uid;
+      const stuName = btn.dataset.name || "该考生";
+      if (!uid || !(await openConfirmDialog({ title: "准予单人补考", message: `确定为「${stuName}」额外开放 1 次补考机会吗？（当前交卷记录将完整保留作为留痕）`, confirmText: "准予补考 +1" }))) return;
+      try {
+        const res = await apiRequest(`/api/exams/${encodeURIComponent(exam.id)}/users/${encodeURIComponent(uid)}/grant-retake`, { method: "POST", body: JSON.stringify({ count: 1 }) });
+        showToast(`已为「${stuName}」开放额外补考（当前累计额外 +${res.extraAttempts} 次）`, "ok");
+      } catch (err) { showToast(err.message, "bad"); }
+    }));
     modal.querySelectorAll(".js-del-sub").forEach((btn) => btn.addEventListener("click", async () => {
       const sub = subs.find((x) => x.id === btn.dataset.sid);
       if (!sub || !(await openConfirmDialog({ title: "删除交卷记录", message: `确定删除「${sub.studentName}」的交卷记录吗？`, confirmText: "确认删除", danger: true }))) return;

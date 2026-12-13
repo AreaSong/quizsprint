@@ -2,6 +2,7 @@ import { apiRequest, escapeHtml, getFeaturePolicy, showToast } from "../../api.j
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { renderQrCodeSvg } from "../../ui/qrcode-svg.js";
+import { mountAccountApiKeysSection } from "./account-api-keys.js";
 
 const fmtShort = (ts) => (formatShanghaiDateTime(ts) || "").slice(0, 16) || "-";
 const fmtFull = (ts) => formatShanghaiDateTime(ts) || "-";
@@ -59,6 +60,7 @@ export const renderSecurityTabHtml = (_user, ctx = {}) => {
       </div>
       <div id="acct-2fa-setup-slot" hidden></div>
     </div>
+    <div class="acct-section" id="acct-pat-section" hidden></div>
     <div class="acct-section">
       <div class="acct-sec-head">
         <div>
@@ -357,4 +359,5 @@ export const bindSecurityTab = (container, _user, _ctx, signal) => {
 
   loadSecurityData();
   bindUser2fa(container, signal);
+  mountAccountApiKeysSection(container, signal);
 };

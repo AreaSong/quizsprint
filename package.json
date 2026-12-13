@@ -14,7 +14,8 @@
     "e2e": "node scripts/e2e-smoke.mjs",
     "seed:demo": "node scripts/seed-demo.mjs",
     "version:bump": "node scripts/bump-version.mjs",
-    "hooks:install": "node scripts/install-hooks.mjs"
+    "hooks:install": "node scripts/install-hooks.mjs",
+    "remote:inbox": "TZ=Asia/Shanghai node scripts/remote-inbox.mjs"
   },
   "dependencies": {
     "mammoth": "^1.13.1",

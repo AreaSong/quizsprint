@@ -8,6 +8,7 @@ import { renderSegmentedHtml } from "../../ui/primitives.js";
 import { notifyPopoverOpen, onOtherPopoverOpen } from "../../ui/surfaces.js";
 import { bindWorkspaceStageEvents, buildWorkspaceSidebarHtml, renderWorkspaceStageHtml } from "./todo-board.js";
 import { bindInsightsEvents, renderInsightsPanelHtml } from "./todo-insights.js";
+import { openTodoRemoteConfigModal } from "./todo-remote-modal.js";
 import { mountTodoInspector } from "./todo-inspector.js";
 import {
   bindTodoComposerAndShortcuts,
@@ -430,4 +431,26 @@ export const renderTodoView = async (container, ctx) => {
   syncFilterUi();
   renderSidebar();
   renderStage(true);
+
+  const remoteBtn = container.querySelector("#qtp-remote-btn");
+  const syncRemoteBtn = (cfg) => {
+    if (!remoteBtn || !cfg) return;
+    remoteBtn.textContent = cfg.active ? (cfg.mode === "lan" ? "内网直连" : "公网直连") : "数据源";
+    remoteBtn.classList.toggle("qs-btn--soft", Boolean(cfg.active));
+    remoteBtn.classList.toggle("qs-btn--ghost", !cfg.active);
+    remoteBtn.title = cfg.active ? `当前已直连 ${cfg.url}（点击切换）` : "配置规划数据源（本地 / 直连公网 / 直连内网）";
+  };
+  apiRequest("/api/admin/todo/remote-config", { fresh: true, signal }).then((res) => {
+    if (!signal.aborted) syncRemoteBtn(res.config);
+  }).catch(() => {});
+  remoteBtn?.addEventListener("click", () => openTodoRemoteConfigModal({
+    onSaved: async (cfg) => {
+      if (signal.aborted) return;
+      syncRemoteBtn(cfg);
+      try {
+        const ws = await apiRequest("/api/admin/todo/workspace", { fresh: true, signal });
+        if (!signal.aborted) applyWorkspacePayload(ws);
+      } catch (err) { if (!signal.aborted) showToast(err.message || "刷新工作区失败", "bad"); }
+    }
+  }), { signal });
 };

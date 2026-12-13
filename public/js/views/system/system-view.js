@@ -368,6 +368,26 @@ export const renderSystemView = async (container, ctx) => {
         renderPage();
       } catch (err) { notify(err.message, "bad"); if (!signal.aborted && !pSig.aborted) btn.disabled = false; }
     });
+    bind("#db-orphan-btn", "click", async () => {
+      try {
+        const scan = await apiRequest("/api/admin/maintenance/orphan-assets", { fresh: true, signal: pSig });
+        if (signal.aborted) return;
+        if (!scan.totalCount) return notify("未发现无引用孤儿图片，存储很干净", "ok");
+        const ok = await openConfirmDialog({
+          title: `清理 ${scan.totalCount} 张孤儿图片`,
+          message: `检测到 uploads/ 孤儿图片 ${scan.uploadsCount} 张、规划截图孤儿 ${scan.todoAssetsCount} 张，共占用 ${formatBytes(scan.totalBytes)}。清理后可显著缩减 .qsbak 备份体积，确定清理吗？`,
+          confirmText: "安全清理",
+          danger: true
+        });
+        if (!ok || signal.aborted) return;
+        const done = await apiRequest("/api/admin/maintenance/orphan-assets/clean", { method: "POST", signal: pSig });
+        if (!signal.aborted) {
+          maintainReport = `已清理孤儿附件 ${done.removedCount} 张，释放空间 ${formatBytes(done.freedBytes)}`;
+          notify(maintainReport, "ok");
+          renderPage();
+        }
+      } catch (err) { notify(err.message, "bad"); }
+    });
     bindAutoBackupCard(container, {
       signal: pSig,
       onToggleConfig: () => { backupUi.showConfig = !backupUi.showConfig; renderPage(); },

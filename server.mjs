@@ -2,6 +2,7 @@ import "./lib/core/load-env.mjs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { enforceLayeredApiKey } from "./lib/services/api-key-guard.mjs";
 import { recordAuditLog } from "./lib/services/audit.mjs";
 import {
   getAdminPassword, getUserFromRequest, initAuthSecret, isAdminRequest, isUsingGeneratedPassword
@@ -18,6 +19,7 @@ import {
   registerGracefulShutdown, resolveCorsHeaders
 } from "./lib/core/http-guard.mjs";
 import { createExamStore } from "./lib/stores/exam-store.mjs";
+import { tryProxyRemoteTodo } from "./lib/services/remote-dev-proxy.mjs";
 import { resolveScopedApiKeyFromReq } from "./lib/stores/scoped-key-store.mjs";
 import { enforceRequestSecurity } from "./lib/services/security-guard.mjs";
 import { notifySecurityWebhook } from "./lib/services/security-policy.mjs";
@@ -132,10 +134,12 @@ const isProtectedByForcePwd = (p) => p.startsWith("/api/") || p.startsWith("/upl
 
 const createAuditLogger = (req) => (action, target = "", detail = "") => {
   const u = getUserFromRequest(req, userStore);
-  const sk = u ? null : resolveScopedApiKeyFromReq(req, DATA_DIR);
-  const actor = u ? `${u.nickname || u.username} (${u.username})` : (sk ? `API Key: ${sk.name} (${sk.id})` : "管理员");
+  const sk = req._qsApiKey || (u ? null : resolveScopedApiKeyFromReq(req, DATA_DIR));
+  const actor = sk
+    ? `Key[${sk.tier || "org"}]: ${sk.name} (${sk.id}${sk.createdBy ? ` · by ${sk.createdBy}` : ""})`
+    : (u ? `${u.nickname || u.username} (${u.username})` : "管理员");
   const ip = getClientIp(req);
-  recordAuditLog(DATA_DIR, { actor, actorRole: u?.userRole || (sk ? "scoped_key" : "admin"), action, target, detail, ip });
+  recordAuditLog(DATA_DIR, { actor, actorRole: sk ? `api_key_${sk.tier || "org"}` : (u?.userRole || "admin"), action, target, detail, ip });
   if (/delete|clear|restore|kick_all|2fa|policy|rotate/i.test(action)) {
     notifySecurityWebhook(DATA_DIR, { eventType: "high_audit", severity: "high", ip, username: actor, detail: `${action} ${target} ${detail}`.trim() });
   }
@@ -153,6 +157,7 @@ const scheduleGracefulRestart = () => {
 };
 
 const handleApi = async (req, res, url) => {
+  if (await tryProxyRemoteTodo(req, res, url, { dataDir: DATA_DIR, userStore, readRawBody, sendJson })) return;
   const apiCtx = {
     store, userStore, examStore, uploadsDir: UPLOADS_DIR, dataDir: DATA_DIR, repoDir: __dirname,
     template: TEMPLATE, readBody, readRawBody, sendJson, sendDownload, requireAdmin, requireGuestAllowed,
@@ -186,6 +191,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     if (!enforceRequestSecurity(DATA_DIR, req, res, url, { userStore, sendJson })) return;
+    if (!enforceLayeredApiKey(req, res, { dataDir: DATA_DIR, userStore, pathname: url.pathname, method: req.method, sendJson })) return;
     if (isProtectedByForcePwd(url.pathname) && !FORCE_PWD_ALLOW.has(url.pathname) && getUserFromRequest(req, userStore)?.mustChangePassword) {
       sendJson(res, 403, { code: 403, mustChangePassword: true, msg: "首次登录请先修改初始密码" });
       return;

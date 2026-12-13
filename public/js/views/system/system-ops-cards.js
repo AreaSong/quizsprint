@@ -211,6 +211,7 @@ export const buildDbManualCardHtml = (dbStats = {}, maintainReport = "") => {
         <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
           <label class="qs-btn qs-btn--danger-ghost qs-btn--sm" style="cursor:pointer;">上传热恢复<input id="db-restore-file" type="file" accept=".qsbak,.db,.sqlite,.sqlite3" hidden></label>
           <button type="button" id="db-maintain-btn" class="qs-btn qs-btn--ghost qs-btn--sm">清理压缩</button>
+          <button type="button" id="db-orphan-btn" class="qs-btn qs-btn--ghost qs-btn--sm" title="扫描并清理 uploads 与规划截图中的无引用孤儿图片">孤儿附件</button>
         </div>
         <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
           <a class="qs-btn qs-btn--secondary qs-btn--sm" href="/api/admin/backup.db" style="text-decoration:none;">导出纯库 (.db)</a>

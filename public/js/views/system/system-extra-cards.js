@@ -243,6 +243,7 @@ export const buildSiteConfigCardHtml = (cfg = {}, maintenance = null) => {
         <div class="sec-check-row">
           <label class="sec-check-chip"><input id="site-cfg-guest" type="checkbox" ${cfg.allowGuestBrowse !== false ? "checked" : ""}><span>允许未登录访客浏览公开题库与搜题</span></label>
           <label class="sec-check-chip"><input id="site-cfg-clear-stats" type="checkbox" ${cfg.allowUserClearStats ? "checked" : ""}><span>允许学员在「学习中心」自行清空学情统计与学习时长</span></label>
+          <label class="sec-check-chip"><input id="site-cfg-user-pat" type="checkbox" ${cfg.allowUserApiKeys ? "checked" : ""}><span>允许普通学员创建个人 API 密钥（PAT，仅本人学习资产同步，禁考场与刷学时）</span></label>
         </div>
         <div class="row-gap" style="justify-content:flex-end;gap:6px;">
           <button type="button" id="site-cfg-reset" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>撤销改动</button>
@@ -289,6 +290,7 @@ export const bindSiteConfigCard = (container, onUpdated, { announcements = [], o
     aboutIntro: form.querySelector("#site-cfg-about")?.value.trim() || "",
     allowGuestBrowse: form.querySelector("#site-cfg-guest").checked,
     allowUserClearStats: Boolean(form.querySelector("#site-cfg-clear-stats")?.checked),
+    allowUserApiKeys: Boolean(form.querySelector("#site-cfg-user-pat")?.checked),
     examNotices: [...(listEl?.querySelectorAll(".exam-notice-edit-row") || [])].map((row) => ({
       title: row.querySelector(".js-en-title").value.trim(),
       timeText: row.querySelector(".js-en-time").value.trim(),
@@ -376,6 +378,7 @@ export const bindSiteConfigCard = (container, onUpdated, { announcements = [], o
     if (form.querySelector("#site-cfg-about")) form.querySelector("#site-cfg-about").value = initialObj.aboutIntro;
     form.querySelector("#site-cfg-guest").checked = initialObj.allowGuestBrowse;
     if (form.querySelector("#site-cfg-clear-stats")) form.querySelector("#site-cfg-clear-stats").checked = initialObj.allowUserClearStats;
+    if (form.querySelector("#site-cfg-user-pat")) form.querySelector("#site-cfg-user-pat").checked = initialObj.allowUserApiKeys;
     if (listEl) {
       listEl.innerHTML = initialObj.examNotices.length ? initialObj.examNotices.map(buildExamNoticeRowHtml).join("") : EN_EMPTY_HINT;
     }

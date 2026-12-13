@@ -17,7 +17,7 @@ import {
 } from "../manage/search-helpers.js";
 import { renderLearningHubBarHtml, renderLearningTopHeadHtml, setLearningCountsCache, syncLearningUrlTab } from "./learning-hub-bar.js";
 
-const TAB_TITLES = { wrong: "错题本", favorite: "收藏夹", notes: "个人笔记" };
+const TAB_TITLES = { review: "今日待复习", wrong: "错题本", favorite: "收藏夹", notes: "个人笔记" };
 const itemKey = (it) => `${it.bankId}\0${it.questionId}`;
 const shortTypeLabel = (type) => (TYPE_LABELS[type] || "其他").replace("选择题", "").replace("交互实验题", "实验题");
 
@@ -176,7 +176,7 @@ const renderItemRowHtml = (item, tab, editingKey, selectedKeys, keyword, autoOpe
 export const renderLearningView = async (container, ctx = {}) => {
   const { signal, onCleanup } = mountViewScope("learning");
   const user = getCloudUser();
-  let activeTab = ["wrong", "favorite", "notes"].includes(ctx.routeParams?.tab) ? ctx.routeParams.tab : "wrong";
+  let activeTab = ["review", "wrong", "favorite", "notes"].includes(ctx.routeParams?.tab) ? ctx.routeParams.tab : "wrong";
   if (!user) {
     container.innerHTML = renderGuestHtml(activeTab);
     container.querySelector("#learn-go-login")?.addEventListener("click", () => ctx.onRequireUserLogin?.(), { signal });
@@ -189,7 +189,7 @@ export const renderLearningView = async (container, ctx = {}) => {
   let kwTimer = null;
   let allExpanded = false;
   const selectedKeys = new Set();
-  let data = { wrongItems: [], favoriteItems: [], noteItems: [], banksMeta: [], counts: { wrong: 0, favorite: 0, notes: 0 } };
+  let data = { wrongItems: [], favoriteItems: [], noteItems: [], reviewItems: [], banksMeta: [], counts: { wrong: 0, favorite: 0, notes: 0, review: 0 } };
 
   try {
     data = await apiRequest("/api/user/learning-items", { fresh: true });
@@ -204,8 +204,15 @@ export const renderLearningView = async (container, ctx = {}) => {
     showToast(toastMsg, "ok");
   };
 
+  const getRawListForTab = () => {
+    if (activeTab === "review") return data.reviewItems || [];
+    if (activeTab === "wrong") return data.wrongItems || [];
+    if (activeTab === "favorite") return data.favoriteItems || [];
+    return data.noteItems || [];
+  };
+
   const getFiltered = () => {
-    const rawList = activeTab === "wrong" ? data.wrongItems : (activeTab === "favorite" ? data.favoriteItems : data.noteItems);
+    const rawList = getRawListForTab();
     const tokens = keyword.trim().toLowerCase().split(/\s+/).filter(Boolean);
     return rawList.filter((it) => {
       if (bankFilter && it.bankId !== bankFilter) return false;
@@ -238,7 +245,8 @@ export const renderLearningView = async (container, ctx = {}) => {
       if (signal.aborted) return;
       Object.entries(res.progress?.banks || {}).forEach(([bid, st]) => replaceLocalBankCache(bid, st));
       const dropSet = new Set(targetItems.map(itemKey));
-      if (activeTab === "wrong") { data.wrongItems = data.wrongItems.filter((x) => !dropSet.has(itemKey(x))); data.counts.wrong = data.wrongItems.length; }
+      if (activeTab === "review") { data.reviewItems = (data.reviewItems || []).filter((x) => !dropSet.has(itemKey(x))); data.counts.review = data.reviewItems.length; }
+      else if (activeTab === "wrong") { data.wrongItems = data.wrongItems.filter((x) => !dropSet.has(itemKey(x))); data.counts.wrong = data.wrongItems.length; }
       else if (activeTab === "favorite") { data.favoriteItems = data.favoriteItems.filter((x) => !dropSet.has(itemKey(x))); data.counts.favorite = data.favoriteItems.length; }
       else { data.noteItems = data.noteItems.filter((x) => !dropSet.has(itemKey(x))); data.counts.notes = data.noteItems.length; }
       dropSet.forEach((k) => selectedKeys.delete(k));
@@ -320,12 +328,12 @@ export const renderLearningView = async (container, ctx = {}) => {
   };
 
   const renderDynamicSlots = () => {
-    const rawList = activeTab === "wrong" ? data.wrongItems : (activeTab === "favorite" ? data.favoriteItems : data.noteItems);
+    const rawList = getRawListForTab();
     const filtered = getFiltered();
     const playable = filtered.filter((it) => !it.locked);
     const selectedItems = filtered.filter((it) => selectedKeys.has(itemKey(it)));
     const allChecked = filtered.length > 0 && selectedItems.length === filtered.length;
-    const actionLbl = activeTab === "wrong" ? "移出错题" : (activeTab === "favorite" ? "取消收藏" : "删除笔记");
+    const actionLbl = activeTab === "wrong" ? "移出错题" : (activeTab === "favorite" ? "取消收藏" : (activeTab === "review" ? "标记掌握" : "删除笔记"));
     const byKey = new Map(filtered.map((it) => [itemKey(it), it]));
 
     setLearningCountsCache(user.id, data.counts);

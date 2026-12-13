@@ -266,8 +266,8 @@ export const mountOrgPanel = async (host, { onOrgChanged } = {}) => {
         </div>
         <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
           ${(isSuperAdmin || units.some((u) => u.inScope && u.canCreateChild)) ? '<button type="button" id="org-batch-btn" class="qs-btn qs-btn--secondary qs-btn--sm">+ 批量建树</button>' : ""}
+          <button type="button" id="org-scoped-keys-btn" class="qs-btn qs-btn--ghost qs-btn--sm">分层 API Key</button>
           ${isSuperAdmin ? `
-            <button type="button" id="org-scoped-keys-btn" class="qs-btn qs-btn--ghost qs-btn--sm">分级 API Key</button>
             <button type="button" id="org-add-root-class" class="qs-btn qs-btn--secondary qs-btn--sm">+ 独立班级</button>
             <button type="button" id="org-add-college" class="qs-btn qs-btn--primary qs-btn--sm">+ 新建学院</button>
           ` : ""}

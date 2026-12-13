@@ -1,4 +1,5 @@
-import { printQuestionsDocument, saveBankPracticeState, saveGlobalSettings, showToast } from "../../api.js";
+import { escapeHtml, printQuestionsDocument, saveBankPracticeState, saveGlobalSettings, showToast } from "../../api.js";
+import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { storageGetJson, storageRemove, storageSetJson } from "../../core/storage.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { notifyMockExamResult } from "../../features/easter/easter-eggs.js";
@@ -55,8 +56,40 @@ const pickExamQuestions = (container, allQuestions) => {
   return { list, scoreMap };
 };
 
-export const mountExamSetup = ({ container, bankName, allQuestions, onCancel, onStart }) => {
-  container.innerHTML = `<div class="view-scroll">${buildExamSetupHtml(bankName, allQuestions)}</div>`;
+const buildMockHistoryHtml = (history = []) => {
+  if (!Array.isArray(history) || !history.length) return "";
+  return `
+    <div class="panel" style="max-width:760px;margin:14px auto 0;padding:12px 14px;">
+      <div class="row-gap" style="justify-content:space-between;margin-bottom:8px;">
+        <strong style="font-size:0.9rem;">近期模拟考记录（最近 ${Math.min(8, history.length)} 次）</strong>
+        <span class="muted-text" style="font-size:0.75rem;">自动随账号云端同步</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table mobile-card-table" style="margin-top:0;">
+          <thead><tr><th>交卷时间</th><th>得分 / 满分</th><th>正确题数</th><th>错题</th><th>操作</th></tr></thead>
+          <tbody>
+            ${history.slice(0, 8).map((h, idx) => {
+              const passed = Number(h.score) >= Number(h.passScore || 0);
+              const wCnt = Array.isArray(h.wrongIds) ? h.wrongIds.length : 0;
+              return `
+                <tr>
+                  <td class="muted-text" style="font-size:0.76rem;">${escapeHtml(String(h.at || "").slice(5, 16) || "-")}</td>
+                  <td><strong>${h.score}</strong> / ${h.totalScore} <span class="qs-tag ${passed ? "qs-tag--ok" : "qs-tag--bad"}" style="font-size:0.7rem;">${passed ? "及格" : "未及格"}</span></td>
+                  <td style="font-size:0.78rem;">${h.correctCount}/${h.totalCount}</td>
+                  <td style="font-size:0.78rem;">${wCnt} 题</td>
+                  <td>${wCnt ? `<button type="button" class="qs-btn qs-btn--soft qs-btn--sm js-mock-redo-wrong" data-hidx="${idx}">重做本次错题</button>` : '<span class="muted-text" style="font-size:0.74rem;">全对</span>'}</td>
+                </tr>`;
+            }).join("")}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+};
+
+export const mountExamSetup = ({ container, bankName, allQuestions, bankState, onCancel, onStart }) => {
+  const history = Array.isArray(bankState?.mockHistory) ? bankState.mockHistory : [];
+  container.innerHTML = `<div class="view-scroll">${buildExamSetupHtml(bankName, allQuestions)}${buildMockHistoryHtml(history)}</div>`;
   const quickBox = container.querySelector("#ex-quick-box");
   const typeBox = container.querySelector("#ex-type-box");
   const totalEl = container.querySelector("#ex-total-preview");
@@ -79,6 +112,16 @@ export const mountExamSetup = ({ container, bankName, allQuestions, onCancel, on
   }));
   typeBox?.addEventListener("input", () => { passEl.value = String(Math.max(1, Math.round(calcTypePreview() * 0.6))); });
   container.querySelector("#ex-cancel")?.addEventListener("click", onCancel);
+  container.querySelectorAll(".js-mock-redo-wrong").forEach((btn) => btn.addEventListener("click", () => {
+    const rec = history[Number(btn.dataset.hidx)];
+    const wSet = new Set(rec?.wrongIds || []);
+    const picked = allQuestions.filter((q) => wSet.has(q.id));
+    if (!picked.length) return showToast("该次模考的错题已不在当前题库中", "bad");
+    const scoreMap = {};
+    for (const q of picked) scoreMap[q.id] = round1(100 / picked.length);
+    const totalScore = round1(picked.reduce((s, q) => s + scoreMap[q.id], 0));
+    onStart({ list: picked, scoreMap, totalScore, passScore: Math.max(1, Math.round(totalScore * 0.6)), mins: Math.max(5, Math.ceil(picked.length * 1.5)) });
+  }));
   container.querySelector("#exam-setup-form")?.addEventListener("submit", (e) => {
     e.preventDefault();
     const { list, scoreMap } = pickExamQuestions(container, allQuestions);
@@ -109,15 +152,28 @@ export const submitMockExam = async ({ bank, bankState, session, fullList, autoT
   stopTimer(); clearMockDraft(bank.id);
   session.submitted = true;
   const wrongSet = new Set(bankState.wrongIds || []);
+  const thisWrongIds = [];
   let answeredCnt = 0; let correctCnt = 0;
   for (const q of fullList) {
     const ans = session.answers[q.id];
     if (ans) { answeredCnt += 1; if (ans.correct) correctCnt += 1; }
-    if (!ans?.correct) { wrongSet.add(q.id); bankState.wrongStreaks[q.id] = 0; applySrsReview(bankState, q.id, "again"); }
+    if (!ans?.correct) { wrongSet.add(q.id); thisWrongIds.push(q.id); bankState.wrongStreaks[q.id] = 0; applySrsReview(bankState, q.id, "again"); }
   }
   bankState.wrongIds = [...wrongSet];
-  saveBankPracticeState(bank.id, bankState, answeredCnt ? { answered: answeredCnt, correct: correctCnt, mode: "exam" } : null);
   const { score, correctCount } = calcMockExamScore(session, fullList);
+  const hist = Array.isArray(bankState.mockHistory) ? bankState.mockHistory : [];
+  hist.unshift({
+    id: `m_${Date.now().toString(36)}`,
+    at: formatShanghaiDateTime(Date.now()),
+    score,
+    totalScore: session.totalScore,
+    passScore: session.passScore,
+    correctCount,
+    totalCount: fullList.length,
+    wrongIds: thisWrongIds
+  });
+  bankState.mockHistory = hist.slice(0, 30);
+  saveBankPracticeState(bank.id, bankState, answeredCnt ? { answered: answeredCnt, correct: correctCnt, mode: "exam" } : null);
   showToast(`交卷完成：得分 ${score}/${session.totalScore} 分（${correctCount}/${fullList.length}）`, score >= session.passScore ? "ok" : "bad");
   notifyMockExamResult({ score, totalScore: session.totalScore, passScore: session.passScore, correctCount, totalCount: fullList.length });
   onDone?.();

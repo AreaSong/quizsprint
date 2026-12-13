@@ -16,7 +16,7 @@ const inlineScopedRoutes = new Set([
 ]);
 
 const hasAccessGuard = (url, middleware) => middleware.some((handler) => {
-  if (handler === requireSuperAdminMw) return true;
+  if (handler === requireSuperAdminMw || handler?._qsAccessGuard) return true;
   if (url.startsWith("/api/ai/")) return handler === requireLoggedInMw;
   if (url.startsWith("/api/parse/")) return false;
   return handler === requireOrgActorMw

@@ -278,9 +278,11 @@ test("分级API Key、批量建树、花名册斜杠路径、服务端分页、�
     const sMat = userStore.register({ username: "s_mat_1", password: "pw1234", nickname: "王材", orgId: matCls1.id }).user;
     assert.equal(sMat.orgId, matCls1.id);
 
-    // 3. 分级 API Key：散列落库、Scoped CRUD、越权 403、停用与删除
-    const noPermKey = await call("POST", "/api/admin/scoped-keys", { name: "越权尝试", scopeOrgIds: [aiCollege.id] }, { cookie: mgrCookie });
-    assert.equal(noPermKey.status, 401);
+    // 3. 分级 API Key：散列落库、层级单调衰减（跨院越权拦截）、禁止 Key 签发 Key、越权 403、停用与删除
+    const outScopeKey = await call("POST", "/api/admin/scoped-keys", { name: "跨院越权尝试", scopeOrgIds: [matCollege.id] }, { cookie: mgrCookie });
+    assert.equal(outScopeKey.status, 400);
+    const devDenyKey = await call("POST", "/api/admin/scoped-keys", { name: "越权签发dev", tier: "dev", scopes: ["todo:read"] }, { cookie: mgrCookie });
+    assert.equal(devDenyKey.status, 400);
     const skCreate = await call("POST", "/api/admin/scoped-keys", { name: "智能学院同步Key", scopeOrgIds: [aiCollege.id] }, { cookie: suCookie });
     assert.equal(skCreate.status, 200);
     assert.ok(skCreate.payload.rawKey.startsWith("ak_org_"));

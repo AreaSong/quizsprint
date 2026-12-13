@@ -23,7 +23,7 @@ let syncQueueBusy = false;
 let lastSyncWarnAt = 0;
 
 const bankStorageKey = (bankId) => (currentCloudUser?.id ? `u_${currentCloudUser.id}_bank_${bankId}` : `guest_bank_${bankId}`);
-const createEmptyBankState = () => ({ records: {}, wrongIds: [], wrongStreaks: {}, fuzzyIds: [], srs: {}, favoriteIds: [], masteredIds: [], notes: {}, lastIndex: 0 });
+const createEmptyBankState = () => ({ records: {}, wrongIds: [], wrongStreaks: {}, fuzzyIds: [], srs: {}, favoriteIds: [], masteredIds: [], notes: {}, mockHistory: [], lastIndex: 0 });
 const normalizeBankState = (raw) => {
   const base = createEmptyBankState();
   if (!raw || typeof raw !== "object") return base;
@@ -38,6 +38,7 @@ const normalizeBankState = (raw) => {
     favoriteIds: Array.isArray(raw.favoriteIds) ? raw.favoriteIds : [],
     masteredIds: Array.isArray(raw.masteredIds) ? raw.masteredIds : [],
     notes: raw.notes && typeof raw.notes === "object" ? raw.notes : {},
+    mockHistory: Array.isArray(raw.mockHistory) ? raw.mockHistory.slice(0, 30) : [],
     lastIndex: Number.isFinite(Number(raw.lastIndex)) ? Number(raw.lastIndex) : 0
   };
 };

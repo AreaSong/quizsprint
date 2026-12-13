@@ -33,7 +33,7 @@ const buildSamplesHtml = (title, items = [], formatter) => {
 };
 
 /** 题库质量一键体检报告弹窗（缺答案、缺解析、失效图片、重复题 + 一键定位与治理） */
-export const openBankQualityModal = (report, { onFilter, onDedup, onAiFill } = {}) => {
+export const openBankQualityModal = (report, { onFilter, onDedup, onAiFill, onCleanBrokenImages } = {}) => {
   const s = report?.summary || {};
   const score = Number(report?.healthScore ?? 100);
   const scoreTone = score >= 90 ? "ok" : (score >= 70 ? "warn" : "bad");
@@ -68,7 +68,8 @@ export const openBankQualityModal = (report, { onFilter, onDedup, onAiFill } = {
             title: "失效本地图片",
             count: Number(s.brokenImage || 0),
             desc: "题干、选项或解析引用的 /uploads/ 图片文件已丢失。",
-            tone: "bad"
+            tone: "bad",
+            extraBtnHtml: `<button type="button" class="qs-btn qs-btn--danger qs-btn--sm" data-qc-act="clean-broken">一键清理引用</button>`
           })}
           ${buildMetricCardHtml({
             key: "duplicate",
@@ -117,6 +118,7 @@ export const openBankQualityModal = (report, { onFilter, onDedup, onAiFill } = {
       close();
       if (actBtn.dataset.qcAct === "dedup") onDedup?.();
       else if (actBtn.dataset.qcAct === "ai-fill") onAiFill?.();
+      else if (actBtn.dataset.qcAct === "clean-broken") onCleanBrokenImages?.();
     }
   });
   document.body.appendChild(backdrop);

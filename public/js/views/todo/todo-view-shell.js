@@ -87,6 +87,7 @@ export const buildTodoWorkspaceShellHtml = (state) => `
           </div>
           <div id="qtp-submode-slot"></div>
           <div id="qtp-mode-slot"></div>
+          <button type="button" id="qtp-remote-btn" class="qs-btn qs-btn--ghost qs-btn--sm" title="配置规划数据源（本地 / 直连公网 / 直连内网）">数据源</button>
           <button type="button" id="qtp-new-btn" class="qs-btn qs-btn--primary qs-btn--sm" title="按 C 快速新建">+ 新建</button>
         </div>
       </header>
