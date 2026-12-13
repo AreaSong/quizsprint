@@ -36,9 +36,22 @@ const formatDurationShort = (sec) => {
   const s = Math.max(0, Math.floor(Number(sec || 0)));
   if (s < 60) return `${s}秒`;
   if (s < 3600) return `${Math.floor(s / 60)}分`;
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  return m ? `${h}时${m}分` : `${h}小时`;
+  if (s < 86400) {
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    return m ? `${h}时${m}分` : `${h}小时`;
+  }
+  return `${Math.floor(s / 86400)}天`;
+};
+
+const formatDurationExact = (sec) => {
+  const s = Math.max(0, Math.floor(Number(sec || 0)));
+  if (s < 86400) return formatDurationShort(s);
+  const d = Math.floor(s / 86400);
+  const totalH = Math.floor(s / 3600);
+  const remH = Math.floor((s % 86400) / 3600);
+  const remM = Math.floor((s % 3600) / 60);
+  return `${d}天 ${remH}小时${remM ? `${remM}分` : ""}（共 ${totalH}小时${remM ? `${remM}分` : ""}）`;
 };
 
 const renderSeenCellHtml = (session, latestSeenOverride = "") => {
@@ -60,7 +73,7 @@ const renderSeenCellHtml = (session, latestSeenOverride = "") => {
     .slice(0, 3)
     .map(([k, v]) => `${SCENE_NAMES[k] || k} ${formatDurationShort(v)}`)
     .join(" · ");
-  const hoverTip = `登录：${fullLogin}\n最近活跃：${fullSeen}\n会话存活：${formatDurationShort(aliveSec)}\n累计活跃：${formatDurationShort(activeSec)} (${ratio}%)${breakdown ? `\n场景分布：${breakdown}` : ""}`;
+  const hoverTip = `登录：${fullLogin}\n最近活跃：${fullSeen}\n会话存活：${formatDurationExact(aliveSec)}\n累计活跃：${formatDurationExact(activeSec)} (${ratio}%)${breakdown ? `\n场景分布：${breakdown}` : ""}`;
   return `
     <div class="ses-seen-live" title="${escapeHtml(hoverTip)}">
       <span class="ses-dot ${rel.tone}" aria-hidden="true"></span>
