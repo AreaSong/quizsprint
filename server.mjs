@@ -19,7 +19,7 @@ import {
   registerGracefulShutdown, resolveCorsHeaders
 } from "./lib/core/http-guard.mjs";
 import { createExamStore } from "./lib/stores/exam-store.mjs";
-import { tryProxyRemoteTodo } from "./lib/services/remote-dev-proxy.mjs";
+import { startRemoteTodoSyncScheduler, tryProxyRemoteTodo } from "./lib/services/remote-dev-proxy.mjs";
 import { resolveScopedApiKeyFromReq } from "./lib/stores/scoped-key-store.mjs";
 import { enforceRequestSecurity } from "./lib/services/security-guard.mjs";
 import { notifySecurityWebhook } from "./lib/services/security-policy.mjs";
@@ -241,9 +241,11 @@ server.requestTimeout = 180_000;
 
 const stopAutoBackup = startAutoBackupScheduler(DATA_DIR, UPLOADS_DIR);
 const stopUpdateProbe = startUpdateProbeScheduler(__dirname);
+const stopRemoteTodoSync = startRemoteTodoSyncScheduler(DATA_DIR, __dirname);
 registerGracefulShutdown(server, () => {
   stopAutoBackup();
   stopUpdateProbe();
+  stopRemoteTodoSync();
   closeAllDbs();
 });
 
