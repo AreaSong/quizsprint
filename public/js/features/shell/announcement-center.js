@@ -100,7 +100,7 @@ const syncPopupTokensToCloud = (tokens, { info, viewerId }) => {
 
 const markPopupsSeen = (items, viewer) => {
   if ((getCloudUser()?.id || "") !== viewer.viewerId) return;
-  const list = (Array.isArray(items) ? items : [items]).filter((x) => x?.id && isPopupAnnouncement(x));
+  const list = (Array.isArray(items) ? items : [items]).filter((x) => x?.id);
   if (!list.length) return;
   const key = viewerStorageKey(SEEN_POPUP_KEY, viewer.viewerId);
   const next = readViewerSeenPopups(viewer.viewerId);
@@ -279,7 +279,11 @@ const maybeAutoPopup = (items, viewer) => {
   if (!target) return;
   openAnnouncementPopupModal(target, {
     totalCount: items.length,
-    onAck: (item) => markPopupsSeen(item, viewer),
+    onAck: (item) => {
+      markPopupsSeen(item, viewer);
+      const bar = document.getElementById("site-announcement-bar");
+      if (bar && !item?.pinned && item?.priority !== "urgent") bar.hidden = true;
+    },
     onOpenAll: () => openAnnouncementCenterModal(items, viewer)
   });
 };
@@ -326,7 +330,8 @@ export const renderAnnouncementBar = (info, { isAdmin = false } = {}) => {
   const meta = getMeta(top.priority);
   const pinned = Boolean(top.pinned || top.priority === "urgent");
   const token = dismissToken(top);
-  const dismissed = !pinned && sessionGet(dismissKey) === token;
+  const ackedInCloud = isPopupSeen(top, viewer);
+  const dismissed = !pinned && (ackedInCloud || sessionGet(dismissKey) === token);
   const hasDetail = Boolean(top.content || top.actionRoute);
 
   bar.classList.add(meta.barCls);
@@ -351,7 +356,11 @@ export const renderAnnouncementBar = (info, { isAdmin = false } = {}) => {
     if (hasDetail) {
       openAnnouncementPopupModal(top, {
         totalCount: items.length,
-        onAck: isPopupAnnouncement(top) ? (item) => markPopupsSeen(item, viewer) : undefined,
+        onAck: (item) => {
+          markPopupsSeen(item, viewer);
+          sessionSet(dismissKey, dismissToken(item));
+          if (!pinned) bar.hidden = true;
+        },
         onOpenAll: () => openAnnouncementCenterModal(items, viewer)
       });
     } else if (items.length > 1) {

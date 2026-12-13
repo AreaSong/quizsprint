@@ -244,6 +244,14 @@ export const buildSiteConfigCardHtml = (cfg = {}, maintenance = null) => {
           <label class="sec-check-chip"><input id="site-cfg-guest" type="checkbox" ${cfg.allowGuestBrowse !== false ? "checked" : ""}><span>允许未登录访客浏览公开题库与搜题</span></label>
           <label class="sec-check-chip"><input id="site-cfg-clear-stats" type="checkbox" ${cfg.allowUserClearStats ? "checked" : ""}><span>允许学员在「学习中心」自行清空学情统计与学习时长</span></label>
           <label class="sec-check-chip"><input id="site-cfg-user-pat" type="checkbox" ${cfg.allowUserApiKeys ? "checked" : ""}><span>允许普通学员创建个人 API 密钥（PAT，仅本人学习资产同步，禁考场与刷学时）</span></label>
+          <label class="sec-check-chip"><input id="site-cfg-student-dm" type="checkbox" ${cfg.allowStudentDm !== false ? "checked" : ""}><span>允许同学使用站内私信（正式考场作答期间自动静默防作弊）</span></label>
+          <label class="row-gap" style="gap:8px;font-size:0.8rem;margin-top:4px;">
+            <span class="muted-text">同学私信范围：</span>
+            <select id="site-cfg-dm-scope" style="width:180px;">
+              <option value="org" ${(cfg.studentDmScope || "org") === "org" ? "selected" : ""}>仅限同班 / 同组织成员</option>
+              <option value="all" ${cfg.studentDmScope === "all" ? "selected" : ""}>全站同学均可互聊</option>
+            </select>
+          </label>
         </div>
         <div class="row-gap" style="justify-content:flex-end;gap:6px;">
           <button type="button" id="site-cfg-reset" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>撤销改动</button>
@@ -291,6 +299,8 @@ export const bindSiteConfigCard = (container, onUpdated, { announcements = [], o
     allowGuestBrowse: form.querySelector("#site-cfg-guest").checked,
     allowUserClearStats: Boolean(form.querySelector("#site-cfg-clear-stats")?.checked),
     allowUserApiKeys: Boolean(form.querySelector("#site-cfg-user-pat")?.checked),
+    allowStudentDm: Boolean(form.querySelector("#site-cfg-student-dm")?.checked),
+    studentDmScope: form.querySelector("#site-cfg-dm-scope")?.value === "all" ? "all" : "org",
     examNotices: [...(listEl?.querySelectorAll(".exam-notice-edit-row") || [])].map((row) => ({
       title: row.querySelector(".js-en-title").value.trim(),
       timeText: row.querySelector(".js-en-time").value.trim(),
@@ -379,6 +389,8 @@ export const bindSiteConfigCard = (container, onUpdated, { announcements = [], o
     form.querySelector("#site-cfg-guest").checked = initialObj.allowGuestBrowse;
     if (form.querySelector("#site-cfg-clear-stats")) form.querySelector("#site-cfg-clear-stats").checked = initialObj.allowUserClearStats;
     if (form.querySelector("#site-cfg-user-pat")) form.querySelector("#site-cfg-user-pat").checked = initialObj.allowUserApiKeys;
+    if (form.querySelector("#site-cfg-student-dm")) form.querySelector("#site-cfg-student-dm").checked = initialObj.allowStudentDm !== false;
+    if (form.querySelector("#site-cfg-dm-scope")) form.querySelector("#site-cfg-dm-scope").value = initialObj.studentDmScope || "org";
     if (listEl) {
       listEl.innerHTML = initialObj.examNotices.length ? initialObj.examNotices.map(buildExamNoticeRowHtml).join("") : EN_EMPTY_HINT;
     }

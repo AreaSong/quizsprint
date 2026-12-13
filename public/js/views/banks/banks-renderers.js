@@ -114,6 +114,7 @@ export const renderBanksTickerHtml = ({ upcomingExams = [], examNotices = [], is
   examNotices.forEach((n, idx) => {
     const dateMatch = String(n.timeText || "").match(/\b(\d{4}-\d{2}-\d{2})\b/);
     const cd = formatExamCountdown(dateMatch?.[1] || "");
+    if (cd?.text === "考试已过") return;
     const meta = [n.timeText, n.duration, n.note].filter(Boolean).join(" · ");
     items.push({
       badge: cd?.fullText || "考试安排",

@@ -11,6 +11,7 @@ export const VIEW_LOADERS = {
   about: () => import("../views/account/about-view.js").then((m) => m.renderAboutView),
   docs: () => import("../views/docs/docs-view.js").then((m) => m.renderDocsView),
   todo: () => import("../views/todo/todo-view.js").then((m) => m.renderTodoView),
+  messages: () => import("../views/messages/messages-view.js").then((m) => m.renderMessagesView),
   manage: () => import("../views/manage/manage-view.js").then((m) => m.renderManageView),
   import: () => import("../views/manage/import-view.js").then((m) => m.renderImportView),
   users: () => import("../views/users/users-view.js").then((m) => m.renderUsersView),
@@ -21,7 +22,7 @@ export const VIEW_LOADERS = {
 export const ROUTE_TITLES = {
   banks: "题库中心", practice: "在线刷题", exams: "在线考试", search: "搜题中心",
   learning: "我的学习", stats: "学习统计", ranking: "学习排行榜", account: "个人中心",
-  about: "关于我们", docs: "使用文档", todo: "项目规划",
+  about: "关于我们", docs: "使用文档", todo: "项目规划", messages: "站内消息",
   manage: "试题管理", import: "批量导题", users: "组织与学员", security: "安全中心", system: "系统与维护"
 };
 

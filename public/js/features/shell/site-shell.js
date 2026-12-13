@@ -1,6 +1,7 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
 import { renderAnnouncementBar } from "./announcement-center.js";
 import { openChangelogModal as openChangelogDialog } from "./changelog-modal.js";
+import { syncTopMessageBell } from "./message-popover.js";
 import { closeTodoFloat, syncOpenTodoFloat, toggleTodoFloat } from "./todo-float.js";
 import { parseTodoDocument } from "./todo-render.js";
 import { syncUpdateRedDots } from "./update-notice.js";
@@ -112,6 +113,7 @@ export const applySiteInfo = (info, isAdmin) => {
   }
   syncUpdateRedDots(info, getCloudUser());
   renderAnnouncementBar(info, { isAdmin: latestIsAdmin });
+  syncTopMessageBell(info);
 };
 
 /** 首次空库访问时引导创建管理员与站点名称 */
