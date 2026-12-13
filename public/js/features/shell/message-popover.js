@@ -1,6 +1,11 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { notifyPopoverOpen, onOtherPopoverOpen } from "../../ui/surfaces.js";
+import { ANNOUNCEMENT_PRIORITIES } from "./announcement-center.js";
+
+const PRIO_WEIGHT = { urgent: 4, important: 3, warn: 2, info: 1 };
+const getPrioMeta = (p) => ANNOUNCEMENT_PRIORITIES[p] || ANNOUNCEMENT_PRIORITIES.info;
+const sortAnns = (list) => [...list].sort((a, b) => ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || ((PRIO_WEIGHT[b.priority] || 1) - (PRIO_WEIGHT[a.priority] || 1)));
 
 let bound = false;
 let pollTimer = null;
@@ -41,21 +46,23 @@ const renderFilteredBody = () => {
   const body = panelEl.querySelector("#qs-msg-pop-body");
   if (!body) return;
 
-  const announcements = Array.isArray(latestSiteInfo?.announcements) ? latestSiteInfo.announcements : [];
+  const announcements = sortAnns(Array.isArray(latestSiteInfo?.announcements) ? latestSiteInfo.announcements : []);
   if (activeFilter === "ann") {
     if (!announcements.length) {
       body.innerHTML = '<div class="muted-text" style="padding:24px;text-align:center;font-size:0.8rem;">暂无站点公告</div>';
       return;
     }
-    body.innerHTML = announcements.map((a) => `
+    body.innerHTML = announcements.map((a) => {
+      const pm = getPrioMeta(a.priority);
+      return `
       <button type="button" class="qs-msg-pop-row" data-go-route="${escapeHtml(a.actionRoute || "#messages?tab=ann")}" style="width:100%;text-align:left;padding:10px 12px;border:none;border-bottom:1px solid var(--line);background:transparent;cursor:pointer;display:flex;flex-direction:column;gap:3px;color:var(--ink);">
         <div class="row-gap" style="justify-content:space-between;gap:6px;">
           <strong style="font-size:0.82rem;">${escapeHtml(a.title || "站点公告")}</strong>
-          <span class="qs-tag" style="font-size:0.68rem;">公告</span>
+          <span class="qs-tag ${pm.pillCls}" style="font-size:0.68rem;">${a.pinned ? "置顶 · " : ""}${escapeHtml(pm.label)}</span>
         </div>
         ${a.content ? `<div class="muted-text" style="font-size:0.75rem;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${escapeHtml(a.content)}</div>` : ""}
-      </button>
-    `).join("");
+      </button>`;
+    }).join("");
     return;
   }
 
@@ -67,14 +74,16 @@ const renderFilteredBody = () => {
     body.innerHTML = '<div class="muted-text" style="padding:24px;text-align:center;font-size:0.8rem;">暂无新消息</div>';
     return;
   }
-  const annHtml = mixedAnn.map((a) => `
+  const annHtml = mixedAnn.map((a) => {
+    const pm = getPrioMeta(a.priority);
+    return `
     <button type="button" class="qs-msg-pop-row" data-go-route="#messages?tab=ann" style="width:100%;text-align:left;padding:9px 12px;border:none;border-bottom:1px solid var(--line);background:transparent;cursor:pointer;display:flex;flex-direction:column;gap:3px;color:var(--ink);">
       <div class="row-gap" style="justify-content:space-between;gap:6px;">
-        <strong style="font-size:0.8rem;">[公告] ${escapeHtml(a.title || "站点公告")}</strong>
-        <span class="qs-tag qs-tag--warn" style="font-size:0.68rem;">公告</span>
+        <strong style="font-size:0.8rem;">${escapeHtml(a.title || "站点公告")}</strong>
+        <span class="qs-tag ${pm.pillCls}" style="font-size:0.68rem;">${a.pinned ? "置顶 · " : ""}${escapeHtml(pm.label)}</span>
       </div>
-    </button>
-  `).join("");
+    </button>`;
+  }).join("");
   const msgHtml = items.slice(0, 25).map((m) => {
     const isDm = m.kind === "dm";
     const route = isDm ? `#messages?peer=${encodeURIComponent(m.peerId)}` : (m.actionRoute || "#messages");

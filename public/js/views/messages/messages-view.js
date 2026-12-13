@@ -1,12 +1,23 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { mountViewScope } from "../../core/view-host.js";
+import { ANNOUNCEMENT_PRIORITIES } from "../../features/shell/announcement-center.js";
 import { refreshUnreadBadge } from "../../features/shell/message-popover.js";
 import { openFormDialog } from "../../ui/dialog.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
 
 const fmtTime = (ts) => (formatShanghaiDateTime(ts) || String(ts || "")).slice(5, 16) || "";
+const PRIO_WEIGHT = { urgent: 4, important: 3, warn: 2, info: 1 };
+const PRIO_BORDER = { urgent: "var(--bad,#ef4444)", important: "var(--accent)", warn: "var(--warn,#f59e0b)", info: "var(--line-strong,var(--line))" };
+const getPrioMeta = (p) => ANNOUNCEMENT_PRIORITIES[p] || ANNOUNCEMENT_PRIORITIES.info;
+const sortByPriority = (list) => [...list].sort((a, b) => {
+  const pinDiff = (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0);
+  if (pinDiff) return pinDiff;
+  const pDiff = (PRIO_WEIGHT[b.priority] || 1) - (PRIO_WEIGHT[a.priority] || 1);
+  if (pDiff) return pDiff;
+  return String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || ""));
+});
 
 const openNewDmModal = async (onPickPeer) => {
   const form = await openFormDialog({
@@ -45,6 +56,18 @@ const openAdminSendModal = async ({ isSuperAdmin, onSent }) => {
         ? [{ value: "all", label: "全站全体学员" }, { value: "orgs", label: "指定组织/班级（填组织 ID）" }]
         : [{ value: "orgs", label: "管辖组织/班级（填组织 ID）" }]
     },
+    {
+      name: "priority",
+      label: "通知优先级",
+      type: "select",
+      value: "info",
+      options: [
+        { value: "info", label: "普通通知" },
+        { value: "warn", label: "提醒（琥珀黄）" },
+        { value: "important", label: "重要（品牌高亮）" },
+        { value: "urgent", label: "紧急（警示红）" }
+      ]
+    },
     { name: "title", label: "通知标题", placeholder: "如：本周实验课调整通知", required: true },
     { name: "content", label: "通知正文", type: "textarea", rows: 4, required: true },
     { name: "actionRoute", label: "可选直达页面（如 #exams / #banks / #learning）", placeholder: "留空不带跳转" }
@@ -78,6 +101,7 @@ const openAdminSendModal = async ({ isSuperAdmin, onSent }) => {
         targetOrgIds,
         title: form.title.trim(),
         content: form.content.trim(),
+        priority: form.priority || "info",
         actionRoute: form.actionRoute?.trim() || ""
       })
     });
@@ -104,7 +128,7 @@ export const renderMessagesView = async (container, ctx) => {
   }
 
   const canAdminSend = Boolean(ctx.isAdmin || ctx.canAccessAdmin);
-  const announcements = Array.isArray(ctx.siteInfo?.announcements) ? ctx.siteInfo.announcements : [];
+  const announcements = sortByPriority(Array.isArray(ctx.siteInfo?.announcements) ? ctx.siteInfo.announcements : []);
   let mode = ctx.routeParams?.peer ? "dm" : (ctx.routeParams?.tab === "ann" ? "ann" : "notify");
   let activePeerId = ctx.routeParams?.peer || "";
   let inbox = [];
@@ -189,16 +213,23 @@ export const renderMessagesView = async (container, ctx) => {
       head.innerHTML = `<strong>站点公告与动态（${announcements.length} 条）</strong>`;
       foot.hidden = true;
       body.innerHTML = announcements.length
-        ? announcements.map((a) => `
-            <div class="panel" style="padding:12px 14px;margin-bottom:10px;">
-              <div class="row-gap" style="justify-content:space-between;margin-bottom:6px;">
-                <strong>${escapeHtml(a.title || "站点公告")}</strong>
+        ? announcements.map((a) => {
+            const pm = getPrioMeta(a.priority);
+            const border = PRIO_BORDER[pm.key] || PRIO_BORDER.info;
+            return `
+            <div class="panel" style="padding:12px 14px;margin-bottom:10px;border-left:3px solid ${border};">
+              <div class="row-gap" style="justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+                <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+                  ${a.pinned ? '<span class="qs-tag qs-tag--ok" style="font-size:0.7rem;">置顶</span>' : ""}
+                  <span class="qs-tag ${pm.pillCls}" style="font-size:0.7rem;">${escapeHtml(pm.label)}</span>
+                  <strong>${escapeHtml(a.title || "站点公告")}</strong>
+                </div>
                 <span class="muted-text" style="font-size:0.75rem;">${escapeHtml(fmtTime(a.updatedAt || a.createdAt))}</span>
               </div>
               <div style="font-size:0.84rem;line-height:1.65;white-space:pre-wrap;color:var(--ink-2);">${escapeHtml(a.content || "")}</div>
               ${a.actionRoute ? `<div style="margin-top:8px;"><button type="button" class="qs-btn qs-btn--soft qs-btn--sm js-msg-go" data-route="${escapeHtml(a.actionRoute)}">${escapeHtml(a.actionLabel || "前往查看")} →</button></div>` : ""}
-            </div>
-          `).join("")
+            </div>`;
+          }).join("")
         : renderEmptyStateHtml({ icon: "bell", title: "暂无站点公告", desc: "站内重要公告会统一归档在这里。" });
       return;
     }
@@ -240,10 +271,24 @@ export const renderMessagesView = async (container, ctx) => {
     `;
     foot.hidden = true;
     body.innerHTML = inbox.length
-      ? inbox.map((m) => `
-          <div class="panel" style="padding:12px 14px;margin-bottom:8px;border-left:3px solid ${m.isRead ? "var(--line)" : "var(--accent)"};">
-            <div class="row-gap" style="justify-content:space-between;gap:8px;margin-bottom:4px;">
-              <strong>${escapeHtml(m.title || m.senderName || "系统通知")}</strong>
+      ? [...inbox].sort((a, b) => {
+          const unreadDiff = (a.isRead ? 0 : 1) - (b.isRead ? 0 : 1);
+          if (unreadDiff) return -unreadDiff;
+          const pDiff = (PRIO_WEIGHT[b.meta?.priority] || 1) - (PRIO_WEIGHT[a.meta?.priority] || 1);
+          if (pDiff) return pDiff;
+          return String(b.createdAt || "").localeCompare(String(a.createdAt || ""));
+        }).map((m) => {
+          const pm = getPrioMeta(m.meta?.priority);
+          const hasPrio = m.meta?.priority && m.meta.priority !== "info";
+          const border = hasPrio ? PRIO_BORDER[pm.key] : (m.isRead ? "var(--line)" : "var(--accent)");
+          return `
+          <div class="panel" style="padding:12px 14px;margin-bottom:8px;border-left:3px solid ${border};">
+            <div class="row-gap" style="justify-content:space-between;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
+              <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+                ${hasPrio ? `<span class="qs-tag ${pm.pillCls}" style="font-size:0.7rem;">${escapeHtml(pm.label)}</span>` : ""}
+                ${!m.isRead ? '<span class="qs-tag qs-tag--warn" style="font-size:0.68rem;">未读</span>' : ""}
+                <strong>${escapeHtml(m.title || m.senderName || "系统通知")}</strong>
+              </div>
               <span class="muted-text" style="font-size:0.74rem;">${escapeHtml(m.senderName || "")} · ${escapeHtml(fmtTime(m.createdAt))}</span>
             </div>
             <div style="font-size:0.83rem;line-height:1.6;white-space:pre-wrap;color:var(--ink-2);">${escapeHtml(m.content || "")}</div>
@@ -252,8 +297,8 @@ export const renderMessagesView = async (container, ctx) => {
               ${!m.isRead ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-msg-read-one" data-mid="${escapeHtml(m.id)}">标为已读</button>` : ""}
               <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-msg-del" data-mid="${escapeHtml(m.id)}">删除</button>
             </div>
-          </div>
-        `).join("")
+          </div>`;
+        }).join("")
       : renderEmptyStateHtml({ icon: "bell", title: "暂无系统通知", desc: "反馈回复、阅卷出分、补考加时与老师通知都会出现在这里。" });
   };
 
