@@ -104,8 +104,9 @@ const renderDirtyFilesHtml = (files = []) => {
   if (!files.length) return "";
   const items = files.map((line) => {
     const raw = String(line || "");
-    const code = raw.slice(0, 2).trim() || "M";
-    const filePath = raw.slice(3).trim() || raw;
+    const m = raw.match(/^\s*([MADRCU?!]{1,2})\s+(.+)$/);
+    const code = m ? m[1] : (raw.slice(0, 2).trim() || "M");
+    const filePath = m ? m[2].trim() : (raw.slice(3).trim() || raw);
     return `<div class="sys-dirty-row"><span class="qs-tag qs-tag--warn">${escapeHtml(code)}</span><code>${escapeHtml(filePath)}</code></div>`;
   }).join("");
   return `
