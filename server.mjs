@@ -12,6 +12,7 @@ import { handleApiRoutes, handleLegacyRoutes } from "./lib/routes/index.mjs";
 import { buildJsonTemplatePayload } from "./lib/services/doc-templates.mjs";
 import { closeAllDbs, getDb } from "./lib/core/db.mjs";
 import { createRequestId, recordServerError } from "./lib/core/error-tracker.mjs";
+import { compressBufferIfWorth, mergeVaryHeader } from "./lib/core/http-compress.mjs";
 import {
   applySecurityHeaders, attachRequestLogger, getClientIp,
   registerGracefulShutdown, resolveCorsHeaders
@@ -45,14 +46,24 @@ const examStore = createExamStore(DATA_DIR);
 const TEMPLATE = buildJsonTemplatePayload();
 
 const sendJson = (res, status, payload, extraHeaders = {}) => {
-  const body = JSON.stringify(payload);
-  res.writeHead(status, applySecurityHeaders({
+  const rawBody = status === 204 ? Buffer.alloc(0) : Buffer.from(JSON.stringify(payload), "utf8");
+  const baseHeaders = applySecurityHeaders({
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
     ...(res._qsRequestId ? { "X-Request-Id": res._qsRequestId } : {}),
     ...(res._qsCors || {}),
     ...extraHeaders
-  }));
+  });
+  const canCompress = status !== 204 && !baseHeaders["Content-Encoding"] && !baseHeaders["content-encoding"];
+  const { body, encoding } = canCompress
+    ? compressBufferIfWorth(rawBody, res._qsAcceptEncoding)
+    : { body: rawBody, encoding: "" };
+  if (encoding) {
+    baseHeaders["Content-Encoding"] = encoding;
+    baseHeaders.Vary = mergeVaryHeader(baseHeaders.Vary || baseHeaders.vary, "Accept-Encoding");
+  }
+  if (status !== 204) baseHeaders["Content-Length"] = String(body.length);
+  res.writeHead(status, baseHeaders);
   res.end(body);
 };
 
@@ -154,6 +165,7 @@ const handleApi = async (req, res, url) => {
 const server = http.createServer(async (req, res) => {
   const requestId = createRequestId();
   res._qsRequestId = requestId;
+  res._qsAcceptEncoding = req.headers?.["accept-encoding"] || "";
   let reqPathname = "";
   try {
     let url;

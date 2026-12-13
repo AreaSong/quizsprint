@@ -17,8 +17,8 @@
     "hooks:install": "node scripts/install-hooks.mjs"
   },
   "dependencies": {
-    "mammoth": "^1.13.0",
-    "undici": "7.30.5",
+    "mammoth": "^1.13.1",
+    "undici": "8.14.1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   }
 }

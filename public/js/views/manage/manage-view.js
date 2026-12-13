@@ -5,6 +5,7 @@ import { bindActionMenus } from "../../ui/menu.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
 import { buildManageShellHtml, buildManageSubbarActionsHtml, buildQuestionListHtml, computeManageMetrics, filterManageQuestions } from "./manage-helpers.js";
+import { openBankQualityModal } from "./manage-quality-modal.js";
 import { openQuestionEditorModal } from "./question-editor-modal.js";
 
 const renderNoBankHtml = () => renderPaneHtml({
@@ -34,7 +35,7 @@ export const renderManageView = async (container, ctx) => {
   }
   if (signal.aborted) return;
 
-  const state = { type: "", chapter: "", quality: "", keyword: "", dupOnly: false, expandedAll: false, page: 1, pageSize: 30, selectedIds: new Set() };
+  const state = { type: "", chapter: "", quality: "", keyword: "", dupOnly: false, expandedAll: false, page: 1, pageSize: 30, selectedIds: new Set(), brokenImageIds: new Set() };
   const hasSubbarSlot = Boolean(adminSubbarActions);
   container.innerHTML = buildManageShellHtml(bank, banks, isAdmin, hasSubbarSlot);
   if (hasSubbarSlot) {
@@ -148,6 +149,38 @@ export const renderManageView = async (container, ctx) => {
     } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
   };
 
+  const runQualityCheck = async () => {
+    try {
+      const report = await apiRequest(`/api/banks/${encodeURIComponent(bank.id)}/quality-check`);
+      if (signal.aborted) return;
+      state.brokenImageIds = new Set(report.ids?.brokenImage || []);
+      openBankQualityModal(report, {
+        onFilter: (key) => {
+          state.type = "";
+          state.chapter = "";
+          state.keyword = "";
+          if (typeSel) typeSel.value = "";
+          if (chapterSel) chapterSel.value = "";
+          if (kwInput) kwInput.value = "";
+          if (key === "duplicate") {
+            state.dupOnly = true;
+            state.quality = "";
+          } else {
+            state.dupOnly = false;
+            state.quality = key;
+          }
+          if (qualitySel) qualitySel.value = state.quality;
+          state.page = 1;
+          renderListPart();
+        },
+        onDedup: runDedupAuto,
+        onAiFill: runAiFillAna
+      });
+    } catch (err) {
+      if (!signal.aborted) showToast(err.message, "bad");
+    }
+  };
+
   const runDedupAuto = async () => {
     try {
       const preview = await apiRequest(`/api/banks/${encodeURIComponent(bank.id)}/deduplicate`, { method: "POST", body: JSON.stringify({ dryRun: true }) });
@@ -256,7 +289,8 @@ export const renderManageView = async (container, ctx) => {
     signal,
     onSelect: ({ menuId, value }) => {
       if (menuId !== "manage-tools") return;
-      if (value === "dedup") runDedupAuto();
+      if (value === "quality-check") runQualityCheck();
+      else if (value === "dedup") runDedupAuto();
       else if (value === "ai-fill") runAiFillAna();
       else if (value === "export-xlsx") downloadBankFileSafe(bank, "xlsx").catch((err) => showToast(err.message, "bad"));
       else if (value === "export-json") downloadBankFileSafe(bank, "json").catch((err) => showToast(err.message, "bad"));

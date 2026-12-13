@@ -57,7 +57,7 @@
 }
 
 @media (max-width: 860px) {
-  button, a, select, input, textarea, .option-item, .mode-tile, .m-tab-btn {
+  button, a, select, input, textarea, .option-item, .mode-tile {
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
   }
@@ -194,25 +194,25 @@
   body.focus-mode .app-main { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   body.immersive-mode .app-main { padding: 0 0 calc(68px + env(safe-area-inset-bottom)); }
 
-  /* 底部导航栏：iOS 悬浮毛玻璃胶囊 + 独立滑动高亮指示器（支持点击与按住左右拖动切换） */
+  /* 底部导航栏：iOS 26 Liquid Glass 悬浮毛玻璃胶囊 + 按住浮起液态玻璃水滴透镜与连续放大 */
   .mobile-tabbar {
     left: 50%;
     right: auto;
     bottom: calc(10px + env(safe-area-inset-bottom));
     transform: translateX(-50%);
     width: min(calc(100vw - 24px), 420px);
-    height: 58px;
+    height: 60px;
     padding: 4px;
-    border: 1px solid color-mix(in srgb, var(--line) 58%, rgba(255, 255, 255, 0.72));
+    border: 1px solid color-mix(in srgb, var(--line) 42%, rgba(255, 255, 255, 0.78));
     border-radius: 999px;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: stretch;
     gap: 0;
-    background: color-mix(in srgb, var(--surface) 74%, transparent);
-    backdrop-filter: blur(22px) saturate(180%);
-    -webkit-backdrop-filter: blur(22px) saturate(180%);
-    box-shadow: 0 10px 28px -8px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.68);
+    background: color-mix(in srgb, var(--surface) 68%, rgba(255, 255, 255, 0.28));
+    backdrop-filter: blur(26px) saturate(190%);
+    -webkit-backdrop-filter: blur(26px) saturate(190%);
+    box-shadow: 0 10px 30px -8px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.82), inset 0 -1px 0 rgba(255, 255, 255, 0.32);
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
@@ -220,9 +220,9 @@
     overflow: visible;
   }
   :root[data-color-scheme="dark"] .mobile-tabbar {
-    background: color-mix(in srgb, var(--surface) 72%, transparent);
-    border-color: color-mix(in srgb, var(--line) 85%, rgba(255, 255, 255, 0.14));
-    box-shadow: 0 14px 34px -8px rgba(0, 0, 0, 0.56), 0 2px 8px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    background: color-mix(in srgb, var(--surface) 64%, rgba(18, 22, 32, 0.36));
+    border-color: color-mix(in srgb, var(--line) 70%, rgba(255, 255, 255, 0.16));
+    box-shadow: 0 14px 36px -8px rgba(0, 0, 0, 0.58), 0 2px 10px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.05);
   }
   .m-tab-pill {
     position: absolute;
@@ -233,30 +233,93 @@
     pointer-events: none;
     z-index: 0;
     opacity: 0;
+    transform-origin: center center;
     transform: translate3d(var(--pill-x, 4px), 0, 0) scale(1);
-    background: color-mix(in srgb, var(--accent) 13%, color-mix(in srgb, var(--surface) 82%, transparent));
-    border: 1px solid color-mix(in srgb, var(--accent) 18%, rgba(255, 255, 255, 0.52));
-    box-shadow: 0 3px 10px -4px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+    background: color-mix(in srgb, var(--ink) 7%, rgba(255, 255, 255, 0.42));
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    box-shadow: 0 2px 8px -3px rgba(15, 23, 42, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.78);
     will-change: transform, width;
   }
+  .m-tab-pill::before,
+  .m-tab-pill::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.18s ease;
+  }
+  /* 液态玻璃边缘棱镜色散环（红/橙/青/蓝/紫微色散 + 玻璃厚度折射感） */
+  .m-tab-pill::before {
+    inset: -1px;
+    padding: 2.5px;
+    background: conic-gradient(from 18deg at 50% 50%,
+      rgba(255, 255, 255, 0.92) 0deg,
+      rgba(56, 189, 248, 0.68) 48deg,
+      rgba(129, 140, 248, 0.56) 92deg,
+      rgba(255, 255, 255, 0.88) 145deg,
+      rgba(251, 146, 60, 0.68) 215deg,
+      rgba(244, 63, 94, 0.54) 262deg,
+      rgba(52, 211, 153, 0.48) 310deg,
+      rgba(255, 255, 255, 0.92) 360deg);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    filter: blur(0.45px);
+  }
+  /* 水滴顶部与底部曲面镜面高光弧（随滑动速度微摆） */
+  .m-tab-pill::after {
+    background:
+      radial-gradient(ellipse 68% 34% at calc(50% + var(--pill-tilt, 0px)) 6%, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.18) 58%, transparent 100%),
+      radial-gradient(ellipse 56% 24% at calc(50% - var(--pill-tilt, 0px)) 95%, rgba(255, 255, 255, 0.56) 0%, transparent 100%);
+  }
   :root[data-color-scheme="dark"] .m-tab-pill {
-    background: color-mix(in srgb, var(--accent) 24%, rgba(255, 255, 255, 0.08));
-    border-color: color-mix(in srgb, var(--accent) 32%, rgba(255, 255, 255, 0.16));
-    box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    background: color-mix(in srgb, var(--accent) 22%, rgba(255, 255, 255, 0.08));
+    border-color: rgba(255, 255, 255, 0.16);
+    box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18);
   }
   .mobile-tabbar[data-has-active="true"] .m-tab-pill { opacity: 1; }
   .mobile-tabbar[data-ready="true"] .m-tab-pill {
-    transition: transform 0.34s cubic-bezier(0.22, 1.18, 0.36, 1), width 0.28s cubic-bezier(0.22, 1.18, 0.36, 1), opacity 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    transition: transform 0.38s cubic-bezier(0.22, 1.24, 0.36, 1), width 0.28s cubic-bezier(0.22, 1.18, 0.36, 1), opacity 0.2s ease, background 0.22s ease, box-shadow 0.22s ease;
   }
+  /* 拖拽态：透明液态水滴透镜浮在图标之上，物理鼓出底栏边界并叠加果冻形变 */
   .mobile-tabbar.is-dragging .m-tab-pill {
-    transition: opacity 0.14s ease, background-color 0.16s ease, box-shadow 0.16s ease;
-    transform: translate3d(var(--pill-x, 4px), 0, 0) scale(1.07, 1.06);
-    background: color-mix(in srgb, var(--accent) 18%, color-mix(in srgb, var(--surface) 78%, transparent));
-    box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.22), inset 0 1px 1px rgba(255, 255, 255, 0.85);
+    z-index: 3;
+    transition: opacity 0.12s ease, background 0.16s ease, box-shadow 0.16s ease;
+    transform: translate3d(var(--pill-x, 4px), 0, 0) scale(calc(1.15 * var(--pill-sx, 1)), calc(1.24 * var(--pill-sy, 1)));
+    background: radial-gradient(ellipse 74% 66% at 50% 48%,
+      rgba(255, 255, 255, 0.03) 0%,
+      rgba(255, 255, 255, 0.12) 66%,
+      rgba(255, 255, 255, 0.34) 100%);
+    border-color: rgba(255, 255, 255, 0.65);
+    backdrop-filter: blur(1.4px) saturate(210%) brightness(1.06) contrast(1.04);
+    -webkit-backdrop-filter: blur(1.4px) saturate(210%) brightness(1.06) contrast(1.04);
+    box-shadow:
+      0 10px 26px -6px rgba(15, 23, 42, 0.22),
+      0 2px 6px rgba(15, 23, 42, 0.08),
+      inset 0 2px 3px rgba(255, 255, 255, 0.88),
+      inset 0 -2px 5px rgba(255, 255, 255, 0.45),
+      inset 3px 0 8px rgba(56, 189, 248, 0.24),
+      inset -3px 0 8px rgba(251, 146, 60, 0.24);
   }
+  .mobile-tabbar.is-dragging .m-tab-pill::before,
+  .mobile-tabbar.is-dragging .m-tab-pill::after { opacity: 1; }
   :root[data-color-scheme="dark"] .mobile-tabbar.is-dragging .m-tab-pill {
-    background: color-mix(in srgb, var(--accent) 30%, rgba(255, 255, 255, 0.12));
-    box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.62), inset 0 1px 1px rgba(255, 255, 255, 0.26);
+    background: radial-gradient(ellipse 74% 66% at 50% 48%,
+      rgba(255, 255, 255, 0.02) 0%,
+      rgba(255, 255, 255, 0.08) 68%,
+      rgba(255, 255, 255, 0.2) 100%);
+    border-color: rgba(255, 255, 255, 0.28);
+    backdrop-filter: blur(1.4px) saturate(200%) brightness(1.14) contrast(1.06);
+    -webkit-backdrop-filter: blur(1.4px) saturate(200%) brightness(1.14) contrast(1.06);
+    box-shadow:
+      0 12px 30px -6px rgba(0, 0, 0, 0.65),
+      inset 0 2px 3px rgba(255, 255, 255, 0.36),
+      inset 0 -2px 5px rgba(255, 255, 255, 0.16),
+      inset 3px 0 9px rgba(56, 189, 248, 0.34),
+      inset -3px 0 9px rgba(251, 146, 60, 0.32);
   }
   .m-tab-btn {
     position: relative;
@@ -270,17 +333,29 @@
     gap: 2px;
     background: transparent !important;
     color: var(--muted);
-    transition: color 0.18s ease, transform 0.18s ease;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: color 0.16s ease;
   }
-  .m-tab-btn svg { width: 20px; height: 20px; flex: none; transition: transform 0.2s cubic-bezier(0.22, 1.18, 0.36, 1); }
-  .m-tab-btn span { display: block; font-size: 0.68rem; font-weight: 600; line-height: 1.1; white-space: nowrap; }
+  .m-tab-btn svg,
+  .m-tab-btn span { pointer-events: none; will-change: transform; }
+  .m-tab-btn svg { width: 20px; height: 20px; flex: none; transition: transform 0.22s cubic-bezier(0.22, 1.18, 0.36, 1); }
+  .m-tab-btn span { display: block; font-size: 0.68rem; font-weight: 600; line-height: 1.1; white-space: nowrap; transition: transform 0.22s cubic-bezier(0.22, 1.18, 0.36, 1); }
   .mobile-tabbar:not(.is-dragging) .m-tab-btn.active,
   .mobile-tabbar.is-dragging .m-tab-btn.is-drag-target {
     color: var(--accent-fg);
   }
-  .mobile-tabbar:not(.is-dragging) .m-tab-btn.active svg,
-  .mobile-tabbar.is-dragging .m-tab-btn.is-drag-target svg {
+  .mobile-tabbar:not(.is-dragging) .m-tab-btn.active svg {
     transform: scale(1.06);
+  }
+  /* 液态玻璃水滴划过时，图标与文字随接近度连续放大并产生微折射位移 */
+  .mobile-tabbar.is-dragging .m-tab-btn svg {
+    transition: none;
+    transform: translate3d(var(--lens-shift, 0px), calc(var(--lens-prox, 0) * -2px), 0) scale(calc(1 + var(--lens-prox, 0) * 0.24));
+  }
+  .mobile-tabbar.is-dragging .m-tab-btn span {
+    transition: none;
+    transform: translate3d(calc(var(--lens-shift, 0px) * 0.6), calc(var(--lens-prox, 0) * 1px), 0) scale(calc(1 + var(--lens-prox, 0) * 0.12));
   }
   .mobile-tabbar.is-dragging .m-tab-btn.active:not(.is-drag-target) {
     color: var(--muted);

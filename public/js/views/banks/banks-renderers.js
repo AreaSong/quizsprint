@@ -12,6 +12,18 @@ export const isMeaningfulDesc = (desc) => {
   return Boolean(clean && !IGNORED_DESCS.has(clean));
 };
 
+export const countDueReviewFromState = (pState, now = Date.now()) => {
+  const masterSet = new Set(pState?.masteredIds || []);
+  const dueIds = new Set();
+  for (const id of pState?.fuzzyIds || []) {
+    if (!masterSet.has(id)) dueIds.add(id);
+  }
+  for (const [qid, item] of Object.entries(pState?.srs || {})) {
+    if (!masterSet.has(qid) && item && Number(item.dueAt || 0) <= now) dueIds.add(qid);
+  }
+  return dueIds.size;
+};
+
 export const getBankStats = (bank) => {
   const pState = getBankPracticeState(bank.id);
   const recValues = Object.values(pState.records || {});
@@ -20,12 +32,48 @@ export const getBankStats = (bank) => {
   const correct = recValues.filter((r) => r && r.correct === true).length;
   const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
   const accuracy = done > 0 ? Math.min(100, Math.round((correct / done) * 100)) : null;
+  const dueReview = Math.min(total, countDueReviewFromState(pState));
   return {
-    done, total, pct, accuracy,
+    done, total, pct, accuracy, dueReview,
     wrong: (pState.wrongIds || []).length,
     fav: (pState.favoriteIds || []).length,
     mastered: (pState.masteredIds || []).length
   };
+};
+
+/** 汇总所有题库的今日到期复习队列，供题库中心跨库一键复习 */
+export const renderDueReviewBannerHtml = (banks = []) => {
+  const now = Date.now();
+  const list = [];
+  let totalDue = 0;
+  for (const b of banks) {
+    const due = Math.min(Number(b.questionCount || 0), countDueReviewFromState(getBankPracticeState(b.id), now));
+    if (due > 0) {
+      totalDue += due;
+      list.push({ id: b.id, name: b.name, due });
+    }
+  }
+  if (!totalDue) return "";
+  list.sort((a, b) => b.due - a.due);
+  const top = list[0];
+  const pills = list.slice(0, 3).map((it) => `
+    <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-review-bank="${escapeHtml(it.id)}" title="进入「${escapeHtml(it.name)}」待复习队列">
+      <span>${escapeHtml(it.name)}</span>
+      <span class="qs-tag qs-tag--warn">${it.due}</span>
+    </button>
+  `).join("");
+  return `
+    <div id="banks-due-review-bar" class="qs-bar" style="margin-bottom:8px;padding:8px 12px;border-radius:var(--r-md);border:1px solid var(--line);background:var(--surface);justify-content:space-between;flex-wrap:wrap;gap:8px;">
+      <div class="row-gap" style="gap:8px;min-width:0;flex-wrap:wrap;">
+        <span class="qs-tag qs-tag--warn" style="display:inline-flex;align-items:center;gap:4px;">${iconSvg("rotate", 13)}今日待复习</span>
+        <span style="font-size:0.84rem;color:var(--ink);">共 <strong>${totalDue}</strong> 题已到期（涉及 ${list.length} 个题库）</span>
+        <div class="row-gap" style="gap:4px;flex-wrap:wrap;">${pills}${list.length > 3 ? `<span class="muted-text" style="font-size:0.75rem;">等 ${list.length} 库</span>` : ""}</div>
+      </div>
+      <button type="button" class="qs-btn qs-btn--primary qs-btn--sm" data-review-bank="${escapeHtml(top.id)}">
+        ${iconSvg("play", 13)}<span>立即复习</span>
+      </button>
+    </div>
+  `;
 };
 
 export const formatExamCountdown = (examDate) => {

@@ -178,3 +178,24 @@ test("隔离演练：备份目录故障产生管理员告警，重试成功后�
   assert.equal(detached.backups.length, 1);
   assert.equal(getDb(dir).prepare("SELECT 1 AS ready").get().ready, 1);
 });
+
+test("隔离演练：.qsbak 全量备份同步打包并热恢复 data/todo-assets 截图", async (t) => {
+  const srcDir = fixture(t);
+  seed(srcDir, "含规划截图");
+  const todoDir = path.join(srcDir, "todo-assets");
+  fs.mkdirSync(todoDir, { recursive: true });
+  const assetName = "todo_0123456789abcdef0123.png";
+  const assetBuf = image("规划截图内容");
+  fs.writeFileSync(path.join(todoDir, assetName), assetBuf);
+
+  const bundle = createFullBackupBundleBuffer(srcDir, path.join(srcDir, "uploads"));
+
+  const dstDir = fixture(t);
+  seed(dstDir, "待覆盖目标");
+  const res = restoreDatabaseFromBuffer(dstDir, bundle, path.join(dstDir, "uploads"));
+  assert.equal(res.ok, true);
+  assert.equal(res.restoredTodoAssets, 1);
+  const restoredPath = path.join(dstDir, "todo-assets", assetName);
+  assert.equal(fs.existsSync(restoredPath), true);
+  assert.deepEqual(fs.readFileSync(restoredPath), assetBuf);
+});

@@ -234,6 +234,7 @@ export const renderWorkbenchHtml = (bank, isAdmin = false) => {
     <div class="wb-nav-group">
       <div class="wb-sec-lbl">复习与自测</div>
       <div class="wb-action-list">
+        ${renderWbActionRow({ mode: "review", tone: "accent", icon: "rotate", title: "今日待复习", sub: "艾宾浩斯间隔重复到期队列", badge: `${st.dueReview} 题`, badgeActive: st.dueReview > 0 })}
         ${renderWbActionRow({ mode: "wrong", tone: "bad", icon: "alert", title: "错题本", sub: "集中攻克历史错题", badge: `${st.wrong} 题`, badgeActive: st.wrong > 0 })}
         ${renderWbActionRow({ mode: "favorite", tone: "warn", icon: "star", title: "收藏夹", sub: "重点收藏随时回顾", badge: `${st.fav} 题`, badgeActive: st.fav > 0 })}
         ${renderWbActionRow({ mode: "exam", tone: "warn", icon: "clock", title: "模拟考试", sub: "限时组卷全真自测", arrow: true })}

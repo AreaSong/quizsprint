@@ -1,6 +1,6 @@
 import { printQuestionsDocument, saveBankPracticeState, saveGlobalSettings, showToast } from "../../api.js";
 import { storageGetJson, storageRemove, storageSetJson } from "../../core/storage.js";
-import { openConfirmDialog } from "../../ui/dialog.js";
+import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { notifyMockExamResult } from "../../features/easter/easter-eggs.js";
 import { applySrsReview } from "./practice-notes.js";
 import { buildExamSetupHtml, shuffleArray } from "./practice-templates.js";
@@ -162,5 +162,49 @@ export const bindPracticeSheetScope = ({ scope, container, bank, bankState, sett
     saveGlobalSettings(settings);
     onStrategyChanged();
   });
-  scope.querySelector(".js-export-wrong")?.addEventListener("click", () => printQuestionsDocument(`${bank.name} - 错题本`, getList(), true));
+  scope.querySelector(".js-export-wrong")?.addEventListener("click", async () => {
+    const curList = getList();
+    const wrongSet = new Set(bankState.wrongIds || []);
+    const favSet = new Set(bankState.favoriteIds || []);
+    const form = await openFormDialog({
+      title: "打印 / 导出练习卷",
+      fields: [
+        {
+          name: "scope",
+          label: "导出题目范围",
+          type: "select",
+          value: getMode() === "favorite" ? "fav" : (getMode() === "wrong" ? "wrong" : "current"),
+          options: [
+            { value: "current", label: `当前列表全部题目（${curList.length} 题）` },
+            { value: "wrong", label: `仅当前列表中的错题（${curList.filter((q) => wrongSet.has(q.id)).length} 题）` },
+            { value: "fav", label: `仅当前列表中的收藏（${curList.filter((q) => favSet.has(q.id)).length} 题）` }
+          ]
+        },
+        {
+          name: "layout",
+          label: "答案排版方式",
+          type: "select",
+          value: "blank_appendix",
+          options: [
+            { value: "blank_appendix", label: "空白练习卷 + 卷末独立答案附录页（推荐）" },
+            { value: "blank", label: "纯空白练习卷（隐藏全部答案）" },
+            { value: "inline", label: "讲义模式（随题附参考答案与解析）" }
+          ]
+        }
+      ],
+      submitText: "生成打印页"
+    });
+    if (!form) return;
+    const picked = form.scope === "wrong"
+      ? curList.filter((q) => wrongSet.has(q.id))
+      : (form.scope === "fav" ? curList.filter((q) => favSet.has(q.id)) : curList);
+    if (!picked.length) return showToast("所选范围内暂无可导出的题目", "bad");
+    const suffix = form.scope === "wrong" ? "错题卷" : (form.scope === "fav" ? "收藏卷" : "练习卷");
+    printQuestionsDocument(
+      `${bank.name} - ${suffix}`,
+      picked,
+      form.layout === "inline",
+      { answerAppendix: form.layout === "blank_appendix" }
+    );
+  });
 };

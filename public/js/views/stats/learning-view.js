@@ -313,6 +313,7 @@ export const renderLearningView = async (container, ctx = {}) => {
         if (value === "md") { downloadLearningMarkdown(activeTab, filtered); showToast(`已导出 ${filtered.length} 条记录`, "ok"); }
         else if (value === "print-view") printQuestionsDocument(`QuizSprint ${TAB_TITLES[activeTab]}`, toPrintableQuestions(filtered), true);
         else if (value === "print-blank") printQuestionsDocument(`QuizSprint ${TAB_TITLES[activeTab]} · 重做卷`, toPrintableQuestions(filtered), false);
+        else if (value === "print-blank-appendix") printQuestionsDocument(`QuizSprint ${TAB_TITLES[activeTab]} · 重做卷`, toPrintableQuestions(filtered), false, { answerAppendix: true });
         else if (value === "clear") applyBatchRemove(filtered, `清空筛选${TAB_TITLES[activeTab]}`);
       }
     });
@@ -345,6 +346,7 @@ export const renderLearningView = async (container, ctx = {}) => {
           { value: "md", label: "导出 Markdown 讲义", icon: "book" },
           { value: "print-view", label: "打印含解析讲义", icon: "list" },
           { value: "print-blank", label: "打印空白重做卷", icon: "copy" },
+          { value: "print-blank-appendix", label: "空白重做卷 + 独立答案附录", icon: "layers" },
           { type: "sep" },
           { value: "clear", label: `清空当前筛选 (${filtered.length})`, icon: "alert", danger: true }
         ]

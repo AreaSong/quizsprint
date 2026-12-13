@@ -9,7 +9,7 @@ import {
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { storageGet, storageSet } from "../../core/storage.js";
 import { mountViewScope } from "../../core/view-host.js";
-import { openConfirmDialog } from "../../ui/dialog.js";
+import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { bindActionMenus } from "../../ui/menu.js";
 import { renderSegmentedHtml } from "../../ui/primitives.js";
 import { notifyPopoverOpen, onOtherPopoverOpen, renderPaneHtml } from "../../ui/surfaces.js";
@@ -17,6 +17,7 @@ import { openBankConfigModal, openBankCreateModal, openBankMergeModal, openSubje
 import {
   renderBanksTickerHtml,
   renderCategoryTabsHtml,
+  renderDueReviewBannerHtml,
   renderGroupedBanksHtml,
   renderSubjectOverviewHtml
 } from "./banks-renderers.js";
@@ -185,6 +186,7 @@ export const renderBanksView = (container, ctx) => {
       container.innerHTML = `
         <div class="view-frame banks-view-frame">
           <div id="banks-upcoming-exams">${renderBanksTickerHtml({ upcomingExams, examNotices, isAdmin })}</div>
+          ${renderDueReviewBannerHtml(banks)}
           <div class="banks-duo">${duoHtml}</div>
         </div>
       `;
@@ -208,8 +210,31 @@ export const renderBanksView = (container, ctx) => {
       if (!isLoggedIn) { showToast("请先登录账号后再打印或导出试卷", "bad"); return onRequireUserLogin(); }
       try {
         const res = await fetchBankQuestionsSafe(bankId);
-        const withAns = await openConfirmDialog({ title: "打印 / 导出试卷", message: "请选择导出格式：包含参考答案与解析，还是导出纯净空白试卷？", confirmText: "含答案解析", cancelText: "纯试卷", threeState: true });
-        if (withAns !== null) printQuestionsDocument(res.bank?.name || "试卷导出", res.questions || [], withAns);
+        const form = await openFormDialog({
+          title: "打印 / 导出试卷",
+          fields: [
+            {
+              name: "layout",
+              label: "导出排版模式",
+              type: "select",
+              value: "blank_appendix",
+              options: [
+                { value: "blank_appendix", label: "空白练习卷 + 独立答案附录页（推荐）" },
+                { value: "inline", label: "讲义模式（随题附参考答案与解析）" },
+                { value: "blank", label: "纯空白练习卷（隐藏答案）" }
+              ]
+            }
+          ],
+          submitText: "生成打印页"
+        });
+        if (form) {
+          printQuestionsDocument(
+            res.bank?.name || "试卷导出",
+            res.questions || [],
+            form.layout === "inline",
+            { answerAppendix: form.layout === "blank_appendix" }
+          );
+        }
       } catch (err) { showToast(err.message, "bad"); }
       return;
     }
@@ -336,6 +361,10 @@ export const renderBanksView = (container, ctx) => {
         b.setAttribute("aria-selected", on ? "true" : "false");
       });
       return renderListArea();
+    }
+    const reviewBtn = e.target.closest("[data-review-bank]");
+    if (reviewBtn?.dataset.reviewBank) {
+      return handleBankAction("practice", reviewBtn.dataset.reviewBank, "review");
     }
     const startBtn = e.target.closest("#wb-start-btn");
     if (startBtn && currentActiveId) { onSelectBank(currentActiveId); return onNavigate("practice", { mode: startBtn.dataset.startMode || "order" }); }

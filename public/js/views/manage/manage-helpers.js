@@ -32,6 +32,12 @@ export const filterManageQuestions = (questions, state, dupMap) => {
     if (state.type && String(q.type) !== state.type) continue;
     if (state.chapter && q.chapter !== state.chapter) continue;
     if (state.dupOnly && (dupMap.get(`${q.type}\0${normalizeQuestionKey(q.title)}`) || 0) < 2) continue;
+    if (state.quality === "no_answer") {
+      const hasLab = String(q.type) === "9" && q.labSpec && typeof q.labSpec === "object" && Object.keys(q.labSpec).length > 0;
+      const hasAns = (q.answers || []).some((a) => String(a ?? "").trim().length > 0);
+      if (hasLab || hasAns) continue;
+    }
+    if (state.quality === "broken_image" && !state.brokenImageIds?.has(q.id)) continue;
     if (state.quality === "no_analysis" && String(q.analysis || "").trim()) continue;
     if (state.quality === "no_chapter" && String(q.chapter || "").trim()) continue;
     if (state.quality === "has_image" && !(q.images?.length || q.answerImages?.length || String(q.title || "").includes("/uploads/") || String(q.analysis || "").includes("/uploads/"))) continue;
@@ -56,6 +62,7 @@ export const buildManageSubbarActionsHtml = (bank, banks, isAdmin) => {
     size: "sm",
     align: "right",
     items: [
+      { value: "quality-check", label: "题库质量一键体检", icon: "shield" },
       { value: "dedup", label: "一键智能去重", icon: "layers" },
       { value: "ai-fill", label: "AI 补全缺失解析", icon: "sparkles" },
       { type: "sep" },
@@ -83,7 +90,9 @@ export const buildManageShellHtml = (bank, banks, isAdmin, useSubbarSlot = true)
         <select id="f-chapter" class="manage-select-sm" aria-label="按章节筛选"><option value="">全部章节</option></select>
         <select id="f-quality" class="manage-select-sm" aria-label="按质量筛选">
           <option value="">全部质量</option>
+          <option value="no_answer">缺少答案</option>
           <option value="no_analysis">缺少解析</option>
+          <option value="broken_image">失效图片（体检）</option>
           <option value="no_chapter">未分章节</option>
           <option value="has_image">包含配图</option>
           <option value="diff_简单">难度：简单</option>
