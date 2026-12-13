@@ -140,10 +140,12 @@ const renderCommitsHtml = (checkResult) => {
 export const buildUpdateCardHtml = (st = {}, checkResult = null, outputText = "") => {
   const probe = st.updateProbe || checkResult?.updateProbe;
   const behind = Number(checkResult?.behindCount || 0);
-  const dirtyCount = Array.isArray(st.dirtyFiles) ? st.dirtyFiles.length : 0;
+  const dirtyFiles = Array.isArray(st.dirtyFiles) ? st.dirtyFiles : [];
+  const dirtyCount = dirtyFiles.length;
+  const onlyTodoDirty = dirtyCount > 0 && dirtyFiles.every((line) => /^\s*[MADRCU?!]{1,2}\s+TODO\.md$/.test(String(line || "")));
   const pullDisabledReason = !st.isGitRepo
     ? "当前目录不是 Git 仓库，无法执行在线拉取"
-    : (st.dirty ? `存在 ${dirtyCount} 个未提交修改，为避免冲突已禁用在线拉取` : "");
+    : (st.dirty && !onlyTodoDirty ? `存在 ${dirtyCount} 个未提交修改，为避免冲突已禁用在线拉取` : "");
   const commitTime = formatShanghaiDateTime(st.commitDate) || String(st.commitDate || "").slice(0, 19).replace("T", " ");
   const footHint = !st.isGitRepo ? pullDisabledReason : (st.dirty ? "" : "支持 Git 快速拉取并自动重启服务");
 
