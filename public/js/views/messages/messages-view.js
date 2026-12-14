@@ -1,7 +1,12 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { mountViewScope } from "../../core/view-host.js";
-import { ANNOUNCEMENT_PRIORITIES } from "../../features/shell/announcement-center.js";
+import {
+  ANNOUNCEMENT_PRIORITIES,
+  isAnnouncementRead,
+  markAllAnnouncementsRead,
+  setAnnouncementReadState
+} from "../../features/shell/announcement-center.js";
 import { refreshUnreadBadge } from "../../features/shell/message-popover.js";
 import { openFormDialog } from "../../ui/dialog.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
@@ -210,24 +215,35 @@ export const renderMessagesView = async (container, ctx) => {
     if (!head || !body || !foot) return;
 
     if (mode === "ann") {
-      head.innerHTML = `<strong>站点公告与动态（${announcements.length} 条）</strong>`;
+      const unreadAnnCount = announcements.filter((a) => !isAnnouncementRead(a, ctx.siteInfo)).length;
+      head.innerHTML = `
+        <strong>站点公告与动态（${announcements.length} 条${unreadAnnCount ? ` · 未读 ${unreadAnnCount}` : " · 已全部阅读"}）</strong>
+        <div class="row-gap" style="gap:6px;">
+          ${unreadAnnCount ? '<button type="button" id="msg-read-all-ann" class="qs-btn qs-btn--ghost qs-btn--sm">全部标为已读</button>' : ""}
+        </div>
+      `;
       foot.hidden = true;
       body.innerHTML = announcements.length
         ? announcements.map((a) => {
             const pm = getPrioMeta(a.priority);
             const border = PRIO_BORDER[pm.key] || PRIO_BORDER.info;
+            const read = isAnnouncementRead(a, ctx.siteInfo);
             return `
-            <div class="panel" style="padding:12px 14px;margin-bottom:10px;border-left:3px solid ${border};">
+            <div class="panel" style="padding:12px 14px;margin-bottom:10px;border-left:3px solid ${border};opacity:${read ? "0.86" : "1"};">
               <div class="row-gap" style="justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
                 <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
                   ${a.pinned ? '<span class="qs-tag qs-tag--ok" style="font-size:0.7rem;">置顶</span>' : ""}
                   <span class="qs-tag ${pm.pillCls}" style="font-size:0.7rem;">${escapeHtml(pm.label)}</span>
+                  ${read ? '<span class="qs-tag" style="font-size:0.68rem;">已读</span>' : '<span class="qs-tag qs-tag--warn" style="font-size:0.68rem;">未读</span>'}
                   <strong>${escapeHtml(a.title || "站点公告")}</strong>
                 </div>
                 <span class="muted-text" style="font-size:0.75rem;">${escapeHtml(fmtTime(a.updatedAt || a.createdAt))}</span>
               </div>
               <div style="font-size:0.84rem;line-height:1.65;white-space:pre-wrap;color:var(--ink-2);">${escapeHtml(a.content || "")}</div>
-              ${a.actionRoute ? `<div style="margin-top:8px;"><button type="button" class="qs-btn qs-btn--soft qs-btn--sm js-msg-go" data-route="${escapeHtml(a.actionRoute)}">${escapeHtml(a.actionLabel || "前往查看")} →</button></div>` : ""}
+              <div class="row-gap" style="gap:6px;margin-top:8px;flex-wrap:wrap;">
+                ${a.actionRoute ? `<button type="button" class="qs-btn qs-btn--soft qs-btn--sm js-msg-go" data-route="${escapeHtml(a.actionRoute)}">${escapeHtml(a.actionLabel || "前往查看")} →</button>` : ""}
+                <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ann-toggle-read" data-aid="${escapeHtml(a.id)}" data-next-read="${read ? "0" : "1"}">${read ? "标为未读" : "标为已读"}</button>
+              </div>
             </div>`;
           }).join("")
         : renderEmptyStateHtml({ icon: "bell", title: "暂无站点公告", desc: "站内重要公告会统一归档在这里。" });
@@ -272,6 +288,8 @@ export const renderMessagesView = async (container, ctx) => {
     foot.hidden = true;
     body.innerHTML = inbox.length
       ? [...inbox].sort((a, b) => {
+          const pinDiff = (b.meta?.pinned ? 1 : 0) - (a.meta?.pinned ? 1 : 0);
+          if (pinDiff) return pinDiff;
           const unreadDiff = (a.isRead ? 0 : 1) - (b.isRead ? 0 : 1);
           if (unreadDiff) return -unreadDiff;
           const pDiff = (PRIO_WEIGHT[b.meta?.priority] || 1) - (PRIO_WEIGHT[a.meta?.priority] || 1);
@@ -280,21 +298,24 @@ export const renderMessagesView = async (container, ctx) => {
         }).map((m) => {
           const pm = getPrioMeta(m.meta?.priority);
           const hasPrio = m.meta?.priority && m.meta.priority !== "info";
-          const border = hasPrio ? PRIO_BORDER[pm.key] : (m.isRead ? "var(--line)" : "var(--accent)");
+          const pinned = Boolean(m.meta?.pinned);
+          const border = hasPrio ? PRIO_BORDER[pm.key] : (pinned ? "var(--ok,#16a34a)" : (m.isRead ? "var(--line)" : "var(--accent)"));
           return `
           <div class="panel" style="padding:12px 14px;margin-bottom:8px;border-left:3px solid ${border};">
             <div class="row-gap" style="justify-content:space-between;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
               <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+                ${pinned ? '<span class="qs-tag qs-tag--ok" style="font-size:0.7rem;">置顶</span>' : ""}
                 ${hasPrio ? `<span class="qs-tag ${pm.pillCls}" style="font-size:0.7rem;">${escapeHtml(pm.label)}</span>` : ""}
-                ${!m.isRead ? '<span class="qs-tag qs-tag--warn" style="font-size:0.68rem;">未读</span>' : ""}
+                ${m.isRead ? '<span class="qs-tag" style="font-size:0.68rem;">已读</span>' : '<span class="qs-tag qs-tag--warn" style="font-size:0.68rem;">未读</span>'}
                 <strong>${escapeHtml(m.title || m.senderName || "系统通知")}</strong>
               </div>
               <span class="muted-text" style="font-size:0.74rem;">${escapeHtml(m.senderName || "")} · ${escapeHtml(fmtTime(m.createdAt))}</span>
             </div>
             <div style="font-size:0.83rem;line-height:1.6;white-space:pre-wrap;color:var(--ink-2);">${escapeHtml(m.content || "")}</div>
-            <div class="row-gap" style="gap:6px;margin-top:8px;">
+            <div class="row-gap" style="gap:6px;margin-top:8px;flex-wrap:wrap;">
               ${m.actionRoute ? `<button type="button" class="qs-btn qs-btn--soft qs-btn--sm js-msg-go" data-mid="${escapeHtml(m.id)}" data-route="${escapeHtml(m.actionRoute)}">前往查看 →</button>` : ""}
-              ${!m.isRead ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-msg-read-one" data-mid="${escapeHtml(m.id)}">标为已读</button>` : ""}
+              <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-msg-toggle-read" data-mid="${escapeHtml(m.id)}" data-unread="${m.isRead ? "1" : "0"}">${m.isRead ? "标为未读" : "标为已读"}</button>
+              <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-msg-toggle-pin" data-mid="${escapeHtml(m.id)}" data-pinned="${pinned ? "0" : "1"}">${pinned ? "取消置顶" : "置顶"}</button>
               <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-msg-del" data-mid="${escapeHtml(m.id)}">删除</button>
             </div>
           </div>`;
@@ -354,6 +375,25 @@ export const renderMessagesView = async (container, ctx) => {
         onSent: async () => { await loadSidebarData(); renderLeft(); renderRight(); }
       });
     }
+    if (e.target.closest("#msg-read-all-ann")) {
+      markAllAnnouncementsRead(announcements, ctx.siteInfo);
+      showToast("已将全部站点公告标为已读", "ok");
+      renderLeft();
+      renderRight();
+      return;
+    }
+    const annToggle = e.target.closest(".js-ann-toggle-read");
+    if (annToggle) {
+      const targetAnn = announcements.find((x) => x.id === annToggle.dataset.aid);
+      if (targetAnn) {
+        const nextRead = annToggle.dataset.nextRead === "1";
+        setAnnouncementReadState(targetAnn, nextRead, ctx.siteInfo);
+        showToast(nextRead ? "已标为已读" : "已标为未读（顶部横幅已恢复提示）", "ok");
+        renderLeft();
+        renderRight();
+      }
+      return;
+    }
     if (e.target.closest("#msg-read-all-notify")) {
       await apiRequest("/api/messages/read", { method: "POST", body: JSON.stringify({ all: true, kind: "notify" }) });
       await loadSidebarData();
@@ -369,9 +409,20 @@ export const renderMessagesView = async (container, ctx) => {
       renderRight();
       return;
     }
-    const readOne = e.target.closest(".js-msg-read-one");
-    if (readOne) {
-      await apiRequest("/api/messages/read", { method: "POST", body: JSON.stringify({ ids: [readOne.dataset.mid] }) });
+    const toggleRead = e.target.closest(".js-msg-toggle-read");
+    if (toggleRead) {
+      const unread = toggleRead.dataset.unread === "1";
+      await apiRequest("/api/messages/read", { method: "POST", body: JSON.stringify({ ids: [toggleRead.dataset.mid], unread }) });
+      await loadSidebarData();
+      renderLeft();
+      renderRight();
+      return;
+    }
+    const togglePin = e.target.closest(".js-msg-toggle-pin");
+    if (togglePin) {
+      const pinned = togglePin.dataset.pinned === "1";
+      await apiRequest("/api/messages/pin", { method: "POST", body: JSON.stringify({ id: togglePin.dataset.mid, pinned }) });
+      showToast(pinned ? "已置顶该通知" : "已取消置顶", "ok");
       await loadSidebarData();
       renderLeft();
       renderRight();

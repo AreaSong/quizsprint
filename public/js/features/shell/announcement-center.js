@@ -119,7 +119,9 @@ const isPopupSeen = (item, viewer) => {
   const ver = Math.max(1, Number(item.notifyVersion || 1));
   const key = viewerStorageKey(SEEN_POPUP_KEY, viewer.viewerId);
   const localSeen = readViewerSeenPopups(viewer.viewerId);
-  const localVer = Number(localSeen[item.id] || 0);
+  const rawLocal = localSeen[item.id];
+  if (rawLocal === -ver) return false;
+  const localVer = Number(rawLocal || 0);
   const cloudVer = parseCloudSeenPopupVersion(viewer.info?.seenUpdateIds, item.id);
   if (cloudVer >= ver) {
     if (localVer < cloudVer) storageSetJson(key, { ...localSeen, [item.id]: cloudVer });
@@ -130,6 +132,35 @@ const isPopupSeen = (item, viewer) => {
     return true;
   }
   return false;
+};
+
+/** 供消息中心读取单条公告已读状态 */
+export const isAnnouncementRead = (item, info = null) =>
+  isPopupSeen(item, { info, viewerId: getCloudUser()?.id || "" });
+
+/** 供消息中心切换单条公告的已读 / 未读状态，并实时刷新顶部公告栏 */
+export const setAnnouncementReadState = (item, read = true, info = null) => {
+  if (!item?.id) return;
+  const viewerId = getCloudUser()?.id || "";
+  const viewer = { info, viewerId };
+  const key = viewerStorageKey(SEEN_POPUP_KEY, viewerId);
+  const ver = Math.max(1, Number(item.notifyVersion || 1));
+  if (read) {
+    markPopupsSeen(item, viewer);
+  } else {
+    const next = readViewerSeenPopups(viewerId);
+    next[item.id] = -ver;
+    storageSetJson(key, next);
+  }
+  if (info) renderAnnouncementBar(info);
+};
+
+/** 供消息中心将全部公告标记为已读并立即收起顶部公告栏 */
+export const markAllAnnouncementsRead = (items = [], info = null) => {
+  const list = Array.isArray(items) ? items.filter((x) => x?.id) : [];
+  if (!list.length) return;
+  markPopupsSeen(list, { info, viewerId: getCloudUser()?.id || "" });
+  if (info) renderAnnouncementBar(info);
 };
 
 const navigateSafeHash = (route) => {
@@ -281,8 +312,7 @@ const maybeAutoPopup = (items, viewer) => {
     totalCount: items.length,
     onAck: (item) => {
       markPopupsSeen(item, viewer);
-      const bar = document.getElementById("site-announcement-bar");
-      if (bar && !item?.pinned && item?.priority !== "urgent") bar.hidden = true;
+      renderAnnouncementBar(viewer.info);
     },
     onOpenAll: () => openAnnouncementCenterModal(items, viewer)
   });
@@ -320,7 +350,8 @@ export const renderAnnouncementBar = (info, { isAdmin = false } = {}) => {
     return;
   }
 
-  const top = items[0];
+  const unreadItems = items.filter((x) => !isPopupSeen(x, viewer));
+  const top = unreadItems[0] || null;
   if (!top) {
     barText.innerHTML = "";
     bar.hidden = true;
@@ -328,28 +359,28 @@ export const renderAnnouncementBar = (info, { isAdmin = false } = {}) => {
   }
 
   const meta = getMeta(top.priority);
-  const pinned = Boolean(top.pinned || top.priority === "urgent");
   const token = dismissToken(top);
-  const ackedInCloud = isPopupSeen(top, viewer);
-  const dismissed = !pinned && (ackedInCloud || sessionGet(dismissKey) === token);
+  const dismissed = sessionGet(dismissKey) === token;
   const hasDetail = Boolean(top.content || top.actionRoute);
 
   bar.classList.add(meta.barCls);
   barText.innerHTML = `
     <span class="ann-bar-main">
+      ${top.pinned ? '<span class="ann-bar-pill">置顶</span>' : ""}
       <span class="ann-bar-pill">${escapeHtml(meta.label)}</span>
       <span class="ann-bar-txt ${hasDetail || items.length > 1 ? "is-clickable" : ""}" id="ann-bar-title">${escapeHtml(top.title)}</span>
       ${top.actionRoute && !top.content ? `<button type="button" class="ann-bar-link" id="ann-bar-cta">${escapeHtml(top.actionLabel || "前往")} →</button>` : ""}
       ${hasDetail ? '<button type="button" class="ann-bar-link" id="ann-bar-detail">查看详情</button>' : ""}
-      ${items.length > 1 ? `<button type="button" class="ann-bar-link" id="ann-bar-more">全部 ${items.length} 条</button>` : ""}
+      ${unreadItems.length > 1 ? `<button type="button" class="ann-bar-link" id="ann-bar-more">未读 ${unreadItems.length} 条</button>` : (items.length > 1 ? `<button type="button" class="ann-bar-link" id="ann-bar-more">全部 ${items.length} 条</button>` : "")}
     </span>
   `;
   bar.hidden = dismissed;
   if (barClose) {
-    barClose.hidden = pinned;
+    barClose.hidden = false;
     barClose.onclick = () => {
+      markPopupsSeen(top, viewer);
       sessionSet(dismissKey, token);
-      bar.hidden = true;
+      renderAnnouncementBar(info, { isAdmin });
     };
   }
   const openTopDetail = () => {
@@ -359,7 +390,7 @@ export const renderAnnouncementBar = (info, { isAdmin = false } = {}) => {
         onAck: (item) => {
           markPopupsSeen(item, viewer);
           sessionSet(dismissKey, dismissToken(item));
-          if (!pinned) bar.hidden = true;
+          renderAnnouncementBar(info, { isAdmin });
         },
         onOpenAll: () => openAnnouncementCenterModal(items, viewer)
       });

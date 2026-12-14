@@ -39,22 +39,78 @@ const parseExamTimeMs = (v) => {
   return Date.parse(iso.includes("+") || iso.endsWith("Z") ? iso : `${iso}+08:00`);
 };
 
-const openAllNoticesDialog = (upcomingExams, examNotices) => {
-  const lines = [];
-  upcomingExams.forEach((ex) => {
-    const end = ex.endTime ? `截止 ${formatShanghaiDateTime(ex.endTime) || ex.endTime}` : "在线考场开放中";
-    lines.push(`• [在线考试] ${ex.title}（${end}）`);
-  });
-  examNotices.forEach((n) => {
-    const detail = [n.timeText, n.duration, n.note].filter(Boolean).join(" · ");
-    lines.push(`• [考试安排] ${n.title || "考试通知"}${detail ? ` — ${detail}` : ""}`);
-  });
-  openConfirmDialog({
-    title: `全部考试动态与日程（${lines.length} 项）`,
-    message: lines.join("\n") || "暂无考试安排",
-    confirmText: "我知道了",
-    cancelText: ""
-  });
+const openAllNoticesDialog = (upcomingExams, examNotices, onNavigate) => {
+  const total = upcomingExams.length + examNotices.length;
+  const backdrop = document.createElement("div");
+  backdrop.className = "modal-backdrop";
+  const close = () => { document.removeEventListener("keydown", onEsc); backdrop.remove(); };
+  const onEsc = (e) => { if (e.key === "Escape") close(); };
+  document.addEventListener("keydown", onEsc);
+  backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
+
+  const examCards = upcomingExams.map((ex) => {
+    const startMs = parseExamTimeMs(ex.startTime);
+    const isUpcoming = Number.isFinite(startMs) && startMs > Date.now();
+    const endTxt = ex.endTime ? (formatShanghaiDateTime(ex.endTime) || ex.endTime).slice(0, 16) : "";
+    const metaBits = [
+      endTxt ? `截止 ${endTxt}` : "开放作答中",
+      ex.durationMinutes ? `限时 ${ex.durationMinutes} 分钟` : ""
+    ].filter(Boolean);
+    return `
+      <div class="panel" style="padding:11px 14px;border-left:3px solid ${isUpcoming ? "var(--warn,#f59e0b)" : "var(--accent)"};display:flex;align-items:center;justify-content:space-between;gap:12px;">
+        <div style="min-width:0;flex:1;">
+          <div class="row-gap" style="gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+            <span class="qs-tag ${isUpcoming ? "qs-tag--warn" : "qs-tag--ok"}" style="font-size:0.68rem;">${isUpcoming ? "即将开考" : "在线考试"}</span>
+            <strong style="font-size:0.86rem;line-height:1.4;">${escapeHtml(ex.title || "在线考试")}</strong>
+          </div>
+          <div class="muted-text" style="font-size:0.75rem;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;gap:10px;">
+            ${metaBits.map((b) => `<span style="white-space:nowrap;">${escapeHtml(b)}</span>`).join("")}
+          </div>
+        </div>
+        <button type="button" class="qs-btn qs-btn--soft qs-btn--sm js-go-exam" style="flex:none;">去考试 →</button>
+      </div>`;
+  }).join("");
+
+  const noticeCards = examNotices.map((n) => {
+    const metaBits = [n.timeText, n.duration].filter(Boolean);
+    return `
+      <div class="panel" style="padding:11px 14px;border-left:3px solid var(--line-strong,var(--line));">
+        <div class="row-gap" style="justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+          <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+            <span class="qs-tag" style="font-size:0.68rem;">考试安排</span>
+            <strong style="font-size:0.86rem;">${escapeHtml(n.title || "考试通知")}</strong>
+          </div>
+          ${metaBits.length ? `<span class="muted-text" style="font-size:0.74rem;white-space:nowrap;">${escapeHtml(metaBits.join(" · "))}</span>` : ""}
+        </div>
+        ${n.note ? `<div class="muted-text" style="font-size:0.78rem;line-height:1.55;">${escapeHtml(n.note)}</div>` : ""}
+      </div>`;
+  }).join("");
+
+  backdrop.innerHTML = `
+    <div class="modal-card modal-shell" style="max-width:600px;max-height:82vh;display:flex;flex-direction:column;">
+      <div class="modal-head">
+        <div class="row-gap" style="gap:8px;">
+          <h3 style="margin:0;">全部考试动态与日程</h3>
+          <span class="qs-tag">${total} 项</span>
+        </div>
+        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" id="en-close">关闭</button>
+      </div>
+      <div class="modal-body stack-form" style="overflow:auto;flex:1;gap:8px;padding:14px 16px;">
+        ${total ? `${examCards}${noticeCards}` : '<div class="muted-text" style="text-align:center;padding:24px;">暂无考试安排</div>'}
+      </div>
+      <div class="modal-foot" style="justify-content:space-between;">
+        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-go-exam">前往在线考试 →</button>
+        <button type="button" class="qs-btn qs-btn--primary qs-btn--sm" id="en-ok">我知道了</button>
+      </div>
+    </div>`;
+  document.body.appendChild(backdrop);
+  backdrop.querySelector("#en-close")?.addEventListener("click", close);
+  backdrop.querySelector("#en-ok")?.addEventListener("click", close);
+  backdrop.querySelectorAll(".js-go-exam").forEach((b) => b.addEventListener("click", () => {
+    close();
+    if (typeof onNavigate === "function") onNavigate("exams");
+    else location.hash = "#exams";
+  }));
 };
 
 export const renderBanksView = (container, ctx) => {
@@ -332,7 +388,7 @@ export const renderBanksView = (container, ctx) => {
       }
       return;
     }
-    if (e.target.closest("#banks-all-notices")) return openAllNoticesDialog(upcomingExams, examNotices);
+    if (e.target.closest("#banks-all-notices")) return openAllNoticesDialog(upcomingExams, examNotices, onNavigate);
     if (e.target.closest("#banks-go-exams")) return onNavigate("exams");
     if (e.target.closest("#btn-edit-exam-notices")) return onNavigate("system");
     if (e.target.closest("#btn-back-all-subjects")) { activeSubjectId = ""; storageSet(ACTIVE_SUBJECT_KEY, ""); return render(); }

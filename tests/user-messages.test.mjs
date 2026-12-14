@@ -14,7 +14,8 @@ import {
   searchMessagePeers,
   sendAdminMessages,
   sendStudentDm,
-  setUserMessageBlock
+  setUserMessageBlock,
+  setUserMessagePinned
 } from "../lib/stores/message-store.mjs";
 import { createOrgUnit } from "../lib/stores/org-store.mjs";
 import { createExamStore } from "../lib/stores/exam-store.mjs";
@@ -50,10 +51,15 @@ test("站内消息：系统通知、管理员定向发送、已读统计与删�
   assert.equal(getUnreadMessageCount(dir, u1.id).notify, 2);
   assert.equal(getUnreadMessageCount(dir, u2.id).notify, 0);
 
-  // 全部标已读
+  // 全部标已读、单条标未读与置顶切换
   markMessagesRead(dir, u1.id, { all: true });
   assert.equal(getUnreadMessageCount(dir, u1.id).total, 0);
-  assert.equal(listUserMessages(dir, u1.id).items.length, 2);
+  const allMsgs = listUserMessages(dir, u1.id).items;
+  assert.equal(allMsgs.length, 2);
+  markMessagesRead(dir, u1.id, { ids: [allMsgs[0].id], unread: true });
+  assert.equal(getUnreadMessageCount(dir, u1.id).notify, 1);
+  assert.equal(setUserMessagePinned(dir, u1.id, allMsgs[0].id, true).pinned, true);
+  assert.equal(listUserMessages(dir, u1.id).items.find((x) => x.id === allMsgs[0].id).meta.pinned, true);
 
   // 删号级联清理消息
   userStore.adminDeleteUser(u1.id);
