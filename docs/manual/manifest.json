@@ -158,7 +158,7 @@
         {
           "slug": "admin/security-center",
           "title": "安全中心与暗水印溯源扫描",
-          "summary": "在线会话与应急下线、登录轨迹、明示水印、IP/设备风控、64 项审计与盲水印解码。",
+          "summary": "在线会话与应急下线、登录轨迹与无感硬件画像、AI 机型模板建档/双级复用、IP/设备风控、64 项审计与盲水印解码。",
           "file": "admin/security-center.md",
           "role": "super_admin"
         },

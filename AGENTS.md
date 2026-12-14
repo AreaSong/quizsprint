@@ -44,8 +44,9 @@
 - 严禁使用原生 `alert` / `confirm` / `prompt`，统一使用 [public/js/ui/dialog.js](./public/js/ui/dialog.js) 与 `showToast`。
 - **全站统一东八区（北京时间 `UTC+08:00`）**：前后端所有业务时间、展示时间、导出文件名与日期计算统一复用 [lib/core/shanghai-time.mjs](./lib/core/shanghai-time.mjs) 与 [public/js/core/shanghai-time.js](./public/js/core/shanghai-time.js)，禁止直接用 `new Date().toISOString()`、`toLocaleDateString()`、`getHours()`/`getDay()` 等拼接或换算业务展示时间。
 
-## 强制更新日志规范（必做）
+## 强制更新日志与使用手册规范（必做）
 1. **代码变更同步更新日志**：后续每次对项目进行功能新增、问题修复、重要优化或版本发布时，**必须同步在 [CHANGELOG.md](./CHANGELOG.md) 顶部对应版本条目中记录改动说明**（如新增题目类型、交互改进、接口或运维变更），每条新增/重要变更需附精确到秒的时间戳 `[YYYY-MM-DD HH:MM:SS]`。
+2. **功能变更同步更新使用手册（内置文档中心 + 指南）**：凡新增产品功能、交互入口、管理治理或核心行为变更，**必须按三级角色隔离同步更新内置文档中心 [docs/manual/](./docs/manual/manifest.json) 对应页面与摘要（公共功能入 `getting-started/` / `user/`，分级管理入 `admin/org-and-users.md` / `exam-governance.md`，超管功能入 `admin/security-center.md` / `system-and-ops.md` / `banks-and-import.md`，严禁把后台管理功能写进 `public` 公开文档）及 [docs/USER_GUIDE.md](./docs/USER_GUIDE.md)**。
 2. **管理员专属日志隔离（严禁泄露给普通用户）**：
    - 凡涉及**管理后台功能、安全治理/IP/风控/审计/2FA、组织架构与分级管理员管理、批量建号/导题治理、服务端运维/定时备份/一键更新、`X-API-Key` 或服务端内部排障**的更新条目，**必须添加 `[仅管理]` 标记**（格式：`- **[YYYY-MM-DD HH:MM:SS] [仅管理] 标题**：...`，或在混合条目的管理专属子项前加 `  - [仅管理] ...`）。
    - 系统后端（[lib/core/version.mjs](./lib/core/version.mjs) `filterChangelogForRole`）会自动对未登录访客与普通学员彻底隐藏 `[仅管理]` 条目及其子项（并自动移除过滤后的空小节），仅管理员登录后可见，切勿将后台管理变更直接暴露在普通用户更新日志或未读公告中。

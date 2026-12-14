@@ -38,8 +38,11 @@ description: 在 QuizSprint 仓库中新增产品功能、后端接口、前端�
    - 样式必须适配全套浅色/护眼/深色底色（使用 CSS 变量 `--surface` / `--line` / `--ink` / `--accent` 等，避免写死纯白/纯黑）。
 4. **E2E 关键 DOM 契约**：修改题库中心、个人中心、学习统计、组织与会话管理页面时，保留 `docs/ARCHITECTURE.md` 中列出的 E2E 核心选择器。
 
-## 3. 结构上限与更新日志
+## 3. 结构上限、使用手册与更新日志
 - 单个源码/CSS 文件**严禁超过 500 行**（接近 450 行即应主动拆分子模块）；单函数尽量 `≤ 50` 行、嵌套 `≤ 3` 层。
+- **使用手册与内置文档中心同步（必做）**：凡新增产品功能、交互入口、管理治理能力或核心行为变更，**必须按三级角色隔离同步更新**：
+  - 内置三栏使用文档中心 `docs/manual/` 对应章节（学员功能写 `getting-started/` 或 `user/`，分级管理写 `admin/org-and-users.md` / `exam-governance.md`，超管功能写 `admin/banks-and-import.md` / `security-center.md` / `system-and-ops.md`，架构或核心表变更同步 `docs/ARCHITECTURE.md` / `docs/manual/architecture/`），并同步更新 `docs/manual/manifest.json` 对应页面的 `summary`；
+  - 同步补充 `docs/USER_GUIDE.md` 对应小节，确保站内使用文档与仓库手册描述一致，严禁把超管/后台内部功能泄露进 `public` 公开章节。
 - 每次功能新增或问题修复**必须同步更新 `CHANGELOG.md`**：
   - 使用东八区精确到秒时间戳 `TZ=Asia/Shanghai date "+%Y-%m-%d %H:%M:%S"`；
   - 后台管理、安全治理、组织分级、运维排障与底层架构改动**必须标注 `[仅管理]`**；

@@ -3,6 +3,18 @@ import { formatShanghaiDateTime, shanghaiNowParts } from "../../core/shanghai-ti
 import { storageGet, storageSet } from "../../core/storage.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { bindActionMenus, renderActionMenuHtml } from "../../ui/menu.js";
+import {
+  formatDetailedDeviceHtml,
+  renderEnhancedLogExpandRowHtml,
+  renderProfileBadgeHtml
+} from "./device-profile-helpers.js";
+export { formatDetailedDeviceHtml };
+import {
+  copyAiPromptForRecord,
+  openDeviceProfileLibraryModal,
+  openImportProfileModal,
+  runBuiltinAiIdentify
+} from "./device-profile-modal.js";
 
 const NET_LABELS = {
   public: ["公网", "is-public"],
@@ -34,35 +46,6 @@ export const renderNetPillHtml = (netType = "", ipVersion = "", ip = "") => {
 
 export const renderRiskPillsHtml = (flags = []) =>
   (Array.isArray(flags) ? flags : []).map((f) => `<span class="risk-pill">${escapeHtml(f)}</span>`).join(" ");
-
-const formatGpuShort = (raw = "") => {
-  const s = String(raw || "").trim();
-  if (!s) return "";
-  const metal = s.match(/ANGLE Metal Renderer:\s*([^,)]+)/i);
-  if (metal) return metal[1].trim().slice(0, 32);
-  const cleaned = s
-    .replace(/^ANGLE\s*\([^,]+,\s*/i, "")
-    .replace(/\s*\(0x[0-9a-f]+\)/gi, "")
-    .replace(/\s*Direct3D\d+.*$/i, "")
-    .replace(/\)$/, "")
-    .trim();
-  return (cleaned || s).slice(0, 32);
-};
-
-export const formatDetailedDeviceHtml = (item) => {
-  const titleParts = [item.deviceModel, item.osDetail, item.browserDetail].filter(Boolean);
-  const main = titleParts.length ? titleParts.join(" · ") : (item.device || "-");
-  const m = item.clientMeta || {};
-  const gpu = formatGpuShort(m.gpu);
-  const extras = [
-    item.deviceId ? `ID:${item.deviceId}` : "",
-    m.screen ? `${m.screen}${m.dpr ? `@${m.dpr}x` : ""}` : "",
-    m.netType ? m.netType.toUpperCase() : "",
-    m.timezone || "",
-    gpu
-  ].filter(Boolean);
-  return `<div>${escapeHtml(main)}</div>${extras.length ? `<div class="dev-meta-line">${escapeHtml(extras.join(" · "))}</div>` : ""}`;
-};
 
 export const quickBanIpDialog = async (ip, onDone) => {
   const form = await openFormDialog({
@@ -97,34 +80,6 @@ const formatCompactDevice = (item) => {
   return parts.length ? parts.join(" · ") : (item.device || "-");
 };
 
-const renderLogExpandRowHtml = (l) => {
-  const m = l.clientMeta || {};
-  const screenText = m.screen ? `${m.screen}${m.dpr ? ` @${m.dpr}x` : ""}` : "-";
-  const proxyText = Array.isArray(m.proxyChain) && m.proxyChain.length ? m.proxyChain.join(" → ") : "直连 / 无反代链";
-  const hwText = [m.cores ? `${m.cores}核` : "", m.memory ? `${m.memory}GB` : "", m.netType ? m.netType.toUpperCase() : "", m.timezone || ""].filter(Boolean).join(" · ") || "-";
-  return `
-    <tr class="ll-detail-row" data-detail-for="${escapeHtml(l.id)}">
-      <td colspan="6">
-        <div class="ll-detail-box">
-          <div class="ll-detail-grid">
-            <div><span class="muted-text">设备指纹：</span><code>${escapeHtml(l.deviceId || "未采集")}</code></div>
-            <div><span class="muted-text">屏幕 / 环境：</span>${escapeHtml(screenText)} · ${escapeHtml(hwText)}</div>
-            <div><span class="muted-text">图形 / GPU：</span>${escapeHtml(m.gpu || "-")}</div>
-            <div><span class="muted-text">代理转发链：</span><code>${escapeHtml(proxyText)}</code></div>
-            ${l.reason ? `<div class="ll-detail-wide"><span class="muted-text">状态说明：</span>${escapeHtml(l.reason)}</div>` : ""}
-            <div class="ll-detail-wide"><span class="muted-text">原始 UA：</span><code style="word-break:break-all;">${escapeHtml(l.userAgent || "-")}</code></div>
-          </div>
-          <div class="row-gap" style="gap:6px;margin-top:8px;justify-content:flex-end;flex-wrap:wrap;">
-            ${l.username ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ll-pick" data-q="${escapeHtml(l.username)}">仅看此账号</button>` : ""}
-            ${l.ip && l.ip !== "unknown" ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ll-pick" data-q="${escapeHtml(l.ip)}">仅看此 IP</button>` : ""}
-            ${l.ip && l.ip !== "unknown" ? `<button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-ll-ban" data-ip="${escapeHtml(l.ip)}">封禁此 IP</button>` : ""}
-          </div>
-        </div>
-      </td>
-    </tr>
-  `;
-};
-
 const renderDetailRowsHtml = (logs, expandedId) => {
   if (!logs.length) return '<tr><td colspan="6" class="muted-text">暂无匹配的登录记录</td></tr>';
   return logs.map((l) => {
@@ -132,6 +87,7 @@ const renderDetailRowsHtml = (logs, expandedId) => {
     const hasRisk = (l.riskFlags || []).length > 0;
     const isOpen = expandedId === l.id;
     const rowCls = ["ll-row", isFail ? "is-fail" : (hasRisk ? "is-risk" : ""), isOpen ? "is-open" : ""].filter(Boolean).join(" ");
+    const badgeHtml = renderProfileBadgeHtml(l);
     return `
       <tr class="${rowCls}" data-lid="${escapeHtml(l.id)}">
         <td data-label="登录时间" class="muted-text" style="white-space:nowrap;">${escapeHtml(formatShanghaiDateTime(l.createdAt) || "-")}</td>
@@ -156,12 +112,15 @@ const renderDetailRowsHtml = (logs, expandedId) => {
         <td data-label="归属地 / 运营商">${escapeHtml(l.location || "未知")}</td>
         <td data-label="终端环境">
           <div class="row-gap" style="justify-content:space-between;gap:6px;">
-            <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(formatCompactDevice(l))}">${escapeHtml(formatCompactDevice(l))}</span>
+            <div style="min-width:0;display:flex;flex-direction:column;gap:2px;">
+              <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(formatCompactDevice(l))}">${escapeHtml(formatCompactDevice(l))}</span>
+              ${badgeHtml ? `<div>${badgeHtml}</div>` : ""}
+            </div>
             <span class="ll-expand-chev muted-text" aria-hidden="true">${isOpen ? "▾" : "▸"}</span>
           </div>
         </td>
       </tr>
-      ${isOpen ? renderLogExpandRowHtml(l) : ""}
+      ${isOpen ? renderEnhancedLogExpandRowHtml(l) : ""}
     `;
   }).join("");
 };
@@ -240,7 +199,7 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
           <option value="168">近 7 天</option>
           <option value="720">近 30 天</option>
         </select>
-        <input id="ll-kw" type="search" placeholder="筛选账号 / IP / 地区 / 机型…" style="min-width:190px;height:32px;padding:0 10px;font-size:0.8125rem;">
+        <input id="ll-kw" type="search" placeholder="筛选账号 / IP / 机型 / GPU / 硬件ID…" style="min-width:210px;height:32px;padding:0 10px;font-size:0.8125rem;">
         <button type="button" id="ll-reset" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>重置筛选</button>
         <button type="button" id="ll-refresh" class="qs-btn qs-btn--secondary qs-btn--sm">刷新</button>
         ${renderActionMenuHtml({
@@ -248,6 +207,7 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
           label: "更多",
           buttonClass: "qs-btn qs-btn--ghost qs-btn--sm",
           items: [
+            { value: "profiles", label: "管理已建档机型库" },
             { value: "backfill", label: "补查未知 IP 归属地" },
             { value: "export", label: "导出当前列表 CSV" },
             { value: "clear", label: "清空历史登录日志", danger: true }
@@ -263,7 +223,7 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
     </div>
   `;
 
-  let detailFilter = "all"; // all | success | failed | risk
+  let detailFilter = "all"; // all | success | failed | risk | unprofiled | profiled
   let aggFilter = "all"; // all | multi | fail
   let expandedId = "";
   let allDetailLogs = [];
@@ -282,18 +242,22 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
   const syncControls = () => {
     host.querySelectorAll(".js-ll-detail-only").forEach((el) => { el.hidden = mode !== "detail"; });
     host.querySelectorAll(".js-ll-agg-only").forEach((el) => { el.hidden = mode !== "agg"; });
-    resetBtn.hidden = !(kwInput.value.trim() || hoursSel.value !== "0");
+    resetBtn.hidden = !(kwInput.value.trim() || hoursSel.value !== "0" || detailFilter !== "all" || aggFilter !== "all");
   };
 
   const renderDetailLocal = () => {
     const okCnt = allDetailLogs.filter((l) => l.status === "success").length;
     const failCnt = allDetailLogs.length - okCnt;
     const riskCnt = allDetailLogs.filter((l) => (l.riskFlags || []).length > 0).length;
+    const unprofCnt = allDetailLogs.filter((l) => !l.deviceProfile).length;
+    const profCnt = allDetailLogs.length - unprofCnt;
     const uniqIps = new Set(allDetailLogs.map((l) => l.ip).filter(Boolean)).size;
     visibleLogs = allDetailLogs.filter((l) => {
       if (detailFilter === "success") return l.status === "success";
       if (detailFilter === "failed") return l.status !== "success";
       if (detailFilter === "risk") return (l.riskFlags || []).length > 0;
+      if (detailFilter === "unprofiled") return !l.deviceProfile;
+      if (detailFilter === "profiled") return Boolean(l.deviceProfile);
       return true;
     });
     if (expandedId && !visibleLogs.some((l) => l.id === expandedId)) expandedId = "";
@@ -302,6 +266,8 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
       <button type="button" class="ll-stat-btn is-ok ${detailFilter === "success" ? "is-active" : ""}" data-df="success">成功 ${okCnt}</button>
       <button type="button" class="ll-stat-btn ${failCnt ? "is-bad" : ""} ${detailFilter === "failed" ? "is-active" : ""}" data-df="failed">失败 ${failCnt}</button>
       <button type="button" class="ll-stat-btn ${riskCnt ? "is-warn" : ""} ${detailFilter === "risk" ? "is-active" : ""}" data-df="risk">风险 ${riskCnt}</button>
+      <button type="button" class="ll-stat-btn ${unprofCnt ? "is-warn" : ""} ${detailFilter === "unprofiled" ? "is-active" : ""}" data-df="unprofiled" title="筛选尚未查询建档的主机设备（不含同硬件精确复用）">未建档 ${unprofCnt}</button>
+      <button type="button" class="ll-stat-btn is-ok ${detailFilter === "profiled" ? "is-active" : ""}" data-df="profiled">已建档 ${profCnt}</button>
       <span class="qs-tag">独立 IP ${uniqIps}</span>
     `;
     tbody.innerHTML = renderDetailRowsHtml(visibleLogs, expandedId);
@@ -368,7 +334,40 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
     if (afBtn) { aggFilter = afBtn.dataset.af; renderAggLocal(); }
   }, { signal });
 
-  tbody.addEventListener("click", (e) => {
+  tbody.addEventListener("click", async (e) => {
+    const copyBtn = e.target.closest(".js-dp-copy");
+    if (copyBtn) {
+      e.stopPropagation();
+      const target = allDetailLogs.find((x) => x.id === copyBtn.dataset.lid);
+      if (target) await copyAiPromptForRecord(target);
+      return;
+    }
+    const importBtn = e.target.closest(".js-dp-import");
+    if (importBtn) {
+      e.stopPropagation();
+      const target = allDetailLogs.find((x) => x.id === importBtn.dataset.lid);
+      if (target) openImportProfileModal(target, { onSaved: () => reload(true) });
+      return;
+    }
+    const aiBtn = e.target.closest(".js-dp-ai");
+    if (aiBtn) {
+      e.stopPropagation();
+      const target = allDetailLogs.find((x) => x.id === aiBtn.dataset.lid);
+      if (target) await runBuiltinAiIdentify(target, { onSaved: () => reload(true) });
+      return;
+    }
+    const delProfBtn = e.target.closest(".js-dp-delete");
+    if (delProfBtn) {
+      e.stopPropagation();
+      const devId = delProfBtn.dataset.devid;
+      const ok = await openConfirmDialog({ title: "删除机型档案", message: `确定删除设备 ${devId} 的机型档案吗？`, confirmText: "确认删除", danger: true });
+      if (!ok || signal?.aborted) return;
+      try {
+        await apiRequest(`/api/admin/device-profiles/${encodeURIComponent(devId)}`, { method: "DELETE", signal });
+        if (!signal?.aborted) { showToast("已删除该设备机型档案", "ok"); await reload(true); }
+      } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
+      return;
+    }
     const banBtn = e.target.closest(".js-ll-ban");
     if (banBtn) { e.stopPropagation(); return quickBanIpDialog(banBtn.dataset.ip, () => reload(true)); }
     const filtBtn = e.target.closest(".js-ll-filter-ip");
@@ -412,6 +411,19 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
   bindActionMenus(host, {
     signal,
     onSelect: async ({ value }) => {
+      if (value === "profiles") {
+        await openDeviceProfileLibraryModal({
+          onChanged: () => reload(true),
+          onPickDevice: (devId) => {
+            mode = "detail"; detailFilter = "all";
+            storageSet("qs_sec_logs_mode", mode);
+            host.querySelectorAll(".js-ll-mode").forEach((b) => b.classList.toggle("is-active", b.dataset.mode === "detail"));
+            kwInput.value = devId || "";
+            reload(true);
+          }
+        });
+        return;
+      }
       if (value === "backfill") {
         try {
           const res = await apiRequest("/api/admin/login-logs/backfill", { method: "POST", signal });
@@ -432,8 +444,19 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
         if (!visibleLogs.length) return showToast("当前没有可导出的登录记录", "bad");
         return downloadCsv(
           "quizsprint-login-logs",
-          ["登录时间", "用户名", "昵称", "角色", "状态", "风险标记", "IP", "协议", "网络性质", "归属地", "机型", "操作系统", "浏览器", "设备ID", "说明"],
-          visibleLogs.map((l) => [formatShanghaiDateTime(l.createdAt), l.username, l.nickname, l.role, l.status, (l.riskFlags || []).join("|"), l.ip, l.ipVersion, l.netType, l.location, l.deviceModel, l.osDetail, l.browserDetail, l.deviceId, l.reason]),
+          ["登录时间", "用户名", "昵称", "角色", "状态", "风险标记", "IP", "协议", "网络性质", "归属地", "已建档机型", "建档匹配", "机型记录时间", "系统机型", "操作系统", "浏览器", "物理分辨率", "刷新率", "触控点数", "设备ID", "说明"],
+          visibleLogs.map((l) => [
+            formatShanghaiDateTime(l.createdAt), l.username, l.nickname, l.role, l.status,
+            (l.riskFlags || []).join("|"), l.ip, l.ipVersion, l.netType, l.location,
+            l.deviceProfile?.primaryModel || "",
+            l.deviceProfile ? (l.deviceProfile.matchType === "exact_hardware" ? "同硬件复用" : "本机建档") : "未建档",
+            l.deviceProfile?.recordedAt ? formatShanghaiDateTime(l.deviceProfile.recordedAt) : "",
+            l.deviceModel, l.osDetail, l.browserDetail,
+            l.hardwareDecoded?.physicalScreen || l.clientMeta?.screen || "",
+            l.clientMeta?.refreshHz ? `${l.clientMeta.refreshHz}Hz` : "",
+            typeof l.clientMeta?.touchPoints === "number" ? String(l.clientMeta.touchPoints) : "",
+            l.deviceId, l.reason
+          ]),
           `已导出 ${visibleLogs.length} 条登录轨迹`
         );
       }

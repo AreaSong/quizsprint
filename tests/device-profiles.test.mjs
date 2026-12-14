@@ -1,0 +1,320 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { isAdminRequest } from "../lib/services/auth.mjs";
+import { closeAllDbs } from "../lib/core/db.mjs";
+import {
+  buildDeviceIdentifyPrompt,
+  computeHardwareHashes,
+  computePhysicalDisplay,
+  decodeGpuHardware,
+  detectHardwareAnomalies,
+  parseAiDeviceProfilePayload
+} from "../lib/services/device-intel.mjs";
+import { inspectClientTelemetry } from "../lib/services/device-telemetry.mjs";
+import { listLoginLogs, recordLoginEvent } from "../lib/services/login-log.mjs";
+import { handleDeviceProfileRoutes } from "../lib/routes/device-profile-routes.mjs";
+import {
+  attachDeviceProfilesToRows,
+  deleteDeviceProfile,
+  listDeviceProfiles,
+  upsertDeviceProfile
+} from "../lib/stores/device-profile-store.mjs";
+import { createUserSession, listActiveSessions } from "../lib/stores/session-store.mjs";
+import { createUserStore } from "../lib/stores/user-store.mjs";
+
+const encodeMeta = (obj) => Buffer.from(JSON.stringify(obj), "utf8").toString("base64");
+
+const makeReq = ({ ua, meta = {}, headers = {}, ip = "203.0.113.10" } = {}) => ({
+  headers: {
+    "user-agent": ua || "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/157.0.0.0 Safari/537.36 Edg/157.0.0.0",
+    "x-client-meta": encodeMeta(meta),
+    ...headers
+  },
+  socket: { remoteAddress: ip }
+});
+
+const setup = (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "qs-dev-prof-"));
+  const userStore = createUserStore(dir);
+  t.after(() => {
+    closeAllDbs();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  return { dir, userStore };
+};
+
+test("物理分辨率与 GPU PCI ID 解码、DPR 1.25/1.75 精度与硬件异常检测", () => {
+  const d1 = computePhysicalDisplay("1260x840", 2);
+  assert.equal(d1.physical, "2520×1680");
+  assert.equal(d1.ratio, "3:2");
+  assert.equal(d1.scalePct, 200);
+
+  const d2 = computePhysicalDisplay("1536x864", 1.25);
+  assert.equal(d2.physical, "1920×1080");
+  assert.equal(d2.ratio, "16:9");
+
+  const gIntel = decodeGpuHardware("ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x0000A7A0) Direct3D11 vs_5_0 ps_5_0)");
+  assert.equal(gIntel.vendor, "Intel");
+  assert.equal(gIntel.pciId, "A7A0");
+  assert.match(gIntel.label, /13\/14代/);
+  assert.equal(gIntel.isVirtual, false);
+
+  const gVirt = decodeGpuHardware("ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)))");
+  assert.equal(gVirt.isVirtual, true);
+
+  const fakeIphone = inspectClientTelemetry(makeReq({
+    ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15",
+    meta: {
+      deviceId: "DEV-FAKE01",
+      screen: "1920x1080",
+      dpr: 1,
+      touchPoints: 0,
+      gpu: "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x0000A7A0) Direct3D11)",
+      navPlatform: "Win32",
+      webdriver: true
+    }
+  }));
+  assert.equal(fakeIphone.isBot, true);
+  assert.ok(fakeIphone.hardwareAnomalies.includes("自动化浏览器"));
+  assert.ok(fakeIphone.hardwareAnomalies.includes("终端指纹矛盾"));
+});
+
+test("双级硬件签名防跨代误判：同款硬件精确复用 vs 2022/2023 显卡差异仅作近似参考", (t) => {
+  const { dir } = setup(t);
+  const req2023A = makeReq({
+    meta: {
+      deviceId: "DEV-MB23A1",
+      platform: "Windows",
+      platformVersion: "15.0.0",
+      arch: "x86",
+      bitness: "64",
+      screen: "1260x840",
+      availScreen: "1260x792",
+      dpr: 2,
+      refreshHz: 120,
+      colorGamut: "p3",
+      hdr: true,
+      cores: 16,
+      memory: 16,
+      touchPoints: 10,
+      anyPointer: "fine+coarse",
+      gpu: "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x0000A7A0) Direct3D11 vs_5_0)",
+      codecs: ["av1-hw", "hevc-hw", "vp9-hw"],
+      battery: { charging: false, level: 82, desktopLike: false },
+      timezone: "Asia/Shanghai"
+    }
+  });
+  const req2023B = makeReq({
+    meta: {
+      deviceId: "DEV-MB23B2",
+      platform: "Windows",
+      platformVersion: "15.0.0",
+      arch: "x86",
+      bitness: "64",
+      screen: "1260x840",
+      dpr: 2,
+      refreshHz: 120,
+      cores: 16,
+      memory: 16,
+      touchPoints: 10,
+      gpu: "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x0000A7A0) Direct3D11 vs_5_0)",
+      timezone: "Asia/Shanghai"
+    }
+  });
+  const req2022 = makeReq({
+    meta: {
+      deviceId: "DEV-MB22C3",
+      platform: "Windows",
+      platformVersion: "15.0.0",
+      arch: "x86",
+      bitness: "64",
+      screen: "1260x840",
+      dpr: 2,
+      refreshHz: 90,
+      cores: 16,
+      memory: 16,
+      touchPoints: 10,
+      gpu: "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0)",
+      timezone: "Asia/Shanghai"
+    }
+  });
+
+  const evA = recordLoginEvent(dir, req2023A, { userId: "u1", username: "stu1", nickname: "同学A", status: "success" });
+  const evB = recordLoginEvent(dir, req2023B, { userId: "u2", username: "stu2", nickname: "同学B", status: "success" });
+  const ev22 = recordLoginEvent(dir, req2022, { userId: "u3", username: "stu3", nickname: "同学C", status: "success" });
+
+  assert.equal(evA.telemetry.hardwareHash, evB.telemetry.hardwareHash);
+  assert.notEqual(evA.telemetry.hardwareHash, ev22.telemetry.hardwareHash);
+  assert.equal(evA.telemetry.similarHash, ev22.telemetry.similarHash);
+
+  // 为 DEV-MB23A1 建档
+  const saved = upsertDeviceProfile(dir, {
+    deviceId: "DEV-MB23A1",
+    hardwareHash: evA.telemetry.hardwareHash,
+    similarHash: evA.telemetry.similarHash,
+    primaryModel: "华为 MateBook 14s 2023",
+    brand: "华为",
+    category: "笔记本电脑",
+    confidence: "高",
+    candidates: [
+      { model: "华为 MateBook 14s 2023", match: "高", note: "120Hz 触控 + A7A0" },
+      { model: "华为 MateBook 16s 2023", match: "中", note: "60Hz 触控" }
+    ],
+    source: "ai_paste",
+    recordedBy: "admin"
+  });
+  assert.equal(saved.ok, true);
+  assert.ok(saved.profile.recordedAt);
+
+  // 校验登录轨迹关联：DEV-MB23A1 本机建档、DEV-MB23B2 精确同硬件复用、DEV-MB22C3 留在未建档并挂近似参考
+  const allLogs = listLoginLogs(dir, { limit: 20 });
+  const logA = allLogs.find((x) => x.deviceId === "DEV-MB23A1");
+  const logB = allLogs.find((x) => x.deviceId === "DEV-MB23B2");
+  const log22 = allLogs.find((x) => x.deviceId === "DEV-MB22C3");
+
+  assert.equal(logA.deviceProfile.matchType, "exact_device");
+  assert.equal(logB.deviceProfile.matchType, "exact_hardware");
+  assert.equal(logB.deviceProfile.matchedFromDeviceId, "DEV-MB23A1");
+  assert.equal(logB.deviceProfile.recordedAt, saved.profile.recordedAt);
+  assert.equal(log22.deviceProfile, null);
+  assert.equal(log22.similarProfile.primaryModel, "华为 MateBook 14s 2023");
+
+  // 未建档筛选只包含 DEV-MB22C3；已建档筛选包含 DEV-MB23A1 和 DEV-MB23B2
+  const unprof = listLoginLogs(dir, { profileState: "unprofiled" });
+  assert.deepEqual(unprof.map((x) => x.deviceId), ["DEV-MB22C3"]);
+  const prof = listLoginLogs(dir, { profileState: "profiled" });
+  assert.equal(prof.length, 2);
+
+  // 关键词可直搜已建档机型名与 PCI ID
+  const byModel = listLoginLogs(dir, { keyword: "MateBook 14s" });
+  assert.equal(byModel.length, 2);
+  const byPci = listLoginLogs(dir, { keyword: "46A6" });
+  assert.deepEqual(byPci.map((x) => x.deviceId), ["DEV-MB22C3"]);
+
+  // 在线会话同样挂载已建档机型档案
+  createUserSession(dir, { user: { id: "u2", username: "stu2", role: "student" }, ip: "203.0.113.10", telemetry: evB.telemetry });
+  const sessions = listActiveSessions(dir);
+  assert.equal(sessions[0].deviceProfile.primaryModel, "华为 MateBook 14s 2023");
+  assert.equal(sessions[0].deviceProfile.matchType, "exact_hardware");
+});
+
+test("脱敏 AI 提示词模板不含敏感 PII 且可容错解析整段 AI 回复并保留首次记录时间", (t) => {
+  const { dir } = setup(t);
+  const prompt = buildDeviceIdentifyPrompt({
+    deviceId: "DEV-269A58",
+    username: "20240715B0218",
+    nickname: "敏感姓名",
+    ip: "182.91.209.239",
+    osDetail: "Windows 11 (x86)",
+    browserDetail: "Edge 157",
+    clientMeta: {
+      screen: "1260x840",
+      dpr: 2,
+      refreshHz: 120,
+      touchPoints: 10,
+      cores: 16,
+      memory: 16,
+      gpu: "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x0000A7A0) Direct3D11)"
+    }
+  });
+  assert.ok(prompt.includes("quizsprint-device-profile/v1"));
+  assert.ok(prompt.includes("120Hz"));
+  assert.ok(prompt.includes("10 点触控"));
+  assert.equal(prompt.includes("20240715B0218"), false);
+  assert.equal(prompt.includes("敏感姓名"), false);
+  assert.equal(prompt.includes("182.91.209.239"), false);
+
+  const aiReply = [
+    "综合分析后，该设备高度符合华为 MateBook 14s 2023，候选还包括 MateBook 16s 2023：",
+    "```json",
+    JSON.stringify({
+      schema: "quizsprint-device-profile/v1",
+      deviceId: "DEV-269A58",
+      primaryModel: "华为 MateBook 14s 2023",
+      brand: "华为",
+      category: "笔记本电脑",
+      confidence: "高",
+      candidates: [
+        { model: "华为 MateBook 14s 2023", match: "高", note: "120Hz + 触控" },
+        { model: "荣耀 MagicBook 14 2023", match: "低", note: "无触控" }
+      ],
+      specs: { cpu: "Intel i5-13500H", gpu: "Intel Iris Xe (A7A0)" },
+      riskNote: "无异常",
+      summary: "13 代标压触控轻薄本"
+    }),
+    "```"
+  ].join("\n");
+
+  const parsed = parseAiDeviceProfilePayload(aiReply);
+  assert.equal(parsed.error, undefined);
+  assert.equal(parsed.data.primaryModel, "华为 MateBook 14s 2023");
+  assert.equal(parsed.data.candidates.length, 2);
+
+  const bad = parseAiDeviceProfilePayload("这段文字里没有任何 JSON");
+  assert.ok(bad.error);
+
+  // 首次建档后更新应保留 recordedAt
+  const first = upsertDeviceProfile(dir, { ...parsed.data, source: "ai_paste", recordedBy: "admin" });
+  const second = upsertDeviceProfile(dir, { ...parsed.data, primaryModel: "华为 MateBook 14s 2023 (确认版)", source: "manual", recordedBy: "admin" });
+  assert.equal(second.profile.recordedAt, first.profile.recordedAt);
+  assert.equal(second.profile.primaryModel, "华为 MateBook 14s 2023 (确认版)");
+  assert.equal(listDeviceProfiles(dir, { keyword: "确认版" }).length, 1);
+
+  assert.equal(deleteDeviceProfile(dir, "DEV-269A58").ok, true);
+  assert.equal(listDeviceProfiles(dir).length, 0);
+});
+
+test("设备机型路由仅允许超管访问并支持整段粘贴导入", async (t) => {
+  const { dir, userStore } = setup(t);
+  const apiKey = userStore.getApiKey();
+  const callRoute = async (method, pathname, { body = null, headers = {} } = {}) => {
+    let status = 0;
+    let payload = null;
+    const req = { method, headers, socket: { remoteAddress: "127.0.0.1" } };
+    const res = {};
+    const handled = await handleDeviceProfileRoutes(req, res, new URL(`http://127.0.0.1${pathname}`), {
+      dataDir: dir,
+      userStore,
+      readBody: async () => body || {},
+      sendJson: (_r, s, p) => { status = s; payload = p; },
+      requireAdmin: (r, _res) => {
+        if (isAdminRequest(r, apiKey, userStore)) return true;
+        status = 401;
+        payload = { code: 401, msg: "需要管理员登录" };
+        return false;
+      },
+      audit: () => {},
+      pickLocalAiConfig: () => ({})
+    });
+    return { handled, status, payload };
+  };
+
+  // 未鉴权拦截
+  const denied = await callRoute("GET", "/api/admin/device-profiles");
+  assert.equal(denied.handled, true);
+  assert.equal(denied.status, 401);
+
+  // 超管导入、查询、删除完整闭环
+  const imported = await callRoute("POST", "/api/admin/device-profiles/import", {
+    headers: { "x-api-key": apiKey },
+    body: {
+      deviceId: "DEV-ROUTE1",
+      rawText: '分析完毕：\n```json\n{"schema":"quizsprint-device-profile/v1","primaryModel":"Apple MacBook Pro 14 M3","brand":"Apple","category":"笔记本电脑","confidence":"高","candidates":[{"model":"MacBook Pro 14 M3","match":"高","note":"P3+120Hz+AV1硬解"}]}\n```'
+    }
+  });
+  assert.equal(imported.status, 200);
+  assert.equal(imported.payload.profile.primaryModel, "Apple MacBook Pro 14 M3");
+  assert.ok(imported.payload.profile.recordedAt);
+
+  const listed = await callRoute("GET", "/api/admin/device-profiles?q=MacBook", { headers: { "x-api-key": apiKey } });
+  assert.equal(listed.status, 200);
+  assert.equal(listed.payload.profiles.length, 1);
+
+  const removed = await callRoute("DELETE", "/api/admin/device-profiles/DEV-ROUTE1", { headers: { "x-api-key": apiKey } });
+  assert.equal(removed.status, 200);
+  assert.equal(computeHardwareHashes({}).hardwareHash, "");
+  assert.deepEqual(detectHardwareAnomalies({}), []);
+});

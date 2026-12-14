@@ -7,7 +7,8 @@ import { openUserHistoryModal } from "./user-history-modal.js";
 /** 拼接单条会话的可检索关键词文本 */
 export const buildSessionSearchText = (s) => [
   s.username, s.nickname, s.ip, s.location, s.deviceModel,
-  s.osDetail, s.browserDetail, s.deviceSummary, s.deviceId
+  s.osDetail, s.browserDetail, s.deviceSummary, s.deviceId,
+  s.deviceProfile?.primaryModel, s.deviceProfile?.brand, s.hardwareHash, s.clientMeta?.gpu
 ].filter(Boolean).join(" ").toLowerCase();
 
 /** 生成简短设备摘要文本 */
