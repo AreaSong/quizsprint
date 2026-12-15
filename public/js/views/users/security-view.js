@@ -8,12 +8,14 @@ import { mountAuditLogsPanel } from "./audit-logs-panel.js";
 import { mountLoginLogsPanel } from "./login-logs-panel.js";
 import { mountSecurityCenterPanel } from "./security-center-panel.js";
 import { mountSecuritySessionsPanel } from "./security-sessions-panel.js";
+import { mountTelemetryMonitorPanel } from "./telemetry-monitor-panel.js";
 
 const SECURITY_TABS = [
   { value: "sessions", label: "在线会话" },
   { value: "logs", label: "登录轨迹" },
   { value: "policy", label: "IP 与策略" },
-  { value: "audit", label: "审计日志" }
+  { value: "audit", label: "审计日志" },
+  { value: "telemetry", label: "前端与性能监控" }
 ];
 
 const VALID_TABS = SECURITY_TABS.map((t) => t.value);
@@ -75,7 +77,8 @@ export const renderSecurityView = async (container, ctx) => {
     sessions: container.querySelector("#sec-tab-sessions"),
     logs: container.querySelector("#sec-tab-logs"),
     policy: container.querySelector("#sec-tab-policy"),
-    audit: container.querySelector("#sec-tab-audit")
+    audit: container.querySelector("#sec-tab-audit"),
+    telemetry: container.querySelector("#sec-tab-telemetry")
   };
 
   let tabAc = null;
@@ -85,7 +88,8 @@ export const renderSecurityView = async (container, ctx) => {
     sessions: (el, tabSignal) => mountSecuritySessionsPanel(el, { signal: tabSignal }),
     logs: (el, tabSignal) => mountLoginLogsPanel(el, { signal: tabSignal }),
     policy: (el, tabSignal) => mountSecurityCenterPanel(el, { signal: tabSignal }),
-    audit: (el, tabSignal) => mountAuditLogsPanel(el, { signal: tabSignal })
+    audit: (el, tabSignal) => mountAuditLogsPanel(el, { signal: tabSignal }),
+    telemetry: (el, tabSignal) => mountTelemetryMonitorPanel(el, { signal: tabSignal })
   };
 
   const switchTab = (next, updateHash = true) => {

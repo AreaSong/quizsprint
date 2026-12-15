@@ -23,7 +23,8 @@ HTTP Request
       ├── ai-exam-routes.mjs      (AI 解析/流式对话/考场会话/批量用户操作)
       ├── exam-routes.mjs         (考试 CRUD/交卷/成绩与阅卷)
       ├── security-routes.mjs     (安全策略/IP 规则/会话治理/邀请码/2FA)
-      ├── device-profile-routes.mjs (设备机型档案库/AI 研判模板/批量导入与签名同步)
+      ├── device-profile-routes.mjs (设备机型档案库/AI 研判模板/批量导入与签名同步/按设备聚合)
+      ├── telemetry-routes.mjs    (前端静默错误与性能 RUM 遥测上报与超管监控看板)
       ├── site-routes.mjs         (站点配置/4 级多通告/首装向导/反馈/审计/备份还原/路由清单)
       ├── todo-routes.mjs         (超管项目规划中台全套 CRUD/批量/评论/洞察/AI/GitHub 联动与公开脱敏路线图投票)
       ├── docs-routes.mjs         (内置三栏使用文档树、正文与深浅双主题配图三级权限隔离)
@@ -41,9 +42,9 @@ AI 和安全 Webhook 共用 `lib/services/outbound-http.mjs` 执行地址校验�
 | 目录 | 职责 | 典型模块 |
 |---|---|---|
 | `lib/core/` | 基础设施底座（其中 `route-guards.mjs` 为路由鉴权适配薄层） | `db.mjs`, `db-legacy-migrate.mjs`, `router.mjs`, `route-guards.mjs`, `http-guard.mjs`, `static-server.mjs`, `shanghai-time.mjs`, `version.mjs`, `error-tracker.mjs`, `fs-utils.mjs`, `load-env.mjs` |
-| `lib/routes/` | 全部声明式 HTTP 路由（须与 `route-catalog.mjs` 1:1 双射） | `index.mjs`, `route-catalog.mjs`, `core-routes.mjs`, `extra-routes.mjs`, `stats-routes.mjs`, `exam-routes.mjs`, `ai-exam-routes.mjs`, `org-routes.mjs`, `security-routes.mjs`, `device-profile-routes.mjs`, `site-routes.mjs`, `todo-routes.mjs`, `message-routes.mjs`, `docs-routes.mjs`, `admin-crud-routes.mjs`, `legacy-routes.mjs` |
+| `lib/routes/` | 全部声明式 HTTP 路由（须与 `route-catalog.mjs` 1:1 双射） | `index.mjs`, `route-catalog.mjs`, `core-routes.mjs`, `extra-routes.mjs`, `stats-routes.mjs`, `exam-routes.mjs`, `ai-exam-routes.mjs`, `org-routes.mjs`, `security-routes.mjs`, `device-profile-routes.mjs`, `telemetry-routes.mjs`, `site-routes.mjs`, `todo-routes.mjs`, `message-routes.mjs`, `docs-routes.mjs`, `admin-crud-routes.mjs`, `legacy-routes.mjs` |
 | `lib/stores/` | 数据持久化、Schema 与事务封装 | `store.mjs`, `store-ops.mjs`, `question-record.mjs`, `user-store.mjs`, `user-batch.mjs`, `user-eggs.mjs`, `exam-store.mjs`, `org-store.mjs`, `org-schema.mjs`, `site-store.mjs`, `todo-store.mjs`, `todo-markdown.mjs`, `todo-meta-store.mjs`, `todo-assets.mjs`, `session-store.mjs`, `security-schema.mjs`, `device-profile-store.mjs`, `scoped-key-store.mjs`, `feedback-store.mjs`, `learning-crud.mjs`, `message-store.mjs` |
-| `lib/services/` | 认证、权限计算、安全风控、AI、文档解析与运维（解析/判分复用同构引擎 `public/exam-parse.js`） | `auth.mjs`, `org-auth.mjs`, `security-guard.mjs`, `security-policy.mjs`, `exam-security.mjs`, `exam-analytics.mjs`, `stats-detail.mjs`, `ai.mjs`, `todo-extras.mjs`, `doc-import.mjs`, `ip-intel.mjs`, `device-telemetry.mjs`, `device-intel.mjs`, `totp.mjs`, `audit.mjs`, `login-log.mjs`, `auto-backup.mjs`, `db-restore.mjs`, `system-updater.mjs` |
+| `lib/services/` | 认证、权限计算、安全风控、AI、文档解析与运维（解析/判分复用同构引擎 `public/exam-parse.js`） | `auth.mjs`, `org-auth.mjs`, `security-guard.mjs`, `security-policy.mjs`, `exam-security.mjs`, `exam-analytics.mjs`, `stats-detail.mjs`, `ai.mjs`, `todo-extras.mjs`, `doc-import.mjs`, `ip-intel.mjs`, `device-telemetry.mjs`, `device-intel.mjs`, `client-rum.mjs`, `totp.mjs`, `audit.mjs`, `login-log.mjs`, `auto-backup.mjs`, `db-restore.mjs`, `system-updater.mjs` |
 
 ## 3. 核心数据表清单与级联清理不变量
 - **题库与内容**：`subjects`、`banks`、`questions`（支持 0~9 共 10 种题型，含实操答案图分离与交互实验脱敏）。
@@ -78,6 +79,7 @@ AI 和安全 Webhook 共用 `lib/services/outbound-http.mjs` 执行地址校验�
   - `storage.js`（全站唯一允许触碰 `localStorage` / `sessionStorage` 的安全封装层）
   - `store.js`（全局状态与正式离场路由守卫 `setBeforeLeaveGuard`）
   - `view-host.js`（`mountViewScope`：切换路由自动 `AbortController.abort()` 并执行 `onCleanup`）
+  - `client-rum.js`（全站静默 JS/Promise/资源异常捕获与 TTFB/FCP/LCP/API 耗时无感上报）
 - **组件层 `public/js/ui/`**：`surfaces.js`（`qs-pane` / `qs-tabs`）、`primitives.js`（`qs-seg`）、`menu.js`（`bindActionMenus`）、`hover-card.js`（60ms 极速悬浮详情卡）、`ticker.js`（跑马灯）、`dialog.js`、`icons.js`、`nice-select.js`、`markdown.js`、`org-picker.js`。
 - **样式层叠顺序**：`main.css` → `ui-tokens.css` → `ui-kit.css` → `ui-surfaces.css` → `layout.css` / `views.css` / 业务模块样式（含 `admin.css` / `system.css`）→ `themes.css`（18 套双色主题 + 360° 环形色轮）→ `appearance-drawer.css` / `motion.css` / `stats.css` / `security.css` / `org-graph.css` / `easter.css` / `about.css` / `docs.css` → `mobile.css`（始终位于层叠最末以保证窄屏覆写生效）。
 

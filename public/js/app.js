@@ -4,6 +4,7 @@ import { applyAppearance, closeAppearanceDrawer, cycleTheme, initAppearanceContr
 import { openEasterCatalogModal } from "./features/easter/easter-catalog.js";
 import { openDiagnosticsModal } from "./features/shell/diagnostics.js";
 import { initClientTelemetry, syncRouteSecurityWatermark } from "./core/client-telemetry.js";
+import { initClientRum } from "./core/client-rum.js";
 import { initGlobalModalDismiss } from "./ui/dialog.js";
 import { initDiagnostics } from "./features/shell/diagnostics.js";
 import { initEasterEggs } from "./features/easter/easter-eggs.js";
@@ -467,7 +468,7 @@ const syncRouteFromHash = () => { const { route, params } = parseHashLocation(lo
 
 const bootstrap = async () => {
   window.addEventListener("qs-auth-session-changed", () => location.reload());
-  initClientTelemetry(); startSessionHeartbeat(); initDiagnostics(); initSystemAndDisclaimerModals(); initGlobalModalDismiss(); initGlobalHelpers(); initNiceSelects();
+  initClientTelemetry(); initClientRum(); startSessionHeartbeat(); initDiagnostics(); initSystemAndDisclaimerModals(); initGlobalModalDismiss(); initGlobalHelpers(); initNiceSelects();
   initMobileTabbar({ onSelectRoute: (route) => navigate(route) });
   initUserCloudSync();
   initAppearanceControl(appearanceMenu); applyAppearance();

@@ -6,6 +6,11 @@
 ## [2.0.0] - 2026-12-07 00:13:52
 
 ### 全站大重构与体验焕新
+- **[2026-12-15 09:31:46] [仅管理] 上线安全中心「前端与性能监控」遥测看板、登录轨迹按设备聚合、高速异地闪现/同设备多号风控与考场深度行为遥测**：
+  - [仅管理] **零警告静默采集优化**：将音频通道与采样率探针延后至首次用户交互手势触发（`probeAudioInfoOnGesture`），彻底消除浏览器控制台 `AudioContext` 自动播放警告。
+  - [仅管理] **高速异地闪现、同设备多号与按设备聚合排查**：`lib/services/login-log.mjs` 新增 2 小时跨省「高速异地闪现」与 24 小时「同设备多号」登录风控标记及 `aggregateLoginLogsByDevice` 聚合接口（`GET /api/admin/login-logs/aggregate-devices`）；安全中心「登录轨迹」升级为「明细轨迹 / 按 IP 聚合 / 按设备聚合」三模切换并联动机型悬浮卡与完整研判报告。
+  - [仅管理] **考场深度防作弊行为遥测**：新增 `public/js/views/exams/exam-behavior-telemetry.js`，正式考场静默统计累计离屏失焦时长、最长单次失焦、复制/粘贴次数与断网次数，联动 `lib/services/exam-security.mjs` 自动标记离屏失焦、考场粘贴/复制、考场断网、极速高分与硬件异常风险。
+  - [仅管理] **前端静默异常聚合与真实用户体验性能（RUM）看板**：新增 `public/js/core/client-rum.js`、`lib/services/client-rum.mjs` 与 `lib/routes/telemetry-routes.mjs`（3 条路由 1:1 登记，纯内存环形缓冲、去敏去重限流）；安全中心新增超管专属第 5 页签「前端与性能监控」（`telemetry-monitor-panel.js`），集中呈现 TTFB/FCP/LCP/API 耗时分位、慢接口排行、终端网络体验分布与前端异常聚合，并同步更新内置使用手册与审计词典。
 - **[2026-12-15 09:17:04] [仅管理] 上线秒登异步硬件回填、5 分组全量硬件明细透视与本机实时采样自检弹窗**：
   - [仅管理] **秒登异步硬件自动回填**：在 `session-heartbeat.js` 与 `session-store.mjs`（`enrichSessionClientMeta`）实现异步探测就绪静默补报，自动将刷新率、WebGPU、存储配额、电池与离线语音家族合并回写至当前在线会话与本次登录轨迹并重算硬件签名，彻底消除秒点登录漏采。
   - [仅管理] **全量硬件明细与本机实时自检**：新增 `public/js/views/users/device-hardware-modal.js`，在登录轨迹展开行提供「完整硬件明细」5 大卡片分组透视弹窗，在「更多」菜单提供「查看本机实时采样指纹」（无需退出重登即刻实时查看当前浏览器全部零弹窗硬件与 HTTP 字段）；同步更新 `docs/ARCHITECTURE.md` 与 `scripts/seed-full/` 示例数据。

@@ -6,6 +6,7 @@ import { mountViewScope } from "../../core/view-host.js";
 import { closeActiveStudioModal } from "../../labs/se-lab-modal.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { startStudyTracker } from "../../features/shell/study-tracker.js";
+import { createExamBehaviorTracker } from "./exam-behavior-telemetry.js";
 import { bindAndRestoreExamInputs } from "./exam-room-inputs.js";
 import {
   applyExamRoomWatermark,
@@ -212,6 +213,7 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
   };
 
   const studyTracker = startStudyTracker({ container, isAlive: () => !finished && Boolean(container.querySelector("#er-top-submit")), getMode: () => "exam", getBankId: () => exam.bankId || "" });
+  const behaviorTracker = createExamBehaviorTracker({ container, signal });
   const onBeforeUnload = (e) => { if (!finished) { e.preventDefault(); e.returnValue = ""; } };
 
   const cleanupSession = ({ keepWatermark = false } = {}) => {
@@ -224,6 +226,7 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
     clearTimeout(blurCheckTimer);
     if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
     studyTracker.stop();
+    behaviorTracker.destroy();
     if (timer) { clearInterval(timer); timer = null; }
     document.removeEventListener("visibilitychange", onVis);
     document.removeEventListener("fullscreenchange", onFsChange);
@@ -268,7 +271,7 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
     try {
       const res = await apiRequest(`/api/exams/${encodeURIComponent(exam.id)}/submit`, {
         method: "POST",
-        body: JSON.stringify({ ...student, sessionId, clientToken, code: examCode, answers, tabSwitches, usedSeconds: Math.round((Date.now() - startTime) / 1000) })
+        body: JSON.stringify({ ...student, sessionId, clientToken, code: examCode, answers, tabSwitches, usedSeconds: Math.round((Date.now() - startTime) / 1000), behavior: behaviorTracker.snapshot() })
       });
       cleanupSession({ keepWatermark: !signal?.aborted });
       clearExamDraft(exam.id);

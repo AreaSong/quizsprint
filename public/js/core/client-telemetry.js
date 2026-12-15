@@ -4,6 +4,7 @@ import { shanghaiToday } from "./shanghai-time.js";
 import { buildBlindWatermarkTileDataUrl } from "./blind-watermark.js";
 import {
   collectSyncHardwareSnapshot,
+  probeAudioInfoOnGesture,
   probeBatterySummary,
   probeHighEntropyUaCh,
   probeMediaCodecs,
@@ -95,6 +96,15 @@ export const initClientTelemetry = () => {
   Promise.allSettled(tasks).then(() => {
     window.dispatchEvent(new Event("qs-telemetry-ready"));
   });
+  probeAudioInfoOnGesture().then((audio) => {
+    if (!audio || !cachedMeta) return;
+    if (audio.audioChannels || audio.audioSampleRate) {
+      cachedMeta.audioChannels = audio.audioChannels;
+      cachedMeta.audioSampleRate = audio.audioSampleRate;
+      refreshHeader();
+      window.dispatchEvent(new Event("qs-telemetry-ready"));
+    }
+  }).catch(() => {});
 };
 
 export const getClientMetaHeaderValue = () => {

@@ -2,6 +2,7 @@
  * 全站底层 HTTP 请求、SWR 分级内存缓存、顶栏加载条与轻量反馈原语。
  */
 import { getClientMetaHeaderValue } from "./client-telemetry.js";
+import { recordApiTimingSample } from "./client-rum.js";
 import { sessionGet, sessionSet } from "./storage.js";
 
 export const escapeHtml = (value) => String(value ?? "")
@@ -142,6 +143,7 @@ const syncLoadBar = (delta) => {
 
 const rawFetchJson = async (url, fetchOpts, silent) => {
   if (!silent) syncLoadBar(1);
+  const startedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
   try {
     const body = fetchOpts.body && typeof fetchOpts.body === "object"
       && !(fetchOpts.body instanceof FormData) && !(fetchOpts.body instanceof Blob)
@@ -160,6 +162,8 @@ const rawFetchJson = async (url, fetchOpts, silent) => {
       headers,
       ...(body !== undefined ? { body } : {})
     });
+    const elapsedMs = (typeof performance !== "undefined" ? performance.now() : Date.now()) - startedAt;
+    recordApiTimingSample({ url, status: res.status, ms: elapsedMs });
     const data = await res.json().catch(() => ({}));
     throwIfAborted(fetchOpts.signal);
     if (!res.ok) {

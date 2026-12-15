@@ -88,22 +88,35 @@ const readDisplayAndWindow = () => {
   };
 };
 
-const readAudioInfo = () => {
-  try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (typeof Ctx !== "function") return { audioChannels: 0, audioSampleRate: 0 };
-    const ctx = new Ctx();
-    const ch = Number(ctx.destination?.maxChannelCount || 0);
-    const sr = Number(ctx.sampleRate || 0);
-    ctx.close?.().catch?.(() => {});
-    return {
-      audioChannels: Number.isFinite(ch) && ch > 0 ? Math.min(32, Math.trunc(ch)) : 0,
-      audioSampleRate: Number.isFinite(sr) && sr > 0 ? Math.min(384000, Math.trunc(sr)) : 0
-    };
-  } catch {
-    return { audioChannels: 0, audioSampleRate: 0 };
+/** 等用户首次任意点击/按键后再静默读取音频声道与采样率并立即释放，彻底消除 F12 控制台 AudioContext 黄色提醒 */
+export const probeAudioInfoOnGesture = () => new Promise((resolve) => {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (typeof Ctx !== "function") return resolve({ audioChannels: 0, audioSampleRate: 0 });
+  let done = false;
+  const run = () => {
+    if (done) return;
+    done = true;
+    for (const evt of ["pointerdown", "keydown", "touchstart"]) {
+      window.removeEventListener(evt, run, true);
+    }
+    try {
+      const ctx = new Ctx();
+      const ch = Number(ctx.destination?.maxChannelCount || 0);
+      const sr = Number(ctx.sampleRate || 0);
+      ctx.close?.().catch?.(() => {});
+      resolve({
+        audioChannels: Number.isFinite(ch) && ch > 0 ? Math.min(32, Math.trunc(ch)) : 0,
+        audioSampleRate: Number.isFinite(sr) && sr > 0 ? Math.min(384000, Math.trunc(sr)) : 0
+      });
+    } catch {
+      resolve({ audioChannels: 0, audioSampleRate: 0 });
+    }
+  };
+  if (navigator.userActivation?.hasBeenActive) return run();
+  for (const evt of ["pointerdown", "keydown", "touchstart"]) {
+    window.addEventListener(evt, run, { capture: true, passive: true, once: true });
   }
-};
+});
 
 /** 仅检测 6 个主流操作系统内置默认字体（不枚举用户私装字体，零弹窗），用于识别真实系统与防 UA 伪造 */
 const probeOsDefaultFonts = () => {
@@ -160,7 +173,6 @@ export const collectSyncHardwareSnapshot = () => {
     : [];
   const gl = readWebGlInfo();
   const disp = readDisplayAndWindow();
-  const audio = readAudioInfo();
   const heapBytes = Number(window.performance?.memory?.jsHeapSizeLimit || 0);
   return {
     platform: navigator.userAgentData?.platform || "",
@@ -180,7 +192,8 @@ export const collectSyncHardwareSnapshot = () => {
     ...gl,
     webgpu: "",
     refreshHz: 0,
-    ...audio,
+    audioChannels: 0,
+    audioSampleRate: 0,
     codecs: [],
     battery: null,
     storageQuotaGb: 0,

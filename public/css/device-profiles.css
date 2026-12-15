@@ -306,3 +306,72 @@ button.dp-badge-btn:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+/* 前端静默错误与性能遥测（RUM）监控面板 */
+.tm-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.tm-kpi-card {
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tm-kpi-card.is-ok { border-color: color-mix(in srgb, var(--ok) 35%, var(--line)); }
+.tm-kpi-card.is-warn { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+.tm-kpi-card.is-bad { border-color: color-mix(in srgb, var(--bad) 50%, var(--line)); }
+
+.tm-kpi-label { font-size: 0.75rem; color: var(--muted); }
+.tm-kpi-val { font-size: 1.2rem; font-weight: 700; color: var(--ink); line-height: 1.25; }
+.tm-kpi-sub { font-size: 0.72rem; color: var(--muted); }
+
+.tm-section {
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.tm-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-soft);
+  font-size: 0.82rem;
+}
+
+.tm-split-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 12px;
+}
+
+.tm-err-msg {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.tm-err-sub {
+  margin-top: 2px;
+  font-size: 0.72rem;
+  color: var(--muted);
+  word-break: break-all;
+}
+
+.tm-warn-text { color: var(--warn); }
+.tm-bad-text { color: var(--bad); }
