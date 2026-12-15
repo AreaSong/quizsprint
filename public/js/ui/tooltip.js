@@ -6,7 +6,7 @@
 const EXPLICIT_TIP_SEL = "[data-qs-tip], [title]:not([title=\"\"])";
 const RICH_HOVER_SKIP_SEL = ".kbd-help-wrap, [data-dp-tip-key], [data-tip-key], [data-hm-tip]";
 
-const AUTO_BTN_SEL = "button, a.qs-btn, a.btn, [role=\"button\"], label.qs-btn";
+const AUTO_BTN_SEL = "button, a.qs-btn, a.btn, [role=\"button\"], label.qs-btn, label.btn";
 const SKIP_AUTO_TIP_SEL = ".qs-menu-item, .sub-picker-item, .wb-action-row, .note-history-item, .mastery-info, .qs-tab-btn, .qs-seg-btn, .option-item, .sheet-cell, .sheet-dot, .qs-ticker-item, .dropdown-item, .top-nav-btn, .admin-sub-btn, .qs-select-trigger, .qs-date-trigger";
 const BADGE_SEL = ".er-top-ans-cnt, .nav-update-badge, .topbar-todo-badge, .qs-tab-cnt, .sub-picker-cnt, .qs-seg-cnt, .notes-tab-dot, kbd";
 
@@ -27,8 +27,8 @@ export const parseTooltipParts = (raw) => {
 export const computeTooltipPos = (anchorRect, tipRect, win = window) => {
   const pad = 10;
   const gap = 8;
-  const vw = win.innerWidth;
-  const vh = win.innerHeight;
+  const vw = win.visualViewport?.width || win.innerWidth;
+  const vh = win.visualViewport?.height || win.innerHeight;
   const tw = tipRect.width || 80;
   const th = tipRect.height || 28;
   const spaceBelow = vh - anchorRect.bottom - gap - pad;
@@ -52,7 +52,7 @@ const ensureTipEl = () => {
   return tipEl;
 };
 
-const PURE_SYMBOL_RE = /^[×✕+−\-＋－·…⋯•!?←→↑↓▲▼◀▶▴▾◂▸★☆✓✔✗✘]+$/;
+const PURE_SYMBOL_RE = /^[×✕+−\-＋－·…⋯⋮≡☰○●•!?←→↑↓▲▼◀▶▴▾◂▸★☆✓✔✗✘◧◨◩◪◫]+$/;
 
 const extractVisibleText = (el) => {
   if (!el || typeof el.cloneNode !== "function") return "";
@@ -130,13 +130,29 @@ const resolveTipTarget = (node) => {
   if (!node || typeof node.closest !== "function") return null;
   if (node.closest(RICH_HOVER_SKIP_SEL)) return null;
   const explicit = node.closest(EXPLICIT_TIP_SEL);
-  if (explicit && !explicit.disabled && explicit.getAttribute?.("aria-disabled") !== "true") {
+  if (explicit) {
     if (explicit.classList?.contains("recite-blur-mask") && explicit.classList.contains("is-revealed")) return null;
     if (explicit.classList?.contains("is-open") && explicit.matches?.(".qs-select-trigger, .qs-date-trigger")) return null;
     return explicit;
   }
   const autoBtn = node.closest(AUTO_BTN_SEL);
   return isEligibleAutoBtn(autoBtn) ? autoBtn : null;
+};
+
+const DISABLED_TIP_SEL = ":scope > :disabled[data-qs-tip]";
+
+/** 检索直接子元素中位于指定坐标下且带显式提示的禁用控件（弥补浏览器不对 disabled 元素派发 pointerover 的限制） */
+export const findDisabledTipAtPoint = (container, clientX, clientY) => {
+  if (!container || typeof container.querySelectorAll !== "function") return null;
+  const nodes = container.querySelectorAll(DISABLED_TIP_SEL);
+  for (const el of nodes) {
+    if (!el.dataset?.qsTip || el.closest?.(RICH_HOVER_SKIP_SEL)) continue;
+    if (typeof getComputedStyle === "function" && getComputedStyle(el)?.visibility === "hidden") continue;
+    const r = el.getBoundingClientRect?.();
+    if (!r || r.width <= 0 || r.height <= 0) continue;
+    if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) return el;
+  }
+  return null;
 };
 
 const ICON_BTN_A11Y_SEL = "button, a, [role=\"button\"]";
@@ -150,20 +166,71 @@ export const stripOneTitle = (el) => {
   if (trimmed) {
     const inRichHover = Boolean(el.closest?.(RICH_HOVER_SKIP_SEL));
     if (!inRichHover && el.dataset) el.dataset.qsTip = trimmed;
-    if (!inRichHover && el.matches?.(ICON_BTN_A11Y_SEL) && !el.getAttribute?.("aria-label") && !extractVisibleText(el)) {
+    const canSyncAria = !el.getAttribute?.("aria-label") || el.dataset?.qsAutoAria === "1";
+    if (!inRichHover && el.matches?.(ICON_BTN_A11Y_SEL) && canSyncAria && !extractVisibleText(el)) {
       const a11yText = parseTooltipParts(trimmed).text || trimmed;
       el.setAttribute?.("aria-label", a11yText);
+      if (el.dataset) el.dataset.qsAutoAria = "1";
     }
-  } else if (el.dataset && "qsTip" in el.dataset) {
-    delete el.dataset.qsTip;
+  } else {
+    if (el.dataset && "qsTip" in el.dataset) delete el.dataset.qsTip;
+    if (el.dataset?.qsAutoAria === "1") {
+      el.removeAttribute?.("aria-label");
+      delete el.dataset.qsAutoAria;
+    }
   }
   el.removeAttribute?.("title");
+  if (activeTarget === el && tipEl && !tipEl.hidden) {
+    if (trimmed && !el.closest?.(RICH_HOVER_SKIP_SEL)) showTooltip(el);
+    else hideTooltip();
+  }
 };
 
 const stripNativeTitles = (root) => {
   if (!(root instanceof Element || root instanceof Document)) return;
   if (root instanceof Element && root.hasAttribute("title")) stripOneTitle(root);
   root.querySelectorAll?.("[title]").forEach(stripOneTitle);
+};
+
+const bindPointerListeners = () => {
+  let watchDisabledHost = null;
+  const isDisabledEl = (el) => Boolean(el && (el.disabled || el.matches?.(":disabled")));
+  const syncDisabledWatch = (node) => {
+    watchDisabledHost = node instanceof Element && node.querySelector?.(DISABLED_TIP_SEL) ? node : null;
+  };
+  document.addEventListener("pointerover", (e) => {
+    if (e.pointerType === "touch") return;
+    syncDisabledWatch(e.target);
+    const hitDisabled = watchDisabledHost ? findDisabledTipAtPoint(watchDisabledHost, e.clientX, e.clientY) : null;
+    const target = hitDisabled || resolveTipTarget(e.target);
+    if (!target) { if (activeTarget) hideTooltip(); return; }
+    if (target === activeTarget) return;
+    showTooltip(target);
+  }, { passive: true });
+  document.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "touch") return;
+    if (watchDisabledHost && !watchDisabledHost.isConnected) watchDisabledHost = null;
+    const activeDis = isDisabledEl(activeTarget);
+    if (!watchDisabledHost && !activeDis) return;
+    const host = watchDisabledHost || activeTarget?.parentElement;
+    const hit = host ? findDisabledTipAtPoint(host, e.clientX, e.clientY) : null;
+    if (hit) {
+      if (hit !== activeTarget) showTooltip(hit);
+    } else if (activeDis) {
+      const fallback = resolveTipTarget(e.target);
+      if (fallback) showTooltip(fallback);
+      else hideTooltip();
+    }
+  }, { passive: true });
+  document.addEventListener("pointerout", (e) => {
+    const rel = e.relatedTarget instanceof Node ? e.relatedTarget : null;
+    if (watchDisabledHost && (!rel || !watchDisabledHost.contains(rel))) watchDisabledHost = null;
+    if (!activeTarget) return;
+    if (rel && activeTarget.contains(rel)) return;
+    const next = resolveTipTarget(rel);
+    if (next) showTooltip(next);
+    else hideTooltip();
+  }, { passive: true });
 };
 
 /** 全局挂载单源头即时 Tooltip 监听（在 app.js 启动时调用一次） */
@@ -180,22 +247,7 @@ export const initGlobalTooltips = () => {
   });
   mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["title"] });
 
-  document.addEventListener("pointerover", (e) => {
-    if (e.pointerType === "touch") return;
-    const target = resolveTipTarget(e.target);
-    if (!target) { if (activeTarget) hideTooltip(); return; }
-    if (target === activeTarget) return;
-    showTooltip(target);
-  }, { passive: true });
-
-  document.addEventListener("pointerout", (e) => {
-    if (!activeTarget) return;
-    if (e.relatedTarget && activeTarget.contains(e.relatedTarget)) return;
-    const next = resolveTipTarget(e.relatedTarget);
-    if (next) showTooltip(next);
-    else hideTooltip();
-  }, { passive: true });
-
+  bindPointerListeners();
   document.addEventListener("focusin", (e) => {
     const target = resolveTipTarget(e.target);
     if (target && target.matches?.(":focus-visible")) showTooltip(target);

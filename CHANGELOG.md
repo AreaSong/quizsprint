@@ -6,6 +6,30 @@
 ## [2.0.0] - 2026-12-07 00:13:52
 
 ### 全站大重构与体验焕新
+- **[2026-12-16 00:15:17] 全仓原生控件深度巡检与自研边界缺陷收口（禁用提示恢复 / 日历钳制回读 / 重挂载自愈）**：
+  - **禁用态按钮解释性提示零丢失**：在 `public/js/ui/tooltip.js` 新增轻量坐标命中辅助 `findDisabledTipAtPoint` 与按需容器监听，弥补浏览器不对 `:disabled` 控件派发 `pointerover` 导致剥离原生 `title` 后禁用原因气泡失声的问题，鼠标移入任意带显式说明的禁用按钮即可即时弹出自研主题气泡；同步扩充纯符号识别字符集（涵盖分栏符号）并为学习中心顶栏页签补齐 `:focus-visible` 焦点环。
+  - **自研日期、下拉与联想控件生命周期闭环**：修复 `date-picker.js` 在 `datetime-local` 模式下点击受 `min`/`max` 时分约束的边界日期后弹窗时分框与实际钳制值脱节的问题；修复 `nice-select.js` 与 `date-picker.js` 在原生控件节点被移动或重新挂载回文档后未将触发按钮重新挂载导致控件消失的隐患，并同步透传 `aria-required` 无障碍属性；`nice-select.js` 拦截全禁用选项菜单下的 `Enter`/`Space` 防止误触发表单提交；`datalist-enhance.js` 候选项选定改由 `click` 触发防止移动端滚动误选，并补齐 `readonly`/`hidden` 动态变更自动收起。
+  - [仅管理] 修复移动端窄屏下批量导题题库下拉触发器（`#imp-bank + .qs-select-trigger`）宽度收束匹配，并为登录轨迹设备画像标签按钮补全键盘 `:focus-visible` 焦点环。
+- **[2026-12-15 23:54:42] 全仓原生控件全链路复检与多主题/移动端视口定位收口**：
+  - **全站自研浮层统一接入 `visualViewport` 与语义色多主题适配**：将 `nice-select.js`、`search-suggest.js`、`tooltip.js`、`menu.js` 与 `hover-card.js` 的视口边界计算统一升级为 `visualViewport` 优先，并补齐 `search-suggest.js` 软键盘弹出时的列表动态限高与 `resize` 重定位；`search-suggest.css` 的状态图标与徽章（`is-ok` / `is-warn` / `is-bad`）全面改用 `var(--ok)` / `var(--warn)` / `var(--bad)` 主题令牌，修复浅色与护眼主题下对比度偏低问题。
+  - **提示生命周期、键盘切换与表单校验细节闭环**：修复 `tooltip.js` 动态清空 `title=""` 时未同步清除自动回填 `aria-label` 导致过期气泡复现的问题；`datalist-enhance.js` 补齐按 `Tab` 键立即关闭联想菜单；`form-validation.js` 将 `datetime-local` 范围越界提示格式化为友好空格时间；`dialog.js` 通用弹窗补齐下拉框 `required` 与数字框 `step` 透传；`ui-controls.css` 补齐个人中心目标输入框 `.acct-goal-input` 自动填充软底色遮罩，`mobile.css` 放宽移动端实验题紧凑数字格 `.pert-mini-in` 最小宽度防截断；补全判定表条件单元格与 PERT 关键路径复选框的悬浮提示与无障碍标签。
+  - [仅管理] 为「系统与维护 → 反馈收件箱」的请求号追踪按钮补充中文悬浮提示。
+- **[2026-12-15 23:27:16] 全仓原生控件深度复检与移动端交互边界收口（软键盘防误关 / 悬浮卡防悬空 / 折叠表单校验兜底）**：
+  - **移动端软键盘弹出防误关与动态列表协同**：修复 `date-picker.js` 在移动端编辑 `datetime-local` 时分框（`.js-dp-hh` / `.js-dp-mm`）以及 `datalist-enhance.js` 聚焦自动补全输入框时，系统软键盘触发 `resize` 导致浮层瞬间被关闭的问题，改为按需重算定位并同步监听 `visualViewport`；同步支持 `<datalist>` 初始为空、聚焦后异步写入 `<option>` 时自动展开候选项；`nice-select.js` 修正 `selectedIndex === -1` 空值文案回退逻辑并在展开态选项动态变更时自动收起旧菜单。
+  - **悬浮详情卡与折叠表单校验加固**：`hover-card.js` 补齐 `scroll` 捕获阶段监听（根治弹窗/面板内滚动卡片悬空）、忽略触屏误触发并接入 `qs:popover-open` / `resize` / `hashchange` / `blur` 统一收口；`form-validation.js` 新增 `expandAncestorDetails`，失效必填字段位于折叠 `<details>` 内时自动展开再滚动聚焦。
+  - **单源头样式权重与跨引擎边角收齐**：`ui-controls.css` 将复选框 `:checked` / `:indeterminate` 伪类内收进 `:where(...)` 进一步降低权重防泄漏，按跨引擎独立选择器块分别屏蔽 Edge 原生 `::-ms-clear` 与只读/密钥框 `::-ms-reveal`（避免不可宽容选择器列表污染 WebKit 搜索框规则），并补齐 `textarea` / `select` 的 `:-webkit-autofill:hover` 及只读框获焦态深色自动填充底色。
+- **[2026-12-15 22:54:58] 全仓原生控件与表单交互闭环巡检收口（隐藏模式防误拦 / 动态无障碍同步 / 键盘焦点环与窄屏适配）**：
+  - **表单校验与隐藏面板协同加固**：`form-validation.js` 提取字段名称时自动剥离 `<label>` 内的 `.muted-text` 长说明，避免校验提示退化为占位文案；同步修复模拟考试配置（`practice-exam.js`）与建考弹窗（`exam-modals.js`）切换组卷模式时隐藏区受限输入框未禁用导致误拦截提交的问题，并为题型抽题数与分值框补全明确 `aria-label`。
+  - **自研控件细节与无障碍闭环**：`tooltip.js` 扩展纯符号识别集合并在动态更新 `title` 时同步刷新自动回填的 `aria-label`（避免切换态按钮无障碍标签滞留旧值）；`date-picker.js` 补齐触发按钮内联样式同步白名单（`padding` / `marginLeft` / `marginRight` / `alignSelf`）；`datalist-enhance.js` 按 `Enter` 选定候选项时阻断同节点后续监听穿透；`main.css` 显式固定 `.switch-row` 滑动开关布局避免继承复选框网格；`stats.css` 为学习中心 5 处列表/排序按钮补齐键盘 `:focus-visible` 焦点环。
+  - [仅管理] 为录题弹窗（`question-editor-modal.js`）补充预览态提交缺必填项自动切回编辑态与答案无障碍标签；为班级邀请码过期时间、规划表格与账号列表复选框补全 `aria-label`；修复移动端（`<= 860px`）下 `#usr-kw` / `#ses-kw` / `#fb-filter-q` 经 `attachSearchSuggest` 包装为 `.qs-sbox` 后的满宽响应式样式匹配。
+- **[2026-12-15 22:18:08] 全仓原生控件深度巡检与单源头边界收口（深色搜索框 Autofill 遮罩 / 日期时分防丢值 / 弹层层级与事件完备）**：
+  - **深色主题搜索框自动填充与表单校验红框闭环**：修复 `.qs-sbox-input` 与 `.search-input-wrap input` 的 `box-shadow: none !important` 压掉 `ui-controls.css` 自动填充遮罩导致深色模式偶发白底的问题；同步补齐 `.search-input-wrap:has(.is-invalid)` 与 `.acct-goal-input:has(.is-invalid)` 外层校验红框联动。
+  - **自研日期、下拉、联想、提示与气泡菜单细节加固**：`date-picker.js` 修复修改 `datetime-local` 时分后直接点击外部关闭导致输入静默丢失的问题（保留 `Esc` 取消语义），并新增纯东八区 `clampDateTimeToBounds` 约束边界时分；`nice-select.js` 补齐 `input`+`change` 双事件派发、`selectedIndex` 变更判定、`<option>` 文本节点 `characterData` 监听与更多弹性布局样式同步；`datalist-enhance.js` 动态刷新保留完整列表展开态并支持外部点击即刻收起；`tooltip.js` 纳管 `label.btn` 并在悬停目标动态更新 `title` 时即时刷新可见气泡；`menu.js` 固定定位展开时提升至 `z-index: 1315` 避免在弹窗/全屏画布内被遮挡；磁盘位示图实验题（`os-mem-lab.js`）单字符格子补齐无障碍标签与悬浮提示。
+  - [仅管理] 为规划详情检查器（`todo-workspace.css`）表单输入选择器补齐 `:not([type="range"])` 排除，保持与全站控件选择器一致。
+- **[2026-12-15 21:58:09] 全仓浏览器原生控件终极巡检与跨引擎边界收口（Safari 搜索框清零 / 矮视口弹层防裁切 / 行为钩子隔离）**：
+  - **跨引擎外观与权重最后死角清零**：在 `public/css/ui-controls.css` 为全站 `input[type="search"]` 统一补齐 `-webkit-appearance: none; appearance: none;`（彻底消除 Safari 原生搜索胶囊外观），为 WebKit / Firefox `input[type="range"]` 手柄统一补齐 `box-sizing: border-box` 消除双引擎尺寸偏差，将通用折叠块 `<summary>` 升级为整行可点 `display: flex`，为 `:-webkit-autofill:focus` 与 `.is-invalid:-webkit-autofill` 合并保留聚焦环/校验红环，并新增 `.qs-sbox:has(.is-invalid)` 联动红框；同步将 `public/css/main.css` 的 `input[readonly]` / `textarea[readonly]` 规则降权至 `:where(...)` 并排除非文本控件。
+  - **自研浮层矮视口防遮挡与 DOM 钩子隔离**：为 `nice-select.js` 补齐 `<optgroup hidden>` 过滤，为 `nice-select.js`、`date-picker.js` 与 `datalist-enhance.js` 补齐矮视口（如手机横屏/软键盘弹出）动态 `maxHeight` 与双向边界钳制，防止浮层遮挡触发控件或溢出顶部；`nice-select.js` 与 `date-picker.js` 透传类名时自动过滤 `js-*` 行为钩子，同步收紧正式考场配对题（`exam-room-inputs.js`）与级联组织筛选（`org-picker.js`）的 `<select>` 选择器；`hover-card.js` 补齐窄屏 `max-width` 防横向溢出。
+  - [仅管理] 为超管规划工作台（`#todo`）批量操作栏与快速新建栏的 `P0`/`P1`/`P2` 缩写优先级按钮补全中文悬浮说明提示。
 - **[2026-12-15 21:25:18] 全仓原生控件彻底巡检与边界缺陷收口（焦点无缝转发 / 键盘聚焦单环 / 浮层协同加固）**：
   - **自研下拉框、日历与联想控件边界补齐**：修复同步调用 `.focus()`（如通用表单弹窗首项为下拉/日期框、本地 AI 模型列表由隐藏切换可见）时焦点滞留隐藏原生节点或静默失败的问题；为 `date-picker.js` 补齐 `readOnly` 只读拦截与只读态样式，以及「今天 / 此刻」对 `min` / `max` 范围的联动禁用；升级 `datalist-enhance.js` 支持关闭后按 `ArrowDown` 重新展开、`document` 捕获阶段优先拦截 `Esc` 防误关弹窗、过滤禁用 `<option>`、监听动态 `<datalist>` 变更并补齐 `aria-autocomplete` / `aria-expanded` 无障碍状态；`nice-select.js` 同步透传 `<option>` 提示并防止禁用/隐藏态误触发。
   - **消除悬浮提示冗余复读与聚焦双环冲突**：`tooltip.js` 屏蔽无显式提示的 `.qs-select-trigger` / `.qs-date-trigger` 自复读气泡及已展开触发器的重叠气泡；`search-suggest.js` 清空按钮直写 `data-qs-tip`；`ui-controls.css` 为下拉/日历触发器 `:focus-visible` 消除与 `motion.css` 叠加的双重焦点环，补齐 `:-webkit-autofill:active` 深色防闪白；`mobile.css` 将移动端（`<= 860px`）日历时分微调框 `.qs-date-spin` 调整至 `16px` 防止 iOS 自动缩放并为触发器兜底防溢出；`form-validation.js` 为连续提交的红框定时清除增加防竞态重置。

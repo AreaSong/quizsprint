@@ -100,10 +100,10 @@ export const buildTodoWorkspaceShellHtml = (state) => `
           <input id="qtp-group" list="qtp-groups-dl" value="工程治理与发布收口" placeholder="分组" maxlength="40" class="qtp-comp-grp">
           <datalist id="qtp-groups-dl"></datalist>
           <div class="qtp-comp-pri" id="qtp-comp-pri" role="group" aria-label="优先级">
-            <button type="button" class="qti-seg-btn js-comp-pri" data-val="p0">P0</button>
-            <button type="button" class="qti-seg-btn js-comp-pri is-active" data-val="p1">P1</button>
-            <button type="button" class="qti-seg-btn js-comp-pri" data-val="p2">P2</button>
-            <button type="button" class="qti-seg-btn js-comp-pri" data-val="">无</button>
+            <button type="button" class="qti-seg-btn js-comp-pri" data-val="p0" title="优先级 P0（最高）">P0</button>
+            <button type="button" class="qti-seg-btn js-comp-pri is-active" data-val="p1" title="优先级 P1（重要）">P1</button>
+            <button type="button" class="qti-seg-btn js-comp-pri" data-val="p2" title="优先级 P2（常规）">P2</button>
+            <button type="button" class="qti-seg-btn js-comp-pri" data-val="" title="不设优先级">无</button>
           </div>
           <input id="qtp-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
           <button type="button" id="qtp-pick-shot" class="qs-btn qs-btn--ghost qs-btn--sm">贴图</button>

@@ -137,7 +137,7 @@ const buildDiagDetailHtml = (rep) => {
             <strong>${escapeHtml(e.kind || "event")}</strong>
             ${e.method ? `<code>${escapeHtml(e.method)} ${escapeHtml(e.url || "")}</code>` : ""}
             ${e.status ? `<span class="qs-tag qs-tag--bad">${escapeHtml(String(e.status))}</span>` : ""}
-            ${e.requestId ? `<button type="button" class="sys-req-chip js-fb-trace-req" data-req-id="${escapeHtml(e.requestId)}">${escapeHtml(e.requestId)} ↗</button>` : ""}
+            ${e.requestId ? `<button type="button" class="sys-req-chip js-fb-trace-req" data-req-id="${escapeHtml(e.requestId)}" title="点击联动定位服务端异常日志">${escapeHtml(e.requestId)} ↗</button>` : ""}
             <span class="muted-text">${escapeHtml(String(e.time || "").slice(11, 19))}</span>
             ${e.message ? `<div class="muted-text" style="margin-top:2px;">${escapeHtml(e.message)}</div>` : ""}
           </div>

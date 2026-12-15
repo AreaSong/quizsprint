@@ -326,7 +326,7 @@ export const mountDecisionLab = (root, opts = {}) => {
             ${caseDef.conditions.map((condName, ri) => `
               <tr>
                 <td><strong>${escapeHtml(condName)}</strong></td>
-                ${cols.map((c, ci) => `<td style="text-align:center;"><button type="button" class="dec-cell-btn ${c.conds[ri] === "-" ? "is-dash" : ""}" data-dec-cond="${ci}:${ri}" ${disAttr}>${escapeHtml(c.conds[ri])}</button></td>`).join("")}
+                ${cols.map((c, ci) => `<td style="text-align:center;"><button type="button" class="dec-cell-btn ${c.conds[ri] === "-" ? "is-dash" : ""}" data-dec-cond="${ci}:${ri}" title="点击切换条件取值（Y / N / -）" aria-label="切换条件「${escapeHtml(condName)}」规则列 ${escapeHtml(c.id)} 取值" ${disAttr}>${escapeHtml(c.conds[ri])}</button></td>`).join("")}
               </tr>
             `).join("")}
             ${caseDef.actions.map((actName, ai) => `

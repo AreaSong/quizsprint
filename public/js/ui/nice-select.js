@@ -2,7 +2,7 @@ import { notifyPopoverOpen, onOtherPopoverOpen } from "./surfaces.js";
 
 const CHEVRON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;opacity:.62;"><polyline points="6 9 12 15 18 9"></polyline></svg>';
 const CHECK_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><polyline points="20 6 9 17 4 12"></polyline></svg>';
-const STYLE_KEYS = ["width", "minWidth", "maxWidth", "flex", "height", "padding", "fontSize", "marginTop", "marginBottom"];
+const STYLE_KEYS = ["width", "minWidth", "maxWidth", "flex", "height", "padding", "fontSize", "marginTop", "marginBottom", "marginLeft", "marginRight", "alignSelf"];
 
 const triggerMap = new WeakMap();
 let activeState = null;
@@ -18,11 +18,11 @@ const copyInlineStyle = (sel, btn) => {
 const syncTrigger = (sel) => {
   const btn = triggerMap.get(sel);
   if (!btn) return;
-  const opt = sel.options[sel.selectedIndex] || sel.options[0];
+  const opt = sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
   const label = opt ? opt.textContent.trim() : "请选择";
   const labelEl = btn.firstElementChild;
   if (labelEl) labelEl.textContent = label;
-  const classes = [...sel.classList].filter((c) => c !== "qs-native-select");
+  const classes = [...sel.classList].filter((c) => c !== "qs-native-select" && !c.startsWith("js-"));
   if (activeState?.sel === sel) classes.push("is-open");
   if (btn.classList.contains("is-invalid") && !classes.includes("is-invalid")) classes.push("is-invalid");
   btn.className = `qs-select-trigger ${classes.join(" ")}`.trim();
@@ -31,6 +31,8 @@ const syncTrigger = (sel) => {
   btn.hidden = Boolean(sel.hidden || sel.style.display === "none");
   if (activeState?.sel === sel && (btn.disabled || btn.hidden)) closeMenu();
   btn.setAttribute("aria-label", sel.getAttribute("aria-label") || label);
+  if (sel.required) btn.setAttribute("aria-required", "true");
+  else btn.removeAttribute("aria-required");
   if (sel.dataset?.qtype !== undefined) btn.dataset.qtype = sel.dataset.qtype;
   else delete btn.dataset.qtype;
   const nativeTip = sel.getAttribute("title");
@@ -55,14 +57,24 @@ const closeMenu = ({ restoreFocus = false } = {}) => {
 
 const positionMenu = (btn, menu) => {
   const rect = btn.getBoundingClientRect();
-  const minW = Math.min(Math.max(Math.round(rect.width), 148), window.innerWidth - 20);
+  const vw = window.visualViewport?.width || window.innerWidth;
+  const vh = window.visualViewport?.height || window.innerHeight;
+  const pad = 10;
+  const gap = 6;
+  const minW = Math.min(Math.max(Math.round(rect.width), 148), vw - pad * 2);
   menu.style.minWidth = `${minW}px`;
-  menu.style.maxWidth = `${Math.min(360, window.innerWidth - 20)}px`;
-  const mh = Math.min(280, menu.scrollHeight || 180);
-  const spaceBelow = window.innerHeight - rect.bottom - 10;
-  const openUp = spaceBelow < mh && rect.top > mh + 12;
-  const top = openUp ? Math.max(8, rect.top - mh - 6) : Math.min(window.innerHeight - mh - 8, rect.bottom + 6);
-  const left = Math.max(10, Math.min(rect.left, window.innerWidth - Math.max(minW, menu.offsetWidth || minW) - 10));
+  menu.style.maxWidth = `${Math.min(360, vw - pad * 2)}px`;
+  const naturalH = Math.min(280, menu.scrollHeight || 180);
+  const spaceBelow = Math.max(0, vh - rect.bottom - gap - pad);
+  const spaceAbove = Math.max(0, rect.top - gap - pad);
+  const openUp = spaceBelow < naturalH && spaceAbove > spaceBelow;
+  const availH = Math.max(96, Math.min(280, openUp ? spaceAbove : spaceBelow));
+  const mh = Math.min(naturalH, availH);
+  menu.style.maxHeight = `${Math.floor(availH)}px`;
+  const top = openUp
+    ? Math.max(pad, rect.top - mh - gap)
+    : Math.max(pad, Math.min(vh - mh - pad, rect.bottom + gap));
+  const left = Math.max(pad, Math.min(rect.left, vw - Math.max(minW, menu.offsetWidth || minW) - pad));
   menu.style.top = `${Math.round(top)}px`;
   menu.style.left = `${Math.round(left)}px`;
   menu.style.transformOrigin = openUp ? "bottom left" : "top left";
@@ -77,10 +89,15 @@ const syncActiveOption = () => {
 
 const commitOption = (sel, opt) => {
   const prev = sel.value;
-  sel.value = opt.value;
+  const prevIdx = sel.selectedIndex;
+  sel.selectedIndex = opt.index;
+  if (sel.value !== opt.value) sel.value = opt.value;
   closeMenu({ restoreFocus: true });
   syncTrigger(sel);
-  if (prev !== opt.value) sel.dispatchEvent(new Event("change", { bubbles: true }));
+  if (prev !== opt.value || prevIdx !== sel.selectedIndex) {
+    sel.dispatchEvent(new Event("input", { bubbles: true }));
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+  }
 };
 
 const openMenu = (sel, btn) => {
@@ -125,6 +142,7 @@ const openMenu = (sel, btn) => {
 
   [...sel.children].forEach((child) => {
     if (child.tagName === "OPTGROUP") {
+      if (child.hidden) return;
       const grpDis = Boolean(child.disabled);
       if (child.label) {
         const grp = document.createElement("div");
@@ -153,7 +171,10 @@ const handleMenuKeydown = (e) => {
   const { items, sel } = activeState;
   if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); closeMenu({ restoreFocus: true }); return; }
   if (e.key === "Tab") { closeMenu(); return; }
-  if (!items.length) return;
+  if (!items.length) {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); closeMenu({ restoreFocus: true }); }
+    return;
+  }
   if (e.key === "ArrowDown") {
     e.preventDefault();
     e.stopPropagation();
@@ -195,7 +216,11 @@ const cleanupRemoved = (node) => {
 
 const enhanceSelect = (sel) => {
   if (shouldSkip(sel)) return;
-  if (triggerMap.has(sel)) return syncTrigger(sel);
+  const existing = triggerMap.get(sel);
+  if (existing) {
+    if (!existing.isConnected || existing.previousElementSibling !== sel) sel.after(existing);
+    return syncTrigger(sel);
+  }
   const btn = document.createElement("button");
   btn.type = "button";
   btn.setAttribute("aria-haspopup", "listbox");
@@ -279,10 +304,14 @@ export const initNiceSelects = () => {
 
   const mo = new MutationObserver((muts) => {
     for (const m of muts) {
-      const ownerSel = m.target instanceof Element ? m.target.closest("select") : null;
-      if (m.type === "attributes" && ownerSel) syncTrigger(ownerSel);
+      const targetEl = m.target instanceof Element ? m.target : m.target?.parentElement;
+      const ownerSel = targetEl ? targetEl.closest("select") : null;
+      if ((m.type === "attributes" || m.type === "characterData") && ownerSel) syncTrigger(ownerSel);
       else if (m.type === "childList") {
-        if (ownerSel) syncTrigger(ownerSel);
+        if (ownerSel) {
+          if (activeState?.sel === ownerSel) closeMenu();
+          syncTrigger(ownerSel);
+        }
         m.addedNodes.forEach((n) => scanRoot(n));
         m.removedNodes.forEach((n) => cleanupRemoved(n));
       }
@@ -292,8 +321,9 @@ export const initNiceSelects = () => {
   mo.observe(document.body, {
     childList: true,
     subtree: true,
+    characterData: true,
     attributes: true,
-    attributeFilter: ["hidden", "disabled", "class", "style", "title", "selected", "label", "aria-label", "data-qtype", "data-qs-tip"]
+    attributeFilter: ["hidden", "disabled", "required", "class", "style", "title", "selected", "label", "aria-label", "data-qtype", "data-qs-tip"]
   });
 
   document.addEventListener("mousedown", (e) => {
@@ -308,6 +338,7 @@ export const initNiceSelects = () => {
   }, true);
   onOtherPopoverOpen(() => activeState?.menu || null, closeMenu);
   window.addEventListener("resize", () => closeMenu());
+  window.visualViewport?.addEventListener("resize", () => closeMenu());
   window.addEventListener("hashchange", () => closeMenu());
   window.addEventListener("scroll", (e) => {
     if (activeState && e.target !== activeState.menu && !activeState.menu.contains(e.target)) closeMenu();

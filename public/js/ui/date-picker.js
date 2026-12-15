@@ -36,6 +36,20 @@ export const formatDateValue = (parts, isDateTime = false) => {
   return isDateTime ? `${ymd}T${pad2(parts.hour)}:${pad2(parts.minute)}` : ymd;
 };
 
+/** 将标准 date / datetime-local 字符串约束在 min / max 边界内（纯东八区 wall-clock 字符串比较） */
+export const clampDateTimeToBounds = (value, minRaw, maxRaw) => {
+  const v = String(value || "").trim();
+  if (!v) return "";
+  const isDateOnly = v.length === 10;
+  const minStr = String(minRaw || "").trim();
+  const minB = minStr ? (isDateOnly ? minStr.slice(0, 10) : (minStr.length >= 16 ? minStr.slice(0, 16) : (minStr.length === 10 ? `${minStr}T00:00` : ""))) : "";
+  if (minB && v < minB) return minB;
+  const maxStr = String(maxRaw || "").trim();
+  const maxB = maxStr ? (isDateOnly ? maxStr.slice(0, 10) : (maxStr.length >= 16 ? maxStr.slice(0, 16) : (maxStr.length === 10 ? `${maxStr}T23:59` : ""))) : "";
+  if (maxB && v > maxB) return maxB;
+  return v;
+};
+
 /** 生成触发按钮上展示的友好日期文案 */
 export const formatDateDisplay = (raw, isDateTime = false) => {
   const p = parseDateValue(raw, isDateTime);
@@ -76,7 +90,7 @@ let nativeValSetter = null;
 const isTargetInput = (el) =>
   el instanceof HTMLInputElement && (el.type === "date" || el.type === "datetime-local") && el.dataset.nativeDate === undefined;
 
-const STYLE_KEYS = ["width", "minWidth", "maxWidth", "flex", "height", "fontSize", "marginTop", "marginBottom"];
+const STYLE_KEYS = ["width", "minWidth", "maxWidth", "flex", "height", "padding", "fontSize", "marginTop", "marginBottom", "marginLeft", "marginRight", "alignSelf"];
 
 const copyInlineStyle = (inp, btn) => {
   btn.style.cssText = "";
@@ -93,7 +107,7 @@ const syncTrigger = (inp) => {
   const placeholder = inp.getAttribute("placeholder") || (isDt ? "选择日期与时间" : "选择日期");
   const labelEl = btn.firstElementChild;
   if (labelEl) labelEl.textContent = shown || placeholder;
-  const classes = [...inp.classList].filter((c) => c !== "qs-native-date");
+  const classes = [...inp.classList].filter((c) => c !== "qs-native-date" && !c.startsWith("js-"));
   if (!shown) classes.push("is-empty");
   if (inp.readOnly) classes.push("is-readonly");
   if (activeState?.inp === inp) classes.push("is-open");
@@ -104,6 +118,8 @@ const syncTrigger = (inp) => {
   btn.hidden = Boolean(inp.hidden || inp.style.display === "none");
   if (activeState?.inp === inp && (btn.disabled || btn.hidden || inp.readOnly)) closePicker();
   btn.setAttribute("aria-label", inp.getAttribute("aria-label") || (shown || placeholder));
+  if (inp.required) btn.setAttribute("aria-required", "true");
+  else btn.removeAttribute("aria-required");
   const nativeTip = inp.getAttribute("title");
   if (nativeTip) {
     inp.dataset.qsTip = nativeTip;
@@ -116,31 +132,40 @@ const syncTrigger = (inp) => {
 
 const commitInputValue = (inp, val) => {
   const prev = inp.value;
-  if (nativeValSetter) nativeValSetter.call(inp, val);
-  else inp.value = val;
+  const nextVal = val ? clampDateTimeToBounds(val, inp.min, inp.max) : "";
+  if (nativeValSetter) nativeValSetter.call(inp, nextVal);
+  else inp.value = nextVal;
   syncTrigger(inp);
-  if (prev !== val) {
+  if (prev !== nextVal) {
     inp.dispatchEvent(new Event("input", { bubbles: true }));
     inp.dispatchEvent(new Event("change", { bubbles: true }));
   }
+  return nextVal;
 };
 
 const positionPop = (btn, pop) => {
   const rect = btn.getBoundingClientRect();
-  const pw = pop.offsetWidth || 286;
-  const ph = pop.offsetHeight || 310;
+  const vw = window.visualViewport?.width || window.innerWidth;
+  const vh = window.visualViewport?.height || window.innerHeight;
   const pad = 10;
-  const spaceBelow = window.innerHeight - rect.bottom - pad;
-  const openUp = spaceBelow < ph && rect.top > ph + pad;
-  const top = openUp ? Math.max(pad, rect.top - ph - 6) : Math.min(window.innerHeight - ph - pad, rect.bottom + 6);
-  const left = Math.max(pad, Math.min(rect.left, window.innerWidth - pw - pad));
+  const maxH = Math.max(160, Math.floor(vh - pad * 2));
+  pop.style.maxHeight = `${maxH}px`;
+  const pw = pop.offsetWidth || 286;
+  const ph = Math.min(pop.offsetHeight || 310, maxH);
+  const spaceBelow = vh - rect.bottom - pad;
+  const openUp = spaceBelow < ph && rect.top > spaceBelow;
+  const top = openUp
+    ? Math.max(pad, rect.top - ph - 6)
+    : Math.max(pad, Math.min(vh - ph - pad, rect.bottom + 6));
+  const left = Math.max(pad, Math.min(rect.left, vw - pw - pad));
   pop.style.top = `${Math.round(top)}px`;
   pop.style.left = `${Math.round(left)}px`;
 };
 
-const closePicker = ({ restoreFocus = false } = {}) => {
+const closePicker = ({ restoreFocus = false, cancel = false } = {}) => {
   if (!activeState) return;
-  const { pop, inp, btn } = activeState;
+  const { pop, inp, btn, isDt, timeDirty, flushTime } = activeState;
+  if (!cancel && isDt && timeDirty && inp.isConnected && !inp.disabled && !inp.readOnly) flushTime?.();
   pop.remove();
   activeState = null;
   if (inp.isConnected) syncTrigger(inp);
@@ -217,8 +242,16 @@ const bindPopEvents = (state) => {
     const now = shanghaiNowParts();
     if (isMomentOutOfRange(inp, now, isDt)) return;
     const p = parseDateValue(`${now.date}T${now.hm}`, isDt);
+    state.timeDirty = false;
     commitInputValue(inp, formatDateValue(p, isDt));
     closePicker();
+  };
+  state.flushTime = () => {
+    const base = state.draft || parseDateValue(state.todayYmd, false);
+    const t = readTime();
+    state.draft = { ...base, ...t };
+    state.timeDirty = false;
+    commitInputValue(inp, formatDateValue(state.draft, true));
   };
   pop.addEventListener("click", (e) => {
     const nav = e.target.closest("[data-nav]")?.dataset.nav;
@@ -236,41 +269,43 @@ const bindPopEvents = (state) => {
       const base = parseDateValue(dayBtn.dataset.ymd, false);
       if (!base) return;
       const t = isDt ? readTime() : { hour: 0, minute: 0 };
-      state.draft = { ...base, ...t };
-      state.viewYear = base.year;
-      state.viewMonth = base.month;
-      commitInputValue(inp, formatDateValue(state.draft, isDt));
+      const committed = commitInputValue(inp, formatDateValue({ ...base, ...t }, isDt));
+      state.draft = parseDateValue(committed, isDt) || { ...base, ...t };
+      state.timeDirty = false;
+      state.viewYear = state.draft.year;
+      state.viewMonth = state.draft.month;
       if (!isDt) closePicker();
-      else renderPopBody(state);
+      else if (activeState === state) renderPopBody(state);
       return;
     }
     const act = e.target.closest("[data-act]")?.dataset.act;
-    if (act === "clear") { commitInputValue(inp, ""); closePicker(); }
+    if (act === "clear") { state.timeDirty = false; commitInputValue(inp, ""); closePicker(); }
     else if (act === "now") applyNow();
     else if (act === "ok") {
-      const fallback = parseDateValue(state.todayYmd, false);
-      const base = state.draft || fallback;
-      const t = readTime();
-      commitInputValue(inp, formatDateValue({ ...base, ...t }, true));
+      state.flushTime();
       closePicker();
     }
   });
+  pop.addEventListener("input", (e) => {
+    if (isDt && e.target.matches(".js-dp-hh, .js-dp-mm")) state.timeDirty = true;
+  });
   pop.addEventListener("change", (e) => {
-    if (!isDt || !e.target.matches(".js-dp-hh, .js-dp-mm")) return;
+    if (activeState !== state || !isDt || !e.target.matches(".js-dp-hh, .js-dp-mm")) return;
     const t = readTime();
+    const base = state.draft || parseDateValue(state.todayYmd, false);
+    const clamped = parseDateValue(clampDateTimeToBounds(formatDateValue({ ...base, ...t }, true), inp.min, inp.max), true) || { ...base, ...t };
     const hhEl = pop.querySelector(".js-dp-hh");
     const mmEl = pop.querySelector(".js-dp-mm");
-    if (hhEl) hhEl.value = pad2(t.hour);
-    if (mmEl) mmEl.value = pad2(t.minute);
-    const base = state.draft || parseDateValue(state.todayYmd, false);
-    state.draft = { ...base, ...t };
+    if (hhEl) hhEl.value = pad2(clamped.hour);
+    if (mmEl) mmEl.value = pad2(clamped.minute);
+    state.draft = clamped;
+    state.timeDirty = false;
     commitInputValue(inp, formatDateValue(state.draft, true));
   });
   pop.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || !isDt || !e.target.matches(".js-dp-hh, .js-dp-mm")) return;
     e.preventDefault();
-    const base = state.draft || parseDateValue(state.todayYmd, false);
-    commitInputValue(inp, formatDateValue({ ...base, ...readTime() }, true));
+    state.flushTime();
     closePicker({ restoreFocus: true });
   });
 };
@@ -289,6 +324,7 @@ const openPicker = (inp, btn) => {
   pop.setAttribute("aria-label", isDt ? "选择日期与时间" : "选择日期");
   const state = {
     inp, btn, pop, isDt,
+    timeDirty: false,
     todayYmd: now.date,
     draft: parsed || (isDt ? { ...fallback } : null),
     viewYear: (parsed || fallback).year,
@@ -306,7 +342,11 @@ const openPicker = (inp, btn) => {
 
 const enhanceDateInput = (inp) => {
   if (!isTargetInput(inp)) return;
-  if (triggerMap.has(inp)) return syncTrigger(inp);
+  const existing = triggerMap.get(inp);
+  if (existing) {
+    if (!existing.isConnected || existing.previousElementSibling !== inp) inp.after(existing);
+    return syncTrigger(inp);
+  }
   const btn = document.createElement("button");
   btn.type = "button";
   btn.setAttribute("aria-haspopup", "dialog");
@@ -373,9 +413,17 @@ const bindGlobalPickerListeners = () => {
     if (!(form instanceof HTMLFormElement)) return;
     queueMicrotask(() => { form.querySelectorAll("input.qs-native-date").forEach(syncTrigger); });
   }, true);
-  onOtherPopoverOpen(() => activeState?.pop || null, closePicker);
-  window.addEventListener("resize", closePicker);
-  window.addEventListener("hashchange", closePicker);
+  onOtherPopoverOpen(() => activeState?.pop || null, () => closePicker());
+  const handleViewportResize = () => {
+    if (!activeState) return;
+    const { pop, btn, inp } = activeState;
+    if (!inp.isConnected || !btn.isConnected) return closePicker();
+    if (pop.contains(document.activeElement)) { positionPop(btn, pop); return; }
+    closePicker();
+  };
+  window.addEventListener("resize", handleViewportResize);
+  window.visualViewport?.addEventListener("resize", handleViewportResize);
+  window.addEventListener("hashchange", () => closePicker());
   window.addEventListener("scroll", (e) => {
     if (activeState && e.target !== activeState.pop && !activeState.pop.contains(e.target)) closePicker();
   }, true);
@@ -385,7 +433,7 @@ const bindGlobalPickerListeners = () => {
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
-      closePicker({ restoreFocus: true });
+      closePicker({ restoreFocus: true, cancel: true });
     }
   }, { capture: true });
 };
@@ -425,7 +473,7 @@ export const initDatePickers = () => {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["hidden", "disabled", "readonly", "type", "class", "style", "title", "value", "aria-label", "placeholder", "data-qs-tip", "min", "max"]
+    attributeFilter: ["hidden", "disabled", "readonly", "required", "type", "class", "style", "title", "value", "aria-label", "placeholder", "data-qs-tip", "min", "max"]
   });
 
   bindGlobalPickerListeners();

@@ -89,10 +89,10 @@ export const bindAndRestoreExamInputs = (container, questions, answers, persistD
     if (t === "7") { bindOrderCard(card, q, answers, persistDraft); continue; }
     if (t === "8" && (q.matchLefts || []).length) {
       const pairMap = Object.fromEntries(saved.map(parseMatchPair).filter((p) => p.left).map((p) => [p.left, p.right]));
-      const sels = [...card.querySelectorAll(".er-match-sel")];
+      const sels = [...card.querySelectorAll("select.er-match-sel")];
       sels.forEach((sel) => { if (pairMap[sel.dataset.left]) sel.value = pairMap[sel.dataset.left]; });
       card.addEventListener("change", (e) => {
-        if (!e.target.closest(".er-match-sel")) return;
+        if (!e.target.closest("select.er-match-sel")) return;
         answers[q.id] = sels.filter((s) => s.value).map((s) => `${s.dataset.left} => ${s.value}`);
         persistDraft();
       });

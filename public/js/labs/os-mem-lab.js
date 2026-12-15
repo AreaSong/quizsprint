@@ -79,7 +79,10 @@ const renderMemVisual = (caseDef, sol, state) => {
       <table class="pert-grid-table"><thead><tr><th>行\\列</th>${Array.from({ length: bmCols }, (_, c) => `<th>${c + baseIdx}</th>`).join("")}</tr></thead>
       <tbody>${sol.grid.map((rowArr, r) => `<tr><th>${r + baseIdx}</th>${rowArr.map((bit, c) => {
         const picked = hasPick && Number(state.row) === r + baseIdx && Number(state.col) === c + baseIdx;
-        return `<td><button type="button" class="dec-cell-btn os-bm-cell ${bit ? "is-occ" : ""} ${picked ? "is-dash" : ""}" data-bm-r="${r + baseIdx}" data-bm-c="${c + baseIdx}">${bit}</button></td>`;
+        const rowNo = r + baseIdx;
+        const colNo = c + baseIdx;
+        const tip = `第 ${rowNo} 行第 ${colNo} 列（${bit ? "已占" : "空闲"}），点击选中`;
+        return `<td><button type="button" class="dec-cell-btn os-bm-cell ${bit ? "is-occ" : ""} ${picked ? "is-dash" : ""}" data-bm-r="${rowNo}" data-bm-c="${colNo}" data-qs-tip="${tip}" aria-label="${tip}">${bit}</button></td>`;
       }).join("")}</tr>`).join("")}</tbody></table>
     </div>
   `;

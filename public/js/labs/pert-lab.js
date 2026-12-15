@@ -114,7 +114,7 @@ const buildQuickTablesHtml = (graph, sol, state, readOnly = false, tabbed = fals
         <td>${escapeHtml(String(e.from))}→${escapeHtml(String(e.to))}${e.dummy ? "<span class=\"muted-text\">(虚)</span>" : ""}</td>
         <td>${isQuiz ? dur : `<input type="number" min="0" max="99" class="pert-mini-in" data-s-dur="${eid}" value="${dur}" ${e.dummy ? "disabled" : ""}>`}</td>
         <td>${isQuiz ? `<input type="number" class="pert-mini-in ${tfCls}" data-q-edge="${eid}" value="${escapeHtml(u.tf ?? "")}" placeholder="?" ${disAttr}>` : eSol.tf}</td>
-        <td>${isQuiz ? `<input type="checkbox" data-q-crit="${eid}" ${state.userCrit.has(e.id) ? "checked" : ""} ${disAttr}>` : (eSol.critical ? "✓" : "·")}</td>
+        <td>${isQuiz ? `<input type="checkbox" data-q-crit="${eid}" aria-label="标记活动 ${eid} 为关键路径" ${state.userCrit.has(e.id) ? "checked" : ""} ${disAttr}>` : (eSol.critical ? "✓" : "·")}</td>
       </tr>
     `;
   }).join("");

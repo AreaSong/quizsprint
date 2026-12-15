@@ -159,7 +159,7 @@ export const buildUsersRowsHtml = (pageUsers, me, selectedIds, isSuperAdmin) => 
     });
     return `
       <tr data-uid="${escapeHtml(u.id)}">
-        <td data-label="选择"><input type="checkbox" class="manage-chk js-usr-chk" value="${escapeHtml(u.id)}" ${checked}></td>
+        <td data-label="选择"><input type="checkbox" class="manage-chk js-usr-chk" value="${escapeHtml(u.id)}" ${checked} aria-label="选择用户 ${escapeHtml(u.username || u.nickname || "")}"></td>
         <td data-label="用户名">
           <div class="row-gap" style="gap:5px;flex-wrap:wrap;">
             <code>${escapeHtml(u.username)}</code>

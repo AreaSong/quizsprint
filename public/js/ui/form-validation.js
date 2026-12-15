@@ -6,7 +6,7 @@ let notifiedInTick = false;
 const extractLabelText = (lbl) => {
   if (!lbl || typeof lbl.cloneNode !== "function") return "";
   const clone = lbl.cloneNode(true);
-  clone.querySelectorAll?.("input, select, textarea, button, datalist, .qs-select-trigger, .qs-date-trigger").forEach((n) => n.remove());
+  clone.querySelectorAll?.("input, select, textarea, button, datalist, .qs-select-trigger, .qs-date-trigger, .muted-text").forEach((n) => n.remove());
   const txt = String(clone.textContent || "").replace(/\s+/g, " ").replace(/[：:*（(].*$/, "").trim();
   return txt && txt.length <= 24 ? txt : "";
 };
@@ -44,8 +44,9 @@ export const formatValidityMessage = (el) => {
     if (el.type === "email") return `${tag}请输入有效的邮箱地址`;
     return `${tag}格式不正确`;
   }
-  if (v.rangeUnderflow) return `${tag}不能小于 ${el.min}`;
-  if (v.rangeOverflow) return `${tag}不能大于 ${el.max}`;
+  const fmtBound = (raw) => (el.type === "datetime-local" ? String(raw || "").replace("T", " ") : String(raw || ""));
+  if (v.rangeUnderflow) return `${tag}不能小于 ${fmtBound(el.min)}`;
+  if (v.rangeOverflow) return `${tag}不能大于 ${fmtBound(el.max)}`;
   if (v.stepMismatch) return el.step && el.step !== "any" ? `${tag}需按 ${el.step} 的步长填写` : `${tag}数值步长不符合要求`;
   if (v.tooShort) return `${tag}至少需要 ${el.minLength} 个字符`;
   if (v.tooLong) return `${tag}不能超过 ${el.maxLength} 个字符`;
@@ -63,6 +64,15 @@ export const resolveVisibleFocusTarget = (el) => {
     if (next && (next.classList?.contains("qs-select-trigger") || next.classList?.contains("qs-date-trigger"))) return next;
   }
   return el;
+};
+
+/** 若无效字段位于折叠收起的 details 内，自动展开所有祖先 details 确保可见可聚焦 */
+export const expandAncestorDetails = (el) => {
+  let cur = el?.parentElement || null;
+  while (cur) {
+    if (cur.tagName === "DETAILS" && !cur.open) cur.open = true;
+    cur = cur.parentElement || null;
+  }
 };
 
 const invalidCleanups = new WeakMap();
@@ -100,6 +110,7 @@ export const initGlobalFormValidation = () => {
     queueMicrotask(() => { notifiedInTick = false; });
 
     const focusTarget = resolveVisibleFocusTarget(el);
+    expandAncestorDetails(focusTarget);
     markInvalidVisual(el, focusTarget);
     try { focusTarget?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); } catch {}
     try { focusTarget?.focus?.(); } catch {}

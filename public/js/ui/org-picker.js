@@ -116,7 +116,7 @@ export const mountCascadeOrgFilter = (host, units = [], { value = "", includeUna
       ${classes.length ? selHtml("class", "全部班级", classes, state.class) : ""}
     </div>`;
 
-    host.querySelectorAll(".js-org-lvl").forEach((sel) => sel.addEventListener("change", (e) => {
+    host.querySelectorAll("select.js-org-lvl").forEach((sel) => sel.addEventListener("change", (e) => {
       const lvl = sel.dataset.lvl;
       const val = e.target.value;
       if (val === "__NONE__") {

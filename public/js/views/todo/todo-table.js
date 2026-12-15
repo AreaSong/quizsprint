@@ -35,9 +35,9 @@ const renderBulkBarHtml = (selCount) => (selCount > 0
         <button type="button" class="qtf-icon-btn js-bulk-st" data-st="done">已完成</button>
       </div>
       <div class="qtt-bulk-grp">
-        <button type="button" class="qtf-icon-btn js-bulk-pri" data-pri="p0">P0</button>
-        <button type="button" class="qtf-icon-btn js-bulk-pri" data-pri="p1">P1</button>
-        <button type="button" class="qtf-icon-btn js-bulk-pri" data-pri="p2">P2</button>
+        <button type="button" class="qtf-icon-btn js-bulk-pri" data-pri="p0" title="批量设为 P0（最高优先）">P0</button>
+        <button type="button" class="qtf-icon-btn js-bulk-pri" data-pri="p1" title="批量设为 P1（重要）">P1</button>
+        <button type="button" class="qtf-icon-btn js-bulk-pri" data-pri="p2" title="批量设为 P2（常规）">P2</button>
       </div>
       <button type="button" id="qtt-bulk-ai" class="qs-btn qs-btn--ghost qs-btn--sm">复制给 AI</button>
       <button type="button" id="qtt-bulk-cl" class="qs-btn qs-btn--ghost qs-btn--sm">生成日志</button>
@@ -143,7 +143,7 @@ export const renderUnifiedListHtml = (list, state, voteCounts = {}) => {
                 const votes = voteCounts?.[it.key] || 0;
                 return `
                   <tr class="qtt-tr ${it.done ? "is-done" : ""} ${state.selectedId === it.id ? "is-selected" : ""}" data-card-id="${escapeHtml(it.id)}">
-                    <td><input type="checkbox" class="qtp-chk js-qtt-chk" data-id="${escapeHtml(it.id)}" ${selSet.has(it.id) ? "checked" : ""}></td>
+                    <td><input type="checkbox" class="qtp-chk js-qtt-chk" data-id="${escapeHtml(it.id)}" ${selSet.has(it.id) ? "checked" : ""} aria-label="选择 #${it.num}"></td>
                     <td class="qtt-num">#${it.num}</td>
                     <td><span class="qtt-st-pill is-${st.tone}">${st.label}</span></td>
                     <td>${it.priority ? `<span class="cl-todo-pri is-${it.priority}">${it.priority.toUpperCase()}</span>` : '<span class="muted-text">-</span>'}</td>

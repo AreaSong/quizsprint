@@ -188,15 +188,27 @@ export const attachSearchSuggest = (input, {
   const positionPop = () => {
     const r = anchor.getBoundingClientRect();
     if (!r.width || !r.height) { close(); return; }
-    const width = Math.min(Math.max(r.width, minWidth), Math.min(460, window.innerWidth - 20));
-    const left = Math.max(10, Math.min(window.innerWidth - width - 10, r.left));
-    const spaceBelow = window.innerHeight - r.bottom - 12;
-    const popH = Math.min(pop.offsetHeight || 260, 360);
-    const showAbove = spaceBelow < Math.min(popH, 210) && r.top > spaceBelow + 40;
+    const vw = window.visualViewport?.width || window.innerWidth;
+    const vh = window.visualViewport?.height || window.innerHeight;
+    const pad = 10;
+    const gap = 6;
+    const width = Math.min(Math.max(r.width, minWidth), Math.min(460, vw - pad * 2));
+    const left = Math.max(pad, Math.min(vw - width - pad, r.left));
+    const spaceBelow = Math.max(0, vh - r.bottom - gap - pad);
+    const spaceAbove = Math.max(0, r.top - gap - pad);
+    const headH = pop.querySelector(".qs-sbox-head")?.offsetHeight || 30;
+    const listEl = pop.querySelector(".qs-sbox-list");
+    const naturalH = Math.min(pop.scrollHeight || 260, 360);
+    const showAbove = spaceBelow < Math.min(naturalH, 210) && spaceAbove > spaceBelow + 24;
+    const availH = Math.max(110, Math.min(360, showAbove ? spaceAbove : spaceBelow));
+    if (listEl) listEl.style.maxHeight = `${Math.max(72, Math.floor(availH - headH))}px`;
+    const popH = Math.min(naturalH, availH);
     pop.classList.toggle("is-above", showAbove);
     pop.style.width = `${Math.round(width)}px`;
     pop.style.left = `${Math.round(left)}px`;
-    pop.style.top = showAbove ? `${Math.max(10, Math.round(r.top - popH - 6))}px` : `${Math.round(r.bottom + 6)}px`;
+    pop.style.top = showAbove
+      ? `${Math.max(pad, Math.round(r.top - popH - gap))}px`
+      : `${Math.max(pad, Math.min(vh - popH - pad, Math.round(r.bottom + gap)))}px`;
   };
 
   const close = () => {
@@ -362,6 +374,7 @@ export const attachSearchSuggest = (input, {
     positionPop();
   };
   window.addEventListener("resize", onReposition, { passive: true, signal });
+  window.visualViewport?.addEventListener("resize", onReposition, { passive: true, signal });
   window.addEventListener("scroll", onReposition, { passive: true, capture: true, signal });
   onOtherPopoverOpen(pop, close, signal);
   signal?.addEventListener("abort", () => { close(); pop.remove(); delete input._qsSuggestCtrl; }, { once: true });

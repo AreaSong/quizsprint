@@ -65,8 +65,8 @@ const buildExamSetupHtml = (bankName, allQuestions) => {
     .map(([k, label]) => `
       <div class="row-gap" style="justify-content:space-between;" data-type-row="${k}">
         <span style="min-width:110px;">${label}（共 ${counts[k]} 题）</span>
-        <label class="row-gap" style="font-weight:400;">抽 <input class="ex-tc-cnt" data-type="${k}" type="number" min="0" max="${counts[k]}" value="${Math.min(5, counts[k])}" style="width:68px;"> 题</label>
-        <label class="row-gap" style="font-weight:400;">每题 <input class="ex-tc-score" data-type="${k}" type="number" min="0.5" step="0.5" value="2" style="width:68px;"> 分</label>
+        <label class="row-gap" style="font-weight:400;">抽 <input class="ex-tc-cnt" data-type="${k}" type="number" min="0" max="${counts[k]}" value="${Math.min(5, counts[k])}" aria-label="${label}抽题数量" style="width:68px;"> 题</label>
+        <label class="row-gap" style="font-weight:400;">每题 <input class="ex-tc-score" data-type="${k}" type="number" min="0.5" step="0.5" value="2" aria-label="${label}每题分值" style="width:68px;"> 分</label>
       </div>
     `).join("");
 
@@ -151,9 +151,17 @@ export const mountExamSetup = ({ container, bankName, allQuestions, bankState, o
     return rounded;
   };
 
+  const syncModeInputs = (byType) => {
+    quickBox.hidden = byType;
+    typeBox.hidden = !byType;
+    quickBox.querySelectorAll("input, select").forEach((el) => { el.disabled = byType; });
+    typeBox.querySelectorAll("input, select").forEach((el) => { el.disabled = !byType; });
+  };
+  syncModeInputs(false);
+
   container.querySelectorAll('input[name="ex-mode"]').forEach((r) => r.addEventListener("change", () => {
     const byType = r.value === "byType" && r.checked;
-    quickBox.hidden = byType; typeBox.hidden = !byType;
+    syncModeInputs(byType);
     passEl.value = String(Math.max(1, Math.round((byType ? calcTypePreview() : 100) * 0.6)));
   }));
   typeBox?.addEventListener("input", () => { passEl.value = String(Math.max(1, Math.round(calcTypePreview() * 0.6))); });

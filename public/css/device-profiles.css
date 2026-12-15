@@ -86,6 +86,9 @@ button.dp-badge-btn:focus-visible {
   filter: brightness(1.06);
   outline: none;
 }
+button.dp-badge-btn:focus-visible {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
 
 .dp-badge-time {
   font-size: 0.7rem;

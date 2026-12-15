@@ -45,14 +45,24 @@ const readListValues = (inp) => {
 
 const positionMenu = (inp, menu) => {
   const rect = inp.getBoundingClientRect();
-  const minW = Math.min(Math.max(Math.round(rect.width), 160), window.innerWidth - 20);
+  const vw = window.visualViewport?.width || window.innerWidth;
+  const vh = window.visualViewport?.height || window.innerHeight;
+  const pad = 10;
+  const gap = 5;
+  const minW = Math.min(Math.max(Math.round(rect.width), 160), vw - pad * 2);
   menu.style.minWidth = `${minW}px`;
-  menu.style.maxWidth = `${Math.min(360, window.innerWidth - 20)}px`;
-  const mh = Math.min(230, menu.scrollHeight || 160);
-  const spaceBelow = window.innerHeight - rect.bottom - 10;
-  const openUp = spaceBelow < mh && rect.top > mh + 12;
-  const top = openUp ? Math.max(8, rect.top - mh - 5) : Math.min(window.innerHeight - mh - 8, rect.bottom + 5);
-  const left = Math.max(10, Math.min(rect.left, window.innerWidth - Math.max(minW, menu.offsetWidth || minW) - 10));
+  menu.style.maxWidth = `${Math.min(360, vw - pad * 2)}px`;
+  const naturalH = Math.min(230, menu.scrollHeight || 160);
+  const spaceBelow = Math.max(0, vh - rect.bottom - gap - pad);
+  const spaceAbove = Math.max(0, rect.top - gap - pad);
+  const openUp = spaceBelow < naturalH && spaceAbove > spaceBelow;
+  const availH = Math.max(88, Math.min(230, openUp ? spaceAbove : spaceBelow));
+  const mh = Math.min(naturalH, availH);
+  menu.style.maxHeight = `${Math.floor(availH)}px`;
+  const top = openUp
+    ? Math.max(pad, rect.top - mh - gap)
+    : Math.max(pad, Math.min(vh - mh - pad, rect.bottom + gap));
+  const left = Math.max(pad, Math.min(rect.left, vw - Math.max(minW, menu.offsetWidth || minW) - pad));
   menu.style.top = `${Math.round(top)}px`;
   menu.style.left = `${Math.round(left)}px`;
 };
@@ -87,7 +97,7 @@ const syncActiveRow = () => {
 };
 
 const renderMenu = (inp, { showAllOnExact = false } = {}) => {
-  if (!inp.isConnected || inp.disabled || inp.readOnly) return closeMenu();
+  if (!inp.isConnected || inp.disabled || inp.readOnly || inp.hidden) return closeMenu();
   const rawList = readListValues(inp);
   const valLow = String(inp.value || "").trim().toLowerCase();
   const exactMatch = showAllOnExact && valLow && rawList.some((x) => String(x || "").trim().toLowerCase() === valLow);
@@ -110,7 +120,7 @@ const renderMenu = (inp, { showAllOnExact = false } = {}) => {
     const span = document.createElement("span");
     appendHighlightedText(span, val, exactMatch ? "" : inp.value);
     btn.appendChild(span);
-    btn.addEventListener("mousedown", (e) => {
+    btn.addEventListener("click", (e) => {
       e.preventDefault();
       pickOption(inp, val);
     });
@@ -124,7 +134,7 @@ const renderMenu = (inp, { showAllOnExact = false } = {}) => {
     notifyPopoverOpen(menu, inp);
     document.body.appendChild(menu);
   }
-  activeState = { inp, menu, items, idx: -1 };
+  activeState = { inp, menu, items, idx: -1, showAllOnExact };
   inp.setAttribute("aria-expanded", "true");
   positionMenu(inp, menu);
 };
@@ -162,9 +172,12 @@ const enhanceInput = (inp) => {
       e.preventDefault();
       activeState.idx = (activeState.idx - 1 + activeState.items.length) % activeState.items.length;
       syncActiveRow();
+    } else if (e.key === "Tab") {
+      closeMenu();
     } else if (e.key === "Enter" && activeState.idx >= 0) {
       e.preventDefault();
       e.stopPropagation();
+      e.stopImmediatePropagation();
       pickOption(inp, activeState.items[activeState.idx]);
     }
   });
@@ -184,7 +197,8 @@ export const initDatalistEnhance = () => {
 
   const mo = new MutationObserver((muts) => {
     let refreshActive = false;
-    const activeListId = activeState?.inp?.dataset?.qsList || "";
+    const activeInp = activeState?.inp || (document.activeElement instanceof HTMLInputElement && document.activeElement.dataset?.qsList ? document.activeElement : null);
+    const activeListId = activeInp?.dataset?.qsList || "";
     for (const m of muts) {
       if (m.type === "attributes") {
         if (m.target instanceof HTMLInputElement && m.target.hasAttribute("list")) enhanceInput(m.target);
@@ -197,13 +211,25 @@ export const initDatalistEnhance = () => {
         if (activeListId && m.target instanceof Element && m.target.closest("datalist")?.id === activeListId) refreshActive = true;
       }
     }
-    if (activeState && !activeState.inp.isConnected) closeMenu();
-    else if (refreshActive && activeState?.inp) renderMenu(activeState.inp);
+    if (activeState && (!activeState.inp.isConnected || activeState.inp.disabled || activeState.inp.readOnly || activeState.inp.hidden)) closeMenu();
+    else if (refreshActive && activeState?.inp) renderMenu(activeState.inp, { showAllOnExact: Boolean(activeState.showAllOnExact) });
+    else if (refreshActive && activeInp?.isConnected) renderMenu(activeInp, { showAllOnExact: true });
   });
-  mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["list", "value", "disabled"] });
+  mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["list", "value", "disabled", "readonly", "hidden"] });
 
+  document.addEventListener("mousedown", (e) => {
+    if (!activeState) return;
+    if (!activeState.menu.contains(e.target) && !activeState.inp.contains(e.target)) closeMenu();
+  });
   onOtherPopoverOpen(() => activeState?.menu || null, closeMenu);
-  window.addEventListener("resize", closeMenu);
+  const handleViewportResize = () => {
+    if (!activeState) return;
+    if (!activeState.inp.isConnected) return closeMenu();
+    if (document.activeElement === activeState.inp) { positionMenu(activeState.inp, activeState.menu); return; }
+    closeMenu();
+  };
+  window.addEventListener("resize", handleViewportResize);
+  window.visualViewport?.addEventListener("resize", handleViewportResize);
   window.addEventListener("hashchange", closeMenu);
   window.addEventListener("scroll", (e) => {
     if (activeState && e.target !== activeState.menu && !activeState.menu.contains(e.target)) closeMenu();

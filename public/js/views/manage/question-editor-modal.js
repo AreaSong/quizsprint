@@ -88,7 +88,7 @@ const buildEditorShellHtml = (seed, isNew, isClone, imageCount, ansImgCount, cha
           <label id="ed-opt-wrap"><span id="ed-opt-label">选项（每行一个；填空/简答/实操/拖动题留空）</span><textarea id="ed-options" rows="4">${escapeHtml(formatOptionTextForEditor(seed))}</textarea></label>
           <label>
             <span id="ed-ans-label">答案</span>
-            <textarea id="ed-answers" rows="4" required placeholder="输入标准答案...">${escapeHtml(ansVal)}</textarea>
+            <textarea id="ed-answers" rows="4" required aria-label="参考答案" placeholder="输入标准答案...">${escapeHtml(ansVal)}</textarea>
             <span id="ed-ans-hint" class="muted-text" style="font-size:0.7188rem;font-weight:400;"></span>
           </label>
           <div>
@@ -285,6 +285,11 @@ export const openQuestionEditorModal = (modal, { bankId, item, cloneFrom = null,
     } catch (err) { if (!sig.aborted) showToast(err.message, "bad"); }
   };
 
+  modal.querySelector('#ed-form button[type="submit"]')?.addEventListener("click", () => {
+    if (previewOn && (!modal.querySelector("#ed-title")?.value.trim() || !modal.querySelector("#ed-answers")?.value.trim())) {
+      modal.querySelector("#ed-toggle-preview")?.click();
+    }
+  }, { signal: sig });
   modal.querySelector("#ed-form").addEventListener("submit", (e) => { e.preventDefault(); submitQuestion(false); }, { signal: sig });
   modal.querySelector("#ed-save-next")?.addEventListener("click", () => submitQuestion(true), { signal: sig });
 };

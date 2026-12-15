@@ -202,7 +202,7 @@
   .search-bar-btns .qs-btn { width: 100%; justify-content: center; padding: 0 6px; font-size: 0.78rem; }
   .manage-filters-group { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; }
   .manage-filters-group .qs-select-trigger { width: 100%; min-width: 0; padding: 4px 7px; font-size: 0.76rem; }
-  #search-input, #f-kw, #imp-bank, #imp-chapter { min-width: 0 !important; max-width: 100%; }
+  #search-input, #f-kw, #imp-bank, #imp-bank + .qs-select-trigger, #imp-chapter { min-width: 0 !important; max-width: 100%; }
   #search-input, #f-kw { flex: 1 1 100% !important; }
   .search-summary { padding: 10px 11px; gap: 8px; }
   .bank-card { padding: 12px 13px; gap: 9px; border-radius: 11px; }
@@ -210,7 +210,8 @@
   #m-stats-row::-webkit-scrollbar { display: none; }
   #m-stats-row > * { flex: none; }
   #m-foot { gap: 8px; }
-  #usr-kw { min-width: 0 !important; }
+  #usr-kw,
+  .qs-sbox:has(#usr-kw) { min-width: 0 !important; width: 100% !important; }
   .workbench-textarea { min-height: 180px; }
   .preview-scroll { max-height: none; }
 }
@@ -386,7 +387,8 @@
   #ses-stats::-webkit-scrollbar { display: none; }
   #ses-stats > * { flex: none; }
   .ll-toolbar > .row-gap { width: 100%; }
-  .ll-toolbar #ses-kw { flex: 1 1 100% !important; width: 100%; min-width: 0 !important; }
+  .ll-toolbar #ses-kw,
+  .ll-toolbar .qs-sbox:has(#ses-kw) { flex: 1 1 100% !important; width: 100% !important; min-width: 0 !important; }
 
   /* #security 登录轨迹与审计日志：风险左色条移至卡片 tr，不压住首列文字 */
   table.mobile-card-table tbody tr.ll-row.is-fail { border-left: 3px solid var(--bad, #dc2626); }
@@ -397,6 +399,7 @@
   .sys-fb-toolbar > .row-gap { width: 100%; justify-content: flex-start !important; flex-wrap: wrap; }
   .sys-fb-toolbar .sys-fpol-seg { flex: 1 1 100%; max-width: 100%; display: flex; }
   .sys-fb-toolbar .sys-fpol-seg .qs-seg-btn { flex: 1 1 0; justify-content: center; }
-  .sys-fb-toolbar #fb-filter-q { flex: 1 1 0; width: auto !important; min-width: 0; min-height: 36px; height: auto !important; }
+  .sys-fb-toolbar #fb-filter-q,
+  .sys-fb-toolbar .qs-sbox:has(#fb-filter-q) { flex: 1 1 0; width: auto !important; min-width: 0 !important; min-height: 36px; height: auto !important; }
   .sys-fb-toolbar #fb-search-btn { flex: none; }
 }

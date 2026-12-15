@@ -112,8 +112,8 @@ const buildTypeConfigRowsHtml = (pool) => {
             <span class="muted-text" style="font-size:0.75rem;">共 ${counts[k]} 题</span>
           </div>
           <div class="row-gap">
-            <label class="inline-field">抽 <input class="tc-cnt" type="number" min="0" max="${counts[k]}" value="${defCnt}"> 题</label>
-            <label class="inline-field">每题 <input class="tc-sc" type="number" min="0.5" step="0.5" value="2"> 分</label>
+            <label class="inline-field">抽 <input class="tc-cnt" type="number" min="0" max="${counts[k]}" value="${defCnt}" aria-label="${label}抽题数量"> 题</label>
+            <label class="inline-field">每题 <input class="tc-sc" type="number" min="0.5" step="0.5" value="2" aria-label="${label}每题分值"> 分</label>
             <span class="muted-text tc-sub" style="min-width:48px;text-align:right;font-variant-numeric:tabular-nums;">${round1(defCnt * 2)} 分</span>
           </div>
         </div>
@@ -205,18 +205,27 @@ export const openCreateExamModal = async (modal, { banks, activeBankId, onCreate
     if (rounded > 0) passEl.value = String(Math.max(1, Math.round(rounded * 0.6)));
   };
 
+  const syncPickModeDisabled = () => {
+    const manual = isManualMode();
+    typeBox.hidden = manual;
+    manualBox.hidden = !manual;
+    typeBox.querySelectorAll("input, select").forEach((el) => { el.disabled = manual; });
+    manualBox.querySelectorAll("input, select").forEach((el) => { el.disabled = !manual; });
+  };
+
   const renderManualList = () => {
     const kw = modal.querySelector("#ex-manual-q").value.trim().toLowerCase();
     const tf = modal.querySelector("#ex-manual-type")?.value || "";
     const visible = pool.filter((q) => (!tf || String(q.type) === tf) && (!kw || `${q.title} ${q.chapter || ""}`.toLowerCase().includes(kw)));
+    const disAttr = isManualMode() ? "" : " disabled";
     manualListEl.innerHTML = visible.map((q) => `
       <div class="row-gap" style="justify-content:space-between;padding:4px 6px;border-bottom:1px solid var(--line);">
         <label class="row-gap" style="flex:1;flex-direction:row;font-weight:400;cursor:pointer;">
-          <input type="checkbox" class="dp-chk m-pick-chk" data-qid="${escapeHtml(q.id)}" ${selectedIds.has(q.id) ? "checked" : ""}>
+          <input type="checkbox" class="dp-chk m-pick-chk" data-qid="${escapeHtml(q.id)}" ${selectedIds.has(q.id) ? "checked" : ""}${disAttr}>
           <span class="type-pill" data-qtype="${escapeHtml(q.type)}">${TYPE_LABELS[q.type] || "其他"}</span>
           <span>${escapeHtml(q.title.slice(0, 46))}</span>
         </label>
-        <input type="number" class="m-pick-sc" data-qid="${escapeHtml(q.id)}" min="0.5" step="0.5" value="${manualScores[q.id] || 2}" aria-label="题目分值" style="width:66px;">
+        <input type="number" class="m-pick-sc" data-qid="${escapeHtml(q.id)}" min="0.5" step="0.5" value="${manualScores[q.id] || 2}" aria-label="题目分值" style="width:66px;"${disAttr}>
       </div>
     `).join("") || '<p class="muted-text">没有匹配的题目</p>';
   };
@@ -227,6 +236,7 @@ export const openCreateExamModal = async (modal, { banks, activeBankId, onCreate
     catch { pool = []; }
     typeBox.innerHTML = buildTypeConfigRowsHtml(pool);
     renderManualList();
+    syncPickModeDisabled();
     recalcTotal();
   };
 
@@ -249,9 +259,7 @@ export const openCreateExamModal = async (modal, { banks, activeBankId, onCreate
   });
   modal.querySelectorAll('input[name="ex-pick-mode"]').forEach((r) => {
     r.addEventListener("change", () => {
-      const manual = isManualMode();
-      typeBox.hidden = manual;
-      manualBox.hidden = !manual;
+      syncPickModeDisabled();
       recalcTotal();
     });
   });

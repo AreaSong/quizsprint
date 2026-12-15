@@ -4,7 +4,7 @@ import { createPracticeKeydown } from "../public/js/views/practice/practice-note
 import { bindImmersiveEscape } from "../public/js/views/practice/practice-toolbar.js";
 import { positionMenuToViewport } from "../public/js/ui/menu.js";
 import { computeTooltipPos, parseTooltipParts, readTooltipText, stripOneTitle } from "../public/js/ui/tooltip.js";
-import { buildCalendarCells, formatDateDisplay, formatDateValue, parseDateValue } from "../public/js/ui/date-picker.js";
+import { buildCalendarCells, clampDateTimeToBounds, formatDateDisplay, formatDateValue, parseDateValue } from "../public/js/ui/date-picker.js";
 import { filterDatalistOptions } from "../public/js/ui/datalist-enhance.js";
 import { formatValidityMessage, readFieldLabel, resolveVisibleFocusTarget } from "../public/js/ui/form-validation.js";
 import { notifyPopoverOpen, onOtherPopoverOpen } from "../public/js/ui/surfaces.js";
@@ -403,6 +403,49 @@ test("全仓原生控件收口回归：零 SVG 原生 title、日历无原生 ti
   assert.match(read("public/css/ui-controls.css"), /input:-webkit-autofill:active/);
   assert.match(read("public/css/mobile.css"), /\.qs-date-spin\s*\{[^}]*font-size:\s*16px/);
   assert.match(read("public/css/admin.css"), /\.import-opt-ind\.is-radio\.is-on::after[\s\S]*?var\(--accent-ink/);
+
+  // 6. Safari 搜索框原生外观清零、Firefox 滑块尺寸统一、autofill 聚焦环与 .qs-sbox 校验联动、矮视口弹层防遮挡与 js-* 钩子隔离
+  const ctrlCss = read("public/css/ui-controls.css");
+  assert.match(ctrlCss, /:where\(input\[type="search"\]\)\s*\{[^}]*appearance:\s*none/);
+  assert.match(ctrlCss, /::-moz-range-thumb\s*\{[^}]*box-sizing:\s*border-box/);
+  assert.match(ctrlCss, /input:-webkit-autofill:focus[\s\S]*?var\(--accent-soft\)/);
+  assert.match(ctrlCss, /\.qs-sbox:has\(\.is-invalid\)/);
+  assert.match(ctrlCss, /\.qs-date-pop\s*\{[^}]*max-height:\s*calc\(100dvh - 20px\)/);
+  assert.match(read("public/css/main.css"), /:where\(input\[readonly\]:not\(\[type="checkbox"\]\)/);
+  assert.match(nsSrc, /!c\.startsWith\("js-"\)/);
+  assert.match(nsSrc, /child\.tagName === "OPTGROUP"[\s\S]*?if \(child\.hidden\) return;/);
+  assert.match(nsSrc, /menu\.style\.maxHeight = `\$\{Math\.floor\(availH\)\}px`/);
+  assert.match(dpSrc, /!c\.startsWith\("js-"\)/);
+  assert.match(dlSrc, /menu\.style\.maxHeight = `\$\{Math\.floor\(availH\)\}px`/);
+  assert.match(read("public/js/ui/hover-card.js"), /max-width:calc\(100vw - 24px\)/);
+  assert.match(read("public/js/views/exams/exam-room-inputs.js"), /select\.er-match-sel/);
+  assert.match(read("public/js/ui/org-picker.js"), /select\.js-org-lvl/);
+
+  // 7. 深度巡检收口：深色搜索框 autofill 遮罩、包装框校验红框、日历失焦不丢时分、nice-select input 事件与文本变更监听、menu 弹层层级与位示图无障碍提示
+  assert.match(ctrlCss, /input\.qs-sbox-input:-webkit-autofill[\s\S]*?box-shadow:\s*0 0 0 1000px var\(--surface\) inset !important/);
+  assert.match(ctrlCss, /\.search-input-wrap input:-webkit-autofill/);
+  assert.match(ctrlCss, /\.search-input-wrap:has\(\.is-invalid\)/);
+  assert.match(ctrlCss, /\.acct-goal-input:has\(\.is-invalid\)/);
+  assert.match(read("public/css/todo-workspace.css"), /\.qti-field input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\):not\(\[type="range"\]\):not\(\[type="file"\]\)/);
+  assert.match(dpSrc, /timeDirty/);
+  assert.match(dpSrc, /flushTime/);
+  assert.match(nsSrc, /new Event\("input"/);
+  assert.match(nsSrc, /characterData:\s*true/);
+  assert.match(dlSrc, /showAllOnExact:\s*Boolean\(activeState\.showAllOnExact\)/);
+  assert.match(read("public/js/ui/tooltip.js"), /label\.btn/);
+  assert.match(read("public/js/ui/menu.js"), /pop\.style\.zIndex = "1315"/);
+  assert.match(read("public/js/labs/os-mem-lab.js"), /data-qs-tip=.*aria-label=/);
+});
+
+test("clampDateTimeToBounds 严格按东八区 wall-clock 字符串约束 date 与 datetime-local 边界", () => {
+  assert.equal(clampDateTimeToBounds("2026-05-01T08:15", "2026-05-01T09:30", "2026-05-01T18:00"), "2026-05-01T09:30");
+  assert.equal(clampDateTimeToBounds("2026-05-01T19:45", "2026-05-01T09:30", "2026-05-01T18:00"), "2026-05-01T18:00");
+  assert.equal(clampDateTimeToBounds("2026-05-01T12:00", "2026-05-01T09:30", "2026-05-01T18:00"), "2026-05-01T12:00");
+  assert.equal(clampDateTimeToBounds("2026-04-30T23:59", "2026-05-01", "2026-05-10"), "2026-05-01T00:00");
+  assert.equal(clampDateTimeToBounds("2026-05-11T00:01", "2026-05-01", "2026-05-10"), "2026-05-10T23:59");
+  assert.equal(clampDateTimeToBounds("2026-04-20", "2026-05-01", "2026-05-10"), "2026-05-01");
+  assert.equal(clampDateTimeToBounds("2026-05-20", "2026-05-01", "2026-05-10"), "2026-05-10");
+  assert.equal(clampDateTimeToBounds("", "2026-05-01", "2026-05-10"), "");
 });
 
 test("onOtherPopoverOpen 兼容非 Element 句柄防报错，且对自身内部锚点不误关", () => {

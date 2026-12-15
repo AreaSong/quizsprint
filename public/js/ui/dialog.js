@@ -5,7 +5,7 @@ const renderFieldHtml = (f) => {
   if (f.type === "select") {
     return `
       <label><span>${escapeHtml(f.label)}</span>
-        <select id="${id}" name="${escapeHtml(f.name)}">
+        <select id="${id}" name="${escapeHtml(f.name)}"${f.required ? " required" : ""}>
           ${(f.options || []).map((o) => `<option value="${escapeHtml(o.value)}" ${String(o.value) === String(f.value ?? "") ? "selected" : ""}>${escapeHtml(o.label)}</option>`).join("")}
         </select>
       </label>
@@ -53,6 +53,7 @@ const renderFieldHtml = (f) => {
     f.required ? "required" : "",
     f.min != null ? `min="${f.min}"` : "",
     f.max != null ? `max="${f.max}"` : "",
+    f.step != null ? `step="${escapeHtml(String(f.step))}"` : "",
     f.placeholder ? `placeholder="${escapeHtml(f.placeholder)}"` : ""
   ].filter(Boolean).join(" ");
   return `

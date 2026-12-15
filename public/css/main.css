@@ -119,12 +119,12 @@ textarea {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
-input[readonly], textarea[readonly] {
+:where(input[readonly]:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea[readonly]) {
   background: var(--surface-soft);
   color: var(--muted);
   cursor: default;
 }
-input[readonly]:focus, textarea[readonly]:focus {
+:where(input[readonly]:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea[readonly]):focus {
   border-color: var(--line-strong);
   box-shadow: none;
 }
@@ -216,7 +216,7 @@ table.data-table th { color: var(--muted); font-size: 0.75rem; font-weight: 600;
 }
 label.switch-row { cursor: pointer; user-select: none; }
 .switch-row input[type="checkbox"] {
-  appearance: none; -webkit-appearance: none;
+  appearance: none; -webkit-appearance: none; display: inline-block;
   position: relative; flex: none; margin: 0; padding: 0;
   width: 36px; height: 20px; border-radius: 999px; cursor: pointer;
   background: color-mix(in srgb, var(--ink) 15%, var(--surface-soft));

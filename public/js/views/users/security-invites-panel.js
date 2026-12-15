@@ -169,7 +169,7 @@ export const mountSecurityInvitesPanel = async (host, { isSuperAdmin = false, re
               <button type="button" class="inv-preset-btn" data-hours="720">30天</button>
             </span>
           </div>
-          <input id="inv-exp" type="datetime-local">
+          <input id="inv-exp" type="datetime-local" aria-label="过期时间（东八区）">
         </div>
         <label style="flex:1;min-width:128px;"><span>备注（可选）</span><input id="inv-note" placeholder="如：秋季班新生"></label>
       </div>

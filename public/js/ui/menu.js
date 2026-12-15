@@ -64,6 +64,7 @@ const resetMenuPosition = (pop) => {
   pop.style.right = "";
   pop.style.maxHeight = "";
   pop.style.transform = "";
+  pop.style.zIndex = "";
 };
 
 const closeAllMenusIn = (root) => {
@@ -83,13 +84,14 @@ export const positionMenuToViewport = (pop, trig, win = window) => {
   if (!trig || typeof trig.getBoundingClientRect !== "function") return;
   const pad = 10;
   const gap = 6;
-  const vw = win.innerWidth;
-  const vh = win.innerHeight;
+  const vw = win.visualViewport?.width || win.innerWidth;
+  const vh = win.visualViewport?.height || win.innerHeight;
   const tr = trig.getBoundingClientRect();
 
   pop.style.position = "fixed";
   pop.style.right = "auto";
   pop.style.bottom = "auto";
+  pop.style.zIndex = "1315";
   pop.style.maxHeight = `${Math.max(120, Math.min(400, vh - pad * 2))}px`;
 
   const rect = pop.getBoundingClientRect();
