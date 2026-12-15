@@ -159,8 +159,12 @@ export const bindActionMenus = (root, { signal, onSelect } = {}) => {
   }, { signal });
 
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") closeAll();
-  }, { signal });
+    if (e.key !== "Escape" || !hasOpenMenu()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+    closeAll();
+  }, { signal, capture: true });
 
   window.addEventListener("scroll", (e) => {
     if (!hasOpenMenu()) return;

@@ -96,6 +96,7 @@ const syncTrigger = (inp) => {
   const classes = [...inp.classList].filter((c) => c !== "qs-native-date");
   if (!shown) classes.push("is-empty");
   if (activeState?.inp === inp) classes.push("is-open");
+  if (btn.classList.contains("is-invalid") && !classes.includes("is-invalid")) classes.push("is-invalid");
   btn.className = `qs-date-trigger ${classes.join(" ")}`.trim();
   copyInlineStyle(inp, btn);
   btn.disabled = Boolean(inp.disabled);
@@ -135,13 +136,14 @@ const positionPop = (btn, pop) => {
   pop.style.left = `${Math.round(left)}px`;
 };
 
-const closePicker = () => {
+const closePicker = ({ restoreFocus = false } = {}) => {
   if (!activeState) return;
   const { pop, inp, btn } = activeState;
   pop.remove();
   activeState = null;
   if (inp.isConnected) syncTrigger(inp);
   btn?.setAttribute("aria-expanded", "false");
+  if (restoreFocus && btn?.isConnected) btn.focus();
 };
 
 const renderPopBody = (state) => {
@@ -245,6 +247,13 @@ const bindPopEvents = (state) => {
     state.draft = { ...base, ...t };
     commitInputValue(inp, formatDateValue(state.draft, true));
   });
+  pop.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || !isDt || !e.target.matches(".js-dp-hh, .js-dp-mm")) return;
+    e.preventDefault();
+    const base = state.draft || parseDateValue(state.todayYmd, false);
+    commitInputValue(inp, formatDateValue({ ...base, ...readTime() }, true));
+    closePicker({ restoreFocus: true });
+  });
 };
 
 const openPicker = (inp, btn) => {
@@ -321,6 +330,28 @@ const scanRoot = (root) => {
   else root.querySelectorAll?.('input[type="date"], input[type="datetime-local"]').forEach(enhanceDateInput);
 };
 
+const bindGlobalPickerListeners = () => {
+  document.addEventListener("mousedown", (e) => {
+    if (!activeState) return;
+    if (!activeState.pop.contains(e.target) && !activeState.btn.contains(e.target)) closePicker();
+  });
+  onOtherPopoverOpen(() => activeState?.pop || null, closePicker);
+  window.addEventListener("resize", closePicker);
+  window.addEventListener("hashchange", closePicker);
+  window.addEventListener("scroll", (e) => {
+    if (activeState && e.target !== activeState.pop && !activeState.pop.contains(e.target)) closePicker();
+  }, true);
+  // 捕获阶段优先拦截 Esc，避免在弹窗内关闭日历面板时误关底层弹窗
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && activeState) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      closePicker({ restoreFocus: true });
+    }
+  }, { capture: true });
+};
+
 /** 自动接管全站所有 input[type="date"] / input[type="datetime-local"] 为自研主题日历控件 */
 export const initDatePickers = () => {
   if (initialized || typeof document === "undefined") return;
@@ -357,17 +388,5 @@ export const initDatePickers = () => {
     attributeFilter: ["hidden", "disabled", "class", "style", "title", "value", "data-qs-tip", "min", "max"]
   });
 
-  document.addEventListener("mousedown", (e) => {
-    if (!activeState) return;
-    if (!activeState.pop.contains(e.target) && !activeState.btn.contains(e.target)) closePicker();
-  });
-  onOtherPopoverOpen(() => activeState?.pop || null, closePicker);
-  window.addEventListener("resize", closePicker);
-  window.addEventListener("hashchange", closePicker);
-  window.addEventListener("scroll", (e) => {
-    if (activeState && e.target !== activeState.pop && !activeState.pop.contains(e.target)) closePicker();
-  }, true);
-  window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && activeState) { e.stopPropagation(); closePicker(); }
-  });
+  bindGlobalPickerListeners();
 };

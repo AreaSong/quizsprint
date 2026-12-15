@@ -62,6 +62,7 @@
   text-align: center;
 }
 .pert-mini-in { width: 48px; padding: 3px 4px; font-size: 0.7813rem; }
+.lab-select:focus, .lab-txt-in:focus, .lab-num-in:focus, .pert-mini-in:focus { border-color: var(--accent); }
 .pert-mini-in.is-ok, .lab-select.is-ok, .pert-grid-table td.is-ok { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); font-weight: 700; }
 .pert-mini-in.is-bad, .lab-select.is-bad, .pert-grid-table td.is-bad { border-color: var(--bad); background: var(--bad-soft, rgba(220,38,38,.08)); color: var(--bad); font-weight: 700; }
 

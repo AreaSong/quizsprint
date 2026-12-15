@@ -175,9 +175,7 @@ table.data-table tbody tr:last-child td { border-bottom: 0; }
   align-items: center;
   gap: 4px;
 }
-select,
-input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-textarea {
+:where(select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea) {
   border-radius: var(--qs-r-ctrl);
 }
 .badge {

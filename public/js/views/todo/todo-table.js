@@ -209,14 +209,20 @@ export const bindUnifiedListEvents = ({ scrollEl, todoDoc, state, signal, onRere
     onRerender?.();
   }, { signal }));
 
-  scrollEl.querySelector("#qtt-all")?.addEventListener("change", (e) => {
-    const chk = Boolean(e.target.checked);
-    scrollEl.querySelectorAll(".js-qtt-chk").forEach((c) => {
-      if (chk) selSet.add(c.dataset.id);
-      else selSet.delete(c.dataset.id);
-    });
-    onRerender?.();
-  }, { signal });
+  const qttAll = scrollEl.querySelector("#qtt-all");
+  if (qttAll) {
+    const allChecks = [...scrollEl.querySelectorAll(".js-qtt-chk")];
+    const selCount = allChecks.filter((c) => selSet.has(c.dataset.id)).length;
+    qttAll.indeterminate = selCount > 0 && selCount < allChecks.length;
+    qttAll.addEventListener("change", (e) => {
+      const chk = Boolean(e.target.checked);
+      allChecks.forEach((c) => {
+        if (chk) selSet.add(c.dataset.id);
+        else selSet.delete(c.dataset.id);
+      });
+      onRerender?.();
+    }, { signal });
+  }
 
   scrollEl.querySelectorAll(".js-qtt-chk").forEach((chk) => {
     chk.addEventListener("click", (e) => e.stopPropagation(), { signal });

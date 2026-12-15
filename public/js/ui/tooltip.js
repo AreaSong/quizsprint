@@ -52,13 +52,20 @@ const ensureTipEl = () => {
   return tipEl;
 };
 
-const extractCompactButtonText = (el) => {
+const PURE_SYMBOL_RE = /^[×✕+−\-＋－·…⋯•!?←→↑↓▲▼◀▶▴▾◂▸★☆✓✔✗✘]+$/;
+
+const extractVisibleText = (el) => {
   if (!el || typeof el.cloneNode !== "function") return "";
   const clone = el.cloneNode(true);
   clone.querySelectorAll?.(BADGE_SEL).forEach((n) => n.remove());
   const text = String(clone.textContent || "").replace(/\s+/g, " ").trim();
-  if (!text || text.length > 24 || /^[×✕+−\-·…•!?]+$/.test(text)) return "";
+  if (!text || PURE_SYMBOL_RE.test(text)) return "";
   return text;
+};
+
+const extractCompactButtonText = (el) => {
+  const text = extractVisibleText(el);
+  return text.length <= 24 ? text : "";
 };
 
 /** 统一解析目标元素的提示文案（title > data-qs-tip > aria-label > 带图标按钮自身紧凑文案） */
@@ -131,13 +138,25 @@ const resolveTipTarget = (node) => {
   return isEligibleAutoBtn(autoBtn) ? autoBtn : null;
 };
 
-const stripOneTitle = (el) => {
-  if (!(el instanceof Element) || el.tagName === "IFRAME") return;
-  const raw = el.getAttribute("title");
-  if (raw === null) return;
+const ICON_BTN_A11Y_SEL = "button, a, [role=\"button\"]";
+
+/** 迁移并移除单个元素的原生 title，纯图标/纯符号按钮同步回填 aria-label 保障无障碍 */
+export const stripOneTitle = (el) => {
+  if (!el || el.tagName === "IFRAME") return;
+  const raw = el.getAttribute?.("title");
+  if (raw === null || raw === undefined) return;
   const trimmed = String(raw).trim();
-  if (trimmed && !el.closest(RICH_HOVER_SKIP_SEL) && el.dataset) el.dataset.qsTip = trimmed;
-  el.removeAttribute("title");
+  if (trimmed) {
+    const inRichHover = Boolean(el.closest?.(RICH_HOVER_SKIP_SEL));
+    if (!inRichHover && el.dataset) el.dataset.qsTip = trimmed;
+    if (!inRichHover && el.matches?.(ICON_BTN_A11Y_SEL) && !el.getAttribute?.("aria-label") && !extractVisibleText(el)) {
+      const a11yText = parseTooltipParts(trimmed).text || trimmed;
+      el.setAttribute?.("aria-label", a11yText);
+    }
+  } else if (el.dataset && "qsTip" in el.dataset) {
+    delete el.dataset.qsTip;
+  }
+  el.removeAttribute?.("title");
 };
 
 const stripNativeTitles = (root) => {

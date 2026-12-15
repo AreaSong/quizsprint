@@ -101,7 +101,7 @@ body {
   flex-wrap: wrap;
 }
 
-select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea {
+:where(select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea) {
   font: inherit;
   color: var(--ink);
   background: var(--surface);
@@ -115,7 +115,7 @@ textarea {
   max-width: 100%;
   resize: vertical;
 }
-select:focus, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):focus, textarea:focus {
+:where(select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea):focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }

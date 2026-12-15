@@ -6,6 +6,11 @@
 ## [2.0.0] - 2026-12-07 00:13:52
 
 ### 全站大重构与体验焕新
+- **[2026-12-15 16:39:21] 全仓浏览器原生控件权重冲突根治与弹窗交互收口**：
+  - **消除全站输入框 CSS 权重覆盖失效**：将 `public/css/main.css`、`public/css/ui-surfaces.css` 与 `public/css/mobile.css` 中的泛化输入框/下拉框兜底规则统一用 `:where(...)` 降权至 `(0,0,0)` 并补齐 `:not([type="file"])` 排除，根治此前高权重规则压过日历时分微调框（`.qs-date-spin`）、个人中心学习目标输入框、学习中心与排行榜带图标搜索框、实验题紧凑数字格及文档/更新日志搜索框内边距与边框的问题。
+  - **弹窗内浮层 `Esc` 分层关闭与表单校验协同**：将 `nice-select.js`、`date-picker.js` 与 `menu.js` 的 `Esc` 关闭监听调整为 `document` 捕获阶段并阻止穿透，同步修复 `nice-select.js` 键盘确认选定防重弹及 `search-suggest.js` / `datalist-enhance.js` 键盘 `Esc` 冒泡问题，在任意弹窗内按 `Esc` 仅先收起已展开的下拉/日历/联想浮层而不误关底层弹窗；同步支持 `nice-select.js` 处理 `<optgroup disabled>` 与嵌套子节点变更、`datalist-enhance.js` 实测宽防右溢出、以及表单校验红框（`.is-invalid`）在自研下拉/日历触发器重绘时持久保留与 `label[for]` / 具体步长提示。
+  - **多主题对比度、无障碍与细节收口**：`ui-controls.css` 选中对勾/单选圆点/日历选中态统一改用 `var(--accent-ink, #ffffff)` 以适配黑金等高亮主题，补齐 Firefox `range` 滑块悬停/聚焦反馈、标准 `:autofill` 深色适配与折叠块 `summary` 确定性去原生标记及键盘聚焦环；`tooltip.js` 剥离原生 `title` 时自动为纯图标/符号按钮回填 `aria-label`（不覆盖长文本按钮与表单字段）并在 `title=""` 时清理旧缓存；学习中心全选复选框补齐 `:indeterminate` 半选态。
+  - [仅管理] 同步修复规划工作台搜索框内边距与规划表格全选复选框 `:indeterminate` 半选态。
 - **[2026-12-15 16:24:34] 全仓浏览器原生控件与交互气泡深度巡检与单源头自研收口**：
   - **统一全局表单校验反馈（零浏览器原生校验气泡）**：新增单源头 `public/js/ui/form-validation.js` 并接入 `native-controls.js`，捕获全站表单 `invalid` 事件并彻底屏蔽系统默认校验气泡，改以友好中文 Toast 提示、自动滚动聚焦对应可见控件（含自研下拉/日历触发按钮）与统一 `.is-invalid` 红框高亮反馈。
   - **自研下拉框、日历与联想控件深度加固**：将 `.qs-select-*` 与 `.qs-toggle` 统一迁入 `public/css/ui-controls.css` 单源头管理；增强 `nice-select.js` 与 `date-picker.js` 支持 `<label>` 文案点击无缝转发、动态 `selectedIndex` / `data-qtype` / 内联高度与边距同步、节点销毁孤儿触发器清理、`↑/↓/Home/End/Enter` 键盘导航及日历 `min/max` 范围禁用；优化 `datalist-enhance.js` 支持动态切换 `list` 与预填值一键展开切换。

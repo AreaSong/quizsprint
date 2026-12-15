@@ -24,6 +24,7 @@ const syncTrigger = (sel) => {
   if (labelEl) labelEl.textContent = label;
   const classes = [...sel.classList].filter((c) => c !== "qs-native-select");
   if (activeState?.sel === sel) classes.push("is-open");
+  if (btn.classList.contains("is-invalid") && !classes.includes("is-invalid")) classes.push("is-invalid");
   btn.className = `qs-select-trigger ${classes.join(" ")}`.trim();
   copyInlineStyle(sel, btn);
   btn.disabled = Boolean(sel.disabled);
@@ -91,19 +92,20 @@ const openMenu = (sel, btn) => {
   menu.setAttribute("role", "listbox");
   const items = [];
 
-  const appendOpt = (opt) => {
+  const appendOpt = (opt, groupDisabled = false) => {
     if (opt.hidden) return;
+    const isDisabled = Boolean(opt.disabled || groupDisabled);
     const item = document.createElement("button");
     item.type = "button";
     item.className = `dropdown-item qs-select-option${opt.selected ? " is-selected" : ""}`;
-    item.disabled = Boolean(opt.disabled);
+    item.disabled = isDisabled;
     item.setAttribute("role", "option");
     item.setAttribute("aria-selected", opt.selected ? "true" : "false");
     const text = document.createElement("span");
     text.textContent = opt.textContent.trim();
     item.appendChild(text);
     if (opt.selected) item.insertAdjacentHTML("beforeend", CHECK_SVG);
-    if (!opt.disabled) {
+    if (!isDisabled) {
       const idx = items.length;
       items.push({ el: item, opt });
       item.addEventListener("mouseenter", () => {
@@ -120,13 +122,14 @@ const openMenu = (sel, btn) => {
 
   [...sel.children].forEach((child) => {
     if (child.tagName === "OPTGROUP") {
+      const grpDis = Boolean(child.disabled);
       if (child.label) {
         const grp = document.createElement("div");
-        grp.className = "qs-select-group";
+        grp.className = `qs-select-group${grpDis ? " is-disabled" : ""}`;
         grp.textContent = child.label;
         menu.appendChild(grp);
       }
-      [...child.children].forEach((o) => { if (o.tagName === "OPTION") appendOpt(o); });
+      [...child.children].forEach((o) => { if (o.tagName === "OPTION") appendOpt(o, grpDis); });
     } else if (child.tagName === "OPTION") {
       appendOpt(child);
     }
@@ -145,27 +148,33 @@ const openMenu = (sel, btn) => {
 const handleMenuKeydown = (e) => {
   if (!activeState) return;
   const { items, sel } = activeState;
-  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeMenu({ restoreFocus: true }); return; }
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); closeMenu({ restoreFocus: true }); return; }
   if (e.key === "Tab") { closeMenu(); return; }
   if (!items.length) return;
   if (e.key === "ArrowDown") {
     e.preventDefault();
+    e.stopPropagation();
     activeState.activeIdx = (activeState.activeIdx + 1) % items.length;
     syncActiveOption();
   } else if (e.key === "ArrowUp") {
     e.preventDefault();
+    e.stopPropagation();
     activeState.activeIdx = (activeState.activeIdx - 1 + items.length) % items.length;
     syncActiveOption();
   } else if (e.key === "Home") {
     e.preventDefault();
+    e.stopPropagation();
     activeState.activeIdx = 0;
     syncActiveOption();
   } else if (e.key === "End") {
     e.preventDefault();
+    e.stopPropagation();
     activeState.activeIdx = items.length - 1;
     syncActiveOption();
   } else if (e.key === "Enter" || e.key === " ") {
     e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
     const cur = items[activeState.activeIdx];
     if (cur) commitOption(sel, cur.opt);
   }
@@ -246,9 +255,10 @@ export const initNiceSelects = () => {
 
   const mo = new MutationObserver((muts) => {
     for (const m of muts) {
-      if (m.type === "attributes" && m.target instanceof HTMLSelectElement) syncTrigger(m.target);
+      const ownerSel = m.target instanceof Element ? m.target.closest("select") : null;
+      if (m.type === "attributes" && ownerSel) syncTrigger(ownerSel);
       else if (m.type === "childList") {
-        if (m.target instanceof HTMLSelectElement) syncTrigger(m.target);
+        if (ownerSel) syncTrigger(ownerSel);
         m.addedNodes.forEach((n) => scanRoot(n));
         m.removedNodes.forEach((n) => cleanupRemoved(n));
       }
@@ -259,7 +269,7 @@ export const initNiceSelects = () => {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["hidden", "disabled", "class", "style", "title", "data-qtype", "data-qs-tip"]
+    attributeFilter: ["hidden", "disabled", "class", "style", "title", "selected", "label", "data-qtype", "data-qs-tip"]
   });
 
   document.addEventListener("mousedown", (e) => {
@@ -272,5 +282,6 @@ export const initNiceSelects = () => {
   window.addEventListener("scroll", (e) => {
     if (activeState && e.target !== activeState.menu && !activeState.menu.contains(e.target)) closeMenu();
   }, true);
-  window.addEventListener("keydown", handleMenuKeydown);
+  // 捕获阶段优先拦截 Esc，避免在弹窗内关闭下拉框时误关底层弹窗
+  document.addEventListener("keydown", handleMenuKeydown, { capture: true });
 };

@@ -50,7 +50,7 @@ const positionMenu = (inp, menu) => {
   const spaceBelow = window.innerHeight - rect.bottom - 10;
   const openUp = spaceBelow < mh && rect.top > mh + 12;
   const top = openUp ? Math.max(8, rect.top - mh - 5) : Math.min(window.innerHeight - mh - 8, rect.bottom + 5);
-  const left = Math.max(10, Math.min(rect.left, window.innerWidth - minW - 10));
+  const left = Math.max(10, Math.min(rect.left, window.innerWidth - Math.max(minW, menu.offsetWidth || minW) - 10));
   menu.style.top = `${Math.round(top)}px`;
   menu.style.left = `${Math.round(left)}px`;
 };
@@ -151,7 +151,9 @@ const enhanceInput = (inp) => {
       e.preventDefault();
       pickOption(inp, activeState.items[activeState.idx]);
     } else if (e.key === "Escape") {
+      e.preventDefault();
       e.stopPropagation();
+      e.stopImmediatePropagation();
       closeMenu();
     }
   });

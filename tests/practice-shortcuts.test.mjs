@@ -3,7 +3,7 @@ import test from "node:test";
 import { createPracticeKeydown } from "../public/js/views/practice/practice-notes.js";
 import { bindImmersiveEscape } from "../public/js/views/practice/practice-toolbar.js";
 import { positionMenuToViewport } from "../public/js/ui/menu.js";
-import { computeTooltipPos, parseTooltipParts, readTooltipText } from "../public/js/ui/tooltip.js";
+import { computeTooltipPos, parseTooltipParts, readTooltipText, stripOneTitle } from "../public/js/ui/tooltip.js";
 import { buildCalendarCells, formatDateDisplay, formatDateValue, parseDateValue } from "../public/js/ui/date-picker.js";
 import { filterDatalistOptions } from "../public/js/ui/datalist-enhance.js";
 import { formatValidityMessage, readFieldLabel, resolveVisibleFocusTarget } from "../public/js/ui/form-validation.js";
@@ -294,4 +294,65 @@ test("form-validation 能提取可读字段名、输出中文校验提示并定�
 
   const plainInput = makeField({ type: "text" });
   assert.equal(resolveVisibleFocusTarget(plainInput), plainInput);
+
+  // 3. stepMismatch 输出具体步长，且支持 label[for="id"] 读取中文标签
+  assert.equal(
+    formatValidityMessage({ tagName: "INPUT", type: "number", step: "0.5", validity: { stepMismatch: true }, getAttribute: () => null, closest: () => null }),
+    "该项需按 0.5 的步长填写"
+  );
+  const prevDoc = globalThis.document;
+  globalThis.document = {
+    querySelector: (sel) => (sel === 'label[for="f-score"]' ? { cloneNode: () => ({ querySelectorAll: () => [], textContent: "每题分值：" }) } : null)
+  };
+  try {
+    assert.equal(readFieldLabel({ id: "f-score", getAttribute: () => null, closest: () => null }), "每题分值");
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});
+
+test("stripOneTitle 剥离原生 title 时自动为纯图标/符号按钮回填 aria-label 并支持置空清理缓存", () => {
+  const makeNode = ({ tagName = "BUTTON", attrs = {}, text = "", interactive = true } = {}) => {
+    const map = new Map(Object.entries(attrs));
+    return {
+      tagName,
+      dataset: {},
+      getAttribute: (k) => (map.has(k) ? map.get(k) : null),
+      setAttribute: (k, v) => map.set(k, String(v)),
+      removeAttribute: (k) => map.delete(k),
+      matches: () => interactive,
+      closest: () => null,
+      cloneNode: () => ({ querySelectorAll: () => [], textContent: text })
+    };
+  };
+
+  // 1. 纯符号按钮（含全角符号/箭头/星标）剥离 title 后自动回填去除快捷键的 aria-label
+  const closeBtn = makeNode({ attrs: { title: "清空搜索 (Esc)" }, text: "×" });
+  stripOneTitle(closeBtn);
+  assert.equal(closeBtn.getAttribute("title"), null);
+  assert.equal(closeBtn.dataset.qsTip, "清空搜索 (Esc)");
+  assert.equal(closeBtn.getAttribute("aria-label"), "清空搜索");
+
+  const starBtn = makeNode({ attrs: { title: "今日焦点" }, text: "★" });
+  stripOneTitle(starBtn);
+  assert.equal(starBtn.getAttribute("aria-label"), "今日焦点");
+
+  // 2. 已有可读文字（即使超过 24 字符）或表单输入框不覆盖 aria-label；动态将 title 置空时同步清理旧缓存
+  const longBtn = makeNode({ attrs: { title: "点击查看完整说明" }, text: "这是一段超过二十四个字符的按钮可见正文内容用于验证不被误判" });
+  stripOneTitle(longBtn);
+  assert.equal(longBtn.getAttribute("aria-label"), null);
+  assert.equal(longBtn.dataset.qsTip, "点击查看完整说明");
+
+  const inputEl = makeNode({ tagName: "INPUT", attrs: { title: "留空则仅凭班级邀请码注册" }, text: "", interactive: false });
+  stripOneTitle(inputEl);
+  assert.equal(inputEl.getAttribute("aria-label"), null);
+  assert.equal(inputEl.dataset.qsTip, "留空则仅凭班级邀请码注册");
+
+  const textBtn = makeNode({ attrs: { title: "立即保存 (Ctrl+S)" }, text: "保存" });
+  stripOneTitle(textBtn);
+  assert.equal(textBtn.getAttribute("aria-label"), null);
+  assert.equal(textBtn.dataset.qsTip, "立即保存 (Ctrl+S)");
+  textBtn.setAttribute("title", "");
+  stripOneTitle(textBtn);
+  assert.equal(textBtn.dataset.qsTip, undefined);
 });

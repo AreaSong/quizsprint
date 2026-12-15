@@ -387,7 +387,11 @@ export const renderLearningView = async (container, ctx = {}) => {
         desc: activeTab === "wrong" ? "当前没有待巩固错题，继续保持！" : (activeTab === "favorite" ? "刷题时点击右上角「收藏」即可收录重点题目。" : "刷题时在右侧「笔记」面板记录的内容会自动汇总到这里。")
       })}</div>`;
 
-    container.querySelector("#learn-chk-all")?.addEventListener("change", (e) => { if (e.target.checked) filtered.forEach((it) => selectedKeys.add(itemKey(it))); else filtered.forEach((it) => selectedKeys.delete(itemKey(it))); renderDynamicSlots(); }, { signal });
+    const learnChkAll = container.querySelector("#learn-chk-all");
+    if (learnChkAll) {
+      learnChkAll.indeterminate = selectedItems.length > 0 && !allChecked;
+      learnChkAll.addEventListener("change", (e) => { if (e.target.checked) filtered.forEach((it) => selectedKeys.add(itemKey(it))); else filtered.forEach((it) => selectedKeys.delete(itemKey(it))); renderDynamicSlots(); }, { signal });
+    }
     container.querySelectorAll(".js-learn-chk").forEach((chk) => {
       chk.addEventListener("click", (e) => e.stopPropagation(), { signal });
       chk.addEventListener("change", (e) => { if (e.target.checked) selectedKeys.add(chk.dataset.key); else selectedKeys.delete(chk.dataset.key); renderDynamicSlots(); }, { signal });

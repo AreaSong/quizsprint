@@ -3,17 +3,26 @@ import { showToast } from "../api.js";
 let initialized = false;
 let notifiedInTick = false;
 
+const extractLabelText = (lbl) => {
+  if (!lbl || typeof lbl.cloneNode !== "function") return "";
+  const clone = lbl.cloneNode(true);
+  clone.querySelectorAll?.("input, select, textarea, button, datalist, .qs-select-trigger, .qs-date-trigger").forEach((n) => n.remove());
+  const txt = String(clone.textContent || "").replace(/\s+/g, " ").replace(/[：:*（(].*$/, "").trim();
+  return txt && txt.length <= 24 ? txt : "";
+};
+
 /** 提取表单控件的可读中文标签名 */
 export const readFieldLabel = (el) => {
   if (!el) return "";
   const aria = String(el.getAttribute?.("aria-label") || "").trim();
   if (aria) return aria;
-  const lbl = el.closest?.("label");
-  if (lbl && typeof lbl.cloneNode === "function") {
-    const clone = lbl.cloneNode(true);
-    clone.querySelectorAll?.("input, select, textarea, button, datalist, .qs-select-trigger, .qs-date-trigger").forEach((n) => n.remove());
-    const txt = String(clone.textContent || "").replace(/\s+/g, " ").replace(/[：:*（(].*$/, "").trim();
-    if (txt && txt.length <= 24) return txt;
+  const wrapText = extractLabelText(el.closest?.("label"));
+  if (wrapText) return wrapText;
+  const id = String(el.id || el.getAttribute?.("id") || "").trim();
+  if (id && typeof document !== "undefined" && typeof document.querySelector === "function") {
+    const safeId = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(id) : id.replace(/["\\]/g, "\\$&");
+    const forText = extractLabelText(document.querySelector(`label[for="${safeId}"]`));
+    if (forText) return forText;
   }
   const ph = String(el.getAttribute?.("placeholder") || "").trim();
   if (ph && ph.length <= 24) return ph;
@@ -37,7 +46,7 @@ export const formatValidityMessage = (el) => {
   }
   if (v.rangeUnderflow) return `${tag}不能小于 ${el.min}`;
   if (v.rangeOverflow) return `${tag}不能大于 ${el.max}`;
-  if (v.stepMismatch) return `${tag}数值步长不符合要求`;
+  if (v.stepMismatch) return el.step && el.step !== "any" ? `${tag}需按 ${el.step} 的步长填写` : `${tag}数值步长不符合要求`;
   if (v.tooShort) return `${tag}至少需要 ${el.minLength} 个字符`;
   if (v.tooLong) return `${tag}不能超过 ${el.maxLength} 个字符`;
   if (v.patternMismatch) return `${tag}格式不符合要求`;
@@ -57,9 +66,10 @@ export const resolveVisibleFocusTarget = (el) => {
 };
 
 const markInvalidVisual = (sourceEl, targetEl) => {
-  if (!targetEl?.classList) return;
-  targetEl.classList.add("is-invalid");
-  const clear = () => targetEl.classList.remove("is-invalid");
+  const targets = [targetEl, sourceEl !== targetEl ? sourceEl : null].filter((n) => n?.classList);
+  if (!targets.length) return;
+  targets.forEach((n) => n.classList.add("is-invalid"));
+  const clear = () => targets.forEach((n) => n.classList.remove("is-invalid"));
   sourceEl?.addEventListener?.("input", clear, { once: true });
   sourceEl?.addEventListener?.("change", clear, { once: true });
   setTimeout(clear, 3200);

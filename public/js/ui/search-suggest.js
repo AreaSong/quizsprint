@@ -322,6 +322,7 @@ export const attachSearchSuggest = (input, {
       pickItem(activeIdx);
     } else if (e.key === "Escape" && isOpen) {
       e.preventDefault();
+      e.stopPropagation();
       e.stopImmediatePropagation();
       close();
     }
