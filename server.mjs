@@ -8,6 +8,7 @@ import {
   getAdminPassword, getUserFromRequest, initAuthSecret, isAdminRequest, isUsingGeneratedPassword
 } from "./lib/services/auth.mjs";
 import { startAutoBackupScheduler } from "./lib/services/auto-backup.mjs";
+import { startClientTelemetryPersistence } from "./lib/services/client-rum.mjs";
 import { isRestoreRecoveryRequired, recoverInterruptedRestore } from "./lib/services/db-restore.mjs";
 import { handleApiRoutes, handleLegacyRoutes } from "./lib/routes/index.mjs";
 import { buildJsonTemplatePayload } from "./lib/services/doc-templates.mjs";
@@ -129,7 +130,7 @@ const requireGuestAllowed = (req, res) => {
   return false;
 };
 
-const FORCE_PWD_ALLOW = new Set(["/health", "/api/auth/me", "/api/site/info", "/api/user/me", "/api/user/login", "/api/user/register", "/api/user/password", "/api/user/logout", "/api/auth/logout"]);
+const FORCE_PWD_ALLOW = new Set(["/health", "/api/auth/me", "/api/site/info", "/api/user/me", "/api/user/login", "/api/user/register", "/api/user/password", "/api/user/logout", "/api/auth/logout", "/api/telemetry/beacon"]);
 const isProtectedByForcePwd = (p) => p.startsWith("/api/") || p.startsWith("/uploads/") || ["/banks", "/questions", "/questions/import", "/export", "/export.json", "/search", "/probe"].includes(p);
 
 const createAuditLogger = (req) => (action, target = "", detail = "") => {
@@ -149,7 +150,7 @@ const scheduleGracefulRestart = () => {
   setTimeout(() => {
     let exited = false;
     const finish = () => { if (exited) return; exited = true; try { closeAllDbs(); } catch { /* ignore */ } process.exit(0); };
-    try { stopAutoBackup(); stopUpdateProbe(); } catch { /* ignore */ }
+    try { stopAutoBackup(); stopUpdateProbe(); stopTelemetryPersist(); } catch { /* ignore */ }
     server.closeIdleConnections?.();
     server.close(finish);
     setTimeout(finish, 1500);
@@ -242,10 +243,12 @@ server.requestTimeout = 180_000;
 const stopAutoBackup = startAutoBackupScheduler(DATA_DIR, UPLOADS_DIR);
 const stopUpdateProbe = startUpdateProbeScheduler(__dirname);
 const stopRemoteTodoSync = startRemoteTodoSyncScheduler(DATA_DIR, __dirname);
+const stopTelemetryPersist = startClientTelemetryPersistence(DATA_DIR);
 registerGracefulShutdown(server, () => {
   stopAutoBackup();
   stopUpdateProbe();
   stopRemoteTodoSync();
+  stopTelemetryPersist();
   closeAllDbs();
 });
 

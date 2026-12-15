@@ -237,7 +237,7 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
     try {
       if (mode === "agg" || mode === "dev") {
         thead.innerHTML = mode === "dev"
-          ? '<tr><th style="width:19%;">设备指纹</th><th style="width:24%;">已建档机型 / 环境</th><th style="width:20%;">关联账号</th><th style="width:18%;">统计</th><th style="width:148px;">最近活跃</th><th style="width:88px;">操作</th></tr>'
+          ? '<tr><th style="width:18%;">设备指纹</th><th style="width:23%;">已建档机型 / 环境</th><th style="width:18%;">关联账号</th><th style="width:16%;">统计</th><th style="width:142px;">最近活跃</th><th style="width:148px;">操作</th></tr>'
           : '<tr><th style="width:20%;">IP 与网络</th><th style="width:15%;">归属地 / 运营商</th><th style="width:20%;">关联账号</th><th style="width:20%;">统计</th><th style="width:155px;">最近活跃</th><th style="width:140px;">操作</th></tr>';
         const ep = mode === "dev" ? "/api/admin/login-logs/aggregate-devices" : "/api/admin/login-logs/aggregate";
         const res = await apiRequest(`${ep}?hours=${encodeURIComponent(hoursSel.value)}`, { fresh: true, signal });
@@ -284,11 +284,16 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
     }
   };
 
+  const findRowTarget = (id, key = "") => (
+    allDetailLogs.find((x) => x.id === id || (key && x.deviceId === key))
+    || lastGroups.find((x) => x.id === id || (key && x.deviceId === key))
+  );
+
   tbody.addEventListener("click", async (e) => {
     const hwBtn = e.target.closest(".js-dp-hw");
     if (hwBtn) {
       e.stopPropagation();
-      const target = allDetailLogs.find((x) => x.id === hwBtn.dataset.lid);
+      const target = findRowTarget(hwBtn.dataset.lid);
       if (target) {
         openHardwareInspectorModal(target, {
           onCopy: (item) => copyAiPromptForRecord(item),
@@ -301,36 +306,35 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
     const viewBtn = e.target.closest(".js-dp-view");
     if (viewBtn) {
       e.stopPropagation();
-      const target = allDetailLogs.find((x) => x.id === viewBtn.dataset.lid || x.deviceId === viewBtn.dataset.dpTipKey)
-        || lastGroups.find((x) => x.id === viewBtn.dataset.lid || x.deviceId === viewBtn.dataset.dpTipKey);
+      const target = findRowTarget(viewBtn.dataset.lid, viewBtn.dataset.dpTipKey);
       if (target) openProfileReportForRecord(target, { onChanged: () => reload(true), signal });
       return;
     }
     const syncBtn = e.target.closest(".js-dp-sync");
     if (syncBtn) {
       e.stopPropagation();
-      const target = allDetailLogs.find((x) => x.id === syncBtn.dataset.lid);
+      const target = findRowTarget(syncBtn.dataset.lid);
       if (target) await syncProfileSignatureForRecord(target, { onChanged: () => reload(true), signal });
       return;
     }
     const copyBtn = e.target.closest(".js-dp-copy");
     if (copyBtn) {
       e.stopPropagation();
-      const target = allDetailLogs.find((x) => x.id === copyBtn.dataset.lid);
+      const target = findRowTarget(copyBtn.dataset.lid);
       if (target) await copyAiPromptForRecord(target);
       return;
     }
     const importBtn = e.target.closest(".js-dp-import");
     if (importBtn) {
       e.stopPropagation();
-      const target = allDetailLogs.find((x) => x.id === importBtn.dataset.lid);
+      const target = findRowTarget(importBtn.dataset.lid);
       if (target) openImportProfileModal(target, { onSaved: () => reload(true) });
       return;
     }
     const aiBtn = e.target.closest(".js-dp-ai");
     if (aiBtn) {
       e.stopPropagation();
-      const target = allDetailLogs.find((x) => x.id === aiBtn.dataset.lid);
+      const target = findRowTarget(aiBtn.dataset.lid);
       if (target) await runBuiltinAiIdentify(target, { onSaved: () => reload(true) });
       return;
     }

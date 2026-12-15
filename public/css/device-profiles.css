@@ -375,3 +375,67 @@ button.dp-badge-btn:focus-visible {
 
 .tm-warn-text { color: var(--warn); }
 .tm-bad-text { color: var(--bad); }
+
+/* 自定义圆角复选框与遥测顶栏（消灭原生 checkbox 老控件） */
+.dp-chk {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  border-radius: 4px;
+  border: 1.5px solid var(--line-strong);
+  background: var(--surface);
+  cursor: pointer;
+  position: relative;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.dp-chk:hover { border-color: var(--accent); }
+.dp-chk:checked { background: var(--accent); border-color: var(--accent); }
+.dp-chk:checked::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.tm-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+}
+.tm-toolbar-hint { font-size: 0.78rem; }
+.tm-toolbar-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
+.tm-switch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px 4px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 0.78rem;
+  color: var(--ink);
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.tm-switch-chip:hover { border-color: var(--accent); }
+.tm-switch-chip:has(.qs-toggle-input:checked) {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}

@@ -156,12 +156,21 @@ const rawFetchJson = async (url, fetchOpts, silent) => {
       headers.set("Content-Type", "application/json");
     }
     if (clientMeta && !headers.has("X-Client-Meta")) headers.set("X-Client-Meta", clientMeta);
-    const res = await fetch(url, {
-      credentials: "same-origin",
-      ...fetchOpts,
-      headers,
-      ...(body !== undefined ? { body } : {})
-    });
+    let res;
+    try {
+      res = await fetch(url, {
+        credentials: "same-origin",
+        ...fetchOpts,
+        headers,
+        ...(body !== undefined ? { body } : {})
+      });
+    } catch (fetchErr) {
+      if (fetchErr?.name !== "AbortError") {
+        const failMs = (typeof performance !== "undefined" ? performance.now() : Date.now()) - startedAt;
+        recordApiTimingSample({ url, status: 0, ms: failMs });
+      }
+      throw fetchErr;
+    }
     const elapsedMs = (typeof performance !== "undefined" ? performance.now() : Date.now()) - startedAt;
     recordApiTimingSample({ url, status: res.status, ms: elapsedMs });
     const data = await res.json().catch(() => ({}));

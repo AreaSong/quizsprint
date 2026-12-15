@@ -9,10 +9,17 @@ import { handle as handleTelemetryRoutes } from "../lib/routes/telemetry-routes.
 import {
   clearClientTelemetry,
   getClientTelemetryOverview,
+  hydrateClientTelemetry,
+  persistClientTelemetrySnapshot,
   recordClientTelemetryBeacon
 } from "../lib/services/client-rum.mjs";
 import { recordExamSubmissionClient } from "../lib/services/exam-security.mjs";
-import { aggregateLoginLogsByDevice, evaluateLoginRisks } from "../lib/services/login-log.mjs";
+import {
+  aggregateLoginLogsByDevice,
+  backfillTravelRiskAfterGeo,
+  evaluateLoginRisks,
+  extractCnProvince
+} from "../lib/services/login-log.mjs";
 import { upsertDeviceProfile } from "../lib/stores/device-profile-store.mjs";
 import { createExamStore } from "../lib/stores/exam-store.mjs";
 
@@ -69,14 +76,37 @@ test("evaluateLoginRisks detects impossible travel and multi-account same device
       location: "中国 北京市 · 联通",
       telemetry: { deviceId: "DEV-SHARED1", clientMeta: { timezone: "Asia/Shanghai" } }
     });
-    assert.ok(flags.some((f) => f.startsWith("高速异地闪现(上海市→北京市")), `expected impossible travel flag, got ${flags}`);
+    assert.ok(flags.some((f) => f.startsWith("高速异地闪现(上海→北京")), `expected impossible travel flag, got ${flags}`);
     assert.ok(flags.some((f) => f.startsWith("同设备多号(")), `expected multi-account same device flag, got ${flags}`);
+
+    // Province normalization: no-space and suffix variants match same province without false positive
+    assert.equal(extractCnProvince("中国广西 南宁 · 中国电信"), "广西");
+    assert.equal(extractCnProvince("中国 广西壮族自治区 桂林 · 联通"), "广西");
+    assert.equal(extractCnProvince("中国 上海市 · 电信"), "上海");
+    const sameProvFlags = evaluateLoginRisks(dir, {
+      userId: "u1",
+      ip: "114.80.1.99",
+      location: "中国上海 · 联通",
+      telemetry: { deviceId: "DEV-SHARED1", clientMeta: { timezone: "Asia/Shanghai" } }
+    });
+    assert.equal(sameProvFlags.some((f) => f.includes("异地")), false);
+
+    // Async geo backfill should retroactively append impossible-travel risk
+    const twoMinAgo = formatShanghaiIso(new Date(Date.now() - 2 * 60 * 1000));
+    db.prepare(`
+      INSERT INTO login_logs (id, user_id, username, nickname, role, status, reason, ip, location, user_agent, device, device_id, net_type, ip_version, risk_flags_json, client_meta_json, created_at)
+      VALUES ('l3', 'u1', 'alice', 'Alice', 'student', 'success', '', '180.138.1.9', '公网 IP', 'Mozilla/5.0', 'Mac · Chrome', 'DEV-SHARED1', 'public', 'IPv4', '[]', '{}', ?)
+    `).run(twoMinAgo);
+    const backfilled = backfillTravelRiskAfterGeo(dir, "l3", "中国广西 南宁 · 中国电信");
+    assert.ok(backfilled.startsWith("高速异地闪现(上海→广西"), `expected async backfill travel risk, got ${backfilled}`);
+    const l3Row = db.prepare("SELECT risk_flags_json FROM login_logs WHERE id = 'l3'").get();
+    assert.ok(JSON.parse(l3Row.risk_flags_json).some((f) => f.startsWith("高速异地闪现(上海→广西")));
 
     const groups = aggregateLoginLogsByDevice(dir, { limit: 20, sinceHours: 24 });
     assert.equal(groups.length, 1);
     assert.equal(groups[0].deviceId, "DEV-SHARED1");
     assert.equal(groups[0].uniqueUsers, 2);
-    assert.equal(groups[0].uniqueIps, 2);
+    assert.equal(groups[0].uniqueIps, 3);
     assert.equal(groups[0].deviceProfile?.primaryModel, "Apple MacBook Pro 14 2024");
   } finally {
     closeAllDbs();
@@ -140,8 +170,11 @@ test("telemetry beacon strips PII/query strings, computes RUM stats and enforces
         ],
         apis: [
           { path: "/api/banks/bank_12345/questions?pw=abc", status: 200, ms: 120 },
-          { path: "/api/banks/bank_99999/questions", status: 500, ms: 940 }
-        ]
+          { path: "/api/banks/bank_99999/questions", status: 500, ms: 940 },
+          { path: "/api/banks/bank_88888/questions", status: 0, ms: 310 }
+        ],
+        routes: [{ route: "banks", ms: 42 }, { route: "practice", ms: 260 }],
+        longTasks: [{ route: "practice", ms: 280 }]
       }
     })
   );
@@ -158,7 +191,7 @@ test("telemetry beacon strips PII/query strings, computes RUM stats and enforces
   assert.equal(unauthRes.handled, true);
   assert.equal(unauthRes.status, 0); // requireAdmin returned false without sending in minimal mock
 
-  // 3. Super admin reads aggregated RUM + deduplicated sanitized errors
+  // 3. Super admin reads aggregated RUM + deduplicated sanitized errors + routes + longTasks + network failure
   const adminRes = await invokeRoute(
     handleTelemetryRoutes,
     mockReq({ method: "GET", url: "/api/admin/telemetry/overview" }),
@@ -169,6 +202,9 @@ test("telemetry beacon strips PII/query strings, computes RUM stats and enforces
   assert.equal(ov.summary.navSamples, 1);
   assert.equal(ov.summary.totalOfflineEvents, 2);
   assert.equal(ov.summary.totalErrorEvents, 2);
+  assert.equal(ov.summary.networkFailCount, 1);
+  assert.equal(ov.summary.routeSamples, 2);
+  assert.equal(ov.summary.longTaskCount, 1);
   assert.equal(ov.errors.length, 1);
   assert.equal(ov.errors[0].count, 2);
   assert.equal(ov.errors[0].source, "/js/app.js"); // query string & host stripped
@@ -176,21 +212,42 @@ test("telemetry beacon strips PII/query strings, computes RUM stats and enforces
   assert.equal(ov.vitals.lcp.p95, 620);
   assert.equal(ov.slowApis.length, 1);
   assert.equal(ov.slowApis[0].path, "/api/banks/:id/questions");
-  assert.equal(ov.slowApis[0].failCount, 1);
+  assert.equal(ov.slowApis[0].failCount, 2);
+  assert.equal(ov.slowApis[0].netFailCount, 1);
+  assert.equal(ov.slowRoutes[0].route, "practice");
+  assert.equal(ov.slowRoutes[0].longTaskCount, 1);
 
-  // 4. Super admin clears buffer and emits telemetry.clear audit
-  const delRes = await invokeRoute(
-    handleTelemetryRoutes,
-    mockReq({ method: "DELETE", url: "/api/admin/telemetry/overview" }),
-    {
-      isAdmin: true,
-      audit: (action, target, detail) => auditCalls.push({ action, target, detail })
-    }
-  );
-  assert.equal(delRes.status, 200);
-  assert.equal(auditCalls.length, 1);
-  assert.equal(auditCalls[0].action, "telemetry.clear");
-  assert.equal(getClientTelemetryOverview().summary.totalErrorEvents, 0);
+  // 3b. Snapshot persistence across restarts
+  const dir = mkTempDir();
+  try {
+    getDb(dir);
+    assert.equal(persistClientTelemetrySnapshot(dir, { force: true }), true);
+    clearClientTelemetry();
+    assert.equal(getClientTelemetryOverview().summary.totalErrorEvents, 0);
+    assert.equal(hydrateClientTelemetry(dir), true);
+    const restored = getClientTelemetryOverview();
+    assert.equal(restored.summary.totalErrorEvents, 2);
+    assert.equal(restored.summary.longTaskCount, 1);
+
+    // 4. Super admin clears buffer + snapshot and emits telemetry.clear audit
+    const delRes = await invokeRoute(
+      handleTelemetryRoutes,
+      mockReq({ method: "DELETE", url: "/api/admin/telemetry/overview" }),
+      {
+        isAdmin: true,
+        dataDir: dir,
+        audit: (action, target, detail) => auditCalls.push({ action, target, detail })
+      }
+    );
+    assert.equal(delRes.status, 200);
+    assert.equal(auditCalls.length, 1);
+    assert.equal(auditCalls[0].action, "telemetry.clear");
+    assert.equal(getClientTelemetryOverview().summary.totalErrorEvents, 0);
+    assert.equal(hydrateClientTelemetry(dir), false);
+  } finally {
+    closeAllDbs();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 
   // Direct service helper smoke check
   const direct = recordClientTelemetryBeacon({ perf: { ttfb: 30 } }, { userAgent: "Mozilla/5.0" });

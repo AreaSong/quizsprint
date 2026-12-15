@@ -39,7 +39,7 @@ const renderGradeDetail = (modal, { exam, sub, subs, onBack, onSaved, onOpenSub 
         <div class="modal-head">
           <h3>阅卷：${escapeHtml(sub.studentName)}（当前 ${sub.score} 分）</h3>
           <div class="row-gap">
-            <label class="row-gap" style="font-size:0.8rem;cursor:pointer;"><input id="gr-only-subj" type="checkbox" ${onlySubj ? "checked" : ""}> 仅看主观题</label>
+            <label class="sec-check-chip"><input id="gr-only-subj" type="checkbox" ${onlySubj ? "checked" : ""}><span>仅看主观题</span></label>
             <button id="gr-back" type="button" class="btn ghost tiny">← 返回成绩单</button>
             <button id="gr-close" type="button" class="btn ghost tiny" data-modal-close>关闭</button>
           </div>
@@ -225,15 +225,17 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated }) => {
   const renderModal = () => {
     modal.hidden = false;
     const orgNames = [...new Set(subs.map((s) => s.orgPath || s.groupName || "未分配"))];
+    const riskSubsCount = subs.filter((s) => (s.riskFlags || []).length > 0).length;
     const filteredSubs = subs.filter((s) => {
       if (filterStatus === "pending" && s.manualGraded) return false;
       if (filterStatus === "fail" && s.passed) return false;
       if (filterStatus === "cheat" && Number(s.tabSwitches || 0) === 0) return false;
+      if (filterStatus === "risk" && !(s.riskFlags || []).length) return false;
       const orgLabel = s.orgPath || s.groupName || "未分配";
       if (filterOrg && orgLabel !== filterOrg) return false;
-      if (filterKw && !`${s.studentName} ${s.studentNo} ${orgLabel}`.toLowerCase().includes(filterKw.toLowerCase())) return false;
+      if (filterKw && !`${s.studentName} ${s.studentNo} ${orgLabel} ${(s.riskFlags || []).join(" ")}`.toLowerCase().includes(filterKw.toLowerCase())) return false;
       return true;
-    });
+    }).sort((a, b) => (filterStatus === "risk" ? ((b.riskFlags?.length || 0) - (a.riskFlags?.length || 0)) : 0));
     modal.innerHTML = `
       <div class="modal-card modal-shell" style="max-width:920px;">
         <div class="modal-head">
@@ -256,7 +258,9 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated }) => {
                 <option value="pending" ${filterStatus === "pending" ? "selected" : ""}>待阅卷</option>
                 <option value="fail" ${filterStatus === "fail" ? "selected" : ""}>不及格</option>
                 <option value="cheat" ${filterStatus === "cheat" ? "selected" : ""}>有切屏记录</option>
+                <option value="risk" ${filterStatus === "risk" ? "selected" : ""}>有风控异常 (${riskSubsCount})</option>
               </select>
+              ${riskSubsCount ? `<button id="sub-only-risk" type="button" class="btn tiny ${filterStatus === "risk" ? "primary" : "ghost-danger"}">仅看风险交卷 (${riskSubsCount})</button>` : ""}
               ${orgNames.length > 1 ? `<select id="sub-f-org"><option value="">全部班级/组织</option>${orgNames.map((o) => `<option value="${escapeHtml(o)}" ${filterOrg === o ? "selected" : ""}>${escapeHtml(o)}</option>`).join("")}</select>` : ""}
               <input id="sub-f-kw" type="search" value="${escapeHtml(filterKw)}" placeholder="搜索姓名、学号或班级..." style="flex:1;min-width:160px;">
             </div>
@@ -297,6 +301,7 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated }) => {
     modal.querySelector("#sub-csv").addEventListener("click", () => exportSubmissionsCsv(exam.title || "考试", filteredSubs));
     modal.querySelectorAll(".js-sub-tab").forEach((b) => b.addEventListener("click", () => { activeTab = b.dataset.tab; renderModal(); }));
     modal.querySelector("#sub-f-status")?.addEventListener("change", (e) => { filterStatus = e.target.value; renderModal(); });
+    modal.querySelector("#sub-only-risk")?.addEventListener("click", () => { filterStatus = filterStatus === "risk" ? "" : "risk"; renderModal(); });
     modal.querySelector("#sub-f-org")?.addEventListener("change", (e) => { filterOrg = e.target.value; renderModal(); });
     modal.querySelector("#sub-f-kw")?.addEventListener("change", (e) => { filterKw = e.target.value; renderModal(); });
     modal.querySelector("#bq-q-sel")?.addEventListener("change", (e) => { selectedQid = e.target.value; renderModal(); });

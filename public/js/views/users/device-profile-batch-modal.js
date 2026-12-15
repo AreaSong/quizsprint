@@ -189,7 +189,7 @@ export const openBatchIdentifyModal = (allLogs = [], { onSaved } = {}) => {
     }
     return list.map((g) => `
       <label class="dp-batch-row">
-        <input type="checkbox" class="js-dpb-chk" value="${escapeHtml(g.key)}" ${selectedKeys.has(g.key) ? "checked" : ""}>
+        <input type="checkbox" class="dp-chk js-dpb-chk" value="${escapeHtml(g.key)}" ${selectedKeys.has(g.key) ? "checked" : ""}>
         <code style="flex-shrink:0;">${escapeHtml(g.deviceId)}</code>
         <span class="qs-tag" style="flex-shrink:0;">${g.logCount} 条</span>
         ${g.isLowSignal ? '<span class="qs-tag qs-tag--warn" style="flex-shrink:0;">脚本/无硬件</span>' : ""}
@@ -216,7 +216,7 @@ export const openBatchIdentifyModal = (allLogs = [], { onSaved } = {}) => {
           <div class="row-gap" style="justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
             <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
               <span style="font-size:0.8rem;font-weight:600;">第 1 步：勾选待分析硬件并复制批量模板</span>
-              ${lowSignalCount ? `<label class="row-gap muted-text" style="gap:4px;font-size:0.74rem;cursor:pointer;"><input type="checkbox" class="js-dpb-low"><span>显示脚本/无硬件 (${lowSignalCount})</span></label>` : ""}
+              ${lowSignalCount ? `<label class="sec-check-chip" style="padding:3px 9px;font-size:0.74rem;"><input type="checkbox" class="js-dpb-low"><span>显示脚本/无硬件 (${lowSignalCount})</span></label>` : ""}
             </div>
             <div class="row-gap" style="gap:5px;flex-wrap:wrap;">
               <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dpb-sel" data-mode="top15">选前 15 台</button>

@@ -54,7 +54,7 @@ export const renderDeviceAggRowsHtml = (groups = []) => {
         </td>
         <td data-label="已建档机型 / 环境">
           <div class="row-gap" style="gap:5px;flex-wrap:wrap;">
-            ${badgeHtml}
+            ${badgeHtml || '<span class="qs-tag qs-tag--warn">未建档</span>'}
             <span class="muted-text" style="font-size:0.78rem;">${escapeHtml(envText)}</span>
           </div>
         </td>
@@ -73,8 +73,10 @@ export const renderDeviceAggRowsHtml = (groups = []) => {
         </td>
         <td data-label="最近活跃" class="muted-text" style="white-space:nowrap;">${escapeHtml(formatShanghaiDateTime(g.lastAt) || "-")}</td>
         <td data-label="操作">
-          <div class="row-gap" style="gap:4px;">
-            <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ll-filter-ip" data-ip="${escapeHtml(g.deviceId)}">看明细</button>
+          <div class="row-gap" style="gap:4px;flex-wrap:nowrap;">
+            <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dp-hw" data-lid="${escapeHtml(g.id)}" title="查看该设备 5 分组完整硬件明细">硬件</button>
+            ${g.deviceProfile ? "" : `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dp-import" data-lid="${escapeHtml(g.id)}" title="粘贴外部 AI 研判结果为此设备建档">建档</button>`}
+            <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ll-filter-ip" data-ip="${escapeHtml(g.deviceId)}">明细</button>
           </div>
         </td>
       </tr>

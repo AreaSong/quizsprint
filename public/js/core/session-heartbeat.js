@@ -33,7 +33,7 @@ const detectCurrentScene = () => {
       : { mode: "practice", label: "刷题中" };
   }
   if (hash === "#exams") {
-    const inRunner = Boolean(document.querySelector(".exam-runner, #exam-submit-btn"));
+    const inRunner = Boolean(document.querySelector("#er-top-submit, .er-immersive-shell, .exam-runner, #exam-submit-btn"));
     return inRunner
       ? { mode: "exam", label: "正式考试中" }
       : { mode: "browse", label: "查看考试" };
