@@ -361,6 +361,18 @@ export const bindPaneResizers = ({ container, settings, onSave, signal }) => {
   });
 };
 
+/** 同步翻开或遮回背题遮罩，并与选择题选项高亮联动防剧透 */
+export const toggleReciteMaskReveal = (container, forceReveal) => {
+  const masks = [...(container?.querySelectorAll?.(".recite-blur-mask") || [])];
+  if (!masks.length) return false;
+  const needReveal = masks.some((m) => !m.classList.contains("is-revealed"));
+  const next = typeof forceReveal === "boolean" ? forceReveal : needReveal;
+  if (forceReveal === true && !needReveal) return false;
+  masks.forEach((m) => m.classList.toggle("is-revealed", next));
+  container.querySelector?.(".options-list")?.classList.toggle("is-mask-hidden", !next);
+  return true;
+};
+
 /** 创建刷题页键盘快捷键处理器（在输入框或弹窗内自动让位） */
 export const createPracticeKeydown = ({ container, getContext, onPrev, onNext, onCleanup, onShortcut }) => (e) => {
   if (!document.body.contains(container) || (location.hash.startsWith("#") && !location.hash.startsWith("#practice"))) {
@@ -382,10 +394,7 @@ export const createPracticeKeydown = ({ container, getContext, onPrev, onNext, o
   if (e.key === "ArrowRight") { e.preventDefault(); onNext(); return; }
   const { opts, showAnswerNow, isSubj, isMulti, reciteMask } = getContext();
   if (e.key === " ") {
-    if (reciteMask && showAnswerNow) {
-      const mask = container.querySelector(".recite-blur-mask");
-      if (mask && !mask.classList.contains("is-revealed")) { e.preventDefault(); mask.classList.add("is-revealed"); return; }
-    }
+    if (reciteMask && showAnswerNow && toggleReciteMaskReveal(container, true)) { e.preventDefault(); return; }
     if (!showAnswerNow && isSubj) { e.preventDefault(); container.querySelector("#btn-confirm-essay")?.click(); return; }
   }
   if (e.key === "Enter") {

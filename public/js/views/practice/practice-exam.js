@@ -205,7 +205,7 @@ export const bindPracticeSheetScope = ({ scope, container, bank, bankState, sett
     scope.querySelector(sel)?.addEventListener("change", (e) => {
       settings[key] = parse(e.target);
       saveGlobalSettings(settings);
-      if (rerender) onSettingsChanged();
+      if (rerender) onSettingsChanged(key);
     });
   };
   bindSetting(".js-sw-recite", "reciteMode", (t) => t.checked);

@@ -16,6 +16,19 @@ const shuffleCopy = (arr) => {
   return copy;
 };
 
+/** 对选项重新洗牌，避免与原序或上一次乱序结果完全相同 */
+export const shuffleOptionsDistinct = (opts = [], prevOpts = null) => {
+  if (!Array.isArray(opts) || opts.length < 2) return [...(opts || [])];
+  const same = (a, b) => Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]);
+  for (let i = 0; i < 8; i += 1) {
+    const next = shuffleCopy(opts);
+    if (!same(next, opts) && !same(next, prevOpts)) return next;
+  }
+  const rot1 = [...opts.slice(1), opts[0]];
+  if (!same(rot1, prevOpts) || opts.length <= 2) return rot1;
+  return [...opts.slice(2), ...opts.slice(0, 2)];
+};
+
 export const initOrderItems = (q) => {
   const raw = (q?.answers || []).map(String).filter(Boolean);
   if (raw.length < 2) return raw;

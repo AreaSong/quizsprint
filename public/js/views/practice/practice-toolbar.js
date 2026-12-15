@@ -139,12 +139,14 @@ export const syncPracticeBarProgress = (container, { current = 0, total = 0, ok 
   if (badEl) badEl.textContent = `错 ${bad}`;
 };
 
-export const closePracticeSettingsPop = (container) => {
+export const setPracticeSettingsPopOpen = (container, open) => {
   const pop = container.querySelector("#p-settings-pop");
   const btn = container.querySelector("#btn-p-settings");
-  if (pop && !pop.hidden) pop.hidden = true;
-  if (btn) { btn.setAttribute("aria-expanded", "false"); btn.classList.remove("is-active"); }
+  if (pop) pop.hidden = !open;
+  if (btn) { btn.setAttribute("aria-expanded", open ? "true" : "false"); btn.classList.toggle("is-active", Boolean(open)); }
 };
+
+export const closePracticeSettingsPop = (container) => setPracticeSettingsPopOpen(container, false);
 
 export const syncImmersiveBarSlot = ({ container, bankName, currentIndex, total, settings, lastKey, buildHtml }) => {
   const immEl = container.querySelector("#p-immbar-slot");
@@ -184,12 +186,14 @@ export const bindImmersiveEscape = ({ container, signal, getImmersive, onExit, o
 };
 
 export const bindPracticeSettingsDismiss = (container, signal) => {
-  document.addEventListener("click", (e) => { if (!e.target.closest(".p-settings-wrap")) closePracticeSettingsPop(container); }, { signal });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".p-settings-wrap") && !e.target.closest(".qs-select-menu")) closePracticeSettingsPop(container);
+  }, { signal });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePracticeSettingsPop(container); }, { signal });
   onOtherPopoverOpen(() => container.querySelector("#p-settings-pop"), () => closePracticeSettingsPop(container), signal);
 };
 
-export const bindPracticeBarEvents = (container, handlers) => {
+export const bindPracticeBarEvents = (container, handlers, { keepSettingsOpen = false } = {}) => {
   container.querySelector("#p-bank-select")?.addEventListener("change", (e) => handlers.onBankChange(e.target.value));
   container.querySelector("#p-type-filter")?.addEventListener("change", (e) => handlers.onTypeChange(e.target.value));
   container.querySelector("#p-chapter-filter")?.addEventListener("change", (e) => handlers.onChapterChange(e.target.value));
@@ -205,11 +209,10 @@ export const bindPracticeBarEvents = (container, handlers) => {
       e.stopPropagation();
       const willOpen = pop.hidden;
       if (willOpen) notifyPopoverOpen(pop, setBtn);
-      pop.hidden = !willOpen;
-      setBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
-      setBtn.classList.toggle("is-active", willOpen);
+      setPracticeSettingsPopOpen(container, willOpen);
     });
     handlers.onBindSettingsScope?.(pop);
+    if (keepSettingsOpen) setPracticeSettingsPopOpen(container, true);
   }
 };
 

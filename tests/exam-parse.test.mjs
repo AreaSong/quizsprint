@@ -15,7 +15,8 @@ import { createStore } from "../lib/stores/store.mjs";
 import { checkRemoteUpdate, getSystemStatus, pullRemoteUpdate } from "../lib/services/system-updater.mjs";
 import { createUserStore } from "../lib/stores/user-store.mjs";
 import { CLEAN_TOOLS, parseExamTextDetailed } from "../public/exam-parse.js";
-import { buildAnswerPanelHtml, buildImmersiveBarHtml, buildInteractionHtml, buildModeBarHtml, isAnswerCorrect, isMultiChoice } from "../public/js/views/practice/practice-templates.js";
+import { buildAnswerPanelHtml, buildImmersiveBarHtml, buildInteractionHtml, buildModeBarHtml, buildQuestionHeadHtml, isAnswerCorrect, isMultiChoice, resolveChoiceAnswerLetters } from "../public/js/views/practice/practice-templates.js";
+import { shuffleOptionsDistinct } from "../public/js/views/practice/practice-drag.js";
 
 test("parseExamTextDetailed 支持括号答案、选项内标正确答案与解析提取", () => {
   const raw = `单选题
@@ -222,11 +223,31 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
     bankCategory: "notes"
   });
   assert.ok(recitePanel.includes("is-recite-clean"));
-  assert.ok(recitePanel.includes("重点内容"));
+  assert.ok(recitePanel.includes("is-direct-body"));
+  assert.equal(recitePanel.includes("btn-ai-explain"), false);
+  assert.equal(recitePanel.includes("btn-copy-ans"), false);
+  assert.ok(recitePanel.includes('aria-label="重点内容"'));
+  assert.equal(recitePanel.includes("ans-rich-label"), false);
   assert.ok(recitePanel.includes("ans-analysis is-inline"));
   assert.equal(recitePanel.includes("掌握程度自评"), false);
   assert.equal(recitePanel.includes("答案与解析"), false);
   assert.equal(recitePanel.includes("btn-jump-note"), false);
+
+  const headHtml = buildQuestionHeadHtml({
+    q: { id: "q4", type: "4", chapter: "第一章" },
+    currentIndex: 0,
+    total: 10,
+    isFav: false,
+    isMastered: false,
+    inWrong: true,
+    canRedo: true,
+    canCopyAns: true,
+    canAi: true
+  });
+  assert.ok(headHtml.includes("btn-rm-wrong"));
+  assert.ok(headHtml.includes("btn-redo-q"));
+  assert.ok(headHtml.includes("btn-copy-ans"));
+  assert.ok(headHtml.includes("btn-ai-explain"));
 
   const normalSelfEvalPanel = buildAnswerPanelHtml({
     q: { id: "q4", type: "4", options: [], answers: ["统一战线、武装斗争、党的建设"], analysis: "第一行解析\n第二行补充" },
@@ -238,22 +259,83 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
     bankCategory: "theory"
   });
   assert.ok(normalSelfEvalPanel.includes("掌握程度自评"));
-  assert.ok(normalSelfEvalPanel.includes("参考答案"));
+  assert.ok(normalSelfEvalPanel.includes("is-direct-body"));
+  assert.ok(normalSelfEvalPanel.includes('aria-label="参考答案"'));
   assert.equal(normalSelfEvalPanel.includes("回答正确"), false);
   assert.equal(normalSelfEvalPanel.includes("answer-box is-ok"), false);
   assert.equal(normalSelfEvalPanel.includes("ans-analysis is-inline"), false);
   assert.ok(normalSelfEvalPanel.includes("ans-analysis-rich"));
 
   const choiceOkPanel = buildAnswerPanelHtml({
-    q: { id: "q1", type: "0", options: ["A", "B"], answers: ["A"] },
-    record: { selected: ["A"], correct: true },
+    q: { id: "q1", type: "0", options: ["旋转调整次数更少", "查找绝对更快"], answers: ["旋转调整次数更少"], analysis: "红黑树写开销更低" },
+    opts: ["旋转调整次数更少", "查找绝对更快"],
+    record: { selected: ["旋转调整次数更少"], correct: true },
     showAnswerNow: true,
     bankState: {},
     examSession: null,
     reciteMode: false
   });
   assert.ok(choiceOkPanel.includes("回答正确"));
+  assert.ok(choiceOkPanel.includes("正确答案：A"));
+  assert.equal(choiceOkPanel.includes("正确答案：旋转调整次数更少"), false);
   assert.equal(choiceOkPanel.includes("掌握程度自评"), false);
+
+  // 选项乱序后字母动态跟随当前屏幕顺序，多选以中文顿号输出
+  const shuffledMultiLetters = resolveChoiceAnswerLetters(
+    { id: "q2", type: "1", answers: ["太阳能", "风能"] },
+    ["煤炭", "风能", "石油", "太阳能"]
+  );
+  assert.deepEqual(shuffledMultiLetters, ["B", "D"]);
+
+  // 判断题保留直觉文字
+  const judgePanel = buildAnswerPanelHtml({
+    q: { id: "q3", type: "3", options: ["正确", "错误"], answers: ["正确"], analysis: "定义正确" },
+    opts: ["正确", "错误"],
+    record: null,
+    showAnswerNow: true,
+    bankState: {},
+    examSession: null,
+    reciteMode: true
+  });
+  assert.ok(judgePanel.includes("正确答案：正确"));
+
+  // 背题无解析且未开遮罩时，选择题已标绿不渲染多余空答案框
+  const emptyReciteChoice = buildAnswerPanelHtml({
+    q: { id: "q5", type: "0", options: ["甲", "乙"], answers: ["甲"], analysis: "" },
+    opts: ["甲", "乙"],
+    record: null,
+    showAnswerNow: true,
+    bankState: {},
+    examSession: null,
+    reciteMode: true,
+    reciteMask: false
+  });
+  assert.equal(emptyReciteChoice, "");
+
+  // 背题开遮罩时，选项先附加 is-mask-hidden 防提前标绿剧透，且保留可翻卡答案区
+  const maskedChoiceInteraction = buildInteractionHtml({
+    q: { id: "q5", type: "0", options: ["甲", "乙"], answers: ["甲"] },
+    opts: ["甲", "乙"],
+    record: null,
+    multiDraft: new Set(),
+    showAnswerNow: true,
+    examSession: null,
+    reciteMode: true,
+    reciteMask: true
+  });
+  assert.ok(maskedChoiceInteraction.includes("options-list is-mask-hidden"));
+  const maskedChoicePanel = buildAnswerPanelHtml({
+    q: { id: "q5", type: "0", options: ["甲", "乙"], answers: ["甲"], analysis: "" },
+    opts: ["甲", "乙"],
+    record: null,
+    showAnswerNow: true,
+    bankState: {},
+    examSession: null,
+    reciteMode: true,
+    reciteMask: true
+  });
+  assert.ok(maskedChoicePanel.includes("recite-blur-mask"));
+  assert.ok(maskedChoicePanel.includes("正确答案：A"));
 
   const choiceWrongPanel = buildAnswerPanelHtml({
     q: { id: "q1", type: "0", options: ["A", "B"], answers: ["A"] },
@@ -280,6 +362,18 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
   const immBarReciteHtml = buildImmersiveBarHtml("测试题库", 12, 22, { reciteMode: true, reciteMask: false });
   assert.ok(immBarReciteHtml.indexOf("btn-imm-mask") < immBarReciteHtml.indexOf("btn-imm-recite"));
   assert.ok(immBarReciteHtml.includes("imm-tool-btn"));
+  assert.equal(immBarReciteHtml.includes("<span>背题</span>"), false);
+  assert.equal(immBarReciteHtml.includes("<span>遮罩</span>"), false);
+
+  // 选项乱序每次重新开启均不同于原序且不同于上次乱序结果
+  const rawOpts = ["选项一", "选项二", "选项三", "选项四"];
+  const firstShuffle = shuffleOptionsDistinct(rawOpts, null);
+  assert.notDeepEqual(firstShuffle, rawOpts);
+  assert.deepEqual([...firstShuffle].sort(), [...rawOpts].sort());
+  const secondShuffle = shuffleOptionsDistinct(rawOpts, firstShuffle);
+  assert.notDeepEqual(secondShuffle, rawOpts);
+  assert.notDeepEqual(secondShuffle, firstShuffle);
+  assert.deepEqual([...secondShuffle].sort(), [...rawOpts].sort());
 });
 
 test("油猴兼容接口：本机归档、模糊搜题、探测与公网写保护正常", async () => {

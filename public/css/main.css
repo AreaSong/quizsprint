@@ -210,9 +210,30 @@ table.data-table th { color: var(--muted); font-size: 0.75rem; font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 0;
+  gap: 12px;
+  padding: 7px 0;
   font-size: 0.8125rem;
 }
+label.switch-row { cursor: pointer; user-select: none; }
+.switch-row input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none;
+  position: relative; flex: none; margin: 0; padding: 0;
+  width: 36px; height: 20px; border-radius: 999px; cursor: pointer;
+  background: color-mix(in srgb, var(--ink) 15%, var(--surface-soft));
+  border: 1px solid var(--line-strong);
+  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.15s ease;
+}
+.switch-row input[type="checkbox"]::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px;
+  border-radius: 50%; background: #ffffff; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.28);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.switch-row input[type="checkbox"]:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 45%, var(--line-strong)); }
+.switch-row input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
+.switch-row input[type="checkbox"]:checked::after { transform: translateX(16px); }
+.switch-row input[type="checkbox"]:focus { box-shadow: none; }
+.switch-row input[type="checkbox"]:focus-visible { box-shadow: 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
+.switch-row input[type="checkbox"]:disabled { opacity: 0.48; cursor: not-allowed; }
 
 .modal-backdrop {
   position: fixed;
