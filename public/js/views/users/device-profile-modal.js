@@ -2,8 +2,10 @@
 import { apiRequest, escapeHtml, getLocalAiConfig, showToast } from "../../api.js";
 import { formatShanghaiDateTime, shanghaiNowParts } from "../../core/shanghai-time.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
+import { attachSearchSuggest } from "../../ui/search-suggest.js";
 import { buildClientAiIdentifyPrompt, previewParsedAiText } from "./device-profile-helpers.js";
 import { openDeviceProfileReportModal, syncProfileSignatureForRecord } from "./device-profile-report-modal.js";
+import { buildDeviceProfileSuggestItems } from "./security-search-helpers.js";
 export { syncProfileSignatureForRecord };
 
 const writeClipboardText = async (text) => {
@@ -281,7 +283,7 @@ export const openDeviceProfileLibraryModal = async ({ onChanged, onPickDevice } 
       </div>
       <div class="modal-body dp-modal-body">
         <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-          <input type="search" class="js-dpl-q" placeholder="搜索机型、品牌、设备 ID、硬件签名…" style="flex:1;min-width:180px;height:32px;padding:0 10px;font-size:0.82rem;">
+          <input type="search" class="js-dpl-q" placeholder="搜索机型、品牌、设备 ID、硬件签名…" style="flex:1;min-width:200px;height:32px;font-size:0.82rem;">
           <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-dpl-export" title="导出完整机型知识库 JSON，便于跨实例迁移或备份">导出 JSON</button>
           <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-dpl-import" title="导入之前导出的机型库或外部 AI 批量 JSON 文件">导入 JSON</button>
           <input type="file" class="js-dpl-file" accept=".json,application/json" hidden>
@@ -299,12 +301,15 @@ export const openDeviceProfileLibraryModal = async ({ onChanged, onPickDevice } 
   const listEl = modal.querySelector(".js-dpl-list");
   const qInput = modal.querySelector(".js-dpl-q");
   let profiles = [];
+  let allProfilesCache = [];
 
   const loadList = async () => {
     try {
-      const res = await apiRequest(`/api/admin/device-profiles?q=${encodeURIComponent(qInput.value.trim())}&limit=300`, { fresh: true, signal: ac.signal });
+      const qVal = qInput.value.trim();
+      const res = await apiRequest(`/api/admin/device-profiles?q=${encodeURIComponent(qVal)}&limit=300`, { fresh: true, signal: ac.signal });
       if (ac.signal.aborted) return;
       profiles = res.profiles || [];
+      if (!qVal) allProfilesCache = profiles;
       if (!profiles.length) {
         listEl.innerHTML = '<div class="muted-text" style="padding:18px;text-align:center;">暂无已建档设备机型</div>';
         return;
@@ -378,17 +383,9 @@ export const openDeviceProfileLibraryModal = async ({ onChanged, onPickDevice } 
         schema: "quizsprint-device-profiles-batch/v1",
         exportedAt: `${date} ${time}`,
         items: profiles.map((p) => ({
-          deviceId: p.deviceId,
-          hardwareHash: p.hardwareHash,
-          similarHash: p.similarHash,
-          primaryModel: p.primaryModel,
-          brand: p.brand,
-          category: p.category,
-          confidence: p.confidence,
-          candidates: p.candidates || [],
-          specs: p.specs || {},
-          riskNote: p.riskNote || "",
-          summary: p.summary || ""
+          deviceId: p.deviceId, hardwareHash: p.hardwareHash, similarHash: p.similarHash,
+          primaryModel: p.primaryModel, brand: p.brand, category: p.category, confidence: p.confidence,
+          candidates: p.candidates || [], specs: p.specs || {}, riskNote: p.riskNote || "", summary: p.summary || ""
         }))
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8;" });
@@ -461,6 +458,14 @@ export const openDeviceProfileLibraryModal = async ({ onChanged, onPickDevice } 
 
   let t = null;
   ac.signal.addEventListener("abort", () => clearTimeout(t), { once: true });
+  attachSearchSuggest(qInput, {
+    getItems: () => buildDeviceProfileSuggestItems(allProfilesCache.length ? allProfilesCache : profiles),
+    onSelect: () => { clearTimeout(t); loadList(); },
+    onClear: () => { clearTimeout(t); loadList(); },
+    emptyTitle: "已建档设备机型库",
+    defaultHint: "回车筛选",
+    signal: ac.signal
+  });
   qInput.addEventListener("input", () => { clearTimeout(t); t = setTimeout(loadList, 200); }, { signal: ac.signal });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); }, { signal: ac.signal });
 

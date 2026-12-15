@@ -99,14 +99,15 @@ test("全栈闭环回归：考场防作弊会话/超时/切屏/实验脱敏与�
     const started = await call("POST", `/api/exams/${exam.id}/start`, { studentName: "考生甲" }, { cookie: stuCookie });
     assert.equal(started.status, 200);
     const sid = started.payload.session.id;
-    const overTab = await call("PUT", `/api/exams/${exam.id}/draft`, { sessionId: sid, answers: { q_dfd: ["{}"] }, tabSwitches: 2 }, { cookie: stuCookie });
+    const tok = started.payload.session.clientToken;
+    const overTab = await call("PUT", `/api/exams/${exam.id}/draft`, { sessionId: sid, clientToken: tok, answers: { q_dfd: ["{}"] }, tabSwitches: 2 }, { cookie: stuCookie });
     assert.equal(overTab.status, 200);
     assert.equal(overTab.payload.tabLimitExceeded, true);
 
     // 模拟会话超时 5 分钟后尝试交卷 → 被服务端拒绝
     const pastIso = formatShanghaiIso(new Date(Date.now() - 5 * 60_000));
     getDb(tmpDir).prepare("UPDATE exam_sessions SET expires_at = ? WHERE id = ?").run(pastIso, sid);
-    const lateSub = await call("POST", `/api/exams/${exam.id}/submit`, { studentName: "考生甲", sessionId: sid, answers: {} }, { cookie: stuCookie });
+    const lateSub = await call("POST", `/api/exams/${exam.id}/submit`, { studentName: "考生甲", sessionId: sid, clientToken: tok, answers: {} }, { cookie: stuCookie });
     assert.equal(lateSub.status, 400);
 
     // 清空考试记录同步清空 exam_sessions

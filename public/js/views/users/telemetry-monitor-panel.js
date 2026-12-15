@@ -6,26 +6,13 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
+import { attachSearchSuggest } from "../../ui/search-suggest.js";
 import { formatClientNetGrade } from "./device-profile-helpers.js";
-import {
-  buildPersonalDiagnosisAiPrompt,
-  renderActiveUsersTableHtml,
-  renderPersonalDiagnosisCardHtml
-} from "./telemetry-diagnosis-ui.js";
+import { createTelemetrySuggestLoader } from "./security-search-helpers.js";
+import { buildPersonalDiagnosisAiPrompt, renderActiveUsersTableHtml, renderPersonalDiagnosisCardHtml } from "./telemetry-diagnosis-ui.js";
 
-const fmtMs = (ms) => {
-  const n = Number(ms);
-  if (!Number.isFinite(n) || n <= 0) return "-";
-  return n >= 1000 ? `${(n / 1000).toFixed(2)}s` : `${Math.round(n)}ms`;
-};
-
-const vitalTone = (ms, goodMax, warnMax) => {
-  const n = Number(ms);
-  if (!Number.isFinite(n) || n <= 0) return "";
-  if (n <= goodMax) return "is-ok";
-  if (n <= warnMax) return "is-warn";
-  return "is-bad";
-};
+const fmtMs = (ms) => { const n = Number(ms); return (!Number.isFinite(n) || n <= 0) ? "-" : (n >= 1000 ? `${(n / 1000).toFixed(2)}s` : `${Math.round(n)}ms`); };
+const vitalTone = (ms, goodMax, warnMax) => { const n = Number(ms); return (!Number.isFinite(n) || n <= 0) ? "" : (n <= goodMax ? "is-ok" : (n <= warnMax ? "is-warn" : "is-bad")); };
 
 const KIND_LABELS = {
   js: ["JS 异常", "qs-tag--bad"],
@@ -339,7 +326,7 @@ export const mountTelemetryMonitorPanel = (host, { signal } = {}) => {
     <div class="tm-toolbar">
       <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
         <form id="tm-scope-form" class="row-gap" style="gap:5px;">
-          <input id="tm-scope-input" type="search" placeholder="锁定用户账号或设备ID对比…" style="width:205px;height:30px;padding:0 9px;font-size:0.78rem;">
+          <input id="tm-scope-input" type="search" placeholder="锁定用户账号或设备ID对比…" style="width:230px;height:30px;font-size:0.78rem;">
           <button type="submit" class="qs-btn qs-btn--secondary qs-btn--sm">个人定位</button>
           <button type="button" id="tm-scope-reset" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>返回全局</button>
         </form>
@@ -368,6 +355,7 @@ export const mountTelemetryMonitorPanel = (host, { signal } = {}) => {
   const scopeInput = host.querySelector("#tm-scope-input");
   const scopeResetBtn = host.querySelector("#tm-scope-reset");
   let lastOverview = null;
+  let cachedActiveUsers = [];
   let kindFilter = "";
   let lockedTarget = "";
   let pollTimer = null;
@@ -407,6 +395,7 @@ export const mountTelemetryMonitorPanel = (host, { signal } = {}) => {
       const res = await apiRequest(`/api/admin/telemetry/overview${q}`, { fresh: true, signal });
       if (signal?.aborted) return;
       lastOverview = res.overview || {};
+      if (Array.isArray(lastOverview.activeUsers) && lastOverview.activeUsers.length) cachedActiveUsers = lastOverview.activeUsers;
       renderLocal();
     } catch (err) {
       if (signal?.aborted || err?.name === "AbortError") return;
@@ -414,9 +403,17 @@ export const mountTelemetryMonitorPanel = (host, { signal } = {}) => {
     }
   };
 
+  const scopeSuggest = attachSearchSuggest(scopeInput, {
+    getItems: createTelemetrySuggestLoader(() => cachedActiveUsers, signal),
+    onSelect: (it) => lockOnTarget(it.value),
+    onClear: () => { if (lockedTarget) lockOnTarget(""); },
+    emptyTitle: "活跃账号与终端 · 点选直接锁定对比",
+    defaultHint: "回车锁定",
+    signal
+  });
   const lockOnTarget = (val = "") => {
     lockedTarget = String(val || "").trim();
-    if (scopeInput) scopeInput.value = lockedTarget;
+    if (scopeInput) { scopeInput.value = lockedTarget; scopeSuggest?.syncClear(); }
     kindFilter = "";
     load();
   };

@@ -4,7 +4,9 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+import { attachSearchSuggest } from "../../ui/search-suggest.js";
 import { renderDeviceGovBadgeHtml } from "./device-profile-helpers.js";
+import { createRelationSuggestLoader } from "./security-search-helpers.js";
 
 const GOV_OPTIONS = [
   { value: "", label: "普通设备" },
@@ -59,7 +61,8 @@ const renderIpsColumn = (ips = []) => {
 export const openSecurityRelationModal = ({ type = "device", value = "", hours = 168, onChanged } = {}) => {
   const modal = document.createElement("div");
   modal.className = "modal-backdrop";
-  const close = () => modal.remove();
+  const ac = new AbortController();
+  const close = () => { ac.abort(); modal.remove(); };
   modal._closeModal = close;
 
   let curType = ["device", "user", "ip"].includes(type) ? type : "device";
@@ -80,7 +83,7 @@ export const openSecurityRelationModal = ({ type = "device", value = "", hours =
             <button type="button" class="qs-seg-btn ${curType === "user" ? "is-active" : ""} js-srel-type" data-t="user">按账号</button>
             <button type="button" class="qs-seg-btn ${curType === "ip" ? "is-active" : ""} js-srel-type" data-t="ip">按 IP</button>
           </div>
-          <input id="srel-val-input" value="${escapeHtml(curVal)}" placeholder="输入设备指纹 ID / 用户名 / IP 地址…" style="flex:1;min-width:190px;height:32px;padding:0 10px;">
+          <input id="srel-val-input" type="search" value="${escapeHtml(curVal)}" placeholder="输入设备指纹 ID / 用户名 / IP 地址…" style="flex:1;min-width:210px;height:32px;font-size:0.82rem;">
           <select id="srel-hours-sel" class="manage-select-sm">
             <option value="24" ${curHours === 24 ? "selected" : ""}>近 24 小时</option>
             <option value="168" ${curHours === 168 ? "selected" : ""}>近 7 天</option>
@@ -244,22 +247,41 @@ export const openSecurityRelationModal = ({ type = "device", value = "", hours =
     }
   };
 
+  const loadRelSuggest = createRelationSuggestLoader(ac.signal);
+  const valSuggest = attachSearchSuggest(valInput, {
+    getItems: (q) => loadRelSuggest(curType, q),
+    onSelect: (it) => {
+      if (it.data?.relType && it.data.relType !== curType) {
+        curType = it.data.relType;
+        modal.querySelectorAll(".js-srel-type").forEach((b) => b.classList.toggle("is-active", b.dataset.t === curType));
+      }
+      runQuery();
+    },
+    onClear: () => { curVal = ""; host.innerHTML = '<p class="muted-text">请输入设备指纹 ID、用户名或 IP 地址后点击「开始反查」。</p>'; },
+    emptyTitle: "近期活跃设备 / 账号 / IP（点选立即 2 跳反查）",
+    defaultHint: "回车反查",
+    minWidth: 340,
+    signal: ac.signal
+  });
+
   modal.querySelectorAll(".js-srel-type").forEach((btn) => btn.addEventListener("click", () => {
     curType = btn.dataset.t;
     modal.querySelectorAll(".js-srel-type").forEach((b) => b.classList.toggle("is-active", b === btn));
-  }));
+    if (document.activeElement === valInput) valSuggest?.open();
+  }, { signal: ac.signal }));
 
-  modal.querySelector("#srel-search-form").addEventListener("submit", (e) => { e.preventDefault(); runQuery(); });
+  modal.querySelector("#srel-search-form").addEventListener("submit", (e) => { e.preventDefault(); runQuery(); }, { signal: ac.signal });
   host.addEventListener("click", (e) => {
     const pv = e.target.closest(".js-srel-pivot");
     if (!pv) return;
     curType = pv.dataset.type || "device";
     valInput.value = pv.dataset.val || "";
+    valSuggest?.syncClear();
     modal.querySelectorAll(".js-srel-type").forEach((b) => b.classList.toggle("is-active", b.dataset.t === curType));
     runQuery();
-  });
+  }, { signal: ac.signal });
 
-  modal.addEventListener("click", (e) => { if (e.target === modal || e.target.closest("[data-modal-close]")) close(); });
+  modal.addEventListener("click", (e) => { if (e.target === modal || e.target.closest("[data-modal-close]")) close(); }, { signal: ac.signal });
   document.body.appendChild(modal);
   if (curVal) runQuery();
   else valInput.focus();

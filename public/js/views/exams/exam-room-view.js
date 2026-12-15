@@ -72,6 +72,7 @@ export const renderExamRoom = async (container, examId, code = "", ctx = {}) => 
         body: JSON.stringify({ studentName, studentNo, code })
       });
       if (signal.aborted) return true;
+      if (Array.isArray(startRes.questionsSnapshot) && startRes.questionsSnapshot.length) exam.questionsSnapshot = startRes.questionsSnapshot;
       serverDraft = buildServerDraft(startRes, exam, code);
       if (startRes.session?.takenOver) showToast("已接管本场进行中的考场（其他窗口/设备已自动下线）", "ok");
       else if (startRes.resumed) showToast("已从云端恢复本场未交卷会话与草稿", "ok");
@@ -97,9 +98,11 @@ export const renderExamRoom = async (container, examId, code = "", ctx = {}) => 
   const draft = loadExamDraft(examId);
   if (draft && draft.studentName) {
     if (draft.endAt > Date.now()) {
-      if (draft.sessionId && (!draft.clientToken || !draft.watermarkTraceId) && await enterViaStartApi(draft.studentName, draft.studentNo || "", { auto: true })) return;
-      showToast("已自动恢复上次未交卷作答草稿", "ok");
-      return startExamSession(container, exam, { studentName: draft.studentName, studentNo: draft.studentNo || "" }, draft, goBackExams, code || draft.code || "", signal, ctx);
+      if ((draft.sessionId || !exam.questionsSnapshot?.length) && await enterViaStartApi(draft.studentName, draft.studentNo || "", { auto: true })) return;
+      if (!exam.questionsSnapshot?.length) { clearExamDraft(examId); } else {
+        showToast("已自动恢复上次未交卷作答草稿", "ok");
+        return startExamSession(container, exam, { studentName: draft.studentName, studentNo: draft.studentNo || "" }, draft, goBackExams, code || draft.code || "", signal, ctx);
+      }
     }
     const resubmit = await openConfirmDialog({
       title: "检测到已超时未交卷草稿",

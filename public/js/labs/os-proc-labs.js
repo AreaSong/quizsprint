@@ -255,9 +255,9 @@ export const mountOsBankerLab = (root, opts = {}) => {
       </div>
     `;
     const matrixHtml = `
-      ${caseDef.request ? `<div class="lab-feedback warn" style="margin-top:0;">请求向量：进程 <strong>${escapeHtml(caseDef.request.pid)}</strong> 申请 <code>Request = (${caseDef.request.vec.join(", ")})</code>（下表填 <strong>T0 初始 Need = Max - Alloc</strong>）</div>` : ""}
+      ${caseDef.request ? `<div class="lab-feedback warn" style="margin-top:0;">请求向量：进程 <strong>${escapeHtml(caseDef.request.pid)}</strong> 申请 <code>Request = (${escapeHtml(caseDef.request.vec.join(", "))})</code>（下表填 <strong>T0 初始 Need = Max - Alloc</strong>）</div>` : ""}
       <div class="pert-grid-box">
-        <div class="pert-grid-title">资源分配与需求矩阵 · T0 Available = (${caseDef.available.join(", ")})</div>
+        <div class="pert-grid-title">资源分配与需求矩阵 · T0 Available = (${escapeHtml(caseDef.available.join(", "))})</div>
         <table class="pert-grid-table">
           <thead><tr><th>进程</th><th>Allocation<br>(${resText})</th><th>Max<br>(${resText})</th><th>Need = Max - Alloc</th><th>试算比对</th></tr></thead>
           <tbody>
@@ -269,8 +269,8 @@ export const mountOsBankerLab = (root, opts = {}) => {
               return `
                 <tr>
                   <td><strong>${escapeHtml(p.id)}</strong></td>
-                  <td>${p.alloc.join(" &nbsp; ")}</td>
-                  <td>${p.max.join(" &nbsp; ")}</td>
+                  <td>${p.alloc.map((v) => escapeHtml(v)).join(" &nbsp; ")}</td>
+                  <td>${p.max.map((v) => escapeHtml(v)).join(" &nbsp; ")}</td>
                   <td>${resNames.map((_, j) => `<input type="number" min="0" class="pert-mini-in ${okRow ? (okRow[j] ? "is-ok" : "is-bad") : ""}" style="width:44px;margin:0 2px;" data-bk-p="${escapeHtml(p.id)}" data-bk-j="${j}" value="${escapeHtml(uRow[j] ?? "")}" placeholder="?" ${disAttr}>`).join("")}</td>
                   <td data-bk-badge="${escapeHtml(p.id)}">${badge}</td>
                 </tr>
@@ -280,7 +280,7 @@ export const mountOsBankerLab = (root, opts = {}) => {
         </table>
       </div>
       <div class="os-work-strip">
-        <span>当前试算向量 <strong>Work = (${work.join(", ")})</strong></span>
+        <span>当前试算向量 <strong>Work = (${escapeHtml(work.join(", "))})</strong></span>
         <span class="muted-text" style="font-size:0.75rem;">根据你填入的 Need 与右侧已选序列实时推演</span>
       </div>
     `;

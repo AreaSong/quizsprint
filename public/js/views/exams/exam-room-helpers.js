@@ -63,7 +63,7 @@ export const renderExamJoinHtml = (exam, defaultName, defaultNo) => `
       </div>
       <div class="qs-pane-body stack-form" style="gap:14px;">
         <div class="er-join-specs">
-          <div class="er-spec-cell"><span>总题数</span><strong>${exam.questionsSnapshot.length} 题</strong></div>
+          <div class="er-spec-cell"><span>总题数</span><strong>${exam.questionCount ?? exam.questionsSnapshot?.length ?? 0} 题</strong></div>
           <div class="er-spec-cell"><span>考试时长</span><strong>${exam.durationMinutes} 分钟</strong></div>
           <div class="er-spec-cell"><span>满分 / 及格</span><strong>${exam.totalScore || 100} / ${exam.passScore}</strong></div>
           <div class="er-spec-cell"><span>切屏限制</span><strong>${exam.maxTabSwitches > 0 ? `最多 ${exam.maxTabSwitches} 次` : "不限"}</strong></div>

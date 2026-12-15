@@ -131,10 +131,12 @@ test("服务端考试会话、班级限考、按题阅卷、考题分析、Excel
     const started = await callRoute("POST", `/api/exams/${exam.id}/start`, { studentName: "张三", studentNo: "202401" }, { cookie: cookie1, admin: false });
     assert.equal(started.status, 200);
     const sid = started.payload.session?.id;
+    const tok = started.payload.session?.clientToken;
     assert.ok(sid);
 
     const drafted = await callRoute("PUT", `/api/exams/${exam.id}/draft`, {
       sessionId: sid,
+      clientToken: tok,
       answers: { [q1.id]: ["1"], [q2.id]: ["模块尽量独立"] },
       tabSwitches: 2
     }, { cookie: cookie1, admin: false });
@@ -154,6 +156,7 @@ test("服务端考试会话、班级限考、按题阅卷、考题分析、Excel
     // 交卷（故意答错客观题 q1，方便测试错题回流）
     const subRes = await callRoute("POST", `/api/exams/${exam.id}/submit`, {
       sessionId: sid,
+      clientToken: tok,
       studentName: "张三",
       studentNo: "202401",
       answers: { [q1.id]: ["1"], [q2.id]: ["模块尽量独立"] },

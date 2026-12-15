@@ -80,7 +80,7 @@ export const mountBlackboxLab = (root, opts = {}) => {
     `;
     const canvasHtml = `
       <div class="lab-svg-wrap is-canvas">${buildAxisSvg(caseDef, report)}</div>
-      <p class="muted-text" style="margin:4px 0 0;font-size:0.7813rem;">${readOnly ? escapeHtml(caseDef.hint || "") : `范围 [${caseDef.min}, ${caseDef.max}]${caseDef.unit || ""}：点击数轴可直接落点添加测试数值，也可在输入框微调`}</p>
+      <p class="muted-text" style="margin:4px 0 0;font-size:0.7813rem;">${readOnly ? escapeHtml(caseDef.hint || "") : `范围 [${escapeHtml(caseDef.min)}, ${escapeHtml(caseDef.max)}]${escapeHtml(caseDef.unit || "")}：点击数轴可直接落点添加测试数值，也可在输入框微调`}</p>
     `;
     root.innerHTML = studioSide ? canvasHtml : `${controlsHtml}<div style="margin-top:8px;">${canvasHtml}</div>`;
     if (studioSide) studioSide.innerHTML = controlsHtml;
@@ -194,10 +194,10 @@ export const mountWhiteboxLab = (root, opts = {}) => {
         ${cases.map((c, idx) => `
           <div class="row-gap wb-case-row">
             <span class="badge">#${idx + 1}</span>
-            <label>A <input type="number" class="lab-num-in" data-wb-idx="${idx}" data-wb-key="A" value="${c.A}" ${disAttr}></label>
-            <label>B <input type="number" class="lab-num-in" data-wb-idx="${idx}" data-wb-key="B" value="${c.B}" ${disAttr}></label>
-            <label>X <input type="number" class="lab-num-in" data-wb-idx="${idx}" data-wb-key="X" value="${c.X}" ${disAttr}></label>
-            <span class="muted-text" style="font-size:0.75rem;">路径 ${evalRes.traces[idx]?.pathKey || "-"} · X=${evalRes.traces[idx]?.outX ?? "-"}</span>
+            <label>A <input type="number" class="lab-num-in" data-wb-idx="${idx}" data-wb-key="A" value="${escapeHtml(c.A ?? "")}" ${disAttr}></label>
+            <label>B <input type="number" class="lab-num-in" data-wb-idx="${idx}" data-wb-key="B" value="${escapeHtml(c.B ?? "")}" ${disAttr}></label>
+            <label>X <input type="number" class="lab-num-in" data-wb-idx="${idx}" data-wb-key="X" value="${escapeHtml(c.X ?? "")}" ${disAttr}></label>
+            <span class="muted-text" style="font-size:0.75rem;">路径 ${escapeHtml(evalRes.traces[idx]?.pathKey || "-")} · X=${escapeHtml(evalRes.traces[idx]?.outX ?? "-")}</span>
             ${readOnly ? "" : `<button type="button" class="btn ghost tiny" data-wb-del="${idx}">删</button>`}
           </div>
         `).join("")}

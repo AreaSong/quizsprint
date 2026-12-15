@@ -1,0 +1,371 @@
+/**
+ * 全站单源头 Spotlight 风格即时联想搜索组件（行内灰字补全 + 悬浮结构化候选 + 全键盘闭环）。
+ */
+import { escapeHtml } from "../api.js";
+import { notifyPopoverOpen, onOtherPopoverOpen } from "./surfaces.js";
+
+const CAT_ICONS = {
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  device: '<rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/>',
+  ip: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  route: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+  event: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/>',
+  action: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/>',
+  key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+  org: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+  bug: '<path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/>'
+};
+
+const renderIcon = (name = "search", size = 14) => {
+  const path = CAT_ICONS[name] || CAT_ICONS.search;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+};
+
+const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const highlightMatch = (text, terms) => {
+  const raw = String(text ?? "");
+  if (!raw || !terms.length) return escapeHtml(raw);
+  const re = new RegExp(`(${terms.map(escapeRegex).join("|")})`, "ig");
+  return raw.split(re).map((part, idx) => (
+    idx % 2 === 1 ? `<mark class="qs-sbox-hl">${escapeHtml(part)}</mark>` : escapeHtml(part)
+  )).join("");
+};
+
+const scoreAndFilterItems = (items, query, maxItems) => {
+  const list = Array.isArray(items) ? items : [];
+  const q = String(query || "").trim().toLowerCase();
+  if (!q) return list.slice(0, maxItems);
+  const terms = q.split(/\s+/).filter(Boolean);
+  const scored = [];
+  for (let i = 0; i < list.length; i += 1) {
+    const it = list[i];
+    const val = String(it.value ?? "").toLowerCase();
+    const lbl = String(it.label ?? val).toLowerCase();
+    const sub = String(it.sub ?? "").toLowerCase();
+    const hay = `${lbl} ${val} ${sub} ${String(it.category || "").toLowerCase()} ${String(it.keywords || "").toLowerCase()}`;
+    if (!terms.every((t) => hay.includes(t))) continue;
+    let score = Number(it.priority || 0);
+    if (val === q || lbl === q) score += 120;
+    else if (val.startsWith(q) || lbl.startsWith(q)) score += 80;
+    else if (lbl.includes(q) || val.includes(q)) score += 40;
+    else score += 15;
+    scored.push({ it, score, idx: i });
+  }
+  scored.sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
+  return scored.slice(0, maxItems).map((x) => x.it);
+};
+
+const wrapSearchInput = (input) => {
+  const existingWrap = input.closest(".search-input-wrap");
+  const field = document.createElement("span");
+  field.className = "qs-sbox-field";
+  const ghost = document.createElement("span");
+  ghost.className = "qs-sbox-ghost";
+  ghost.setAttribute("aria-hidden", "true");
+  const clearBtn = document.createElement("button");
+  clearBtn.type = "button";
+  clearBtn.className = "qs-sbox-clear";
+  clearBtn.title = "清空搜索";
+  clearBtn.setAttribute("aria-label", "清空搜索");
+  clearBtn.textContent = "×";
+  clearBtn.hidden = !input.value;
+
+  if (existingWrap) {
+    input.parentNode.insertBefore(field, input);
+    field.appendChild(ghost);
+    field.appendChild(input);
+    input.classList.add("qs-sbox-input");
+    const existClr = existingWrap.querySelector(".search-clear-btn, .qs-sbox-clear");
+    if (!existClr) existingWrap.appendChild(clearBtn);
+    return { anchor: existingWrap, ghost, clearBtn: existClr || clearBtn };
+  }
+
+  const box = document.createElement("span");
+  box.className = "qs-sbox";
+  const st = input.style;
+  ["width", "minWidth", "maxWidth", "flex", "height", "fontSize"].forEach((k) => {
+    if (st[k]) { box.style[k] = st[k]; st[k] = ""; }
+  });
+  st.padding = "";
+  const ico = document.createElement("span");
+  ico.className = "qs-sbox-ico";
+  ico.innerHTML = renderIcon("search", 13);
+
+  input.parentNode.insertBefore(box, input);
+  box.appendChild(ico);
+  box.appendChild(field);
+  field.appendChild(ghost);
+  field.appendChild(input);
+  box.appendChild(clearBtn);
+  input.classList.add("qs-sbox-input");
+  input.setAttribute("autocomplete", "off");
+  input.setAttribute("spellcheck", "false");
+  return { anchor: box, ghost, clearBtn };
+};
+
+const buildPopItemHtml = (it, idx, activeIdx, terms) => {
+  const toneCls = it.tone ? ` is-${escapeHtml(it.tone)}` : "";
+  const pillTone = it.badgeTone || it.tone || "";
+  const pillCls = pillTone ? ` is-${escapeHtml(pillTone)}` : "";
+  return `
+    <button type="button" class="qs-sbox-item${idx === activeIdx ? " is-active" : ""}" data-sidx="${idx}" role="option" aria-selected="${idx === activeIdx ? "true" : "false"}">
+      <span class="qs-sbox-item-ico${toneCls}">${renderIcon(it.icon || "search", 14)}</span>
+      <span class="qs-sbox-item-main">
+        <span class="qs-sbox-item-top">
+          <span class="qs-sbox-title">${highlightMatch(it.label || it.value, terms)}</span>
+          ${it.category ? `<span class="qs-sbox-cat">${escapeHtml(it.category)}</span>` : ""}
+        </span>
+        ${it.sub ? `<span class="qs-sbox-sub">${highlightMatch(it.sub, terms)}</span>` : ""}
+      </span>
+      <span class="qs-sbox-item-right">
+        ${it.badge ? `<span class="qs-sbox-pill${pillCls}">${escapeHtml(it.badge)}</span>` : ""}
+        <span class="qs-sbox-enter" aria-hidden="true">↵</span>
+      </span>
+    </button>
+  `;
+};
+
+const createPopElement = (minWidth) => {
+  const pop = document.createElement("div");
+  pop.className = "qs-sbox-pop";
+  pop.setAttribute("role", "listbox");
+  if (minWidth) pop.style.minWidth = `${minWidth}px`;
+  document.body.appendChild(pop);
+  return pop;
+};
+
+/**
+ * 为任意搜索框挂载 Spotlight 风格即时联想、行内灰字补全与柔和清除按钮。
+ */
+export const attachSearchSuggest = (input, {
+  getItems,
+  onSelect,
+  onClear,
+  emptyTitle = "推荐快捷检索",
+  emptyText = "无直接匹配项，按回车执行自由检索",
+  defaultHint = "回车选中",
+  maxItems = 8,
+  minWidth = 300,
+  showOnFocus = true,
+  fillOnSelect = true,
+  signal
+} = {}) => {
+  if (!input || typeof getItems !== "function") return null;
+  if (input._qsSuggestCtrl) return input._qsSuggestCtrl;
+
+  const { anchor, ghost, clearBtn } = wrapSearchInput(input);
+  const pop = createPopElement(minWidth);
+
+  let isOpen = false;
+  let composing = false;
+  let activeIdx = 0;
+  let visibleItems = [];
+  let reqSeq = 0;
+
+  const syncClear = () => { if (clearBtn) clearBtn.hidden = !input.value; };
+
+  const renderGhost = () => {
+    const raw = input.value || "";
+    if (!raw || composing || document.activeElement !== input || input.scrollLeft > 0 || !visibleItems.length) {
+      ghost.innerHTML = "";
+      return;
+    }
+    const item = visibleItems[activeIdx] || visibleItems[0];
+    if (!item) { ghost.innerHTML = ""; return; }
+    const cand = String(item.completeText || item.value || item.label || "");
+    const hint = item.hint || defaultHint;
+    if (cand.toLowerCase().startsWith(raw.toLowerCase())) {
+      const rest = cand.slice(raw.length);
+      ghost.innerHTML = `<span class="qs-sbox-ghost-typed">${escapeHtml(raw)}</span>${rest ? `<span class="qs-sbox-ghost-rest">${escapeHtml(rest)}</span>` : ""}${hint ? `<span class="qs-sbox-ghost-hint"> — ${escapeHtml(hint)}</span>` : ""}`;
+      return;
+    }
+    ghost.innerHTML = `<span class="qs-sbox-ghost-typed">${escapeHtml(raw)}</span><span class="qs-sbox-ghost-hint"> — ${escapeHtml(item.label || item.value)}</span>`;
+  };
+
+  const positionPop = () => {
+    const r = anchor.getBoundingClientRect();
+    if (!r.width || !r.height) { close(); return; }
+    const width = Math.min(Math.max(r.width, minWidth), Math.min(460, window.innerWidth - 20));
+    const left = Math.max(10, Math.min(window.innerWidth - width - 10, r.left));
+    const spaceBelow = window.innerHeight - r.bottom - 12;
+    const popH = Math.min(pop.offsetHeight || 260, 360);
+    const showAbove = spaceBelow < Math.min(popH, 210) && r.top > spaceBelow + 40;
+    pop.classList.toggle("is-above", showAbove);
+    pop.style.width = `${Math.round(width)}px`;
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = showAbove ? `${Math.max(10, Math.round(r.top - popH - 6))}px` : `${Math.round(r.bottom + 6)}px`;
+  };
+
+  const close = () => {
+    isOpen = false;
+    pop.classList.remove("is-open");
+    ghost.innerHTML = "";
+  };
+
+  const renderPop = (loading = false) => {
+    const q = (input.value || "").trim();
+    const terms = q ? q.toLowerCase().split(/\s+/).filter(Boolean) : [];
+    const headTitle = loading ? "正在加载候选项…" : (q ? `匹配 ${visibleItems.length} 项` : emptyTitle);
+    const bodyHtml = loading
+      ? '<div class="qs-sbox-empty">正在读取检索建议…</div>'
+      : (visibleItems.length
+        ? visibleItems.map((it, i) => buildPopItemHtml(it, i, activeIdx, terms)).join("")
+        : `<div class="qs-sbox-empty">${escapeHtml(emptyText)}</div>`);
+    pop.innerHTML = `
+      <div class="qs-sbox-head">
+        <span>${escapeHtml(headTitle)}</span>
+        <span class="qs-sbox-keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>Tab</kbd><kbd>↵</kbd></span>
+      </div>
+      <div class="qs-sbox-list">${bodyHtml}</div>
+    `;
+    positionPop();
+    renderGhost();
+  };
+
+  const refresh = async ({ openIfReady = true } = {}) => {
+    syncClear();
+    const q = input.value || "";
+    if (!q.trim() && !showOnFocus) { visibleItems = []; close(); return; }
+    const seq = ++reqSeq;
+    let rawRes;
+    try {
+      rawRes = getItems(q);
+      if (rawRes && typeof rawRes.then === "function") {
+        if (openIfReady) { isOpen = true; notifyPopoverOpen(pop, anchor); renderPop(true); pop.classList.add("is-open"); }
+        rawRes = await rawRes;
+      }
+    } catch { rawRes = []; }
+    if (seq !== reqSeq || signal?.aborted) return;
+    visibleItems = scoreAndFilterItems(rawRes, q, maxItems);
+    activeIdx = 0;
+    if (!openIfReady || document.activeElement !== input) { renderGhost(); return; }
+    if (!visibleItems.length && !q.trim()) { close(); return; }
+    isOpen = true;
+    notifyPopoverOpen(pop, anchor);
+    renderPop(false);
+    pop.classList.add("is-open");
+    positionPop();
+  };
+
+  const pickItem = (idx) => {
+    const item = visibleItems[idx];
+    if (!item) return;
+    if (fillOnSelect) input.value = String(item.value ?? item.label ?? "");
+    syncClear();
+    close();
+    if (typeof onSelect === "function") {
+      onSelect(item, input);
+    } else {
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  };
+
+  const acceptGhostCompletion = () => {
+    const item = visibleItems[activeIdx] || visibleItems[0];
+    if (!item) return false;
+    const cand = String(item.completeText || item.value || item.label || "");
+    if (!cand || cand === input.value) return false;
+    input.value = cand;
+    input.setSelectionRange(cand.length, cand.length);
+    syncClear();
+    refresh({ openIfReady: true });
+    return true;
+  };
+
+  const moveActive = (delta) => {
+    if (!visibleItems.length) return;
+    activeIdx = (activeIdx + delta + visibleItems.length) % visibleItems.length;
+    pop.querySelectorAll(".qs-sbox-item").forEach((el, i) => {
+      const on = i === activeIdx;
+      el.classList.toggle("is-active", on);
+      el.setAttribute("aria-selected", on ? "true" : "false");
+      if (on) el.scrollIntoView({ block: "nearest" });
+    });
+    renderGhost();
+  };
+
+  const handleClear = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    input.value = "";
+    syncClear();
+    close();
+    if (typeof onClear === "function") {
+      onClear(input);
+    } else {
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    input.focus();
+  };
+
+  const onKeyDown = (e) => {
+    if (composing) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (!isOpen) refresh({ openIfReady: true });
+      else moveActive(1);
+    } else if (e.key === "ArrowUp" && isOpen) {
+      e.preventDefault();
+      moveActive(-1);
+    } else if (e.key === "Tab" && isOpen && visibleItems.length) {
+      if (acceptGhostCompletion()) e.preventDefault();
+    } else if (e.key === "ArrowRight" && isOpen && visibleItems.length && input.selectionStart === input.value.length) {
+      if (acceptGhostCompletion()) e.preventDefault();
+    } else if (e.key === "Enter" && isOpen && visibleItems.length) {
+      e.preventDefault();
+      e.stopPropagation();
+      pickItem(activeIdx);
+    } else if (e.key === "Escape" && isOpen) {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    }
+  };
+
+  input.addEventListener("focus", () => refresh({ openIfReady: true }), { signal });
+  input.addEventListener("click", () => { if (!isOpen) refresh({ openIfReady: true }); }, { signal });
+  input.addEventListener("input", () => { syncClear(); if (!composing) refresh({ openIfReady: true }); }, { signal });
+  input.addEventListener("scroll", renderGhost, { passive: true, signal });
+  input.addEventListener("compositionstart", () => { composing = true; ghost.innerHTML = ""; }, { signal });
+  input.addEventListener("compositionend", () => { composing = false; refresh({ openIfReady: true }); }, { signal });
+  input.addEventListener("keydown", onKeyDown, { signal });
+  input.addEventListener("blur", () => setTimeout(() => { if (!pop.contains(document.activeElement)) close(); }, 110), { signal });
+  clearBtn?.addEventListener("mousedown", (e) => e.preventDefault(), { signal });
+  clearBtn?.addEventListener("click", handleClear, { signal });
+
+  pop.addEventListener("mousedown", (e) => {
+    const btn = e.target.closest(".qs-sbox-item");
+    if (!btn) return;
+    e.preventDefault();
+    pickItem(Number(btn.dataset.sidx));
+  }, { signal });
+  pop.addEventListener("pointermove", (e) => {
+    const btn = e.target.closest(".qs-sbox-item");
+    if (!btn) return;
+    const idx = Number(btn.dataset.sidx);
+    if (Number.isInteger(idx) && idx !== activeIdx) {
+      activeIdx = idx;
+      pop.querySelectorAll(".qs-sbox-item").forEach((el, i) => el.classList.toggle("is-active", i === activeIdx));
+      renderGhost();
+    }
+  }, { signal });
+
+  const onReposition = (e) => {
+    if (!isOpen) return;
+    if (e?.target === pop || (e?.target instanceof Node && pop.contains(e.target))) return;
+    positionPop();
+  };
+  window.addEventListener("resize", onReposition, { passive: true, signal });
+  window.addEventListener("scroll", onReposition, { passive: true, capture: true, signal });
+  onOtherPopoverOpen(pop, close, signal);
+  signal?.addEventListener("abort", () => { close(); pop.remove(); delete input._qsSuggestCtrl; }, { once: true });
+
+  const ctrl = { open: () => refresh({ openIfReady: true }), close, refresh, syncClear };
+  input._qsSuggestCtrl = ctrl;
+  return ctrl;
+};

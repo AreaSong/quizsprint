@@ -2,7 +2,9 @@ import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { storageGet, storageSet } from "../../core/storage.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { renderQrCodeSvg } from "../../ui/qrcode-svg.js";
+import { attachSearchSuggest } from "../../ui/search-suggest.js";
 import { renderNetPillHtml, quickBanIpDialog } from "./login-logs-panel.js";
+import { buildIpRuleSuggestItems, buildSecurityEventSuggestItems } from "./security-search-helpers.js";
 import { renderBaselineItemsHtml } from "./security-posture-bar.js";
 import { openSecurityRelationModal } from "./security-relation-modal.js";
 import {
@@ -94,7 +96,7 @@ export const mountSecurityCenterPanel = async (host, { signal, onNavigate, prese
         <div id="sec-ipr-stats" class="row-gap" style="gap:5px;flex-wrap:wrap;"></div>
         <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
           <span class="muted-text" style="font-size:0.75rem;">支持 IPv4 / IPv6 与 CIDR；全局白名单优先级高于黑名单</span>
-          <input id="sec-ipr-kw" type="search" placeholder="筛选 IP / CIDR / 原因…" style="min-width:180px;height:30px;padding:0 10px;font-size:0.8125rem;">
+          <input id="sec-ipr-kw" type="search" placeholder="筛选 IP / CIDR / 原因…" style="min-width:195px;height:30px;font-size:0.8125rem;">
         </div>
       </div>
       <div class="admin-table-wrap view-scroll" style="flex:1;min-height:0;">
@@ -109,7 +111,7 @@ export const mountSecurityCenterPanel = async (host, { signal, onNavigate, prese
       <div class="ll-toolbar">
         <div id="sec-ev-stats" class="row-gap" style="gap:5px;flex-wrap:wrap;"></div>
         <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-          <input id="sec-ev-kw" type="search" placeholder="筛选事件 / IP / 账号 / 详情…" style="min-width:195px;height:32px;padding:0 10px;font-size:0.8125rem;">
+          <input id="sec-ev-kw" type="search" placeholder="筛选事件 / IP / 账号 / 详情…" style="min-width:210px;height:32px;font-size:0.8125rem;">
           <button type="button" id="sec-ev-refresh" class="qs-btn qs-btn--secondary qs-btn--sm">刷新</button>
           <button type="button" id="sec-ev-clear" class="qs-btn qs-btn--danger-ghost qs-btn--sm">清空</button>
         </div>
@@ -135,6 +137,22 @@ export const mountSecurityCenterPanel = async (host, { signal, onNavigate, prese
   const evKw = host.querySelector("#sec-ev-kw");
   const ruleCntEl = host.querySelector("#sp-rule-cnt");
   const evCntEl = host.querySelector("#sp-ev-cnt");
+  attachSearchSuggest(iprKw, {
+    getItems: () => buildIpRuleSuggestItems(allRules),
+    onSelect: () => renderRules(),
+    onClear: () => renderRules(),
+    emptyTitle: "已配置的 IP / CIDR 规则",
+    defaultHint: "回车筛选",
+    signal
+  });
+  attachSearchSuggest(evKw, {
+    getItems: () => buildSecurityEventSuggestItems(allEvents, getSecurityEventLabel),
+    onSelect: () => renderEventsLocal(),
+    onClear: () => renderEventsLocal(),
+    emptyTitle: "近期安全拦截与预警事件",
+    defaultHint: "回车筛选",
+    signal
+  });
 
   let savedSnapshot = JSON.stringify(collectPolicyPayload(host));
 

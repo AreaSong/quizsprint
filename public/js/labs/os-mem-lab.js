@@ -49,7 +49,7 @@ const renderAllocBarSvg = (caseDef, assignments = {}) => {
       cursor += jw;
       return out;
     }).join("");
-    return `<g><rect x="${x}" y="22" width="${pw}" height="38" rx="4" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5" />${jobRects}<text x="${x + pw / 2}" y="15" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)">${escapeHtml(p.id)} (${p.size}K)</text><text x="${x}" y="74" font-size="10" fill="var(--muted)">${p.base}K</text></g>`;
+    return `<g><rect x="${x}" y="22" width="${pw}" height="38" rx="4" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5" />${jobRects}<text x="${x + pw / 2}" y="15" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)">${escapeHtml(p.id)} (${Number(p.size) || 0}K)</text><text x="${x}" y="74" font-size="10" fill="var(--muted)">${Number(p.base) || 0}K</text></g>`;
   }).join("");
   return `<div class="lab-svg-wrap is-canvas" style="margin-bottom:8px;"><svg class="pert-svg" viewBox="0 0 ${w} 86" role="img" aria-label="内存空闲分区分布图">${rects}</svg></div>`;
 };
@@ -57,24 +57,26 @@ const renderAllocBarSvg = (caseDef, assignments = {}) => {
 const renderMemVisual = (caseDef, sol, state) => {
   if (caseDef.mode === "addr") {
     const tbl = caseDef.addrType === "seg"
-      ? `<div class="pert-grid-box"><div class="pert-grid-title">段表（逻辑地址：段号 S=${caseDef.logicSeg}，段内偏移 W=${caseDef.logicOffset}）</div><table class="pert-grid-table"><thead><tr><th>段号</th><th>段长</th><th>基址（B）</th></tr></thead><tbody>${caseDef.segTable.map((s) => `<tr class="${s.seg === caseDef.logicSeg ? "is-sel" : ""}"><td>${s.seg}</td><td>${s.len}</td><td>${s.base}</td></tr>`).join("")}</tbody></table></div>`
-      : `<div class="pert-grid-box"><div class="pert-grid-title">页表与快表参数（页大小=${caseDef.pageSizeBytes}B，逻辑地址=${caseDef.logicAddr}；主存=${caseDef.memNs}ns，快表命中率=${caseDef.tlbHitPct}%）</div><table class="pert-grid-table"><thead><tr><th>页号</th><th>物理块号</th></tr></thead><tbody>${caseDef.pageTable.map((f, idx) => `<tr><td>${idx}</td><td>${f}</td></tr>`).join("")}</tbody></table></div>`;
+      ? `<div class="pert-grid-box"><div class="pert-grid-title">段表（逻辑地址：段号 S=${escapeHtml(caseDef.logicSeg)}，段内偏移 W=${escapeHtml(caseDef.logicOffset)}）</div><table class="pert-grid-table"><thead><tr><th>段号</th><th>段长</th><th>基址（B）</th></tr></thead><tbody>${caseDef.segTable.map((s) => `<tr class="${s.seg === caseDef.logicSeg ? "is-sel" : ""}"><td>${escapeHtml(s.seg)}</td><td>${escapeHtml(s.len)}</td><td>${escapeHtml(s.base)}</td></tr>`).join("")}</tbody></table></div>`
+      : `<div class="pert-grid-box"><div class="pert-grid-title">页表与快表参数（页大小=${escapeHtml(caseDef.pageSizeBytes)}B，逻辑地址=${escapeHtml(caseDef.logicAddr)}；主存=${escapeHtml(caseDef.memNs)}ns，快表命中率=${escapeHtml(caseDef.tlbHitPct)}%）</div><table class="pert-grid-table"><thead><tr><th>页号</th><th>物理块号</th></tr></thead><tbody>${caseDef.pageTable.map((f, idx) => `<tr><td>${idx}</td><td>${escapeHtml(f)}</td></tr>`).join("")}</tbody></table></div>`;
     return `${renderAddrFlowSvg(caseDef)}${tbl}`;
   }
   if (caseDef.mode === "alloc") {
     return `
       ${renderAllocBarSvg(caseDef, state.assignments)}
-      <div class="pert-grid-box"><div class="pert-grid-title">空闲分区链（${escapeHtml(String(caseDef.algo).toUpperCase())}）· 待分配作业：${caseDef.jobs.map((j) => `${escapeHtml(j.id)}(${j.size}K)`).join(" → ")}</div>
+      <div class="pert-grid-box"><div class="pert-grid-title">空闲分区链（${escapeHtml(String(caseDef.algo).toUpperCase())}）· 待分配作业：${caseDef.jobs.map((j) => `${escapeHtml(j.id)}(${escapeHtml(j.size)}K)`).join(" → ")}</div>
         <table class="pert-grid-table"><thead><tr><th>分区名</th><th>起始地址(K)</th><th>大小(K)</th></tr></thead>
-        <tbody>${caseDef.partitions.map((p) => `<tr><td><strong>${escapeHtml(p.id)}</strong></td><td>${p.base}</td><td>${p.size}</td></tr>`).join("")}</tbody></table>
+        <tbody>${caseDef.partitions.map((p) => `<tr><td><strong>${escapeHtml(p.id)}</strong></td><td>${escapeHtml(p.base)}</td><td>${escapeHtml(p.size)}</td></tr>`).join("")}</tbody></table>
       </div>
     `;
   }
   const baseIdx = Number(caseDef.baseIndex ?? 1);
   const hasPick = state.row !== "" && state.row != null && state.col !== "" && state.col != null;
+  const bmRows = Math.max(0, Math.min(32, Number(caseDef.rows) || 0));
+  const bmCols = Math.max(0, Math.min(32, Number(caseDef.cols) || 0));
   return `
-    <div class="pert-grid-box"><div class="pert-grid-title">磁盘位示图（${caseDef.rows}行 × ${caseDef.cols}列，行/列/盘块号均从 ${baseIdx} 开始；1=已占，0=空闲）</div>
-      <table class="pert-grid-table"><thead><tr><th>行\\列</th>${Array.from({ length: caseDef.cols }, (_, c) => `<th>${c + baseIdx}</th>`).join("")}</tr></thead>
+    <div class="pert-grid-box"><div class="pert-grid-title">磁盘位示图（${bmRows}行 × ${bmCols}列，行/列/盘块号均从 ${baseIdx} 开始；1=已占，0=空闲）</div>
+      <table class="pert-grid-table"><thead><tr><th>行\\列</th>${Array.from({ length: bmCols }, (_, c) => `<th>${c + baseIdx}</th>`).join("")}</tr></thead>
       <tbody>${sol.grid.map((rowArr, r) => `<tr><th>${r + baseIdx}</th>${rowArr.map((bit, c) => {
         const picked = hasPick && Number(state.row) === r + baseIdx && Number(state.col) === c + baseIdx;
         return `<td><button type="button" class="dec-cell-btn os-bm-cell ${bit ? "is-occ" : ""} ${picked ? "is-dash" : ""}" data-bm-r="${r + baseIdx}" data-bm-c="${c + baseIdx}">${bit}</button></td>`;
@@ -106,7 +108,7 @@ const renderMemSide = (caseDef, state, gr, disAttr) => {
       ${caseDef.jobs.map((j, idx) => {
         const u = state.assignments?.[j.id] || {};
         const r = gr?.results?.[idx];
-        return `<tr><td><strong>${escapeHtml(j.id)}</strong> (${j.size}K)</td>
+        return `<tr><td><strong>${escapeHtml(j.id)}</strong> (${escapeHtml(j.size)}K)</td>
           <td><select class="lab-select ${r ? (r.pOk ? "is-ok" : "is-bad") : ""}" data-mm-job="${escapeHtml(j.id)}" ${disAttr}><option value="">选分区</option>${caseDef.partitions.map((p) => `<option value="${escapeHtml(p.id)}" ${u.partId === p.id ? "selected" : ""}>${escapeHtml(p.id)}</option>`).join("")}</select></td>
           <td><input type="number" class="pert-mini-in ${r ? (r.bOk ? "is-ok" : "is-bad") : ""}" data-mm-base="${escapeHtml(j.id)}" value="${escapeHtml(u.allocBase ?? "")}" ${disAttr}></td></tr>`;
       }).join("")}</tbody></table></div>`;

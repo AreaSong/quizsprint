@@ -2,6 +2,7 @@ import { openQuestionAiDrawer } from "../../features/ai/ai-drawer.js";
 import { aiRequest, apiRequest, escapeHtml, replaceLocalBankCache, showToast, TYPE_LABELS } from "../../api.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
+import { attachSearchSuggest } from "../../ui/search-suggest.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 
 export const exportSubmissionsCsv = (examTitle, subs) => {
@@ -222,7 +223,10 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated }) => {
     `;
   };
 
+  let subSuggestAc = null;
   const renderModal = () => {
+    subSuggestAc?.abort();
+    subSuggestAc = new AbortController();
     modal.hidden = false;
     const orgNames = [...new Set(subs.map((s) => s.orgPath || s.groupName || "未分配"))];
     const riskSubsCount = subs.filter((s) => (s.riskFlags || []).length > 0).length;
@@ -262,7 +266,7 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated }) => {
               </select>
               ${riskSubsCount ? `<button id="sub-only-risk" type="button" class="btn tiny ${filterStatus === "risk" ? "primary" : "ghost-danger"}">仅看风险交卷 (${riskSubsCount})</button>` : ""}
               ${orgNames.length > 1 ? `<select id="sub-f-org"><option value="">全部班级/组织</option>${orgNames.map((o) => `<option value="${escapeHtml(o)}" ${filterOrg === o ? "selected" : ""}>${escapeHtml(o)}</option>`).join("")}</select>` : ""}
-              <input id="sub-f-kw" type="search" value="${escapeHtml(filterKw)}" placeholder="搜索姓名、学号或班级..." style="flex:1;min-width:160px;">
+              <input id="sub-f-kw" type="search" value="${escapeHtml(filterKw)}" placeholder="搜索姓名、学号、班级或风险标记..." style="flex:1;min-width:185px;height:32px;font-size:0.82rem;">
             </div>
             <div class="table-wrap">
               <table class="data-table mobile-card-table" style="margin-top:0;">
@@ -297,13 +301,47 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated }) => {
         </div>
       </div>`;
 
-    modal.querySelector("#sub-close").addEventListener("click", () => { modal.hidden = true; });
+    modal.querySelector("#sub-close").addEventListener("click", () => { subSuggestAc?.abort(); modal.hidden = true; });
     modal.querySelector("#sub-csv").addEventListener("click", () => exportSubmissionsCsv(exam.title || "考试", filteredSubs));
     modal.querySelectorAll(".js-sub-tab").forEach((b) => b.addEventListener("click", () => { activeTab = b.dataset.tab; renderModal(); }));
     modal.querySelector("#sub-f-status")?.addEventListener("change", (e) => { filterStatus = e.target.value; renderModal(); });
     modal.querySelector("#sub-only-risk")?.addEventListener("click", () => { filterStatus = filterStatus === "risk" ? "" : "risk"; renderModal(); });
     modal.querySelector("#sub-f-org")?.addEventListener("change", (e) => { filterOrg = e.target.value; renderModal(); });
-    modal.querySelector("#sub-f-kw")?.addEventListener("change", (e) => { filterKw = e.target.value; renderModal(); });
+    const subKwEl = modal.querySelector("#sub-f-kw");
+    attachSearchSuggest(subKwEl, {
+      getItems: () => {
+        const out = [];
+        const seenFlags = new Set();
+        for (const s of subs) {
+          for (const f of (s.riskFlags || [])) {
+            if (seenFlags.has(f)) continue;
+            seenFlags.add(f);
+            out.push({ value: f, label: f, category: "风控标记", icon: "event", tone: "bad", sub: "按交卷风险特征筛选考生", hint: "回车筛选", priority: 30 });
+          }
+          out.push({
+            value: s.studentName || s.studentNo || "",
+            label: s.studentName || "-",
+            category: s.passed ? "及格" : "不及格",
+            icon: "user",
+            tone: (s.riskFlags || []).length ? "bad" : (s.passed ? "ok" : "warn"),
+            sub: `${s.studentNo || "无学号"} · ${s.orgPath || s.groupName || "未分配"} · ${s.score}/${exam.totalScore || 100}`,
+            badge: (s.riskFlags || []).length ? `${s.riskFlags.length} 项风险` : `${s.score} 分`,
+            hint: "回车筛选",
+            priority: (s.riskFlags || []).length ? 24 : 12,
+            keywords: `${s.studentName || ""} ${s.studentNo || ""} ${s.orgPath || ""} ${(s.riskFlags || []).join(" ")}`
+          });
+        }
+        return out;
+      },
+      onSelect: (it) => { filterKw = it.value; renderModal(); },
+      onClear: () => { filterKw = ""; renderModal(); },
+      emptyTitle: "考生姓名 / 学号 / 风控标记",
+      defaultHint: "回车筛选",
+      signal: subSuggestAc.signal
+    });
+    subKwEl?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); filterKw = subKwEl.value.trim(); renderModal(); }
+    }, { signal: subSuggestAc.signal });
     modal.querySelector("#bq-q-sel")?.addEventListener("change", (e) => { selectedQid = e.target.value; renderModal(); });
     modal.querySelectorAll(".js-bq-set").forEach((b) => b.addEventListener("click", () => {
       const inp = modal.querySelector(`.bq-sc[data-sid="${CSS.escape(b.dataset.sid)}"]`);

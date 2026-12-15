@@ -102,7 +102,7 @@ test("考试复制、单条/批量删除交卷与全班高频错题统计清理�
 
     const start1 = await callRoute("POST", `/api/exams/${exam.id}/start`, { studentName: "Bob" }, { cookie: bobCookie });
     assert.equal(start1.status, 200);
-    const sub1 = await callRoute("POST", `/api/exams/${exam.id}/submit`, { studentName: "Bob", sessionId: start1.payload.session.id, answers: { q1: ["2"], q2: ["4"] } }, { cookie: bobCookie });
+    const sub1 = await callRoute("POST", `/api/exams/${exam.id}/submit`, { studentName: "Bob", sessionId: start1.payload.session.id, clientToken: start1.payload.session.clientToken, answers: { q1: ["2"], q2: ["4"] } }, { cookie: bobCookie });
     assert.equal(sub1.status, 200);
     const subBlocked = await callRoute("POST", `/api/exams/${exam.id}/submit`, { studentName: "Bob", answers: {} }, { cookie: bobCookie });
     assert.equal(subBlocked.status, 400);
@@ -111,7 +111,7 @@ test("考试复制、单条/批量删除交卷与全班高频错题统计清理�
     assert.equal(delSub.status, 200);
     const start2 = await callRoute("POST", `/api/exams/${exam.id}/start`, { studentName: "Bob" }, { cookie: bobCookie });
     assert.equal(start2.status, 200);
-    const subRetry = await callRoute("POST", `/api/exams/${exam.id}/submit`, { studentName: "Bob", sessionId: start2.payload.session.id, answers: { q1: ["2"] } }, { cookie: bobCookie });
+    const subRetry = await callRoute("POST", `/api/exams/${exam.id}/submit`, { studentName: "Bob", sessionId: start2.payload.session.id, clientToken: start2.payload.session.clientToken, answers: { q1: ["2"] } }, { cookie: bobCookie });
     assert.equal(subRetry.status, 200);
 
     const dupRes = await callRoute("POST", `/api/exams/${exam.id}/duplicate`);
@@ -204,8 +204,12 @@ test("安全边界回归：跨库导入不撞主键、多选去重判分、加�
     assert.equal(noCodeGet.status, 403);
     const okGet = await callRoute("GET", `/api/exams/${exam.id}?code=sec888`, {}, { cookie: eveCookie, admin: false });
     assert.equal(okGet.status, 200);
-    const ordQ = okGet.payload.exam.questionsSnapshot.find((q) => q.type === "7");
-    const matQ = okGet.payload.exam.questionsSnapshot.find((q) => q.type === "8");
+    assert.equal(okGet.payload.exam.questionsSnapshot.length, 0);
+    assert.equal(okGet.payload.exam.questionCount, lockedPool.length);
+    const eveStart = await callRoute("POST", `/api/exams/${exam.id}/start`, { studentName: "Eve", code: "sec888" }, { cookie: eveCookie, admin: false });
+    assert.equal(eveStart.status, 200);
+    const ordQ = eveStart.payload.questionsSnapshot.find((q) => q.type === "7");
+    const matQ = eveStart.payload.questionsSnapshot.find((q) => q.type === "8");
     assert.equal(ordQ.answers, undefined);
     assert.equal(ordQ.orderItems.length, 3);
     assert.deepEqual(matQ.matchLefts, ["TCP", "UDP"]);

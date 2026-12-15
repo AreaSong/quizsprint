@@ -7,7 +7,7 @@ const buildDfdNodeSvg = (n, opts = {}) => {
   let shape = `<rect x="-54" y="-20" width="108" height="40" rx="4" />`;
   if (n.type === "process") shape = `<rect x="-56" y="-22" width="112" height="44" rx="18" />`;
   if (n.type === "store") shape = `<path d="M-54,-18 L54,-18 M-54,18 L54,18 M-54,-18 L-54,18" />`;
-  return `<g class="${cls}" transform="translate(${n.x}, ${n.y})" data-dfd-node="${escapeHtml(n.id)}">${shape}<text x="0" y="5" text-anchor="middle">${escapeHtml(n.label)}</text></g>`;
+  return `<g class="${cls}" transform="translate(${Number(n.x) || 0}, ${Number(n.y) || 0})" data-dfd-node="${escapeHtml(n.id)}">${shape}<text x="0" y="5" text-anchor="middle">${escapeHtml(n.label)}</text></g>`;
 };
 
 const buildDfdEdgeSvg = (e, nMap, opts = {}) => {

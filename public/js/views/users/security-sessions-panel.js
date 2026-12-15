@@ -1,6 +1,8 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { storageGet, storageSet } from "../../core/storage.js";
 import { openFormDialog } from "../../ui/dialog.js";
+import { attachSearchSuggest } from "../../ui/search-suggest.js";
+import { buildSessionSuggestItems } from "./security-search-helpers.js";
 import { formatDetailedDeviceHtml, quickBanIpDialog, renderNetPillHtml } from "./login-logs-panel.js";
 import {
   buildSessionSearchText,
@@ -138,7 +140,7 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
         <div id="ses-stats" class="row-gap" style="flex-wrap:wrap;gap:5px;"></div>
       </div>
       <div class="row-gap" style="flex-wrap:wrap;gap:6px;">
-        <input id="ses-kw" type="search" placeholder="筛选账号 / IP / 机型 / 设备ID…" style="min-width:188px;height:32px;padding:0 10px;font-size:0.8125rem;">
+        <input id="ses-kw" type="search" placeholder="筛选账号 / IP / 机型 / 设备ID…" style="min-width:210px;height:32px;font-size:0.8125rem;">
         <button type="button" id="ses-batch-btn" class="qs-btn qs-btn--secondary qs-btn--sm" title="一键批量研判当前在线的未建档设备">批量研判</button>
         <label class="tm-switch-chip" title="每 15 秒自动静默刷新在线会话">
           <span class="qs-toggle">
@@ -170,6 +172,14 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
   const statsEl = host.querySelector("#ses-stats");
   const kickAllBtn = host.querySelector("#ses-kick-all");
   const tbody = host.querySelector("#ses-tbody");
+  attachSearchSuggest(kwInput, {
+    getItems: () => buildSessionSuggestItems(allSessions),
+    onSelect: () => draw(),
+    onClear: () => draw(),
+    emptyTitle: "当前在线账号 / 机型 / IP",
+    defaultHint: "回车筛选",
+    signal
+  });
 
   attachSessionActivityTooltip(tbody, (tipKey) => {
     if (tipKey.startsWith("g:")) {

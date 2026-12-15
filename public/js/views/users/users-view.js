@@ -6,6 +6,7 @@ import { iconSvg } from "../../ui/icons.js";
 import { bindActionMenus } from "../../ui/menu.js";
 import { buildOrgSelectOptions, mountCascadeOrgFilter } from "../../ui/org-picker.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
+import { attachSearchSuggest } from "../../ui/search-suggest.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
 import { mountOrgPanel } from "./org-panel.js";
 import { mountSecurityInvitesPanel } from "./security-invites-panel.js";
@@ -227,12 +228,54 @@ export const renderUsersView = async (container, ctx) => {
   }, { signal });
   container.querySelector("#usr-role-filter")?.addEventListener("change", (e) => { state.role = e.target.value; state.page = 1; reloadList(); }, { signal });
   container.querySelector("#usr-page-size")?.addEventListener("change", (e) => { state.pageSize = Number(e.target.value || 30); state.page = 1; reloadList(); }, { signal });
+  const buildUserSuggestItems = () => {
+    const out = [];
+    for (const u of users) {
+      out.push({
+        value: u.username,
+        label: u.username,
+        category: u.role === "admin" ? "超管" : "学员",
+        icon: "user",
+        tone: u.disabled ? "bad" : (u.role === "admin" ? "warn" : "ok"),
+        sub: `${u.nickname && u.nickname !== u.username ? `${u.nickname} · ` : ""}${u.orgPath || u.groupName || "未分配组织"}`,
+        badge: u.disabled ? "已冻结" : "",
+        hint: "回车定位",
+        priority: u.role === "admin" ? 20 : 14,
+        keywords: `${u.username} ${u.nickname || ""} ${u.orgPath || ""}`
+      });
+    }
+    for (const o of orgUnits.slice(0, 40)) {
+      out.push({
+        value: o.name,
+        label: o.name,
+        category: "组织/班级",
+        icon: "org",
+        tone: "accent",
+        sub: o.path || o.name,
+        hint: "按班级筛选",
+        priority: 10
+      });
+    }
+    return out;
+  };
+  const applyUsrKwNow = (val) => {
+    state.keyword = val; state.page = 1;
+    clearTimeout(kwTimer); reloadList();
+  };
+  const usrSuggest = attachSearchSuggest(kwInput, {
+    getItems: buildUserSuggestItems,
+    onSelect: (it) => applyUsrKwNow(it.value),
+    onClear: () => applyUsrKwNow(""),
+    emptyTitle: "账号与组织班级快速定位",
+    defaultHint: "回车检索",
+    signal
+  });
   kwInput?.addEventListener("input", (e) => {
     state.keyword = e.target.value; state.page = 1;
     clearTimeout(kwTimer); kwTimer = setTimeout(reloadList, 220);
   }, { signal });
   kwInput?.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && kwInput.value) { e.preventDefault(); kwInput.value = ""; state.keyword = ""; state.page = 1; reloadList(); }
+    if (e.key === "Escape" && kwInput.value) { e.preventDefault(); kwInput.value = ""; usrSuggest?.syncClear(); applyUsrKwNow(""); }
   }, { signal });
   document.addEventListener("keydown", (e) => {
     if (activeTab !== "accounts" || e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;

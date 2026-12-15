@@ -3,29 +3,16 @@ import { formatShanghaiDateTime, shanghaiNowParts } from "../../core/shanghai-ti
 import { storageGet, storageSet } from "../../core/storage.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { bindActionMenus, renderActionMenuHtml } from "../../ui/menu.js";
-import {
-  formatDetailedDeviceHtml,
-  quickBanIpDialog,
-  renderDeviceGovBadgeHtml,
-  renderEnhancedLogExpandRowHtml,
-  renderNetPillHtml,
-  renderProfileBadgeHtml,
-  renderRiskPillsHtml
-} from "./device-profile-helpers.js";
+import { attachSearchSuggest } from "../../ui/search-suggest.js";
+import { formatDetailedDeviceHtml, quickBanIpDialog, renderDeviceGovBadgeHtml, renderEnhancedLogExpandRowHtml, renderNetPillHtml, renderProfileBadgeHtml, renderRiskPillsHtml } from "./device-profile-helpers.js";
 export { formatDetailedDeviceHtml, quickBanIpDialog, renderNetPillHtml, renderRiskPillsHtml };
 import { openSecurityRelationModal } from "./security-relation-modal.js";
-import {
-  copyAiPromptForRecord,
-  openDeviceProfileLibraryModal,
-  openImportProfileModal,
-  openProfileReportForRecord,
-  runBuiltinAiIdentify,
-  syncProfileSignatureForRecord
-} from "./device-profile-modal.js";
+import { copyAiPromptForRecord, openDeviceProfileLibraryModal, openImportProfileModal, openProfileReportForRecord, runBuiltinAiIdentify, syncProfileSignatureForRecord } from "./device-profile-modal.js";
 import { dedupeUnprofiledLogs, openBatchIdentifyModal } from "./device-profile-batch-modal.js";
 import { openCurrentClientTelemetryModal, openHardwareInspectorModal } from "./device-hardware-modal.js";
 import { attachDeviceProfileHoverCard } from "./device-profile-report-modal.js";
 import { renderDeviceAggRowsHtml, renderIpAggRowsHtml } from "./login-logs-agg.js";
+import { buildLoginLogSuggestItems } from "./security-search-helpers.js";
 
 const formatCompactDevice = (item) => {
   const parts = [item.deviceModel, item.osDetail, item.browserDetail].filter(Boolean);
@@ -120,7 +107,7 @@ export const mountLoginLogsPanel = async (host, { signal, preset = "" } = {}) =>
           <option value="168">近 7 天</option>
           <option value="720">近 30 天</option>
         </select>
-        <input id="ll-kw" type="search" placeholder="搜账号 / IP / 机型 / GPU…" style="min-width:200px;height:32px;padding:0 10px;font-size:0.8125rem;">
+        <input id="ll-kw" type="search" placeholder="搜账号 / IP / 机型 / GPU…" style="min-width:215px;height:32px;font-size:0.8125rem;">
         <button type="button" id="ll-batch-btn" class="qs-btn qs-btn--secondary qs-btn--sm" title="按硬件签名去重，一键复制全部未建档设备给 AI 并批量建档">批量研判</button>
         <button type="button" id="ll-reset" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>重置筛选</button>
         <button type="button" id="ll-refresh" class="qs-btn qs-btn--secondary qs-btn--sm">刷新</button>
@@ -164,6 +151,7 @@ export const mountLoginLogsPanel = async (host, { signal, preset = "" } = {}) =>
   const thead = host.querySelector("#ll-thead");
   const tbody = host.querySelector("#ll-tbody");
   const statsEl = host.querySelector("#ll-stats");
+  let kwSuggest = null;
 
   attachDeviceProfileHoverCard(tbody, (key) => (
     allDetailLogs.find((x) => x.id === key || x.deviceId === key)
@@ -175,6 +163,7 @@ export const mountLoginLogsPanel = async (host, { signal, preset = "" } = {}) =>
     host.querySelectorAll(".js-ll-agg-only").forEach((el) => { el.hidden = mode === "detail"; });
     if (batchBtn) batchBtn.hidden = mode === "agg";
     resetBtn.hidden = !(kwInput.value.trim() || hoursSel.value !== "0" || detailFilter !== "all" || aggFilter !== "all");
+    kwSuggest?.syncClear();
   };
 
   const renderDetailLocal = () => {
@@ -398,17 +387,26 @@ export const mountLoginLogsPanel = async (host, { signal, preset = "" } = {}) =>
   signal?.addEventListener("abort", () => clearTimeout(timer), { once: true });
   aggSortSel?.addEventListener("change", renderAggLocal, { signal });
   hoursSel.addEventListener("change", () => reload(true), { signal });
+  const applyKwNow = () => { clearTimeout(timer); mode !== "detail" ? renderAggLocal() : reload(true); };
+  kwSuggest = attachSearchSuggest(kwInput, {
+    getItems: () => buildLoginLogSuggestItems({ mode, logs: allDetailLogs, groups: lastGroups }),
+    onSelect: applyKwNow,
+    onClear: applyKwNow,
+    emptyTitle: "登录账号 / 机型 / IP 快捷筛选",
+    defaultHint: "回车筛选",
+    signal
+  });
   kwInput.addEventListener("input", () => {
     clearTimeout(timer);
     if (mode !== "detail") { renderAggLocal(); return; }
     timer = setTimeout(() => reload(true), 220);
   }, { signal });
   kwInput.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && kwInput.value) { e.preventDefault(); kwInput.value = ""; mode !== "detail" ? renderAggLocal() : reload(true); }
+    if (e.key === "Escape" && kwInput.value) { e.preventDefault(); kwInput.value = ""; kwSuggest?.syncClear(); applyKwNow(); }
   }, { signal });
   resetBtn.addEventListener("click", () => {
-    kwInput.value = ""; detailFilter = "all"; aggFilter = "all"; hoursSel.value = "0";
-    mode !== "detail" ? renderAggLocal() : reload(true);
+    kwInput.value = ""; kwSuggest?.syncClear(); detailFilter = "all"; aggFilter = "all"; hoursSel.value = "0";
+    applyKwNow();
   }, { signal });
   batchBtn?.addEventListener("click", () => openBatchIdentifyModal(mode === "dev" ? lastGroups : allDetailLogs, { onSaved: () => reload(true) }), { signal });
   host.querySelector("#ll-refresh").addEventListener("click", () => reload(true), { signal });

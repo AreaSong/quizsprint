@@ -21,6 +21,7 @@ const HW_CACHE_TTL_MS = 30 * 60 * 1000;
 let cachedMeta = null;
 let cachedHeader = "";
 let wmObserver = null;
+let wmStyleTimer = null;
 let wmCurrentKey = "";
 
 const loadCachedStaticHw = () => {
@@ -185,6 +186,7 @@ export const getClientMetaHeaderValue = () => {
 const removeWatermark = () => {
   wmCurrentKey = "";
   if (wmObserver) { wmObserver.disconnect(); wmObserver = null; }
+  if (wmStyleTimer) { clearInterval(wmStyleTimer); wmStyleTimer = null; }
   document.getElementById("qs-watermark-layer")?.remove();
   document.getElementById("qs-blind-watermark-layer")?.remove();
 };
@@ -275,7 +277,35 @@ export const syncSecurityWatermark = ({
   };
 
   if (wmObserver) wmObserver.disconnect();
+  if (wmStyleTimer) { clearInterval(wmStyleTimer); wmStyleTimer = null; }
   applyLayers();
+  const isCssTampered = (el) => {
+    if (!el || !el.isConnected) return true;
+    const cs = window.getComputedStyle?.(el);
+    if (!cs) return false;
+    const rect = el.getBoundingClientRect();
+    return cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) < 0.01 || rect.width < 10 || rect.height < 10;
+  };
+  const enforceInlineIntegrity = (el, bgUrl) => {
+    if (!el) return;
+    el.style.setProperty("display", "block", "important");
+    el.style.setProperty("visibility", "visible", "important");
+    el.style.setProperty("opacity", "1", "important");
+    el.style.setProperty("background-image", bgUrl, "important");
+  };
+  wmStyleTimer = setInterval(() => {
+    if (!wmCurrentKey) return;
+    if (showVisible && isCssTampered(document.getElementById("qs-watermark-layer"))) {
+      applyLayers();
+      enforceInlineIntegrity(document.getElementById("qs-watermark-layer"), visUrl);
+      attachAttrWatch();
+    }
+    if (showBlind && isCssTampered(document.getElementById("qs-blind-watermark-layer"))) {
+      applyLayers();
+      enforceInlineIntegrity(document.getElementById("qs-blind-watermark-layer"), blindUrl);
+      attachAttrWatch();
+    }
+  }, 5000);
   let guarding = false;
   wmObserver = new MutationObserver(() => {
     if (guarding || !wmCurrentKey) return;

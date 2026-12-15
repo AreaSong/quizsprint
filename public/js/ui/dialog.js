@@ -152,10 +152,12 @@ export const openFormDialog = ({ title = "输入信息", description = "", field
 let modalDismissInited = false;
 const LIGHTBOX_IMG_SELECTOR = "img.q-img, .md-content img, .answer-img-wrap img, .search-detail-body img, .q-table-detail-box img, img.cl-todo-thumb";
 
+const SAFE_LIGHTBOX_URL_RE = /^(?:\/(?:uploads|api\/admin\/todo\/assets)\/|https?:\/\/|data:image\/(?:png|jpeg|jpg|webp|gif);base64,)/i;
+
 /** 打开全屏图片放大灯箱，支持适应屏幕与 1:1 原图尺寸切换 */
 export const openImageLightbox = (src, alt = "") => {
   const cleanSrc = String(src || "").trim();
-  if (!cleanSrc || /^javascript:/i.test(cleanSrc)) return;
+  if (!cleanSrc || !SAFE_LIGHTBOX_URL_RE.test(cleanSrc)) return;
   const backdrop = document.createElement("div");
   backdrop.className = "modal-backdrop";
   backdrop.innerHTML = `

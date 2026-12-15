@@ -3,6 +3,8 @@ import { formatShanghaiDateTime, formatShanghaiIso, shanghaiWallToIso } from "..
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { buildOrgSelectOptionsHtml, fetchOrgsTree } from "../../ui/org-picker.js";
+import { attachSearchSuggest } from "../../ui/search-suggest.js";
+import { buildInviteSuggestItems } from "./security-search-helpers.js";
 
 const isInviteActive = (inv) => Boolean(inv.enabled && !inv.expired && !inv.exhausted);
 
@@ -175,7 +177,7 @@ export const mountSecurityInvitesPanel = async (host, { isSuperAdmin = false, re
     <div class="ll-toolbar">
       <div id="inv-stats" class="row-gap" style="gap:5px;flex-wrap:wrap;"></div>
       <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-        <input id="inv-kw" type="search" placeholder="筛选邀请码 / 绑定班级 / 备注…" style="min-width:195px;height:30px;padding:0 10px;font-size:0.8125rem;">
+        <input id="inv-kw" type="search" placeholder="筛选邀请码 / 绑定班级 / 备注…" style="min-width:210px;height:30px;font-size:0.8125rem;">
         <button type="button" id="inv-refresh" class="qs-btn qs-btn--ghost qs-btn--sm">刷新</button>
       </div>
     </div>
@@ -302,6 +304,14 @@ export const mountSecurityInvitesPanel = async (host, { isSuperAdmin = false, re
     filterStatus = btn.dataset.sf;
     renderList();
   }, { signal });
+  attachSearchSuggest(kwInput, {
+    getItems: () => buildInviteSuggestItems(allInvites),
+    onSelect: renderList,
+    onClear: renderList,
+    emptyTitle: "邀请码与绑定班级",
+    defaultHint: "回车筛选",
+    signal
+  });
   kwInput.addEventListener("input", renderList, { signal });
   kwInput.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && kwInput.value) { e.preventDefault(); kwInput.value = ""; renderList(); }

@@ -1,5 +1,6 @@
 import { shanghaiNowParts } from "../../core/shanghai-time.js";
 import { iconSvg } from "../../ui/icons.js";
+import { attachSearchSuggest } from "../../ui/search-suggest.js";
 
 const escapeHtml = (value) => String(value ?? "")
   .replace(/&/g, "&amp;")
@@ -266,7 +267,7 @@ export const buildApiKeyCardHtml = (apiKey, origin = "", ui = {}, liveRoutes = [
           <div class="row-gap" style="gap:3px;flex-wrap:wrap;">
             ${HTTP_METHODS.map((m) => `<button type="button" class="import-filter-pill js-api-method ${methodFilter === m ? "is-active" : ""}" data-method="${m}">${m === "ALL" ? "全部" : m}</button>`).join("")}
           </div>
-          <input id="api-ex-q" type="search" value="${escapeHtml(q)}" placeholder="搜路径 / 中文说明 / 权限…" style="flex:1;min-width:150px;height:28px;padding:0 9px;font-size:0.78rem;">
+          <input id="api-ex-q" type="search" value="${escapeHtml(q)}" placeholder="搜路径 / 中文说明 / 权限…" style="flex:1;min-width:170px;height:28px;font-size:0.78rem;">
         </div>
         <div class="api-ex-list sys-api-ex-scroll">${renderExamplesListHtml(visible, lang, openAll)}</div>
       </section>
@@ -296,6 +297,26 @@ export const bindApiExamples = (container, { apiKey = "", origin = "", ui = {}, 
   }, { signal }));
 
   const qEl = container.querySelector("#api-ex-q");
+  const METHOD_TONES = { GET: "ok", POST: "accent", PUT: "warn", PATCH: "warn", DELETE: "bad" };
+  attachSearchSuggest(qEl, {
+    getItems: () => realPool.map((it) => ({
+      value: it.path,
+      label: it.path,
+      category: it.method,
+      icon: "route",
+      tone: METHOD_TONES[it.method] || "accent",
+      sub: `${it.title || it.desc || ""} · ${it.group || ""}${it.auth ? ` · ${it.auth}` : ""}`,
+      badge: it.group || "",
+      hint: "回车筛选",
+      keywords: `${it.method} ${it.path} ${it.title || ""} ${it.desc || ""} ${it.group || ""} ${it.auth || ""}`
+    })),
+    onSelect: (it) => onUiChange?.({ q: it.value }),
+    onClear: () => onUiChange?.({ q: "" }),
+    emptyTitle: `接口路由速查（共 ${realPool.length} 条）`,
+    defaultHint: "回车定位",
+    minWidth: 360,
+    signal
+  });
   qEl?.addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); onUiChange?.({ q: qEl.value.trim() }); }
     else if (e.key === "Escape" && qEl.value) { e.preventDefault(); onUiChange?.({ q: "" }); }

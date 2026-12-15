@@ -2,6 +2,7 @@ import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
+import { attachSearchSuggest } from "../../ui/search-suggest.js";
 
 const KIND_META = {
   diagnostics: { label: "问题诊断", cls: "qs-tag--bad" },
@@ -95,7 +96,7 @@ export const buildFeedbackInboxCardHtml = (items = [], unreadCount = 0, filter =
             <button type="button" class="qs-seg-btn js-fb-kind ${kd === "diagnostics" ? "is-active" : ""}" data-kind="diagnostics">诊断</button>
             <button type="button" class="qs-seg-btn js-fb-kind ${kd === "messages" ? "is-active" : ""}" data-kind="messages">留言</button>
           </div>
-          <input id="fb-filter-q" type="search" value="${escapeHtml(filter.q || "")}" placeholder="搜用户 / 内容 / req_…" style="width:160px;height:30px;padding:0 9px;font-size:0.78rem;">
+          <input id="fb-filter-q" type="search" value="${escapeHtml(filter.q || "")}" placeholder="搜用户 / 内容 / req_…" style="width:185px;height:30px;font-size:0.78rem;">
           <button type="button" id="fb-search-btn" class="qs-btn qs-btn--secondary qs-btn--sm">筛选</button>
         </div>
       </div>
@@ -329,6 +330,11 @@ export const bindFeedbackInboxCard = (container, { filter = {}, onFilter, onRefr
   card.querySelectorAll(".js-fb-kind").forEach((b) => b.addEventListener("click", () => fire({ kind: b.dataset.kind || "" }), { signal }));
   card.querySelector("#fb-search-btn")?.addEventListener("click", () => fire(), { signal });
   const qEl = card.querySelector("#fb-filter-q");
+  attachSearchSuggest(qEl, {
+    getItems: () => [...card.querySelectorAll(".js-fb-trace-req")].map((b) => ({ value: b.dataset.reqId || "", label: b.dataset.reqId || "", category: "请求号", icon: "bug", tone: "bad", sub: "反馈附带的诊断请求编号", hint: "回车筛选" })),
+    onSelect: (it) => fire({ q: it.value }), onClear: () => fire({ q: "" }),
+    emptyTitle: "当前反馈中的诊断编号", defaultHint: "回车筛选", signal
+  });
   qEl?.addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); fire(); }
     else if (e.key === "Escape" && qEl.value) { e.preventDefault(); qEl.value = ""; fire({ q: "" }); }
@@ -426,7 +432,7 @@ export const buildServerErrorsCardHtml = (errors = [], q = "") => `
     </div>
     <div class="muted-text sys-card-sub">按 <code>req_xxx</code> 错误编号或接口路径核查脱敏堆栈（内存保留最近 100 条）</div>
     <div class="row-gap" style="gap:6px;">
-      <input id="serr-q" type="search" value="${escapeHtml(q)}" placeholder="输入 req_xxx 或接口路径…" style="flex:1;min-width:0;height:30px;padding:0 10px;font-size:0.8rem;">
+      <input id="serr-q" type="search" value="${escapeHtml(q)}" placeholder="输入 req_xxx 或接口路径…" style="flex:1;min-width:0;height:30px;font-size:0.8rem;">
       <button type="button" id="serr-search-btn" class="qs-btn qs-btn--secondary qs-btn--sm">检索</button>
       <button type="button" id="serr-reset-btn" class="qs-btn qs-btn--ghost qs-btn--sm" ${q ? "" : "hidden"}>重置</button>
     </div>
@@ -457,6 +463,18 @@ export const bindServerErrorsCard = (container, { errors = [], onQuery, onClear,
   container.querySelector("#serr-search-btn")?.addEventListener("click", () => run(), { signal });
   container.querySelector("#serr-refresh-btn")?.addEventListener("click", async () => { await run(); if (!signal?.aborted) showToast("已刷新服务端异常缓冲", "ok"); }, { signal });
   resetBtn?.addEventListener("click", () => run(""), { signal });
+  attachSearchSuggest(qEl, {
+    getItems: () => latestErrors.map((e) => ({
+      value: e.requestId || e.pathname || "", label: e.requestId || e.pathname, category: String(e.status || 500),
+      icon: "bug", tone: "bad", sub: `${e.method || "GET"} ${e.pathname || ""} · ${String(e.message || "").slice(0, 60)}`,
+      hint: "回车追踪", keywords: `${e.requestId || ""} ${e.pathname || ""} ${e.message || ""}`
+    })),
+    onSelect: (it) => run(it.value),
+    onClear: () => run(""),
+    emptyTitle: "近期服务端异常记录",
+    defaultHint: "回车检索",
+    signal
+  });
   qEl?.addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); run(); }
     else if (e.key === "Escape" && qEl.value) { e.preventDefault(); run(""); }

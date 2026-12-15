@@ -1,5 +1,7 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime, shanghaiNowParts } from "../../core/shanghai-time.js";
+import { attachSearchSuggest } from "../../ui/search-suggest.js";
+import { buildAuditSuggestItems } from "./security-search-helpers.js";
 
 const AUDIT_ACTIONS = {
   "apikey.rotate": ["轮换系统 API Key", "warn"],
@@ -194,7 +196,7 @@ export const mountAuditLogsPanel = async (host, { signal } = {}) => {
         <select id="aud-group" class="manage-select-sm" style="min-width:128px;" aria-label="按动作类别筛选">
           ${ACTION_GROUPS.map((g) => `<option value="${escapeHtml(g.value)}">${escapeHtml(g.label)}</option>`).join("")}
         </select>
-        <input id="aud-kw" type="search" placeholder="搜操作人 / 动作 / 对象 / IP…" style="min-width:190px;height:32px;padding:0 10px;font-size:0.8125rem;">
+        <input id="aud-kw" type="search" placeholder="搜操作人 / 动作 / 对象 / IP…" style="min-width:210px;height:32px;font-size:0.8125rem;">
         <button type="button" id="aud-reset" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>重置</button>
         <button type="button" id="aud-apikey-logs" class="qs-btn qs-btn--soft qs-btn--sm">API Key 调用日志</button>
         <button type="button" id="aud-export" class="qs-btn qs-btn--ghost qs-btn--sm">导出 CSV</button>
@@ -264,12 +266,20 @@ export const mountAuditLogsPanel = async (host, { signal } = {}) => {
     riskFilter = btn.dataset.rf;
     renderLocal();
   }, { signal });
+  const kwSuggest = attachSearchSuggest(kwInput, {
+    getItems: () => buildAuditSuggestItems(allLogs, describeAuditAction, TARGET_HINTS),
+    onSelect: renderLocal,
+    onClear: renderLocal,
+    emptyTitle: "高频审计动作 / 操作人 / 对象",
+    defaultHint: "回车筛选",
+    signal
+  });
   groupSel.addEventListener("change", () => { exactAction = ""; renderLocal(); }, { signal });
   kwInput.addEventListener("input", renderLocal, { signal });
   kwInput.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && kwInput.value) { e.preventDefault(); kwInput.value = ""; renderLocal(); }
+    if (e.key === "Escape" && kwInput.value) { e.preventDefault(); kwInput.value = ""; kwSuggest?.syncClear(); renderLocal(); }
   }, { signal });
-  resetBtn.addEventListener("click", () => { kwInput.value = ""; groupSel.value = ""; exactAction = ""; riskFilter = "all"; renderLocal(); }, { signal });
+  resetBtn.addEventListener("click", () => { kwInput.value = ""; kwSuggest?.syncClear(); groupSel.value = ""; exactAction = ""; riskFilter = "all"; renderLocal(); }, { signal });
   host.querySelector("#aud-apikey-logs")?.addEventListener("click", async () => {
     const { openApiKeyLogsModal } = await import("./api-key-logs-modal.js");
     openApiKeyLogsModal();
@@ -279,7 +289,7 @@ export const mountAuditLogsPanel = async (host, { signal } = {}) => {
 
   tbody.addEventListener("click", (e) => {
     const pick = e.target.closest(".js-aud-pick");
-    if (pick) { kwInput.value = pick.dataset.q || ""; renderLocal(); return; }
+    if (pick) { kwInput.value = pick.dataset.q || ""; kwSuggest?.syncClear(); renderLocal(); return; }
     const actBtn = e.target.closest(".js-aud-pick-act");
     if (actBtn) { exactAction = exactAction === actBtn.dataset.act ? "" : (actBtn.dataset.act || ""); groupSel.value = ""; renderLocal(); }
   }, { signal });

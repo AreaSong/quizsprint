@@ -314,8 +314,8 @@ test("多邀请码绑班、密码强度、2FA TOTP 与考试 IP/设备限制及�
     const pcHeaders = { "x-forwarded-for": "198.51.100.55", "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0" };
     const st1 = await call("POST", `/api/exams/${examId}/start`, { studentName: "甲生" }, { cookie: c1, headers: pcHeaders });
     const st2 = await call("POST", `/api/exams/${examId}/start`, { studentName: "乙生" }, { cookie: c2, headers: pcHeaders });
-    const sub1 = await call("POST", `/api/exams/${examId}/submit`, { studentName: "甲生", sessionId: st1.payload.session.id, answers: {} }, { cookie: c1, headers: pcHeaders });
-    const sub2 = await call("POST", `/api/exams/${examId}/submit`, { studentName: "乙生", sessionId: st2.payload.session.id, answers: {} }, { cookie: c2, headers: pcHeaders });
+    const sub1 = await call("POST", `/api/exams/${examId}/submit`, { studentName: "甲生", sessionId: st1.payload.session.id, clientToken: st1.payload.session.clientToken, answers: {} }, { cookie: c1, headers: pcHeaders });
+    const sub2 = await call("POST", `/api/exams/${examId}/submit`, { studentName: "乙生", sessionId: st2.payload.session.id, clientToken: st2.payload.session.clientToken, answers: {} }, { cookie: c2, headers: pcHeaders });
     assert.equal(sub1.status, 200);
     assert.equal(sub2.status, 200);
 
@@ -459,7 +459,7 @@ test("安全边界回归：改资料保留 sid、防管理员自锁、注册防�
     const stuStart = await call("POST", `/api/exams/${okExam.payload.exam.id}/start`, { studentName: "普通生" }, {
       cookie: stuCookie2, headers: { "x-forwarded-for": "10.0.0.88", "user-agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/131.0" }
     });
-    const stuSub = await call("POST", `/api/exams/${okExam.payload.exam.id}/submit`, { studentName: "普通生", sessionId: stuStart.payload.session.id, answers: {} }, {
+    const stuSub = await call("POST", `/api/exams/${okExam.payload.exam.id}/submit`, { studentName: "普通生", sessionId: stuStart.payload.session.id, clientToken: stuStart.payload.session.clientToken, answers: {} }, {
       cookie: stuCookie2, headers: { "x-forwarded-for": "10.0.0.88", "user-agent": "Mozilla/5.0 (Windows NT 10.0) Chrome/131.0" }
     });
     assert.equal(stuSub.status, 200);

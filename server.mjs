@@ -23,6 +23,7 @@ import { createExamStore } from "./lib/stores/exam-store.mjs";
 import { startRemoteTodoSyncScheduler, tryProxyRemoteTodo } from "./lib/services/remote-dev-proxy.mjs";
 import { resolveScopedApiKeyFromReq } from "./lib/stores/scoped-key-store.mjs";
 import { enforceRequestSecurity } from "./lib/services/security-guard.mjs";
+import { enforceActiveExamLock } from "./lib/services/exam-security.mjs";
 import { notifySecurityWebhook } from "./lib/services/security-policy.mjs";
 import { getSiteConfig } from "./lib/stores/site-store.mjs";
 import { createStaticFileHandler } from "./lib/core/static-server.mjs";
@@ -104,8 +105,9 @@ const readRawBody = (req, limit = MAX_RAW_BODY_BYTES) => new Promise((resolve, r
   req.on("error", reject);
 });
 
-const readBody = async (req) => {
-  const buf = await readRawBody(req, MAX_BODY_BYTES);
+const readBody = async (req, limit = MAX_BODY_BYTES) => {
+  const cap = Math.min(MAX_BODY_BYTES, Math.max(1024, Number(limit) || MAX_BODY_BYTES));
+  const buf = await readRawBody(req, cap);
   const text = buf.toString("utf8").trim();
   if (!text) return {};
   try { return JSON.parse(text); } catch {
@@ -193,6 +195,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (!enforceRequestSecurity(DATA_DIR, req, res, url, { userStore, sendJson })) return;
     if (!enforceLayeredApiKey(req, res, { dataDir: DATA_DIR, userStore, pathname: url.pathname, method: req.method, sendJson })) return;
+    if (!enforceActiveExamLock(DATA_DIR, req, res, url.pathname, { userStore, sendJson })) return;
     if (isProtectedByForcePwd(url.pathname) && !FORCE_PWD_ALLOW.has(url.pathname) && getUserFromRequest(req, userStore)?.mustChangePassword) {
       sendJson(res, 403, { code: 403, mustChangePassword: true, msg: "首次登录请先修改初始密码" });
       return;

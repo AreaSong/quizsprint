@@ -138,6 +138,7 @@ test("运行时守卫：平滑轮换宽限期、IP 白名单、连续 403 自动
   assert.ok(secRow);
 
   // 3. 学员冻结时个人 Key 自动级联失效
+  saveSiteConfig(dir, { allowUserApiKeys: true });
   const stuKey = createScopedApiKey(dir, { name: "个人同步", tier: "user", scopes: ["self:read"] }, { isSuperAdmin: false, isOrgManager: false, user: stu });
   assert.equal(runGuard({ dir, userStore, rawKey: stuKey.rawKey, method: "GET", pathname: "/api/user/me" }).allowed, true);
   userStore.adminSetDisabled(stu.id, true);
