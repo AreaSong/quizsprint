@@ -268,10 +268,10 @@ body.immersive-mode .practice-shell .question-box {
   border: 0;
   border-radius: 0;
   box-shadow: none;
-  max-width: 840px;
+  max-width: 900px;
   width: 100%;
   margin: 0 auto;
-  padding: 24px 24px 20px;
+  padding: 24px 28px 20px;
 }
 body.immersive-mode .q-head { padding-bottom: 10px; border-bottom-color: color-mix(in srgb, var(--qs-surface-border) 48%, transparent); }
 body.immersive-mode .q-head .q-index-lbl,
@@ -281,11 +281,22 @@ body.immersive-mode .q-head #btn-ai-explain > span { display: none; }
 body.immersive-mode .q-head .js-fav-btn,
 body.immersive-mode .q-head #btn-master,
 body.immersive-mode .q-head #btn-ai-explain { width: var(--qs-h-sm); padding: 0; }
-body.immersive-mode .q-body-scroll { padding-top: clamp(14px, 4.5vh, 44px); }
-body.immersive-mode .q-title { font-size: 1.375rem; font-weight: 700; line-height: 1.65; letter-spacing: -0.01em; margin: 10px 0 22px; }
-body.immersive-mode .option-item:not(.selected):not(.correct):not(.wrong) {
-  background: var(--surface);
-}
+body.immersive-mode .q-body-scroll { padding-top: clamp(16px, 5vh, 48px); }
+body.immersive-mode .q-title { font-size: 1.5625rem; font-weight: 700; line-height: 1.62; letter-spacing: -0.012em; margin: 10px 0 26px; }
+body.immersive-mode .options-list { gap: 12px; }
+body.immersive-mode .option-item { font-size: 1.0625rem; line-height: 1.6; padding: 15px 18px; gap: 14px; }
+body.immersive-mode .option-item .opt-key { width: 28px; height: 28px; font-size: 0.8438rem; }
+body.immersive-mode .option-item:not(.selected):not(.correct):not(.wrong) { background: var(--surface); }
+body.immersive-mode .recite-fill-box,
+body.immersive-mode #fill-input,
+body.immersive-mode .js-fill-seg { font-size: 1.0625rem; padding: 13px 16px; }
+body.immersive-mode .order-item,
+body.immersive-mode .match-left,
+body.immersive-mode .match-slot { font-size: 1rem; }
+body.immersive-mode .answer-box { padding: 22px 26px 20px; }
+body.immersive-mode .ans-inline-val { font-size: 1.0625rem; }
+body.immersive-mode .recite-ans-body { font-size: 1.125rem; line-height: 1.9; }
+body.immersive-mode .ans-analysis { font-size: 0.875rem; }
 body.immersive-mode .practice-nav-footer {
   border-top-color: color-mix(in srgb, var(--qs-surface-border) 60%, transparent);
   padding-top: 16px;
@@ -299,6 +310,12 @@ body.immersive-mode .kbd-help-wrap:hover .kbd-help-trigger { opacity: 1; }
   .imm-bar-right { opacity: 1; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .imm-bar-right::-webkit-scrollbar { display: none; }
   body.immersive-mode .practice-shell .question-box { padding: 16px 14px 14px; }
+  body.immersive-mode .q-title { font-size: 1.1875rem; margin: 8px 0 16px; }
+  body.immersive-mode .option-item,
+  body.immersive-mode .recite-fill-box { font-size: 0.9375rem; padding: 11px 13px; }
+  body.immersive-mode .ans-inline-val { font-size: 0.9375rem; }
+  body.immersive-mode .recite-ans-body { font-size: 1rem; line-height: 1.78; }
+  body.immersive-mode .ans-analysis { font-size: 0.7813rem; }
 }
 
 /* 更新日志紧凑标题胶囊与独立浮出详情卡片 */

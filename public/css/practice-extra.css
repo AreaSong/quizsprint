@@ -205,7 +205,6 @@ body.is-resizing, body.is-resizing * { cursor: col-resize !important; user-selec
   background: color-mix(in srgb, var(--surface) 46%, transparent);
   color: color-mix(in srgb, var(--ink) 88%, var(--muted)); font-size: 0.9375rem; line-height: 1.72;
 }
-body.immersive-mode .recite-ans-body { font-size: 1.0625rem; line-height: 1.92; }
 .ans-analysis {
   margin-top: 14px; padding-top: 10px;
   border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent);
@@ -266,14 +265,21 @@ input.recite-fill-ans.recite-blur-mask:not(.is-revealed) {
   text-shadow: 0 0 8px var(--muted);
   filter: none;
 }
-.recite-reveal-bar {
-  margin-top: 14px; width: 100%; padding: 10px 14px; border-radius: 10px;
-  border: 1px dashed var(--line-strong); background: color-mix(in srgb, var(--surface-soft) 64%, var(--surface));
-  color: var(--muted); font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer; filter: none;
-  transition: border-color var(--qs-transition), color var(--qs-transition), opacity var(--qs-transition);
+.recite-fill-box {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px;
+  padding: 10px 14px; border-radius: 10px;
+  border: 1px solid var(--ok);
+  background: var(--ok-soft, rgba(22, 163, 74, 0.08));
+  color: var(--ok); font-size: 0.9375rem; font-weight: 600; line-height: 1.6;
 }
-.recite-reveal-bar:hover { border-color: var(--accent); color: var(--accent-fg); }
-.recite-reveal-bar.is-revealed { opacity: 0.48; border-style: solid; }
+.recite-fill-prefix { flex: none; opacity: 0.85; font-weight: 600; }
+.recite-fill-val { min-width: 0; word-break: break-word; }
+.recite-fill-box.recite-blur-mask { filter: none; }
+.recite-fill-box.recite-blur-mask:not(.is-revealed) {
+  border-color: var(--qs-surface-border); background: var(--surface-soft);
+}
+.recite-fill-box.recite-blur-mask:not(.is-revealed) .recite-fill-prefix { color: var(--muted); }
+.recite-fill-box.recite-blur-mask:not(.is-revealed) .recite-fill-val { filter: blur(6px); user-select: none; color: var(--muted); }
 .options-list.is-mask-hidden .option-item.correct { border-color: var(--qs-surface-border); background: transparent; font-weight: inherit; }
 body.immersive-mode .options-list.is-mask-hidden .option-item.correct { background: var(--surface); }
 .options-list.is-mask-hidden .option-item.correct .opt-key { border-color: var(--line-strong); background: transparent; color: inherit; }

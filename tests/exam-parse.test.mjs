@@ -276,8 +276,8 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
     reciteMode: false
   });
   assert.ok(choiceOkPanel.includes("回答正确"));
-  assert.ok(choiceOkPanel.includes("正确答案：A"));
-  assert.equal(choiceOkPanel.includes("正确答案：旋转调整次数更少"), false);
+  assert.ok(choiceOkPanel.includes("答案：A"));
+  assert.equal(choiceOkPanel.includes("答案：旋转调整次数更少"), false);
   assert.equal(choiceOkPanel.includes("掌握程度自评"), false);
 
   // 选项乱序后字母动态跟随当前屏幕顺序，多选以中文顿号输出
@@ -287,7 +287,7 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
   );
   assert.deepEqual(shuffledMultiLetters, ["B", "D"]);
 
-  // 判断题做题核对保留直觉文字；背题模式上方已标绿，下方只显示解析不再重复正确答案
+  // 判断题做题核对保留直觉文字；背题选择题下方始终保留紧凑「答案：A、B、C」汇总（无解析时也展示）
   const judgePanel = buildAnswerPanelHtml({
     q: { id: "q3", type: "3", options: ["正确", "错误"], answers: ["正确"], analysis: "定义正确" },
     opts: ["正确", "错误"],
@@ -297,7 +297,7 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
     examSession: null,
     reciteMode: false
   });
-  assert.ok(judgePanel.includes("正确答案：正确"));
+  assert.ok(judgePanel.includes("答案：正确"));
 
   const reciteMultiPanel = buildAnswerPanelHtml({
     q: { id: "q2", type: "1", options: ["归并排序", "直接插入排序", "冒泡排序", "快速排序"], answers: ["归并排序", "直接插入排序", "冒泡排序"], analysis: "快速排序不稳定。" },
@@ -309,21 +309,23 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
     reciteMode: true,
     showAnalysis: true
   });
-  assert.equal(reciteMultiPanel.includes("正确答案："), false);
+  assert.ok(reciteMultiPanel.includes("答案：A、B、C"));
   assert.ok(reciteMultiPanel.includes("快速排序不稳定。"));
 
-  // 关闭「显示答案解析」后，背题选择题彻底无底部卡片，简答题隐藏解析脚注
+  // 关闭「显示答案解析」后，背题选择题（含已有历史作答记录）仅保留紧凑「答案：A」且隐藏解析，简答题隐藏解析脚注
   const noAnalysisChoice = buildAnswerPanelHtml({
     q: { id: "q2", type: "1", options: ["归并排序", "快速排序"], answers: ["归并排序"], analysis: "归并排序稳定" },
     opts: ["归并排序", "快速排序"],
-    record: null,
+    record: { selected: ["归并排序"], correct: true },
     showAnswerNow: true,
     bankState: {},
     examSession: null,
     reciteMode: true,
     showAnalysis: false
   });
-  assert.equal(noAnalysisChoice, "");
+  assert.ok(noAnalysisChoice.includes("答案：A"));
+  assert.equal(noAnalysisChoice.includes("回答正确"), false);
+  assert.equal(noAnalysisChoice.includes("归并排序稳定"), false);
   const noAnalysisEssay = buildAnswerPanelHtml({
     q: { id: "q4", type: "4", answers: ["核心要点"], analysis: "来源：课本重点" },
     opts: [],
@@ -337,20 +339,7 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
   assert.ok(noAnalysisEssay.includes("核心要点"));
   assert.equal(noAnalysisEssay.includes("来源：课本重点"), false);
 
-  // 背题无解析且未开遮罩时，选择题已标绿不渲染多余空答案框
-  const emptyReciteChoice = buildAnswerPanelHtml({
-    q: { id: "q5", type: "0", options: ["甲", "乙"], answers: ["甲"], analysis: "" },
-    opts: ["甲", "乙"],
-    record: null,
-    showAnswerNow: true,
-    bankState: {},
-    examSession: null,
-    reciteMode: true,
-    reciteMask: false
-  });
-  assert.equal(emptyReciteChoice, "");
-
-  // 背题开遮罩时，选项先附加 is-mask-hidden 防剧透，无解析时提供轻量翻卡条
+  // 背题开遮罩时，选项先附加 is-mask-hidden 防剧透，底部「答案：A」挂模糊遮罩供翻卡
   const maskedChoiceInteraction = buildInteractionHtml({
     q: { id: "q5", type: "0", options: ["甲", "乙"], answers: ["甲"] },
     opts: ["甲", "乙"],
@@ -372,8 +361,8 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
     reciteMode: true,
     reciteMask: true
   });
-  assert.ok(maskedChoicePanel.includes("recite-reveal-bar"));
-  assert.equal(maskedChoicePanel.includes("正确答案："), false);
+  assert.ok(maskedChoicePanel.includes("recite-blur-mask"));
+  assert.ok(maskedChoicePanel.includes("答案：A"));
 
   const choiceWrongPanel = buildAnswerPanelHtml({
     q: { id: "q1", type: "0", options: ["A", "B"], answers: ["A"] },
@@ -398,12 +387,16 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
   assert.ok(modeBarReciteHtml.indexOf("btn-quick-mask") < modeBarReciteHtml.indexOf("btn-quick-recite"));
 
   const immBarReciteHtml = buildImmersiveBarHtml("测试题库", 12, 22, { reciteMode: true, reciteMask: false });
+  assert.ok(immBarReciteHtml.includes("btn-imm-fullscreen"));
+  assert.ok(immBarReciteHtml.indexOf("btn-imm-fullscreen") < immBarReciteHtml.indexOf("btn-imm-mask"));
   assert.ok(immBarReciteHtml.indexOf("btn-imm-mask") < immBarReciteHtml.indexOf("btn-imm-recite"));
   assert.ok(immBarReciteHtml.includes("imm-tool-btn"));
   assert.equal(immBarReciteHtml.includes("<span>背题</span>"), false);
   assert.equal(immBarReciteHtml.includes("<span>遮罩</span>"), false);
+  const immBarFsHtml = buildImmersiveBarHtml("测试题库", 12, 22, { reciteMode: true, reciteMask: false }, true);
+  assert.ok(immBarFsHtml.includes("退出全屏 (Esc)"));
 
-  // 填空题背题保留上方原输入框预填答案（遮罩时模糊），下方仅呈现解析不再复读正确答案
+  // 填空题背题保留上方带「答案：」前缀的亮绿展示框（遮罩时仅模糊答案值），下方仅呈现解析不再重复
   const reciteFillInteraction = buildInteractionHtml({
     q: { id: "q6", type: "2", options: [], answers: ["链地址"] },
     opts: [],
@@ -414,8 +407,9 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
     reciteMode: true,
     reciteMask: true
   });
+  assert.ok(reciteFillInteraction.includes("recite-fill-box recite-blur-mask"));
+  assert.ok(reciteFillInteraction.includes("答案："));
   assert.ok(reciteFillInteraction.includes("链地址"));
-  assert.ok(reciteFillInteraction.includes("recite-fill-ans recite-blur-mask"));
   const reciteFillPanel = buildAnswerPanelHtml({
     q: { id: "q6", type: "2", options: [], answers: ["链地址"], analysis: "又称拉链法" },
     opts: [],
@@ -426,7 +420,7 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
     reciteMode: true,
     showAnalysis: true
   });
-  assert.equal(reciteFillPanel.includes("正确答案："), false);
+  assert.equal(reciteFillPanel.includes("答案："), false);
   assert.ok(reciteFillPanel.includes("又称拉链法"));
 
   // 排序题背题模式上方已展示正确顺序，下方有解析时仅显示解析不再复读顺序列表

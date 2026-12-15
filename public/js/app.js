@@ -9,6 +9,7 @@ import { initGlobalModalDismiss } from "./ui/dialog.js";
 import { initDiagnostics } from "./features/shell/diagnostics.js";
 import { initEasterEggs } from "./features/easter/easter-eggs.js";
 import { initNiceSelects } from "./ui/nice-select.js";
+import { initGlobalTooltips } from "./ui/tooltip.js";
 import { notifyPopoverOpen, onOtherPopoverOpen, scrollActiveTabsIntoView } from "./ui/surfaces.js";
 import { buildHashForRoute, initGlobalHelpers, parseHashLocation } from "./core/router-helper.js";
 import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, openChangelogModal, renderAvatarCircle } from "./features/shell/site-shell.js";
@@ -473,7 +474,7 @@ const syncRouteFromHash = () => { const { route, params } = parseHashLocation(lo
 
 const bootstrap = async () => {
   window.addEventListener("qs-auth-session-changed", () => location.reload());
-  initClientTelemetry(); initClientRum(); startSessionHeartbeat(); initDiagnostics(); initSystemAndDisclaimerModals(); initGlobalModalDismiss(); initGlobalHelpers(); initNiceSelects();
+  initClientTelemetry(); initClientRum(); startSessionHeartbeat(); initDiagnostics(); initSystemAndDisclaimerModals(); initGlobalModalDismiss(); initGlobalHelpers(); initNiceSelects(); initGlobalTooltips();
   initMobileTabbar({ onSelectRoute: (route) => navigate(route) });
   initUserCloudSync();
   initAppearanceControl(appearanceMenu); applyAppearance();

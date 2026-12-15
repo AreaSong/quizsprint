@@ -44,8 +44,8 @@ export const initMatchState = (q) => {
   return { pairs, pool, assignments: {}, selectedChip: "" };
 };
 
-export const buildOrderQuestionHtml = ({ q, items, record, showAnswerNow, maskAns = false }) => {
-  const active = showAnswerNow && record?.selected?.length ? record.selected : (showAnswerNow ? q.answers : items);
+export const buildOrderQuestionHtml = ({ q, items, record, showAnswerNow, maskAns = false, reciteClean = false }) => {
+  const active = showAnswerNow && !reciteClean && record?.selected?.length ? record.selected : (showAnswerNow ? q.answers : items);
   const expected = q.answers || [];
   return `
     <div class="muted-text" style="font-size:0.7813rem;">拖动下列卡片调整为正确顺序，或使用右侧上下箭头微调</div>
@@ -72,11 +72,11 @@ export const buildOrderQuestionHtml = ({ q, items, record, showAnswerNow, maskAn
   `;
 };
 
-export const buildMatchQuestionHtml = ({ q, state, record, showAnswerNow, maskAns = false }) => {
+export const buildMatchQuestionHtml = ({ q, state, record, showAnswerNow, maskAns = false, reciteClean = false }) => {
   const { pairs, pool, assignments, selectedChip } = state;
   const activeAssign = {};
   if (showAnswerNow) {
-    const src = record?.selected?.length ? record.selected : (q.answers || []);
+    const src = !reciteClean && record?.selected?.length ? record.selected : (q.answers || []);
     src.forEach((raw) => { const p = parseMatchPair(raw); if (p.left) activeAssign[p.left] = p.right; });
   } else {
     Object.assign(activeAssign, assignments);

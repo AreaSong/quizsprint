@@ -1,4 +1,4 @@
-import { buildBankOptionsHtml, escapeHtml, TYPE_LABELS } from "../../api.js";
+import { buildBankOptionsHtml, escapeHtml, showToast, TYPE_LABELS } from "../../api.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderActionMenuHtml } from "../../ui/menu.js";
 import { notifyPopoverOpen, onOtherPopoverOpen } from "../../ui/surfaces.js";
@@ -152,9 +152,10 @@ export const closePracticeSettingsPop = (container) => setPracticeSettingsPopOpe
 export const syncImmersiveBarSlot = ({ container, bankName, currentIndex, total, settings, lastKey, buildHtml }) => {
   const immEl = container.querySelector("#p-immbar-slot");
   if (!immEl) return "";
-  const nextKey = settings.immersive ? [bankName, Boolean(settings.reciteMode), Boolean(settings.reciteMask), total === 0].join("|") : "";
+  const isFs = isBrowserFullscreen();
+  const nextKey = settings.immersive ? [bankName, Boolean(settings.reciteMode), Boolean(settings.reciteMask), total === 0, isFs].join("|") : "";
   if (nextKey !== lastKey) {
-    immEl.innerHTML = settings.immersive ? buildHtml(bankName, currentIndex, total, settings) : "";
+    immEl.innerHTML = settings.immersive ? buildHtml(bankName, currentIndex, total, settings, isFs) : "";
     return nextKey;
   }
   if (settings.immersive) {
@@ -166,9 +167,51 @@ export const syncImmersiveBarSlot = ({ container, bankName, currentIndex, total,
   return lastKey;
 };
 
+export const isBrowserFullscreen = () => typeof document !== "undefined" && Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+
+export const exitBrowserFullscreen = () => {
+  if (!isBrowserFullscreen()) return;
+  const fn = document.exitFullscreen || document.webkitExitFullscreen;
+  try { Promise.resolve(fn?.call(document)).catch(() => {}); } catch {}
+};
+
+export const toggleBrowserFullscreen = async () => {
+  if (typeof document === "undefined") return;
+  if (isBrowserFullscreen()) return exitBrowserFullscreen();
+  const root = document.documentElement;
+  const req = root?.requestFullscreen || root?.webkitRequestFullscreen;
+  if (typeof req !== "function") return showToast("当前浏览器不支持网页全屏，请使用系统快捷键", "bad");
+  try { await req.call(root); }
+  catch { showToast("未能进入全屏，请检查浏览器权限或使用 F11", "bad"); }
+};
+
+export const syncImmFullscreenBtn = (container) => {
+  const btn = container?.querySelector?.("#btn-imm-fullscreen");
+  if (!btn) return;
+  const on = isBrowserFullscreen();
+  const label = on ? "退出全屏 (Esc)" : "浏览器全屏";
+  btn.classList.toggle("qs-btn--soft", on);
+  btn.classList.toggle("qs-btn--ghost", !on);
+  btn.innerHTML = iconSvg(on ? "minimize" : "maximize", 14);
+  btn.setAttribute("aria-label", label);
+  if (btn.dataset) btn.dataset.qsTip = label;
+  btn.removeAttribute?.("title");
+};
+
 export const bindImmersiveEscape = ({ container, signal, getImmersive, onExit, onFlushNotes, onCloseAi }) => {
+  let wasFs = isBrowserFullscreen();
+  let lastFsExitAt = 0;
+  const onFsChange = () => {
+    const nowFs = isBrowserFullscreen();
+    if (wasFs && !nowFs) lastFsExitAt = Date.now();
+    wasFs = nowFs;
+    syncImmFullscreenBtn(container);
+  };
+  document.addEventListener("fullscreenchange", onFsChange, { signal });
+  document.addEventListener("webkitfullscreenchange", onFsChange, { signal });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
+    if (isBrowserFullscreen() || Date.now() - lastFsExitAt < 250) return;
     const appMenu = document.getElementById("appearance-menu");
     if (appMenu && !appMenu.hidden) return;
     const notesM = container.querySelector("#notes-modal");

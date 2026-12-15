@@ -3,6 +3,7 @@ import test from "node:test";
 import { createPracticeKeydown } from "../public/js/views/practice/practice-notes.js";
 import { bindImmersiveEscape } from "../public/js/views/practice/practice-toolbar.js";
 import { positionMenuToViewport } from "../public/js/ui/menu.js";
+import { computeTooltipPos, parseTooltipParts } from "../public/js/ui/tooltip.js";
 
 const makeKeyEvent = (key) => {
   let prevented = false;
@@ -131,8 +132,14 @@ test("刷题 Esc 分层关闭：非沉浸模式下可正常关闭笔记/答题�
     fireEsc();
     assert.equal(exited, 0);
 
-    // 沉浸模式下无弹窗时按 Esc 触发退出沉浸
+    // 浏览器全屏态下按 Esc 仅交给浏览器退出全屏，绝不连锁退出沉浸模式
     immersive = true;
+    globalThis.document.fullscreenElement = {};
+    fireEsc();
+    assert.equal(exited, 0);
+
+    // 非全屏沉浸态下无弹窗时按 Esc 触发退出沉浸
+    globalThis.document.fullscreenElement = null;
     fireEsc();
     assert.equal(exited, 1);
     ac.abort();
@@ -165,4 +172,29 @@ test("positionMenuToViewport 使用 fixed 视口定位并按可用空间自适�
   assert.equal(popTight.style.top, "10px");
   assert.equal(popTight.style.left, "10px");
   assert.equal(popTight.style.maxHeight, "244px");
+});
+
+test("tooltip 组件可正确拆解末尾快捷键并计算视口防溢出位置", () => {
+  assert.deepEqual(parseTooltipParts("收藏 (F)"), { text: "收藏", kbd: "F" });
+  assert.deepEqual(parseTooltipParts("开启或关闭背题模式 (R)"), { text: "开启或关闭背题模式", kbd: "R" });
+  assert.deepEqual(parseTooltipParts("复制本题分享链接"), { text: "复制本题分享链接", kbd: "" });
+
+  // 右上角边缘按钮：向下居中对齐且左移避免超出视口右边界
+  const rightPos = computeTooltipPos(
+    { left: 1245, right: 1275, top: 10, bottom: 40, width: 30, height: 30 },
+    { width: 96, height: 28 },
+    { innerWidth: 1280, innerHeight: 720 }
+  );
+  assert.equal(rightPos.placeTop, false);
+  assert.equal(rightPos.top, 48);
+  assert.equal(rightPos.left, 1174);
+
+  // 底部按钮：下方不足自动翻转至按钮上方
+  const bottomPos = computeTooltipPos(
+    { left: 600, right: 640, top: 684, bottom: 714, width: 40, height: 30 },
+    { width: 100, height: 28 },
+    { innerWidth: 1280, innerHeight: 720 }
+  );
+  assert.equal(bottomPos.placeTop, true);
+  assert.equal(bottomPos.top, 648);
 });

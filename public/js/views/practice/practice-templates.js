@@ -46,14 +46,15 @@ export const isAnswerCorrect = (q, userSelected) => {
 };
 
 export const buildInteractionHtml = ({ q, opts, record, multiDraft, showAnswerNow, examSession, orderItems, matchState, essayDraft = "", reciteMode = false, reciteMask = false }) => {
-  const maskAns = Boolean(showAnswerNow && !examSession && reciteMode && reciteMask);
+  const reciteClean = Boolean(showAnswerNow && !examSession && reciteMode);
+  const maskAns = Boolean(reciteClean && reciteMask);
   if (String(q.type) === "9") return '<div id="interactive-lab-slot" class="embedded-lab-slot"></div>';
-  if (isOrderType(q)) return buildOrderQuestionHtml({ q, items: orderItems || [], record, showAnswerNow, maskAns });
-  if (isMatchType(q)) return buildMatchQuestionHtml({ q, state: matchState, record, showAnswerNow, maskAns });
+  if (isOrderType(q)) return buildOrderQuestionHtml({ q, items: orderItems || [], record, showAnswerNow, maskAns, reciteClean });
+  if (isMatchType(q)) return buildMatchQuestionHtml({ q, state: matchState, record, showAnswerNow, maskAns, reciteClean });
   const isChoice = ["0", "1", "3", "5"].includes(String(q.type));
   if (isChoice && opts.length) {
     const expectedSet = new Set((q.answers || []).map(normText));
-    const activeSelected = multiDraft.size ? [...multiDraft] : (record?.selected || []);
+    const activeSelected = reciteClean ? [] : (multiDraft.size ? [...multiDraft] : (record?.selected || []));
     const userSet = new Set(activeSelected.map(normText));
     return `
       <div class="options-list${maskAns ? " is-mask-hidden" : ""}">
@@ -81,7 +82,7 @@ export const buildInteractionHtml = ({ q, opts, record, multiDraft, showAnswerNo
       ` : ""}
     `;
   }
-  const val = (record?.selected || []).join(" | ") || (!showAnswerNow ? String(essayDraft || "") : "");
+  const val = reciteClean ? "" : ((record?.selected || []).join(" | ") || (!showAnswerNow ? String(essayDraft || "") : ""));
   if (isSubjectiveType(q)) {
     if (showAnswerNow && !examSession && (!val || val === "（已查看参考答案）")) return "";
     const ph = q.type === "6"
@@ -94,7 +95,7 @@ export const buildInteractionHtml = ({ q, opts, record, multiDraft, showAnswerNo
       </div>
     `;
   }
-  const recitePrefill = Boolean(showAnswerNow && !examSession && !val);
+  const recitePrefill = Boolean(showAnswerNow && !examSession && (reciteClean || !val));
   const fillVal = recitePrefill ? (q.answers || []).join(" | ") : val;
   const fillCls = recitePrefill ? `recite-fill-ans${maskAns ? " recite-blur-mask" : ""}` : "";
   const fillRo = (showAnswerNow && !examSession) || Boolean(examSession?.submitted);
@@ -113,9 +114,17 @@ export const buildInteractionHtml = ({ q, opts, record, multiDraft, showAnswerNo
       </div>
     `;
   }
+  if (recitePrefill) {
+    return `
+      <div class="recite-fill-box${maskAns ? " recite-blur-mask" : ""}" title="${maskAns ? "点击或按 Space 揭晓答案" : ""}">
+        <span class="recite-fill-prefix">答案：</span>
+        <span class="recite-fill-val">${escapeHtml(fillVal)}</span>
+      </div>
+    `;
+  }
   return `
     <div class="row-gap">
-      <input id="fill-input"${fillCls ? ` class="${fillCls}"` : ""} type="text" value="${escapeHtml(fillVal)}" placeholder="输入答案（回车提交）" style="flex:1;" ${fillRo ? `readonly title="${maskAns ? "点击或按 Space 揭晓答案" : "已提交核对，点击右上角「重做」可重新作答"}"` : ""}>
+      <input id="fill-input" type="text" value="${escapeHtml(fillVal)}" placeholder="输入答案（回车提交）" style="flex:1;" ${fillRo ? 'readonly title="已提交核对，点击右上角「重做」可重新作答"' : ""}>
       ${!showAnswerNow ? `<button type="button" id="btn-confirm-fill" class="qs-btn qs-btn--primary">提交核对</button>` : ""}
     </div>
   `;
@@ -147,7 +156,7 @@ const renderAnswerContentHtml = (q, opts = []) => {
   }
   const letters = resolveChoiceAnswerLetters(q, opts);
   const displayAns = letters.length ? letters.join("、") : ansList.join(" | ");
-  return `<strong style="color:var(--ok);">正确答案：${escapeHtml(displayAns)}</strong>`;
+  return `<strong style="color:var(--ok);">答案：${escapeHtml(displayAns)}</strong>`;
 };
 
 const isCompactAnalysis = (text) => Boolean(
@@ -173,7 +182,7 @@ export const buildAnswerPanelHtml = ({ q, opts = [], record, showAnswerNow, bank
   const isReciteClean = Boolean(reciteMode && !examSession);
   const inFuzzy = !examSession && (bankState?.fuzzyIds || []).includes(q.id);
   const isPassiveReveal = isSubj && Boolean(record && (record.selected || []).length === 1 && record.selected[0] === "（已查看参考答案）");
-  const showResultBadge = Boolean(record && !isPassiveReveal);
+  const showResultBadge = Boolean(record && !isPassiveReveal && !isReciteClean);
   const analysisText = showAnalysis ? String(q.analysis || "").trim() : "";
   const ansImgsHtml = (q.answerImages || []).length ? `
     <div class="answer-img-wrap">
@@ -182,14 +191,10 @@ export const buildAnswerPanelHtml = ({ q, opts = [], record, showAnswerNow, bank
     </div>
   ` : "";
   const hasExtraInfo = Boolean(analysisText) || Boolean(ansImgsHtml);
-  // 背题模式下非简答/实验题的答案已直接展示在上方原控件（选项绿标/填空框/排序配对板），下方不再重复输出正确答案
-  const omitReciteInlineAns = isReciteClean && !isRichAns && !showResultBadge;
+  // 填空/排序/配对在背题模式上方原控件已直接展示完整答案，下方仅按需展示解析或配图；选择题下方始终保留紧凑「答案：A、B、C」
+  const omitReciteInlineAns = isReciteClean && !isRichAns && !isChoiceWithOpts;
   const omitRepeatDragAns = isDragAns && (!record || record.correct === true);
-  if (omitReciteInlineAns && !hasExtraInfo && !inFuzzy) {
-    return reciteMask && isChoiceWithOpts
-      ? '<button type="button" class="recite-reveal-bar recite-blur-mask" title="点击或按 Space 揭晓答案">点击或按 Space 揭晓答案</button>'
-      : "";
-  }
+  if (omitReciteInlineAns && !hasExtraInfo && !inFuzzy) return "";
   if (omitRepeatDragAns && !hasExtraInfo && !showResultBadge && !inFuzzy) return "";
   const showSelfEval = !examSession && !isReciteClean && (isRichAns || record?.correct === false || inFuzzy);
   const selfEvalHtml = showSelfEval ? `
@@ -338,7 +343,7 @@ export const buildNotesPanelHtml = (list, q, bankState, inputId = "aside-note-in
   `;
 };
 
-export const buildImmersiveBarHtml = (bankName, currentIndex, total, settings) => {
+export const buildImmersiveBarHtml = (bankName, currentIndex, total, settings, isFs = false) => {
   const pct = total ? Math.round(((currentIndex + 1) / total) * 100) : 0;
   const prog = total ? `${currentIndex + 1} / ${total}` : "0 / 0";
   return `
@@ -352,6 +357,7 @@ export const buildImmersiveBarHtml = (bankName, currentIndex, total, settings) =
       <kbd class="imm-pill-kbd">Esc</kbd>
     </button>
     <div class="imm-bar-right">
+      <button type="button" id="btn-imm-fullscreen" class="qs-btn qs-btn--sm qs-btn--icon imm-tool-btn ${isFs ? "qs-btn--soft" : "qs-btn--ghost"}" title="${isFs ? "退出全屏 (Esc)" : "浏览器全屏"}" aria-label="${isFs ? "退出全屏" : "浏览器全屏"}">${iconSvg(isFs ? "minimize" : "maximize", 14)}</button>
       ${settings.reciteMode ? `<button type="button" id="btn-imm-mask" class="qs-btn qs-btn--sm qs-btn--icon imm-tool-btn ${settings.reciteMask ? "qs-btn--soft" : "qs-btn--ghost"}" title="背题遮罩自测（按 Space 翻卡）" aria-label="背题遮罩">${iconSvg("sliders", 14)}</button>` : ""}
       <button type="button" id="btn-imm-recite" class="qs-btn qs-btn--sm qs-btn--icon imm-tool-btn ${settings.reciteMode ? "qs-btn--soft" : "qs-btn--ghost"}" title="开启或关闭背题模式 (R)" aria-label="背题模式">${iconSvg("eye", 15)}</button>
       <span class="qs-bar-sep desktop-only-btn" aria-hidden="true"></span>

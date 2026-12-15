@@ -10,7 +10,7 @@ import { bindDragQuestionEvents, initMatchState, initOrderItems, isMatchType, is
 import { bindPracticeSheetScope, calcMockExamScore, clearMockDraft, loadMockDraft, mountExamSetup, saveMockDraft, submitMockExam } from "./practice-exam.js";
 import { applyPracticeAnswerToState, applySrsReview, bindPaneResizers, bindSwipeNav, captureQuestionScroll, createEssayController, createNotesController, createPracticeKeydown, getDueReviewQuestions, resetPracticeEggStreak, restoreQuestionScroll, syncQuestionHead, toggleReciteMaskReveal } from "./practice-notes.js";
 import { buildExamBannerHtml, buildImmersiveBarHtml, buildModeBarHtml, buildNotesPanelHtml, buildPracticeLoginHtml, buildPracticeShellHtml, buildQuestionBodyHtml, buildQuestionHeadHtml, buildSheetInnerHtml, computeChapterStats, isAnswerCorrect, isMultiChoice, shuffleArray } from "./practice-templates.js";
-import { bindImmersiveEscape, bindPracticeBarEvents, bindPracticeSettingsDismiss, calcPracticeBarProgress, computeModeBarKey, syncImmersiveBarSlot, syncPracticeBarProgress } from "./practice-toolbar.js";
+import { bindImmersiveEscape, bindPracticeBarEvents, bindPracticeSettingsDismiss, calcPracticeBarProgress, computeModeBarKey, exitBrowserFullscreen, syncImmersiveBarSlot, syncPracticeBarProgress, toggleBrowserFullscreen } from "./practice-toolbar.js";
 
 let activePracticeCleanup = null;
 export const cleanupActivePracticeView = () => { if (activePracticeCleanup) { activePracticeCleanup(); activePracticeCleanup = null; } };
@@ -75,7 +75,7 @@ export const renderPracticeView = async (container, ctx) => {
   const flushPendingNote = () => { notesCtrl.flush(); essayCtrl.flush(); };
   window.addEventListener("pagehide", flushPendingNote, { signal: viewSignal });
   const studyTracker = startStudyTracker({ container, isAlive: () => !viewSignal.aborted && (!location.hash.startsWith("#") || location.hash.startsWith("#practice")), getMode: () => (examSession ? "exam" : (settings.reciteMode ? "recite" : "practice")), getBankId: () => bank.id });
-  activePracticeCleanup = () => { studyTracker.stop(); flushPendingNote(); stopAutoNext(); stopTimer(); clearKeydown(); document.body.classList.remove("lab-studio-mode"); };
+  activePracticeCleanup = () => { studyTracker.stop(); flushPendingNote(); stopAutoNext(); stopTimer(); clearKeydown(); exitBrowserFullscreen(); document.body.classList.remove("lab-studio-mode"); };
 
   const cachedOptions = (q) => {
     const key = `${q.id}_${settings.shuffleOptions}_${shuffleEpoch}`;
@@ -235,7 +235,8 @@ export const renderPracticeView = async (container, ctx) => {
     const dockBtn = e.target.closest(".js-dock-tab");
     if (dockBtn) return openAsideTab(dockBtn.dataset.tab);
     if (e.target.closest("#p-bar-prog-text")) return window.innerWidth > 960 ? openAsideTab("sheet") : openSheetModal();
-    if (e.target.closest("#btn-exit-immersive")) { settings.immersive = false; saveGlobalSettings(settings); document.body.classList.remove("immersive-mode"); return renderMain(); }
+    if (e.target.closest("#btn-exit-immersive")) { exitBrowserFullscreen(); settings.immersive = false; saveGlobalSettings(settings); document.body.classList.remove("immersive-mode"); return renderMain(); }
+    if (e.target.closest("#btn-imm-fullscreen")) return void toggleBrowserFullscreen();
     if (e.target.closest("#btn-imm-recite")) { settings.reciteMode = !settings.reciteMode; saveGlobalSettings(settings); return renderMain(); }
     if (e.target.closest("#btn-imm-mask")) { settings.reciteMask = !settings.reciteMask; saveGlobalSettings(settings); return renderMain(); }
     if (e.target.closest("#btn-imm-theme")) return onToggleTheme?.();
