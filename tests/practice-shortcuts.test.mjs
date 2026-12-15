@@ -367,16 +367,23 @@ test("全仓原生控件收口回归：零 SVG 原生 title、日历无原生 ti
   assert.equal(/<title>/.test(read("public/js/views/stats/stats-charts.js")), false);
   assert.equal(/<title>/.test(read("public/js/views/stats/stats-tabs.js")), false);
 
-  // 2. 日历导航按钮直出 data-qs-tip，且 nice-select / date-picker 均兼容 label 点击防闪弹与 form.reset 同步
+  // 2. 日历导航按钮直出 data-qs-tip，且 nice-select / date-picker 均经底座兼容 label 点击防闪弹与 form.reset 同步
+  const enhancerSrc = read("public/js/ui/control-enhancer.js");
+  const floatSrc = read("public/js/ui/floating.js");
+  assert.match(enhancerSrc, /isTargetInOwnLabels/);
+  assert.match(enhancerSrc, /addEventListener\("reset"/);
+  assert.match(enhancerSrc, /!c\.startsWith\("js-"\)/);
+  assert.match(floatSrc, /document\.addEventListener\("keydown"[\s\S]*?capture:\s*true/);
+
   const dpSrc = read("public/js/ui/date-picker.js");
   assert.equal(/class="qs-date-nav"[^>]*\btitle=/.test(dpSrc), false);
-  assert.match(dpSrc, /inOwnLabel/);
-  assert.match(dpSrc, /addEventListener\("reset"/);
+  assert.match(dpSrc, /isTargetInOwnLabels/);
+  assert.match(dpSrc, /onFormReset:\s*syncTrigger/);
 
   const nsSrc = read("public/js/ui/nice-select.js");
-  assert.match(nsSrc, /inOwnLabel/);
-  assert.match(nsSrc, /patchOptionSelected/);
-  assert.match(nsSrc, /addEventListener\("reset"/);
+  assert.match(nsSrc, /isTargetInOwnLabels/);
+  assert.match(nsSrc, /HTMLOptionElement\.prototype,\s*"selected"/);
+  assert.match(nsSrc, /onFormReset:\s*syncTrigger/);
 
   // 3. datalist 联想菜单支持滚动条防失焦、Enter 阻断冒泡与动态 datalist 变更刷新
   const dlSrc = read("public/js/ui/datalist-enhance.js");
@@ -384,7 +391,9 @@ test("全仓原生控件收口回归：零 SVG 原生 title、日历无原生 ti
   assert.match(dlSrc, /closest\("datalist"\)/);
 
   // 4. 样式单源头对齐：radio 绝对居中、todo-inspector 日期按钮 30px 等高、移动端联想搜索框幽灵层 16px 对齐
-  assert.match(read("public/css/ui-controls.css"), /:where\(input\[type="radio"\]\):checked::after[\s\S]*?position:\s*absolute/);
+  const ctrlCss = read("public/css/ui-controls.css");
+  const popCss = read("public/css/ui-popovers.css");
+  assert.match(ctrlCss, /:where\(input\[type="radio"\]\):checked::after[\s\S]*?position:\s*absolute/);
   assert.match(read("public/css/todo-workspace.css"), /\.qti-field\s+\.qs-date-trigger/);
   assert.match(read("public/css/mobile.css"), /\.qs-sbox\s+\.qs-sbox-ghost/);
 
@@ -394,29 +403,26 @@ test("全仓原生控件收口回归：零 SVG 原生 title、日历无原生 ti
   assert.match(nsSrc, /document\.activeElement === sel/);
   assert.match(dpSrc, /document\.activeElement === inp/);
   assert.match(dpSrc, /inp\.disabled \|\| inp\.readOnly/);
-  assert.match(dlSrc, /document\.addEventListener\("keydown"[\s\S]*?capture:\s*true/);
+  assert.match(dlSrc, /bindFloatingDismiss\(/);
   assert.match(dlSrc, /aria-autocomplete/);
   assert.match(read("public/js/ui/tooltip.js"), /\.qs-select-trigger,\s*\.qs-date-trigger/);
   assert.equal(/clearBtn\.title\s*=/.test(read("public/js/ui/search-suggest.js")), false);
-  assert.match(read("public/css/ui-controls.css"), /\.qs-select-trigger:focus-visible\s*\{\s*outline:\s*none;/);
-  assert.match(read("public/css/ui-controls.css"), /\.qs-date-trigger:focus-visible\s*\{\s*outline:\s*none;/);
-  assert.match(read("public/css/ui-controls.css"), /input:-webkit-autofill:active/);
+  assert.match(popCss, /\.qs-select-trigger:focus-visible\s*\{\s*outline:\s*none;/);
+  assert.match(popCss, /\.qs-date-trigger:focus-visible\s*\{\s*outline:\s*none;/);
+  assert.match(ctrlCss, /input:-webkit-autofill:active/);
   assert.match(read("public/css/mobile.css"), /\.qs-date-spin\s*\{[^}]*font-size:\s*16px/);
   assert.match(read("public/css/admin.css"), /\.import-opt-ind\.is-radio\.is-on::after[\s\S]*?var\(--accent-ink/);
 
   // 6. Safari 搜索框原生外观清零、Firefox 滑块尺寸统一、autofill 聚焦环与 .qs-sbox 校验联动、矮视口弹层防遮挡与 js-* 钩子隔离
-  const ctrlCss = read("public/css/ui-controls.css");
   assert.match(ctrlCss, /:where\(input\[type="search"\]\)\s*\{[^}]*appearance:\s*none/);
   assert.match(ctrlCss, /::-moz-range-thumb\s*\{[^}]*box-sizing:\s*border-box/);
   assert.match(ctrlCss, /input:-webkit-autofill:focus[\s\S]*?var\(--accent-soft\)/);
   assert.match(ctrlCss, /\.qs-sbox:has\(\.is-invalid\)/);
-  assert.match(ctrlCss, /\.qs-date-pop\s*\{[^}]*max-height:\s*calc\(100dvh - 20px\)/);
+  assert.match(popCss, /\.qs-date-pop\s*\{[^}]*max-height:\s*calc\(100dvh - 20px\)/);
   assert.match(read("public/css/main.css"), /:where\(input\[readonly\]:not\(\[type="checkbox"\]\)/);
-  assert.match(nsSrc, /!c\.startsWith\("js-"\)/);
   assert.match(nsSrc, /child\.tagName === "OPTGROUP"[\s\S]*?if \(child\.hidden\) return;/);
-  assert.match(nsSrc, /menu\.style\.maxHeight = `\$\{Math\.floor\(availH\)\}px`/);
-  assert.match(dpSrc, /!c\.startsWith\("js-"\)/);
-  assert.match(dlSrc, /menu\.style\.maxHeight = `\$\{Math\.floor\(availH\)\}px`/);
+  assert.match(nsSrc, /menu\.style\.maxHeight = `\$\{pos\.maxHeight\}px`/);
+  assert.match(dlSrc, /menu\.style\.maxHeight = `\$\{pos\.maxHeight\}px`/);
   assert.match(read("public/js/ui/hover-card.js"), /max-width:calc\(100vw - 24px\)/);
   assert.match(read("public/js/views/exams/exam-room-inputs.js"), /select\.er-match-sel/);
   assert.match(read("public/js/ui/org-picker.js"), /select\.js-org-lvl/);

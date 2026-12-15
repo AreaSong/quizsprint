@@ -1,5 +1,26 @@
+/**
+ * 全站单源头东八区日期/时间选择器接管器（Date & DateTime Picker）。
+ *
+ * 定位与职责：
+ * - 自动接管页面中所有 `<input type="date">` 与 `<input type="datetime-local">`（带 `data-native-date` 属性者跳过）；
+ * - 严格基于 `../core/shanghai-time.js` 东八区 wall-clock 计算月历、今日标记与 `min`/`max` 边界钳制，零本地时区漂移；
+ * - 浮层定位与软键盘保活收起复用 `./floating.js`，样式/属性镜像与观察器复用 `./control-enhancer.js`。
+ *
+ * 使用示例：
+ * - 业务页面直接写 `<input type="datetime-local" min="..." max="...">` 即可自动升级，照常读写 `.value` 与监听 `change`；
+ * - 导出的纯函数 `parseDateValue` / `formatDateValue` / `clampDateTimeToBounds` / `buildCalendarCells` 可直接用于单测或业务复用。
+ */
 import { shanghaiDayOfWeek, shanghaiNowParts } from "../core/shanghai-time.js";
-import { notifyPopoverOpen, onOtherPopoverOpen } from "./surfaces.js";
+import {
+  createControlObserver,
+  ensureTriggerMounted,
+  hideNativeControl,
+  isTargetInOwnLabels,
+  patchPrototypeProperty,
+  syncTriggerCommon
+} from "./control-enhancer.js";
+import { bindFloatingDismiss, computeFloatingPos, getViewportRect } from "./floating.js";
+import { notifyPopoverOpen } from "./surfaces.js";
 
 const CAL_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;opacity:.62;"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
 const PREV_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>';
@@ -15,7 +36,13 @@ const clampInt = (v, min, max, fallback = min) => {
   return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
 };
 
-/** 解析标准 date (YYYY-MM-DD) 或 datetime-local (YYYY-MM-DDTHH:mm) 值 */
+/**
+ * 解析标准 `date` (`YYYY-MM-DD`) 或 `datetime-local` (`YYYY-MM-DDTHH:mm`) 值。
+ *
+ * @param {string} raw - 原始日期时间字符串
+ * @param {boolean} [isDateTime=false] - 是否解析时分
+ * @returns {{ year: number, month: number, day: number, hour: number, minute: number } | null}
+ */
 export const parseDateValue = (raw, isDateTime = false) => {
   const text = String(raw || "").trim();
   const m = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
@@ -29,14 +56,27 @@ export const parseDateValue = (raw, isDateTime = false) => {
   return { year, month, day, hour, minute };
 };
 
-/** 将拆分后的日期时间对象格式化为标准 input[type="date|datetime-local"] 值 */
+/**
+ * 将拆分后的日期时间对象格式化为标准原生控件值字符串。
+ *
+ * @param {{ year: number, month: number, day: number, hour?: number, minute?: number } | null} parts
+ * @param {boolean} [isDateTime=false]
+ * @returns {string}
+ */
 export const formatDateValue = (parts, isDateTime = false) => {
   if (!parts) return "";
   const ymd = `${String(parts.year).padStart(4, "0")}-${pad2(parts.month)}-${pad2(parts.day)}`;
   return isDateTime ? `${ymd}T${pad2(parts.hour)}:${pad2(parts.minute)}` : ymd;
 };
 
-/** 将标准 date / datetime-local 字符串约束在 min / max 边界内（纯东八区 wall-clock 字符串比较） */
+/**
+ * 将标准 `date` / `datetime-local` 字符串约束在 `min` / `max` 边界内（纯东八区 wall-clock 字符串比较）。
+ *
+ * @param {string} value - 待钳制值
+ * @param {string} [minRaw] - 下限属性
+ * @param {string} [maxRaw] - 上限属性
+ * @returns {string}
+ */
 export const clampDateTimeToBounds = (value, minRaw, maxRaw) => {
   const v = String(value || "").trim();
   if (!v) return "";
@@ -50,7 +90,13 @@ export const clampDateTimeToBounds = (value, minRaw, maxRaw) => {
   return v;
 };
 
-/** 生成触发按钮上展示的友好日期文案 */
+/**
+ * 生成触发按钮上展示的友好日期时间文案（将 `T` 替换为空格）。
+ *
+ * @param {string} raw
+ * @param {boolean} [isDateTime=false]
+ * @returns {string}
+ */
 export const formatDateDisplay = (raw, isDateTime = false) => {
   const p = parseDateValue(raw, isDateTime);
   if (!p) return "";
@@ -58,7 +104,13 @@ export const formatDateDisplay = (raw, isDateTime = false) => {
   return isDateTime ? `${ymd} ${pad2(p.hour)}:${pad2(p.minute)}` : ymd;
 };
 
-/** 构建周一为首列的 42 格月历网格（纯东八区日期，零本地时区偏移） */
+/**
+ * 构建周一为首列的 42 格月历网格（纯东八区日期，零本地时区偏移）。
+ *
+ * @param {number} year - 四位年份
+ * @param {number} month - 月份（1~12）
+ * @returns {Array<{ year: number, month: number, day: number, out: boolean, ymd: string }>}
+ */
 export const buildCalendarCells = (year, month) => {
   const firstYmd = `${String(year).padStart(4, "0")}-${pad2(month)}-01`;
   const lead = (shanghaiDayOfWeek(firstYmd) + 6) % 7;
@@ -90,15 +142,6 @@ let nativeValSetter = null;
 const isTargetInput = (el) =>
   el instanceof HTMLInputElement && (el.type === "date" || el.type === "datetime-local") && el.dataset.nativeDate === undefined;
 
-const STYLE_KEYS = ["width", "minWidth", "maxWidth", "flex", "height", "padding", "fontSize", "marginTop", "marginBottom", "marginLeft", "marginRight", "alignSelf"];
-
-const copyInlineStyle = (inp, btn) => {
-  btn.style.cssText = "";
-  STYLE_KEYS.forEach((k) => {
-    if (inp.style[k]) btn.style[k] = inp.style[k];
-  });
-};
-
 const syncTrigger = (inp) => {
   const btn = triggerMap.get(inp);
   if (!btn) return;
@@ -107,27 +150,19 @@ const syncTrigger = (inp) => {
   const placeholder = inp.getAttribute("placeholder") || (isDt ? "选择日期与时间" : "选择日期");
   const labelEl = btn.firstElementChild;
   if (labelEl) labelEl.textContent = shown || placeholder;
-  const classes = [...inp.classList].filter((c) => c !== "qs-native-date" && !c.startsWith("js-"));
-  if (!shown) classes.push("is-empty");
-  if (inp.readOnly) classes.push("is-readonly");
-  if (activeState?.inp === inp) classes.push("is-open");
-  if (btn.classList.contains("is-invalid") && !classes.includes("is-invalid")) classes.push("is-invalid");
-  btn.className = `qs-date-trigger ${classes.join(" ")}`.trim();
-  copyInlineStyle(inp, btn);
-  btn.disabled = Boolean(inp.disabled);
-  btn.hidden = Boolean(inp.hidden || inp.style.display === "none");
-  if (activeState?.inp === inp && (btn.disabled || btn.hidden || inp.readOnly)) closePicker();
-  btn.setAttribute("aria-label", inp.getAttribute("aria-label") || (shown || placeholder));
-  if (inp.required) btn.setAttribute("aria-required", "true");
-  else btn.removeAttribute("aria-required");
-  const nativeTip = inp.getAttribute("title");
-  if (nativeTip) {
-    inp.dataset.qsTip = nativeTip;
-    inp.removeAttribute("title");
-  }
-  const tip = inp.dataset?.qsTip || "";
-  if (tip) btn.dataset.qsTip = tip;
-  else delete btn.dataset.qsTip;
+
+  const extraClasses = [];
+  if (!shown) extraClasses.push("is-empty");
+  if (inp.readOnly) extraClasses.push("is-readonly");
+  if (activeState?.inp === inp) extraClasses.push("is-open");
+
+  const { disabled, hidden } = syncTriggerCommon(inp, btn, {
+    baseClass: "qs-date-trigger",
+    nativeClass: "qs-native-date",
+    extraClasses,
+    fallbackAriaLabel: shown || placeholder
+  });
+  if (activeState?.inp === inp && (disabled || hidden || inp.readOnly)) closePicker();
 };
 
 const commitInputValue = (inp, val) => {
@@ -144,27 +179,26 @@ const commitInputValue = (inp, val) => {
 };
 
 const positionPop = (btn, pop) => {
-  const rect = btn.getBoundingClientRect();
-  const vw = window.visualViewport?.width || window.innerWidth;
-  const vh = window.visualViewport?.height || window.innerHeight;
   const pad = 10;
+  const { height: vh } = getViewportRect();
   const maxH = Math.max(160, Math.floor(vh - pad * 2));
   pop.style.maxHeight = `${maxH}px`;
   const pw = pop.offsetWidth || 286;
   const ph = Math.min(pop.offsetHeight || 310, maxH);
-  const spaceBelow = vh - rect.bottom - pad;
-  const openUp = spaceBelow < ph && rect.top > spaceBelow;
-  const top = openUp
-    ? Math.max(pad, rect.top - ph - 6)
-    : Math.max(pad, Math.min(vh - ph - pad, rect.bottom + 6));
-  const left = Math.max(pad, Math.min(rect.left, vw - pw - pad));
-  pop.style.top = `${Math.round(top)}px`;
-  pop.style.left = `${Math.round(left)}px`;
+  const pos = computeFloatingPos(btn.getBoundingClientRect(), { width: pw, height: ph }, {
+    placement: "bottom",
+    align: "start",
+    gap: 6,
+    pad
+  });
+  pop.style.top = `${pos.top}px`;
+  pop.style.left = `${pos.left}px`;
 };
 
 const closePicker = ({ restoreFocus = false, cancel = false } = {}) => {
   if (!activeState) return;
   const { pop, inp, btn, isDt, timeDirty, flushTime } = activeState;
+  // WHY: 修改时分后点击外部关闭应自动落盘未提交的时分；仅按 Esc 取消时丢弃草稿
   if (!cancel && isDt && timeDirty && inp.isConnected && !inp.disabled && !inp.readOnly) flushTime?.();
   pop.remove();
   activeState = null;
@@ -248,8 +282,7 @@ const bindPopEvents = (state) => {
   };
   state.flushTime = () => {
     const base = state.draft || parseDateValue(state.todayYmd, false);
-    const t = readTime();
-    state.draft = { ...base, ...t };
+    state.draft = { ...base, ...readTime() };
     state.timeDirty = false;
     commitInputValue(inp, formatDateValue(state.draft, true));
   };
@@ -281,10 +314,7 @@ const bindPopEvents = (state) => {
     const act = e.target.closest("[data-act]")?.dataset.act;
     if (act === "clear") { state.timeDirty = false; commitInputValue(inp, ""); closePicker(); }
     else if (act === "now") applyNow();
-    else if (act === "ok") {
-      state.flushTime();
-      closePicker();
-    }
+    else if (act === "ok") { state.flushTime(); closePicker(); }
   });
   pop.addEventListener("input", (e) => {
     if (isDt && e.target.matches(".js-dp-hh, .js-dp-mm")) state.timeDirty = true;
@@ -344,7 +374,7 @@ const enhanceDateInput = (inp) => {
   if (!isTargetInput(inp)) return;
   const existing = triggerMap.get(inp);
   if (existing) {
-    if (!existing.isConnected || existing.previousElementSibling !== inp) inp.after(existing);
+    ensureTriggerMounted(inp, existing);
     return syncTrigger(inp);
   }
   const btn = document.createElement("button");
@@ -352,16 +382,14 @@ const enhanceDateInput = (inp) => {
   btn.setAttribute("aria-haspopup", "dialog");
   btn.setAttribute("aria-expanded", "false");
   btn.innerHTML = `<span class="qs-date-label"></span>${CAL_SVG}`;
-  inp.classList.add("qs-native-date");
-  inp.tabIndex = -1;
-  inp.setAttribute("aria-hidden", "true");
+  hideNativeControl(inp, "qs-native-date");
   inp.after(btn);
   triggerMap.set(inp, btn);
   syncTrigger(inp);
   if (document.activeElement === inp && !btn.disabled && !btn.hidden) btn.focus();
+
   btn.addEventListener("click", (e) => {
-    e.preventDefault();
-    e.stopPropagation();
+    e.preventDefault(); e.stopPropagation();
     openPicker(inp, btn);
   });
   btn.addEventListener("keydown", (e) => {
@@ -371,10 +399,9 @@ const enhanceDateInput = (inp) => {
       openPicker(inp, btn);
     }
   });
-  // 拦截 <label> 包裹 date/datetime-local 时点击标签文案触发的原生激活，无缝转发至自研日历面板
+  // WHY: 拦截 <label> 包裹 date/datetime-local 时点击标签文案触发的原生激活，无缝转发至自研日历面板
   inp.addEventListener("click", (e) => {
-    e.preventDefault();
-    e.stopPropagation();
+    e.preventDefault(); e.stopPropagation();
     syncTrigger(inp);
     if (inp.disabled || inp.readOnly || btn.hidden) return;
     btn.focus();
@@ -397,87 +424,55 @@ const cleanupRemoved = (node) => {
   else node.querySelectorAll?.("input.qs-native-date").forEach(cleanOne);
 };
 
-const scanRoot = (root) => {
-  if (!(root instanceof Element || root instanceof Document)) return;
-  if (isTargetInput(root)) enhanceDateInput(root);
-  else root.querySelectorAll?.('input[type="date"], input[type="datetime-local"]').forEach(enhanceDateInput);
-};
-
-const bindGlobalPickerListeners = () => {
-  document.addEventListener("pointerdown", (e) => {
-    if (!activeState) return;
-    const inOwnLabel = Boolean(activeState.inp.labels && [...activeState.inp.labels].some((l) => l.contains(e.target)));
-    if (!activeState.pop.contains(e.target) && !activeState.btn.contains(e.target) && !inOwnLabel) closePicker();
-  });
-  document.addEventListener("reset", (e) => {
-    const form = e.target;
-    if (!(form instanceof HTMLFormElement)) return;
-    queueMicrotask(() => { form.querySelectorAll("input.qs-native-date").forEach(syncTrigger); });
-  }, true);
-  onOtherPopoverOpen(() => activeState?.pop || null, () => closePicker());
-  const handleViewportResize = () => {
-    if (!activeState) return;
-    const { pop, btn, inp } = activeState;
-    if (!inp.isConnected || !btn.isConnected) return closePicker();
-    if (pop.contains(document.activeElement)) { positionPop(btn, pop); return; }
-    closePicker();
-  };
-  window.addEventListener("resize", handleViewportResize);
-  window.visualViewport?.addEventListener("resize", handleViewportResize);
-  window.addEventListener("hashchange", () => closePicker());
-  window.addEventListener("scroll", (e) => {
-    if (activeState && e.target !== activeState.pop && !activeState.pop.contains(e.target)) closePicker();
-  }, true);
-  // 捕获阶段优先拦截 Esc，避免在弹窗内关闭日历面板时误关底层弹窗
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && activeState) {
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
-      closePicker({ restoreFocus: true, cancel: true });
-    }
-  }, { capture: true });
-};
-
-/** 自动接管全站所有 input[type="date"] / input[type="datetime-local"] 为自研主题日历控件 */
+/**
+ * 全局初始化单源头东八区日期/时间选择器接管器（由 `native-controls.js` 幂等调用一次）。
+ */
 export const initDatePickers = () => {
   if (initialized || typeof document === "undefined") return;
   initialized = true;
-  scanRoot(document.body);
 
-  const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
-  if (desc?.set && desc?.get) {
-    nativeValSetter = desc.set;
-    Object.defineProperty(HTMLInputElement.prototype, "value", {
-      configurable: true,
-      get() { return desc.get.call(this); },
-      set(v) {
-        desc.set.call(this, v);
-        if (triggerMap.has(this)) queueMicrotask(() => syncTrigger(this));
-      }
-    });
-  }
+  nativeValSetter = patchPrototypeProperty(
+    HTMLInputElement.prototype,
+    "value",
+    (el) => syncTrigger(el),
+    (el) => triggerMap.has(el)
+  );
 
-  const mo = new MutationObserver((muts) => {
-    for (const m of muts) {
-      if (m.type === "attributes") {
-        if (triggerMap.has(m.target)) {
-          syncTrigger(m.target);
-          if (activeState?.inp === m.target && (m.attributeName === "min" || m.attributeName === "max")) renderPopBody(activeState);
-        } else if (isTargetInput(m.target)) enhanceDateInput(m.target);
-      } else if (m.type === "childList") {
-        m.addedNodes.forEach((n) => scanRoot(n));
-        m.removedNodes.forEach((n) => cleanupRemoved(n));
+  createControlObserver({
+    selector: 'input[type="date"], input[type="datetime-local"]',
+    match: isTargetInput,
+    enhance: enhanceDateInput,
+    cleanup: cleanupRemoved,
+    attributeFilter: ["hidden", "disabled", "readonly", "required", "type", "class", "style", "title", "value", "aria-label", "placeholder", "data-qs-tip", "min", "max"],
+    nativeSelector: "input.qs-native-date",
+    onFormReset: syncTrigger,
+    onMutation: (m) => {
+      if (m.type !== "attributes") return;
+      if (triggerMap.has(m.target)) {
+        syncTrigger(m.target);
+        if (activeState?.inp === m.target && (m.attributeName === "min" || m.attributeName === "max")) renderPopBody(activeState);
+      } else if (isTargetInput(m.target)) {
+        enhanceDateInput(m.target);
       }
+    },
+    onAfterBatch: () => {
+      if (activeState && !activeState.inp.isConnected) closePicker();
     }
-    if (activeState && !activeState.inp.isConnected) closePicker();
-  });
-  mo.observe(document.body, {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    attributeFilter: ["hidden", "disabled", "readonly", "required", "type", "class", "style", "title", "value", "aria-label", "placeholder", "data-qs-tip", "min", "max"]
   });
 
-  bindGlobalPickerListeners();
+  bindFloatingDismiss({
+    isOpen: () => Boolean(activeState),
+    getPopover: () => activeState?.pop || null,
+    getAnchor: () => activeState?.btn || null,
+    isInside: (target) => isTargetInOwnLabels(activeState?.inp, target),
+    onClose: (reason) => closePicker({ restoreFocus: reason === "escape", cancel: reason === "escape" }),
+    onResize: () => {
+      if (!activeState) return;
+      const { pop, btn, inp } = activeState;
+      if (!inp.isConnected || !btn.isConnected) return closePicker();
+      // WHY: 移动端编辑时分框弹出软键盘触发 resize 时必须保活并重定位，避免直接关闭打断输入
+      if (pop.contains(document.activeElement)) { positionPop(btn, pop); return; }
+      closePicker();
+    }
+  });
 };

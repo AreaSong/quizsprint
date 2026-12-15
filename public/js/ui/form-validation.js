@@ -1,3 +1,11 @@
+/**
+ * 全站单源头原生表单校验接管器（Global Form Validation）。
+ *
+ * 定位与职责：
+ * - 捕获阶段拦截全站 `<form>` 的 `invalid` 事件并屏蔽浏览器原生气泡；
+ * - 提取字段中文名称并输出友好中文提示（通过 `showToast`），自动展开祖先折叠 `<details>`，
+ *   对已隐藏原生控件（`nice-select` / `date-picker`）自动聚焦到可见触发按钮并联动 `.is-invalid` 红框。
+ */
 import { showToast } from "../api.js";
 
 let initialized = false;

@@ -1,19 +1,35 @@
-import { notifyPopoverOpen, onOtherPopoverOpen } from "./surfaces.js";
+/**
+ * 全站单源头自定义下拉选单接管器（Nice Select）。
+ *
+ * 定位与职责：
+ * - 自动接管页面中所有普通单选 `<select>`（跳过 `multiple`、`size > 1` 或带 `data-native-select` 属性者）；
+ * - 保留原生 `<select>` 于 DOM 中承接表单提交、`.value` 读写与 `input`/`change` 事件，确保 100% 向后兼容；
+ * - 浮层定位与互斥收起复用 `./floating.js`，样式/无障碍同步与 `MutationObserver` 复用 `./control-enhancer.js`。
+ *
+ * 使用示例：
+ * - 业务页面正常书写 `<select id="my-sel">...</select>` 即可自动接管，无需手写初始化；
+ * - 如个别特殊场景需强制保留原生选择器，添加 `data-native-select` 属性即可跳过。
+ */
+import {
+  createControlObserver,
+  ensureTriggerMounted,
+  hideNativeControl,
+  isTargetInOwnLabels,
+  patchPrototypeProperty,
+  syncTriggerCommon
+} from "./control-enhancer.js";
+import { bindFloatingDismiss, computeFloatingPos, getViewportRect } from "./floating.js";
+import { notifyPopoverOpen } from "./surfaces.js";
 
 const CHEVRON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;opacity:.62;"><polyline points="6 9 12 15 18 9"></polyline></svg>';
 const CHECK_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><polyline points="20 6 9 17 4 12"></polyline></svg>';
-const STYLE_KEYS = ["width", "minWidth", "maxWidth", "flex", "height", "padding", "fontSize", "marginTop", "marginBottom", "marginLeft", "marginRight", "alignSelf"];
 
 const triggerMap = new WeakMap();
 let activeState = null;
+let initialized = false;
 
-const shouldSkip = (sel) =>
-  !(sel instanceof HTMLSelectElement) || sel.multiple || Number(sel.size || 0) > 1 || sel.dataset.nativeSelect !== undefined;
-
-const copyInlineStyle = (sel, btn) => {
-  btn.style.cssText = "";
-  STYLE_KEYS.forEach((k) => { if (sel.style[k]) btn.style[k] = sel.style[k]; });
-};
+const isTargetSelect = (sel) =>
+  sel instanceof HTMLSelectElement && !sel.multiple && Number(sel.size || 0) <= 1 && sel.dataset.nativeSelect === undefined;
 
 const syncTrigger = (sel) => {
   const btn = triggerMap.get(sel);
@@ -22,27 +38,16 @@ const syncTrigger = (sel) => {
   const label = opt ? opt.textContent.trim() : "请选择";
   const labelEl = btn.firstElementChild;
   if (labelEl) labelEl.textContent = label;
-  const classes = [...sel.classList].filter((c) => c !== "qs-native-select" && !c.startsWith("js-"));
-  if (activeState?.sel === sel) classes.push("is-open");
-  if (btn.classList.contains("is-invalid") && !classes.includes("is-invalid")) classes.push("is-invalid");
-  btn.className = `qs-select-trigger ${classes.join(" ")}`.trim();
-  copyInlineStyle(sel, btn);
-  btn.disabled = Boolean(sel.disabled);
-  btn.hidden = Boolean(sel.hidden || sel.style.display === "none");
-  if (activeState?.sel === sel && (btn.disabled || btn.hidden)) closeMenu();
-  btn.setAttribute("aria-label", sel.getAttribute("aria-label") || label);
-  if (sel.required) btn.setAttribute("aria-required", "true");
-  else btn.removeAttribute("aria-required");
+
+  const { disabled, hidden } = syncTriggerCommon(sel, btn, {
+    baseClass: "qs-select-trigger",
+    nativeClass: "qs-native-select",
+    extraClasses: activeState?.sel === sel ? ["is-open"] : [],
+    fallbackAriaLabel: label
+  });
+  if (activeState?.sel === sel && (disabled || hidden)) closeMenu();
   if (sel.dataset?.qtype !== undefined) btn.dataset.qtype = sel.dataset.qtype;
   else delete btn.dataset.qtype;
-  const nativeTip = sel.getAttribute("title");
-  if (nativeTip) {
-    sel.dataset.qsTip = nativeTip;
-    sel.removeAttribute("title");
-  }
-  const tip = sel.dataset?.qsTip || "";
-  if (tip) btn.dataset.qsTip = tip;
-  else delete btn.dataset.qsTip;
 };
 
 const closeMenu = ({ restoreFocus = false } = {}) => {
@@ -57,27 +62,25 @@ const closeMenu = ({ restoreFocus = false } = {}) => {
 
 const positionMenu = (btn, menu) => {
   const rect = btn.getBoundingClientRect();
-  const vw = window.visualViewport?.width || window.innerWidth;
-  const vh = window.visualViewport?.height || window.innerHeight;
+  const { width: vw } = getViewportRect();
   const pad = 10;
-  const gap = 6;
   const minW = Math.min(Math.max(Math.round(rect.width), 148), vw - pad * 2);
   menu.style.minWidth = `${minW}px`;
   menu.style.maxWidth = `${Math.min(360, vw - pad * 2)}px`;
   const naturalH = Math.min(280, menu.scrollHeight || 180);
-  const spaceBelow = Math.max(0, vh - rect.bottom - gap - pad);
-  const spaceAbove = Math.max(0, rect.top - gap - pad);
-  const openUp = spaceBelow < naturalH && spaceAbove > spaceBelow;
-  const availH = Math.max(96, Math.min(280, openUp ? spaceAbove : spaceBelow));
-  const mh = Math.min(naturalH, availH);
-  menu.style.maxHeight = `${Math.floor(availH)}px`;
-  const top = openUp
-    ? Math.max(pad, rect.top - mh - gap)
-    : Math.max(pad, Math.min(vh - mh - pad, rect.bottom + gap));
-  const left = Math.max(pad, Math.min(rect.left, vw - Math.max(minW, menu.offsetWidth || minW) - pad));
-  menu.style.top = `${Math.round(top)}px`;
-  menu.style.left = `${Math.round(left)}px`;
-  menu.style.transformOrigin = openUp ? "bottom left" : "top left";
+  const popW = Math.max(minW, menu.offsetWidth || minW);
+  const pos = computeFloatingPos(rect, { width: popW, height: naturalH }, {
+    placement: "bottom",
+    align: "start",
+    gap: 6,
+    pad,
+    maxHeight: 280,
+    minHeight: 96
+  });
+  menu.style.maxHeight = `${pos.maxHeight}px`;
+  menu.style.top = `${pos.top}px`;
+  menu.style.left = `${pos.left}px`;
+  menu.style.transformOrigin = pos.transformOrigin;
 };
 
 const syncActiveOption = () => {
@@ -171,34 +174,29 @@ const handleMenuKeydown = (e) => {
   const { items, sel } = activeState;
   if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); closeMenu({ restoreFocus: true }); return; }
   if (e.key === "Tab") { closeMenu(); return; }
+  // WHY: 当所有选项都被禁用时，拦截 Enter/Space 避免在表单中误触发表单提交
   if (!items.length) {
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); closeMenu({ restoreFocus: true }); }
     return;
   }
   if (e.key === "ArrowDown") {
-    e.preventDefault();
-    e.stopPropagation();
+    e.preventDefault(); e.stopPropagation();
     activeState.activeIdx = (activeState.activeIdx + 1) % items.length;
     syncActiveOption();
   } else if (e.key === "ArrowUp") {
-    e.preventDefault();
-    e.stopPropagation();
+    e.preventDefault(); e.stopPropagation();
     activeState.activeIdx = (activeState.activeIdx - 1 + items.length) % items.length;
     syncActiveOption();
   } else if (e.key === "Home") {
-    e.preventDefault();
-    e.stopPropagation();
+    e.preventDefault(); e.stopPropagation();
     activeState.activeIdx = 0;
     syncActiveOption();
   } else if (e.key === "End") {
-    e.preventDefault();
-    e.stopPropagation();
+    e.preventDefault(); e.stopPropagation();
     activeState.activeIdx = items.length - 1;
     syncActiveOption();
   } else if (e.key === "Enter" || e.key === " ") {
-    e.preventDefault();
-    e.stopPropagation();
-    e.stopImmediatePropagation();
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
     const cur = items[activeState.activeIdx];
     if (cur) commitOption(sel, cur.opt);
   }
@@ -215,10 +213,10 @@ const cleanupRemoved = (node) => {
 };
 
 const enhanceSelect = (sel) => {
-  if (shouldSkip(sel)) return;
+  if (!isTargetSelect(sel)) return;
   const existing = triggerMap.get(sel);
   if (existing) {
-    if (!existing.isConnected || existing.previousElementSibling !== sel) sel.after(existing);
+    ensureTriggerMounted(sel, existing);
     return syncTrigger(sel);
   }
   const btn = document.createElement("button");
@@ -226,17 +224,14 @@ const enhanceSelect = (sel) => {
   btn.setAttribute("aria-haspopup", "listbox");
   btn.setAttribute("aria-expanded", "false");
   btn.innerHTML = `<span class="qs-select-label"></span>${CHEVRON_SVG}`;
-  sel.classList.add("qs-native-select");
-  sel.tabIndex = -1;
-  sel.setAttribute("aria-hidden", "true");
+  hideNativeControl(sel, "qs-native-select");
   sel.after(btn);
   triggerMap.set(sel, btn);
   syncTrigger(sel);
   if (document.activeElement === sel && !btn.disabled && !btn.hidden) btn.focus();
 
   btn.addEventListener("click", (e) => {
-    e.preventDefault();
-    e.stopPropagation();
+    e.preventDefault(); e.stopPropagation();
     openMenu(sel, btn);
   });
   btn.addEventListener("keydown", (e) => {
@@ -246,10 +241,9 @@ const enhanceSelect = (sel) => {
       openMenu(sel, btn);
     }
   });
-  // 拦截 <label> 包裹 <select> 时点击标签文案触发的原生激活，无缝转发至自研下拉菜单
+  // WHY: 拦截 <label> 包裹 <select> 时点击标签文案触发的原生激活，无缝转发至自研下拉菜单
   sel.addEventListener("click", (e) => {
-    e.preventDefault();
-    e.stopPropagation();
+    e.preventDefault(); e.stopPropagation();
     syncTrigger(sel);
     if (sel.disabled || btn.hidden) return;
     btn.focus();
@@ -262,90 +256,55 @@ const enhanceSelect = (sel) => {
   sel.addEventListener("change", () => syncTrigger(sel));
 };
 
-const scanRoot = (root) => {
-  if (!(root instanceof Element || root instanceof Document)) return;
-  if (root instanceof HTMLSelectElement) enhanceSelect(root);
-  else root.querySelectorAll?.("select").forEach(enhanceSelect);
-};
-
-const patchSelectProp = (prop) => {
-  const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, prop);
-  if (!desc?.set || !desc?.get) return;
-  Object.defineProperty(HTMLSelectElement.prototype, prop, {
-    configurable: true,
-    get() { return desc.get.call(this); },
-    set(v) { desc.set.call(this, v); queueMicrotask(() => syncTrigger(this)); }
-  });
-};
-
-const patchOptionSelected = () => {
-  const desc = Object.getOwnPropertyDescriptor(HTMLOptionElement.prototype, "selected");
-  if (!desc?.set || !desc?.get) return;
-  Object.defineProperty(HTMLOptionElement.prototype, "selected", {
-    configurable: true,
-    get() { return desc.get.call(this); },
-    set(v) {
-      desc.set.call(this, v);
-      const owner = this.closest?.("select");
-      if (owner && triggerMap.has(owner)) queueMicrotask(() => syncTrigger(owner));
-    }
-  });
-};
-
-let initialized = false;
-
-/** 将站内全部普通 select 控件统一升级为与主题一致的弹出菜单 */
+/**
+ * 全局初始化单源头下拉选单接管器（由 `native-controls.js` 启动时幂等调用一次）。
+ */
 export const initNiceSelects = () => {
-  if (initialized) return;
+  if (initialized || typeof document === "undefined") return;
   initialized = true;
-  scanRoot(document.body);
-  patchSelectProp("value");
-  patchSelectProp("selectedIndex");
-  patchOptionSelected();
 
-  const mo = new MutationObserver((muts) => {
-    for (const m of muts) {
+  patchPrototypeProperty(HTMLSelectElement.prototype, "value", (el) => syncTrigger(el));
+  patchPrototypeProperty(HTMLSelectElement.prototype, "selectedIndex", (el) => syncTrigger(el));
+  patchPrototypeProperty(HTMLOptionElement.prototype, "selected", (opt) => {
+    const owner = opt.closest?.("select");
+    if (owner && triggerMap.has(owner)) syncTrigger(owner);
+  });
+
+  createControlObserver({
+    selector: "select",
+    match: isTargetSelect,
+    enhance: enhanceSelect,
+    cleanup: cleanupRemoved,
+    characterData: true,
+    attributeFilter: ["hidden", "disabled", "required", "class", "style", "title", "selected", "label", "aria-label", "data-qtype", "data-qs-tip"],
+    nativeSelector: "select.qs-native-select",
+    onFormReset: syncTrigger,
+    onMutation: (m) => {
       const targetEl = m.target instanceof Element ? m.target : m.target?.parentElement;
       const ownerSel = targetEl ? targetEl.closest("select") : null;
-      if ((m.type === "attributes" || m.type === "characterData") && ownerSel) {
+      if (!ownerSel) return;
+      if (m.type === "attributes" || m.type === "characterData") {
+        // WHY: 展开态下子 option/optgroup 发生变更时先收起旧菜单，防止界面展示过期的选项列表
         if (activeState?.sel === ownerSel && m.target !== ownerSel) closeMenu();
         syncTrigger(ownerSel);
       } else if (m.type === "childList") {
-        if (ownerSel) {
-          if (activeState?.sel === ownerSel) closeMenu();
-          syncTrigger(ownerSel);
-        }
-        m.addedNodes.forEach((n) => scanRoot(n));
-        m.removedNodes.forEach((n) => cleanupRemoved(n));
+        if (activeState?.sel === ownerSel) closeMenu();
+        syncTrigger(ownerSel);
       }
+    },
+    onAfterBatch: () => {
+      if (activeState && !activeState.sel.isConnected) closeMenu();
     }
-    if (activeState && !activeState.sel.isConnected) closeMenu();
-  });
-  mo.observe(document.body, {
-    childList: true,
-    subtree: true,
-    characterData: true,
-    attributes: true,
-    attributeFilter: ["hidden", "disabled", "required", "class", "style", "title", "selected", "label", "aria-label", "data-qtype", "data-qs-tip"]
   });
 
-  document.addEventListener("pointerdown", (e) => {
-    if (!activeState) return;
-    const inOwnLabel = Boolean(activeState.sel.labels && [...activeState.sel.labels].some((l) => l.contains(e.target)));
-    if (!activeState.menu.contains(e.target) && !activeState.btn.contains(e.target) && !inOwnLabel) closeMenu();
+  bindFloatingDismiss({
+    isOpen: () => Boolean(activeState),
+    getPopover: () => activeState?.menu || null,
+    getAnchor: () => activeState?.btn || null,
+    isInside: (target) => isTargetInOwnLabels(activeState?.sel, target),
+    onClose: () => closeMenu(),
+    escape: false
   });
-  document.addEventListener("reset", (e) => {
-    const form = e.target;
-    if (!(form instanceof HTMLFormElement)) return;
-    queueMicrotask(() => { form.querySelectorAll("select.qs-native-select").forEach(syncTrigger); });
-  }, true);
-  onOtherPopoverOpen(() => activeState?.menu || null, closeMenu);
-  window.addEventListener("resize", () => closeMenu());
-  window.visualViewport?.addEventListener("resize", () => closeMenu());
-  window.addEventListener("hashchange", () => closeMenu());
-  window.addEventListener("scroll", (e) => {
-    if (activeState && e.target !== activeState.menu && !activeState.menu.contains(e.target)) closeMenu();
-  }, true);
-  // 捕获阶段优先拦截 Esc，避免在弹窗内关闭下拉框时误关底层弹窗
+  // 捕获阶段统一接管方向键/回车/Esc，避免弹窗内按 Esc 时穿透关闭底层弹窗
   document.addEventListener("keydown", handleMenuKeydown, { capture: true });
 };

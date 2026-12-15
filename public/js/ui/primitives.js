@@ -1,8 +1,29 @@
+/**
+ * 全站单源头展示型基础原语（Segmented / StatStrip / EmptyState）。
+ *
+ * 定位与职责：
+ * - 统一渲染分段切换条（`renderSegmentedHtml`）、紧凑一行数据条（`renderStatStripHtml`）与空状态卡片（`renderEmptyStateHtml`）；
+ * - 表单控件（开关、复选框、筛选胶囊、单选组、按钮、折叠块）请使用同目录 `./controls.js`。
+ *
+ * 使用示例：
+ * ```js
+ * import { renderSegmentedHtml, renderStatStripHtml, renderEmptyStateHtml } from "/js/ui/primitives.js";
+ * ```
+ */
 import { escapeHtml } from "../api.js";
 import { iconSvg } from "./icons.js";
 
 /**
- * 渲染分段切换条（Segmented Control）。
+ * 渲染分段切换条（Segmented Control），替代成排描边胶囊。
+ *
+ * @param {object} [opts] - 分段条配置
+ * @param {Array<{value:string,label:string,title?:string,icon?:string,count?:number|string}>} [opts.items=[]] - 分段项
+ * @param {string} [opts.activeValue=""] - 当前选中值
+ * @param {string} [opts.dataAttr="seg-val"] - 按钮上 `data-<dataAttr>` 属性名
+ * @param {string} [opts.ariaLabel="选项切换"] - 无障碍标签
+ * @param {boolean} [opts.scrollable=false] - 窄屏是否允许横向滚动
+ * @param {string} [opts.className=""] - 容器追加类名
+ * @returns {string} HTML 字符串
  */
 export const renderSegmentedHtml = ({
   items = [],
@@ -33,6 +54,9 @@ export const renderSegmentedHtml = ({
 
 /**
  * 渲染紧凑一行数据条（StatStrip）。
+ *
+ * @param {Array<{value:string|number,label:string,tone?:"accent"|"ok"|"warn"|"bad"}>} [items=[]] - 指标列表
+ * @returns {string} HTML 字符串
  */
 export const renderStatStripHtml = (items = []) => {
   if (!items.length) return "";
@@ -50,6 +74,13 @@ export const renderStatStripHtml = (items = []) => {
 
 /**
  * 渲染全站统一空状态组件。
+ *
+ * @param {object} [opts] - 空状态配置
+ * @param {string} [opts.icon="book"] - `icons.js` 图标名
+ * @param {string} [opts.title="暂无内容"] - 主标题
+ * @param {string} [opts.desc=""] - 辅助说明
+ * @param {string} [opts.actionHtml=""] - 底部操作区 HTML
+ * @returns {string} HTML 字符串
  */
 export const renderEmptyStateHtml = ({ icon = "book", title = "暂无内容", desc = "", actionHtml = "" } = {}) => `
   <div class="qs-panel empty-state" style="margin:18px auto;">

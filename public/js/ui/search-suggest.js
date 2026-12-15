@@ -1,8 +1,23 @@
 /**
  * 全站单源头 Spotlight 风格即时联想搜索组件（行内灰字补全 + 悬浮结构化候选 + 全键盘闭环）。
+ *
+ * 定位与职责：
+ * - 自动将普通搜索输入框升级为带搜索图标、柔和清除按钮与行内幽灵补全的 `.qs-sbox`（或复用 `.search-input-wrap`）；
+ * - 悬浮候选面板视口定位、软键盘缩放重定位与跨浮层互斥统一复用 `./floating.js`。
+ *
+ * 使用示例：
+ * ```js
+ * import { attachSearchSuggest } from "/js/ui/search-suggest.js";
+ * attachSearchSuggest(inputEl, {
+ *   getItems: (q) => [...],
+ *   onSelect: (item) => { ... },
+ *   signal
+ * });
+ * ```
  */
 import { escapeHtml } from "../api.js";
-import { notifyPopoverOpen, onOtherPopoverOpen } from "./surfaces.js";
+import { bindFloatingDismiss, computeFloatingPos, getViewportRect } from "./floating.js";
+import { notifyPopoverOpen } from "./surfaces.js";
 
 const CAT_ICONS = {
   search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
@@ -188,27 +203,27 @@ export const attachSearchSuggest = (input, {
   const positionPop = () => {
     const r = anchor.getBoundingClientRect();
     if (!r.width || !r.height) { close(); return; }
-    const vw = window.visualViewport?.width || window.innerWidth;
-    const vh = window.visualViewport?.height || window.innerHeight;
+    const { width: vw } = getViewportRect();
     const pad = 10;
-    const gap = 6;
     const width = Math.min(Math.max(r.width, minWidth), Math.min(460, vw - pad * 2));
-    const left = Math.max(pad, Math.min(vw - width - pad, r.left));
-    const spaceBelow = Math.max(0, vh - r.bottom - gap - pad);
-    const spaceAbove = Math.max(0, r.top - gap - pad);
     const headH = pop.querySelector(".qs-sbox-head")?.offsetHeight || 30;
     const listEl = pop.querySelector(".qs-sbox-list");
     const naturalH = Math.min(pop.scrollHeight || 260, 360);
-    const showAbove = spaceBelow < Math.min(naturalH, 210) && spaceAbove > spaceBelow + 24;
-    const availH = Math.max(110, Math.min(360, showAbove ? spaceAbove : spaceBelow));
-    if (listEl) listEl.style.maxHeight = `${Math.max(72, Math.floor(availH - headH))}px`;
-    const popH = Math.min(naturalH, availH);
-    pop.classList.toggle("is-above", showAbove);
+    const pos = computeFloatingPos(r, { width, height: naturalH }, {
+      placement: "bottom",
+      align: "start",
+      gap: 6,
+      pad,
+      maxHeight: 360,
+      minHeight: 110,
+      flipThreshold: Math.min(naturalH, 210),
+      flipBias: 24
+    });
+    if (listEl) listEl.style.maxHeight = `${Math.max(72, Math.floor(pos.maxHeight - headH))}px`;
+    pop.classList.toggle("is-above", pos.placement === "top");
     pop.style.width = `${Math.round(width)}px`;
-    pop.style.left = `${Math.round(left)}px`;
-    pop.style.top = showAbove
-      ? `${Math.max(pad, Math.round(r.top - popH - gap))}px`
-      : `${Math.max(pad, Math.min(vh - popH - pad, Math.round(r.bottom + gap)))}px`;
+    pop.style.left = `${pos.left}px`;
+    pop.style.top = `${pos.top}px`;
   };
 
   const close = () => {
@@ -368,15 +383,19 @@ export const attachSearchSuggest = (input, {
     }
   }, { signal });
 
-  const onReposition = (e) => {
-    if (!isOpen) return;
-    if (e?.target === pop || (e?.target instanceof Node && pop.contains(e.target))) return;
-    positionPop();
-  };
-  window.addEventListener("resize", onReposition, { passive: true, signal });
-  window.visualViewport?.addEventListener("resize", onReposition, { passive: true, signal });
-  window.addEventListener("scroll", onReposition, { passive: true, capture: true, signal });
-  onOtherPopoverOpen(pop, close, signal);
+  bindFloatingDismiss({
+    isOpen: () => isOpen,
+    getPopover: () => pop,
+    getAnchor: () => anchor,
+    onClose: close,
+    onResize: () => positionPop(),
+    onScroll: () => positionPop(),
+    pointerOutside: false,
+    escape: false,
+    hashchange: false,
+    popoverMutex: true,
+    signal
+  });
   signal?.addEventListener("abort", () => { close(); pop.remove(); delete input._qsSuggestCtrl; }, { once: true });
 
   const ctrl = { open: () => refresh({ openIfReady: true }), close, refresh, syncClear };

@@ -1,6 +1,26 @@
-import { notifyPopoverOpen, onOtherPopoverOpen } from "./surfaces.js";
+/**
+ * 全站单源头 `<datalist>` 自动联想接管器（Datalist Enhance）。
+ *
+ * 定位与职责：
+ * - 自动接管页面中所有带 `[list]` 属性的 `<input>`，将 `list` 迁移至 `data-qs-list` 并彻底屏蔽浏览器原生灰白下拉；
+ * - 提供前缀优先匹配、关键字高亮、全键盘（`↑`/`↓`/`Enter`/`Tab`/`Esc`）与移动端防误选保护；
+ * - 浮层定位与软键盘保活收起复用 `./floating.js`，动态 DOM 与 `<datalist>` 变更监听复用 `./control-enhancer.js`。
+ *
+ * 使用示例：
+ * - 业务页面按标准 HTML 编写 `<input list="my-list"><datalist id="my-list">...</datalist>` 即可自动接管。
+ */
+import { createControlObserver } from "./control-enhancer.js";
+import { bindFloatingDismiss, computeFloatingPos, getViewportRect } from "./floating.js";
+import { notifyPopoverOpen } from "./surfaces.js";
 
-/** 过滤并排序 datalist 候选项（去重，前缀命中优先，最多返回 12 项） */
+/**
+ * 过滤并排序 datalist 候选项（去重，前缀命中优先，默认最多返回 12 项）。
+ *
+ * @param {string[]} options - 原始候选值数组
+ * @param {string} query - 当前输入关键字
+ * @param {number} [limit=12] - 最多返回条数
+ * @returns {string[]}
+ */
 export const filterDatalistOptions = (options, query, limit = 12) => {
   const seen = new Set();
   const list = [];
@@ -47,26 +67,24 @@ const readListValues = (inp) => {
 
 const positionMenu = (inp, menu) => {
   const rect = inp.getBoundingClientRect();
-  const vw = window.visualViewport?.width || window.innerWidth;
-  const vh = window.visualViewport?.height || window.innerHeight;
+  const { width: vw } = getViewportRect();
   const pad = 10;
-  const gap = 5;
   const minW = Math.min(Math.max(Math.round(rect.width), 160), vw - pad * 2);
   menu.style.minWidth = `${minW}px`;
   menu.style.maxWidth = `${Math.min(360, vw - pad * 2)}px`;
   const naturalH = Math.min(230, menu.scrollHeight || 160);
-  const spaceBelow = Math.max(0, vh - rect.bottom - gap - pad);
-  const spaceAbove = Math.max(0, rect.top - gap - pad);
-  const openUp = spaceBelow < naturalH && spaceAbove > spaceBelow;
-  const availH = Math.max(88, Math.min(230, openUp ? spaceAbove : spaceBelow));
-  const mh = Math.min(naturalH, availH);
-  menu.style.maxHeight = `${Math.floor(availH)}px`;
-  const top = openUp
-    ? Math.max(pad, rect.top - mh - gap)
-    : Math.max(pad, Math.min(vh - mh - pad, rect.bottom + gap));
-  const left = Math.max(pad, Math.min(rect.left, vw - Math.max(minW, menu.offsetWidth || minW) - pad));
-  menu.style.top = `${Math.round(top)}px`;
-  menu.style.left = `${Math.round(left)}px`;
+  const popW = Math.max(minW, menu.offsetWidth || minW);
+  const pos = computeFloatingPos(rect, { width: popW, height: naturalH }, {
+    placement: "bottom",
+    align: "start",
+    gap: 5,
+    pad,
+    maxHeight: 230,
+    minHeight: 88
+  });
+  menu.style.maxHeight = `${pos.maxHeight}px`;
+  menu.style.top = `${pos.top}px`;
+  menu.style.left = `${pos.left}px`;
 };
 
 const appendHighlightedText = (parent, text, query) => {
@@ -109,6 +127,7 @@ const renderMenu = (inp, { showAllOnExact = false } = {}) => {
   if (!menu._qsDlBound) {
     menu._qsDlBound = true;
     menu.addEventListener("mousedown", (e) => { e.preventDefault(); });
+    // WHY: 触屏滚动或慢点候选项时标记指针活跃，防止 blur 延迟回调抢先销毁菜单
     menu.addEventListener("pointerdown", () => { menuPointerActive = true; });
     const releasePointer = () => { setTimeout(() => { menuPointerActive = false; }, 0); };
     menu.addEventListener("pointerup", releasePointer);
@@ -145,8 +164,10 @@ const renderMenu = (inp, { showAllOnExact = false } = {}) => {
   positionMenu(inp, menu);
 };
 
+const isTargetInput = (el) => el instanceof HTMLInputElement && el.hasAttribute("list");
+
 const enhanceInput = (inp) => {
-  if (!(inp instanceof HTMLInputElement)) return;
+  if (!isTargetInput(inp)) return;
   const listId = inp.getAttribute("list");
   if (!listId) return;
   inp.dataset.qsList = listId;
@@ -192,64 +213,51 @@ const enhanceInput = (inp) => {
   });
 };
 
-const scanRoot = (root) => {
-  if (!(root instanceof Element || root instanceof Document)) return;
-  if (root instanceof HTMLInputElement && root.hasAttribute("list")) enhanceInput(root);
-  else root.querySelectorAll?.("input[list]").forEach(enhanceInput);
-};
-
-/** 自动接管全站所有 input[list] 原生 datalist 为主题一致的可筛选键盘联想菜单 */
+/**
+ * 全局初始化单源头 `<datalist>` 联想接管器（由 `native-controls.js` 幂等调用一次）。
+ */
 export const initDatalistEnhance = () => {
   if (initialized || typeof document === "undefined") return;
   initialized = true;
-  scanRoot(document.body);
 
-  const mo = new MutationObserver((muts) => {
-    let refreshActive = false;
-    const activeInp = activeState?.inp || (document.activeElement instanceof HTMLInputElement && document.activeElement.dataset?.qsList ? document.activeElement : null);
-    const activeListId = activeInp?.dataset?.qsList || "";
-    for (const m of muts) {
-      if (m.type === "attributes") {
-        if (m.target instanceof HTMLInputElement && m.target.hasAttribute("list")) enhanceInput(m.target);
-        else if (activeListId && m.target instanceof Element && m.target.closest("datalist")?.id === activeListId) refreshActive = true;
-      } else if (m.type === "childList") {
-        m.addedNodes.forEach((n) => {
-          scanRoot(n);
-          if (activeListId && n instanceof Element && (n.id === activeListId || n.querySelector?.(`datalist#${CSS.escape(activeListId)}`))) refreshActive = true;
-        });
-        if (activeListId && m.target instanceof Element && m.target.closest("datalist")?.id === activeListId) refreshActive = true;
+  createControlObserver({
+    selector: "input[list]",
+    match: isTargetInput,
+    enhance: enhanceInput,
+    attributeFilter: ["list", "value", "disabled", "readonly", "hidden"],
+    onMutations: (muts, scanRoot) => {
+      let refreshActive = false;
+      const activeInp = activeState?.inp || (document.activeElement instanceof HTMLInputElement && document.activeElement.dataset?.qsList ? document.activeElement : null);
+      const activeListId = activeInp?.dataset?.qsList || "";
+      for (const m of muts) {
+        if (m.type === "attributes") {
+          if (isTargetInput(m.target)) enhanceInput(m.target);
+          else if (activeListId && m.target instanceof Element && m.target.closest("datalist")?.id === activeListId) refreshActive = true;
+        } else if (m.type === "childList") {
+          m.addedNodes.forEach((n) => {
+            scanRoot(n);
+            if (activeListId && n instanceof Element && (n.id === activeListId || n.querySelector?.(`datalist#${CSS.escape(activeListId)}`))) refreshActive = true;
+          });
+          if (activeListId && m.target instanceof Element && m.target.closest("datalist")?.id === activeListId) refreshActive = true;
+        }
       }
+      if (activeState && (!activeState.inp.isConnected || activeState.inp.disabled || activeState.inp.readOnly || activeState.inp.hidden)) closeMenu();
+      else if (refreshActive && activeState?.inp) renderMenu(activeState.inp, { showAllOnExact: Boolean(activeState.showAllOnExact) });
+      else if (refreshActive && activeInp?.isConnected) renderMenu(activeInp, { showAllOnExact: true });
     }
-    if (activeState && (!activeState.inp.isConnected || activeState.inp.disabled || activeState.inp.readOnly || activeState.inp.hidden)) closeMenu();
-    else if (refreshActive && activeState?.inp) renderMenu(activeState.inp, { showAllOnExact: Boolean(activeState.showAllOnExact) });
-    else if (refreshActive && activeInp?.isConnected) renderMenu(activeInp, { showAllOnExact: true });
   });
-  mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["list", "value", "disabled", "readonly", "hidden"] });
 
-  document.addEventListener("pointerdown", (e) => {
-    if (!activeState) return;
-    if (!activeState.menu.contains(e.target) && !activeState.inp.contains(e.target)) closeMenu();
-  });
-  onOtherPopoverOpen(() => activeState?.menu || null, closeMenu);
-  const handleViewportResize = () => {
-    if (!activeState) return;
-    if (!activeState.inp.isConnected) return closeMenu();
-    if (document.activeElement === activeState.inp) { positionMenu(activeState.inp, activeState.menu); return; }
-    closeMenu();
-  };
-  window.addEventListener("resize", handleViewportResize);
-  window.visualViewport?.addEventListener("resize", handleViewportResize);
-  window.addEventListener("hashchange", closeMenu);
-  window.addEventListener("scroll", (e) => {
-    if (activeState && e.target !== activeState.menu && !activeState.menu.contains(e.target)) closeMenu();
-  }, true);
-  // 捕获阶段优先拦截 Esc，确保弹窗/抽屉内关闭联想菜单时不误关底层弹窗
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && activeState) {
-      e.preventDefault();
-      e.stopPropagation();
-      e.stopImmediatePropagation();
+  bindFloatingDismiss({
+    isOpen: () => Boolean(activeState),
+    getPopover: () => activeState?.menu || null,
+    getAnchor: () => activeState?.inp || null,
+    onClose: () => closeMenu(),
+    onResize: () => {
+      if (!activeState) return;
+      if (!activeState.inp.isConnected) return closeMenu();
+      // WHY: 聚焦联想输入框弹出移动端软键盘时保活并重定位，避免键盘抬起瞬间关闭候选项
+      if (document.activeElement === activeState.inp) { positionMenu(activeState.inp, activeState.menu); return; }
       closeMenu();
     }
-  }, { capture: true });
+  });
 };

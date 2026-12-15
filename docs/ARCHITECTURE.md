@@ -80,8 +80,37 @@ AI 和安全 Webhook 共用 `lib/services/outbound-http.mjs` 执行地址校验�
   - `store.js`（全局状态与正式离场路由守卫 `setBeforeLeaveGuard`）
   - `view-host.js`（`mountViewScope`：切换路由自动 `AbortController.abort()` 并执行 `onCleanup`）
   - `client-rum.js`（全站静默 JS/Promise/资源异常捕获与 TTFB/FCP/LCP/API 耗时无感上报）
-- **组件层 `public/js/ui/`**：`surfaces.js`（`qs-pane` / `qs-tabs`）、`primitives.js`（`qs-seg`）、`menu.js`（`bindActionMenus`）、`hover-card.js`（60ms 极速悬浮详情卡）、`ticker.js`（跑马灯）、`dialog.js`、`icons.js`、`nice-select.js`、`markdown.js`、`org-picker.js`。
-- **样式层叠顺序**：`main.css` → `ui-tokens.css` → `ui-kit.css` → `ui-surfaces.css` → `layout.css` / `views.css` / 业务模块样式（含 `admin.css` / `system.css`）→ `themes.css`（18 套双色主题 + 360° 环形色轮）→ `appearance-drawer.css` / `motion.css` / `stats.css` / `security.css` / `org-graph.css` / `easter.css` / `about.css` / `docs.css` → `mobile.css`（始终位于层叠最末以保证窄屏覆写生效）。
+- **组件层 `public/js/ui/`**：由浮层/接管原语、声明式控件原语与全局自动接管器三层构成（详见下方 5.1 节）。
+- **样式层叠顺序**（由 `scripts/repo-ui-checks.mjs` 的 `[UI_CSS_LOAD_ORDER]` 强校验）：`main.css` → `ui-tokens.css` → `ui-kit.css` → `ui-surfaces.css` → `ui-controls.css` → `ui-popovers.css` → `layout.css` / `views.css` / 业务模块样式（含 `admin.css` / `system.css`）→ `themes.css`（18 套双色主题 + 360° 环形色轮）→ `appearance-drawer.css` / `motion.css` / `stats.css` / `security.css` / `device-profiles.css` / `security-ops.css` / `search-suggest.css` / `org-graph.css` / `easter.css` / `about.css` / `docs.css` / `todo-float.css` / `todo-workspace.css` → `mobile.css` / `mobile-views.css`（始终位于层叠最末以保证窄屏覆写生效）。
+
+### 5.1 前端单源头 UI 控件底座与接管机制
+
+```text
+public/js/app.js 启动
+  → initNativeControlEnhancers() [native-controls.js]
+      ├── nice-select.js        ──┐
+      ├── date-picker.js        ──┼── 复用 control-enhancer.js（样式/无障碍同步、原型劫持、MutationObserver）
+      ├── datalist-enhance.js   ──┘     + floating.js（visualViewport 防溢出定位、自动翻转、统一收起/互斥）
+      ├── tooltip.js            ──── 复用 floating.js（剥离原生 title、自动回填 aria-label、禁用态坐标命中）
+      └── form-validation.js    ──── 捕获 invalid、中文提示、自动展开 <details> 与触发器聚焦红框
+
+业务视图按需调用（零重复手写）：
+  ├── surfaces.js   (qs-pane / qs-tabs / notifyPopoverOpen / onOtherPopoverOpen)
+  ├── primitives.js (qs-seg / qs-stat-strip / empty-state)
+  ├── controls.js   (Switch / Checkbox / CheckChip / RadioGroup / Btn / IconBtn / Disclosure)
+  ├── menu.js / dialog.js / hover-card.js / search-suggest.js / ticker.js / org-picker.js / markdown.js
+  └── 样式单源头：ui-tokens.css → ui-kit.css → ui-surfaces.css → ui-controls.css → ui-popovers.css
+```
+
+| 层级 | 模块 / 样式文件 | 核心职责 | 可覆写 / 扩展约定 |
+|---|---|---|---|
+| 浮层定位原语 | `public/js/ui/floating.js` | `getViewportRect`、`computeFloatingPos`、`bindFloatingDismiss` | `placement`/`align`/`gap`/`pad`/`maxHeight`/`flipRequireFit`/`onResize`/`onScroll`/`signal` |
+| 控件接管底座 | `public/js/ui/control-enhancer.js` | `syncTriggerCommon`、`hideNativeControl`、`ensureTriggerMounted`、`patchPrototypeProperty`、`createControlObserver` | `match`/`enhance`/`attributeFilter`/`styleKeys`/`onMutations`/`onFormReset` |
+| 声明式控件原语 | `public/js/ui/controls.js` | `renderSwitchHtml`、`renderCheckboxHtml`、`renderCheckChipHtml`、`renderRadioGroupHtml`、`renderBtnHtml`、`renderIconBtnHtml`、`renderDisclosureHtml`、`buildHtmlAttrs` | `variant`/`size`/`className`/`inputClass`/`attrs`/`renderLabel`；图标按钮强校验 `title`/`tip` |
+| 容器与展示原语 | `surfaces.js`、`primitives.js`、`menu.js`、`dialog.js`、`ticker.js`、`icons.js` | 三段面板、页签、分段条、数据条、气泡菜单、模态确认/表单弹窗、灯箱、跑马灯、SVG 图标 | 通过 `className`、`variant`、`size`、`items`、`signal` 按需覆写 |
+| 全局自动接管器 | `native-controls.js` 挂载 `nice-select.js`、`date-picker.js`、`datalist-enhance.js`、`tooltip.js`、`form-validation.js` | 自动消除浏览器原生 select/date/datalist/title/校验气泡差异，保持原生 DOM 与事件 100% 兼容 | `data-native-select` / `data-native-date` 跳过接管；`data-qs-tip` 自定义提示 |
+| 交互增强组件 | `hover-card.js`、`search-suggest.js`、`org-picker.js`、`markdown.js`、`qrcode-svg.js` | 60ms 悬浮详情卡、Spotlight 联想搜索、四级组织筛选树、安全 Markdown/数学公式、二维码 SVG | 均支持 `signal` 随视图销毁自动清理 |
+| 基础样式底座 | `ui-controls.css` + `ui-popovers.css` | checkbox/radio/switch/check-chip/range/details/autofill/invalid + select/date/dl/tooltip 浮层 | 基础控件用 `:where(...)` 低权重与 `--qs-check-size` 变量；浮层层级 `menu(1315) < select(1320) < date/dl(1325) < hover-card(1350) < search-suggest(1380) < tooltip(1420)` |
 
 ## 6. E2E 回归强依赖 DOM 契约（`scripts/e2e-smoke.mjs`）
 修改相关页面时严禁破坏以下选择器与行为：

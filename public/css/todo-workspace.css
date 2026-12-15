@@ -10,8 +10,7 @@
 .qtp-shell.is-side-collapsed .qtp-side,
 .qtp-shell.is-side-collapsed #qtp-side-resizer { opacity: 0; pointer-events: none; border-right: 0; }
 
-/* 复选框外观统一继承 ui-controls.css 单源头样式，避免双重对号 */
-.qtp-chk { flex: none; }
+/* 复选框外观（含 flex: none）统一继承 ui-controls.css 单源头样式 */
 
 /* 双侧可拖拽分隔条 */
 .qtp-resizer {

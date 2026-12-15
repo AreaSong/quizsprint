@@ -1,3 +1,17 @@
+/**
+ * 全站单源头模态对话框与图片灯箱组件（Confirm / Form Dialog / Image Lightbox）。
+ *
+ * 定位与职责：
+ * - 替代浏览器原生 `alert` / `confirm` / `prompt`，提供统一主题、动效退出与遮罩/Esc 关闭；
+ * - 通用表单弹窗 `openFormDialog` 内置 `select` / `checkbox` / `checkboxes` / `textarea` / `number` 等字段渲染，
+ *   自动与 `native-controls.js` 的下拉、日期、校验接管器协同。
+ *
+ * 使用示例：
+ * ```js
+ * import { openConfirmDialog, openFormDialog } from "/js/ui/dialog.js";
+ * const ok = await openConfirmDialog({ title: "删除题库", message: "删除后不可恢复", danger: true });
+ * ```
+ */
 import { escapeHtml } from "../api.js";
 
 const renderFieldHtml = (f) => {
@@ -72,6 +86,18 @@ const closeAnimatedBackdrop = (backdrop, done) => {
   setTimeout(() => { backdrop.remove(); done(); }, 150);
 };
 
+/**
+ * 打开全站统一确认弹窗（替代原生 `confirm`）。
+ *
+ * @param {object} [opts]
+ * @param {string} [opts.title="确认操作"] - 弹窗标题
+ * @param {string} [opts.message=""] - 正文说明（自动保留换行）
+ * @param {string} [opts.confirmText="确定"] - 确认按钮文案
+ * @param {string} [opts.cancelText="取消"] - 取消按钮文案（传空串可作纯提示框）
+ * @param {boolean} [opts.danger=false] - 高危红色主按钮
+ * @param {boolean} [opts.threeState=false] - 为 `true` 时关闭/遮罩返回 `null`，取消返回 `false`，确认返回 `true`
+ * @returns {Promise<boolean|null>}
+ */
 export const openConfirmDialog = ({
   title = "确认操作",
   message = "",
@@ -105,6 +131,18 @@ export const openConfirmDialog = ({
     backdrop.querySelector(".js-dlg-yes").focus();
   });
 
+/**
+ * 打开全站统一表单输入弹窗（替代原生 `prompt` 与重复手写小表单弹窗）。
+ *
+ * @param {object} opts
+ * @param {string} [opts.title="输入信息"] - 弹窗标题
+ * @param {string} [opts.description=""] - 顶部说明文字
+ * @param {Array<{name:string,label:string,type?:string,value?:any,options?:Array<{value:string,label:string}>,required?:boolean,min?:number|string,max?:number|string,step?:number|string,rows?:number,mono?:boolean,placeholder?:string}>} [opts.fields=[]] - 表单字段声明
+ * @param {string} [opts.submitText="确定"] - 提交按钮文案
+ * @param {boolean} [opts.danger=false] - 高危红色提交按钮
+ * @param {number} [opts.maxWidth=460] - 最大宽度 px（自动钳制在 360~820）
+ * @returns {Promise<Record<string, any>|null>} 取消返回 `null`，提交返回字段键值对象
+ */
 export const openFormDialog = ({ title = "输入信息", description = "", fields = [], submitText = "确定", danger = false, maxWidth = 460 }) =>
   new Promise((resolve) => {
     const backdrop = document.createElement("div");

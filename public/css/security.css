@@ -110,18 +110,7 @@
   flex-wrap: wrap;
 }
 
-label.sec-check-chip, .sec-check-chip {
-  display: inline-flex; flex-direction: row !important; align-items: center !important;
-  gap: 6px; padding: 5px 10px; border-radius: 8px;
-  background: var(--surface); border: 1px solid var(--line);
-  font-size: 0.78rem; cursor: pointer; white-space: nowrap;
-  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
-}
-.sec-check-chip:has(input:checked) {
-  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
-  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
-  color: var(--ink);
-}
+/* .sec-check-chip 勾选胶囊外观已单源头收敛至 ui-controls.css */
 
 .totp-secret-box {
   padding: 10px 12px;
@@ -389,7 +378,6 @@ label.sec-check-chip, .sec-check-chip {
 }
 .org-pol-info { flex: 1; min-width: 0; }
 .org-pol-select { flex: none; width: 176px; height: 32px; padding: 0 8px; font-size: 0.8125rem; border-radius: 8px; }
-.sec-check-chip input[type="checkbox"] { width: 15px; height: 15px; border-radius: 4px; }
 @media (max-width: 640px) {
   .org-pol-row { flex-direction: column; align-items: stretch; }
   .org-pol-select { width: 100%; }

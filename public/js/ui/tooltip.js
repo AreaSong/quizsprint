@@ -1,8 +1,18 @@
 /**
  * 全站单源头即时悬浮提示（Tooltip）组件。
- * 统一接管全站所有 [data-qs-tip] 与任意元素的非空 [title] 属性，以及全部带图标按钮（含 aria-label 与简洁按钮文字自动兜底），
- * 消除浏览器原生延迟灰框，鼠标移入或键盘 :focus-visible 聚焦时即刻显示，并自动将末尾 `(快捷键)` 渲染为键帽。
+ *
+ * 定位与职责：
+ * - 统一接管全站所有 `[data-qs-tip]` 与任意元素的非空 `[title]` 属性，以及带图标按钮
+ *   （含 `aria-label` 与简洁按钮文字自动兜底），彻底消除浏览器原生延迟灰框；
+ * - 鼠标移入或键盘 `:focus-visible` 聚焦时即刻显示，自动将末尾 `(快捷键)` 渲染为 `<kbd>` 键帽；
+ * - 视口防溢出与上下翻转统一复用 `./floating.js` 的 `computeFloatingPos`。
+ *
+ * 使用示例：
+ * - 常规按钮直接写 `title="收藏 (F)"` 或 `data-qs-tip="收藏 (F)"`，`initGlobalTooltips()` 会自动剥离原生 `title`
+ *   并为纯图标/纯符号按钮回填 `aria-label`。
  */
+import { computeFloatingPos } from "./floating.js";
+
 const EXPLICIT_TIP_SEL = "[data-qs-tip], [title]:not([title=\"\"])";
 const RICH_HOVER_SKIP_SEL = ".kbd-help-wrap, [data-dp-tip-key], [data-tip-key], [data-hm-tip]";
 
@@ -23,22 +33,21 @@ export const parseTooltipParts = (raw) => {
   return { text: clean, kbd: "" };
 };
 
-/** 计算基于锚点视口坐标的防溢出定位（优先下方，不足则翻至上方） */
+/**
+ * 计算基于锚点视口坐标的防溢出定位（优先下方，下方不足且上方可完整容纳时翻至上方）。
+ *
+ * @param {DOMRect|{top:number,bottom:number,left:number,width:number}} anchorRect - 触发元素矩形
+ * @param {{width?:number,height?:number}} tipRect - 气泡尺寸
+ * @param {Window} [win=window] - 可选视口对象（供单测注入）
+ * @returns {{ top: number, left: number, placeTop: boolean }}
+ */
 export const computeTooltipPos = (anchorRect, tipRect, win = window) => {
-  const pad = 10;
-  const gap = 8;
-  const vw = win.visualViewport?.width || win.innerWidth;
-  const vh = win.visualViewport?.height || win.innerHeight;
-  const tw = tipRect.width || 80;
-  const th = tipRect.height || 28;
-  const spaceBelow = vh - anchorRect.bottom - gap - pad;
-  const placeTop = spaceBelow < th && anchorRect.top - gap - pad >= th;
-  const top = placeTop
-    ? Math.max(pad, anchorRect.top - gap - th)
-    : Math.min(vh - pad - th, anchorRect.bottom + gap);
-  const idealLeft = anchorRect.left + (anchorRect.width - tw) / 2;
-  const left = Math.max(pad, Math.min(vw - pad - tw, idealLeft));
-  return { top: Math.round(top), left: Math.round(left), placeTop };
+  const pos = computeFloatingPos(
+    anchorRect,
+    { width: tipRect.width || 80, height: tipRect.height || 28 },
+    { placement: "bottom", align: "center", gap: 8, pad: 10, flipRequireFit: true, win }
+  );
+  return { top: pos.top, left: pos.left, placeTop: pos.placement === "top" };
 };
 
 const ensureTipEl = () => {

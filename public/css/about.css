@@ -417,7 +417,6 @@
 }
 .acct-danger-section .acct-group-lbl { color: var(--bad); }
 
-/* .qs-toggle 单源头样式已迁入 ui-controls.css */
 .acct-sec-table tbody td { padding: 7px 10px; }
 .acct-st-ok { color: var(--ok); font-weight: 600; font-size: 0.8rem; }
 .acct-st-bad { color: var(--bad); font-weight: 600; font-size: 0.8rem; }

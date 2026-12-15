@@ -1,0 +1,161 @@
+/* ==========================================================================
+ * 全站单源头自研浮层与选择器样式（Enhanced Pickers & Tooltips）
+ * 样式层叠位置：ui-tokens.css → ui-kit.css → ui-surfaces.css → ui-controls.css → ui-popovers.css → 业务样式
+ *
+ * 分区目录：
+ *   1. 自定义下拉选单（nice-select.js：.qs-native-select / .qs-select-*）
+ *   2. 自定义东八区日期时间选择器（date-picker.js：.qs-native-date / .qs-date-*）
+ *   3. 自定义 datalist 联想菜单（datalist-enhance.js：.qs-dl-*）
+ *   4. 全站单源头即时悬浮提示气泡（tooltip.js：.qs-tooltip）
+ *
+ * 覆写约定：
+ *   - 触发按钮基础样式均包在 `:where(...)` 低权重选择器内，业务页面按需通过业务类名覆盖高度/圆角/宽度即可；
+ *   - 浮层层级阶梯（严禁任意提高）：menu(1315) < select(1320) < date/datalist(1325) < hover-card(1350) < search-suggest(1380) < tooltip(1420)。
+ * ========================================================================== */
+
+/* 1. 全站单源头自定义下拉选单（qs-select） */
+.qs-native-select {
+  position: fixed !important; left: -9999px !important; top: -9999px !important;
+  width: 1px !important; height: 1px !important; opacity: 0 !important;
+  pointer-events: none !important; margin: 0 !important; padding: 0 !important;
+}
+:where(.qs-select-trigger) {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 8px;
+  max-width: 100%; font: inherit; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--qs-r-ctrl, 9px);
+  padding: 8px 11px; line-height: 1.45; text-align: left; cursor: pointer; outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.qs-select-trigger:hover:not(:disabled) { border-color: var(--line-strong); }
+.qs-select-trigger.is-open, .qs-select-trigger:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.qs-select-trigger:disabled { opacity: 0.45; cursor: not-allowed; }
+.qs-select-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qs-select-menu { position: fixed; right: auto; z-index: 1320; max-height: 280px; overflow-y: auto; }
+.qs-select-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.qs-select-option span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qs-select-option.is-active { background: var(--surface-soft); }
+.qs-select-option.is-selected { background: var(--accent-soft); color: var(--accent-fg); font-weight: 600; }
+.qs-select-option:disabled { opacity: 0.45; cursor: not-allowed; }
+.qs-select-group { padding: 6px 10px 2px; font-size: 0.72rem; font-weight: 700; color: var(--muted); }
+.qs-select-group.is-disabled { opacity: 0.55; }
+
+/* 2. 全站单源头自定义日期/时间选择器（接管 input[type="date"] / input[type="datetime-local"]） */
+.qs-native-date {
+  position: fixed !important; left: -9999px !important; top: -9999px !important;
+  width: 1px !important; height: 1px !important; opacity: 0 !important;
+  pointer-events: none !important; margin: 0 !important; padding: 0 !important;
+}
+:where(.qs-date-trigger) {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 8px;
+  width: 100%; max-width: 100%; min-height: 36px; font: inherit; font-weight: 400;
+  color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--qs-r-ctrl, 9px); padding: 7px 10px; line-height: 1.4;
+  text-align: left; cursor: pointer; outline: none; font-variant-numeric: tabular-nums;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.qs-date-trigger:hover:not(:disabled) { border-color: var(--line-strong); }
+.qs-date-trigger.is-open, .qs-date-trigger:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.qs-date-trigger.is-empty .qs-date-label { color: var(--muted); }
+.qs-date-trigger.is-readonly { background: var(--surface-soft); color: var(--muted); cursor: default; }
+.qs-date-trigger.is-readonly:hover { border-color: var(--line); }
+.qs-date-trigger:disabled { opacity: 0.45; cursor: not-allowed; }
+.qs-date-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qs-date-pop {
+  position: fixed; z-index: 1325; width: 286px;
+  max-width: calc(100vw - 20px); max-height: calc(100dvh - 20px);
+  overflow-y: auto; padding: 12px; border-radius: 13px;
+  background: var(--surface); border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg); color: var(--ink); user-select: none;
+}
+.qs-date-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+.qs-date-ym { font-size: 0.85rem; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.qs-date-nav-grp { display: inline-flex; align-items: center; gap: 2px; }
+.qs-date-nav {
+  width: 26px; height: 26px; padding: 0; border: 0; border-radius: 7px;
+  background: transparent; color: var(--muted);
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: background-color 0.14s ease, color 0.14s ease;
+}
+.qs-date-nav:hover { background: var(--surface-soft); color: var(--ink); }
+.qs-date-weekdays, .qs-date-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.qs-date-weekdays { margin-bottom: 4px; }
+.qs-date-weekdays span { text-align: center; font-size: 0.7rem; font-weight: 600; color: var(--muted); padding: 2px 0; }
+.qs-date-day {
+  height: 31px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--ink); font-size: 0.78rem; font-variant-numeric: tabular-nums;
+  cursor: pointer; transition: background-color 0.12s ease, color 0.12s ease;
+}
+.qs-date-day:hover:not(:disabled) { background: var(--surface-soft); }
+.qs-date-day:disabled { opacity: 0.3; cursor: not-allowed; }
+.qs-date-day.is-out { color: var(--muted); opacity: 0.45; }
+.qs-date-day.is-today { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-fg); font-weight: 700; }
+.qs-date-day.is-selected { background: var(--accent); color: var(--accent-ink, #ffffff); font-weight: 700; box-shadow: none; }
+.qs-date-time {
+  margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.qs-date-time-lbl { font-size: 0.74rem; font-weight: 600; color: var(--muted); }
+.qs-date-time-ctrls { display: inline-flex; align-items: center; gap: 4px; }
+.qs-date-spin {
+  width: 52px; height: 28px; padding: 0 6px; border: 1px solid var(--line); border-radius: 7px;
+  background: var(--surface-soft); color: var(--ink); font-size: 0.8rem; font-weight: 600;
+  text-align: center; font-variant-numeric: tabular-nums;
+}
+.qs-date-spin:focus { outline: none; border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 2px var(--accent-soft); }
+.qs-date-foot {
+  margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+}
+.qs-date-foot-r { display: inline-flex; align-items: center; gap: 6px; }
+.qs-date-act {
+  height: 26px; padding: 0 9px; border-radius: 6px; border: 1px solid transparent;
+  background: transparent; color: var(--muted); font-size: 0.74rem; font-weight: 600; cursor: pointer;
+}
+.qs-date-act:disabled { opacity: 0.36; cursor: not-allowed; }
+.qs-date-act:hover:not(:disabled) { background: var(--surface-soft); color: var(--ink); }
+.qs-date-act.is-primary { background: var(--accent); color: var(--accent-ink, #ffffff); }
+.qs-date-act.is-primary:hover { filter: brightness(1.06); color: var(--accent-ink, #ffffff); }
+
+/* 3. 全站自定义 datalist 联想菜单（qs-dl） */
+.qs-dl-menu {
+  position: fixed; z-index: 1325; max-height: 230px; overflow-y: auto;
+  padding: 5px; border-radius: 10px; background: var(--surface);
+  border: 1px solid var(--line); box-shadow: var(--shadow-lg);
+}
+.qs-dl-opt {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 9px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--ink); font-size: 0.8rem; text-align: left; cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.qs-dl-opt.is-current { font-weight: 600; color: var(--accent-fg); }
+.qs-dl-opt:hover, .qs-dl-opt.is-active { background: var(--accent-soft); color: var(--accent-fg); }
+.qs-dl-opt mark { background: transparent; color: var(--accent-fg); font-weight: 700; text-decoration: underline; }
+
+/* 4. 全站单源头即时悬浮提示气泡（替代浏览器原生延迟 title） */
+.qs-tooltip {
+  position: fixed; z-index: 1420; pointer-events: none;
+  display: inline-flex; align-items: center; gap: 6px;
+  max-width: min(260px, calc(100vw - 20px)); padding: 5px 9px; border-radius: 7px;
+  background: color-mix(in srgb, var(--ink) 92%, var(--surface)); color: var(--surface);
+  font-size: 0.7188rem; font-weight: 600; line-height: 1.35;
+  width: max-content; white-space: normal; word-break: break-word;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.24);
+  opacity: 0; transform: translateY(-2px);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+:root[data-color-scheme="dark"] .qs-tooltip {
+  background: color-mix(in srgb, var(--surface) 96%, #fff);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.qs-tooltip.is-top { transform: translateY(2px); }
+.qs-tooltip.is-visible { opacity: 1; transform: translateY(0); }
+.qs-tooltip kbd {
+  display: inline-block; padding: 0 4px; border-radius: 4px;
+  font-family: ui-monospace, Menlo, monospace; font-size: 0.6563rem; font-weight: 700; line-height: 1.4;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  color: inherit; opacity: 0.9;
+}

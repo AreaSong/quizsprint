@@ -62,8 +62,9 @@ test("readFieldLabel 剥离 label 内 .muted-text 长说明后精确提取主字
 });
 
 test("全仓原生控件复查收口契约：日期样式同步、datalist 阻断穿透、隐藏模式禁用、焦点环与窄屏搜索包装适配", () => {
-  const dpSrc = read("public/js/ui/date-picker.js");
-  assert.match(dpSrc, /STYLE_KEYS\s*=\s*\[[^\]]*"padding"[^\]]*"alignSelf"/);
+  const enhancerSrc = read("public/js/ui/control-enhancer.js");
+  assert.match(enhancerSrc, /TRIGGER_STYLE_KEYS\s*=\s*\[[\s\S]*?"padding"[\s\S]*?"alignSelf"/);
+  assert.match(read("public/js/ui/date-picker.js"), /syncTriggerCommon\(/);
 
   const dlSrc = read("public/js/ui/datalist-enhance.js");
   assert.match(dlSrc, /e\.key === "Enter" && activeState\.idx >= 0[\s\S]*?e\.stopImmediatePropagation\(\)/);
@@ -86,7 +87,7 @@ test("全仓原生控件复查收口契约：日期样式同步、datalist 阻�
   assert.match(read("public/js/views/todo/todo-table.js"), /js-qtt-chk[^>]*aria-label="选择 #\$\{it\.num\}"/);
   assert.match(read("public/js/views/users/users-helpers.js"), /js-usr-chk[^>]*aria-label="选择用户 /);
 
-  assert.match(read("public/css/main.css"), /\.switch-row input\[type="checkbox"\]\s*\{[^}]*display:\s*inline-block/);
+  assert.match(read("public/css/ui-controls.css"), /\.switch-row input\[type="checkbox"\]:not\(\.qs-toggle-input\)\s*\{[^}]*display:\s*inline-block/);
   const statsCss = read("public/css/stats.css");
   assert.match(statsCss, /\.stats-bank-mini\.is-clickable:focus-visible/);
   assert.match(statsCss, /\.mastery-info:focus-visible,\s*\.rk-th-btn:focus-visible/);
@@ -108,15 +109,21 @@ test("expandAncestorDetails 自动展开包裹失效控件的各级折叠 detail
 });
 
 test("全仓原生控件终极巡检契约：软键盘 resize 保活重定位、空选项语义、悬浮卡捕获滚动与低权重复选框", () => {
+  const floatSrc = read("public/js/ui/floating.js");
+  assert.match(floatSrc, /visualViewport\?\.height \|\| win\?\.innerHeight/);
+  assert.match(floatSrc, /visualViewport\?\.addEventListener\("resize"/);
+  assert.match(floatSrc, /addEventListener\("scroll",[\s\S]*?capture:\s*true/);
+  assert.match(floatSrc, /onOtherPopoverOpen\(/);
+
   const dpSrc = read("public/js/ui/date-picker.js");
   assert.match(dpSrc, /pop\.contains\(document\.activeElement\)/);
-  assert.match(dpSrc, /visualViewport\?\.addEventListener\("resize"/);
-  assert.match(dpSrc, /visualViewport\?\.height \|\| window\.innerHeight/);
+  assert.match(dpSrc, /bindFloatingDismiss\(/);
+  assert.match(dpSrc, /computeFloatingPos\(/);
 
   const dlSrc = read("public/js/ui/datalist-enhance.js");
   assert.match(dlSrc, /document\.activeElement === activeState\.inp/);
-  assert.match(dlSrc, /visualViewport\?\.addEventListener\("resize"/);
-  assert.match(dlSrc, /visualViewport\?\.height \|\| window\.innerHeight/);
+  assert.match(dlSrc, /bindFloatingDismiss\(/);
+  assert.match(dlSrc, /computeFloatingPos\(/);
 
   const nsSrc = read("public/js/ui/nice-select.js");
   assert.match(nsSrc, /sel\.selectedIndex >= 0 \? sel\.options\[sel\.selectedIndex\] : null/);
@@ -124,8 +131,8 @@ test("全仓原生控件终极巡检契约：软键盘 resize 保活重定位、
 
   const hcSrc = read("public/js/ui/hover-card.js");
   assert.match(hcSrc, /e\.pointerType === "touch"/);
-  assert.match(hcSrc, /addEventListener\("scroll",\s*hide,\s*\{[^}]*capture:\s*true/);
-  assert.match(hcSrc, /addEventListener\("qs:popover-open",\s*hide/);
+  assert.match(hcSrc, /bindFloatingDismiss\(/);
+  assert.match(hcSrc, /popoverMutex:\s*true/);
 
   const ctrlCss = read("public/css/ui-controls.css");
   assert.match(ctrlCss, /:where\(input\[type="checkbox"\]:not\(\.qs-toggle-input\):checked\)::after/);
@@ -207,11 +214,11 @@ test("全站浮层定位兼容 visualViewport，且 Spotlight 语义色与实验
   assert.match(sboxCss, /\.qs-sbox-pill\.is-warn[\s\S]*?color:\s*var\(--warn\)/);
 
   const sboxJs = read("public/js/ui/search-suggest.js");
-  assert.match(sboxJs, /visualViewport\?\.height \|\| window\.innerHeight/);
-  assert.match(sboxJs, /visualViewport\?\.addEventListener\("resize"/);
+  assert.match(sboxJs, /computeFloatingPos\(/);
+  assert.match(sboxJs, /bindFloatingDismiss\(/);
 
-  assert.match(read("public/js/ui/nice-select.js"), /visualViewport\?\.height \|\| window\.innerHeight/);
-  assert.match(read("public/js/ui/hover-card.js"), /visualViewport\?\.height \|\| window\.innerHeight/);
+  assert.match(read("public/js/ui/nice-select.js"), /computeFloatingPos\(/);
+  assert.match(read("public/js/ui/hover-card.js"), /computeFloatingPos\(/);
   assert.match(read("public/js/ui/datalist-enhance.js"), /e\.key === "Tab"[\s\S]*?closeMenu\(\)/);
   assert.match(read("public/js/ui/dialog.js"), /f\.required \? " required" : ""/);
   assert.match(read("public/js/ui/dialog.js"), /f\.step != null/);
@@ -238,16 +245,20 @@ test("findDisabledTipAtPoint 精准命中禁用控件坐标并忽略富浮层与
 });
 
 test("全仓原生控件深度收口契约：节点重挂载恢复、日历钳制回读、全禁用回车拦截、触屏联想防误选与焦点环", () => {
+  const enhancerSrc = read("public/js/ui/control-enhancer.js");
+  assert.match(enhancerSrc, /!trigger\.isConnected \|\| trigger\.previousElementSibling !== source/);
+  assert.match(enhancerSrc, /trigger\.setAttribute\("aria-required", "true"\)/);
+
   const dpSrc = read("public/js/ui/date-picker.js");
   assert.match(dpSrc, /const committed = commitInputValue\(/);
   assert.match(dpSrc, /state\.draft = parseDateValue\(committed, isDt\)/);
-  assert.match(dpSrc, /!existing\.isConnected \|\| existing\.previousElementSibling !== inp/);
-  assert.match(dpSrc, /btn\.setAttribute\("aria-required", "true"\)/);
+  assert.match(dpSrc, /ensureTriggerMounted\(/);
+  assert.match(dpSrc, /syncTriggerCommon\(/);
 
   const nsSrc = read("public/js/ui/nice-select.js");
-  assert.match(nsSrc, /!existing\.isConnected \|\| existing\.previousElementSibling !== sel/);
+  assert.match(nsSrc, /ensureTriggerMounted\(/);
   assert.match(nsSrc, /if \(!items\.length\)\s*\{\s*if \(e\.key === "Enter" \|\| e\.key === " "\)/);
-  assert.match(nsSrc, /btn\.setAttribute\("aria-required", "true"\)/);
+  assert.match(nsSrc, /syncTriggerCommon\(/);
 
   const dlSrc = read("public/js/ui/datalist-enhance.js");
   assert.match(dlSrc, /btn\.addEventListener\("click", \(e\) => \{\s*e\.preventDefault\(\);\s*pickOption\(inp, val\);/);
@@ -297,21 +308,26 @@ test("formatValidityMessage 将 time/month/week/file 必填缺失统一格式化
 });
 
 test("全仓原生控件二次深度收口契约：隐藏原生节点无障碍去重、pointerdown 外部收起、触屏联想防失焦与色轮焦点环", () => {
+  const enhancerSrc = read("public/js/ui/control-enhancer.js");
+  const floatSrc = read("public/js/ui/floating.js");
+  assert.match(enhancerSrc, /source\.setAttribute\("aria-hidden", "true"\)/);
+  assert.match(floatSrc, /document\.addEventListener\("pointerdown"/);
+
   const nsSrc = read("public/js/ui/nice-select.js");
-  assert.match(nsSrc, /sel\.setAttribute\("aria-hidden", "true"\)/);
+  assert.match(nsSrc, /hideNativeControl\(/);
   assert.match(nsSrc, /activeState\?\.sel === ownerSel && m\.target !== ownerSel/);
-  assert.match(nsSrc, /document\.addEventListener\("pointerdown"/);
+  assert.match(nsSrc, /bindFloatingDismiss\(/);
 
   const dpSrc = read("public/js/ui/date-picker.js");
-  assert.match(dpSrc, /inp\.setAttribute\("aria-hidden", "true"\)/);
+  assert.match(dpSrc, /hideNativeControl\(/);
   assert.match(dpSrc, /aria-pressed=/);
   assert.match(dpSrc, /aria-current="date"/);
   assert.match(dpSrc, /m\.attributeName === "min" \|\| m\.attributeName === "max"/);
-  assert.match(dpSrc, /document\.addEventListener\("pointerdown"/);
+  assert.match(dpSrc, /bindFloatingDismiss\(/);
 
   const dlSrc = read("public/js/ui/datalist-enhance.js");
   assert.match(dlSrc, /menuPointerActive/);
-  assert.match(dlSrc, /document\.addEventListener\("pointerdown"/);
+  assert.match(dlSrc, /bindFloatingDismiss\(/);
 
   assert.match(read("public/css/ui-controls.css"), /\.qs-toggle:has\(\.is-invalid\) \.qs-toggle-track/);
   assert.match(read("public/css/appearance-drawer.css"), /\.accent-wheel-ring:focus-visible\s*\{[^}]*box-shadow:/);

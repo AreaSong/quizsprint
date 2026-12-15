@@ -1,14 +1,4 @@
-/* 全站搜索框视觉统一与 Spotlight 风格即时联想下拉面板 */
-
-/* 全局隐藏浏览器原生白色/蓝色大清除叉，统一由自定义柔和清除键接管 */
-input[type="search"]::-webkit-search-cancel-button,
-input[type="search"]::-webkit-search-decoration,
-input[type="search"]::-webkit-search-results-button,
-input[type="search"]::-webkit-search-results-decoration {
-  -webkit-appearance: none;
-  appearance: none;
-  display: none;
-}
+/* 全站搜索框视觉统一与 Spotlight 风格即时联想下拉面板（原生 search 清除按钮已由 ui-controls.css 全局清零） */
 
 .qs-sbox {
   position: relative;

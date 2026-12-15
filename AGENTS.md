@@ -20,11 +20,14 @@
 - **前端分层（`public/js/` + `public/css/`）**：
   - 入口与聚合门面：[public/index.html](./public/index.html)、[public/js/app.js](./public/js/app.js)、[public/js/api.js](./public/js/api.js)。
   - `public/js/core/`：运行内核（`http.js`、`storage.js`、`store.js`、`view-host.js`、`progress-sync.js`、`shanghai-time.js`、`router-helper.js`、`client-telemetry.js`）。
-  - `public/js/ui/`：全站单源头公共组件（`surfaces.js`、`primitives.js`、`menu.js`、`ticker.js`、`dialog.js`、`icons.js`、`nice-select.js`、`markdown.js`、`org-picker.js`）。
+  - `public/js/ui/`：全站单源头公共 UI 组件与底座：
+    - 浮层与接管底座：[floating.js](./public/js/ui/floating.js)（视口定位/翻转与统一收起）、[control-enhancer.js](./public/js/ui/control-enhancer.js)（原生控件接管公共底座）、[native-controls.js](./public/js/ui/native-controls.js)（启动统一挂载入口）；
+    - 容器与声明式控件原语：[surfaces.js](./public/js/ui/surfaces.js)（`qs-pane` / `qs-tabs` / 浮层互斥）、[primitives.js](./public/js/ui/primitives.js)（`qs-seg` / `qs-stat-strip` / 空状态）、[controls.js](./public/js/ui/controls.js)（开关/复选框/筛选胶囊/单选组/按钮/图标按钮/折叠块）、[menu.js](./public/js/ui/menu.js)、[dialog.js](./public/js/ui/dialog.js)、[ticker.js](./public/js/ui/ticker.js)、[icons.js](./public/js/ui/icons.js)；
+    - 增强交互与工具组件：[tooltip.js](./public/js/ui/tooltip.js)、[nice-select.js](./public/js/ui/nice-select.js)、[date-picker.js](./public/js/ui/date-picker.js)、[datalist-enhance.js](./public/js/ui/datalist-enhance.js)、[search-suggest.js](./public/js/ui/search-suggest.js)、[hover-card.js](./public/js/ui/hover-card.js)、[form-validation.js](./public/js/ui/form-validation.js)、[markdown.js](./public/js/ui/markdown.js)、[org-picker.js](./public/js/ui/org-picker.js)。
   - `public/js/features/`：横切独立功能（`ai/`、`appearance/`、`easter/`、`shell/`）。
   - `public/js/labs/`：交互实验题求解与渲染引擎。
   - `public/js/views/`：按业务领域拆分的懒加载页面模块（`banks/`、`practice/`、`exams/`、`stats/`、`manage/`、`users/`、`system/`、`account/`）。
-  - 样式底座：[ui-tokens.css](./public/css/ui-tokens.css) → [ui-kit.css](./public/css/ui-kit.css) / [ui-surfaces.css](./public/css/ui-surfaces.css) → [themes.css](./public/css/themes.css)。
+  - 样式底座（严格层叠顺序，由 [scripts/repo-ui-checks.mjs](./scripts/repo-ui-checks.mjs) 强校验）：[main.css](./public/css/main.css) → [ui-tokens.css](./public/css/ui-tokens.css) → [ui-kit.css](./public/css/ui-kit.css) → [ui-surfaces.css](./public/css/ui-surfaces.css) → [ui-controls.css](./public/css/ui-controls.css) → [ui-popovers.css](./public/css/ui-popovers.css) → 业务样式 → [themes.css](./public/css/themes.css) → [mobile.css](./public/css/mobile.css)。
 
 ## 新增功能开发蓝图（必循）
 1. **新增后端功能**：
@@ -35,7 +38,10 @@
 2. **新增前端页面 / 功能**：
    - 页面模块放 `public/js/views/<domain>/`，在 [public/js/core/route-registry.js](./public/js/core/route-registry.js) 的 `VIEW_LOADERS` 以动态 `import()` 按需注册。
    - 视图入口首行**必须调用 `mountViewScope("<name>")`**，所有事件监听传 `{ signal }`，异步返回前校验 `signal.aborted`，定时器/副作用通过 `onCleanup` 注册。
-   - UI 控件优先复用 `public/js/ui/` 与 `.qs-pane` / `.qs-btn` / `.qs-seg` / `.qs-tabs` / `.qs-bar` 公共组件，严禁为同类按钮/卡片/页签另起私有样式。
+   - **单源头 UI 控件与样式硬约束（必循，部分由 `npm run check` 静态门禁强拦截）**：
+     - 新增表单、弹窗、工具栏、下拉菜单、日期选择或悬浮提示时，**必须复用 `public/js/ui/` 单源头原语与 `ui-controls.css` / `ui-popovers.css` / `ui-kit.css` 样式变体**（开关/复选框/筛选胶囊/单选组/按钮/折叠块优先调用 `controls.js`，浮层定位与收起统一复用 `floating.js`，容器/页签/分段条复用 `surfaces.js` / `primitives.js` / `menu.js` / `dialog.js`）。
+     - **严禁私造重复的 checkbox / radio / switch / select / date / tooltip 样式**，严禁使用 `accent-color`，严禁在业务 CSS 中编写未排除 `:not([type="checkbox"]):not([type="radio"]):not([type="range"])` 的裸 `input` 样式规则。
+     - **纯图标 / 纯符号按钮必须携带中文 `title`（或经 `renderIconBtnHtml` 传入 `title`/`tip`）**，以自动接入 `tooltip.js` 即时气泡与读屏无障碍标签；原生 `<select>`、`<input type="date|datetime-local">`、`<input list>` 与表单校验已由 `native-controls.js` 自动接管，无需各页面重复实现。
    - 所有浏览器本地存储与会话存储读写**必须经由 [public/js/core/storage.js](./public/js/core/storage.js)**，禁止业务模块直调 `localStorage` / `sessionStorage`。
 
 ## 质量门槛与结构上限

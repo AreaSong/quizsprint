@@ -12,6 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkMarkdownLinks } from "./repo-doc-links.mjs";
 import { checkMountedRoutes } from "./repo-route-checks.mjs";
+import { checkUiConventions } from "./repo-ui-checks.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MAX_LINES = 500;
@@ -141,6 +142,7 @@ for (const file of cssFiles) {
     errors.push(`[CSS_DARK_SELECTOR] ${rel} uses deprecated [data-theme="dark"]; use :root[data-color-scheme="dark"]`);
   }
 }
+errors.push(...checkUiConventions(ROOT, cssFiles));
 
 // 5. 版本号全站 9 处一致性、CHANGELOG 公网脱敏与文档内链校验
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));

@@ -1,6 +1,7 @@
 import { apiRequest, escapeHtml, getLocalAiConfig, showToast } from "../../api.js";
 import { copyTextSafe } from "../../features/shell/todo-actions.js";
 import { TODO_LABEL_MAP, TODO_STATUS_META } from "../../features/shell/todo-render.js";
+import { renderSwitchHtml } from "../../ui/controls.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
 
@@ -21,10 +22,7 @@ const renderSwitchRow = ({ id, checked, title, desc }) => `
       <strong>${escapeHtml(title)}</strong>
       <span class="muted-text">${escapeHtml(desc)}</span>
     </span>
-    <span class="qs-toggle">
-      <input type="checkbox" id="${id}" class="qs-toggle-input" ${checked ? "checked" : ""}>
-      <span class="qs-toggle-track" aria-hidden="true"></span>
-    </span>
+    ${renderSwitchHtml({ id, checked, variant: "inline", ariaLabel: title })}
   </label>
 `;
 

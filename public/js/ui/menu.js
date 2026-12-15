@@ -1,4 +1,20 @@
+/**
+ * 全站单源头气泡下拉操作菜单组件（Action Menu）。
+ *
+ * 定位与职责：
+ * - 统一渲染与委托管理管理操作菜单、模式选择器与列表行尾 `⋯` 更多菜单；
+ * - 展开时经 `./floating.js` 计算视口 `fixed` 坐标，彻底脱离 `.qs-pane-body` 等外层滚动裁剪容器；
+ * - 外部点击、滚动、缩放、`Escape` 捕获收起统一复用 `bindFloatingDismiss`。
+ *
+ * 使用示例：
+ * ```js
+ * import { renderActionMenuHtml, bindActionMenus } from "/js/ui/menu.js";
+ * container.innerHTML = renderActionMenuHtml({ menuId: "row-1", icon: "more", iconOnly: true, title: "更多操作", items: [...] });
+ * bindActionMenus(container, { signal, onSelect: ({ menuId, value }) => { ... } });
+ * ```
+ */
 import { escapeHtml } from "../api.js";
+import { bindFloatingDismiss, computeFloatingPos, getViewportRect } from "./floating.js";
 import { iconSvg } from "./icons.js";
 import { notifyPopoverOpen } from "./surfaces.js";
 
@@ -23,7 +39,20 @@ const buildItemHtml = (item) => {
 
 /**
  * 渲染统一气泡下拉菜单按钮与弹层。
- * 可复用于：管理操作菜单、模式选择器、列表行尾 `⋯` 更多菜单。
+ *
+ * @param {object} opts - 菜单配置
+ * @param {string} opts.menuId - 菜单唯一标识（选中回调透传）
+ * @param {string} [opts.label=""] - 按钮文字（`iconOnly: true` 时隐藏）
+ * @param {string} [opts.icon=""] - `icons.js` 图标名
+ * @param {boolean} [opts.caret=true] - 是否展示右侧向下箭头
+ * @param {"primary"|"secondary"|"soft"|"ghost"|"danger"} [opts.variant="ghost"] - 按钮视觉层级
+ * @param {"sm"|""|"lg"} [opts.size="sm"] - 按钮尺寸
+ * @param {boolean} [opts.iconOnly=false] - 是否为纯图标按钮
+ * @param {"left"|"right"} [opts.align="right"] - 弹层对齐方向
+ * @param {string} [opts.title=""] - 悬浮提示（纯图标默认兜底“更多操作”）
+ * @param {string} [opts.triggerAttrs=""] - 附加到触发按钮上的 HTML 属性字符串
+ * @param {Array<object>} [opts.items=[]] - 菜单项（支持 `{ type: "sep" | "group" }` 与常规 `{ value, label, icon, meta, active, danger, data }`）
+ * @returns {string} HTML 字符串
  */
 export const renderActionMenuHtml = ({
   menuId,
@@ -77,52 +106,58 @@ const closeAllMenusIn = (root) => {
 };
 
 /**
- * 基于触发按钮视口坐标以 fixed 定位弹层，彻底脱离外层滚动容器（.qs-pane-body 等）裁剪边界。
+ * 基于触发按钮视口坐标以 `fixed` 定位弹层，彻底脱离外层滚动容器裁剪边界。
+ *
+ * @param {HTMLElement} pop - 菜单弹层节点
+ * @param {HTMLElement} trig - 触发按钮节点
+ * @param {Window} [win=window] - 可选视口对象（供单测注入）
  */
 export const positionMenuToViewport = (pop, trig, win = window) => {
   resetMenuPosition(pop);
   if (!trig || typeof trig.getBoundingClientRect !== "function") return;
   const pad = 10;
-  const gap = 6;
-  const vw = win.visualViewport?.width || win.innerWidth;
-  const vh = win.visualViewport?.height || win.innerHeight;
+  const { height: vh } = getViewportRect(win);
   const tr = trig.getBoundingClientRect();
 
   pop.style.position = "fixed";
   pop.style.right = "auto";
   pop.style.bottom = "auto";
+  // WHY: 保持高于模态框内容且低于 Tooltip，避免在弹窗或全屏画布内展开操作菜单被遮挡
   pop.style.zIndex = "1315";
   pop.style.maxHeight = `${Math.max(120, Math.min(400, vh - pad * 2))}px`;
 
   const rect = pop.getBoundingClientRect();
-  const popW = rect.width;
   const naturalH = Math.min(Math.max(rect.height, (pop.scrollHeight || 0) + 4), 400);
-  const spaceBelow = Math.max(0, vh - tr.bottom - gap - pad);
-  const spaceAbove = Math.max(0, tr.top - gap - pad);
-  const openAbove = naturalH > spaceBelow && spaceAbove > spaceBelow;
-  const availH = Math.max(120, Math.min(400, openAbove ? spaceAbove : spaceBelow));
-  const finalH = Math.min(naturalH, availH);
-
-  pop.style.maxHeight = `${Math.floor(availH)}px`;
-  const top = openAbove
-    ? Math.max(pad, tr.top - gap - finalH)
-    : Math.min(vh - pad - finalH, tr.bottom + gap);
   const alignRight = Boolean(pop.classList?.contains("qs-menu-pop--right"));
-  const rawLeft = alignRight ? tr.right - popW : tr.left;
-  const left = Math.max(pad, Math.min(vw - pad - popW, rawLeft));
+  const pos = computeFloatingPos(tr, { width: rect.width, height: naturalH }, {
+    placement: "bottom",
+    align: alignRight ? "end" : "start",
+    gap: 6,
+    pad,
+    maxHeight: 400,
+    minHeight: 120,
+    win
+  });
 
-  pop.style.top = `${Math.round(top)}px`;
-  pop.style.left = `${Math.round(left)}px`;
+  pop.style.maxHeight = `${pos.maxHeight}px`;
+  pop.style.top = `${pos.top}px`;
+  pop.style.left = `${pos.left}px`;
 };
 
 /**
- * 为指定容器绑定所有 `.qs-menu-wrap` 的开关、点击外部关闭、ESC 关闭及选中回调。
- * 使用事件委托，容器局部重绘后无需重复绑定。
+ * 为指定容器委托绑定所有 `.qs-menu-wrap` 的开关、外部收起、`Escape` 关闭与选中回调。
+ * 容器局部重绘后无需重复绑定；传入 `signal` 后随视图卸载自动清理。
+ *
+ * @param {Element|null} root - 容器节点
+ * @param {object} [opts]
+ * @param {AbortSignal} [opts.signal] - 视图生命周期信号
+ * @param {(payload: { menuId: string, value: string, itemEl: Element, wrapEl: Element }) => void} [opts.onSelect] - 菜单项点击回调
+ * @returns {{ closeAll: () => void }}
  */
 export const bindActionMenus = (root, { signal, onSelect } = {}) => {
   if (!root) return { closeAll: () => {} };
   const closeAll = () => closeAllMenusIn(root);
-  const hasOpenMenu = () => Boolean(root.querySelector(".qs-menu-pop:not([hidden])"));
+  const getOpenPop = () => root.querySelector(".qs-menu-pop:not([hidden])");
 
   root.addEventListener("click", (e) => {
     const trig = e.target.closest(".js-qs-menu-trigger");
@@ -156,27 +191,14 @@ export const bindActionMenus = (root, { signal, onSelect } = {}) => {
     if (!e.target.closest(".qs-menu-wrap")) closeAll();
   }, { signal });
 
-  document.addEventListener("click", (e) => {
-    if (!e.target.closest(".qs-menu-wrap") || !root.contains(e.target)) closeAll();
-  }, { signal });
-
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || !hasOpenMenu()) return;
-    e.preventDefault();
-    e.stopPropagation();
-    e.stopImmediatePropagation();
-    closeAll();
-  }, { signal, capture: true });
-
-  window.addEventListener("scroll", (e) => {
-    if (!hasOpenMenu()) return;
-    if (e.target?.closest?.(".qs-menu-pop")) return;
-    closeAll();
-  }, { signal, capture: true, passive: true });
-
-  window.addEventListener("resize", () => {
-    if (hasOpenMenu()) closeAll();
-  }, { signal });
+  bindFloatingDismiss({
+    isOpen: () => Boolean(getOpenPop()),
+    getPopover: getOpenPop,
+    isInside: (t) => Boolean(t instanceof Element && t.closest(".qs-menu-wrap") && root.contains(t)),
+    onClose: () => closeAll(),
+    popoverMutex: false,
+    signal
+  });
 
   document.addEventListener("qs:popover-open", (e) => {
     const other = e.detail?.ownerEl;

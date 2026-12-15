@@ -417,7 +417,6 @@
 .learn-search-wrap { position: relative; flex: 1 1 200px; min-width: 160px; display: flex; align-items: center; }
 .learn-search-ico { position: absolute; left: 10px; color: var(--muted); display: inline-flex; pointer-events: none; }
 .learn-search-wrap input { width: 100%; height: var(--qs-h-sm); padding: 0 10px 0 30px; font-size: 0.8125rem; }
-.learn-search-wrap input::-webkit-search-cancel-button { display: none; }
 .learn-row-wrap.is-selected .search-item { background: color-mix(in srgb, var(--accent-soft) 36%, var(--surface)); }
 .learn-row-chk { flex: none; margin: 2px 2px 0 0; cursor: pointer; }
 .learn-quick-ops { opacity: 0.65; transition: opacity 0.14s ease; }
@@ -471,4 +470,4 @@
   .learn-note-bar { padding-left: var(--qs-pane-px); }
 }
 
-/* 自定义下拉选单（qs-select）单源头样式已迁入 ui-controls.css */
+/* 自定义下拉选单（qs-select）单源头样式已迁入 ui-popovers.css */

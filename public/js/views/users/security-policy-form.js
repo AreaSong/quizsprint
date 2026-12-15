@@ -1,5 +1,6 @@
 import { escapeHtml } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
+import { renderCheckChipHtml } from "../../ui/controls.js";
 import { renderNetPillHtml } from "./login-logs-panel.js";
 
 const RULE_LABELS = { blacklist: "IP 黑名单", whitelist: "全局白名单", admin_whitelist: "后台白名单" };
@@ -72,16 +73,16 @@ export const renderSecEventRows = (events, { totalAll = events.length, selfIp = 
 };
 
 export const buildPolicyCardsHtml = (p, totpState) => {
-  const checked = (b) => (b ? "checked" : "");
   const hasDev = (k) => (p.access.allowedDeviceTypes || []).includes(k);
   const hasScene = (k) => (p.watermark.scenes || []).includes(k);
   const hasEv = (k) => (p.webhook.events || []).includes(k);
+  const chip = (opts) => renderCheckChipHtml({ ...opts, className: "sec-check-chip" });
   return `
     <form id="sec-policy-form" class="sec-grid">
       <section class="sec-card">
         <div class="sec-card-head">
           <h3>自动防爆破与账号锁定</h3>
-          <label class="sec-check-chip"><input id="sp-bf-en" type="checkbox" ${checked(p.bruteForce.enabled)}><span>开启自动防护</span></label>
+          ${chip({ id: "sp-bf-en", label: "开启自动防护", checked: p.bruteForce.enabled })}
         </div>
         <div class="row-gap" style="flex-wrap:wrap;">
           <label style="flex:1;"><span>时间窗(分)</span><input id="sp-bf-win" type="number" min="1" max="120" value="${p.bruteForce.windowMinutes}"></label>
@@ -97,17 +98,17 @@ export const buildPolicyCardsHtml = (p, totpState) => {
       <section class="sec-card">
         <div class="sec-card-head"><h3>网络、代理与设备形态准入</h3></div>
         <div class="sec-check-row">
-          <label class="sec-check-chip"><input id="sp-acc-adminwl" type="checkbox" ${checked(p.access.adminIpWhitelistOnly)}><span>管理后台仅限白名单 IP</span></label>
-          <label class="sec-check-chip"><input id="sp-acc-priv" type="checkbox" ${checked(p.access.privateNetOnly)}><span>站点仅限内网/私网</span></label>
-          <label class="sec-check-chip"><input id="sp-acc-proxy" type="checkbox" ${checked(p.access.blockProxyIp)}><span>拦截机房/代理 IP</span></label>
-          <label class="sec-check-chip"><input id="sp-acc-bot" type="checkbox" ${checked(p.access.blockBots)}><span>拦截脚本/无头登录</span></label>
+          ${chip({ id: "sp-acc-adminwl", label: "管理后台仅限白名单 IP", checked: p.access.adminIpWhitelistOnly })}
+          ${chip({ id: "sp-acc-priv", label: "站点仅限内网/私网", checked: p.access.privateNetOnly })}
+          ${chip({ id: "sp-acc-proxy", label: "拦截机房/代理 IP", checked: p.access.blockProxyIp })}
+          ${chip({ id: "sp-acc-bot", label: "拦截脚本/无头登录", checked: p.access.blockBots })}
         </div>
         <div>
           <div class="muted-text" style="font-size:0.75rem;margin-bottom:6px;">学员允许登录的设备形态（全不选表示不限）：</div>
           <div class="sec-check-row">
-            <label class="sec-check-chip"><input class="js-sp-dev" type="checkbox" value="pc" ${checked(hasDev("pc"))}><span>PC 桌面端</span></label>
-            <label class="sec-check-chip"><input class="js-sp-dev" type="checkbox" value="mobile" ${checked(hasDev("mobile"))}><span>手机端</span></label>
-            <label class="sec-check-chip"><input class="js-sp-dev" type="checkbox" value="tablet" ${checked(hasDev("tablet"))}><span>平板端</span></label>
+            ${chip({ inputClass: "js-sp-dev", value: "pc", label: "PC 桌面端", checked: hasDev("pc") })}
+            ${chip({ inputClass: "js-sp-dev", value: "mobile", label: "手机端", checked: hasDev("mobile") })}
+            ${chip({ inputClass: "js-sp-dev", value: "tablet", label: "平板端", checked: hasDev("tablet") })}
           </div>
         </div>
       </section>
@@ -115,7 +116,7 @@ export const buildPolicyCardsHtml = (p, totpState) => {
       <section class="sec-card">
         <div class="sec-card-head">
           <h3>会话时长、多端并发与设备锁</h3>
-          <label class="sec-check-chip"><input id="sp-ses-lock" type="checkbox" ${checked(p.sessions.deviceLockEnabled)}><span>开启账号设备锁</span></label>
+          ${chip({ id: "sp-ses-lock", label: "开启账号设备锁", checked: p.sessions.deviceLockEnabled })}
         </div>
         <div class="row-gap" style="flex-wrap:wrap;">
           <label style="flex:1;"><span>同号最大并发(0不限)</span><input id="sp-ses-conc" type="number" min="0" max="20" value="${p.sessions.maxConcurrentPerUser}"></label>
@@ -132,8 +133,8 @@ export const buildPolicyCardsHtml = (p, totpState) => {
         <div class="row-gap" style="flex-wrap:wrap;align-items:flex-end;">
           <label style="flex:0.7;min-width:96px;"><span>最短密码</span><input id="sp-pwd-min" type="number" min="4" max="32" value="${p.password.minLength}"></label>
           <div class="sec-check-row" style="padding-bottom:2px;">
-            <label class="sec-check-chip"><input id="sp-pwd-mix" type="checkbox" ${checked(p.password.requireLetterAndNumber)}><span>必须字母+数字</span></label>
-            <label class="sec-check-chip"><input id="sp-pwd-same" type="checkbox" ${checked(p.password.forbidSameAsUsername)}><span>禁与用户名相同</span></label>
+            ${chip({ id: "sp-pwd-mix", label: "必须字母+数字", checked: p.password.requireLetterAndNumber })}
+            ${chip({ id: "sp-pwd-same", label: "禁与用户名相同", checked: p.password.forbidSameAsUsername })}
           </div>
         </div>
         <div class="row-gap" style="flex-wrap:wrap;">
@@ -147,19 +148,17 @@ export const buildPolicyCardsHtml = (p, totpState) => {
       <section class="sec-card">
         <div class="sec-card-head">
           <h3>防截屏明水印与维护模式</h3>
-          <label class="sec-check-chip"><input id="sp-wm-en" type="checkbox" ${checked(p.watermark.enabled)}><span>开启明示水印</span></label>
+          ${chip({ id: "sp-wm-en", label: "开启明示水印", checked: p.watermark.enabled })}
         </div>
         <div class="sec-check-row">
-          <label class="sec-check-chip"><input class="js-sp-wm-sc" type="checkbox" value="practice" ${checked(hasScene("practice"))}><span>刷题</span></label>
-          <label class="sec-check-chip"><input class="js-sp-wm-sc" type="checkbox" value="exam" ${checked(hasScene("exam"))}><span>考试</span></label>
-          <label class="sec-check-chip"><input class="js-sp-wm-sc" type="checkbox" value="search" ${checked(hasScene("search"))}><span>搜题</span></label>
-          <label class="sec-check-chip"><input class="js-sp-wm-sc" type="checkbox" value="banks" ${checked(hasScene("banks"))}><span>题库</span></label>
-          <label class="sec-check-chip"><input class="js-sp-wm-sc" type="checkbox" value="admin" ${checked(hasScene("admin"))}><span>管理后台</span></label>
+          ${[["practice", "刷题"], ["exam", "考试"], ["search", "搜题"], ["banks", "题库"], ["admin", "管理后台"]].map(([val, lbl]) =>
+            chip({ inputClass: "js-sp-wm-sc", value: val, label: lbl, checked: hasScene(val) })
+          ).join("")}
         </div>
         <input id="sp-wm-txt" value="${escapeHtml(p.watermark.customText || "")}" placeholder="水印附加文案（可选，默认已含姓名+账号+IP+设备ID；后台与考场隐形暗水印始终自动启用）" maxlength="60">
         <div class="sec-check-row">
-          <label class="sec-check-chip"><input id="sp-mt-en" type="checkbox" ${checked(p.maintenance.enabled)}><span>紧急维护模式（仅管理员可访）</span></label>
-          <label class="sec-check-chip"><input id="sp-mt-ro" type="checkbox" ${checked(p.maintenance.readonly)}><span>只读保护模式</span></label>
+          ${chip({ id: "sp-mt-en", label: "紧急维护模式（仅管理员可访）", checked: p.maintenance.enabled })}
+          ${chip({ id: "sp-mt-ro", label: "只读保护模式", checked: p.maintenance.readonly })}
         </div>
         <input id="sp-mt-msg" value="${escapeHtml(p.maintenance.message || "")}" placeholder="维护模式提示文案" maxlength="160">
       </section>
@@ -167,16 +166,16 @@ export const buildPolicyCardsHtml = (p, totpState) => {
       <section class="sec-card">
         <div class="sec-card-head">
           <h3>安全告警推送（Webhook）</h3>
-          <label class="sec-check-chip"><input id="sp-wh-en" type="checkbox" ${checked(p.webhook.enabled)}><span>启用推送</span></label>
+          ${chip({ id: "sp-wh-en", label: "启用推送", checked: p.webhook.enabled })}
         </div>
         <div class="row-gap">
           <input id="sp-wh-url" value="${escapeHtml(p.webhook.url || "")}" placeholder="飞书 / 钉钉 / 企业微信 / 自定义 Webhook URL" style="flex:1;">
           <button type="button" id="sp-wh-test" class="qs-btn qs-btn--secondary qs-btn--sm">测试推送</button>
         </div>
         <div class="sec-check-row">
-          ${[["brute_force_ban", "防爆破封IP"], ["account_locked", "账号锁定"], ["ip_blocked", "IP拦截"], ["device_blocked", "设备拦截"], ["admin_login", "管理员登录"], ["high_audit", "高危审计"], ["exam_risk", "考场异常"]].map(([k, lbl]) => `
-            <label class="sec-check-chip"><input class="js-sp-wh-ev" type="checkbox" value="${k}" ${checked(hasEv(k))}><span>${lbl}</span></label>
-          `).join("")}
+          ${[["brute_force_ban", "防爆破封IP"], ["account_locked", "账号锁定"], ["ip_blocked", "IP拦截"], ["device_blocked", "设备拦截"], ["admin_login", "管理员登录"], ["high_audit", "高危审计"], ["exam_risk", "考场异常"]].map(([k, lbl]) =>
+            chip({ inputClass: "js-sp-wh-ev", value: k, label: lbl, checked: hasEv(k) })
+          ).join("")}
         </div>
       </section>
     </form>

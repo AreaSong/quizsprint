@@ -1,9 +1,35 @@
+/**
+ * 全站单源头容器表面与跨浮层互斥原语（Surfaces & Popover Mutex）。
+ *
+ * 定位与职责：
+ * - 提供通高三段面板（`renderPaneHtml`）、统一二级页签条（`renderTabsHtml`）与移动端激活页签居中滚入；
+ * - 提供全站浮层互斥事件总线（`notifyPopoverOpen` / `onOtherPopoverOpen`），供 `floating.js` 及所有弹出层共享。
+ *
+ * 使用示例：
+ * ```js
+ * import { renderPaneHtml, renderTabsHtml } from "/js/ui/surfaces.js";
+ * root.innerHTML = renderPaneHtml({ headHtml: renderTabsHtml({ items, activeValue }), bodyHtml });
+ * ```
+ */
 import { escapeHtml } from "../api.js";
 import { iconSvg } from "./icons.js";
 
 /**
  * 渲染通高三段工作面板（Pane：Head / Body / Foot）。
  * 左右双栏或多栏组合时天然顶底齐平、各自独立滚动。
+ *
+ * @param {object} [opts] - 面板配置
+ * @param {string} [opts.id=""] - `<section>` 节点 `id`
+ * @param {string} [opts.className=""] - 面板外层追加类名
+ * @param {string} [opts.headHtml=""] - 顶栏内容 HTML（为空时不渲染 head）
+ * @param {string} [opts.headClass=""] - 顶栏追加类名（如 `qs-pane-head--stack`）
+ * @param {string} [opts.bodyId=""] - 主体容器 `id`
+ * @param {string} [opts.bodyClass=""] - 主体追加类名（如 `qs-pane-body--flush` / `qs-pane-body--flex`）
+ * @param {string} [opts.bodyHtml=""] - 主体内容 HTML
+ * @param {string} [opts.footId=""] - 底栏容器 `id`
+ * @param {string} [opts.footClass=""] - 底栏追加类名
+ * @param {string} [opts.footHtml=""] - 底栏内容 HTML
+ * @returns {string} HTML 字符串
  */
 export const renderPaneHtml = ({
   id = "",
@@ -26,6 +52,15 @@ export const renderPaneHtml = ({
 
 /**
  * 渲染全站统一二级页签条（Tabs）。
+ *
+ * @param {object} [opts] - 页签配置
+ * @param {Array<{value:string,label:string,icon?:string,count?:number|string}>} [opts.items=[]] - 页签项
+ * @param {string} [opts.activeValue=""] - 当前激活项值
+ * @param {string} [opts.dataAttr="tab"] - 按钮上 `data-<dataAttr>` 属性名
+ * @param {string} [opts.btnClass=""] - 每个页签按钮追加类名（如 `js-sec-tab`）
+ * @param {string} [opts.ariaLabel="页面视图切换"] - `tablist` 无障碍标签
+ * @param {string} [opts.className=""] - 外层容器追加类名
+ * @returns {string} HTML 字符串
  */
 export const renderTabsHtml = ({
   items = [],

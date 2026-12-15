@@ -1,6 +1,22 @@
-/* 全站公共 UI 组件库（qs-* 单源头样式）
- * 所有页面统一复用：宽屏骨架、跑马灯公告条、连贯顶栏、分段切换、分级按钮、气泡菜单、紧凑数据条与列表行。
- */
+/* ==========================================================================
+ * 全站公共 UI 组件库（qs-* 单源头样式）
+ * 样式层叠位置：ui-tokens.css → ui-kit.css → ui-surfaces.css → ui-controls.css → ui-popovers.css → 业务样式
+ *
+ * 分区目录：
+ *   1. 满宽双栏骨架（.qs-split / .qs-panel / .qs-subpanel）
+ *   2. 横向连续滚动公告条（.qs-ticker）
+ *   3. 连贯统一顶栏/工具栏（.qs-bar）
+ *   4. 严格 4 级公共按钮（.qs-btn / --primary / --secondary / --soft / --ghost / --danger / --icon）
+ *   5. 分段切换条（.qs-seg）
+ *   6. 纯只读标签（.qs-tag）
+ *   7. 统一气泡下拉菜单（.qs-menu-*）
+ *   8. 一行紧凑数据条（.qs-stat-strip）
+ *   9. 紧凑标准列表行（.qs-list / .qs-row）与刷题进度条（.qs-bar-progress）
+ *
+ * 覆写约定：
+ *   - 几何高度/圆角/间距优先通过 `ui-tokens.css` 的 `--qs-*` 变量联动调整；
+ *   - 按钮与标签变体仅使用 `--sm`/`--lg`/`--icon`/`--accent`/`--ok`/`--warn`/`--bad` 修饰类，禁止私造平行按钮体系。
+ * ========================================================================== */
 
 /* 1. 满宽双栏骨架（杜绝宽屏左右镂空） */
 .qs-split {
@@ -442,47 +458,7 @@
   transition: width 0.22s ease;
 }
 
-/* 10. 全站单源头即时悬浮提示气泡（替代浏览器原生延迟 title） */
-.qs-tooltip {
-  position: fixed;
-  z-index: 1420;
-  pointer-events: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: min(260px, calc(100vw - 20px));
-  padding: 5px 9px;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--ink) 92%, var(--surface));
-  color: var(--surface);
-  font-size: 0.7188rem;
-  font-weight: 600;
-  line-height: 1.35;
-  width: max-content;
-  white-space: normal;
-  word-break: break-word;
-  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.24);
-  opacity: 0;
-  transform: translateY(-2px);
-  transition: opacity 0.12s ease, transform 0.12s ease;
-}
-:root[data-color-scheme="dark"] .qs-tooltip {
-  background: color-mix(in srgb, var(--surface) 96%, #fff);
-  color: var(--ink);
-  border: 1px solid var(--line-strong);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-}
-.qs-tooltip.is-top { transform: translateY(2px); }
-.qs-tooltip.is-visible { opacity: 1; transform: translateY(0); }
-.qs-tooltip kbd {
-  display: inline-block; padding: 0 4px; border-radius: 4px;
-  font-family: ui-monospace, Menlo, monospace; font-size: 0.6563rem; font-weight: 700; line-height: 1.4;
-  background: color-mix(in srgb, currentColor 14%, transparent);
-  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
-  color: inherit; opacity: 0.9;
-}
-
-/* 响应式：大中屏自然收束 */
+/* 响应式：大中屏自然收束（.qs-tooltip 气泡样式已单源头收敛至 ui-popovers.css） */
 @media (max-width: 1080px) {
   .qs-split,
   .qs-split--balanced { grid-template-columns: minmax(0, 1fr); }

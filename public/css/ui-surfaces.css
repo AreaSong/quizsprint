@@ -1,6 +1,18 @@
-/* 全站容器级标准件与旧类名令牌桥接（单源头生效全站）
- * 包含：通高三段面板 (qs-pane)、统一二级页签 (qs-tabs)、吸顶数据表 (qs-table)、标准表单布局 (qs-form)
- */
+/* ==========================================================================
+ * 全站容器级标准件与旧类名令牌桥接（Surfaces Single Source of Truth）
+ * 样式层叠位置：ui-tokens.css → ui-kit.css → ui-surfaces.css → ui-controls.css → ui-popovers.css → 业务样式
+ *
+ * 分区目录：
+ *   1. 通高三段工作面板（.qs-pane / .qs-pane-head / .qs-pane-body / .qs-pane-foot）
+ *   2. 全站统一二级页签条（.qs-tabs / .qs-tab-btn）
+ *   3. 全站统一吸顶数据表（.qs-table / table.data-table）
+ *   4. 旧类名全局令牌桥接（.panel / .btn / :where(input...) / .badge / .dropdown-menu）
+ *   5. 站点多级通告栏与双栏时间轴更新日志弹窗（.announcement-bar / .cl-*）
+ *
+ * 覆写约定：
+ *   - 面板内边距与圆角受 `--qs-pane-px` / `--qs-pane-py` / `--qs-r-card` 驱动；
+ *   - 文本输入框全局圆角桥接必须包在 `:where(...)` 且显式排除 checkbox/radio/range/file。
+ * ========================================================================== */
 
 /* 1. 通高三段工作面板（去框降噪：柔和边界 + 通透投影 + 随密度联动的呼吸内边距） */
 .qs-pane {
