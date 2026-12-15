@@ -109,17 +109,22 @@ test("安全加固回归1：考场活跃锁、开考前不泄题、DFD脱敏、�
     assert.equal(dfdSpec.challenge?.faults, undefined);
     assert.ok(dfdSpec.challenge?.faultCount > 0);
 
-    // 3. 考试未交卷前，题库、搜题、旧版油猴与 AI 接口全部 403 拦截
+    // 3. 考试未交卷前，题库、搜题、旧版油猴、进度/历史答卷与 AI 接口全部 403 拦截
     assert.equal((await call("GET", "/api/banks", null, { cookie: stuCookie })).status, 403);
     assert.equal((await call("GET", "/api/search?q=1", null, { cookie: stuCookie })).status, 403);
+    assert.equal((await call("GET", "/api/user/progress", null, { cookie: stuCookie })).status, 403);
+    assert.equal((await call("GET", "/api/user/submissions", null, { cookie: stuCookie })).status, 403);
     assert.equal((await call("POST", "/api/ai/solve", {}, { cookie: stuCookie })).status, 403);
     assert.equal((await call("GET", "/questions", null, { cookie: stuCookie })).status, 403);
+    assert.equal(preGet.payload.exam.hasBank, true);
 
-    // 4. single_kick 模式省略 clientToken + X-Client-Meta 被 409 拦截
+    // 4. single_kick 模式省略 clientToken 或带非字母字符 sessionId 均被拦截（防 sanitizeId 不一致绕过）
     const sid = started.payload.session.id;
     const tok = started.payload.session.clientToken;
     const noTokDraft = await call("PUT", `/api/exams/${exam.id}/draft`, { sessionId: sid, answers: { q_mcq: ["B. 2"] } }, { cookie: stuCookie });
     assert.equal(noTokDraft.status, 409);
+    const dirtySidDraft = await call("PUT", `/api/exams/${exam.id}/draft`, { sessionId: `${sid}!@#`, answers: { q_mcq: ["B. 2"] } }, { cookie: stuCookie });
+    assert.equal(dirtySidDraft.status, 409);
 
     // 5. 先保存错误草稿，再切屏超限，随后交卷企图塞入正确新答案 → 强制按冻结草稿判 0 分
     await call("PUT", `/api/exams/${exam.id}/draft`, { sessionId: sid, clientToken: tok, answers: { q_mcq: ["A. 1"] }, tabSwitches: 0 }, { cookie: stuCookie });

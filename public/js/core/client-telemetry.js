@@ -286,25 +286,25 @@ export const syncSecurityWatermark = ({
     const rect = el.getBoundingClientRect();
     return cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) < 0.01 || rect.width < 10 || rect.height < 10;
   };
-  const enforceInlineIntegrity = (el, bgUrl) => {
-    if (!el) return;
+  const repairLayer = (id, className, bgUrl, opacityVal) => {
+    const el = ensureLayer(id, className, bgUrl);
     el.style.setProperty("display", "block", "important");
     el.style.setProperty("visibility", "visible", "important");
-    el.style.setProperty("opacity", "1", "important");
+    el.style.setProperty("opacity", String(opacityVal), "important");
     el.style.setProperty("background-image", bgUrl, "important");
   };
   wmStyleTimer = setInterval(() => {
     if (!wmCurrentKey) return;
+    let fixed = false;
     if (showVisible && isCssTampered(document.getElementById("qs-watermark-layer"))) {
-      applyLayers();
-      enforceInlineIntegrity(document.getElementById("qs-watermark-layer"), visUrl);
-      attachAttrWatch();
+      repairLayer("qs-watermark-layer", "qs-watermark-layer", visUrl, "0.11");
+      fixed = true;
     }
     if (showBlind && isCssTampered(document.getElementById("qs-blind-watermark-layer"))) {
-      applyLayers();
-      enforceInlineIntegrity(document.getElementById("qs-blind-watermark-layer"), blindUrl);
-      attachAttrWatch();
+      repairLayer("qs-blind-watermark-layer", "qs-blind-watermark-layer", blindUrl, "1");
+      fixed = true;
     }
+    if (fixed) attachAttrWatch();
   }, 5000);
   let guarding = false;
   wmObserver = new MutationObserver(() => {

@@ -297,7 +297,7 @@ export const renderSubmitResultView = (container, exam, sub, fallbackScore, onBa
                 ${sub.manualGraded ? "" : '<span class="qs-tag qs-tag--warn">含主观题，待管理员最终核分</span>'}
               </div>
               <div class="row-gap" style="gap:6px;margin-top:12px;flex-wrap:wrap;">
-                ${wrongCnt > 0 && exam.bankId ? `<button type="button" id="er-sync-wrong" class="qs-btn qs-btn--soft qs-btn--sm">将 ${wrongCnt} 道错题加入错题本</button>` : ""}
+                ${wrongCnt > 0 && (exam.hasBank ?? Boolean(exam.bankId)) ? `<button type="button" id="er-sync-wrong" class="qs-btn qs-btn--soft qs-btn--sm">将 ${wrongCnt} 道错题加入错题本</button>` : ""}
                 ${wrongCnt > 0 ? `<button type="button" id="er-toggle-wrong" class="qs-btn qs-btn--secondary qs-btn--sm">${onlyWrong ? "查看全部题目" : `只看错题 (${wrongCnt})`}</button>` : ""}
                 <button type="button" id="er-back-exams" class="qs-btn qs-btn--ghost qs-btn--sm">返回考试中心</button>
               </div>
@@ -335,7 +335,8 @@ export const renderSubmitResultView = (container, exam, sub, fallbackScore, onBa
       try {
         const res = await apiRequest(`/api/user/submissions/${encodeURIComponent(sub.id)}/sync-wrong`, { method: "POST" });
         const prog = await apiRequest("/api/user/progress", { fresh: true }).catch(() => null);
-        if (prog?.progress?.banks?.[exam.bankId]) replaceLocalBankCache(exam.bankId, prog.progress.banks[exam.bankId]);
+        const syncBankId = res.bankId || exam.bankId;
+        if (syncBankId && prog?.progress?.banks?.[syncBankId]) replaceLocalBankCache(syncBankId, prog.progress.banks[syncBankId]);
         showToast(res.added ? `已新增 ${res.added} 道错题到错题本` : "本场错题均已在错题本中", "ok");
       } catch (err) {
         btn.disabled = false;

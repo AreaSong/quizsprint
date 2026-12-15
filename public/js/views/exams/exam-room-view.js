@@ -78,12 +78,9 @@ export const renderExamRoom = async (container, examId, code = "", ctx = {}) => 
       else if (startRes.resumed) showToast("已从云端恢复本场未交卷会话与草稿", "ok");
     } catch (err) {
       if (signal.aborted) return true;
-      if ([400, 401, 403, 404].includes(Number(err?.status))) {
-        exitExamFullscreen();
-        showToast(err.message || "无法进入该场考试", "bad");
-        return false;
-      }
-      if (auto) return false;
+      exitExamFullscreen();
+      showToast(err.message || "无法进入该场考试，请稍后重试", "bad");
+      return false;
     }
     if (signal.aborted) return true;
     startExamSession(container, exam, { studentName, studentNo }, serverDraft, goBackExams, code, signal, ctx);
@@ -98,22 +95,20 @@ export const renderExamRoom = async (container, examId, code = "", ctx = {}) => 
   const draft = loadExamDraft(examId);
   if (draft && draft.studentName) {
     if (draft.endAt > Date.now()) {
-      if ((draft.sessionId || !exam.questionsSnapshot?.length) && await enterViaStartApi(draft.studentName, draft.studentNo || "", { auto: true })) return;
-      if (!exam.questionsSnapshot?.length) { clearExamDraft(examId); } else {
-        showToast("已自动恢复上次未交卷作答草稿", "ok");
-        return startExamSession(container, exam, { studentName: draft.studentName, studentNo: draft.studentNo || "" }, draft, goBackExams, code || draft.code || "", signal, ctx);
+      if (await enterViaStartApi(draft.studentName, draft.studentNo || "", { auto: true })) return;
+      clearExamDraft(examId);
+    } else {
+      const resubmit = await openConfirmDialog({
+        title: "检测到已超时未交卷草稿",
+        message: "上次答卷已超过考试截止时间但尚未提交，是否尝试补交已保存的答案？（取消将清除旧草稿重新入场）",
+        confirmText: "尝试补交"
+      });
+      if (signal.aborted) return;
+      if (resubmit) {
+        return startExamSession(container, exam, { studentName: draft.studentName, studentNo: draft.studentNo || "" }, { ...draft, forceSubmitNow: true }, goBackExams, code || draft.code || "", signal, ctx);
       }
+      clearExamDraft(examId);
     }
-    const resubmit = await openConfirmDialog({
-      title: "检测到已超时未交卷草稿",
-      message: "上次答卷已超过考试截止时间但尚未提交，是否尝试补交已保存的答案？（取消将清除旧草稿重新入场）",
-      confirmText: "尝试补交"
-    });
-    if (signal.aborted) return;
-    if (resubmit) {
-      return startExamSession(container, exam, { studentName: draft.studentName, studentNo: draft.studentNo || "" }, { ...draft, forceSubmitNow: true }, goBackExams, code || draft.code || "", signal, ctx);
-    }
-    clearExamDraft(examId);
   }
 
   container.innerHTML = renderExamJoinHtml(exam, defaultName, defaultNo);
@@ -283,13 +278,16 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
     } catch (err) {
       if (signal?.aborted) return cleanupSession();
       if (err?.status === 409 && err?.data?.kickedOut) return handleKickedOut(err.data);
+      if (restoredDraft?.forceSubmitNow || endAt <= Date.now()) {
+        cleanupSession(); clearExamDraft(exam.id);
+        showToast(`补交失败：${err.message || "考试已过补交宽限期"}`, "bad");
+        return goBackExams?.();
+      }
       finished = false;
       document.addEventListener("visibilitychange", onVis, signal ? { signal } : undefined);
       window.addEventListener("blur", onWinBlur, signal ? { signal } : undefined);
       window.addEventListener("focus", onWinFocus, signal ? { signal } : undefined);
-      startTimerLoop();
-      startLeaseHeartbeat();
-      persistDraft();
+      startTimerLoop(); startLeaseHeartbeat(); persistDraft();
       showToast(`交卷失败（草稿已保留）：${err.message}`, "bad");
     }
   };

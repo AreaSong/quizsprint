@@ -31,7 +31,7 @@ export const mountOsPagingLab = (root, opts = {}) => {
     const sol = solveOsPaging(caseDef);
     const gr = state.grade;
     const refs = caseDef.refs || [];
-    const cap = caseDef.frames || 3;
+    const cap = Math.max(1, Math.min(20, Number(caseDef.frames) || 3));
     const toolbarHtml = embedded ? "" : `
       <div class="lab-toolbar">
         <select id="os-pg-sel" class="lab-select">${OS_PAGING_CASES.map((c) => `<option value="${escapeHtml(c.id)}" ${c.id === caseDef.id ? "selected" : ""}>${escapeHtml(c.name)}</option>`).join("")}</select>

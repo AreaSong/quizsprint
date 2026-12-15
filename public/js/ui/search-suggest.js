@@ -318,11 +318,11 @@ export const attachSearchSuggest = (input, {
       if (acceptGhostCompletion()) e.preventDefault();
     } else if (e.key === "Enter" && isOpen && visibleItems.length) {
       e.preventDefault();
-      e.stopPropagation();
+      e.stopImmediatePropagation();
       pickItem(activeIdx);
     } else if (e.key === "Escape" && isOpen) {
       e.preventDefault();
-      e.stopPropagation();
+      e.stopImmediatePropagation();
       close();
     }
   };

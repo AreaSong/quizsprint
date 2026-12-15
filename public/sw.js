@@ -1,5 +1,5 @@
 const CACHE_NAME = "quizsprint-shell-v4";
-const SHELL_ASSETS = ["/", "/index.html", "/favicon.svg", "/logo.svg", "/manifest.json"];
+const SHELL_ASSETS = ["/", "/index.html", "/theme-boot.js", "/favicon.svg", "/logo.svg", "/manifest.json"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)).catch(() => {}));
@@ -20,7 +20,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
   const shellPage = SHELL_ASSETS.includes(url.pathname) || url.pathname === "/admin";
-  const codeAsset = /^\/(?:css\/[^/]+\.css|js\/.+\.js|exam-parse\.js)$/.test(url.pathname);
+  const codeAsset = /^\/(?:css\/[^/]+\.css|js\/.+\.js|exam-parse\.js|theme-boot\.js)$/.test(url.pathname);
   if (!shellPage && !codeAsset) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME).catch(() => null);

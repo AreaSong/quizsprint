@@ -47,7 +47,7 @@ const buildGanttSvg = (caseDef, sol, userGantt, showBars, readOnlyNoDraft) => {
   const mapX = (t) => 36 + (t / totalT) * (w - 64);
   const colorMap = Object.fromEntries(procs.map((p, i) => [p.id, PALETTE[i % PALETTE.length]]));
   if (readOnlyNoDraft && showBars) {
-    const refOnly = renderGanttTrack(sol.gantt, colorMap, mapX, 30, `参考调度甘特图（${escapeHtml(String(caseDef.algo).toUpperCase())}）`);
+    const refOnly = renderGanttTrack(sol.gantt, colorMap, mapX, 30, `参考调度甘特图（${String(caseDef.algo).toUpperCase()}）`);
     return `<svg class="pert-svg" viewBox="0 0 ${w} 122" role="img" aria-label="进程调度甘特图">${refOnly}</svg>`;
   }
   const h = showBars ? 204 : 122;
@@ -56,7 +56,7 @@ const buildGanttSvg = (caseDef, sol, userGantt, showBars, readOnlyNoDraft) => {
   const userTrack = userGantt.length
     ? renderGanttTrack(userGantt, colorMap, mapX, 30, `你的甘特图草稿（当前结束时刻 t=${usrEnd}）`)
     : `<text x="36" y="22" font-size="11" font-weight="600" fill="var(--muted)">时间执行轨道（${escapeHtml(String(caseDef.algo).toUpperCase())}${caseDef.algo === "rr" ? ` · q=${Number(caseDef.quantum)}` : ""}）</text>${emptyHint}<line x1="36" y1="72" x2="${w - 28}" y2="72" stroke="var(--line-strong)" stroke-width="1.5" /><text x="36" y="89" text-anchor="middle" font-size="11" fill="var(--ink)">0</text><text x="${w - 28}" y="89" text-anchor="middle" font-size="11" fill="var(--muted)">${totalT}</text>`;
-  const refTrack = showBars ? renderGanttTrack(sol.gantt, colorMap, mapX, 118, `参考调度甘特图（${escapeHtml(String(caseDef.algo).toUpperCase())}）`) : "";
+  const refTrack = showBars ? renderGanttTrack(sol.gantt, colorMap, mapX, 118, `参考调度甘特图（${String(caseDef.algo).toUpperCase()}）`) : "";
 
   return `<svg class="pert-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="进程调度甘特图">${userTrack}${refTrack}</svg>`;
 };
@@ -122,7 +122,7 @@ export const mountOsSchedLab = (root, opts = {}) => {
     `;
     const tableHtml = `
       <div class="pert-grid-box">
-        <div class="pert-grid-title">时间指标计算表（${escapeHtml(caseDef.algo.toUpperCase())}${caseDef.algo === "rr" ? `，时间片 q=${caseDef.quantum}` : ""}）</div>
+        <div class="pert-grid-title">时间指标计算表（${escapeHtml(String(caseDef.algo).toUpperCase())}${caseDef.algo === "rr" ? `，时间片 q=${Number(caseDef.quantum) || 0}` : ""}）</div>
         <table class="pert-grid-table">
           <thead><tr><th>进程</th><th>到达</th><th>服务</th><th>完成</th><th>周转</th><th>带权周转</th></tr></thead>
           <tbody>

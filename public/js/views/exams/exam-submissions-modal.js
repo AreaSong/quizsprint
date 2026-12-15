@@ -367,7 +367,7 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated }) => {
       try { await apiRequest(`/api/exams/${encodeURIComponent(exam.id)}/submissions`, { method: "DELETE" }); showToast("已清空", "ok"); await reload(); onUpdated?.(subs.length); }
       catch (err) { showToast(err.message, "bad"); }
     });
-    const openSub = (sub) => renderGradeDetail(modal, { exam, sub, subs, onBack: renderModal, onOpenSub: openSub, onSaved: async () => { const list = await reload(); onUpdated?.(list.length); return list; } });
+    const openSub = (sub) => { subSuggestAc?.abort(); renderGradeDetail(modal, { exam, sub, subs, onBack: renderModal, onOpenSub: openSub, onSaved: async () => { const list = await reload(); onUpdated?.(list.length); return list; } }); };
     modal.querySelectorAll(".js-grade-sub").forEach((btn) => btn.addEventListener("click", () => { const sub = subs.find((x) => x.id === btn.dataset.sid); if (sub) openSub(sub); }));
     modal.querySelectorAll(".js-grant-retake").forEach((btn) => btn.addEventListener("click", async () => {
       const uid = btn.dataset.uid;
