@@ -279,9 +279,10 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
       if (signal?.aborted) return cleanupSession();
       if (err?.status === 409 && err?.data?.kickedOut) return handleKickedOut(err.data);
       if (restoredDraft?.forceSubmitNow || endAt <= Date.now()) {
-        cleanupSession(); clearExamDraft(exam.id);
+        cleanupSession();
+        if (restoredDraft?.forceSubmitNow || (err?.status >= 400 && err?.status < 500)) clearExamDraft(exam.id);
         showToast(`补交失败：${err.message || "考试已过补交宽限期"}`, "bad");
-        return goBackExams?.();
+        return onBackExams?.();
       }
       finished = false;
       document.addEventListener("visibilitychange", onVis, signal ? { signal } : undefined);

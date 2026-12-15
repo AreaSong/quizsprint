@@ -387,18 +387,20 @@ export const mountTelemetryMonitorPanel = (host, { signal } = {}) => {
     `;
   };
 
+  let loadSeq = 0;
   const load = async () => {
+    const seq = ++loadSeq;
     try {
       const q = lockedTarget
         ? (/^DEV-/i.test(lockedTarget) ? `?deviceId=${encodeURIComponent(lockedTarget)}` : `?user=${encodeURIComponent(lockedTarget)}`)
         : "";
       const res = await apiRequest(`/api/admin/telemetry/overview${q}`, { fresh: true, signal });
-      if (signal?.aborted) return;
+      if (signal?.aborted || seq !== loadSeq) return;
       lastOverview = res.overview || {};
       if (Array.isArray(lastOverview.activeUsers) && lastOverview.activeUsers.length) cachedActiveUsers = lastOverview.activeUsers;
       renderLocal();
     } catch (err) {
-      if (signal?.aborted || err?.name === "AbortError") return;
+      if (signal?.aborted || seq !== loadSeq || err?.name === "AbortError") return;
       bodyEl.innerHTML = `<p class="muted-text">加载遥测数据失败：${escapeHtml(err.message)}</p>`;
     }
   };

@@ -14,12 +14,19 @@ export const exportSubmissionsCsv = (examTitle, subs) => {
     s.deviceSummary || "", (s.riskFlags || []).join("|"),
     formatShanghaiDateTime(s.submittedAt) || s.submittedAt
   ]);
-  const csv = [header, ...rows].map((r) => r.map((c) => `"${String(c ?? "").replaceAll('"', '""')}"`).join(",")).join("\n");
+  const safeCsvCell = (c) => {
+    const s = String(c ?? "");
+    const guarded = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    return `"${guarded.replaceAll('"', '""')}"`;
+  };
+  const csv = [header, ...rows].map((r) => r.map(safeCsvCell).join(",")).join("\n");
   const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8;" });
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
+  const url = URL.createObjectURL(blob);
+  a.href = url;
   a.download = `${examTitle}-成绩单.csv`;
   a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
 };
 
 const formatDetailAnswer = (d) => {

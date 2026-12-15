@@ -201,7 +201,6 @@ const openFeedbackDetailModal = (item, { onSaved, onTraceRequestId }) => {
   const ac = new AbortController();
   const close = () => { ac.abort(); backdrop.remove(); };
   backdrop._closeModal = close;
-  window.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); }, { signal: ac.signal });
   backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); }, { signal: ac.signal });
   backdrop.querySelectorAll("[data-modal-close]").forEach((b) => b.addEventListener("click", close, { signal: ac.signal }));
   backdrop.querySelectorAll(".js-fb-qreply").forEach((b) => b.addEventListener("click", () => {
@@ -291,7 +290,6 @@ const openLocalDiagModal = (rep, filename, { onTraceRequestId }) => {
   const ac = new AbortController();
   const close = () => { ac.abort(); backdrop.remove(); };
   backdrop._closeModal = close;
-  window.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); }, { signal: ac.signal });
   backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); }, { signal: ac.signal });
   backdrop.querySelectorAll("[data-modal-close]").forEach((b) => b.addEventListener("click", close, { signal: ac.signal }));
   backdrop.querySelectorAll(".js-fb-trace-req").forEach((b) => b.addEventListener("click", () => {
@@ -330,7 +328,7 @@ export const bindFeedbackInboxCard = (container, { filter = {}, onFilter, onRefr
   card.querySelectorAll(".js-fb-kind").forEach((b) => b.addEventListener("click", () => fire({ kind: b.dataset.kind || "" }), { signal }));
   card.querySelector("#fb-search-btn")?.addEventListener("click", () => fire(), { signal });
   const qEl = card.querySelector("#fb-filter-q");
-  attachSearchSuggest(qEl, {
+  const serrSuggest = attachSearchSuggest(qEl, {
     getItems: () => [...card.querySelectorAll(".js-fb-trace-req")].map((b) => ({ value: b.dataset.reqId || "", label: b.dataset.reqId || "", category: "请求号", icon: "bug", tone: "bad", sub: "反馈附带的诊断请求编号", hint: "回车筛选" })),
     onSelect: (it) => fire({ q: it.value }), onClear: () => fire({ q: "" }),
     emptyTitle: "当前反馈中的诊断编号", defaultHint: "回车筛选", signal
@@ -463,7 +461,7 @@ export const bindServerErrorsCard = (container, { errors = [], onQuery, onClear,
   container.querySelector("#serr-search-btn")?.addEventListener("click", () => run(), { signal });
   container.querySelector("#serr-refresh-btn")?.addEventListener("click", async () => { await run(); if (!signal?.aborted) showToast("已刷新服务端异常缓冲", "ok"); }, { signal });
   resetBtn?.addEventListener("click", () => run(""), { signal });
-  attachSearchSuggest(qEl, {
+  const serrSuggest = attachSearchSuggest(qEl, {
     getItems: () => latestErrors.map((e) => ({
       value: e.requestId || e.pathname || "", label: e.requestId || e.pathname, category: String(e.status || 500),
       icon: "bug", tone: "bad", sub: `${e.method || "GET"} ${e.pathname || ""} · ${String(e.message || "").slice(0, 60)}`,
@@ -477,7 +475,7 @@ export const bindServerErrorsCard = (container, { errors = [], onQuery, onClear,
   });
   qEl?.addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); run(); }
-    else if (e.key === "Escape" && qEl.value) { e.preventDefault(); run(""); }
+    else if (e.key === "Escape" && qEl.value) { e.preventDefault(); qEl.value = ""; serrSuggest?.syncClear(); run(""); }
   }, { signal });
   wrap?.addEventListener("click", (e) => {
     const cp = e.target.closest(".js-serr-copy");

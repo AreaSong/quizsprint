@@ -422,7 +422,7 @@ export const mountLoginLogsPanel = async (host, { signal, preset = "" } = {}) =>
         return;
       }
       if (value === "batch") {
-        openBatchIdentifyModal(allDetailLogs, { onSaved: () => reload(true) });
+        openBatchIdentifyModal(mode === "dev" ? lastGroups : allDetailLogs, { onSaved: () => reload(true) });
         return;
       }
       if (value === "profiles") {
@@ -446,8 +446,16 @@ export const mountLoginLogsPanel = async (host, { signal, preset = "" } = {}) =>
         return;
       }
       if (value === "export") {
-        if (mode === "agg") {
+        if (mode === "agg" || mode === "dev") {
           if (!visibleGroups.length) return showToast("当前没有可导出的聚合数据", "bad");
+          if (mode === "dev") {
+            return downloadCsv(
+              "quizsprint-device-aggregate",
+              ["设备指纹", "硬件签名", "已建档机型", "治理标签", "系统环境", "关联账号数", "账号列表", "成功", "失败", "IP数", "最近活跃"],
+              visibleGroups.map((g) => [g.deviceId, g.hardwareHash || "", g.deviceProfile?.primaryModel || "未建档", g.deviceGovernance?.trustLevel || "normal", [g.deviceModel, g.osDetail, g.browserDetail].filter(Boolean).join(" / "), g.uniqueUsers, (g.usernames || []).join("|"), g.successCount, g.failCount, g.uniqueIps, formatShanghaiDateTime(g.lastAt)]),
+              `已导出 ${visibleGroups.length} 条设备聚合记录`
+            );
+          }
           return downloadCsv(
             "quizsprint-ip-aggregate",
             ["IP", "协议", "网络性质", "归属地", "关联账号数", "账号列表", "成功", "失败", "设备数", "最近活跃"],

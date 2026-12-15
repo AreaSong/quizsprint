@@ -110,9 +110,14 @@ const readBody = async (req, limit = MAX_BODY_BYTES) => {
   const buf = await readRawBody(req, cap);
   const text = buf.toString("utf8").trim();
   if (!text) return {};
-  try { return JSON.parse(text); } catch {
+  let parsed;
+  try { parsed = JSON.parse(text); } catch {
     throw Object.assign(new Error("JSON 格式无效"), { statusCode: 400 });
   }
+  if (parsed === null || typeof parsed !== "object") {
+    throw Object.assign(new Error("请求体必须为 JSON 对象或数组"), { statusCode: 400 });
+  }
+  return parsed;
 };
 
 const requireAdmin = (req, res) => {

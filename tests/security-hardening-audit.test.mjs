@@ -5,12 +5,16 @@ import path from "node:path";
 import test from "node:test";
 import { closeAllDbs, getDb } from "../lib/core/db.mjs";
 import { createStaticFileHandler } from "../lib/core/static-server.mjs";
+import { filterChangelogForRole } from "../lib/core/version.mjs";
 import { handleApiRoutes } from "../lib/routes/index.mjs";
 import { handleLegacyRoutes } from "../lib/routes/legacy-routes.mjs";
 import { buildBoundDeviceCookie, buildUserCookie, createUserToken } from "../lib/services/auth.mjs";
 import { enforceLayeredApiKey } from "../lib/services/api-key-guard.mjs";
 import { inspectClientTelemetry } from "../lib/services/device-telemetry.mjs";
 import { enforceActiveExamLock, saveExamSecurityMeta } from "../lib/services/exam-security.mjs";
+import { getRemoteTodoConfigPublic, saveRemoteTodoConfig } from "../lib/services/remote-dev-proxy.mjs";
+import { handleUserLoginWithSecurity } from "../lib/services/security-guard.mjs";
+import { saveSecurityPolicy } from "../lib/services/security-policy.mjs";
 import { recordStudyTime } from "../lib/services/stats-detail.mjs";
 import { createExamStore } from "../lib/stores/exam-store.mjs";
 import { createOrgUnit, setOrgManagers } from "../lib/stores/org-store.mjs";
@@ -19,6 +23,7 @@ import { createUserSession, recordSessionActivity } from "../lib/stores/session-
 import { saveSiteConfig } from "../lib/stores/site-store.mjs";
 import { createStore } from "../lib/stores/store.mjs";
 import { createUserStore } from "../lib/stores/user-store.mjs";
+import { gradeInteractiveLab } from "../public/js/labs/lab-grader.js";
 
 const makeRes = () => {
   const res = {
@@ -220,13 +225,56 @@ test("安全加固回归2：跨组织补考IDOR、API Key权限放大/吊销、�
     const tel = inspectClientTelemetry({ headers: { cookie: devCookie, "x-client-meta": fakeMeta, "user-agent": "Chrome/131" } });
     assert.equal(tel.deviceId, "DEV-REAL99");
 
-    // 8. 静态 index.html 返回严格 script-src 'self' CSP，HTTPS 下附带 HSTS
+    // 8. 静态 index.html 返回严格 script-src 'self' CSP（无 unsafe-inline），HTTPS 下附带 HSTS；/uploads 拒绝非图片后缀
     const serve = createStaticFileHandler({ publicDir: path.resolve("public"), uploadsDir, appVersion: "2.0.0", sendJson });
     const htmlRes = makeRes();
     serve(path.resolve("public"), "index.html", { headers: { "x-forwarded-proto": "https" }, socket: { remoteAddress: "127.0.0.1" } }, htmlRes);
     assert.equal(htmlRes.status, 200);
-    assert.ok(String(htmlRes.headers["Content-Security-Policy"] || "").includes("script-src 'self'"));
+    const csp = String(htmlRes.headers["Content-Security-Policy"] || "");
+    assert.ok(csp.includes("script-src 'self';"));
     assert.ok(String(htmlRes.headers["Strict-Transport-Security"] || "").includes("max-age="));
+    fs.mkdirSync(uploadsDir, { recursive: true });
+    fs.writeFileSync(path.join(uploadsDir, "evil.html"), "<script>alert(1)</script>");
+    const nonImgRes = makeRes();
+    serve(uploadsDir, "evil.html", { headers: {}, socket: { remoteAddress: "127.0.0.1" } }, nonImgRes, { isUpload: true });
+    assert.equal(nonImgRes.status, 403);
+
+    // 9. 第三轮复核回归：首登服务端设备 Cookie 与设备锁一致且阻断伪造、DFD 原型键判分封堵、远程代理换 URL 清旧密钥、非数组进度防 500、更新日志严格隔离
+    saveSecurityPolicy(tmpDir, { bruteForce: { enabled: false }, sessions: { deviceLockEnabled: true, maxTrustedDevices: 1 } });
+    const { user: lockStu } = userStore.register({ username: "lock_stu", password: "Pass123" });
+    const fakeHeaderMeta = Buffer.from(JSON.stringify({ deviceId: "DEV-SPOOF1" })).toString("base64");
+    const login1Res = makeRes();
+    handleUserLoginWithSecurity(tmpDir, { headers: { "x-client-meta": fakeHeaderMeta, "user-agent": "Chrome/131" }, socket: { remoteAddress: "127.0.0.1" } }, login1Res, { username: "lock_stu", password: "Pass123" }, { userStore, sendJson });
+    assert.equal(login1Res.status, 200);
+    const setCookies = Array.isArray(login1Res.headers["Set-Cookie"]) ? login1Res.headers["Set-Cookie"] : [login1Res.headers["Set-Cookie"]];
+    const issuedDevCookie = setCookies.find((c) => String(c).startsWith("qs_dev_bind="))?.split(";")[0] || "";
+    assert.ok(issuedDevCookie.startsWith("qs_dev_bind="));
+    const login2Res = makeRes();
+    handleUserLoginWithSecurity(tmpDir, { headers: { cookie: issuedDevCookie, "user-agent": "Chrome/131" }, socket: { remoteAddress: "127.0.0.1" } }, login2Res, { username: "lock_stu", password: "Pass123" }, { userStore, sendJson });
+    assert.equal(login2Res.status, 200);
+    const spoofRes = makeRes();
+    handleUserLoginWithSecurity(tmpDir, { headers: { "x-client-meta": fakeHeaderMeta, "user-agent": "Chrome/131" }, socket: { remoteAddress: "127.0.0.1" } }, spoofRes, { username: "lock_stu", password: "Pass123" }, { userStore, sendJson });
+    assert.equal(spoofRes.status, 403);
+
+    const dfdGrade = gradeInteractiveLab({ kind: "dfd", challengeId: "order_audit" }, { foundIds: ["toString", "valueOf", "constructor"] });
+    assert.equal(dfdGrade.correct, false);
+    assert.equal(dfdGrade.score, 0);
+
+    saveRemoteTodoConfig(tmpDir, { mode: "public", url: "https://a.example.com", apiKey: "ak_dev_secret1" });
+    const changed = saveRemoteTodoConfig(tmpDir, { mode: "public", url: "https://b.example.com" });
+    assert.ok(changed.error);
+    saveRemoteTodoConfig(tmpDir, { mode: "local", url: "https://b.example.com" });
+    assert.equal(getRemoteTodoConfigPublic(tmpDir).hasApiKey, false);
+
+    const badShape = userStore.saveBankProgress(stuA.id, bank.id, { wrongIds: "not-an-array", records: "bad" });
+    assert.deepEqual(badShape.banks[bank.id].wrongIds, []);
+    assert.deepEqual(badShape.banks[bank.id].records, {});
+
+    const rawChangelog = fs.readFileSync(path.resolve("CHANGELOG.md"), "utf8");
+    const publicChangelog = filterChangelogForRole(rawChangelog, { isAdmin: false });
+    assert.ok(!publicChangelog.includes("48×48"));
+    assert.ok(!publicChangelog.includes("安全态势条"));
+    assert.ok(!publicChangelog.includes("组织级权限策略引擎"));
   } finally {
     closeAllDbs();
     fs.rmSync(tmpDir, { recursive: true, force: true });

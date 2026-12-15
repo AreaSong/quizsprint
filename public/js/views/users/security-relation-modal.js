@@ -231,7 +231,9 @@ export const openSecurityRelationModal = ({ type = "device", value = "", hours =
     });
   };
 
+  let querySeq = 0;
   const runQuery = async () => {
+    const seq = ++querySeq;
     curVal = valInput.value.trim();
     curHours = Number(hoursSel.value || 168);
     if (!curVal) {
@@ -240,9 +242,11 @@ export const openSecurityRelationModal = ({ type = "device", value = "", hours =
     }
     host.innerHTML = '<p class="muted-text">正在执行 2 跳关系反查…</p>';
     try {
-      const res = await apiRequest(`/api/admin/security/relations?type=${encodeURIComponent(curType)}&value=${encodeURIComponent(curVal)}&hours=${curHours}`, { fresh: true });
+      const res = await apiRequest(`/api/admin/security/relations?type=${encodeURIComponent(curType)}&value=${encodeURIComponent(curVal)}&hours=${curHours}`, { fresh: true, signal: ac.signal });
+      if (ac.signal.aborted || seq !== querySeq) return;
       renderGraph(res);
     } catch (err) {
+      if (ac.signal.aborted || seq !== querySeq || err?.name === "AbortError") return;
       host.innerHTML = `<p class="muted-text">查询失败：${escapeHtml(err.message)}</p>`;
     }
   };

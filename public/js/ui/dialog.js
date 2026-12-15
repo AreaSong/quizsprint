@@ -104,7 +104,7 @@ export const openConfirmDialog = ({
     backdrop.querySelector(".js-dlg-yes").focus();
   });
 
-export const openFormDialog = ({ title = "输入信息", description = "", fields = [], submitText = "确定", maxWidth = 460 }) =>
+export const openFormDialog = ({ title = "输入信息", description = "", fields = [], submitText = "确定", danger = false, maxWidth = 460 }) =>
   new Promise((resolve) => {
     const backdrop = document.createElement("div");
     backdrop.className = "modal-backdrop";
@@ -120,7 +120,7 @@ export const openFormDialog = ({ title = "输入信息", description = "", field
           ${fields.map(renderFieldHtml).join("")}
           <div class="modal-actions">
             <button type="button" class="btn ghost js-dlg-cancel">取消</button>
-            <button type="submit" class="btn primary">${escapeHtml(submitText)}</button>
+            <button type="submit" class="btn ${danger ? "danger" : "primary"}">${escapeHtml(submitText)}</button>
           </div>
         </form>
       </div>
@@ -237,7 +237,7 @@ export const initGlobalModalDismiss = () => {
     const openModals = [...document.querySelectorAll(".modal-backdrop")].filter((el) => !el.hidden);
     if (!openModals.length) return;
     e.preventDefault();
-    e.stopPropagation();
+    e.stopImmediatePropagation();
     closeBackdrop(openModals[openModals.length - 1]);
   });
 };

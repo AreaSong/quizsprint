@@ -98,7 +98,7 @@ export const bindAndRestoreExamInputs = (container, questions, answers, persistD
       });
       continue;
     }
-    const checkInputs = [...card.querySelectorAll("input[type=radio], input[type=checkbox]")];
+    const checkInputs = [...card.querySelectorAll(".er-opt-list input[type=radio], .er-opt-list input[type=checkbox]")];
     if (checkInputs.length) {
       const picked = new Set(saved);
       checkInputs.forEach((inp) => { inp.checked = picked.has(inp.value); });
@@ -109,10 +109,11 @@ export const bindAndRestoreExamInputs = (container, questions, answers, persistD
       fill.value = fill.classList.contains("er-essay") ? saved.join("\n\n") : (fill.classList.contains("er-lines") ? saved.join("\n") : saved.join(" | "));
     }
   }
-  container.querySelectorAll("input[type=radio], input[type=checkbox]").forEach((inp) => {
+  container.querySelectorAll(".er-opt-list input[type=radio], .er-opt-list input[type=checkbox]").forEach((inp) => {
     inp.addEventListener("change", () => {
-      const qid = inp.closest("[data-qid]").dataset.qid;
-      answers[qid] = [...container.querySelectorAll(`[data-qid="${CSS.escape(qid)}"] input:checked`)].map((i) => i.value);
+      const qid = inp.closest("[data-qid]")?.dataset.qid;
+      if (!qid) return;
+      answers[qid] = [...container.querySelectorAll(`[data-qid="${CSS.escape(qid)}"] .er-opt-list input:checked`)].map((i) => i.value);
       persistDraft();
     });
   });

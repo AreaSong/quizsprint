@@ -194,7 +194,9 @@ test("IP 黑白名单、自动防爆破、账号锁定解锁、在线会话并�
       headers: { "x-forwarded-for": "198.51.100.10", "x-client-meta": devA }
     });
     assert.equal(loginA1.status, 200);
-    const cookieA1 = String(loginA1.headers["Set-Cookie"] || "").split(";")[0];
+    const cookiesA1 = Array.isArray(loginA1.headers["Set-Cookie"]) ? loginA1.headers["Set-Cookie"] : [loginA1.headers["Set-Cookie"]];
+    const cookieA1 = String(cookiesA1.find((c) => String(c).startsWith("as_qb_user=")) || cookiesA1[0] || "").split(";")[0];
+    const devCookieA = String(cookiesA1.find((c) => String(c).startsWith("qs_dev_bind=")) || "").split(";")[0];
 
     // 设备 B 未授权被设备锁拦截
     const loginB = await call("POST", "/api/user/login", { username: "sec_stu", password: "Password1" }, {
@@ -203,12 +205,14 @@ test("IP 黑白名单、自动防爆破、账号锁定解锁、在线会话并�
     assert.equal(loginB.status, 403);
     assert.equal(loginB.payload.deviceLocked, true);
 
-    // 同设备 A 再次登录 → 触发 maxConcurrentPerUser=1 挤掉旧会话 cookieA1
+    // 同设备 A（携带服务端签发 HttpOnly 设备绑定 Cookie）再次登录 → 触发 maxConcurrentPerUser=1 挤掉旧会话 cookieA1
     const loginA2 = await call("POST", "/api/user/login", { username: "sec_stu", password: "Password1" }, {
+      cookie: devCookieA,
       headers: { "x-forwarded-for": "198.51.100.10", "x-client-meta": devA }
     });
     assert.equal(loginA2.status, 200);
-    const cookieA2 = String(loginA2.headers["Set-Cookie"] || "").split(";")[0];
+    const cookiesA2 = Array.isArray(loginA2.headers["Set-Cookie"]) ? loginA2.headers["Set-Cookie"] : [loginA2.headers["Set-Cookie"]];
+    const cookieA2 = String(cookiesA2.find((c) => String(c).startsWith("as_qb_user=")) || cookiesA2[0] || "").split(";")[0];
 
     const meOld = await call("GET", "/api/user/me", null, { cookie: cookieA1 });
     assert.equal(meOld.payload.user, null);

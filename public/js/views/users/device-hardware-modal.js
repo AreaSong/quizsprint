@@ -165,8 +165,6 @@ export const openHardwareInspectorModal = (item = {}, { title = "", isSelfProbe 
     if (e.target.closest(".js-dph-import")) { close(); onImport?.(item); return; }
     if (e.target.closest(".js-dph-ai")) { close(); await onAi?.(item); }
   }, { signal: ac.signal });
-
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); }, { signal: ac.signal });
 };
 
 /** 无需退出重登：实时透视当前管理员浏览器此刻采集到的全部零弹窗硬件与 HTTP 特征 */

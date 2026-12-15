@@ -150,10 +150,6 @@ export const openDeviceProfileReportModal = (item, { onCopy, onEdit, onDelete, o
       if (ok) close();
     }
   }, { signal: ac.signal });
-
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") close();
-  }, { signal: ac.signal });
 };
 
 const shortSpecChip = (raw = "", maxLen = 22) => {

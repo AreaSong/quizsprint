@@ -261,9 +261,10 @@ export const gradeInteractiveLab = (specOrQ, payloadOrRaw) => {
     }
     const ch = resolveDfdChallenge(spec);
     const faultKeys = Object.keys(ch.faults || {});
-    const found = [...new Set(Array.isArray(payload.foundIds) ? payload.foundIds : [])];
-    const matched = found.filter((id) => Boolean(ch.faults?.[id])).length;
-    const falsePos = found.filter((id) => !ch.faults?.[id]).length;
+    const faultSet = new Set(faultKeys);
+    const found = [...new Set((Array.isArray(payload.foundIds) ? payload.foundIds : []).map(String))];
+    const matched = found.filter((id) => faultSet.has(id)).length;
+    const falsePos = found.filter((id) => !faultSet.has(id)).length;
     const total = faultKeys.length || 1;
     const correct = matched === total && falsePos === 0;
     const ratio = Math.max(0, (matched - falsePos * 0.5) / total);
@@ -279,7 +280,8 @@ export const gradeInteractiveLab = (specOrQ, payloadOrRaw) => {
 
   if (spec.kind === "decision") {
     const caseDef = resolveDecisionCase(spec);
-    const cols = Array.isArray(payload.columns) ? payload.columns : [];
+    const cols = (Array.isArray(payload.columns) ? payload.columns : [])
+      .filter((c) => c && typeof c === "object" && Array.isArray(c.conds) && Array.isArray(c.acts));
     const equiv = verifyDecisionEquivalence(caseDef.columns, cols);
     const noDupOverlap = cols.length > 0
       && new Set(cols.map((c) => (c.conds || []).join(","))).size === cols.length

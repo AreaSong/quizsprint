@@ -224,7 +224,6 @@ export const openAnnouncementPopupModal = (item, { isPreview = false, totalCount
     if (ack && !isPreview) onAck?.(item);
   };
   backdrop._closeModal = () => close(true);
-  window.addEventListener("keydown", (e) => { if (e.key === "Escape") close(true); }, { signal: ac.signal });
   backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(true); }, { signal: ac.signal });
   backdrop.querySelectorAll("[data-ann-close]").forEach((b) => b.addEventListener("click", () => close(true), { signal: ac.signal }));
   backdrop.querySelector("#ann-pop-ack")?.addEventListener("click", () => close(true), { signal: ac.signal });
@@ -289,7 +288,6 @@ export const openAnnouncementCenterModal = (items = [], { activeId = "", info = 
   const ac = new AbortController();
   const close = () => { ac.abort(); backdrop.remove(); };
   backdrop._closeModal = close;
-  window.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); }, { signal: ac.signal });
   backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); }, { signal: ac.signal });
   backdrop.querySelectorAll("[data-ann-close]").forEach((b) => b.addEventListener("click", close, { signal: ac.signal }));
   backdrop.querySelectorAll(".js-ann-go").forEach((b) => b.addEventListener("click", () => {

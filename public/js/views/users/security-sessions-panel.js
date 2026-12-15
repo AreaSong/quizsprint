@@ -172,7 +172,7 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
   const statsEl = host.querySelector("#ses-stats");
   const kickAllBtn = host.querySelector("#ses-kick-all");
   const tbody = host.querySelector("#ses-tbody");
-  attachSearchSuggest(kwInput, {
+  const sesSuggest = attachSearchSuggest(kwInput, {
     getItems: () => buildSessionSuggestItems(allSessions),
     onSelect: () => draw(),
     onClear: () => draw(),
@@ -274,7 +274,7 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
 
   kwInput.addEventListener("input", draw, { signal });
   kwInput.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && kwInput.value) { e.preventDefault(); kwInput.value = ""; draw(); }
+    if (e.key === "Escape" && kwInput.value) { e.preventDefault(); kwInput.value = ""; sesSuggest?.syncClear(); draw(); }
   }, { signal });
   autoChk.addEventListener("change", () => {
     stopPoll();
@@ -289,7 +289,7 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
     const vals = await openFormDialog({
       title: "全员应急下线",
       description: "将立即强制下线除你当前本机会话以外的所有在线用户，其他用户均需重新登录。",
-      confirmText: "确认全员下线",
+      submitText: "确认全员下线",
       danger: true,
       fields: [
         {

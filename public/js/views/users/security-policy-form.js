@@ -12,7 +12,7 @@ export const renderIpRuleRows = (rules, totalAll = rules.length) => {
   }
   return rules.map((r) => `
     <tr>
-      <td><span class="qs-tag ${RULE_BADGE[r.ruleType] || ""}">${RULE_LABELS[r.ruleType] || r.ruleType}</span></td>
+      <td><span class="qs-tag ${RULE_BADGE[r.ruleType] || ""}">${escapeHtml(RULE_LABELS[r.ruleType] || r.ruleType)}</span></td>
       <td><code>${escapeHtml(r.cidr)}</code> ${r.source === "auto" ? '<span class="qs-tag qs-tag--warn">自动</span>' : ""}</td>
       <td class="muted-text">${escapeHtml(r.reason || "-")}</td>
       <td>${r.hitCount} 次</td>
@@ -32,7 +32,9 @@ const EVENT_LABELS = {
   exam_risk: "考场异常风险",
   high_audit: "高危管理操作",
   proxy_blocked: "代理/机房拦截",
-  bot_blocked: "脚本客户端拦截"
+  bot_blocked: "脚本客户端拦截",
+  api_key_probe_freeze: "API 密钥爆破冻结",
+  "2fa_failed": "2FA 校验失败"
 };
 
 export const getSecurityEventLabel = (eventType = "") => EVENT_LABELS[eventType] || eventType || "安全事件";

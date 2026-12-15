@@ -137,7 +137,7 @@ export const mountSecurityCenterPanel = async (host, { signal, onNavigate, prese
   const evKw = host.querySelector("#sec-ev-kw");
   const ruleCntEl = host.querySelector("#sp-rule-cnt");
   const evCntEl = host.querySelector("#sp-ev-cnt");
-  attachSearchSuggest(iprKw, {
+  const iprSuggest = attachSearchSuggest(iprKw, {
     getItems: () => buildIpRuleSuggestItems(allRules),
     onSelect: () => renderRules(),
     onClear: () => renderRules(),
@@ -262,7 +262,7 @@ export const mountSecurityCenterPanel = async (host, { signal, onNavigate, prese
   policyPane.addEventListener("submit", (e) => { if (e.target.id === "sec-policy-form") { e.preventDefault(); savePolicy(); } }, { signal });
   saveTopBtn.addEventListener("click", savePolicy, { signal });
   resetTopBtn?.addEventListener("click", () => {
-    policyPane.innerHTML = buildPolicyCardsHtml(savedPolicy, data.totpState);
+    policyPane.innerHTML = `${data.baseline ? renderBaselineItemsHtml(data.baseline) : ""}${buildPolicyCardsHtml(savedPolicy, data.totpState)}`;
     savedSnapshot = JSON.stringify(collectPolicyPayload(host));
     syncDirtyUi();
     showToast("已撤销未保存的安全策略改动", "");
@@ -286,7 +286,7 @@ export const mountSecurityCenterPanel = async (host, { signal, onNavigate, prese
     renderRules();
   }, { signal });
   iprKw?.addEventListener("input", renderRules, { signal });
-  iprKw?.addEventListener("keydown", (e) => { if (e.key === "Escape" && iprKw.value) { e.preventDefault(); iprKw.value = ""; renderRules(); } }, { signal });
+  iprKw?.addEventListener("keydown", (e) => { if (e.key === "Escape" && iprKw.value) { e.preventDefault(); iprKw.value = ""; iprSuggest?.syncClear(); renderRules(); } }, { signal });
 
   host.querySelector("#sec-ipr-form").addEventListener("submit", async (e) => {
     e.preventDefault();

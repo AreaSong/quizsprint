@@ -262,10 +262,6 @@ export const openImportProfileModal = (item, { onSaved, initialMode = "paste" } 
   rawEl?.addEventListener("input", () => {
     prevEl.innerHTML = renderPreviewSummaryHtml(rawEl.value);
   }, { signal: ac.signal });
-
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") close();
-  }, { signal: ac.signal });
 };
 
 /** 打开「设备机型库管理」弹窗，集中查阅所有已建档机型与记录时间 */
@@ -467,7 +463,6 @@ export const openDeviceProfileLibraryModal = async ({ onChanged, onPickDevice } 
     signal: ac.signal
   });
   qInput.addEventListener("input", () => { clearTimeout(t); t = setTimeout(loadList, 200); }, { signal: ac.signal });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); }, { signal: ac.signal });
 
   await loadList();
 };

@@ -118,7 +118,7 @@ const loadMyFeedbackList = async (modalEl, signal) => {
           return `
             <div class="about-fb-item">
               <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:4px;">
-                <div class="row-gap" style="gap:5px;"><span class="qs-tag">${escapeHtml(kLbl)}</span><span class="qs-tag ${st.tone ? `qs-tag--${st.tone}` : ""}">${st.label}</span></div>
+                <div class="row-gap" style="gap:5px;"><span class="qs-tag">${escapeHtml(kLbl)}</span><span class="qs-tag ${st.tone ? `qs-tag--${st.tone}` : ""}">${escapeHtml(st.label)}</span></div>
                 <span class="muted-text" style="font-size:0.74rem;">${escapeHtml(fmtShortTime(it.createdAt))}</span>
               </div>
               <div style="font-size:0.82rem;white-space:pre-wrap;word-break:break-word;line-height:1.52;">${escapeHtml(it.content)}</div>
