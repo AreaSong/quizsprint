@@ -26,8 +26,10 @@ export const filterDatalistOptions = (options, query, limit = 12) => {
 const enhanced = new WeakSet();
 let activeState = null;
 let initialized = false;
+let menuPointerActive = false;
 
 const closeMenu = () => {
+  menuPointerActive = false;
   if (!activeState) return;
   const { inp, menu } = activeState;
   menu.remove();
@@ -107,6 +109,10 @@ const renderMenu = (inp, { showAllOnExact = false } = {}) => {
   if (!menu._qsDlBound) {
     menu._qsDlBound = true;
     menu.addEventListener("mousedown", (e) => { e.preventDefault(); });
+    menu.addEventListener("pointerdown", () => { menuPointerActive = true; });
+    const releasePointer = () => { setTimeout(() => { menuPointerActive = false; }, 0); };
+    menu.addEventListener("pointerup", releasePointer);
+    menu.addEventListener("pointercancel", releasePointer);
   }
   menu.className = "qs-dl-menu";
   menu.setAttribute("role", "listbox");
@@ -154,7 +160,10 @@ const enhanceInput = (inp) => {
   inp.addEventListener("click", () => { if (!activeState || activeState.inp !== inp) renderMenu(inp, { showAllOnExact: true }); });
   inp.addEventListener("input", () => renderMenu(inp));
   inp.addEventListener("blur", () => {
-    setTimeout(() => { if (activeState?.inp === inp) closeMenu(); }, 100);
+    setTimeout(() => {
+      if (activeState?.inp !== inp || menuPointerActive) return;
+      if (!activeState.menu.contains(document.activeElement)) closeMenu();
+    }, 120);
   });
   inp.addEventListener("keydown", (e) => {
     if (!activeState || activeState.inp !== inp) {
@@ -217,7 +226,7 @@ export const initDatalistEnhance = () => {
   });
   mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["list", "value", "disabled", "readonly", "hidden"] });
 
-  document.addEventListener("mousedown", (e) => {
+  document.addEventListener("pointerdown", (e) => {
     if (!activeState) return;
     if (!activeState.menu.contains(e.target) && !activeState.inp.contains(e.target)) closeMenu();
   });

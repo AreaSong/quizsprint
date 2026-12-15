@@ -228,6 +228,7 @@ const enhanceSelect = (sel) => {
   btn.innerHTML = `<span class="qs-select-label"></span>${CHEVRON_SVG}`;
   sel.classList.add("qs-native-select");
   sel.tabIndex = -1;
+  sel.setAttribute("aria-hidden", "true");
   sel.after(btn);
   triggerMap.set(sel, btn);
   syncTrigger(sel);
@@ -306,8 +307,10 @@ export const initNiceSelects = () => {
     for (const m of muts) {
       const targetEl = m.target instanceof Element ? m.target : m.target?.parentElement;
       const ownerSel = targetEl ? targetEl.closest("select") : null;
-      if ((m.type === "attributes" || m.type === "characterData") && ownerSel) syncTrigger(ownerSel);
-      else if (m.type === "childList") {
+      if ((m.type === "attributes" || m.type === "characterData") && ownerSel) {
+        if (activeState?.sel === ownerSel && m.target !== ownerSel) closeMenu();
+        syncTrigger(ownerSel);
+      } else if (m.type === "childList") {
         if (ownerSel) {
           if (activeState?.sel === ownerSel) closeMenu();
           syncTrigger(ownerSel);
@@ -326,7 +329,7 @@ export const initNiceSelects = () => {
     attributeFilter: ["hidden", "disabled", "required", "class", "style", "title", "selected", "label", "aria-label", "data-qtype", "data-qs-tip"]
   });
 
-  document.addEventListener("mousedown", (e) => {
+  document.addEventListener("pointerdown", (e) => {
     if (!activeState) return;
     const inOwnLabel = Boolean(activeState.sel.labels && [...activeState.sel.labels].some((l) => l.contains(e.target)));
     if (!activeState.menu.contains(e.target) && !activeState.btn.contains(e.target) && !inOwnLabel) closeMenu();

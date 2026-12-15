@@ -211,7 +211,7 @@ const renderPopBody = (state) => {
     <div class="qs-date-grid">${cells.map((c) => {
       const dis = (minYmd && c.ymd < minYmd) || (maxYmd && c.ymd > maxYmd);
       const cls = ["qs-date-day", c.out ? "is-out" : "", c.ymd === todayYmd ? "is-today" : "", c.ymd === selYmd ? "is-selected" : ""].filter(Boolean).join(" ");
-      return `<button type="button" class="${cls}" data-ymd="${c.ymd}"${dis ? " disabled" : ""}>${c.day}</button>`;
+      return `<button type="button" class="${cls}" data-ymd="${c.ymd}" aria-label="${c.ymd}" aria-pressed="${c.ymd === selYmd ? "true" : "false"}"${c.ymd === todayYmd ? ' aria-current="date"' : ""}${dis ? " disabled" : ""}>${c.day}</button>`;
     }).join("")}</div>
     ${isDt ? `
       <div class="qs-date-time">
@@ -354,6 +354,7 @@ const enhanceDateInput = (inp) => {
   btn.innerHTML = `<span class="qs-date-label"></span>${CAL_SVG}`;
   inp.classList.add("qs-native-date");
   inp.tabIndex = -1;
+  inp.setAttribute("aria-hidden", "true");
   inp.after(btn);
   triggerMap.set(inp, btn);
   syncTrigger(inp);
@@ -403,7 +404,7 @@ const scanRoot = (root) => {
 };
 
 const bindGlobalPickerListeners = () => {
-  document.addEventListener("mousedown", (e) => {
+  document.addEventListener("pointerdown", (e) => {
     if (!activeState) return;
     const inOwnLabel = Boolean(activeState.inp.labels && [...activeState.inp.labels].some((l) => l.contains(e.target)));
     if (!activeState.pop.contains(e.target) && !activeState.btn.contains(e.target) && !inOwnLabel) closePicker();
@@ -460,8 +461,10 @@ export const initDatePickers = () => {
   const mo = new MutationObserver((muts) => {
     for (const m of muts) {
       if (m.type === "attributes") {
-        if (triggerMap.has(m.target)) syncTrigger(m.target);
-        else if (isTargetInput(m.target)) enhanceDateInput(m.target);
+        if (triggerMap.has(m.target)) {
+          syncTrigger(m.target);
+          if (activeState?.inp === m.target && (m.attributeName === "min" || m.attributeName === "max")) renderPopBody(activeState);
+        } else if (isTargetInput(m.target)) enhanceDateInput(m.target);
       } else if (m.type === "childList") {
         m.addedNodes.forEach((n) => scanRoot(n));
         m.removedNodes.forEach((n) => cleanupRemoved(n));

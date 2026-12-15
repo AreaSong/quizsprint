@@ -6,6 +6,10 @@
 ## [2.0.0] - 2026-12-07 00:13:52
 
 ### 全站大重构与体验焕新
+- **[2026-12-16 00:45:32] 全仓原生控件全链路复查与触屏/无障碍细节收口（pointerdown 收起 / 触屏联想防误关 / 色轮焦点环与读屏去重）**：
+  - **自研浮层触屏与动态同步加固**：将 `nice-select.js`、`date-picker.js` 与 `datalist-enhance.js` 的外部点击关闭事件统一由 `mousedown` 升级为 `pointerdown`（修复移动端空白处轻触不收起问题）；`datalist-enhance.js` 新增菜单指针态保护避免触屏滚动或慢点候选项时因 `blur` 抢先关闭浮层；`nice-select.js` 在展开态监听到子 `<option>`/`<optgroup>` 属性或文本变更时自动收起刷新，`date-picker.js` 在展开态动态变更 `min`/`max` 时实时重绘可选日期格并补齐日期格 `aria-label` / `aria-pressed` / `aria-current="date"`。
+  - **无障碍标签零遗漏与焦点/校验视觉闭环**：为隐藏原生 `.qs-native-select` 与 `.qs-native-date` 补齐 `aria-hidden="true"` 消除读屏重复播报；升级 `tooltip.js` 的 `stripOneTitle` 纳管独立 `checkbox` / `radio` 自动回填 `aria-label`，同步补齐个人中心每日目标开关与数字输入框的无障碍标签；修复外观抽屉 360° 主题色轮 `.accent-wheel-ring:focus-visible` 焦点环被 `::before` 遮罩裁切不可见的问题；`ui-controls.css` 新增 `.qs-toggle:has(.is-invalid) .qs-toggle-track` 联动红框，`form-validation.js` 补全 `time`/`month`/`week`/`file` 选择型必填文案。
+  - [仅管理] 补齐试题管理列表勾选框（`.row-chk`）、学员管理全选复选框（`#usr-check-all`）与规划检查器子任务复选框（`.js-qti-sub-chk`）的无障碍中文标签。
 - **[2026-12-16 00:15:17] 全仓原生控件深度巡检与自研边界缺陷收口（禁用提示恢复 / 日历钳制回读 / 重挂载自愈）**：
   - **禁用态按钮解释性提示零丢失**：在 `public/js/ui/tooltip.js` 新增轻量坐标命中辅助 `findDisabledTipAtPoint` 与按需容器监听，弥补浏览器不对 `:disabled` 控件派发 `pointerover` 导致剥离原生 `title` 后禁用原因气泡失声的问题，鼠标移入任意带显式说明的禁用按钮即可即时弹出自研主题气泡；同步扩充纯符号识别字符集（涵盖分栏符号）并为学习中心顶栏页签补齐 `:focus-visible` 焦点环。
   - **自研日期、下拉与联想控件生命周期闭环**：修复 `date-picker.js` 在 `datetime-local` 模式下点击受 `min`/`max` 时分约束的边界日期后弹窗时分框与实际钳制值脱节的问题；修复 `nice-select.js` 与 `date-picker.js` 在原生控件节点被移动或重新挂载回文档后未将触发按钮重新挂载导致控件消失的隐患，并同步透传 `aria-required` 无障碍属性；`nice-select.js` 拦截全禁用选项菜单下的 `Enter`/`Space` 防止误触发表单提交；`datalist-enhance.js` 候选项选定改由 `click` 触发防止移动端滚动误选，并补齐 `readonly`/`hidden` 动态变更自动收起。

@@ -98,11 +98,11 @@ const renderProfileTabHtml = (user, ctx) => {
         </div>
         <div class="acct-goal-ctrl">
           <span class="acct-goal-fields" id="acct-goal-fields">
-            <label class="acct-goal-input"><input type="number" id="acct-goal-q" min="1" max="500" value="30"><span>题/天</span></label>
-            <label class="acct-goal-input"><input type="number" id="acct-goal-m" min="1" max="600" value="30"><span>分/天</span></label>
+            <label class="acct-goal-input"><input type="number" id="acct-goal-q" min="1" max="500" value="30" aria-label="每日刷题目标（题/天）"><span>题/天</span></label>
+            <label class="acct-goal-input"><input type="number" id="acct-goal-m" min="1" max="600" value="30" aria-label="每日学习时长目标（分/天）"><span>分/天</span></label>
             <button type="button" id="acct-goal-save" class="qs-btn qs-btn--secondary qs-btn--sm">保存</button>
           </span>
-          <label class="qs-toggle" title="启用或关闭每日学习目标"><input id="acct-goal-enabled" class="qs-toggle-input" type="checkbox"><span class="qs-toggle-track" aria-hidden="true"></span></label>
+          <label class="qs-toggle" title="启用或关闭每日学习目标"><input id="acct-goal-enabled" class="qs-toggle-input" type="checkbox" aria-label="启用或关闭每日学习目标"><span class="qs-toggle-track" aria-hidden="true"></span></label>
         </div>
       </div>
       <label class="acct-pref-row">

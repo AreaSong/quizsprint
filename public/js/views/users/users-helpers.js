@@ -59,7 +59,7 @@ export const buildUsersShellHtml = (regPolicy, isSuperAdmin, activeTab = "accoun
         <table class="data-table mobile-card-table">
           <thead>
             <tr>
-              <th style="width:36px;"><input id="usr-check-all" class="manage-chk" type="checkbox" title="全选当前页"></th>
+              <th style="width:36px;"><input id="usr-check-all" class="manage-chk" type="checkbox" title="全选当前页" aria-label="全选当前页"></th>
               <th>用户名与状态</th>
               <th>昵称</th>
               <th>所属组织 / 班级</th>

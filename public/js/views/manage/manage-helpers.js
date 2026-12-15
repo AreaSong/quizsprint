@@ -240,7 +240,7 @@ export const buildQuestionListHtml = (pageEntries, selectedIds, isAdmin, keyword
       <details class="search-item manage-item" data-qid="${escapeHtml(q.id)}" ${expandedAll ? "open" : ""}>
         <summary class="search-summary">
           <div class="search-sum-main">
-            ${isAdmin ? `<label class="manage-chk-hit" title="选中此题"><input class="row-chk manage-chk" type="checkbox" ${selectedIds.has(q.id) ? "checked" : ""}></label>` : ""}
+            ${isAdmin ? `<label class="manage-chk-hit" title="选中此题"><input class="row-chk manage-chk" type="checkbox" aria-label="选中此题" ${selectedIds.has(q.id) ? "checked" : ""}></label>` : ""}
             <span class="type-pill search-type-col" data-qtype="${escapeHtml(q.type)}" title="${escapeHtml(fullTypeLabel)}">${escapeHtml(typeShort)}</span>
             <div class="search-title-col">
               <span class="search-q-title" title="${escapeHtml(summaryTitle)}">${highlightText(summaryTitle, keyword)}</span>

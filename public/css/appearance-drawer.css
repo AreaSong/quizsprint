@@ -181,7 +181,7 @@
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 17px), #000 calc(100% - 16px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 17px), #000 calc(100% - 16px));
 }
-.accent-wheel-ring:focus-visible::before { box-shadow: 0 0 0 2px var(--accent); }
+.accent-wheel-ring:focus-visible { box-shadow: 0 0 0 2px var(--accent), 0 0 0 5px var(--accent-soft); }
 .accent-wheel-knob {
   position: absolute;
   width: 15px;

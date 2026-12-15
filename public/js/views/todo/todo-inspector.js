@@ -266,7 +266,7 @@ export const mountTodoInspector = ({
     subCntEl.textContent = `${subtasks.filter((s) => s.done).length}/${subtasks.length}`;
     subListEl.innerHTML = subtasks.map((s, idx) => `
       <div class="qti-sub-row ${s.done ? "is-done" : ""}">
-        <input type="checkbox" class="qtp-chk js-qti-sub-chk" data-idx="${idx}" ${s.done ? "checked" : ""}>
+        <input type="checkbox" class="qtp-chk js-qti-sub-chk" data-idx="${idx}" aria-label="完成子任务：${escapeHtml(s.text)}" ${s.done ? "checked" : ""}>
         <span class="qti-sub-txt">${escapeHtml(s.text)}</span>
         <button type="button" class="cl-todo-op-btn is-bad js-qti-sub-rm" data-idx="${idx}" title="删除子任务" aria-label="删除子任务">×</button>
       </div>

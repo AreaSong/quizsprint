@@ -263,3 +263,61 @@ test("全仓原生控件深度收口契约：节点重挂载恢复、日历钳�
   assert.match(read("public/css/stats.css"), /\.learn-top-tab:focus-visible\s*\{[^}]*box-shadow:/);
   assert.match(read("public/css/device-profiles.css"), /button\.dp-badge-btn:focus-visible\s*\{\s*box-shadow:/);
 });
+
+test("stripOneTitle 剥离独立复选框/单选框原生 title 时自动回填 aria-label", () => {
+  const attrs = new Map([["title", "全选当前页"]]);
+  const chk = {
+    tagName: "INPUT",
+    type: "checkbox",
+    dataset: {},
+    textContent: "",
+    getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+    setAttribute: (k, v) => attrs.set(k, String(v)),
+    removeAttribute: (k) => attrs.delete(k),
+    matches: (sel) => sel.includes('input[type="checkbox"]'),
+    closest: () => null,
+    cloneNode: () => ({ textContent: "", querySelectorAll: () => [] })
+  };
+  stripOneTitle(chk);
+  assert.equal(chk.dataset.qsTip, "全选当前页");
+  assert.equal(chk.getAttribute("aria-label"), "全选当前页");
+  assert.equal(chk.dataset.qsAutoAria, "1");
+});
+
+test("formatValidityMessage 将 time/month/week/file 必填缺失统一格式化为「请选择」", () => {
+  for (const type of ["time", "month", "week", "file"]) {
+    const el = {
+      tagName: "INPUT",
+      type,
+      validity: { valueMissing: true },
+      getAttribute: (k) => (k === "aria-label" ? "测试项" : null)
+    };
+    assert.equal(formatValidityMessage(el), "请选择「测试项」");
+  }
+});
+
+test("全仓原生控件二次深度收口契约：隐藏原生节点无障碍去重、pointerdown 外部收起、触屏联想防失焦与色轮焦点环", () => {
+  const nsSrc = read("public/js/ui/nice-select.js");
+  assert.match(nsSrc, /sel\.setAttribute\("aria-hidden", "true"\)/);
+  assert.match(nsSrc, /activeState\?\.sel === ownerSel && m\.target !== ownerSel/);
+  assert.match(nsSrc, /document\.addEventListener\("pointerdown"/);
+
+  const dpSrc = read("public/js/ui/date-picker.js");
+  assert.match(dpSrc, /inp\.setAttribute\("aria-hidden", "true"\)/);
+  assert.match(dpSrc, /aria-pressed=/);
+  assert.match(dpSrc, /aria-current="date"/);
+  assert.match(dpSrc, /m\.attributeName === "min" \|\| m\.attributeName === "max"/);
+  assert.match(dpSrc, /document\.addEventListener\("pointerdown"/);
+
+  const dlSrc = read("public/js/ui/datalist-enhance.js");
+  assert.match(dlSrc, /menuPointerActive/);
+  assert.match(dlSrc, /document\.addEventListener\("pointerdown"/);
+
+  assert.match(read("public/css/ui-controls.css"), /\.qs-toggle:has\(\.is-invalid\) \.qs-toggle-track/);
+  assert.match(read("public/css/appearance-drawer.css"), /\.accent-wheel-ring:focus-visible\s*\{[^}]*box-shadow:/);
+  assert.match(read("public/js/views/account/account-view.js"), /id="acct-goal-enabled"[^>]*aria-label=/);
+  assert.match(read("public/js/views/account/account-view.js"), /id="acct-goal-q"[^>]*aria-label=/);
+  assert.match(read("public/js/views/manage/manage-helpers.js"), /row-chk manage-chk[^>]*aria-label="选中此题"/);
+  assert.match(read("public/js/views/todo/todo-inspector.js"), /js-qti-sub-chk[^>]*aria-label=/);
+  assert.match(read("public/js/views/users/users-helpers.js"), /id="usr-check-all"[^>]*aria-label="全选当前页"/);
+});

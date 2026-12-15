@@ -485,7 +485,8 @@ input.qs-sbox-input:autofill:focus,
 .is-invalid,
 .qs-sbox:has(.is-invalid),
 .search-input-wrap:has(.is-invalid),
-.acct-goal-input:has(.is-invalid) {
+.acct-goal-input:has(.is-invalid),
+.qs-toggle:has(.is-invalid) .qs-toggle-track {
   border-color: var(--bad) !important;
   box-shadow: 0 0 0 3px var(--bad-soft) !important;
 }

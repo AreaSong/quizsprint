@@ -36,7 +36,7 @@ export const formatValidityMessage = (el) => {
   const tag = name ? `「${name}」` : "该项";
   if (!v) return `${tag}填写不符合要求`;
   if (v.valueMissing) {
-    const isPick = el.tagName === "SELECT" || el.type === "checkbox" || el.type === "radio" || el.type === "date" || el.type === "datetime-local";
+    const isPick = el.tagName === "SELECT" || ["checkbox", "radio", "date", "datetime-local", "time", "month", "week", "file"].includes(el.type);
     return isPick ? `请选择${tag}` : `请填写${tag}`;
   }
   if (v.typeMismatch) {

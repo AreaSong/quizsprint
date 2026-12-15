@@ -155,7 +155,7 @@ export const findDisabledTipAtPoint = (container, clientX, clientY) => {
   return null;
 };
 
-const ICON_BTN_A11Y_SEL = "button, a, [role=\"button\"]";
+const ICON_BTN_A11Y_SEL = 'button, a, [role="button"], input[type="checkbox"], input[type="radio"]';
 
 /** 迁移并移除单个元素的原生 title，纯图标/纯符号按钮同步回填 aria-label 保障无障碍 */
 export const stripOneTitle = (el) => {
