@@ -6,6 +6,12 @@
 ## [2.0.0] - 2026-12-07 00:13:52
 
 ### 全站大重构与体验焕新
+- **[2026-12-15 09:17:04] [仅管理] 上线秒登异步硬件回填、5 分组全量硬件明细透视与本机实时采样自检弹窗**：
+  - [仅管理] **秒登异步硬件自动回填**：在 `session-heartbeat.js` 与 `session-store.mjs`（`enrichSessionClientMeta`）实现异步探测就绪静默补报，自动将刷新率、WebGPU、存储配额、电池与离线语音家族合并回写至当前在线会话与本次登录轨迹并重算硬件签名，彻底消除秒点登录漏采。
+  - [仅管理] **全量硬件明细与本机实时自检**：新增 `public/js/views/users/device-hardware-modal.js`，在登录轨迹展开行提供「完整硬件明细」5 大卡片分组透视弹窗，在「更多」菜单提供「查看本机实时采样指纹」（无需退出重登即刻实时查看当前浏览器全部零弹窗硬件与 HTTP 字段）；同步更新 `docs/ARCHITECTURE.md` 与 `scripts/seed-full/` 示例数据。
+- **[2026-12-15 09:09:12] [仅管理] 补全零弹窗全量标准终端/HTTP 硬件特征采集，收紧低置信复用防污染并优化展开行 IP 与悬浮卡展示**：
+  - [仅管理] **全量零弹窗标准硬件与 HTTP 特征扩展**：在 `client-hardware.js` 与 `device-telemetry.mjs` 新增窗口视口与副屏坐标（`viewport`/`outerWindow`/`winPos`/`displayMode`）、WebGL 全量上限参数（`MAX_RENDERBUFFER_SIZE`/`MAX_VIEWPORT_DIMS`/`MAX_COMBINED_TEXTURE_IMAGE_UNITS`/`GLSL`）、存储配额与 Chromium 无痕窗口倾向（`storage.estimate()`）、JS 堆上限（`jsHeapSizeLimit`）、音频硬件采样率（`sampleRate`）、H.264 硬解、6 项操作系统内置默认字体（不扫用户私有字体）、离线语音包 OS 家族、以及服务端 HTTP 头特征（`httpVersion`/`Accept-Language`/`Accept-Encoding`/`Sec-Fetch-*`/`Accept-CH` 扩展），同步升级跨平台字体/语音 UA 伪造交叉风控。
+  - [仅管理] **防污染复用门槛与展示精修**：仅对高辨识度硬件生成精确 `hardwareHash`，禁止低置信度或「未知/暂定」档案跨设备自动复用；登录轨迹展开行重新固定展示可点击反查的 IP/归属地、代理转发链与设备指纹 ID；列表胶囊去掉冗长 `复用·` 字样并按置信度自然分色，瘦身悬浮预览卡并同步补全单条/批量 AI 研判模板。
 - **[2026-12-15 08:50:16] [仅管理] 完善终端机型库全站交互闭环：公共 60ms 悬浮卡、硬件签名平滑同步、JSON 知识库迁移与审计词典强门禁**：
   - [仅管理] **全站四处机型徽标统一交互**：提炼 `public/js/ui/hover-card.js` 复用 60ms 极速悬浮预览卡；打通「登录轨迹 / 在线会话 / 多端会话弹窗 / 账号安全画像 / 已建档机型库」五处入口点击机型徽标直达完整研判报告，在线会话同步新增「未建档」快筛与「批量研判」按钮。
   - [仅管理] **批量研判智能过滤、硬件签名同步与 JSON 迁移**：批量研判默认跳过脚本/无有效硬件的空壳记录（支持开关展开）；新增 `POST /api/admin/device-profiles/sync-signature` 一键将旧档案平滑升级到最新完整硬件签名（保留首次记录时间），已建档机型库新增 JSON 知识库导出/导入（保留跨实例硬件签名）。

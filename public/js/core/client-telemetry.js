@@ -8,6 +8,8 @@ import {
   probeHighEntropyUaCh,
   probeMediaCodecs,
   probeRefreshRate,
+  probeStorageQuota,
+  probeVoiceFamily,
   probeWebGpuInfo
 } from "./client-hardware.js";
 
@@ -53,31 +55,46 @@ export const initClientTelemetry = () => {
   if (typeof window === "undefined" || cachedMeta) return;
   cachedMeta = { deviceId: getOrCreateDeviceId(), ...collectSyncHardwareSnapshot() };
   refreshHeader();
-  probeHighEntropyUaCh().then((hi) => {
-    if (!hi || !cachedMeta) return;
-    if (hi.platform) cachedMeta.platform = hi.platform;
-    if (hi.platformVersion) cachedMeta.platformVersion = hi.platformVersion;
-    if (hi.model) cachedMeta.model = hi.model;
-    if (hi.arch) cachedMeta.arch = hi.arch;
-    if (hi.bitness) cachedMeta.bitness = hi.bitness;
-    if (typeof hi.wow64 === "boolean") cachedMeta.wow64 = hi.wow64;
-    if (hi.formFactors?.length) cachedMeta.formFactors = hi.formFactors;
-    if (typeof hi.mobile === "boolean") cachedMeta.mobile = hi.mobile;
-    if (hi.browserFull) cachedMeta.browserFull = hi.browserFull;
-    refreshHeader();
-  }).catch(() => {});
-  probeRefreshRate().then((hz) => {
-    if (hz > 0 && cachedMeta) { cachedMeta.refreshHz = hz; refreshHeader(); }
-  }).catch(() => {});
-  probeWebGpuInfo().then((info) => {
-    if (info && cachedMeta) { cachedMeta.webgpu = info; refreshHeader(); }
-  }).catch(() => {});
-  probeBatterySummary().then((bat) => {
-    if (bat && cachedMeta) { cachedMeta.battery = bat; refreshHeader(); }
-  }).catch(() => {});
-  probeMediaCodecs().then((codecs) => {
-    if (codecs?.length && cachedMeta) { cachedMeta.codecs = codecs; refreshHeader(); }
-  }).catch(() => {});
+  const tasks = [
+    probeHighEntropyUaCh().then((hi) => {
+      if (!hi || !cachedMeta) return;
+      if (hi.platform) cachedMeta.platform = hi.platform;
+      if (hi.platformVersion) cachedMeta.platformVersion = hi.platformVersion;
+      if (hi.model) cachedMeta.model = hi.model;
+      if (hi.arch) cachedMeta.arch = hi.arch;
+      if (hi.bitness) cachedMeta.bitness = hi.bitness;
+      if (typeof hi.wow64 === "boolean") cachedMeta.wow64 = hi.wow64;
+      if (hi.formFactors?.length) cachedMeta.formFactors = hi.formFactors;
+      if (typeof hi.mobile === "boolean") cachedMeta.mobile = hi.mobile;
+      if (hi.browserFull) cachedMeta.browserFull = hi.browserFull;
+      refreshHeader();
+    }),
+    probeRefreshRate().then((hz) => {
+      if (hz > 0 && cachedMeta) { cachedMeta.refreshHz = hz; refreshHeader(); }
+    }),
+    probeWebGpuInfo().then((info) => {
+      if (info && cachedMeta) { cachedMeta.webgpu = info; refreshHeader(); }
+    }),
+    probeBatterySummary().then((bat) => {
+      if (bat && cachedMeta) { cachedMeta.battery = bat; refreshHeader(); }
+    }),
+    probeMediaCodecs().then((codecs) => {
+      if (codecs?.length && cachedMeta) { cachedMeta.codecs = codecs; refreshHeader(); }
+    }),
+    probeStorageQuota().then((st) => {
+      if (st && cachedMeta) {
+        cachedMeta.storageQuotaGb = st.storageQuotaGb;
+        cachedMeta.incognitoHint = st.incognitoHint;
+        refreshHeader();
+      }
+    }),
+    probeVoiceFamily().then((vf) => {
+      if (vf && cachedMeta) { cachedMeta.voiceFamily = vf; refreshHeader(); }
+    })
+  ];
+  Promise.allSettled(tasks).then(() => {
+    window.dispatchEvent(new Event("qs-telemetry-ready"));
+  });
 };
 
 export const getClientMetaHeaderValue = () => {

@@ -87,8 +87,9 @@ const formatDeviceBlockForBatch = (g, idx) => {
   const lines = [
     `### 设备 ${idx + 1}：deviceId=${l.deviceId}（覆盖 ${g.logCount} 条记录 / ${g.deviceCount} 个ID）`,
     `- 系统与浏览器：${[l.osDetail, l.browserDetail].filter(Boolean).join(" · ") || l.device || "未知"} | CH: platform=${m.platform || "-"} ver=${m.platformVersion || "-"} arch=${m.arch || "-"} model=${m.model || "-"}`,
-    `- 屏幕与输入：逻辑 ${disp.logical || "-"} @${disp.dpr || "-"}x → 物理 ${phys || "-"} (${ratio || "-"}) | 刷新率 ${m.refreshHz ? `${m.refreshHz}Hz` : "未采"} | 色域 ${m.colorGamut || "-"} | HDR=${m.hdr ? "是" : "-"} | 触控 ${formatTouchText(m)} | 外接屏=${m.isExtended === true ? "是" : (m.isExtended === false ? "否" : "-")}`,
-    `- 硬件与图形：${m.cores || "-"}核 / 报告${m.memory || "-"}GB | GPU: ${m.gpu || "未采"}${d.gpuPciId ? ` (PCI:${d.gpuPciId})` : ""}${m.webgpu ? ` | WebGPU: ${m.webgpu}` : ""} | 硬解: ${(m.codecs || []).join(",") || "-"} | 电源: ${m.battery ? formatBatteryText(m.battery) : "-"}`,
+    `- 屏幕与窗口：逻辑 ${disp.logical || "-"} @${disp.dpr || "-"}x → 物理 ${phys || "-"} (${ratio || "-"}) | 刷新率 ${m.refreshHz ? `${m.refreshHz}Hz` : "未采"} | 色域 ${m.colorGamut || "-"} | HDR=${m.hdr ? "是" : "-"} | 触控 ${formatTouchText(m)} | 视口 ${m.viewport || "-"} 坐标 ${m.winPos || "-"} 外接屏=${m.isExtended === true ? "是" : (m.isExtended === false ? "否" : "-")}`,
+    `- 硬件与存储：${m.cores || "-"}核 / 报告${m.memory || "-"}GB${m.jsHeapLimitMb ? ` / JS堆${m.jsHeapLimitMb}MB` : ""}${m.storageQuotaGb ? ` / 配额${m.storageQuotaGb}GB${m.incognitoHint ? "(疑似无痕)" : ""}` : ""} | GPU: ${m.gpu || "未采"}${d.gpuPciId ? ` (PCI:${d.gpuPciId})` : ""}${m.gpuMaxTex ? ` [Tex:${m.gpuMaxTex}/RB:${m.gpuMaxRb || "-"}/TU:${m.gpuTexUnits || "-"}]` : ""}${m.webgpu ? ` | WebGPU: ${m.webgpu}` : ""}`,
+    `- 音视频与防伪：硬解 ${(m.codecs || []).join(",") || "-"} | 音频 ${m.audioChannels || "-"}ch/${m.audioSampleRate ? `${m.audioSampleRate}Hz` : "-"} | 电源 ${m.battery ? formatBatteryText(m.battery) : "-"} | OS字体 ${(m.osFonts || []).join(",") || "-"} | 语音 ${m.voiceFamily || "-"} | HTTP ${m.httpVersion || "-"} ${m.secFetch || ""}`,
     `- 原始 UA：${l.userAgent || "-"}`
   ];
   return lines.join("\n");
@@ -97,8 +98,8 @@ const formatDeviceBlockForBatch = (g, idx) => {
 /** 生成脱敏的批量多设备 AI 研判提示词（要求精炼字段 + 全部候选机型 + 标准 JSON 数组） */
 export const buildBatchAiIdentifyPrompt = (groups = []) => [
   `你是一位精通电脑、手机、平板硬件规格与浏览器指纹分析的专家。下面共有 ${groups.length} 台脱敏后的未建档终端硬件特征，请逐一联网或结合规格库分析：`,
-  "1. 为每台设备给出最可能的主推断机型，以及**全部符合条件的候选机型与 1 句核心差异**（如同模具不同年份款/显卡/刷新率差异）；",
-  "2. specs.cpu / gpu / display / memory 请保持**精炼短参数**（每项 15~35 字，不要写长段散文），summary 与 riskNote 简洁明确；",
+  "1. 为每台设备给出最可能的主推断机型，以及**全部符合条件的候选机型与 1 句核心差异**（如同模具不同年份款/显卡/刷新率差异）；若缺少 GPU 与物理分辨率导致无法细分型号，请诚实将 confidence 设为“低”并用简洁形态命名（如 iPad），不要编造年份；",
+  "2. specs.cpu / gpu / display / memory 请保持**精炼短参数**（每项 12~30 字，直接写硬件名不要反复加“候选/推断”前缀），summary 与 riskNote 简洁明确；",
   "3. 务必保留每台设备对应的原始 `deviceId`，并在回复**最后**严格按下方 JSON 模板输出一个 ```json``` 代码块，便于系统一次性批量建档。",
   "",
   ...groups.map((g, i) => formatDeviceBlockForBatch(g, i)),

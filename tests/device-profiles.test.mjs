@@ -24,7 +24,7 @@ import {
   listDeviceProfiles,
   upsertDeviceProfile
 } from "../lib/stores/device-profile-store.mjs";
-import { createUserSession, listActiveSessions } from "../lib/stores/session-store.mjs";
+import { createUserSession, enrichSessionClientMeta, listActiveSessions } from "../lib/stores/session-store.mjs";
 import { createUserStore } from "../lib/stores/user-store.mjs";
 
 const encodeMeta = (obj) => Buffer.from(JSON.stringify(obj), "utf8").toString("base64");
@@ -435,6 +435,150 @@ test("设备机型路由仅允许超管访问并支持整段粘贴导入", async
   });
   assert.equal(kbImport.status, 200);
   assert.equal(kbImport.payload.profiles[0].hardwareHash, "HW-ABCDEF123456");
+
+  // 防污染回归：仅分辨率无 GPU/核数/内存的残缺指纹不生成精确 hardwareHash；低置信度或“暂定/未知”档案绝不自动复用到其他设备
+  const sparseHashes = computeHardwareHashes({
+    osDetail: "macOS 15.1",
+    deviceType: "pc",
+    clientMeta: { screen: "1440x900", dpr: 2 }
+  });
+  assert.equal(sparseHashes.hardwareHash, "");
+
+  const fullA = makeReq({
+    meta: {
+      deviceId: "DEV-LOW01",
+      platform: "macOS",
+      arch: "x86",
+      screen: "1440x900",
+      dpr: 2,
+      cores: 12,
+      memory: 16,
+      gpu: "AMD Radeon Pro 555X"
+    }
+  });
+  const fullB = makeReq({
+    meta: {
+      deviceId: "DEV-LOW02",
+      platform: "macOS",
+      arch: "x86",
+      screen: "1440x900",
+      dpr: 2,
+      cores: 12,
+      memory: 16,
+      gpu: "AMD Radeon Pro 555X"
+    }
+  });
+  const evLowA = recordLoginEvent(dir, fullA, { userId: "u11", username: "low_a", status: "success" });
+  recordLoginEvent(dir, fullB, { userId: "u12", username: "low_b", status: "success" });
+  upsertDeviceProfile(dir, {
+    deviceId: "DEV-LOW01",
+    hardwareHash: evLowA.telemetry.hardwareHash,
+    similarHash: evLowA.telemetry.similarHash,
+    primaryModel: "MacBook Pro 15-inch 2019 (暂定候选)",
+    confidence: "低",
+    source: "ai_paste",
+    recordedBy: "admin"
+  });
+  const lowLogA = listLoginLogs(dir, { userId: "u11", limit: 1 })[0];
+  const lowLogB = listLoginLogs(dir, { userId: "u12", limit: 1 })[0];
+  assert.equal(lowLogA.deviceProfile.matchType, "exact_device");
+  assert.equal(lowLogB.deviceProfile, null);
+
+  // 全量零弹窗硬件新字段 + HTTP 请求头采集 + 跨平台字体/语音 UA 伪造检测
+  const richReq = makeReq({
+    ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/158.0.0.0 Safari/537.36",
+    headers: {
+      "accept-language": "zh-CN,zh;q=0.9,en;q=0.8",
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "sec-fetch-site": "same-origin",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-dest": "empty"
+    },
+    meta: {
+      deviceId: "DEV-RICH01",
+      screen: "1800x1169",
+      viewport: "1440x900",
+      outerWindow: "1440x980",
+      winPos: "-1920,0",
+      dpr: 2,
+      cores: 12,
+      memory: 16,
+      jsHeapLimitMb: 4096,
+      storageQuotaGb: 3.2,
+      incognitoHint: true,
+      gpu: "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x0000A7A0) Direct3D11)",
+      gpuMaxTex: 16384,
+      gpuMaxRb: 16384,
+      gpuMaxVp: "32767x32767",
+      gpuTexUnits: 32,
+      audioChannels: 2,
+      audioSampleRate: 48000,
+      osFonts: ["PingFang SC", "Apple Color Emoji"],
+      voiceFamily: "Apple (42)"
+    }
+  });
+  richReq.httpVersion = "2.0";
+  const richTel = inspectClientTelemetry(richReq);
+  assert.equal(richTel.clientMeta.jsHeapLimitMb, 4096);
+  assert.equal(richTel.clientMeta.storageQuotaGb, 3.2);
+  assert.equal(richTel.clientMeta.incognitoHint, true);
+  assert.equal(richTel.clientMeta.audioSampleRate, 48000);
+  assert.equal(richTel.clientMeta.gpuMaxRb, 16384);
+  assert.equal(richTel.clientMeta.httpVersion, "2.0");
+  assert.equal(richTel.clientMeta.secFetch, "same-origin/cors/empty");
+  assert.ok(richTel.hardwareAnomalies.includes("终端指纹矛盾"));
+  const richPrompt = buildDeviceIdentifyPrompt(richTel);
+  assert.ok(richPrompt.includes("JS堆上限 4096MB"));
+  assert.ok(richPrompt.includes("疑似无痕模式"));
+  assert.ok(richPrompt.includes("48000Hz"));
+  assert.ok(richPrompt.includes("PingFang SC"));
+  assert.ok(richPrompt.includes("Apple (42)"));
+
+  // 秒登异步回填回归：首次登录缺失刷新率/存储配额/语音家族，后续心跳自动补齐在线会话与本次登录轨迹并更新硬件签名
+  const fastReq = makeReq({
+    meta: {
+      deviceId: "DEV-FAST01",
+      platform: "Windows",
+      arch: "x86",
+      screen: "1260x840",
+      dpr: 2,
+      cores: 16,
+      memory: 16,
+      gpu: "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x0000A7A0) Direct3D11)"
+    }
+  });
+  const fastTel = inspectClientTelemetry(fastReq);
+  const { sessionId: fastSid } = createUserSession(dir, {
+    user: { id: "u_fast", username: "fast_user", role: "student" },
+    ip: "203.0.113.55",
+    telemetry: fastTel
+  });
+  recordLoginEvent(dir, fastReq, { userId: "u_fast", username: "fast_user", status: "success", sessionId: fastSid });
+  const lateReq = makeReq({
+    meta: {
+      deviceId: "DEV-FAST01",
+      platform: "Windows",
+      arch: "x86",
+      screen: "1260x840",
+      dpr: 2,
+      refreshHz: 120,
+      touchPoints: 10,
+      cores: 16,
+      memory: 16,
+      gpu: "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x0000A7A0) Direct3D11)",
+      storageQuotaGb: 256.5,
+      voiceFamily: "Windows (12)"
+    }
+  });
+  const enriched = enrichSessionClientMeta(dir, fastSid, inspectClientTelemetry(lateReq));
+  assert.equal(enriched.updated, true);
+  const updatedSes = listActiveSessions(dir, { userId: "u_fast" })[0];
+  assert.equal(updatedSes.clientMeta.refreshHz, 120);
+  assert.equal(updatedSes.clientMeta.storageQuotaGb, 256.5);
+  assert.equal(updatedSes.clientMeta.voiceFamily, "Windows (12)");
+  const updatedLog = listLoginLogs(dir, { userId: "u_fast", limit: 1 })[0];
+  assert.equal(updatedLog.clientMeta.refreshHz, 120);
+  assert.equal(updatedLog.clientMeta.touchPoints, 10);
 
   const markers = readAdminChangelogMarkers(path.resolve("."));
   assert.ok(markers.length > 0);

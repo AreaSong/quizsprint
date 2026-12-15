@@ -118,12 +118,13 @@ export const buildClientAiIdentifyPrompt = (item = {}) => {
   const langs = Array.isArray(m.languages) && m.languages.length ? m.languages.join(", ") : (m.lang || "未采集");
   const codecs = Array.isArray(m.codecs) && m.codecs.length ? m.codecs.join(", ") : "未采集";
   const formFactors = Array.isArray(m.formFactors) && m.formFactors.length ? m.formFactors.join(", ") : "-";
+  const osFonts = Array.isArray(m.osFonts) && m.osFonts.length ? m.osFonts.join(", ") : "未采集";
   const anomalies = Array.isArray(d.anomalies) && d.anomalies.length ? d.anomalies.join("、") : "无";
 
   return [
     "你是一位精通电脑、手机、平板硬件规格与浏览器指纹分析的专家。请根据以下脱敏后的浏览器终端硬件特征，联网或结合硬件规格库综合分析：",
-    "1. 给出最可能的主推断机型，以及**全部符合条件的候选机型列表**（如不同年份款/相近尺寸/同模具型号），每条候选说明控制在 1 句核心差异内；",
-    "2. specs.cpu / gpu / display / memory 请保持**精炼短参数**（各 15~35 字，不要写长段散文），summary 与 riskNote 简洁明确；",
+    "1. 给出最可能的主推断机型，以及**全部符合条件的候选机型列表**（如不同年份款/相近尺寸/同模具型号），每条候选说明控制在 1 句核心差异内；若缺少 GPU 与物理分辨率导致无法细分具体型号，请诚实将 confidence 设为“低”并用简洁形态命名（如 iPad），不要编造年份；",
+    "2. specs.cpu / gpu / display / memory 请保持**精炼短参数**（各 12~30 字，直接写硬件名不要反复加“候选/推断”前缀），summary 与 riskNote 简洁明确；",
     "3. 请在回复**最后**严格按下方 JSON 模板输出一个 ```json``` 代码块（字段名不可更改，便于系统一键导入建档）。",
     "",
     "【终端脱敏硬件特征】",
@@ -132,15 +133,16 @@ export const buildClientAiIdentifyPrompt = (item = {}) => {
     `- 系统与浏览器：${[item.osDetail, item.browserDetail].filter(Boolean).join(" · ") || item.device || "未知"}`,
     `- Client Hints：platform=${m.platform || "-"} / ver=${m.platformVersion || "-"} / arch=${m.arch || "-"} ${m.bitness ? `${m.bitness}bit` : ""} / model=${m.model || "-"} / formFactors=${formFactors}`,
     `- 屏幕分辨率：逻辑 ${disp.logical || "未采集"} @${disp.dpr || "-"}x（缩放 ${scalePct || "-"}%）→ 推算物理像素 ${phys || "未采集"}（比例 ${ratio || "-"}）`,
-    `- 可用显示区：${m.availScreen || "未采集"} / 色深 ${m.colorDepth ? `${m.colorDepth}bit` : "未采集"} / 外接多屏：${fmtYesNo(m.isExtended, "是", "否")}`,
-    `- 屏幕素质：刷新率 ${m.refreshHz ? `${m.refreshHz}Hz` : "未采集"} / 色域 ${m.colorGamut || "未采集"} / HDR：${m.hdr ? "支持" : "未检测到"}`,
+    `- 窗口与多屏：可用区 ${m.availScreen || "-"} / 视口 ${m.viewport || "-"} / 窗口 ${m.outerWindow || "-"} / 坐标 ${m.winPos || "-"} / 色深 ${m.colorDepth ? `${m.colorDepth}bit` : "-"} / 外接多屏：${fmtYesNo(m.isExtended, "是", "否")}`,
+    `- 屏幕素质：刷新率 ${m.refreshHz ? `${m.refreshHz}Hz` : "未采集"} / 色域 ${m.colorGamut || "未采集"} / HDR：${m.hdr ? "支持" : "未检测到"}${m.displayMode ? ` / 模式 ${m.displayMode}` : ""}`,
     `- 触控与输入：触控点数 ${touchText} / pointer=${m.pointer || "-"} / any-pointer=${m.anyPointer || "-"} / hover=${m.hover || "-"}`,
-    `- CPU 与内存：${m.cores ? `${m.cores} 逻辑线程` : "未采集"} / 浏览器报告内存 ${m.memory ? `${m.memory}GB（注：浏览器常封顶 8/16GB）` : "未采集"}`,
+    `- CPU、内存与存储：${m.cores ? `${m.cores} 逻辑线程` : "未采集"} / 报告内存 ${m.memory ? `${m.memory}GB` : "未采集"}${m.jsHeapLimitMb ? ` / JS堆上限 ${m.jsHeapLimitMb}MB` : ""}${m.storageQuotaGb ? ` / 存储配额 ${m.storageQuotaGb}GB${m.incognitoHint ? "(疑似无痕)" : ""}` : ""}`,
     `- WebGL GPU：${m.gpu || "未采集"}${d.gpuPciId ? `（PCI ID: ${d.gpuPciId}）` : ""}${d.gpuLabel ? ` / 初步解码：${d.gpuLabel}` : ""}`,
-    `- WebGPU / 图形能力：${m.webgpu || "未采集"} / WebGL2=${fmtYesNo(m.webgl2)} / MaxTexture=${m.gpuMaxTex || "未采集"}`,
-    `- 编解码与音频：硬解能力 ${codecs} / 音频最大通道 ${m.audioChannels || "未采集"}`,
+    `- WebGPU 与图形上限：${m.webgpu || "未采集"} / WebGL2=${fmtYesNo(m.webgl2)} / MaxTex=${m.gpuMaxTex || "-"} / MaxRB=${m.gpuMaxRb || "-"} / MaxVP=${m.gpuMaxVp || "-"} / TexUnits=${m.gpuTexUnits || "-"}`,
+    `- 编解码与音频：硬解能力 ${codecs} / 音频 ${m.audioChannels || "-"}声道 ${m.audioSampleRate ? `${m.audioSampleRate}Hz` : ""}`,
+    `- 系统默认字体与语音家族：OS字体 ${osFonts} / 系统语音 ${m.voiceFamily || "未采集"}${m.hostApp ? ` / 宿主 ${m.hostApp}` : ""}`,
     `- 电池与电源形态：${formatBatteryText(m.battery)}`,
-    `- 时区与语言：${m.timezone || "未采集"} / ${langs}`,
+    `- 时区、语言与 HTTP 特征：${m.timezone || "未采集"} / ${langs}${m.httpVersion ? ` / HTTP/${m.httpVersion}` : ""}${m.acceptEncoding ? ` / Enc=${m.acceptEncoding}` : ""}${m.secFetch ? ` / Fetch=${m.secFetch}` : ""}`,
     `- 自动化/异常检测：webdriver=${m.webdriver ? "true" : "false"} / 系统标记：${anomalies}`,
     `- 原始 UA：${item.userAgent || "未采集"}`,
     "",
@@ -215,18 +217,20 @@ const shortenModelLabel = (model = "") => {
   return base.length > 26 ? `${base.slice(0, 25)}…` : base;
 };
 
-/** 渲染列表行/在线会话中显示的已建档机型小徽标（悬停触发 60ms 精致悬浮卡，clickable 时点击弹窗看完整报告） */
+/** 渲染列表行/在线会话中显示的已建档机型小徽标（按置信度分色，去掉冗长“复用·”字样，悬停触发 60ms 悬浮卡） */
 export const renderProfileBadgeHtml = (item = {}, { showTime = false, clickable = false, compact = false } = {}) => {
   const p = item.deviceProfile;
   if (!p?.primaryModel) return "";
   const isReuse = p.matchType === "exact_hardware";
   const recStr = formatShanghaiDateTime(p.recordedAt) || p.recordedAt || "-";
-  const prefix = isReuse ? "复用·" : "";
+  const isLow = p.confidence === "低" || /^(?:未知|暂定|无法)/.test(p.primaryModel);
+  const confCls = isLow ? "dp-badge--low" : (p.confidence === "高" ? "dp-badge--high" : "dp-badge--mid");
   const displayName = compact ? shortenModelLabel(p.primaryModel) : p.primaryModel;
+  const reuseSym = isReuse ? '<span class="dp-badge-sym" aria-hidden="true">≈</span>' : "";
   const shortTime = showTime && recStr !== "-" ? `<span class="dp-badge-time"> · ${escapeHtml(recStr.slice(5, 16))}</span>` : "";
-  const inner = `${escapeHtml(prefix + displayName)}${shortTime}`;
+  const inner = `${reuseSym}<span style="overflow:hidden;text-overflow:ellipsis;">${escapeHtml(displayName)}</span>${shortTime}`;
   const tipKey = item.id || item.deviceId || p.deviceId || "";
-  const cls = `dp-badge ${isReuse ? "dp-badge--reuse" : ""}${compact ? " dp-badge--compact" : ""}${clickable ? " dp-badge-btn js-dp-view" : ""} js-dp-tip-trigger`;
+  const cls = `dp-badge ${confCls}${isReuse ? " dp-badge--reuse" : ""}${compact ? " dp-badge--compact" : ""}${clickable ? " dp-badge-btn js-dp-view" : ""} js-dp-tip-trigger`;
   if (clickable && tipKey) {
     return `<button type="button" class="${cls}" data-lid="${escapeHtml(item.id || "")}" data-dp-tip-key="${escapeHtml(tipKey)}" aria-label="${escapeHtml(p.primaryModel)}">${inner}</button>`;
   }
@@ -280,40 +284,64 @@ const renderHardwareDetailHtml = (l) => {
   const ratio = d.aspectRatio || disp.ratio;
   const screenText = m.screen
     ? `${m.screen}${m.dpr ? ` @${m.dpr}x` : ""}${phys ? ` → ${phys}${ratio ? ` (${ratio})` : ""}` : ""}`
-    : "-";
+    : "";
   const dispExtra = [
     m.refreshHz ? `${m.refreshHz}Hz` : "",
     m.colorGamut ? m.colorGamut.toUpperCase() : "",
     m.hdr ? "HDR" : "",
-    m.isExtended === true ? "多屏" : ""
+    m.viewport ? `视口 ${m.viewport}` : "",
+    m.winPos ? `坐标 ${m.winPos}` : "",
+    m.isExtended === true ? "外接多屏" : ""
   ].filter(Boolean).join(" · ");
   const hwText = [
     m.cores ? `${m.cores}核` : "",
     m.memory ? `${m.memory}GB` : "",
+    m.jsHeapLimitMb ? `JS堆 ${m.jsHeapLimitMb}MB` : "",
+    m.storageQuotaGb ? `配额 ${m.storageQuotaGb}GB${m.incognitoHint ? "(疑似无痕)" : ""}` : "",
     typeof m.touchPoints === "number" ? formatTouchText(m) : "",
     m.battery ? formatBatteryText(m.battery) : "",
-    Array.isArray(m.codecs) && m.codecs.length ? m.codecs.join("/") : "",
     m.timezone || ""
-  ].filter(Boolean).join(" · ") || "-";
+  ].filter(Boolean).join(" · ");
   const gpuText = [
-    m.gpu || "-",
+    m.gpu || "",
     d.gpuLabel ? `[${d.gpuLabel}]` : "",
-    m.webgpu ? `WebGPU: ${m.webgpu}` : ""
+    m.webgpu ? `WebGPU: ${m.webgpu}` : "",
+    m.gpuMaxTex ? `Tex:${m.gpuMaxTex}${m.gpuMaxRb ? `/RB:${m.gpuMaxRb}` : ""}${m.gpuTexUnits ? `/TU:${m.gpuTexUnits}` : ""}` : ""
   ].filter(Boolean).join(" ");
+  const envCapText = [
+    Array.isArray(m.codecs) && m.codecs.length ? `硬解 ${m.codecs.join("/")}` : "",
+    m.audioChannels || m.audioSampleRate ? `音频 ${m.audioChannels || "-"}ch/${m.audioSampleRate ? `${m.audioSampleRate}Hz` : "-"}` : "",
+    Array.isArray(m.osFonts) && m.osFonts.length ? `OS字体 ${m.osFonts.join(",")}` : "",
+    m.voiceFamily ? `语音 ${m.voiceFamily}` : "",
+    m.httpVersion || m.secFetch ? [m.httpVersion ? `HTTP/${m.httpVersion}` : "", m.secFetch].filter(Boolean).join(" · ") : ""
+  ].filter(Boolean).join(" · ");
   const proxyText = Array.isArray(m.proxyChain) && m.proxyChain.length ? m.proxyChain.join(" → ") : "直连 / 无反代链";
   const chText = [m.platform, m.platformVersion, m.arch, m.model].filter(Boolean).join(" / ");
 
-  return `
-    <div class="ll-detail-grid">
-      <div><span class="muted-text">设备指纹 / 签名：</span><code>${escapeHtml(l.deviceId || "未采集")}</code>${l.hardwareHash ? ` <span class="muted-text">·</span> <code>${escapeHtml(l.hardwareHash)}</code>` : ""}</div>
-      <div><span class="muted-text">屏幕 / 物理推算：</span>${escapeHtml(screenText)}${dispExtra ? ` <span class="muted-text">(${escapeHtml(dispExtra)})</span>` : ""}</div>
-      <div><span class="muted-text">硬件与环境：</span>${escapeHtml(hwText)}</div>
-      <div><span class="muted-text">代理链${chText ? " / CH" : ""}：</span><code>${escapeHtml(proxyText)}</code>${chText ? ` <span class="muted-text">· ${escapeHtml(chText)}</span>` : ""}</div>
-      <div class="ll-detail-wide"><span class="muted-text">图形 / GPU：</span>${escapeHtml(gpuText)}</div>
-      ${l.reason ? `<div class="ll-detail-wide"><span class="muted-text">状态说明：</span>${escapeHtml(l.reason)}</div>` : ""}
-      <div class="ll-detail-wide"><span class="muted-text">原始 UA：</span><code style="word-break:break-all;">${escapeHtml(l.userAgent || "-")}</code></div>
-    </div>
-  `;
+  const ipHtml = l.ip && l.ip !== "unknown"
+    ? `<button type="button" class="ll-pick-link js-ll-pick" data-q="${escapeHtml(l.ip)}" title="点击筛选此 IP 登录记录"><code>${escapeHtml(l.ip)}</code></button>${l.location ? ` <span class="muted-text">· ${escapeHtml(l.location)}</span>` : ""}`
+    : '<span class="muted-text">未知 IP</span>';
+  const devIdHtml = l.deviceId
+    ? `<button type="button" class="ll-pick-link js-ll-pick" data-q="${escapeHtml(l.deviceId)}" title="点击反查该设备指纹登录过的所有账号"><code>${escapeHtml(l.deviceId)}</code></button>`
+    : '<span class="muted-text">未采集</span>';
+  const hwHashHtml = l.hardwareHash
+    ? ` <span class="muted-text">·</span> <button type="button" class="ll-pick-link js-ll-pick" data-q="${escapeHtml(l.hardwareHash)}" title="点击筛选全站同硬件签名记录"><code>${escapeHtml(l.hardwareHash)}</code></button>`
+    : "";
+
+  const cells = [
+    `<div><span class="muted-text">IP 与归属：</span>${ipHtml}</div>`,
+    `<div><span class="muted-text">代理转发链：</span><code>${escapeHtml(proxyText)}</code></div>`,
+    `<div><span class="muted-text">设备指纹：</span>${devIdHtml}${hwHashHtml}</div>`
+  ];
+  if (screenText) cells.push(`<div><span class="muted-text">屏幕与窗口：</span>${escapeHtml(screenText)}${dispExtra ? ` <span class="muted-text">(${escapeHtml(dispExtra)})</span>` : ""}</div>`);
+  if (hwText) cells.push(`<div><span class="muted-text">硬件与存储：</span>${escapeHtml(hwText)}</div>`);
+  if (chText) cells.push(`<div><span class="muted-text">Client Hints：</span>${escapeHtml(chText)}</div>`);
+  if (gpuText) cells.push(`<div class="ll-detail-wide"><span class="muted-text">图形 / GPU：</span>${escapeHtml(gpuText)}</div>`);
+  if (envCapText) cells.push(`<div class="ll-detail-wide"><span class="muted-text">音频 / 字体 / HTTP：</span>${escapeHtml(envCapText)}</div>`);
+  if (l.reason) cells.push(`<div class="ll-detail-wide"><span class="muted-text">状态说明：</span>${escapeHtml(l.reason)}</div>`);
+  if (l.userAgent) cells.push(`<div class="ll-detail-wide"><span class="muted-text">原始 UA：</span><code style="word-break:break-all;">${escapeHtml(l.userAgent)}</code></div>`);
+
+  return `<div class="ll-detail-grid">${cells.join("")}</div>`;
 };
 
 const renderCompactProfileBarHtml = (l) => {
@@ -366,6 +394,7 @@ export const renderEnhancedLogExpandRowHtml = (l) => `
         ${renderHardwareDetailHtml(l)}
         ${renderCompactProfileBarHtml(l)}
         <div class="row-gap" style="gap:6px;margin-top:8px;justify-content:flex-end;flex-wrap:wrap;">
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dp-hw" data-lid="${escapeHtml(l.id)}">完整硬件明细</button>
           ${l.username ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ll-pick" data-q="${escapeHtml(l.username)}">仅看此账号</button>` : ""}
           ${l.ip && l.ip !== "unknown" ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ll-pick" data-q="${escapeHtml(l.ip)}">仅看此 IP</button>` : ""}
           ${l.ip && l.ip !== "unknown" ? `<button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-ll-ban" data-ip="${escapeHtml(l.ip)}">封禁此 IP</button>` : ""}

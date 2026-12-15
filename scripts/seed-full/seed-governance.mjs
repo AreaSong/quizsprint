@@ -420,6 +420,25 @@ export const seedGovernanceAndSite = (db, dataDir, { usersByName }) => {
   appendContentUpdate(dataDir, { category: "题库", title: "补齐 10 大交互实验全预设模式（DFD 搭建 / 白盒陷阱 / OS 全模式）", detail: "支持 RR 调度、LRU 置换、SCAN 磁盘、动态分区与位示图换算" });
   appendContentUpdate(dataDir, { category: "考试", title: "发布 11 场全状态示例考试（含补考授权、超时会话与教师评语）", detail: "覆盖即将开考、进行中、口令+IP+PC 限考、班级定向与近 60 天历史趋势" });
   appendContentUpdate(dataDir, { category: "运维", title: "完成全站 27 张表 + 全功能扩展项测试数据灌库", detail: "含 180 天热力图、艾宾浩斯待复习、全分栏审计、10 类风控事件与公开路线图投票" });
+  // 预置 2 条高置信示例设备机型档案（演示登录轨迹/在线会话机型徽标、悬浮卡与完整研判报告）
+  db.prepare(`
+    INSERT OR REPLACE INTO device_profiles (
+      device_id, hardware_hash, similar_hash, primary_model, brand, category, confidence,
+      candidates_json, specs_json, risk_note, summary, source, hardware_snapshot_json,
+      recorded_by, recorded_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    "dev_admin_mac", "HW-SEEDMAC00001", "SIM-SEEDMAC00001", "Apple MacBook Pro 14 2024", "Apple", "笔记本电脑", "高",
+    JSON.stringify([
+      { model: "Apple MacBook Pro 14 2024 (M4 Pro 12核)", match: "高", note: "120Hz P3 屏 + Apple M4 Pro + 12 线程完全吻合" },
+      { model: "Apple MacBook Pro 14 2024 (M4 Pro 14核)", match: "低", note: "CPU 核心数高于报告的 12 线程" }
+    ]),
+    JSON.stringify({ cpu: "Apple M4 Pro · 12核 ARM64", gpu: "Apple M4 Pro 16核 GPU (Metal)", display: "14.2\" 3024×1964 · 120Hz · P3 · 非触控", memory: "24GB 统一内存（浏览器报告 16GB）" }),
+    "无虚拟化、软件渲染或 UA 伪造痕迹",
+    "高度符合 Apple MacBook Pro 14 英寸 M4 Pro 12 核基础版。",
+    "ai_paste", "{}", "admin", shiftIso(-3600000), shiftIso(-3600000)
+  );
+
   // 标记 admin 已读首条历史动态 + 紧急弹窗避免反复打扰，同时保留其余未读项
   if (cu1?.entry?.id) {
     markUserSeenUpdates(dataDir, uAdmin.id, [cu1.entry.id, "ann:ann_seed_urgent:1"]);

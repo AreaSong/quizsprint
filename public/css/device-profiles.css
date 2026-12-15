@@ -9,7 +9,7 @@
 .dp-badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   padding: 1px 8px;
   border-radius: 999px;
   font-size: 0.72rem;
@@ -24,10 +24,27 @@
   text-overflow: ellipsis;
 }
 
-.dp-badge--reuse {
+.dp-badge--mid {
   color: var(--ink);
-  background: color-mix(in srgb, var(--surface-soft) 80%, var(--accent-soft));
-  border-style: dashed;
+  background: color-mix(in srgb, var(--surface-soft) 72%, var(--accent-soft));
+  border-color: color-mix(in srgb, var(--accent) 18%, var(--line));
+}
+
+.dp-badge--low {
+  color: var(--muted);
+  background: color-mix(in srgb, var(--warn, #d97706) 8%, var(--surface-soft));
+  border: 1px dashed color-mix(in srgb, var(--warn, #d97706) 36%, var(--line));
+  font-weight: 500;
+}
+
+.dp-badge--reuse {
+  opacity: 0.92;
+}
+
+.dp-badge-sym {
+  font-size: 0.7rem;
+  opacity: 0.72;
+  flex-shrink: 0;
 }
 
 .dp-badge--compact {

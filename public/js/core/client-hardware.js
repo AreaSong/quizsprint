@@ -1,6 +1,14 @@
-/** 浏览器零弹窗、非侵入式标准硬件与环境特征采集（仅公开标准 API，不触发权限申请） */
+/** 浏览器零弹窗、非侵入式标准硬件与环境特征全量采集（仅公开标准 API，不触发任何权限弹窗） */
 
 const STANDARD_REFRESH_RATES = [60, 75, 90, 100, 120, 144, 165, 180, 240, 300, 360];
+const OS_DEFAULT_FONTS = [
+  "Segoe UI",
+  "Microsoft YaHei",
+  "PingFang SC",
+  "Apple Color Emoji",
+  "Ubuntu",
+  "Noto Sans CJK SC"
+];
 
 const safeMediaMatch = (query) => {
   try { return Boolean(window.matchMedia?.(query)?.matches); }
@@ -12,37 +20,57 @@ const readWebGlInfo = () => {
     const canvas = document.createElement("canvas");
     const gl2 = canvas.getContext("webgl2");
     const gl = gl2 || canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
-    if (!gl) return { gpu: "", gpuVendor: "", gpuMaxTex: 0, webgl2: false };
+    if (!gl) return { gpu: "", gpuVendor: "", gpuMaxTex: 0, gpuMaxRb: 0, gpuMaxVp: "", gpuTexUnits: 0, gpuGlsl: "", webgl2: false };
     const dbg = gl.getExtension("WEBGL_debug_renderer_info");
     const rawRenderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "") : "";
     const rawVendor = dbg ? String(gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) || "") : "";
     const maxTex = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE) || 0);
+    const maxRb = Number(gl.getParameter(gl.MAX_RENDERBUFFER_SIZE) || 0);
+    const vpDims = gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+    const maxVp = vpDims && vpDims.length >= 2 ? `${vpDims[0]}x${vpDims[1]}` : "";
+    const texUnits = Number(gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS) || 0);
+    const glsl = String(gl.getParameter(gl.SHADING_LANGUAGE_VERSION) || "").replace(/\s+/g, " ").trim().slice(0, 48);
     const gpu = rawRenderer.replace(/\s+/g, " ").trim().slice(0, 160);
     const gpuVendor = rawVendor.replace(/\s+/g, " ").trim().slice(0, 64);
     gl.getExtension("WEBGL_lose_context")?.loseContext?.();
-    return { gpu, gpuVendor, gpuMaxTex: maxTex, webgl2: Boolean(gl2) };
+    return { gpu, gpuVendor, gpuMaxTex: maxTex, gpuMaxRb: maxRb, gpuMaxVp: maxVp, gpuTexUnits: texUnits, gpuGlsl: glsl, webgl2: Boolean(gl2) };
   } catch {
-    return { gpu: "", gpuVendor: "", gpuMaxTex: 0, webgl2: false };
+    return { gpu: "", gpuVendor: "", gpuMaxTex: 0, gpuMaxRb: 0, gpuMaxVp: "", gpuTexUnits: 0, gpuGlsl: "", webgl2: false };
   }
 };
 
-const readDisplayAndInput = () => {
+const readDisplayAndWindow = () => {
   const sw = Number(window.screen?.width || 0);
   const sh = Number(window.screen?.height || 0);
   const aw = Number(window.screen?.availWidth || 0);
   const ah = Number(window.screen?.availHeight || 0);
+  const iw = Number(window.innerWidth || 0);
+  const ih = Number(window.innerHeight || 0);
+  const ow = Number(window.outerWidth || 0);
+  const oh = Number(window.outerHeight || 0);
+  const sx = Number.isFinite(Number(window.screenX)) ? Math.trunc(Number(window.screenX)) : null;
+  const sy = Number.isFinite(Number(window.screenY)) ? Math.trunc(Number(window.screenY)) : null;
   const colorGamut = safeMediaMatch("(color-gamut: rec2020)")
     ? "rec2020"
     : (safeMediaMatch("(color-gamut: p3)") ? "p3" : (safeMediaMatch("(color-gamut: srgb)") ? "srgb" : ""));
   const hasFine = safeMediaMatch("(any-pointer: fine)");
   const hasCoarse = safeMediaMatch("(any-pointer: coarse)");
-  const pointer = safeMediaMatch("(pointer: fine)")
-    ? "fine"
-    : (safeMediaMatch("(pointer: coarse)") ? "coarse" : "none");
+  const pointer = safeMediaMatch("(pointer: fine)") ? "fine" : (safeMediaMatch("(pointer: coarse)") ? "coarse" : "none");
   const anyPointer = hasFine && hasCoarse ? "fine+coarse" : (hasFine ? "fine" : (hasCoarse ? "coarse" : "none"));
+  const displayMode = safeMediaMatch("(display-mode: standalone)")
+    ? "standalone"
+    : (safeMediaMatch("(display-mode: fullscreen)") ? "fullscreen" : (safeMediaMatch("(display-mode: minimal-ui)") ? "minimal-ui" : "browser"));
+  const prefersContrast = safeMediaMatch("(prefers-contrast: more)")
+    ? "more"
+    : (safeMediaMatch("(prefers-contrast: less)") ? "less" : "");
+  const vpScale = Number(window.visualViewport?.scale || 0);
   return {
     screen: sw && sh ? `${sw}x${sh}` : "",
     availScreen: aw && ah ? `${aw}x${ah}` : "",
+    viewport: iw && ih ? `${iw}x${ih}` : "",
+    outerWindow: ow && oh ? `${ow}x${oh}` : "",
+    winPos: sx !== null && sy !== null ? `${sx},${sy}` : "",
+    vpScale: vpScale > 0 ? Math.round(vpScale * 100) / 100 : 1,
     dpr: Math.round((Number(window.devicePixelRatio || 1)) * 100) / 100,
     colorDepth: Number(window.screen?.colorDepth || 0),
     isExtended: typeof window.screen?.isExtended === "boolean" ? window.screen.isExtended : null,
@@ -52,31 +80,88 @@ const readDisplayAndInput = () => {
     pointer,
     anyPointer,
     hover: safeMediaMatch("(hover: hover)") ? "hover" : "none",
+    anyHover: safeMediaMatch("(any-hover: hover)") ? "hover" : "none",
+    displayMode,
+    prefersContrast,
+    reducedMotion: safeMediaMatch("(prefers-reduced-motion: reduce)"),
     colorScheme: safeMediaMatch("(prefers-color-scheme: dark)") ? "dark" : "light"
   };
 };
 
-const readAudioChannels = () => {
+const readAudioInfo = () => {
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (typeof Ctx !== "function") return 0;
+    if (typeof Ctx !== "function") return { audioChannels: 0, audioSampleRate: 0 };
     const ctx = new Ctx();
     const ch = Number(ctx.destination?.maxChannelCount || 0);
+    const sr = Number(ctx.sampleRate || 0);
     ctx.close?.().catch?.(() => {});
-    return Number.isFinite(ch) && ch > 0 ? Math.min(32, Math.trunc(ch)) : 0;
+    return {
+      audioChannels: Number.isFinite(ch) && ch > 0 ? Math.min(32, Math.trunc(ch)) : 0,
+      audioSampleRate: Number.isFinite(sr) && sr > 0 ? Math.min(384000, Math.trunc(sr)) : 0
+    };
   } catch {
-    return 0;
+    return { audioChannels: 0, audioSampleRate: 0 };
+  }
+};
+
+/** 仅检测 6 个主流操作系统内置默认字体（不枚举用户私装字体，零弹窗），用于识别真实系统与防 UA 伪造 */
+const probeOsDefaultFonts = () => {
+  try {
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return [];
+    const sample = "mmmmmmmmmmlli中文测试12345";
+    const bases = ["monospace", "sans-serif", "serif"];
+    const baseWidths = Object.fromEntries(bases.map((b) => {
+      ctx.font = `48px ${b}`;
+      return [b, ctx.measureText(sample).width];
+    }));
+    return OS_DEFAULT_FONTS.filter((font) => bases.some((b) => {
+      ctx.font = `48px "${font}", ${b}`;
+      return Math.abs(ctx.measureText(sample).width - baseWidths[b]) > 0.5;
+    }));
+  } catch {
+    return [];
+  }
+};
+
+const detectHostApp = () => {
+  const ua = String(navigator.userAgent || "");
+  if (/wxwork/i.test(ua)) return "WeCom";
+  if (/MicroMessenger/i.test(ua)) return "WeChat";
+  if (/DingTalk/i.test(ua)) return "DingTalk";
+  if (/Lark|Feishu/i.test(ua)) return "Feishu";
+  if (/AlipayClient/i.test(ua)) return "Alipay";
+  if (/aweme|BytedanceWebview/i.test(ua)) return "Douyin";
+  if (/discover\/|XiaoHongShu/i.test(ua)) return "Xiaohongshu";
+  if (/QQ\/[\d.]+/i.test(ua) && !/MQQBrowser/i.test(ua)) return "QQ";
+  return "";
+};
+
+const readIntlDetails = () => {
+  try {
+    const opt = Intl.DateTimeFormat().resolvedOptions();
+    return {
+      timezone: String(opt.timeZone || ""),
+      intlLocale: String(opt.locale || "").slice(0, 24),
+      calendar: String(opt.calendar || "").slice(0, 16)
+    };
+  } catch {
+    return { timezone: "", intlLocale: "", calendar: "" };
   }
 };
 
 export const collectSyncHardwareSnapshot = () => {
   const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-  const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; } })();
+  const intl = readIntlDetails();
   const langs = Array.isArray(navigator.languages)
     ? navigator.languages.map((x) => String(x || "").trim()).filter(Boolean).slice(0, 4)
     : [];
   const gl = readWebGlInfo();
-  const disp = readDisplayAndInput();
+  const disp = readDisplayAndWindow();
+  const audio = readAudioInfo();
+  const heapBytes = Number(window.performance?.memory?.jsHeapSizeLimit || 0);
   return {
     platform: navigator.userAgentData?.platform || "",
     platformVersion: "",
@@ -90,17 +175,27 @@ export const collectSyncHardwareSnapshot = () => {
     ...disp,
     cores: Number(navigator.hardwareConcurrency || 0),
     memory: Number(navigator.deviceMemory || 0),
+    jsHeapLimitMb: heapBytes > 0 ? Math.round(heapBytes / (1024 * 1024)) : 0,
     touchPoints: Number(navigator.maxTouchPoints || 0),
     ...gl,
     webgpu: "",
     refreshHz: 0,
-    audioChannels: readAudioChannels(),
+    ...audio,
     codecs: [],
     battery: null,
+    storageQuotaGb: 0,
+    incognitoHint: false,
+    osFonts: probeOsDefaultFonts(),
+    voiceFamily: "",
+    hostApp: detectHostApp(),
+    pdfViewer: typeof navigator.pdfViewerEnabled === "boolean" ? navigator.pdfViewerEnabled : null,
     netType: String(conn?.type && conn.type !== "unknown" ? conn.type : (conn?.effectiveType || "")),
     downlink: Number.isFinite(Number(conn?.downlink)) ? Math.round(Number(conn.downlink) * 10) / 10 : 0,
     rtt: Number.isFinite(Number(conn?.rtt)) ? Math.trunc(Number(conn.rtt)) : 0,
-    timezone: tz,
+    saveData: Boolean(conn?.saveData),
+    timezone: intl.timezone,
+    intlLocale: intl.intlLocale,
+    calendar: intl.calendar,
     tzOffset: new Date().getTimezoneOffset(),
     lang: String(navigator.language || ""),
     languages: langs,
@@ -124,7 +219,6 @@ export const probeRefreshRate = () => new Promise((resolve) => {
   const deltas = [];
   let prev = 0;
   let frames = 0;
-  const maxFrames = 11;
   const step = (ts) => {
     if (document.visibilityState && document.visibilityState !== "visible") return resolve(0);
     if (prev > 0) {
@@ -133,11 +227,10 @@ export const probeRefreshRate = () => new Promise((resolve) => {
     }
     prev = ts;
     frames += 1;
-    if (frames >= maxFrames) {
+    if (frames >= 11) {
       if (deltas.length < 4) return resolve(0);
       deltas.sort((a, b) => a - b);
-      const mid = deltas[Math.floor(deltas.length / 2)];
-      return resolve(snapRefreshRate(1000 / mid));
+      return resolve(snapRefreshRate(1000 / deltas[Math.floor(deltas.length / 2)]));
     }
     window.requestAnimationFrame(step);
   };
@@ -176,9 +269,7 @@ export const probeWebGpuInfo = async () => {
     if (!adapter) return "";
     const info = adapter.info || (typeof adapter.requestAdapterInfo === "function" ? await adapter.requestAdapterInfo() : null);
     if (!info) return "";
-    const parts = [info.vendor, info.architecture, info.device, info.description]
-      .map((s) => String(s || "").trim())
-      .filter(Boolean);
+    const parts = [info.vendor, info.architecture, info.device, info.description].map((s) => String(s || "").trim()).filter(Boolean);
     return [...new Set(parts)].join(" · ").slice(0, 120);
   } catch {
     return "";
@@ -205,7 +296,8 @@ export const probeMediaCodecs = async () => {
     const tests = [
       ["av1", 'video/mp4; codecs="av01.0.04M.08"'],
       ["hevc", 'video/mp4; codecs="hvc1.1.6.L93.B0"'],
-      ["vp9", 'video/webm; codecs="vp09.00.10.08"']
+      ["vp9", 'video/webm; codecs="vp09.00.10.08"'],
+      ["h264", 'video/mp4; codecs="avc1.640028"']
     ];
     const results = await Promise.all(tests.map(async ([name, contentType]) => {
       try {
@@ -223,3 +315,49 @@ export const probeMediaCodecs = async () => {
     return [];
   }
 };
+
+/** 零弹窗探测存储配额（辅助判断磁盘容量档位与 Chromium 无痕/隐私窗口） */
+export const probeStorageQuota = async () => {
+  try {
+    if (typeof navigator.storage?.estimate !== "function") return null;
+    const est = await navigator.storage.estimate();
+    const quotaBytes = Number(est?.quota || 0);
+    if (!Number.isFinite(quotaBytes) || quotaBytes <= 0) return null;
+    const gb = Math.round((quotaBytes / (1024 ** 3)) * 10) / 10;
+    const isChromium = Boolean(window.chrome || /Chrome|Edg\//i.test(navigator.userAgent || ""));
+    const incognitoHint = Boolean(isChromium && gb > 0 && gb < 10);
+    return { storageQuotaGb: gb, incognitoHint };
+  } catch {
+    return null;
+  }
+};
+
+/** 零弹窗归类系统内置离线语音家族（仅提取 OS 家族与数量，用于防 UA 伪造） */
+export const probeVoiceFamily = () => new Promise((resolve) => {
+  try {
+    const synth = window.speechSynthesis;
+    if (!synth || typeof synth.getVoices !== "function") return resolve("");
+    const classify = (voices) => {
+      if (!Array.isArray(voices) || !voices.length) return "";
+      const names = voices.map((v) => `${v?.name || ""} ${v?.voiceURI || ""}`).join(" ");
+      const fams = [];
+      if (/Microsoft\s/i.test(names)) fams.push("Windows");
+      if (/com\.apple\.|Tingting|Sinji|Meijia|Samantha|Eddy|Flo/i.test(names)) fams.push("Apple");
+      if (/Google\s|Android/i.test(names)) fams.push("Google");
+      if (/espeak|RHVoice|Speech Dispatcher/i.test(names)) fams.push("Linux");
+      return `${fams.length ? fams.join("/") : "Other"} (${voices.length})`;
+    };
+    const immediate = classify(synth.getVoices());
+    if (immediate) return resolve(immediate);
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      resolve(classify(synth.getVoices()));
+    };
+    synth.addEventListener?.("voiceschanged", finish, { once: true });
+    setTimeout(finish, 400);
+  } catch {
+    resolve("");
+  }
+});

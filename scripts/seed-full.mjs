@@ -53,6 +53,7 @@ const clearBusinessTables = (db, preservedAdminId) => {
     "user_feedback",
     "user_sessions",
     "user_trusted_devices",
+    "device_profiles",
     "scoped_api_keys",
     "invite_codes",
     "ip_rules",

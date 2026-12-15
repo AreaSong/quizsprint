@@ -57,8 +57,10 @@ const renderRawHwDetailsHtml = (item = {}) => {
     ["系统与浏览器", [item.deviceModel, item.osDetail, item.browserDetail].filter(Boolean).join(" · ")],
     ["物理显示", phys ? `${m.screen} @${m.dpr || 1}x → ${phys}${d.aspectRatio || disp.ratio ? ` (${d.aspectRatio || disp.ratio})` : ""}` : (m.screen || "")],
     ["刷新率 / 色域 / 触控", [m.refreshHz ? `${m.refreshHz}Hz` : "", m.colorGamut ? m.colorGamut.toUpperCase() : "", m.hdr ? "HDR" : "", formatTouchText(m)].filter(Boolean).join(" · ")],
-    ["核数 / 内存 / 电源", [m.cores ? `${m.cores}核` : "", m.memory ? `${m.memory}GB` : "", m.battery ? formatBatteryText(m.battery) : ""].filter(Boolean).join(" · ")],
-    ["WebGL / WebGPU", [m.gpu, m.webgpu ? `WebGPU: ${m.webgpu}` : ""].filter(Boolean).join(" / ")]
+    ["窗口与多屏", [m.viewport ? `视口 ${m.viewport}` : "", m.outerWindow ? `窗口 ${m.outerWindow}` : "", m.winPos ? `坐标 ${m.winPos}` : "", m.isExtended === true ? "外接多屏" : ""].filter(Boolean).join(" · ")],
+    ["核数 / 内存 / 存储", [m.cores ? `${m.cores}核` : "", m.memory ? `${m.memory}GB` : "", m.jsHeapLimitMb ? `JS堆 ${m.jsHeapLimitMb}MB` : "", m.storageQuotaGb ? `配额 ${m.storageQuotaGb}GB${m.incognitoHint ? "(疑似无痕)" : ""}` : "", m.battery ? formatBatteryText(m.battery) : ""].filter(Boolean).join(" · ")],
+    ["WebGL / WebGPU", [m.gpu, m.gpuMaxTex ? `Tex:${m.gpuMaxTex}/RB:${m.gpuMaxRb || "-"}/TU:${m.gpuTexUnits || "-"}` : "", m.webgpu ? `WebGPU: ${m.webgpu}` : ""].filter(Boolean).join(" / ")],
+    ["音频 / 字体 / 语音 / HTTP", [m.audioSampleRate ? `${m.audioChannels || "-"}ch/${m.audioSampleRate}Hz` : "", Array.isArray(m.osFonts) && m.osFonts.length ? `OS字体:${m.osFonts.join(",")}` : "", m.voiceFamily ? `语音:${m.voiceFamily}` : "", m.httpVersion ? `HTTP/${m.httpVersion}` : "", m.secFetch || ""].filter(Boolean).join(" · ")]
   ].filter(([, v]) => v);
   if (!rows.length) return "";
   return `
@@ -154,9 +156,13 @@ export const openDeviceProfileReportModal = (item, { onCopy, onEdit, onDelete, o
   }, { signal: ac.signal });
 };
 
-const shortSpecChip = (raw = "", maxLen = 28) => {
-  const s = String(raw || "").trim().split(/[，。,；;\n]/)[0].trim();
-  return s.length > maxLen ? `${s.slice(0, maxLen - 1)}…` : s;
+const shortSpecChip = (raw = "", maxLen = 22) => {
+  const cleaned = String(raw || "")
+    .trim()
+    .replace(/^(?:候选|推断|可能为?|大约|约|疑似|实际)\s*/g, "")
+    .split(/[，。,；;\n]/)[0]
+    .trim();
+  return cleaned.length > maxLen ? `${cleaned.slice(0, maxLen - 1)}…` : cleaned;
 };
 
 const renderHoverProfileCardHtml = (item) => {
@@ -164,51 +170,49 @@ const renderHoverProfileCardHtml = (item) => {
   if (!p?.primaryModel) return "";
   const isReuse = p.matchType === "exact_hardware";
   const recStr = formatShanghaiDateTime(p.recordedAt) || p.recordedAt || "-";
-  const updStr = formatShanghaiDateTime(p.updatedAt) || p.updatedAt || recStr;
   const candsCnt = Array.isArray(p.candidates) ? p.candidates.length : 0;
   const confTone = p.confidence === "高" ? "qs-tag--ok" : (p.confidence === "低" ? "qs-tag--warn" : "");
   const sp = p.specs || {};
+  const d = item.hardwareDecoded || {};
   const chips = [
-    shortSpecChip(sp.cpu, 24),
-    shortSpecChip(sp.gpu, 24),
-    shortSpecChip(sp.memory, 20),
-    item.clientMeta?.refreshHz ? `${item.clientMeta.refreshHz}Hz` : ""
-  ].filter(Boolean).slice(0, 3);
+    shortSpecChip(sp.cpu, 20),
+    d.physicalScreen ? `${d.physicalScreen}${item.clientMeta?.refreshHz ? ` ${item.clientMeta.refreshHz}Hz` : ""}` : shortSpecChip(sp.memory, 18)
+  ].filter(Boolean).slice(0, 2);
+  const srcShort = isReuse ? `复用自 ${p.matchedFromDeviceId}` : (p.sourceLabel || "外部 AI 导入");
   return `
-    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--line);">
-      <strong style="font-size:0.83rem;line-height:1.35;color:var(--ink);word-break:break-word;">${escapeHtml(p.primaryModel)}</strong>
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding-bottom:7px;border-bottom:1px solid var(--line);">
+      <strong style="font-size:0.82rem;line-height:1.35;color:var(--ink);word-break:break-word;">${escapeHtml(p.primaryModel)}</strong>
       <span class="qs-tag ${confTone}" style="font-size:0.68rem;flex-shrink:0;">${escapeHtml(p.confidence || "中")}</span>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px;">
-      <div style="padding:7px 9px;border-radius:8px;background:var(--surface-2,var(--surface-soft));border:1px solid var(--line);">
-        <div class="muted-text" style="font-size:0.69rem;margin-bottom:2px;">品牌与形态</div>
-        <div style="font-size:0.8rem;font-weight:700;color:var(--ink);">${escapeHtml([p.brand, p.category].filter(Boolean).join(" · ") || "已建档终端")}</div>
-        <div class="muted-text" style="font-size:0.68rem;margin-top:2px;">${escapeHtml(isReuse ? `同硬件复用 (${p.matchedFromDeviceId})` : (p.sourceLabel || "外部 AI 导入"))}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+      <div style="padding:7px 9px;border-radius:8px;background:var(--surface-2,var(--surface-soft));border:1px solid var(--line);min-width:0;">
+        <div class="muted-text" style="font-size:0.68rem;margin-bottom:2px;">品牌与来源</div>
+        <div style="font-size:0.79rem;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml([p.brand, p.category].filter(Boolean).join(" · ") || "已建档终端")}</div>
+        <div class="muted-text" style="font-size:0.68rem;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(srcShort)}</div>
       </div>
-      <div style="padding:7px 9px;border-radius:8px;background:var(--surface-2,var(--surface-soft));border:1px solid var(--line);">
-        <div class="muted-text" style="font-size:0.69rem;margin-bottom:2px;">候选机型</div>
-        <div style="font-size:0.8rem;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;">${candsCnt > 0 ? `共 ${candsCnt} 款` : "单一结论"}</div>
-        <div style="font-size:0.68rem;margin-top:2px;color:var(--accent);">点击徽标看完整报告</div>
+      <div style="padding:7px 9px;border-radius:8px;background:var(--surface-2,var(--surface-soft));border:1px solid var(--line);min-width:0;">
+        <div class="muted-text" style="font-size:0.68rem;margin-bottom:2px;">研判候选</div>
+        <div style="font-size:0.79rem;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;">${candsCnt > 1 ? `共 ${candsCnt} 款` : "单一结论"}</div>
+        <div style="font-size:0.68rem;margin-top:2px;color:var(--accent);white-space:nowrap;">点击徽标看完整报告</div>
       </div>
     </div>
     ${chips.length ? `
-      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;">
-        ${chips.map((c) => `<span style="font-size:0.7rem;padding:2px 7px;border-radius:999px;background:var(--surface-2,var(--surface-soft));border:1px solid var(--line);color:var(--ink-2,var(--ink));">${escapeHtml(c)}</span>`).join("")}
+      <div style="display:flex;gap:5px;margin-top:7px;overflow:hidden;">
+        ${chips.map((c) => `<span style="font-size:0.69rem;padding:2px 7px;border-radius:999px;background:var(--surface-2,var(--surface-soft));border:1px solid var(--line);color:var(--ink-2,var(--ink));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(c)}</span>`).join("")}
       </div>
     ` : ""}
-    <div style="margin-top:9px;padding-top:8px;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:3px;font-size:0.72rem;font-variant-numeric:tabular-nums;">
+    <div style="margin-top:8px;padding-top:7px;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:2px;font-size:0.71rem;font-variant-numeric:tabular-nums;">
       <div style="display:flex;justify-content:space-between;gap:10px;"><span class="muted-text">首次记录</span><span style="color:var(--ink-2,var(--ink));">${escapeHtml(recStr)}</span></div>
-      ${updStr !== recStr ? `<div style="display:flex;justify-content:space-between;gap:10px;"><span class="muted-text">最近更新</span><span style="color:var(--ink-2,var(--ink));">${escapeHtml(updStr)}</span></div>` : ""}
-      <div style="display:flex;justify-content:space-between;gap:10px;"><span class="muted-text">设备指纹</span><code style="font-size:0.71rem;">${escapeHtml(item.deviceId || p.deviceId || "-")}</code></div>
+      <div style="display:flex;justify-content:space-between;gap:10px;"><span class="muted-text">设备指纹</span><code style="font-size:0.7rem;">${escapeHtml(item.deviceId || p.deviceId || "-")}</code></div>
     </div>
   `;
 };
 
-/** 挂载与「在线会话活跃度」同款的 60ms 极速悬浮机型预览卡（彻底取代丑陋原生 title） */
+/** 挂载与「在线会话活跃度」同款的 60ms 极速悬浮机型预览卡（紧凑扁平防遮挡） */
 export const attachDeviceProfileHoverCard = (container, resolveItemByKey, { signal } = {}) =>
   attachHoverCard(container, {
     selector: ".js-dp-tip-trigger",
-    width: 316,
+    width: 336,
     signal,
     renderHtml: (el) => {
       const item = resolveItemByKey(el.dataset.dpTipKey || "");

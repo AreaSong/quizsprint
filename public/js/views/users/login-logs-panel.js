@@ -21,6 +21,7 @@ import {
   syncProfileSignatureForRecord
 } from "./device-profile-modal.js";
 import { dedupeUnprofiledLogs, openBatchIdentifyModal } from "./device-profile-batch-modal.js";
+import { openCurrentClientTelemetryModal, openHardwareInspectorModal } from "./device-hardware-modal.js";
 import { attachDeviceProfileHoverCard } from "./device-profile-report-modal.js";
 
 const formatCompactDevice = (item) => {
@@ -147,7 +148,7 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
           <option value="168">近 7 天</option>
           <option value="720">近 30 天</option>
         </select>
-        <input id="ll-kw" type="search" placeholder="筛选账号 / IP / 机型 / GPU / 硬件ID…" style="min-width:210px;height:32px;padding:0 10px;font-size:0.8125rem;">
+        <input id="ll-kw" type="search" placeholder="搜账号 / IP / 机型 / GPU…" style="min-width:200px;height:32px;padding:0 10px;font-size:0.8125rem;">
         <button type="button" id="ll-batch-btn" class="qs-btn qs-btn--secondary qs-btn--sm js-ll-detail-only" title="按硬件签名去重，一键复制全部未建档设备给 AI 并批量建档">批量研判</button>
         <button type="button" id="ll-reset" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>重置筛选</button>
         <button type="button" id="ll-refresh" class="qs-btn qs-btn--secondary qs-btn--sm">刷新</button>
@@ -156,6 +157,7 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
           label: "更多",
           buttonClass: "qs-btn qs-btn--ghost qs-btn--sm",
           items: [
+            { value: "self_probe", label: "查看本机实时采样指纹" },
             { value: "batch", label: "批量研判未建档设备" },
             { value: "profiles", label: "管理已建档机型库" },
             { value: "backfill", label: "补查未知 IP 归属地" },
@@ -305,6 +307,19 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
   };
 
   tbody.addEventListener("click", async (e) => {
+    const hwBtn = e.target.closest(".js-dp-hw");
+    if (hwBtn) {
+      e.stopPropagation();
+      const target = allDetailLogs.find((x) => x.id === hwBtn.dataset.lid);
+      if (target) {
+        openHardwareInspectorModal(target, {
+          onCopy: (item) => copyAiPromptForRecord(item),
+          onImport: (item) => openImportProfileModal(item, { onSaved: () => reload(true) }),
+          onAi: (item) => runBuiltinAiIdentify(item, { onSaved: () => reload(true) })
+        });
+      }
+      return;
+    }
     const viewBtn = e.target.closest(".js-dp-view");
     if (viewBtn) {
       e.stopPropagation();
@@ -390,6 +405,13 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
   bindActionMenus(host, {
     signal,
     onSelect: async ({ value }) => {
+      if (value === "self_probe") {
+        await openCurrentClientTelemetryModal({
+          signal,
+          onCopy: (item) => copyAiPromptForRecord(item)
+        });
+        return;
+      }
       if (value === "batch") {
         openBatchIdentifyModal(allDetailLogs, { onSaved: () => reload(true) });
         return;

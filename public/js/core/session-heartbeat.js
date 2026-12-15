@@ -69,6 +69,18 @@ const flushHeartbeat = async () => {
   } catch { /* ignore */ }
 };
 
+const syncTelemetryOnce = async () => {
+  if (document.hidden || !getCloudUser()) return;
+  const scene = detectCurrentScene();
+  try {
+    await apiRequest("/api/user/session-heartbeat", {
+      method: "POST",
+      silent: true,
+      body: JSON.stringify({ mode: scene.mode, label: scene.label, deltaSeconds: 0 })
+    });
+  } catch { /* ignore */ }
+};
+
 export const startSessionHeartbeat = () => {
   if (started) return;
   started = true;
@@ -82,6 +94,9 @@ export const startSessionHeartbeat = () => {
       lastSentAt = Date.now();
     }
   });
+  window.addEventListener("qs-telemetry-ready", () => { setTimeout(syncTelemetryOnce, 250); });
+  window.addEventListener("qs-api-credentials-changed", () => { setTimeout(syncTelemetryOnce, 1000); });
+  setTimeout(syncTelemetryOnce, 1500);
   timer = setInterval(flushHeartbeat, HEARTBEAT_MS);
 };
 
