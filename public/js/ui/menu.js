@@ -55,31 +55,61 @@ export const renderActionMenuHtml = ({
   `;
 };
 
+const resetMenuPosition = (pop) => {
+  pop.style.position = "";
+  pop.style.top = "";
+  pop.style.bottom = "";
+  pop.style.left = "";
+  pop.style.right = "";
+  pop.style.maxHeight = "";
+  pop.style.transform = "";
+};
+
 const closeAllMenusIn = (root) => {
   root.querySelectorAll(".qs-menu-wrap").forEach((wrap) => {
     const pop = wrap.querySelector(".qs-menu-pop");
     const trig = wrap.querySelector(".js-qs-menu-trigger");
-    if (pop) pop.hidden = true;
+    if (pop) { pop.hidden = true; resetMenuPosition(pop); }
     if (trig) trig.setAttribute("aria-expanded", "false");
   });
 };
 
-const clampMenuToViewport = (pop) => {
-  pop.style.transform = "";
-  pop.style.top = "";
-  pop.style.bottom = "";
-  const rect = pop.getBoundingClientRect();
+/**
+ * 基于触发按钮视口坐标以 fixed 定位弹层，彻底脱离外层滚动容器（.qs-pane-body 等）裁剪边界。
+ */
+export const positionMenuToViewport = (pop, trig, win = window) => {
+  resetMenuPosition(pop);
+  if (!trig || typeof trig.getBoundingClientRect !== "function") return;
   const pad = 10;
-  const scrollWrap = pop.closest(".admin-table-wrap, .qs-pane-body");
-  const bottomLimit = scrollWrap ? Math.min(window.innerHeight - pad, scrollWrap.getBoundingClientRect().bottom - 4) : window.innerHeight - pad;
-  if (rect.bottom > bottomLimit && rect.top - rect.height > pad) {
-    pop.style.top = "auto";
-    pop.style.bottom = "calc(100% + 6px)";
-  }
-  let shiftX = 0;
-  if (rect.right > window.innerWidth - pad) shiftX = window.innerWidth - pad - rect.right;
-  if (rect.left + shiftX < pad) shiftX += pad - (rect.left + shiftX);
-  if (shiftX) pop.style.transform = `translateX(${Math.round(shiftX)}px)`;
+  const gap = 6;
+  const vw = win.innerWidth;
+  const vh = win.innerHeight;
+  const tr = trig.getBoundingClientRect();
+
+  pop.style.position = "fixed";
+  pop.style.right = "auto";
+  pop.style.bottom = "auto";
+  pop.style.maxHeight = `${Math.max(120, Math.min(400, vh - pad * 2))}px`;
+
+  const rect = pop.getBoundingClientRect();
+  const popW = rect.width;
+  const naturalH = Math.min(Math.max(rect.height, (pop.scrollHeight || 0) + 4), 400);
+  const spaceBelow = Math.max(0, vh - tr.bottom - gap - pad);
+  const spaceAbove = Math.max(0, tr.top - gap - pad);
+  const openAbove = naturalH > spaceBelow && spaceAbove > spaceBelow;
+  const availH = Math.max(120, Math.min(400, openAbove ? spaceAbove : spaceBelow));
+  const finalH = Math.min(naturalH, availH);
+
+  pop.style.maxHeight = `${Math.floor(availH)}px`;
+  const top = openAbove
+    ? Math.max(pad, tr.top - gap - finalH)
+    : Math.min(vh - pad - finalH, tr.bottom + gap);
+  const alignRight = Boolean(pop.classList?.contains("qs-menu-pop--right"));
+  const rawLeft = alignRight ? tr.right - popW : tr.left;
+  const left = Math.max(pad, Math.min(vw - pad - popW, rawLeft));
+
+  pop.style.top = `${Math.round(top)}px`;
+  pop.style.left = `${Math.round(left)}px`;
 };
 
 /**
@@ -89,6 +119,7 @@ const clampMenuToViewport = (pop) => {
 export const bindActionMenus = (root, { signal, onSelect } = {}) => {
   if (!root) return { closeAll: () => {} };
   const closeAll = () => closeAllMenusIn(root);
+  const hasOpenMenu = () => Boolean(root.querySelector(".qs-menu-pop:not([hidden])"));
 
   root.addEventListener("click", (e) => {
     const trig = e.target.closest(".js-qs-menu-trigger");
@@ -103,7 +134,7 @@ export const bindActionMenus = (root, { signal, onSelect } = {}) => {
         notifyPopoverOpen(pop, trig);
         pop.hidden = false;
         trig.setAttribute("aria-expanded", "true");
-        clampMenuToViewport(pop);
+        positionMenuToViewport(pop, trig);
       }
       return;
     }
@@ -128,6 +159,16 @@ export const bindActionMenus = (root, { signal, onSelect } = {}) => {
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") closeAll();
+  }, { signal });
+
+  window.addEventListener("scroll", (e) => {
+    if (!hasOpenMenu()) return;
+    if (e.target?.closest?.(".qs-menu-pop")) return;
+    closeAll();
+  }, { signal, capture: true, passive: true });
+
+  window.addEventListener("resize", () => {
+    if (hasOpenMenu()) closeAll();
   }, { signal });
 
   document.addEventListener("qs:popover-open", (e) => {

@@ -15,7 +15,7 @@ import { createStore } from "../lib/stores/store.mjs";
 import { checkRemoteUpdate, getSystemStatus, pullRemoteUpdate } from "../lib/services/system-updater.mjs";
 import { createUserStore } from "../lib/stores/user-store.mjs";
 import { CLEAN_TOOLS, parseExamTextDetailed } from "../public/exam-parse.js";
-import { buildAnswerPanelHtml, buildInteractionHtml, isAnswerCorrect, isMultiChoice } from "../public/js/views/practice/practice-templates.js";
+import { buildAnswerPanelHtml, buildImmersiveBarHtml, buildInteractionHtml, buildModeBarHtml, isAnswerCorrect, isMultiChoice } from "../public/js/views/practice/practice-templates.js";
 
 test("parseExamTextDetailed 支持括号答案、选项内标正确答案与解析提取", () => {
   const raw = `单选题
@@ -213,7 +213,7 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
   assert.ok(submittedExamEssayHtml.includes("readonly"));
 
   const recitePanel = buildAnswerPanelHtml({
-    q: { id: "q4", type: "4", options: [], answers: ["统一战线、武装斗争、党的建设"], analysis: "课本重点" },
+    q: { id: "q4", type: "4", options: [], answers: ["统一战线、武装斗争、党的建设"], analysis: "来源：课本重点（老师标注）" },
     record: null,
     showAnswerNow: true,
     bankState: {},
@@ -223,11 +223,13 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
   });
   assert.ok(recitePanel.includes("is-recite-clean"));
   assert.ok(recitePanel.includes("重点内容"));
+  assert.ok(recitePanel.includes("ans-analysis is-inline"));
   assert.equal(recitePanel.includes("掌握程度自评"), false);
   assert.equal(recitePanel.includes("答案与解析"), false);
+  assert.equal(recitePanel.includes("btn-jump-note"), false);
 
   const normalSelfEvalPanel = buildAnswerPanelHtml({
-    q: { id: "q4", type: "4", options: [], answers: ["统一战线、武装斗争、党的建设"] },
+    q: { id: "q4", type: "4", options: [], answers: ["统一战线、武装斗争、党的建设"], analysis: "第一行解析\n第二行补充" },
     record: { selected: ["（已查看参考答案）"], correct: true },
     showAnswerNow: true,
     bankState: {},
@@ -237,6 +239,47 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
   });
   assert.ok(normalSelfEvalPanel.includes("掌握程度自评"));
   assert.ok(normalSelfEvalPanel.includes("参考答案"));
+  assert.equal(normalSelfEvalPanel.includes("回答正确"), false);
+  assert.equal(normalSelfEvalPanel.includes("answer-box is-ok"), false);
+  assert.equal(normalSelfEvalPanel.includes("ans-analysis is-inline"), false);
+  assert.ok(normalSelfEvalPanel.includes("ans-analysis-rich"));
+
+  const choiceOkPanel = buildAnswerPanelHtml({
+    q: { id: "q1", type: "0", options: ["A", "B"], answers: ["A"] },
+    record: { selected: ["A"], correct: true },
+    showAnswerNow: true,
+    bankState: {},
+    examSession: null,
+    reciteMode: false
+  });
+  assert.ok(choiceOkPanel.includes("回答正确"));
+  assert.equal(choiceOkPanel.includes("掌握程度自评"), false);
+
+  const choiceWrongPanel = buildAnswerPanelHtml({
+    q: { id: "q1", type: "0", options: ["A", "B"], answers: ["A"] },
+    record: { selected: ["B"], correct: false },
+    showAnswerNow: true,
+    bankState: {},
+    examSession: null,
+    reciteMode: false
+  });
+  assert.ok(choiceWrongPanel.includes("回答错误"));
+  assert.ok(choiceWrongPanel.includes("掌握程度自评"));
+
+  const modeBarReciteHtml = buildModeBarHtml({
+    bank: { id: "b1", name: "测试题库" },
+    banks: [{ id: "b1", name: "测试题库" }],
+    mode: "order",
+    bankState: {},
+    chapterStats: [],
+    settings: { reciteMode: true, reciteMask: false },
+    progress: { current: 12, total: 22, ok: 1, bad: 0 }
+  });
+  assert.ok(modeBarReciteHtml.indexOf("btn-quick-mask") < modeBarReciteHtml.indexOf("btn-quick-recite"));
+
+  const immBarReciteHtml = buildImmersiveBarHtml("测试题库", 12, 22, { reciteMode: true, reciteMask: false });
+  assert.ok(immBarReciteHtml.indexOf("btn-imm-mask") < immBarReciteHtml.indexOf("btn-imm-recite"));
+  assert.ok(immBarReciteHtml.includes("imm-tool-btn"));
 });
 
 test("油猴兼容接口：本机归档、模糊搜题、探测与公网写保护正常", async () => {

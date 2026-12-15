@@ -242,9 +242,11 @@ body.immersive-mode .immersive-bar {
   display: flex;
   align-items: center;
   gap: 4px;
-  opacity: 0.78;
+  opacity: 0.64;
   transition: opacity var(--qs-transition);
 }
+.imm-tool-btn { position: relative; }
+.imm-tool-btn .notes-tab-dot { position: absolute; top: 5px; right: 5px; }
 body.immersive-mode .immersive-bar:hover .imm-bar-right,
 body.immersive-mode .immersive-bar:focus-within .imm-bar-right { opacity: 1; }
 .imm-progress-track {

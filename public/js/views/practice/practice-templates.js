@@ -138,6 +138,19 @@ const renderAnswerContentHtml = (q) => {
   return `<strong style="color:var(--ok);">正确答案：${escapeHtml(ansList.join(" | "))}</strong>`;
 };
 
+const isCompactAnalysis = (text) => Boolean(
+  text && text.length <= 90 && !/[\r\n]|```|^#{1,6}\s|^[-*+]\s|^\d+\.\s|\|.*\|/m.test(text)
+);
+
+const buildAnalysisHtml = (rawAnalysis) => {
+  const text = String(rawAnalysis || "").trim();
+  if (!text) return "";
+  if (isCompactAnalysis(text)) {
+    return `<div class="ans-analysis is-inline"><span class="ans-analysis-tag">解析</span><span class="ans-analysis-text">${renderInlineMarkdown(text)}</span></div>`;
+  }
+  return `<div class="ans-analysis"><span class="ans-analysis-tag">解析</span><div class="md-content ans-analysis-rich">${renderRichMarkdown(text)}</div></div>`;
+};
+
 export const buildAnswerPanelHtml = ({ q, record, showAnswerNow, bankState, examSession, reciteMode = false, reciteMask = false, bankCategory = "" }) => {
   if (!showAnswerNow) return "";
   const isSubj = isSubjectiveType(q);
@@ -146,12 +159,15 @@ export const buildAnswerPanelHtml = ({ q, record, showAnswerNow, bankState, exam
   const isReciteClean = Boolean(reciteMode && !examSession);
   const inWrong = !examSession && (bankState?.wrongIds || []).includes(q.id);
   const inFuzzy = !examSession && (bankState?.fuzzyIds || []).includes(q.id);
-  const selfEvalHtml = !examSession && !isReciteClean ? `
-    <div class="flashcard-bar">
-      <span class="flashcard-lbl">掌握程度自评：</span>
-      <button type="button" id="btn-eval-master" class="qs-btn qs-btn--sm eval-pill is-ok">✓ 秒会·斩题 <kbd>1</kbd></button>
-      <button type="button" id="btn-eval-fuzzy" class="qs-btn qs-btn--sm eval-pill is-warn ${inFuzzy ? "is-active" : ""}">? 模糊·12h再背 <kbd>2</kbd></button>
-      <button type="button" id="btn-eval-bad" class="qs-btn qs-btn--sm eval-pill is-bad">✕ 不会·入错题 <kbd>3</kbd></button>
+  const isPassiveReveal = isSubj && Boolean(record && (record.selected || []).length === 1 && record.selected[0] === "（已查看参考答案）");
+  const showResultBadge = Boolean(record && !isPassiveReveal);
+  const showSelfEval = !examSession && !isReciteClean && (isRichAns || record?.correct === false || inFuzzy);
+  const selfEvalHtml = showSelfEval ? `
+    <div class="flashcard-bar" role="group" aria-label="掌握程度自评">
+      <span class="flashcard-lbl">自评</span>
+      <button type="button" id="btn-eval-master" class="qs-btn qs-btn--sm eval-pill is-ok" title="标记秒会并斩题 (1)">✓ 秒会 <kbd>1</kbd></button>
+      <button type="button" id="btn-eval-fuzzy" class="qs-btn qs-btn--sm eval-pill is-warn ${inFuzzy ? "is-active" : ""}" title="标记模糊，12h 后加入待复习 (2)">? 模糊 <kbd>2</kbd></button>
+      <button type="button" id="btn-eval-bad" class="qs-btn qs-btn--sm eval-pill is-bad" title="加入错题本与待复习队列 (3)">✕ 不会 <kbd>3</kbd></button>
     </div>
   ` : "";
   const richLabel = isRichAns ? (bankCategory === "notes" ? "重点内容" : "参考答案") : "答案与解析";
@@ -162,28 +178,27 @@ export const buildAnswerPanelHtml = ({ q, record, showAnswerNow, bankState, exam
     </div>
   ` : "";
   const maskCls = isReciteClean && reciteMask ? " recite-blur-mask" : "";
-  const toneCls = record ? (record.correct ? " is-ok" : " is-bad") : "";
+  const toneCls = showResultBadge ? (record.correct ? " is-ok" : " is-bad") : "";
 
   return `
     <div class="answer-box${isReciteClean ? " is-recite-clean" : ""}${toneCls}">
       <div class="ans-head">
         <div class="ans-head-left">
-          ${record ? `<span class="badge ${record.correct ? "ok" : "bad"}">${record.correct ? "✓ 回答正确" : "✕ 回答错误"}</span>` : ""}
+          ${showResultBadge ? `<span class="badge ${record.correct ? "ok" : "bad"}">${record.correct ? "✓ 回答正确" : "✕ 回答错误"}</span>` : ""}
           ${!isRichHeader ? `<span class="ans-inline-val${maskCls}" title="${maskCls ? "点击或按 Space 显示答案" : ""}">${renderAnswerContentHtml(q)}</span>` : `<strong class="ans-rich-label">${richLabel}</strong>`}
-          ${inFuzzy ? `<span class="badge warn">模糊待复习</span>` : ""}
+          ${inFuzzy ? `<span class="badge warn">待复习</span>` : ""}
         </div>
         <div class="ans-head-actions">
-          ${isRichAns ? `<button type="button" id="btn-copy-ans" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon" title="复制参考答案">${iconSvg("copy", 13)}</button>` : ""}
+          ${isRichAns ? `<button type="button" id="btn-copy-ans" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon" title="复制参考答案" aria-label="复制参考答案">${iconSvg("copy", 13)}</button>` : ""}
           ${inWrong ? '<button type="button" id="btn-rm-wrong" class="qs-btn qs-btn--ghost qs-btn--sm">移出错题</button>' : ""}
-          ${record && !examSession ? `<button type="button" id="btn-redo-q" class="qs-btn qs-btn--ghost qs-btn--sm">${iconSvg("rotate", 13)}<span>重做</span></button>` : ""}
-          ${examSession ? "" : `<button type="button" id="btn-jump-note" class="qs-btn qs-btn--ghost qs-btn--sm">${iconSvg("note", 13)}<span>记笔记</span></button>`}
-          <button type="button" id="btn-ai-explain" class="qs-btn qs-btn--soft qs-btn--sm">${iconSvg("sparkles", 13)}<span>AI 解析</span></button>
+          ${record && !examSession ? `<button type="button" id="btn-redo-q" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon" title="重做本题" aria-label="重做本题">${iconSvg("rotate", 13)}</button>` : ""}
+          <button type="button" id="btn-ai-explain" class="qs-btn qs-btn--ghost qs-btn--sm">${iconSvg("sparkles", 13)}<span>AI 解析</span></button>
         </div>
       </div>
       <div class="ans-body${maskCls}" title="${maskCls ? "点击或按 Space 显示答案" : ""}">
         ${isRichHeader ? renderAnswerContentHtml(q) : ""}
         ${ansImgsHtml}
-        ${q.analysis ? `<div class="recite-analysis-sep"><strong class="recite-analysis-label">解析</strong><div class="md-content" style="margin-top:4px;">${renderRichMarkdown(q.analysis)}</div></div>` : ""}
+        ${buildAnalysisHtml(q.analysis)}
       </div>
       ${selfEvalHtml}
     </div>
@@ -361,13 +376,13 @@ export const buildImmersiveBarHtml = (bankName, currentIndex, total, settings) =
       <kbd class="imm-pill-kbd">Esc</kbd>
     </button>
     <div class="imm-bar-right">
-      ${settings.reciteMode ? `<button type="button" id="btn-imm-mask" class="qs-btn qs-btn--sm ${settings.reciteMask ? "qs-btn--soft" : "qs-btn--ghost"}">${iconSvg("sliders", 13)}<span>遮罩</span></button>` : ""}
-      <button type="button" id="btn-imm-recite" class="qs-btn qs-btn--sm ${settings.reciteMode ? "qs-btn--soft" : "qs-btn--ghost"}">${iconSvg("eye", 14)}<span>背题</span></button>
+      ${settings.reciteMode ? `<button type="button" id="btn-imm-mask" class="qs-btn qs-btn--sm ${settings.reciteMask ? "qs-btn--soft" : "qs-btn--ghost"}" title="背题遮罩自测（按 Space 翻卡）" aria-label="背题遮罩">${iconSvg("sliders", 13)}<span>遮罩</span></button>` : ""}
+      <button type="button" id="btn-imm-recite" class="qs-btn qs-btn--sm ${settings.reciteMode ? "qs-btn--soft" : "qs-btn--ghost"}" title="开启或关闭背题模式 (R)" aria-label="背题模式">${iconSvg("eye", 14)}<span>背题</span></button>
       <span class="qs-bar-sep desktop-only-btn" aria-hidden="true"></span>
-      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-open-notes-modal">${iconSvg("note", 14)}<span>笔记</span></button>
-      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-open-ai-modal">${iconSvg("sparkles", 14)}<span>AI</span></button>
-      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-open-sheet">${iconSvg("grid", 14)}<span>答题卡</span></button>
-      <button type="button" id="btn-imm-theme" class="qs-btn qs-btn--ghost qs-btn--sm">${iconSvg("sliders", 14)}<span>外观</span></button>
+      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon imm-tool-btn js-open-notes-modal" title="本题笔记" aria-label="本题笔记">${iconSvg("note", 15)}<i class="notes-tab-dot js-notes-tab-dot" hidden></i></button>
+      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon imm-tool-btn js-open-ai-modal" title="AI 助教 (I)" aria-label="AI 助教">${iconSvg("sparkles", 15)}</button>
+      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon imm-tool-btn js-open-sheet" title="答题卡与设置" aria-label="答题卡与设置">${iconSvg("grid", 15)}</button>
+      <button type="button" id="btn-imm-theme" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon imm-tool-btn" title="外观与主题" aria-label="外观与主题">${iconSvg("sliders", 15)}</button>
     </div>
   </div>
 `;

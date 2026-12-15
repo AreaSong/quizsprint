@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createPracticeKeydown } from "../public/js/views/practice/practice-notes.js";
 import { bindImmersiveEscape } from "../public/js/views/practice/practice-toolbar.js";
+import { positionMenuToViewport } from "../public/js/ui/menu.js";
 
 const makeKeyEvent = (key) => {
   let prevented = false;
@@ -138,4 +139,30 @@ test("刷题 Esc 分层关闭：非沉浸模式下可正常关闭笔记/答题�
   } finally {
     globalThis.document = prevDoc;
   }
+});
+
+test("positionMenuToViewport 使用 fixed 视口定位并按可用空间自适应翻转与收紧高度", () => {
+  const makePop = (width, height, rightAligned = true) => ({
+    style: {},
+    scrollHeight: height,
+    classList: { contains: (c) => rightAligned && c === "qs-menu-pop--right" },
+    getBoundingClientRect: () => ({ width, height })
+  });
+  // 场景 1：列表底部行触发，下方不足时向上完整展开且不超出顶部视口
+  const popBottom = makePop(196, 320, true);
+  const trigBottom = { getBoundingClientRect: () => ({ left: 820, right: 850, top: 680, bottom: 710 }) };
+  positionMenuToViewport(popBottom, trigBottom, { innerWidth: 1280, innerHeight: 740 });
+  assert.equal(popBottom.style.position, "fixed");
+  assert.equal(popBottom.style.left, "654px");
+  assert.equal(popBottom.style.top, "350px");
+  assert.equal(popBottom.style.maxHeight, "400px");
+
+  // 场景 2：极矮视口中向上翻转自动收紧 maxHeight，首项保持在视口安全边距内不被截断
+  const popTight = makePop(196, 360, true);
+  const trigTight = { getBoundingClientRect: () => ({ left: 20, right: 50, top: 260, bottom: 290 }) };
+  positionMenuToViewport(popTight, trigTight, { innerWidth: 400, innerHeight: 360 });
+  assert.equal(popTight.style.position, "fixed");
+  assert.equal(popTight.style.top, "10px");
+  assert.equal(popTight.style.left, "10px");
+  assert.equal(popTight.style.maxHeight, "244px");
 });
