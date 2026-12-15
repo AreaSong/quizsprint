@@ -9,7 +9,7 @@
   .bank-cover { width: 34px; height: 34px; border-radius: 9px; }
   .btn { padding: 6px 11px; border-radius: 7px; }
   .btn.tiny { padding: 4px 8px; }
-  select, input, textarea { padding: 6px 9px; border-radius: 7px; }
+  select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea { padding: 6px 9px; border-radius: 7px; }
 }
 
 @media (max-width: 960px) {

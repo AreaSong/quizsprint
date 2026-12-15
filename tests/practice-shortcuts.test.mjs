@@ -4,6 +4,8 @@ import { createPracticeKeydown } from "../public/js/views/practice/practice-note
 import { bindImmersiveEscape } from "../public/js/views/practice/practice-toolbar.js";
 import { positionMenuToViewport } from "../public/js/ui/menu.js";
 import { computeTooltipPos, parseTooltipParts, readTooltipText } from "../public/js/ui/tooltip.js";
+import { buildCalendarCells, formatDateDisplay, formatDateValue, parseDateValue } from "../public/js/ui/date-picker.js";
+import { filterDatalistOptions } from "../public/js/ui/datalist-enhance.js";
 
 const makeKeyEvent = (key) => {
   let prevented = false;
@@ -233,4 +235,29 @@ test("readTooltipText 按 title > data-qs-tip > aria-label > 带图标按钮文�
   assert.equal(readTooltipText(svgBtn), "答题卡");
   const symBtn = makeEl({ hasSvg: true, text: "×" });
   assert.equal(readTooltipText(symBtn), "");
+});
+
+test("date-picker 解析/格式化/东八区月历网格与 datalist 联想过滤均准确无误", () => {
+  // 日期与日期时间往返解析及非法日期拦截
+  assert.deepEqual(parseDateValue("2026-12-15", false), { year: 2026, month: 12, day: 15, hour: 0, minute: 0 });
+  assert.deepEqual(parseDateValue("2026-12-15T16:30", true), { year: 2026, month: 12, day: 15, hour: 16, minute: 30 });
+  assert.equal(parseDateValue("2026-02-29", false), null);
+  assert.ok(parseDateValue("2024-02-29", false));
+  assert.equal(formatDateValue({ year: 2026, month: 5, day: 8, hour: 9, minute: 5 }, true), "2026-05-08T09:05");
+  assert.equal(formatDateDisplay("2026-05-08T09:05", true), "2026-05-08 09:05");
+  assert.equal(formatDateDisplay("2026-05-08", false), "2026-05-08");
+
+  // 2026-12-01 为周二，周一首列应有 1 格上月占位（11-30），总计 42 格
+  const cells = buildCalendarCells(2026, 12);
+  assert.equal(cells.length, 42);
+  assert.equal(cells[0].ymd, "2026-11-30");
+  assert.equal(cells[0].out, true);
+  assert.equal(cells[1].ymd, "2026-12-01");
+  assert.equal(cells[1].out, false);
+  assert.equal(cells[31].ymd, "2026-12-31");
+
+  // datalist 联想：去重、忽略完全相等项、前缀命中优先于子串命中
+  const filtered = filterDatalistOptions(["核心主线", "主线任务", "主线", "运维主线", "核心主线"], "主线");
+  assert.deepEqual(filtered, ["主线任务", "核心主线", "运维主线"]);
+  assert.deepEqual(filterDatalistOptions(["A", "B", "A"], ""), ["A", "B"]);
 });

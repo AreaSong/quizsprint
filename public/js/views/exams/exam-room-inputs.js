@@ -7,8 +7,8 @@ const renderOrderRowsHtml = (items) => items.map((text, idx) => `
   <div class="order-item" data-idx="${idx}">
     <div class="order-item-left"><span class="order-idx">${idx + 1}</span><span>${escapeHtml(text)}</span></div>
     <div class="row-gap" style="gap:4px;">
-      <button type="button" class="btn ghost tiny js-er-ord-up" data-idx="${idx}" ${idx === 0 ? "disabled" : ""}>↑</button>
-      <button type="button" class="btn ghost tiny js-er-ord-down" data-idx="${idx}" ${idx === items.length - 1 ? "disabled" : ""}>↓</button>
+      <button type="button" class="btn ghost tiny js-er-ord-up" data-idx="${idx}" title="上移一项" aria-label="上移一项" ${idx === 0 ? "disabled" : ""}>↑</button>
+      <button type="button" class="btn ghost tiny js-er-ord-down" data-idx="${idx}" title="下移一项" aria-label="下移一项" ${idx === items.length - 1 ? "disabled" : ""}>↓</button>
     </div>
   </div>
 `).join("");

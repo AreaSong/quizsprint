@@ -423,7 +423,7 @@ body.immersive-mode .kbd-help-wrap:hover .kbd-help-trigger { opacity: 1; }
 }
 .er-opt-item:hover { background: var(--surface-soft); border-color: var(--line-strong); }
 .er-opt-item:has(input:checked) { background: color-mix(in srgb, var(--accent-soft) 75%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 52%, var(--line)); }
-.er-opt-item input { margin-top: 3px; flex: none; accent-color: var(--accent); }
+.er-opt-item input { margin-top: 3px; flex: none; }
 .er-opt-key { font-weight: 700; font-size: 0.8125rem; color: var(--muted); flex: none; min-width: 16px; }
 .er-opt-item:has(input:checked) .er-opt-key { color: var(--accent-fg); }
 .er-opt-text { font-size: 0.875rem; line-height: 1.55; color: var(--ink); }

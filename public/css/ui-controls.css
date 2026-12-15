@@ -1,0 +1,367 @@
+/* 全站自研基础表单控件与日期/联想浮窗统一样式（零浏览器原生控件外观）
+ * 覆盖：checkbox / radio / range / number / details-summary / date-picker / datalist-enhance
+ */
+
+/* 1. 全站自定义复选框（排除 .qs-toggle-input 与 .switch-row 滑动开关） */
+:where(input[type="checkbox"]:not(.qs-toggle-input)) {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border-radius: 5px;
+  border: 1.5px solid var(--line-strong);
+  background: var(--surface);
+  cursor: pointer;
+  vertical-align: middle;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+:where(input[type="checkbox"]:not(.qs-toggle-input)):hover:not(:disabled) {
+  border-color: var(--accent);
+}
+:where(input[type="checkbox"]:not(.qs-toggle-input)):focus {
+  outline: none;
+  box-shadow: none;
+}
+:where(input[type="checkbox"]:not(.qs-toggle-input)):focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+:where(input[type="checkbox"]:not(.qs-toggle-input)):checked,
+:where(input[type="checkbox"]:not(.qs-toggle-input)):indeterminate {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+:where(input[type="checkbox"]:not(.qs-toggle-input)):checked::after {
+  content: "";
+  position: absolute;
+  left: 4.5px;
+  top: 1.5px;
+  width: 4.5px;
+  height: 8.5px;
+  border: solid #ffffff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(42deg);
+}
+:where(input[type="checkbox"]:not(.qs-toggle-input)):indeterminate::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 6px;
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: #ffffff;
+}
+:where(input[type="checkbox"]:not(.qs-toggle-input)):disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* 防止复选框 ::after 对号规则泄漏到 .switch-row 滑动开关圆点 */
+.switch-row input[type="checkbox"]:checked::after {
+  left: 2px;
+  top: 2px;
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff;
+  transform: translateX(16px);
+}
+
+/* 2. 全站自定义单选框 */
+:where(input[type="radio"]) {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-strong);
+  background: var(--surface);
+  cursor: pointer;
+  vertical-align: middle;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+:where(input[type="radio"]):hover:not(:disabled) { border-color: var(--accent); }
+:where(input[type="radio"]):focus { outline: none; box-shadow: none; }
+:where(input[type="radio"]):focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+:where(input[type="radio"]):checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+:where(input[type="radio"]):checked::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffffff;
+}
+:where(input[type="radio"]):disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* 3. 全站自定义滑动条（range） */
+:where(input[type="range"]) {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+:where(input[type="range"]):focus { outline: none; box-shadow: none; }
+:where(input[type="range"])::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 14%, var(--surface-soft));
+  border: 1px solid var(--line);
+}
+:where(input[type="range"])::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+:where(input[type="range"]):hover:not(:disabled)::-webkit-slider-thumb { transform: scale(1.12); }
+:where(input[type="range"]):focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--accent-soft), 0 1px 4px rgba(15, 23, 42, 0.28); }
+:where(input[type="range"])::-moz-range-track {
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 14%, var(--surface-soft));
+  border: 1px solid var(--line);
+}
+:where(input[type="range"])::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--surface);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+:where(input[type="range"]):disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* 4. 隐藏浏览器原生 number 上下微调小箭头 */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+
+/* 5. 统一折叠块 summary 去掉原生黑三角，改为柔和旋转箭头 */
+:where(details > summary) { list-style: none; }
+:where(details > summary)::-webkit-details-marker { display: none; }
+:where(details:not(.sheet-settings):not(.q-table-details) > summary:not(.cl-ver-sum):not(.cl-tl-sum):not(.qti-more-sum):not(.api-ex-sum):not(.search-summary):not(.docs-nav-group-head)) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+:where(details:not(.sheet-settings):not(.q-table-details) > summary:not(.cl-ver-sum):not(.cl-tl-sum):not(.qti-more-sum):not(.api-ex-sum):not(.search-summary):not(.docs-nav-group-head))::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-right: 1.7px solid currentColor;
+  border-bottom: 1.7px solid currentColor;
+  opacity: 0.68;
+  transform: rotate(-45deg);
+  transition: transform 0.16s ease;
+}
+:where(details[open]:not(.sheet-settings):not(.q-table-details) > summary:not(.cl-ver-sum):not(.cl-tl-sum):not(.qti-more-sum):not(.api-ex-sum):not(.search-summary):not(.docs-nav-group-head))::before {
+  transform: rotate(45deg);
+}
+
+/* 6. 全站单源头自定义日期/时间选择器（接管 input[type="date"] / input[type="datetime-local"]） */
+.qs-native-date {
+  position: fixed !important;
+  left: -9999px !important;
+  top: -9999px !important;
+  width: 1px !important;
+  height: 1px !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+:where(.qs-date-trigger) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  min-height: 36px;
+  font: inherit;
+  font-weight: 400;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 10px;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  font-variant-numeric: tabular-nums;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.qs-date-trigger:hover:not(:disabled) { border-color: var(--line-strong); }
+.qs-date-trigger.is-open,
+.qs-date-trigger:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.qs-date-trigger.is-empty .qs-date-label { color: var(--muted); }
+.qs-date-trigger:disabled { opacity: 0.45; cursor: not-allowed; }
+.qs-date-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qs-date-pop {
+  position: fixed;
+  z-index: 125;
+  width: 286px;
+  max-width: calc(100vw - 20px);
+  padding: 12px;
+  border-radius: 13px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+  color: var(--ink);
+  user-select: none;
+}
+.qs-date-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.qs-date-ym { font-size: 0.85rem; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.qs-date-nav-grp { display: inline-flex; align-items: center; gap: 2px; }
+.qs-date-nav {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.qs-date-nav:hover { background: var(--surface-soft); color: var(--ink); }
+.qs-date-weekdays,
+.qs-date-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.qs-date-weekdays { margin-bottom: 4px; }
+.qs-date-weekdays span { text-align: center; font-size: 0.7rem; font-weight: 600; color: var(--muted); padding: 2px 0; }
+.qs-date-day {
+  height: 31px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.qs-date-day:hover { background: var(--surface-soft); }
+.qs-date-day.is-out { color: var(--muted); opacity: 0.45; }
+.qs-date-day.is-today { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-fg); font-weight: 700; }
+.qs-date-day.is-selected { background: var(--accent); color: #ffffff; font-weight: 700; box-shadow: none; }
+.qs-date-time {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.qs-date-time-lbl { font-size: 0.74rem; font-weight: 600; color: var(--muted); }
+.qs-date-time-ctrls { display: inline-flex; align-items: center; gap: 4px; }
+.qs-date-spin {
+  width: 52px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.qs-date-spin:focus { outline: none; border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 2px var(--accent-soft); }
+.qs-date-foot {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.qs-date-foot-r { display: inline-flex; align-items: center; gap: 6px; }
+.qs-date-act {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.qs-date-act:hover { background: var(--surface-soft); color: var(--ink); }
+.qs-date-act.is-primary { background: var(--accent); color: #ffffff; }
+.qs-date-act.is-primary:hover { filter: brightness(1.06); color: #ffffff; }
+
+/* 7. 全站自定义 datalist 联想菜单 */
+.qs-dl-menu {
+  position: fixed;
+  z-index: 125;
+  max-height: 230px;
+  overflow-y: auto;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+}
+.qs-dl-opt {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.qs-dl-opt:hover,
+.qs-dl-opt.is-active { background: var(--accent-soft); color: var(--accent-fg); }
+.qs-dl-opt mark { background: transparent; color: var(--accent-fg); font-weight: 700; text-decoration: underline; }

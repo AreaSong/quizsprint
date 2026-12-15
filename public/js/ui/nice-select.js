@@ -30,6 +30,9 @@ const syncTrigger = (sel) => {
   btn.disabled = Boolean(sel.disabled);
   btn.hidden = Boolean(sel.hidden || sel.style.display === "none");
   btn.setAttribute("aria-label", sel.getAttribute("aria-label") || label);
+  const tip = sel.getAttribute("title") || sel.dataset?.qsTip || "";
+  if (tip) btn.dataset.qsTip = tip;
+  else delete btn.dataset.qsTip;
 };
 
 const closeMenu = () => {
@@ -166,7 +169,7 @@ export const initNiceSelects = () => {
     }
     if (activeState && !activeState.sel.isConnected) closeMenu();
   });
-  mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "disabled", "class", "style"] });
+  mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "disabled", "class", "style", "title"] });
 
   document.addEventListener("mousedown", (e) => {
     if (!activeState) return;

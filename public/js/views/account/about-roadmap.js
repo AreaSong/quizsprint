@@ -33,7 +33,7 @@ export const mountAboutPublicRoadmap = async ({ slotEl, isLoggedIn, onRequireLog
                 <strong class="about-rm-title">${escapeHtml(it.title)}</strong>
                 ${it.summary ? `<p class="about-rm-sum muted-text">${escapeHtml(it.summary)}</p>` : ""}
               </div>
-              <button type="button" class="about-rm-vote js-rm-vote ${it.voted ? "is-voted" : ""}" data-key="${escapeHtml(it.key)}" aria-pressed="${it.voted ? "true" : "false"}">
+              <button type="button" class="about-rm-vote js-rm-vote ${it.voted ? "is-voted" : ""}" data-key="${escapeHtml(it.key)}" title="${it.voted ? "取消点赞" : "为该计划点赞"}" aria-pressed="${it.voted ? "true" : "false"}">
                 <span>▲</span>
                 <strong>${it.voteCount || 0}</strong>
               </button>

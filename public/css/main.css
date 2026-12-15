@@ -101,7 +101,7 @@ body {
   flex-wrap: wrap;
 }
 
-select, input, textarea {
+select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea {
   font: inherit;
   color: var(--ink);
   background: var(--surface);
@@ -115,7 +115,7 @@ textarea {
   max-width: 100%;
   resize: vertical;
 }
-select:focus, input:focus, textarea:focus {
+select:focus, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus, textarea:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
@@ -464,7 +464,7 @@ mark { background: #fef08a; color: #111827; padding: 0 2px; border-radius: 3px; 
   padding: 5px 12px; border-radius: 6px; font-size: 0.8125rem; font-weight: 500;
   color: var(--muted); cursor: pointer;
 }
-.exam-seg-opt input { margin: 0; accent-color: var(--accent); }
+.exam-seg-opt input { margin: 0; }
 .exam-seg-opt:has(input:checked) { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: var(--shadow-sm); }
 .exam-type-list { display: flex; flex-direction: column; gap: 8px; }
 .exam-type-row {

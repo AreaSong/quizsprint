@@ -1,25 +1,14 @@
 /**
  * 全站单源头即时悬浮提示（Tooltip）组件。
- * 统一接管全站所有显式 [data-qs-tip]、带 title 的交互控件/徽标，以及全部带图标按钮（含 aria-label 与简洁按钮文字自动兜底），
+ * 统一接管全站所有 [data-qs-tip] 与任意元素的非空 [title] 属性，以及全部带图标按钮（含 aria-label 与简洁按钮文字自动兜底），
  * 消除浏览器原生延迟灰框，鼠标移入或键盘 :focus-visible 聚焦时即刻显示，并自动将末尾 `(快捷键)` 渲染为键帽。
  */
-const EXPLICIT_TIP_SEL = [
-  "[data-qs-tip]",
-  "button[title]",
-  "a[title]",
-  "[role=\"button\"][title]",
-  "label.qs-btn[title]",
-  "[role=\"separator\"][title]",
-  ".pane-resizer[title]",
-  ".recite-blur-mask[title]",
-  ".egg-rank-pill[title]",
-  ".dp-gov-badge[title]",
-  ".stats-kpi-cell.is-clickable[title]"
-].join(", ");
+const EXPLICIT_TIP_SEL = "[data-qs-tip], [title]:not([title=\"\"])";
+const RICH_HOVER_SKIP_SEL = ".kbd-help-wrap, [data-dp-tip-key], [data-tip-key]";
 
 const AUTO_BTN_SEL = "button, a.qs-btn, a.btn, [role=\"button\"], label.qs-btn";
 const SKIP_AUTO_TIP_SEL = ".qs-menu-item, .sub-picker-item, .wb-action-row, .note-history-item, .mastery-info, .qs-tab-btn, .qs-seg-btn, .option-item, .sheet-cell, .sheet-dot, .qs-ticker-item, .dropdown-item, .top-nav-btn, .admin-sub-btn";
-const BADGE_SEL = ".er-top-ans-cnt, .nav-update-badge, .qs-tab-cnt, .sub-picker-cnt, .qs-seg-cnt, .notes-tab-dot, kbd";
+const BADGE_SEL = ".er-top-ans-cnt, .nav-update-badge, .topbar-todo-badge, .qs-tab-cnt, .sub-picker-cnt, .qs-seg-cnt, .notes-tab-dot, kbd";
 
 let initialized = false;
 let tipEl = null;
@@ -132,7 +121,7 @@ const isEligibleAutoBtn = (btn) => {
 
 const resolveTipTarget = (node) => {
   if (!node || typeof node.closest !== "function") return null;
-  if (node.closest(".kbd-help-wrap")) return null;
+  if (node.closest(RICH_HOVER_SKIP_SEL)) return null;
   const explicit = node.closest(EXPLICIT_TIP_SEL);
   if (explicit && !explicit.disabled && explicit.getAttribute?.("aria-disabled") !== "true") {
     if (explicit.classList?.contains("recite-blur-mask") && explicit.classList.contains("is-revealed")) return null;
