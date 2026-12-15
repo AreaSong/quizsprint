@@ -3,7 +3,7 @@ import test from "node:test";
 import { createPracticeKeydown } from "../public/js/views/practice/practice-notes.js";
 import { bindImmersiveEscape } from "../public/js/views/practice/practice-toolbar.js";
 import { positionMenuToViewport } from "../public/js/ui/menu.js";
-import { computeTooltipPos, parseTooltipParts } from "../public/js/ui/tooltip.js";
+import { computeTooltipPos, parseTooltipParts, readTooltipText } from "../public/js/ui/tooltip.js";
 
 const makeKeyEvent = (key) => {
   let prevented = false;
@@ -197,4 +197,40 @@ test("tooltip 组件可正确拆解末尾快捷键并计算视口防溢出位置
   );
   assert.equal(bottomPos.placeTop, true);
   assert.equal(bottomPos.top, 648);
+});
+
+test("readTooltipText 按 title > data-qs-tip > aria-label > 带图标按钮文案四级兜底并自动去重原生 title", () => {
+  const makeEl = ({ attrs = {}, dataset = {}, hasSvg = false, text = "", badgeTexts = [] } = {}) => {
+    const map = new Map(Object.entries(attrs));
+    return {
+      dataset,
+      getAttribute: (k) => (map.has(k) ? map.get(k) : null),
+      removeAttribute: (k) => map.delete(k),
+      querySelector: (sel) => (sel === "svg" && hasSvg ? {} : null),
+      cloneNode: () => {
+        let cur = text;
+        return {
+          querySelectorAll: () => badgeTexts.map((b) => ({ remove: () => { cur = cur.replace(b, ""); } })),
+          get textContent() { return cur; }
+        };
+      }
+    };
+  };
+
+  // 1. 原生 title 自动迁移到 data-qs-tip 并移除原生属性（避免系统灰框），动态更新 title 时覆盖旧缓存
+  const btn = makeEl({ attrs: { title: "收藏 (F)", "aria-label": "收藏本题" }, dataset: {} });
+  assert.equal(readTooltipText(btn), "收藏 (F)");
+  assert.equal(btn.getAttribute("title"), null);
+  assert.equal(btn.dataset.qsTip, "收藏 (F)");
+  assert.equal(readTooltipText(btn), "收藏 (F)");
+
+  // 2. 无 title / data-qs-tip 时降级读取 aria-label
+  const ariaBtn = makeEl({ attrs: { "aria-label": "删除截图" }, dataset: {} });
+  assert.equal(readTooltipText(ariaBtn), "删除截图");
+
+  // 3. 仅有 <svg> 的图标按钮自动提取紧凑文案并剥离角标数字；纯符号无文案返回空
+  const svgBtn = makeEl({ hasSvg: true, text: "答题卡 12/50", badgeTexts: ["12/50"] });
+  assert.equal(readTooltipText(svgBtn), "答题卡");
+  const symBtn = makeEl({ hasSvg: true, text: "×" });
+  assert.equal(readTooltipText(symBtn), "");
 });

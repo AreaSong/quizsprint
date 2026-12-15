@@ -66,7 +66,7 @@ const buildPopoverInnerHtml = () => {
       </div>
       <div class="app-pop-actions">
         <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-set-theme="auto">跟随系统</button>
-        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon" data-close-appearance="1" aria-label="关闭外观浮窗">×</button>
+        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon" data-close-appearance="1" title="关闭外观浮窗" aria-label="关闭外观浮窗">×</button>
       </div>
     </div>
 

@@ -268,7 +268,7 @@ export const mountTodoInspector = ({
       <div class="qti-sub-row ${s.done ? "is-done" : ""}">
         <input type="checkbox" class="qtp-chk js-qti-sub-chk" data-idx="${idx}" ${s.done ? "checked" : ""}>
         <span class="qti-sub-txt">${escapeHtml(s.text)}</span>
-        <button type="button" class="cl-todo-op-btn is-bad js-qti-sub-rm" data-idx="${idx}">×</button>
+        <button type="button" class="cl-todo-op-btn is-bad js-qti-sub-rm" data-idx="${idx}" title="删除子任务" aria-label="删除子任务">×</button>
       </div>
     `).join("");
   };
@@ -289,7 +289,7 @@ export const mountTodoInspector = ({
   const renderShots = () => {
     shotCntEl.textContent = String(shots.length);
     shotGridEl.innerHTML = shots.length
-      ? shots.map((s, idx) => `<div class="qti-shot-card"><img class="cl-todo-thumb" src="${escapeHtml(s.url)}" alt="${escapeHtml(s.alt || "截图")}" title="点击全屏放大"><button type="button" class="qtf-attach-rm js-qti-rm-shot" data-idx="${idx}" aria-label="移除截图">×</button></div>`).join("")
+      ? shots.map((s, idx) => `<div class="qti-shot-card"><img class="cl-todo-thumb" src="${escapeHtml(s.url)}" alt="${escapeHtml(s.alt || "截图")}" title="点击全屏放大"><button type="button" class="qtf-attach-rm js-qti-rm-shot" data-idx="${idx}" title="移除截图" aria-label="移除截图">×</button></div>`).join("")
       : '<div class="qti-shot-empty muted-text">暂无截图，可按 Ctrl/Cmd+V 直接粘贴或点「+ 贴图」</div>';
   };
   shotGridEl.addEventListener("click", (e) => {

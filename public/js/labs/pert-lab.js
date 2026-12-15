@@ -164,7 +164,7 @@ const buildFloatEditorHtml = (graph, state, readOnly) => {
     const topPct = (n.y > 235 ? Math.max(6, ((n.y - 108) / 340) * 100) : Math.min(72, ((n.y + 28) / 340) * 100)).toFixed(1);
     return `
       <div class="pert-float-editor" style="left:${leftPct}%;top:${topPct}%;">
-        <div class="pert-float-head"><span>事件 ${escapeHtml(String(n.id))}（回车下一项）</span><button type="button" id="pert-fl-close" class="btn ghost tiny" style="padding:0 5px;">×</button></div>
+        <div class="pert-float-head"><span>事件 ${escapeHtml(String(n.id))}（回车下一项）</span><button type="button" id="pert-fl-close" class="btn ghost tiny" title="关闭编辑浮窗" aria-label="关闭编辑浮窗" style="padding:0 5px;">×</button></div>
         <div class="row-gap">
           <label>E <input id="pert-fl-e" type="number" class="pert-mini-in" value="${escapeHtml(u.earliest ?? "")}" placeholder="?"></label>
           <label>L <input id="pert-fl-l" type="number" class="pert-mini-in" value="${escapeHtml(u.latest ?? "")}" placeholder="?"></label>
@@ -183,7 +183,7 @@ const buildFloatEditorHtml = (graph, state, readOnly) => {
   const topPct = (my > 235 ? Math.max(6, ((my - 98) / 340) * 100) : Math.min(72, ((my + 18) / 340) * 100)).toFixed(1);
   return `
     <div class="pert-float-editor" style="left:${leftPct}%;top:${topPct}%;">
-      <div class="pert-float-head"><span>活动 ${escapeHtml(String(e.from))}→${escapeHtml(String(e.to))}（工期 ${escapeHtml(String(e.duration))}）</span><button type="button" id="pert-fl-close" class="btn ghost tiny" style="padding:0 5px;">×</button></div>
+      <div class="pert-float-head"><span>活动 ${escapeHtml(String(e.from))}→${escapeHtml(String(e.to))}（工期 ${escapeHtml(String(e.duration))}）</span><button type="button" id="pert-fl-close" class="btn ghost tiny" title="关闭编辑浮窗" aria-label="关闭编辑浮窗" style="padding:0 5px;">×</button></div>
       <div class="row-gap">
         <label>TF <input id="pert-fl-tf" type="number" class="pert-mini-in" value="${escapeHtml(u.tf ?? "")}" placeholder="?"></label>
         <label><input id="pert-fl-crit" type="checkbox" ${state.userCrit.has(e.id) ? "checked" : ""}>关键路径</label>

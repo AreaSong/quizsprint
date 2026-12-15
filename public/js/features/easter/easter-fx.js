@@ -220,7 +220,7 @@ export const showEggBanner = ({ badge = "", title = "", subtitle = "", tone = "g
       <div class="egg-banner-right">
         ${stamp ? `<span class="egg-stamp">${escapeHtml(stamp)}</span>` : ""}
         ${actionLabel ? `<button type="button" class="egg-banner-act">${escapeHtml(actionLabel)}</button>` : ""}
-        <button type="button" class="egg-banner-close" aria-label="关闭提示">×</button>
+        <button type="button" class="egg-banner-close" title="关闭提示" aria-label="关闭提示">×</button>
       </div>
     </div>
   `;

@@ -444,7 +444,7 @@ export const renderImportView = (container, ctx) => {
           <div class="row-gap" style="gap:6px;flex:none;">
             <button type="button" id="imp-res-manage" class="qs-btn qs-btn--primary qs-btn--sm">去试题管理查看</button>
             <button type="button" id="imp-res-clear" class="qs-btn qs-btn--ghost qs-btn--sm">清空待导入区</button>
-            <button type="button" id="imp-res-close" class="qs-btn qs-btn--ghost qs-btn--sm" aria-label="关闭提示">×</button>
+            <button type="button" id="imp-res-close" class="qs-btn qs-btn--ghost qs-btn--sm" title="关闭提示" aria-label="关闭提示">×</button>
           </div>
         `;
       }

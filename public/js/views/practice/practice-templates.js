@@ -388,7 +388,7 @@ export const buildPracticeShellHtml = () => `
           <button type="button" class="aside-dock-btn js-dock-tab" data-tab="ai" title="展开 AI 助教">${iconSvg("sparkles", 15)}</button>
         </div>
         <div id="p-q-footer" class="row-gap practice-nav-footer">
-          <button type="button" id="btn-prev" class="qs-btn qs-btn--secondary p-nav-btn">${iconSvg("chevronLeft", 15)}<span>上一题</span></button>
+          <button type="button" id="btn-prev" class="qs-btn qs-btn--secondary p-nav-btn" title="上一题 (←)">${iconSvg("chevronLeft", 15)}<span>上一题</span></button>
           <div class="kbd-help-wrap kbd-hint" tabindex="0" aria-label="快捷键说明">
             <span class="kbd-help-trigger">? 快捷键</span>
             <div class="kbd-help-pop" role="tooltip">
@@ -398,11 +398,11 @@ export const buildPracticeShellHtml = () => `
               <div><kbd>R</kbd> 背题模式 · <kbd>I</kbd> AI 解析</div>
             </div>
           </div>
-          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm mobile-only-btn js-fav-btn">${iconSvg("star", 14)}</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm mobile-only-btn js-fav-btn" title="收藏 (F)" aria-label="收藏">${iconSvg("star", 14)}</button>
           <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm mobile-only-btn p-foot-icon-btn js-open-notes-modal" title="本题笔记" aria-label="本题笔记">${iconSvg("note", 16)}<span>笔记</span><i class="notes-tab-dot js-notes-tab-dot" hidden></i></button>
           <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm mobile-sheet-trigger p-foot-icon-btn js-open-sheet" title="答题卡" aria-label="答题卡">${iconSvg("grid", 16)}<span>答题卡</span></button>
-          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm mobile-only-btn p-foot-icon-btn js-open-ai-modal" title="AI 助教" aria-label="AI 助教">${iconSvg("sparkles", 16)}<span>AI</span></button>
-          <button type="button" id="btn-next" class="qs-btn qs-btn--primary p-nav-btn"><span>下一题</span>${iconSvg("chevronRight", 15)}</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm mobile-only-btn p-foot-icon-btn js-open-ai-modal" title="AI 助教 (I)" aria-label="AI 助教">${iconSvg("sparkles", 16)}<span>AI</span></button>
+          <button type="button" id="btn-next" class="qs-btn qs-btn--primary p-nav-btn" title="下一题 (→)"><span>下一题</span>${iconSvg("chevronRight", 15)}</button>
         </div>
       </section>
       <div class="pane-resizer" data-resize="aside" title="左右拖动调节辅助栏宽度（双击恢复默认）"></div>

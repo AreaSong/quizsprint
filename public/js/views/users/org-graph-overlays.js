@@ -83,7 +83,7 @@ export const buildInspectorHtml = (unit) => {
       ${unit.canManageManagers ? '<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-gact="mgr">指派管理员</button>' : ""}
       ${unit.canEdit ? '<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-gact="edit">编辑</button>' : ""}
       ${unit.canDelete ? '<button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm" data-gact="del">删除</button>' : ""}
-      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-gact="deselect" aria-label="取消选中">×</button>
+      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-gact="deselect" title="取消选中" aria-label="取消选中">×</button>
     </div>
   `;
 };

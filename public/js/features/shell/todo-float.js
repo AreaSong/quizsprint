@@ -86,7 +86,7 @@ export const toggleTodoFloat = (info, { forceOpen = false } = {}) => {
     attachListEl.innerHTML = pendingShots.map((s, idx) => `
       <span class="qtf-attach-item">
         <img class="cl-todo-thumb" src="${escapeHtml(s.url)}" alt="待附截图 ${idx + 1}">
-        <button type="button" class="qtf-attach-rm js-rm-shot" data-idx="${idx}" aria-label="移除截图">×</button>
+        <button type="button" class="qtf-attach-rm js-rm-shot" data-idx="${idx}" title="移除截图" aria-label="移除截图">×</button>
       </span>
     `).join("");
     attachListEl.querySelectorAll(".js-rm-shot").forEach((b) => b.addEventListener("click", () => {

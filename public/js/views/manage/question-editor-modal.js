@@ -124,7 +124,7 @@ const renderEditorThumbs = (modal, arr, listSel, cntSel, cls) => {
   modal.querySelector(listSel).innerHTML = arr.map((src, i) => `
     <div style="position:relative;">
       <img src="${escapeHtml(src)}" style="width:72px;height:72px;object-fit:cover;border-radius:6px;border:1px solid var(--line);">
-      <button type="button" class="qs-btn qs-btn--danger qs-btn--sm ${cls}" data-idx="${i}" style="position:absolute;top:-6px;right:-6px;height:20px;min-width:20px;padding:0 5px;">×</button>
+      <button type="button" class="qs-btn qs-btn--danger qs-btn--sm ${cls}" data-idx="${i}" title="移除此图片" aria-label="移除此图片" style="position:absolute;top:-6px;right:-6px;height:20px;min-width:20px;padding:0 5px;">×</button>
     </div>
   `).join("");
 };

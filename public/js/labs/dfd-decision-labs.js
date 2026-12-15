@@ -122,7 +122,7 @@ export const mountDfdLab = (root, opts = {}) => {
         ${[...state.foundIds].map((id) => `
           <span class="dfd-mark-chip">
             <span>${escapeHtml(describeDfdTarget(id, nodes, edges))}</span>
-            ${readOnly ? "" : `<button type="button" class="btn ghost tiny js-dfd-unmark" data-unmark="${escapeHtml(id)}" style="padding:0 4px;">×</button>`}
+            ${readOnly ? "" : `<button type="button" class="btn ghost tiny js-dfd-unmark" data-unmark="${escapeHtml(id)}" title="取消标记" aria-label="取消标记" style="padding:0 4px;">×</button>`}
           </span>
         `).join("") || '<span class="muted-text" style="font-size:0.7813rem;">尚未标记任何元素，请在左侧画布点击可疑节点或箭头。</span>'}
       </div>

@@ -112,11 +112,11 @@ export const renderExamImmersiveBarHtml = ({ exam, student, viewMode, currentInd
         </span>
       </div>
       <div class="er-imm-right">
-        <button type="button" id="er-open-sheet-btn" class="qs-btn qs-btn--ghost qs-btn--sm" ${viewMode === "paper" ? "hidden" : ""}>${iconSvg("grid", 14)}<span>答题卡</span><span id="er-top-answered" class="er-top-ans-cnt">0/${total}</span></button>
+        <button type="button" id="er-open-sheet-btn" class="qs-btn qs-btn--ghost qs-btn--sm" title="打开答题卡" ${viewMode === "paper" ? "hidden" : ""}>${iconSvg("grid", 14)}<span>答题卡</span><span id="er-top-answered" class="er-top-ans-cnt">0/${total}</span></button>
         ${exam.requireFullscreen
           ? `<button type="button" id="er-fs-btn" class="qs-btn qs-btn--ghost qs-btn--sm desktop-only-btn" ${isFullscreen ? "hidden" : ""} title="恢复全屏作答">${iconSvg("maximize", 14)}<span>恢复全屏</span></button>`
           : `<button type="button" id="er-fs-btn" class="qs-btn qs-btn--ghost qs-btn--sm desktop-only-btn" title="${isFullscreen ? "退出全屏" : "进入全屏"}">${iconSvg("maximize", 14)}<span>${isFullscreen ? "退全屏" : "全屏"}</span></button>`}
-        <button type="button" id="btn-imm-theme" class="qs-btn qs-btn--ghost qs-btn--sm">${iconSvg("sliders", 14)}<span class="desktop-only-lbl">外观</span></button>
+        <button type="button" id="btn-imm-theme" class="qs-btn qs-btn--ghost qs-btn--sm" title="外观与主题" aria-label="外观与主题">${iconSvg("sliders", 14)}<span class="desktop-only-lbl">外观</span></button>
         <button type="button" id="er-top-submit" class="qs-btn qs-btn--primary qs-btn--sm js-er-submit-btn">提交答卷</button>
         <button type="button" id="er-leave-btn" class="qs-btn qs-btn--ghost qs-btn--sm" title="离开考场（需确认）">退出</button>
       </div>
@@ -132,7 +132,7 @@ export const buildSingleQuestionHtml = (q, idx, total, scoreVal, isFlagged, save
         <span class="qs-tag qs-tag--ok">${scoreVal} 分</span>
         <span class="q-index-lbl">第 ${idx + 1} / ${total} 题</span>
       </div>
-      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-er-flag ${isFlagged ? "is-flagged" : ""}" data-qid="${escapeHtml(q.id)}">${iconSvg("star", 13)}<span>${isFlagged ? "已标疑" : "标疑"}</span></button>
+      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-er-flag ${isFlagged ? "is-flagged" : ""}" data-qid="${escapeHtml(q.id)}" title="${isFlagged ? "取消标疑" : "标记存疑，交卷前方便复查"}">${iconSvg("star", 13)}<span>${isFlagged ? "已标疑" : "标疑"}</span></button>
     </div>
     <div class="q-body-scroll">
       <div class="q-title md-content">${renderRichMarkdown(q.title)}</div>
@@ -140,10 +140,10 @@ export const buildSingleQuestionHtml = (q, idx, total, scoreVal, isFlagged, save
       ${renderExamQuestionInputHtml(q, savedList)}
     </div>
     <div class="row-gap practice-nav-footer">
-      <button type="button" id="er-prev-btn" class="qs-btn qs-btn--secondary p-nav-btn" ${idx === 0 ? "disabled" : ""}>${iconSvg("chevronLeft", 15)}<span>上一题</span></button>
+      <button type="button" id="er-prev-btn" class="qs-btn qs-btn--secondary p-nav-btn" title="上一题 (←)" ${idx === 0 ? "disabled" : ""}>${iconSvg("chevronLeft", 15)}<span>上一题</span></button>
       <span class="muted-text kbd-hint" style="font-size:0.75rem;">← / → 切换题目 · 点击上方「整卷阅读」可通览全卷</span>
       ${idx < total - 1
-        ? `<button type="button" id="er-next-btn" class="qs-btn qs-btn--primary p-nav-btn"><span>下一题</span>${iconSvg("chevronRight", 15)}</button>`
+        ? `<button type="button" id="er-next-btn" class="qs-btn qs-btn--primary p-nav-btn" title="下一题 (→)"><span>下一题</span>${iconSvg("chevronRight", 15)}</button>`
         : '<button type="button" class="qs-btn qs-btn--primary p-nav-btn js-er-submit-btn"><span>提交答卷</span></button>'}
     </div>
   </section>
@@ -162,7 +162,7 @@ export const buildFullPaperHtml = (exam, questions, answers, flagged, fallbackSc
                   <span class="type-pill" data-qtype="${escapeHtml(q.type)}">${TYPE_LABELS[q.type] || "其他"}</span>
                   <span class="qs-tag qs-tag--ok">${exam.questionScores?.[q.id] ?? fallbackScore} 分</span>
                 </div>
-                <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-er-flag ${flagged.has(q.id) ? "is-flagged" : ""}" data-qid="${escapeHtml(q.id)}">${iconSvg("star", 13)}<span>${flagged.has(q.id) ? "已标疑" : "标疑"}</span></button>
+                <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-er-flag ${flagged.has(q.id) ? "is-flagged" : ""}" data-qid="${escapeHtml(q.id)}" title="${flagged.has(q.id) ? "取消标疑" : "标记存疑，交卷前方便复查"}">${iconSvg("star", 13)}<span>${flagged.has(q.id) ? "已标疑" : "标疑"}</span></button>
               </div>
               <div class="q-title md-content er-q-title">${renderRichMarkdown(q.title)}</div>
               ${(q.images || []).length ? `<div class="row-gap" style="margin:8px 0;">${q.images.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="试题配图" style="max-width:100%;max-height:260px;">`).join("")}</div>` : ""}

@@ -40,7 +40,8 @@ export const renderActionMenuHtml = ({
 }) => {
   const btnCls = ["qs-btn", `qs-btn--${variant}`, size ? `qs-btn--${size}` : "", iconOnly ? "qs-btn--icon" : ""].filter(Boolean).join(" ");
   const popCls = `qs-menu-pop${align === "right" ? " qs-menu-pop--right" : ""}`;
-  const titleAttr = title ? ` title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}"` : "";
+  const resolvedTitle = title || (iconOnly ? "更多操作" : "");
+  const titleAttr = resolvedTitle ? ` title="${escapeHtml(resolvedTitle)}" aria-label="${escapeHtml(resolvedTitle)}"` : "";
   return `
     <div class="qs-menu-wrap" data-qs-menu-id="${escapeHtml(menuId)}">
       <button type="button" class="${btnCls} js-qs-menu-trigger" aria-haspopup="menu" aria-expanded="false"${titleAttr}${triggerAttrs ? ` ${triggerAttrs}` : ""}>

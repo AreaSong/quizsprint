@@ -1,9 +1,26 @@
 /**
  * 全站单源头即时悬浮提示（Tooltip）组件。
- * 自动接管 button/a 的 title 与任意 [data-qs-tip] 元素，消除浏览器原生 1s 延迟灰框，
- * 鼠标移入或键盘 :focus-visible 聚焦时即刻显示，并自动将末尾 `(快捷键)` 渲染为键帽。
+ * 统一接管全站所有显式 [data-qs-tip]、带 title 的交互控件/徽标，以及全部带图标按钮（含 aria-label 与简洁按钮文字自动兜底），
+ * 消除浏览器原生延迟灰框，鼠标移入或键盘 :focus-visible 聚焦时即刻显示，并自动将末尾 `(快捷键)` 渲染为键帽。
  */
-const TIP_SELECTOR = "[data-qs-tip], button[title], a[title], [role=\"button\"][title]";
+const EXPLICIT_TIP_SEL = [
+  "[data-qs-tip]",
+  "button[title]",
+  "a[title]",
+  "[role=\"button\"][title]",
+  "label.qs-btn[title]",
+  "[role=\"separator\"][title]",
+  ".pane-resizer[title]",
+  ".recite-blur-mask[title]",
+  ".egg-rank-pill[title]",
+  ".dp-gov-badge[title]",
+  ".stats-kpi-cell.is-clickable[title]"
+].join(", ");
+
+const AUTO_BTN_SEL = "button, a.qs-btn, a.btn, [role=\"button\"], label.qs-btn";
+const SKIP_AUTO_TIP_SEL = ".qs-menu-item, .sub-picker-item, .wb-action-row, .note-history-item, .mastery-info, .qs-tab-btn, .qs-seg-btn, .option-item, .sheet-cell, .sheet-dot, .qs-ticker-item, .dropdown-item, .top-nav-btn, .admin-sub-btn";
+const BADGE_SEL = ".er-top-ans-cnt, .nav-update-badge, .qs-tab-cnt, .sub-picker-cnt, .qs-seg-cnt, .notes-tab-dot, kbd";
+
 let initialized = false;
 let tipEl = null;
 let activeTarget = null;
@@ -46,14 +63,30 @@ const ensureTipEl = () => {
   return tipEl;
 };
 
-const readTipText = (el) => {
+const extractCompactButtonText = (el) => {
+  if (!el || typeof el.cloneNode !== "function") return "";
+  const clone = el.cloneNode(true);
+  clone.querySelectorAll?.(BADGE_SEL).forEach((n) => n.remove());
+  const text = String(clone.textContent || "").replace(/\s+/g, " ").trim();
+  if (!text || text.length > 24 || /^[×✕+−\-·…•!?]+$/.test(text)) return "";
+  return text;
+};
+
+/** 统一解析目标元素的提示文案（title > data-qs-tip > aria-label > 带图标按钮自身紧凑文案） */
+export const readTooltipText = (el) => {
   if (!el) return "";
-  const nativeTitle = el.getAttribute("title");
+  const nativeTitle = el.getAttribute?.("title");
   if (nativeTitle) {
-    el.dataset.qsTip = nativeTitle;
-    el.removeAttribute("title");
+    if (el.dataset) el.dataset.qsTip = nativeTitle;
+    el.removeAttribute?.("title");
+    return String(nativeTitle).trim();
   }
-  return String(el.dataset.qsTip || "").trim();
+  const stored = String(el.dataset?.qsTip || "").trim();
+  if (stored) return stored;
+  const aria = String(el.getAttribute?.("aria-label") || "").trim();
+  if (aria) return aria;
+  if (el.querySelector?.("svg")) return extractCompactButtonText(el);
+  return "";
 };
 
 const hideTooltip = () => {
@@ -65,7 +98,7 @@ const hideTooltip = () => {
 
 const showTooltip = (target) => {
   if (!target || !target.isConnected) return hideTooltip();
-  const raw = readTipText(target);
+  const raw = readTooltipText(target);
   if (!raw) return hideTooltip();
   const el = ensureTipEl();
   const { text, kbd } = parseTooltipParts(raw);
@@ -90,11 +123,23 @@ const showTooltip = (target) => {
   });
 };
 
+const isEligibleAutoBtn = (btn) => {
+  if (!btn || btn.disabled || btn.getAttribute?.("aria-disabled") === "true") return false;
+  if (btn.matches?.(SKIP_AUTO_TIP_SEL)) return false;
+  if (btn.getAttribute?.("aria-label")) return true;
+  return Boolean(btn.querySelector?.("svg"));
+};
+
 const resolveTipTarget = (node) => {
-  const hit = node?.closest?.(TIP_SELECTOR);
-  if (!hit || hit.disabled || hit.getAttribute("aria-disabled") === "true") return null;
-  if (hit.closest?.(".kbd-help-wrap")) return null;
-  return hit;
+  if (!node || typeof node.closest !== "function") return null;
+  if (node.closest(".kbd-help-wrap")) return null;
+  const explicit = node.closest(EXPLICIT_TIP_SEL);
+  if (explicit && !explicit.disabled && explicit.getAttribute?.("aria-disabled") !== "true") {
+    if (explicit.classList?.contains("recite-blur-mask") && explicit.classList.contains("is-revealed")) return null;
+    return explicit;
+  }
+  const autoBtn = node.closest(AUTO_BTN_SEL);
+  return isEligibleAutoBtn(autoBtn) ? autoBtn : null;
 };
 
 /** 全局挂载单源头即时 Tooltip 监听（在 app.js 启动时调用一次） */
