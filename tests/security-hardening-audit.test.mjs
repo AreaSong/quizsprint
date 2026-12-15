@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { PassThrough } from "node:stream";
 import test from "node:test";
 import { closeAllDbs, getDb } from "../lib/core/db.mjs";
 import { createStaticFileHandler } from "../lib/core/static-server.mjs";
@@ -30,8 +31,9 @@ const makeRes = () => {
   const res = {
     status: 0, headers: {}, body: "", headersSent: false,
     writeHead(s, h = {}) { this.status = s; this.headers = h; this.headersSent = true; },
-    end(b = "") { this.body = Buffer.isBuffer(b) ? b.toString("utf8") : String(b || ""); },
-    on() {}
+    write(chunk) { this.body += Buffer.isBuffer(chunk) ? chunk.toString("utf8") : String(chunk || ""); return true; },
+    end(b = "") { if (b) this.body += Buffer.isBuffer(b) ? b.toString("utf8") : String(b || ""); },
+    on() {}, once() {}, emit() {}, removeListener() {}
   };
   return res;
 };
@@ -239,6 +241,16 @@ test("安全加固回归2：跨组织补考IDOR、API Key权限放大/吊销、�
     const nonImgRes = makeRes();
     serve(uploadsDir, "evil.html", { headers: {}, socket: { remoteAddress: "127.0.0.1" } }, nonImgRes, { isUpload: true });
     assert.equal(nonImgRes.status, 403);
+    fs.writeFileSync(path.join(uploadsDir, "seed-avatar.svg"), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    const svgRes = Object.assign(new PassThrough(), {
+      status: 0, headers: {}, headersSent: false,
+      writeHead(s, h = {}) { this.status = s; this.headers = h; this.headersSent = true; }
+    });
+    const svgDone = new Promise((resolve) => svgRes.once("finish", resolve));
+    serve(uploadsDir, "seed-avatar.svg", { headers: {}, socket: { remoteAddress: "127.0.0.1" } }, svgRes, { isUpload: true });
+    await svgDone;
+    assert.equal(svgRes.status, 200);
+    assert.equal(svgRes.headers["Content-Security-Policy"], "default-src 'none'; sandbox");
 
     // 9. 第三轮复核回归：首登服务端设备 Cookie 与设备锁一致且阻断伪造、DFD 原型键判分封堵、远程代理换 URL 清旧密钥、非数组进度防 500、更新日志严格隔离
     saveSecurityPolicy(tmpDir, { bruteForce: { enabled: false }, sessions: { deviceLockEnabled: true, maxTrustedDevices: 1 } });
