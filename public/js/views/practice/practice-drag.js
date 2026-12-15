@@ -44,12 +44,12 @@ export const initMatchState = (q) => {
   return { pairs, pool, assignments: {}, selectedChip: "" };
 };
 
-export const buildOrderQuestionHtml = ({ q, items, record, showAnswerNow }) => {
+export const buildOrderQuestionHtml = ({ q, items, record, showAnswerNow, maskAns = false }) => {
   const active = showAnswerNow && record?.selected?.length ? record.selected : (showAnswerNow ? q.answers : items);
   const expected = q.answers || [];
   return `
     <div class="muted-text" style="font-size:0.7813rem;">拖动下列卡片调整为正确顺序，或使用右侧上下箭头微调</div>
-    <div class="order-list" id="order-list">
+    <div class="order-list${maskAns ? " recite-blur-mask" : ""}" id="order-list" title="${maskAns ? "点击或按 Space 揭晓答案" : ""}">
       ${active.map((text, idx) => {
         const cls = showAnswerNow ? (normText(text) === normText(expected[idx]) ? "is-ok" : "is-bad") : "";
         return `
@@ -72,7 +72,7 @@ export const buildOrderQuestionHtml = ({ q, items, record, showAnswerNow }) => {
   `;
 };
 
-export const buildMatchQuestionHtml = ({ q, state, record, showAnswerNow }) => {
+export const buildMatchQuestionHtml = ({ q, state, record, showAnswerNow, maskAns = false }) => {
   const { pairs, pool, assignments, selectedChip } = state;
   const activeAssign = {};
   if (showAnswerNow) {
@@ -87,7 +87,7 @@ export const buildMatchQuestionHtml = ({ q, state, record, showAnswerNow }) => {
 
   return `
     <div class="muted-text" style="font-size:0.7813rem;">将下方选项拖入对应右侧槽位（也可先点选选项再点击槽位，点已填槽位可撤回）</div>
-    <div class="match-board">
+    <div class="match-board${maskAns ? " recite-blur-mask" : ""}" title="${maskAns ? "点击或按 Space 揭晓答案" : ""}">
       ${pairs.map((p) => {
         const val = activeAssign[p.left] || "";
         let cls = val ? "filled" : "";

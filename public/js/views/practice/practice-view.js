@@ -63,7 +63,7 @@ export const renderPracticeView = async (container, ctx) => {
   const activeRecordsMap = () => (examSession ? examSession.answers : (mode === "wrong" || mode === "hotWrong" || mode === "crossMix" || mode === "review" ? drillRecords : bankState.records));
   const computeBodyKey = (q, rec, showAns, isJust = false) => {
     const { st } = resolveQStore(q);
-    return [q.id, listVersion, showAns, Boolean(settings.reciteMode), Boolean(settings.reciteMask), !examSession && (st.wrongIds || []).includes(q.id), !examSession && (st.fuzzyIds || []).includes(q.id), settings.shuffleOptions, shuffleEpoch, Boolean(examSession), Boolean(examSession?.submitted), Boolean(rec), rec?.correct, (rec?.selected || []).join("\0"), isJust].join("|");
+    return [q.id, listVersion, showAns, Boolean(settings.reciteMode), Boolean(settings.reciteMask), settings.showAnalysis !== false, !examSession && (st.wrongIds || []).includes(q.id), !examSession && (st.fuzzyIds || []).includes(q.id), settings.shuffleOptions, shuffleEpoch, Boolean(examSession), Boolean(examSession?.submitted), Boolean(rec), rec?.correct, (rec?.selected || []).join("\0"), isJust].join("|");
   };
   const resolveStoreByQid = (qid) => resolveQStore(list.find((item) => item.id === qid) || list[currentIndex]);
   const notesCtrl = createNotesController({ container, bankId: bank.id, bankState, resolveStoreByQid, getList: () => list, onJump: (idx) => { essayCtrl.flush(); currentIndex = idx; multiDraft.clear(); renderMain(); } });
@@ -445,7 +445,7 @@ export const renderPracticeView = async (container, ctx) => {
     const qBodyEl = container.querySelector("#p-q-body");
     if (document.activeElement instanceof HTMLElement && qBodyEl.contains(document.activeElement)) document.activeElement.blur();
     qBodyEl.classList.toggle("is-just-answered", isJustAns);
-    qBodyEl.innerHTML = buildQuestionBodyHtml({ q, opts, record: rec, multiDraft, showAnswerNow, bankState: st, examSession, reciteMode: settings.reciteMode, reciteMask: Boolean(settings.reciteMask), bankCategory: bank.category, orderItems: isOrderType(q) ? getOrderItems(q) : [], matchState: isMatchType(q) ? getMatchState(q) : null, essayDraft: essayCtrl.getDraft(q.id) });
+    qBodyEl.innerHTML = buildQuestionBodyHtml({ q, opts, record: rec, multiDraft, showAnswerNow, bankState: st, examSession, reciteMode: settings.reciteMode, reciteMask: Boolean(settings.reciteMask), showAnalysis: settings.showAnalysis !== false, bankCategory: bank.category, orderItems: isOrderType(q) ? getOrderItems(q) : [], matchState: isMatchType(q) ? getMatchState(q) : null, essayDraft: essayCtrl.getDraft(q.id) });
     return true;
   };
 

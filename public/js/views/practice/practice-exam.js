@@ -1,10 +1,11 @@
-import { escapeHtml, printQuestionsDocument, saveBankPracticeState, saveGlobalSettings, showToast } from "../../api.js";
+import { escapeHtml, printQuestionsDocument, saveBankPracticeState, saveGlobalSettings, showToast, TYPE_LABELS } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { storageGetJson, storageRemove, storageSetJson } from "../../core/storage.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+import { iconSvg } from "../../ui/icons.js";
 import { notifyMockExamResult } from "../../features/easter/easter-eggs.js";
 import { applySrsReview } from "./practice-notes.js";
-import { buildExamSetupHtml, shuffleArray } from "./practice-templates.js";
+import { shuffleArray } from "./practice-templates.js";
 
 const round1 = (n) => Math.round(Number(n || 0) * 10) / 10;
 const mockDraftKey = (bankId) => `qs_mock_draft_${bankId}`;
@@ -54,6 +55,51 @@ const pickExamQuestions = (container, allQuestions) => {
     for (const q of picked) { list.push(q); scoreMap[q.id] = sc; }
   });
   return { list, scoreMap };
+};
+
+const buildExamSetupHtml = (bankName, allQuestions) => {
+  const counts = {};
+  for (const q of allQuestions) counts[q.type] = (counts[q.type] || 0) + 1;
+  const typeRows = Object.entries(TYPE_LABELS)
+    .filter(([k]) => counts[k] > 0)
+    .map(([k, label]) => `
+      <div class="row-gap" style="justify-content:space-between;" data-type-row="${k}">
+        <span style="min-width:110px;">${label}（共 ${counts[k]} 题）</span>
+        <label class="row-gap" style="font-weight:400;">抽 <input class="ex-tc-cnt" data-type="${k}" type="number" min="0" max="${counts[k]}" value="${Math.min(5, counts[k])}" style="width:68px;"> 题</label>
+        <label class="row-gap" style="font-weight:400;">每题 <input class="ex-tc-score" data-type="${k}" type="number" min="0.5" step="0.5" value="2" style="width:68px;"> 分</label>
+      </div>
+    `).join("");
+
+  return `
+    <div class="qs-pane exam-setup-card">
+      <div class="qs-pane-head">
+        <h2 class="qs-pane-title">${iconSvg("clock", 16)}<span>${escapeHtml(bankName)} · 模拟考试配置</span></h2>
+        <button type="button" id="ex-cancel" class="qs-btn qs-btn--ghost qs-btn--sm">返回练习</button>
+      </div>
+      <form id="exam-setup-form" class="qs-pane-body stack-form">
+        <div class="exam-setup-modes">
+          <label class="exam-mode-opt"><input type="radio" name="ex-mode" value="quick" checked> <span>快速随机抽题</span></label>
+          <label class="exam-mode-opt"><input type="radio" name="ex-mode" value="byType"> <span>按题型抽题设分</span></label>
+        </div>
+        <div id="ex-quick-box">
+          <label><span>抽取题数（最多 ${allQuestions.length} 题，总分 100 分）</span>
+            <input id="ex-count" type="number" min="1" max="${allQuestions.length}" value="${Math.min(20, allQuestions.length)}">
+          </label>
+        </div>
+        <div id="ex-type-box" class="stack-form" style="padding:12px;background:var(--surface-soft);border:1px solid var(--qs-surface-border);border-radius:10px;" hidden>
+          ${typeRows}
+          <div class="muted-text">当前卷面总分：<strong id="ex-total-preview">0</strong> 分</div>
+        </div>
+        <div class="row-gap">
+          <label style="flex:1;"><span>考试时长（分钟）</span><input id="ex-mins" type="number" min="1" max="240" value="30" required></label>
+          <label style="flex:1;"><span>及格分数线</span><input id="ex-pass" type="number" min="1" value="60" required></label>
+        </div>
+        <div class="row-gap" style="justify-content:flex-end;padding-top:6px;">
+          <button type="submit" class="qs-btn qs-btn--primary">${iconSvg("play", 14)}<span>开始模拟考试</span></button>
+        </div>
+      </form>
+    </div>
+  `;
 };
 
 const buildMockHistoryHtml = (history = []) => {
@@ -210,6 +256,7 @@ export const bindPracticeSheetScope = ({ scope, container, bank, bankState, sett
   };
   bindSetting(".js-sw-recite", "reciteMode", (t) => t.checked);
   bindSetting(".js-sw-recite-mask", "reciteMask", (t) => t.checked);
+  bindSetting(".js-sw-analysis", "showAnalysis", (t) => t.checked);
   bindSetting(".js-sw-auto", "autoNext", (t) => t.checked, false);
   bindSetting(".js-sw-shuffle", "shuffleOptions", (t) => t.checked);
   bindSetting(".js-sw-streak", "wrongClearStreak", (t) => Number(t.value || 1));

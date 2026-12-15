@@ -287,17 +287,55 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
   );
   assert.deepEqual(shuffledMultiLetters, ["B", "D"]);
 
-  // 判断题保留直觉文字
+  // 判断题做题核对保留直觉文字；背题模式上方已标绿，下方只显示解析不再重复正确答案
   const judgePanel = buildAnswerPanelHtml({
     q: { id: "q3", type: "3", options: ["正确", "错误"], answers: ["正确"], analysis: "定义正确" },
     opts: ["正确", "错误"],
+    record: { selected: ["错误"], correct: false },
+    showAnswerNow: true,
+    bankState: {},
+    examSession: null,
+    reciteMode: false
+  });
+  assert.ok(judgePanel.includes("正确答案：正确"));
+
+  const reciteMultiPanel = buildAnswerPanelHtml({
+    q: { id: "q2", type: "1", options: ["归并排序", "直接插入排序", "冒泡排序", "快速排序"], answers: ["归并排序", "直接插入排序", "冒泡排序"], analysis: "快速排序不稳定。" },
+    opts: ["归并排序", "直接插入排序", "冒泡排序", "快速排序"],
     record: null,
     showAnswerNow: true,
     bankState: {},
     examSession: null,
-    reciteMode: true
+    reciteMode: true,
+    showAnalysis: true
   });
-  assert.ok(judgePanel.includes("正确答案：正确"));
+  assert.equal(reciteMultiPanel.includes("正确答案："), false);
+  assert.ok(reciteMultiPanel.includes("快速排序不稳定。"));
+
+  // 关闭「显示答案解析」后，背题选择题彻底无底部卡片，简答题隐藏解析脚注
+  const noAnalysisChoice = buildAnswerPanelHtml({
+    q: { id: "q2", type: "1", options: ["归并排序", "快速排序"], answers: ["归并排序"], analysis: "归并排序稳定" },
+    opts: ["归并排序", "快速排序"],
+    record: null,
+    showAnswerNow: true,
+    bankState: {},
+    examSession: null,
+    reciteMode: true,
+    showAnalysis: false
+  });
+  assert.equal(noAnalysisChoice, "");
+  const noAnalysisEssay = buildAnswerPanelHtml({
+    q: { id: "q4", type: "4", answers: ["核心要点"], analysis: "来源：课本重点" },
+    opts: [],
+    record: null,
+    showAnswerNow: true,
+    bankState: {},
+    examSession: null,
+    reciteMode: true,
+    showAnalysis: false
+  });
+  assert.ok(noAnalysisEssay.includes("核心要点"));
+  assert.equal(noAnalysisEssay.includes("来源：课本重点"), false);
 
   // 背题无解析且未开遮罩时，选择题已标绿不渲染多余空答案框
   const emptyReciteChoice = buildAnswerPanelHtml({
@@ -312,7 +350,7 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
   });
   assert.equal(emptyReciteChoice, "");
 
-  // 背题开遮罩时，选项先附加 is-mask-hidden 防提前标绿剧透，且保留可翻卡答案区
+  // 背题开遮罩时，选项先附加 is-mask-hidden 防剧透，无解析时提供轻量翻卡条
   const maskedChoiceInteraction = buildInteractionHtml({
     q: { id: "q5", type: "0", options: ["甲", "乙"], answers: ["甲"] },
     opts: ["甲", "乙"],
@@ -334,8 +372,8 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
     reciteMode: true,
     reciteMask: true
   });
-  assert.ok(maskedChoicePanel.includes("recite-blur-mask"));
-  assert.ok(maskedChoicePanel.includes("正确答案：A"));
+  assert.ok(maskedChoicePanel.includes("recite-reveal-bar"));
+  assert.equal(maskedChoicePanel.includes("正确答案："), false);
 
   const choiceWrongPanel = buildAnswerPanelHtml({
     q: { id: "q1", type: "0", options: ["A", "B"], answers: ["A"] },
@@ -364,6 +402,45 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
   assert.ok(immBarReciteHtml.includes("imm-tool-btn"));
   assert.equal(immBarReciteHtml.includes("<span>背题</span>"), false);
   assert.equal(immBarReciteHtml.includes("<span>遮罩</span>"), false);
+
+  // 填空题背题保留上方原输入框预填答案（遮罩时模糊），下方仅呈现解析不再复读正确答案
+  const reciteFillInteraction = buildInteractionHtml({
+    q: { id: "q6", type: "2", options: [], answers: ["链地址"] },
+    opts: [],
+    record: null,
+    multiDraft: new Set(),
+    showAnswerNow: true,
+    examSession: null,
+    reciteMode: true,
+    reciteMask: true
+  });
+  assert.ok(reciteFillInteraction.includes("链地址"));
+  assert.ok(reciteFillInteraction.includes("recite-fill-ans recite-blur-mask"));
+  const reciteFillPanel = buildAnswerPanelHtml({
+    q: { id: "q6", type: "2", options: [], answers: ["链地址"], analysis: "又称拉链法" },
+    opts: [],
+    record: null,
+    showAnswerNow: true,
+    bankState: {},
+    examSession: null,
+    reciteMode: true,
+    showAnalysis: true
+  });
+  assert.equal(reciteFillPanel.includes("正确答案："), false);
+  assert.ok(reciteFillPanel.includes("又称拉链法"));
+
+  // 排序题背题模式上方已展示正确顺序，下方有解析时仅显示解析不再复读顺序列表
+  const reciteOrderPanel = buildAnswerPanelHtml({
+    q: { id: "q7", type: "7", answers: ["步骤1", "步骤2"], analysis: "按时间先后排序" },
+    opts: [],
+    record: null,
+    showAnswerNow: true,
+    bankState: {},
+    examSession: null,
+    reciteMode: true
+  });
+  assert.equal(reciteOrderPanel.includes("正确顺序"), false);
+  assert.ok(reciteOrderPanel.includes("按时间先后排序"));
 
   // 选项乱序每次重新开启均不同于原序且不同于上次乱序结果
   const rawOpts = ["选项一", "选项二", "选项三", "选项四"];

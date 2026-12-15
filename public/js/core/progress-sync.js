@@ -69,6 +69,8 @@ export const getFeaturePolicy = () => ({ ...currentFeaturePolicy });
 export const getGlobalSettings = () => {
   const s = readJsonStorage("settings", {
     reciteMode: false,
+    reciteMask: false,
+    showAnalysis: true,
     autoNext: true,
     shuffleOptions: false,
     eyeCare: false,
@@ -93,6 +95,7 @@ export const getGlobalSettings = () => {
   if (!s.eggMode) s.eggMode = "full";
   else if (s.eggMode === "quiet") s.eggMode = "visual";
   s.autoPopupUpdates = Boolean(s.autoPopupUpdates);
+  if (s.showAnalysis === undefined) s.showAnalysis = true;
   return s;
 };
 

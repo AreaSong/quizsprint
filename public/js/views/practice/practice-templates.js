@@ -46,17 +46,17 @@ export const isAnswerCorrect = (q, userSelected) => {
 };
 
 export const buildInteractionHtml = ({ q, opts, record, multiDraft, showAnswerNow, examSession, orderItems, matchState, essayDraft = "", reciteMode = false, reciteMask = false }) => {
+  const maskAns = Boolean(showAnswerNow && !examSession && reciteMode && reciteMask);
   if (String(q.type) === "9") return '<div id="interactive-lab-slot" class="embedded-lab-slot"></div>';
-  if (isOrderType(q)) return buildOrderQuestionHtml({ q, items: orderItems || [], record, showAnswerNow });
-  if (isMatchType(q)) return buildMatchQuestionHtml({ q, state: matchState, record, showAnswerNow });
+  if (isOrderType(q)) return buildOrderQuestionHtml({ q, items: orderItems || [], record, showAnswerNow, maskAns });
+  if (isMatchType(q)) return buildMatchQuestionHtml({ q, state: matchState, record, showAnswerNow, maskAns });
   const isChoice = ["0", "1", "3", "5"].includes(String(q.type));
   if (isChoice && opts.length) {
     const expectedSet = new Set((q.answers || []).map(normText));
     const activeSelected = multiDraft.size ? [...multiDraft] : (record?.selected || []);
     const userSet = new Set(activeSelected.map(normText));
-    const hideChoiceAns = Boolean(showAnswerNow && !examSession && reciteMode && reciteMask);
     return `
-      <div class="options-list${hideChoiceAns ? " is-mask-hidden" : ""}">
+      <div class="options-list${maskAns ? " is-mask-hidden" : ""}">
         ${opts.map((opt, idx) => {
           const normOpt = normText(opt);
           let cls = "option-item";
@@ -82,8 +82,6 @@ export const buildInteractionHtml = ({ q, opts, record, multiDraft, showAnswerNo
     `;
   }
   const val = (record?.selected || []).join(" | ") || (!showAnswerNow ? String(essayDraft || "") : "");
-  const recitePrefill = Boolean(showAnswerNow && !examSession && !val);
-  const prefillStyle = recitePrefill ? "border-color:var(--ok);background:var(--ok-soft,rgba(22,163,74,.06));" : "";
   if (isSubjectiveType(q)) {
     if (showAnswerNow && !examSession && (!val || val === "（已查看参考答案）")) return "";
     const ph = q.type === "6"
@@ -96,8 +94,9 @@ export const buildInteractionHtml = ({ q, opts, record, multiDraft, showAnswerNo
       </div>
     `;
   }
+  const recitePrefill = Boolean(showAnswerNow && !examSession && !val);
   const fillVal = recitePrefill ? (q.answers || []).join(" | ") : val;
-  const fillStyle = recitePrefill ? `${prefillStyle}color:var(--ok);font-weight:600;` : "";
+  const fillCls = recitePrefill ? `recite-fill-ans${maskAns ? " recite-blur-mask" : ""}` : "";
   const fillRo = (showAnswerNow && !examSession) || Boolean(examSession?.submitted);
   const blankCount = q.type === "2" ? (q.answers || []).length : 1;
   if (blankCount > 1) {
@@ -107,7 +106,7 @@ export const buildInteractionHtml = ({ q, opts, record, multiDraft, showAnswerNo
         ${Array.from({ length: blankCount }, (_, i) => `
           <div class="multi-blank-row">
             <label>第 ${i + 1} 空</label>
-            <input class="js-fill-seg" data-blank-idx="${i}" type="text" value="${escapeHtml(segVals[i] || "")}" placeholder="请输入第 ${i + 1} 空答案" style="flex:1;${fillStyle}" ${fillRo ? "readonly" : ""}>
+            <input class="js-fill-seg${fillCls ? ` ${fillCls}` : ""}" data-blank-idx="${i}" type="text" value="${escapeHtml(segVals[i] || "")}" placeholder="请输入第 ${i + 1} 空答案" style="flex:1;" ${fillRo ? "readonly" : ""}${maskAns ? ' title="点击或按 Space 揭晓答案"' : ""}>
           </div>
         `).join("")}
         ${!showAnswerNow ? `<div><button type="button" id="btn-confirm-fill" class="qs-btn qs-btn--primary">提交核对 (Enter)</button></div>` : ""}
@@ -116,7 +115,7 @@ export const buildInteractionHtml = ({ q, opts, record, multiDraft, showAnswerNo
   }
   return `
     <div class="row-gap">
-      <input id="fill-input" type="text" value="${escapeHtml(fillVal)}" placeholder="输入答案（回车提交）" style="flex:1;${fillStyle}" ${fillRo ? 'readonly title="已提交核对，点击下方「重做」可重新作答"' : ""}>
+      <input id="fill-input"${fillCls ? ` class="${fillCls}"` : ""} type="text" value="${escapeHtml(fillVal)}" placeholder="输入答案（回车提交）" style="flex:1;" ${fillRo ? `readonly title="${maskAns ? "点击或按 Space 揭晓答案" : "已提交核对，点击右上角「重做」可重新作答"}"` : ""}>
       ${!showAnswerNow ? `<button type="button" id="btn-confirm-fill" class="qs-btn qs-btn--primary">提交核对</button>` : ""}
     </div>
   `;
@@ -164,18 +163,34 @@ const buildAnalysisHtml = (rawAnalysis) => {
   return `<div class="ans-analysis"><span class="ans-analysis-tag">解析</span><div class="md-content ans-analysis-rich">${renderRichMarkdown(text)}</div></div>`;
 };
 
-export const buildAnswerPanelHtml = ({ q, opts = [], record, showAnswerNow, bankState, examSession, reciteMode = false, reciteMask = false, bankCategory = "" }) => {
+export const buildAnswerPanelHtml = ({ q, opts = [], record, showAnswerNow, bankState, examSession, reciteMode = false, reciteMask = false, showAnalysis = true, bankCategory = "" }) => {
   if (!showAnswerNow) return "";
   const isSubj = isSubjectiveType(q);
   const isRichAns = isSubj || String(q.type) === "9";
-  const isRichHeader = isRichAns || isOrderType(q) || isMatchType(q);
+  const isDragAns = isOrderType(q) || isMatchType(q);
+  const isRichHeader = isRichAns || isDragAns;
   const isChoiceWithOpts = ["0", "1", "3", "5"].includes(String(q.type)) && Array.isArray(opts) && opts.length > 0;
   const isReciteClean = Boolean(reciteMode && !examSession);
   const inFuzzy = !examSession && (bankState?.fuzzyIds || []).includes(q.id);
   const isPassiveReveal = isSubj && Boolean(record && (record.selected || []).length === 1 && record.selected[0] === "（已查看参考答案）");
   const showResultBadge = Boolean(record && !isPassiveReveal);
-  const hasExtraInfo = Boolean(String(q.analysis || "").trim()) || (q.answerImages || []).length > 0;
-  if (isReciteClean && !reciteMask && isChoiceWithOpts && !hasExtraInfo && !showResultBadge && !inFuzzy) return "";
+  const analysisText = showAnalysis ? String(q.analysis || "").trim() : "";
+  const ansImgsHtml = (q.answerImages || []).length ? `
+    <div class="answer-img-wrap">
+      <div class="muted-text" style="font-size:0.75rem;font-weight:600;margin-bottom:6px;">参考答案配图（流程图 / 运行结果）</div>
+      <div class="row-gap">${q.answerImages.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="参考答案配图" style="max-width:100%;max-height:300px;">`).join("")}</div>
+    </div>
+  ` : "";
+  const hasExtraInfo = Boolean(analysisText) || Boolean(ansImgsHtml);
+  // 背题模式下非简答/实验题的答案已直接展示在上方原控件（选项绿标/填空框/排序配对板），下方不再重复输出正确答案
+  const omitReciteInlineAns = isReciteClean && !isRichAns && !showResultBadge;
+  const omitRepeatDragAns = isDragAns && (!record || record.correct === true);
+  if (omitReciteInlineAns && !hasExtraInfo && !inFuzzy) {
+    return reciteMask && isChoiceWithOpts
+      ? '<button type="button" class="recite-reveal-bar recite-blur-mask" title="点击或按 Space 揭晓答案">点击或按 Space 揭晓答案</button>'
+      : "";
+  }
+  if (omitRepeatDragAns && !hasExtraInfo && !showResultBadge && !inFuzzy) return "";
   const showSelfEval = !examSession && !isReciteClean && (isRichAns || record?.correct === false || inFuzzy);
   const selfEvalHtml = showSelfEval ? `
     <div class="flashcard-bar" role="group" aria-label="掌握程度自评">
@@ -186,15 +201,9 @@ export const buildAnswerPanelHtml = ({ q, opts = [], record, showAnswerNow, bank
     </div>
   ` : "";
   const richLabel = isRichAns ? (bankCategory === "notes" ? "重点内容" : "参考答案") : "答案与解析";
-  const ansImgsHtml = (q.answerImages || []).length ? `
-    <div class="answer-img-wrap">
-      <div class="muted-text" style="font-size:0.75rem;font-weight:600;margin-bottom:6px;">参考答案配图（流程图 / 运行结果）</div>
-      <div class="row-gap">${q.answerImages.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="参考答案配图" style="max-width:100%;max-height:300px;">`).join("")}</div>
-    </div>
-  ` : "";
   const maskCls = isReciteClean && reciteMask ? " recite-blur-mask" : "";
   const toneCls = showResultBadge ? (record.correct ? " is-ok" : " is-bad") : "";
-  const isDirectBody = isRichHeader && !showResultBadge && !inFuzzy;
+  const isDirectBody = (isRichHeader || omitReciteInlineAns) && !showResultBadge && !inFuzzy;
 
   return `
     <div class="answer-box${isReciteClean ? " is-recite-clean" : ""}${isDirectBody ? " is-direct-body" : ""}${toneCls}" aria-label="${richLabel}">
@@ -202,15 +211,15 @@ export const buildAnswerPanelHtml = ({ q, opts = [], record, showAnswerNow, bank
         <div class="ans-head">
           <div class="ans-head-left">
             ${showResultBadge ? `<span class="badge ${record.correct ? "ok" : "bad"}">${record.correct ? "✓ 回答正确" : "✕ 回答错误"}</span>` : ""}
-            ${!isRichHeader ? `<span class="ans-inline-val${maskCls}" title="${maskCls ? "点击或按 Space 显示答案" : ""}">${renderAnswerContentHtml(q, opts)}</span>` : `<strong class="ans-rich-label">${richLabel}</strong>`}
+            ${!isRichHeader && !omitReciteInlineAns ? `<span class="ans-inline-val${maskCls}" title="${maskCls ? "点击或按 Space 显示答案" : ""}">${renderAnswerContentHtml(q, opts)}</span>` : (!omitReciteInlineAns ? `<strong class="ans-rich-label">${richLabel}</strong>` : "")}
             ${inFuzzy ? `<span class="badge warn">待复习</span>` : ""}
           </div>
         </div>
       `}
       <div class="ans-body${maskCls}" title="${maskCls ? "点击或按 Space 显示答案" : ""}">
-        ${isRichHeader ? renderAnswerContentHtml(q, opts) : ""}
+        ${isRichHeader && !omitRepeatDragAns && !omitReciteInlineAns ? renderAnswerContentHtml(q, opts) : ""}
         ${ansImgsHtml}
-        ${buildAnalysisHtml(q.analysis)}
+        ${buildAnalysisHtml(analysisText)}
       </div>
       ${selfEvalHtml}
     </div>
@@ -265,6 +274,7 @@ export const buildSheetInnerHtml = ({ list, currentIndex, activeRecords, examSes
           <div style="margin-top:8px;">
             <label class="switch-row"><span>背题模式（直出答案）</span><input class="js-sw-recite" type="checkbox" ${settings.reciteMode ? "checked" : ""}></label>
             <label class="switch-row"><span>背题遮罩自测（Space 翻卡）</span><input class="js-sw-recite-mask" type="checkbox" ${settings.reciteMask ? "checked" : ""}></label>
+            <label class="switch-row"><span>显示答案解析</span><input class="js-sw-analysis" type="checkbox" ${settings.showAnalysis !== false ? "checked" : ""}></label>
             <label class="switch-row"><span>答对自动下一题</span><input class="js-sw-auto" type="checkbox" ${settings.autoNext ? "checked" : ""}></label>
             <label class="switch-row"><span>选项乱序</span><input class="js-sw-shuffle" type="checkbox" ${settings.shuffleOptions ? "checked" : ""}></label>
             ${examSession ? "" : `
@@ -324,51 +334,6 @@ export const buildNotesPanelHtml = (list, q, bankState, inputId = "aside-note-in
       <textarea id="${inputId}" class="note-textarea" placeholder="在此记录解题思路、记忆口诀或易错点（停笔自动保存）...">${escapeHtml(notesMap[q.id] || "")}</textarea>
       <div style="flex:none;font-size:0.8125rem;"><strong>本卷已记 (<span class="js-note-history-count">${count}</span>)</strong></div>
       <div class="note-history-list js-note-history-wrap">${html}</div>
-    </div>
-  `;
-};
-
-export const buildExamSetupHtml = (bankName, allQuestions) => {
-  const counts = {};
-  for (const q of allQuestions) counts[q.type] = (counts[q.type] || 0) + 1;
-  const typeRows = Object.entries(TYPE_LABELS)
-    .filter(([k]) => counts[k] > 0)
-    .map(([k, label]) => `
-      <div class="row-gap" style="justify-content:space-between;" data-type-row="${k}">
-        <span style="min-width:110px;">${label}（共 ${counts[k]} 题）</span>
-        <label class="row-gap" style="font-weight:400;">抽 <input class="ex-tc-cnt" data-type="${k}" type="number" min="0" max="${counts[k]}" value="${Math.min(5, counts[k])}" style="width:68px;"> 题</label>
-        <label class="row-gap" style="font-weight:400;">每题 <input class="ex-tc-score" data-type="${k}" type="number" min="0.5" step="0.5" value="2" style="width:68px;"> 分</label>
-      </div>
-    `).join("");
-
-  return `
-    <div class="qs-pane exam-setup-card">
-      <div class="qs-pane-head">
-        <h2 class="qs-pane-title">${iconSvg("clock", 16)}<span>${escapeHtml(bankName)} · 模拟考试配置</span></h2>
-        <button type="button" id="ex-cancel" class="qs-btn qs-btn--ghost qs-btn--sm">返回练习</button>
-      </div>
-      <form id="exam-setup-form" class="qs-pane-body stack-form">
-        <div class="exam-setup-modes">
-          <label class="exam-mode-opt"><input type="radio" name="ex-mode" value="quick" checked> <span>快速随机抽题</span></label>
-          <label class="exam-mode-opt"><input type="radio" name="ex-mode" value="byType"> <span>按题型抽题设分</span></label>
-        </div>
-        <div id="ex-quick-box">
-          <label><span>抽取题数（最多 ${allQuestions.length} 题，总分 100 分）</span>
-            <input id="ex-count" type="number" min="1" max="${allQuestions.length}" value="${Math.min(20, allQuestions.length)}">
-          </label>
-        </div>
-        <div id="ex-type-box" class="stack-form" style="padding:12px;background:var(--surface-soft);border:1px solid var(--qs-surface-border);border-radius:10px;" hidden>
-          ${typeRows}
-          <div class="muted-text">当前卷面总分：<strong id="ex-total-preview">0</strong> 分</div>
-        </div>
-        <div class="row-gap">
-          <label style="flex:1;"><span>考试时长（分钟）</span><input id="ex-mins" type="number" min="1" max="240" value="30" required></label>
-          <label style="flex:1;"><span>及格分数线</span><input id="ex-pass" type="number" min="1" value="60" required></label>
-        </div>
-        <div class="row-gap" style="justify-content:flex-end;padding-top:6px;">
-          <button type="submit" class="qs-btn qs-btn--primary">${iconSvg("play", 14)}<span>开始模拟考试</span></button>
-        </div>
-      </form>
     </div>
   `;
 };
@@ -472,11 +437,11 @@ export const buildQuestionHeadHtml = ({
   </div>
 `;
 
-export const buildQuestionBodyHtml = ({ q, opts, record, multiDraft, showAnswerNow, bankState, examSession, orderItems, matchState, reciteMode = false, reciteMask = false, bankCategory = "", essayDraft = "" }) => `
+export const buildQuestionBodyHtml = ({ q, opts, record, multiDraft, showAnswerNow, bankState, examSession, orderItems, matchState, reciteMode = false, reciteMask = false, showAnalysis = true, bankCategory = "", essayDraft = "" }) => `
   <div class="q-title md-content">${renderRichMarkdown(q.title)}</div>
   ${(q.images || []).length ? `<div class="row-gap" style="margin-bottom:12px;">${q.images.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="试题配图" style="max-width:100%;max-height:300px;">`).join("")}</div>` : ""}
   ${buildInteractionHtml({ q, opts, record, multiDraft, showAnswerNow, examSession, orderItems, matchState, essayDraft, reciteMode, reciteMask })}
-  ${buildAnswerPanelHtml({ q, opts, record, showAnswerNow, bankState, examSession, reciteMode, reciteMask, bankCategory })}
+  ${buildAnswerPanelHtml({ q, opts, record, showAnswerNow, bankState, examSession, reciteMode, reciteMask, showAnalysis, bankCategory })}
 `;
 
 export const buildPracticeLoginHtml = () => `

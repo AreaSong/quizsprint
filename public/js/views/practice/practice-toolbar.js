@@ -22,6 +22,7 @@ const buildPracticeSettingsPopHtml = ({ settings, examSession }) => `
     <div class="p-settings-body">
       <label class="switch-row"><span>背题模式（直出答案）</span><input class="js-sw-recite" type="checkbox" ${settings.reciteMode ? "checked" : ""}></label>
       <label class="switch-row"><span>背题遮罩自测（Space 翻卡）</span><input class="js-sw-recite-mask" type="checkbox" ${settings.reciteMask ? "checked" : ""}></label>
+      <label class="switch-row"><span>显示答案解析</span><input class="js-sw-analysis" type="checkbox" ${settings.showAnalysis !== false ? "checked" : ""}></label>
       <label class="switch-row"><span>答对自动下一题</span><input class="js-sw-auto" type="checkbox" ${settings.autoNext ? "checked" : ""}></label>
       <label class="switch-row"><span>选项乱序</span><input class="js-sw-shuffle" type="checkbox" ${settings.shuffleOptions ? "checked" : ""}></label>
       ${examSession ? "" : `
@@ -229,7 +230,7 @@ export const calcPracticeBarProgress = (list, currentIndex, activeRecords) => {
 export const computeModeBarKey = ({ bankId, mode, typeFilter, chapterFilter, dueReviewCount, bankState, settings, examSession, chapterProg }) => [
   bankId, mode, typeFilter, chapterFilter, dueReviewCount,
   (bankState.wrongIds || []).length, (bankState.favoriteIds || []).length, (bankState.masteredIds || []).length,
-  settings.reciteMode, settings.reciteMask, settings.shuffleOptions, settings.strategy, settings.wrongClearStreak,
+  settings.reciteMode, settings.reciteMask, settings.showAnalysis !== false, settings.shuffleOptions, settings.strategy, settings.wrongClearStreak,
   settings.asideCollapsed, settings.immersive,
   Boolean(examSession), Boolean(examSession?.submitted), chapterProg
 ].join("|");
