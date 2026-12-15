@@ -1,7 +1,7 @@
 /** 全量 5 分组硬件与 HTTP 采样明细透视弹窗（支持任意历史记录查看与本机实时自检） */
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
-import { computePhysicalDisplayLocal, formatBatteryText, formatTouchText } from "./device-profile-helpers.js";
+import { computePhysicalDisplayLocal, formatBatteryText, formatClientNetGrade, formatTouchText, renderNetPillHtml } from "./device-profile-helpers.js";
 
 const copyText = async (text) => {
   if (navigator.clipboard?.writeText) {
@@ -57,11 +57,11 @@ const buildInspectorSections = (item = {}) => {
   const ratio = d.aspectRatio || disp.ratio;
   const proxyText = Array.isArray(m.proxyChain) && m.proxyChain.length ? m.proxyChain.join(" → ") : "直连 / 无反代链";
   const secScreenHint = detectSecondaryMonitor(m.screen, m.winPos);
-  const netSpeed = [m.netType ? m.netType.toUpperCase() : "", m.downlink ? `${m.downlink}Mbps` : "", m.rtt ? `RTT ${m.rtt}ms` : "", m.saveData ? "省流模式" : ""].filter(Boolean).join(" · ");
+  const netSpeed = [m.netType ? formatClientNetGrade(m.netType) : "", m.downlink ? `${m.downlink}Mbps` : "", m.rtt ? `RTT ${m.rtt}ms` : "", m.saveData ? "省流模式" : ""].filter(Boolean).join(" · ");
 
   return [
     renderSectionCardHtml("1. 网络与 HTTP 协议特征", [
-      ["来源 IP / 网络", item.ip ? `<code>${escapeHtml(item.ip)}</code>${item.netType ? ` (${escapeHtml(item.netType)})` : ""}` : fmtVal("")],
+      ["来源 IP / 网络", item.ip ? `<code>${escapeHtml(item.ip)}</code> ${renderNetPillHtml(item.netType, item.ipVersion, item.ip)}` : fmtVal("")],
       ["归属地 / 运营商", fmtVal(item.location, "未知")],
       ["代理转发链", `<code>${escapeHtml(proxyText)}</code>`],
       ["估算网络状态", fmtVal(netSpeed)],

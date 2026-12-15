@@ -202,7 +202,11 @@ export const collectSyncHardwareSnapshot = () => {
     voiceFamily: "",
     hostApp: detectHostApp(),
     pdfViewer: typeof navigator.pdfViewerEnabled === "boolean" ? navigator.pdfViewerEnabled : null,
-    netType: String(conn?.type && conn.type !== "unknown" ? conn.type : (conn?.effectiveType || "")),
+    netType: (() => {
+      const phy = conn?.type && !["unknown", "none", "other"].includes(conn.type) ? String(conn.type).toLowerCase() : "";
+      const ect = conn?.effectiveType ? String(conn.effectiveType).toLowerCase() : "";
+      return phy && ect ? `${phy}:${ect}` : (phy || ect);
+    })(),
     downlink: Number.isFinite(Number(conn?.downlink)) ? Math.round(Number(conn.downlink) * 10) / 10 : 0,
     rtt: Number.isFinite(Number(conn?.rtt)) ? Math.trunc(Number(conn.rtt)) : 0,
     saveData: Boolean(conn?.saveData),

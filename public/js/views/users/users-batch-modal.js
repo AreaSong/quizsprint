@@ -59,7 +59,7 @@ const buildBatchFormHtml = (orgUnits = [], isSuperAdmin = true) => `
           </label>
           <label id="bu-fixed-wrap" style="flex:1;min-width:130px;"><span>统一初始密码</span><input id="bu-fixed-pwd" value="123456" placeholder="至少 4 位"></label>
         </div>
-        <label class="row-gap" style="flex-direction:row;cursor:pointer;font-weight:500;">
+        <label class="sec-check-chip" style="align-self:flex-start;">
           <input id="bu-must-change" type="checkbox" checked>
           <span>新账号首次登录时要求修改初始密码</span>
         </label>

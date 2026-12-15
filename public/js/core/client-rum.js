@@ -39,7 +39,9 @@ const stripSourceUrl = (raw = "") => String(raw || "").replace(/[?#].*$/, "").re
 const readNetType = () => {
   try {
     const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-    return String(conn?.effectiveType || conn?.type || "").slice(0, 20);
+    const phy = conn?.type && !["unknown", "none", "other"].includes(conn.type) ? String(conn.type).toLowerCase() : "";
+    const ect = conn?.effectiveType ? String(conn.effectiveType).toLowerCase() : "";
+    return (phy && ect ? `${phy}:${ect}` : (phy || ect)).slice(0, 20);
   } catch {
     return "";
   }

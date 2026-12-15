@@ -251,6 +251,36 @@ const formatGpuShort = (raw = "") => {
   return (cleaned || s).slice(0, 32);
 };
 
+const PHY_NET_LABELS = {
+  wifi: "Wi-Fi",
+  ethernet: "有线宽带",
+  cellular: "移动流量",
+  bluetooth: "蓝牙共享",
+  wimax: "无线宽带"
+};
+
+const ECT_NET_LABELS = {
+  "4g": "高速网络 (4G+)",
+  "3g": "中速/高延迟 (3G档)",
+  "2g": "弱网 (2G档)",
+  "slow-2g": "极弱网 (2G档)"
+};
+
+/** 将浏览器 Network Information API 返回的等效速度分档（最高封顶 4g）转译为直观中文标签 */
+export const formatClientNetGrade = (raw = "") => {
+  const s = String(raw || "").trim().toLowerCase();
+  if (!s || s === "unknown" || s === "未知") return "未知";
+  if (s.includes(":")) {
+    const [phy, ect] = s.split(":");
+    const pLabel = PHY_NET_LABELS[phy] || phy;
+    const eShort = ect === "4g" ? "高速" : (ect === "3g" ? "高延迟" : (ect ? "弱网" : ""));
+    return eShort ? `${pLabel} · ${eShort}` : pLabel;
+  }
+  if (PHY_NET_LABELS[s]) return PHY_NET_LABELS[s];
+  if (ECT_NET_LABELS[s]) return ECT_NET_LABELS[s];
+  return s.toUpperCase();
+};
+
 /** 供在线会话、多端弹窗与用户安全画像复用的终端设备摘要渲染（含已建档机型徽标与记录时间） */
 export const formatDetailedDeviceHtml = (item) => {
   const titleParts = [item.deviceModel, item.osDetail, item.browserDetail].filter(Boolean);
@@ -264,7 +294,7 @@ export const formatDetailedDeviceHtml = (item) => {
     d.physicalScreen ? `${d.physicalScreen}${d.aspectRatio ? `(${d.aspectRatio})` : ""}` : (m.screen ? `${m.screen}${m.dpr ? `@${m.dpr}x` : ""}` : ""),
     m.refreshHz ? `${m.refreshHz}Hz` : "",
     typeof m.touchPoints === "number" && m.touchPoints > 0 ? "触屏" : "",
-    m.netType ? m.netType.toUpperCase() : "",
+    m.netType ? formatClientNetGrade(m.netType) : "",
     gpu
   ].filter(Boolean);
   return `

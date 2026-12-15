@@ -117,7 +117,7 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
           <option value="720">近 30 天</option>
         </select>
         <input id="ll-kw" type="search" placeholder="搜账号 / IP / 机型 / GPU…" style="min-width:200px;height:32px;padding:0 10px;font-size:0.8125rem;">
-        <button type="button" id="ll-batch-btn" class="qs-btn qs-btn--secondary qs-btn--sm js-ll-detail-only" title="按硬件签名去重，一键复制全部未建档设备给 AI 并批量建档">批量研判</button>
+        <button type="button" id="ll-batch-btn" class="qs-btn qs-btn--secondary qs-btn--sm" title="按硬件签名去重，一键复制全部未建档设备给 AI 并批量建档">批量研判</button>
         <button type="button" id="ll-reset" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>重置筛选</button>
         <button type="button" id="ll-refresh" class="qs-btn qs-btn--secondary qs-btn--sm">刷新</button>
         ${renderActionMenuHtml({
@@ -168,6 +168,7 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
   const syncControls = () => {
     host.querySelectorAll(".js-ll-detail-only").forEach((el) => { el.hidden = mode !== "detail"; });
     host.querySelectorAll(".js-ll-agg-only").forEach((el) => { el.hidden = mode === "detail"; });
+    if (batchBtn) batchBtn.hidden = mode === "agg";
     resetBtn.hidden = !(kwInput.value.trim() || hoursSel.value !== "0" || detailFilter !== "all" || aggFilter !== "all");
   };
 
@@ -211,6 +212,7 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
     visibleGroups = lastGroups.filter((g) => {
       if (aggFilter === "multi" && g.uniqueUsers < 2) return false;
       if (aggFilter === "fail" && !g.failCount) return false;
+      if (isDev && aggFilter === "unprofiled" && g.deviceProfile) return false;
       if (!q) return true;
       const hay = isDev
         ? `${g.deviceId} ${g.hardwareHash || ""} ${g.deviceProfile?.primaryModel || ""} ${g.deviceModel || ""} ${g.osDetail || ""} ${g.location || ""} ${(g.usernames || []).join(" ")} ${(g.ips || []).join(" ")}`
@@ -223,10 +225,16 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
     });
     const multiCnt = lastGroups.filter((g) => g.uniqueUsers >= 2).length;
     const failCnt = lastGroups.filter((g) => g.failCount > 0).length;
+    const unprofDevCnt = isDev ? lastGroups.filter((g) => !g.deviceProfile).length : 0;
+    if (isDev && batchBtn) {
+      const uniq = dedupeUnprofiledLogs(lastGroups).length;
+      batchBtn.textContent = uniq ? `批量研判 (${uniq}台)` : "批量研判";
+    }
     statsEl.innerHTML = `
       <button type="button" class="ll-stat-btn ${aggFilter === "all" ? "is-active" : ""}" data-af="all">${isDev ? "独立设备" : "独立 IP"} ${lastGroups.length}</button>
       <button type="button" class="ll-stat-btn ${multiCnt ? "is-warn" : ""} ${aggFilter === "multi" ? "is-active" : ""}" data-af="multi">${isDev ? "同设备多号" : "同 IP 多号"} ${multiCnt}</button>
       <button type="button" class="ll-stat-btn ${failCnt ? "is-bad" : ""} ${aggFilter === "fail" ? "is-active" : ""}" data-af="fail">含失败 ${failCnt}</button>
+      ${isDev ? `<button type="button" class="ll-stat-btn ${unprofDevCnt ? "is-warn" : ""} ${aggFilter === "unprofiled" ? "is-active" : ""}" data-af="unprofiled">未建档 ${unprofDevCnt}</button>` : ""}
     `;
     tbody.innerHTML = isDev ? renderDeviceAggRowsHtml(visibleGroups) : renderIpAggRowsHtml(visibleGroups);
     syncControls();
@@ -382,7 +390,7 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
     kwInput.value = ""; detailFilter = "all"; aggFilter = "all"; hoursSel.value = "0";
     mode !== "detail" ? renderAggLocal() : reload(true);
   }, { signal });
-  batchBtn?.addEventListener("click", () => openBatchIdentifyModal(allDetailLogs, { onSaved: () => reload(true) }), { signal });
+  batchBtn?.addEventListener("click", () => openBatchIdentifyModal(mode === "dev" ? lastGroups : allDetailLogs, { onSaved: () => reload(true) }), { signal });
   host.querySelector("#ll-refresh").addEventListener("click", () => reload(true), { signal });
 
   bindActionMenus(host, {

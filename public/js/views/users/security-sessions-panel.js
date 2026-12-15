@@ -140,7 +140,13 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
       <div class="row-gap" style="flex-wrap:wrap;gap:6px;">
         <input id="ses-kw" type="search" placeholder="筛选账号 / IP / 机型 / 设备ID…" style="min-width:188px;height:32px;padding:0 10px;font-size:0.8125rem;">
         <button type="button" id="ses-batch-btn" class="qs-btn qs-btn--secondary qs-btn--sm" title="一键批量研判当前在线的未建档设备">批量研判</button>
-        <label class="sec-check-chip" title="每 15 秒自动静默刷新在线会话"><input id="ses-auto" type="checkbox"><span>自动刷新</span></label>
+        <label class="tm-switch-chip" title="每 15 秒自动静默刷新在线会话">
+          <span class="qs-toggle">
+            <input id="ses-auto" type="checkbox" class="qs-toggle-input">
+            <span class="qs-toggle-track"></span>
+          </span>
+          <span>15秒自动刷新</span>
+        </label>
         <button type="button" id="ses-refresh" class="qs-btn qs-btn--secondary qs-btn--sm">刷新</button>
         <button type="button" id="ses-kick-all" class="qs-btn qs-btn--danger-ghost qs-btn--sm">全员应急下线</button>
       </div>

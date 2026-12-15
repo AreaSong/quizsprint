@@ -406,6 +406,7 @@ button.dp-badge-btn:focus-visible {
 }
 
 .tm-toolbar {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -416,6 +417,13 @@ button.dp-badge-btn:focus-visible {
   border-radius: 10px;
   border: 1px solid var(--line);
   background: var(--surface-soft);
+}
+.tm-body-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  padding-bottom: 12px;
 }
 .tm-toolbar-hint { font-size: 0.78rem; }
 .tm-toolbar-actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
@@ -438,4 +446,18 @@ button.dp-badge-btn:focus-visible {
 .tm-switch-chip:has(.qs-toggle-input:checked) {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
   background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+.tm-health-ok-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--ok) 35%, var(--line));
+  background: color-mix(in srgb, var(--ok) 8%, var(--surface));
+  font-size: 0.8rem;
+  color: var(--ink);
 }

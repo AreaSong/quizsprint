@@ -1,12 +1,12 @@
 /**
  * 安全中心「前端与性能监控」超管专属面板：
  * 展示首屏性能分位（TTFB/FCP/LCP）、SPA 路由切换与主线程长任务、接口耗时与网络层失败、
- * 前端静默异常聚合（含分类筛选与完整堆栈弹窗）及可选 15 秒自动刷新。
+ * 前端静默异常聚合（0 异常紧凑健康条 / 分类筛选 / 完整堆栈弹窗）、一键复制健康简报与服务端异常联动。
  */
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
-import { renderEmptyStateHtml } from "../../ui/primitives.js";
+import { formatClientNetGrade } from "./device-profile-helpers.js";
 
 const fmtMs = (ms) => {
   const n = Number(ms);
@@ -26,6 +26,32 @@ const KIND_LABELS = {
   js: ["JS 异常", "qs-tag--bad"],
   promise: ["异步未捕获", "qs-tag--warn"],
   resource: ["资源加载失败", "qs-tag--accent"]
+};
+
+const buildHealthBriefMarkdown = (ov) => {
+  const v = ov.vitals || {};
+  const s = ov.summary || {};
+  const lines = [
+    `# QuizSprint 前端与性能健康简报`,
+    `- 统计窗口：${formatShanghaiDateTime(ov.startedAt)} ~ ${formatShanghaiDateTime(ov.updatedAt)}（累计信标 ${s.beacons || 0} 次）`,
+    `- 核心加载分位：TTFB P50 ${fmtMs(v.ttfb?.p50)} / P95 ${fmtMs(v.ttfb?.p95)}；FCP P50 ${fmtMs(v.fcp?.p50)}；LCP P50 ${fmtMs(v.lcp?.p50)} / P95 ${fmtMs(v.lcp?.p95)}`,
+    `- 路由与卡顿：SPA 切换 P50 ${fmtMs(v.routeSwitch?.p50)} / P95 ${fmtMs(v.routeSwitch?.p95)}；长任务(>=150ms) ${s.longTaskCount || 0} 次`,
+    `- 接口与网络：API P50 ${fmtMs(v.api?.p50)} / P95 ${fmtMs(v.api?.p95)}；错误率 ${s.apiErrorRate ?? 0}%（网络层失败 ${s.networkFailCount || 0}，断网 ${s.totalOfflineEvents || 0} 次）`,
+    `- 前端异常：${s.totalErrorEvents || 0} 次（${s.errorBuckets || 0} 类聚合）`
+  ];
+  if ((ov.slowApis || []).length) {
+    lines.push("", "## 慢接口 Top 5");
+    for (const a of ov.slowApis.slice(0, 5)) {
+      lines.push(`- ${a.path}：采样 ${a.count}，错误 ${a.failCount}（断网 ${a.netFailCount || 0}），均值 ${fmtMs(a.avgMs)}，P95 ${fmtMs(a.p95Ms)}`);
+    }
+  }
+  if ((ov.errors || []).length) {
+    lines.push("", "## 前端异常 Top 5");
+    for (const e of ov.errors.slice(0, 5)) {
+      lines.push(`- [${e.kind}] (${e.count}次 @ ${e.route}) ${e.message}${e.source ? ` [${e.source}:${e.line}]` : ""}`);
+    }
+  }
+  return lines.join("\n");
 };
 
 const openErrorDetailModal = (err) => {
@@ -57,6 +83,41 @@ const openErrorDetailModal = (err) => {
   document.body.appendChild(modal);
 };
 
+const openServerErrorsQuickModal = async (signal) => {
+  let rows = [];
+  try {
+    const res = await apiRequest("/api/admin/server-errors?limit=40", { fresh: true, signal });
+    rows = res.errors || [];
+  } catch (err) {
+    if (!signal?.aborted) showToast(err.message || "读取服务端异常失败", "bad");
+    return;
+  }
+  if (signal?.aborted) return;
+  const modal = document.createElement("div");
+  modal.className = "modal-backdrop";
+  const close = () => modal.remove();
+  modal._closeModal = close;
+  const bodyHtml = rows.length ? rows.map((r) => `
+    <div class="dp-preview-box" style="margin-bottom:8px;">
+      <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">
+        <div><code class="tm-bad-text">${escapeHtml(r.requestId || "-")}</code> <strong>${escapeHtml(r.method || "")} ${escapeHtml(r.pathname || "")}</strong> <span class="qs-tag qs-tag--bad">${r.status || 500}</span></div>
+        <span class="muted-text mono" style="font-size:0.74rem;">${escapeHtml(formatShanghaiDateTime(r.at || r.ts || ""))}</span>
+      </div>
+      <div style="margin-top:4px;font-weight:600;">${escapeHtml(r.message || "服务内部错误")}</div>
+      ${r.stack ? `<pre class="mono muted-text" style="margin:4px 0 0;font-size:0.72rem;white-space:pre-wrap;word-break:break-all;">${escapeHtml(String(r.stack).slice(0, 600))}</pre>` : ""}
+    </div>`).join("") : `<div class="tm-health-ok-bar">✓ 服务端当前内存异常缓冲为空，暂无 500 级错误堆栈。</div>`;
+  modal.innerHTML = `
+    <div class="modal-card modal-shell" style="max-width:760px;">
+      <div class="modal-head">
+        <h3>服务端最近异常堆栈（X-Request-Id · 共 ${rows.length} 条）</h3>
+        <button type="button" class="btn ghost tiny" data-modal-close>关闭</button>
+      </div>
+      <div class="modal-body" style="max-height:70vh;overflow:auto;">${bodyHtml}</div>
+    </div>`;
+  modal.addEventListener("click", (e) => { if (e.target === modal || e.target.closest("[data-modal-close]")) close(); });
+  document.body.appendChild(modal);
+};
+
 const renderKpiCardsHtml = (ov) => {
   const v = ov.vitals || {};
   const s = ov.summary || {};
@@ -77,6 +138,9 @@ const renderKpiCardsHtml = (ov) => {
 };
 
 const renderErrorsSectionHtml = (allErrors = [], kindFilter = "") => {
+  if (!allErrors.length) {
+    return `<div class="tm-health-ok-bar"><span><strong>✓ 前端运行健康</strong> · 当前周期内无未捕获 JS 报错、Promise 异常或静态资源加载失败（重启自动保留快照）</span><span class="qs-tag qs-tag--ok">0 异常</span></div>`;
+  }
   const counts = { all: allErrors.length, js: 0, promise: 0, resource: 0 };
   for (const e of allErrors) if (counts[e.kind] !== undefined) counts[e.kind] += 1;
   const list = kindFilter ? allErrors.filter((e) => e.kind === kindFilter) : allErrors;
@@ -87,10 +151,7 @@ const renderErrorsSectionHtml = (allErrors = [], kindFilter = "") => {
     ["resource", `资源失败 ${counts.resource}`]
   ].map(([val, lbl]) => `<button type="button" class="ll-stat-btn js-tm-err-kind ${kindFilter === val ? "is-active" : ""}" data-kind="${val}">${lbl}</button>`).join("");
 
-  if (!list.length) {
-    return `<div class="tm-section"><div class="tm-sec-head"><strong>前端静默异常聚合</strong><div class="row-gap" style="gap:6px;">${chips}</div></div>${renderEmptyStateHtml({ icon: "check", title: allErrors.length ? "该分类下暂无异常" : "暂无前端异常记录", desc: "未捕获 JS 报错、Promise 异常与静态资源加载失败均会自动去敏聚合在此（重启自动保留快照）。" })}</div>`;
-  }
-  const rows = list.map((e, idx) => {
+  const rows = list.length ? list.map((e, idx) => {
     const [kLabel, kCls] = KIND_LABELS[e.kind] || ["运行异常", "qs-tag--bad"];
     const loc = e.source ? `${e.source}${e.line ? `:${e.line}` : ""}` : "内联 / 异步栈";
     return `<tr class="js-tm-err-row" data-idx="${idx}" style="cursor:pointer;" title="点击查看完整异常堆栈">
@@ -101,7 +162,8 @@ const renderErrorsSectionHtml = (allErrors = [], kindFilter = "") => {
       <td class="mono"><strong>${e.count}</strong></td>
       <td class="mono">${escapeHtml(formatShanghaiDateTime(e.lastSeen))}</td>
     </tr>`;
-  }).join("");
+  }).join("") : `<tr><td colspan="6" class="muted-text" style="text-align:center;padding:14px;">该分类下暂无异常记录</td></tr>`;
+
   return `<div class="tm-section">
     <div class="tm-sec-head"><strong>前端静默异常聚合（点行看完整堆栈）</strong><div class="row-gap" style="gap:6px;">${chips}</div></div>
     <div class="table-wrap"><table class="qs-table tm-table">
@@ -151,7 +213,7 @@ const renderEnvBreakdownHtml = (envs = []) => {
   if (!envs.length) return "";
   const rows = envs.map((g) => `<tr>
     <td>${escapeHtml(g.browser)} · ${escapeHtml(g.os)}</td>
-    <td><span class="qs-tag">${escapeHtml(g.net)}</span></td>
+    <td><span class="qs-tag" title="浏览器等效网速分档（桌面端 Wi-Fi/宽带按规范最高封顶为 4G+）">${escapeHtml(formatClientNetGrade(g.net))}</span></td>
     <td class="mono">${g.samples}</td>
     <td class="mono">${fmtMs(g.ttfbP50)}</td>
     <td class="mono">${fmtMs(g.lcpP50)}</td>
@@ -160,7 +222,7 @@ const renderEnvBreakdownHtml = (envs = []) => {
   return `<div class="tm-section">
     <div class="tm-sec-head"><strong>终端与网络体验分布</strong><span class="muted-text">定位特定浏览器或弱网加载瓶颈</span></div>
     <div class="table-wrap"><table class="qs-table tm-table">
-      <thead><tr><th>浏览器与系统</th><th style="width:90px;">网络制式</th><th style="width:78px;">采样数</th><th style="width:92px;">TTFB P50</th><th style="width:92px;">LCP P50</th><th style="width:92px;">LCP P95</th></tr></thead>
+      <thead><tr><th>浏览器与系统</th><th style="width:142px;" title="浏览器等效速度分档，非物理网卡类型">网络档位</th><th style="width:78px;">采样数</th><th style="width:92px;">TTFB P50</th><th style="width:92px;">LCP P50</th><th style="width:92px;">LCP P95</th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>
   </div>`;
@@ -179,11 +241,13 @@ export const mountTelemetryMonitorPanel = (host, { signal } = {}) => {
           </span>
           <span>15秒自动刷新</span>
         </label>
+        <button id="tm-copy-brief-btn" type="button" class="qs-btn qs-btn--ghost qs-btn--sm" title="复制脱敏性能与异常简报（可发给 AI 诊断）">复制简报</button>
+        <button id="tm-srv-err-btn" type="button" class="qs-btn qs-btn--ghost qs-btn--sm" title="联动查看服务端最近 500 级异常堆栈">服务端异常</button>
         <button id="tm-refresh-btn" type="button" class="qs-btn qs-btn--secondary qs-btn--sm">刷新</button>
         <button id="tm-clear-btn" type="button" class="qs-btn qs-btn--danger qs-btn--sm">清空缓冲</button>
       </div>
     </div>
-    <div id="tm-body"><p class="muted-text">加载中...</p></div>
+    <div id="tm-body" class="view-scroll tm-body-scroll"><p class="muted-text">加载中...</p></div>
   `;
 
   const bodyEl = host.querySelector("#tm-body");
@@ -228,11 +292,7 @@ export const mountTelemetryMonitorPanel = (host, { signal } = {}) => {
 
   bodyEl.addEventListener("click", (e) => {
     const kindBtn = e.target.closest(".js-tm-err-kind");
-    if (kindBtn) {
-      kindFilter = kindBtn.dataset.kind || "";
-      renderLocal();
-      return;
-    }
+    if (kindBtn) { kindFilter = kindBtn.dataset.kind || ""; renderLocal(); return; }
     const row = e.target.closest(".js-tm-err-row");
     if (row && lastOverview) {
       const all = lastOverview.errors || [];
@@ -247,6 +307,15 @@ export const mountTelemetryMonitorPanel = (host, { signal } = {}) => {
     if (autoPollEl.checked) pollTimer = setInterval(load, 15_000);
   }, { signal });
 
+  host.querySelector("#tm-copy-brief-btn")?.addEventListener("click", async () => {
+    if (!lastOverview) return;
+    try {
+      await navigator.clipboard.writeText(buildHealthBriefMarkdown(lastOverview));
+      showToast("已复制脱敏前端性能健康简报", "ok");
+    } catch { showToast("剪贴板写入失败，请手动复制", "bad"); }
+  }, { signal });
+
+  host.querySelector("#tm-srv-err-btn")?.addEventListener("click", () => openServerErrorsQuickModal(signal), { signal });
   host.querySelector("#tm-refresh-btn")?.addEventListener("click", load, { signal });
   host.querySelector("#tm-clear-btn")?.addEventListener("click", async () => {
     const ok = await openConfirmDialog({
