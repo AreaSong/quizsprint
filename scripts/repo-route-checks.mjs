@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { requireLoggedInMw, requireOrgActorMw, requireSuperAdminMw } from "../lib/core/route-guards.mjs";
@@ -80,6 +81,44 @@ export const checkApiExamplesSync = (allRoutes) => {
   return issues;
 };
 
+const walkMjsFiles = (dir) => {
+  const out = [];
+  if (!fs.existsSync(dir)) return out;
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) out.push(...walkMjsFiles(full));
+    else if (ent.name.endsWith(".mjs")) out.push(full);
+  }
+  return out;
+};
+
+/** 强制校验全仓所有后端审计动作均已在 audit-logs-panel.js 配置中文译名，防止界面裸露英文变量名 */
+const checkAuditActionsSync = (root) => {
+  const issues = [];
+  const panelPath = path.join(root, "public", "js", "views", "users", "audit-logs-panel.js");
+  if (!fs.existsSync(panelPath)) return issues;
+  const panelSrc = fs.readFileSync(panelPath, "utf8");
+  const mapped = new Set([...panelSrc.matchAll(/"([a-z0-9_]+\.[a-z0-9_]+)"\s*:\s*\[/g)].map((m) => m[1]));
+  const targets = [path.join(root, "server.mjs"), ...walkMjsFiles(path.join(root, "lib"))];
+  const seenMissing = new Set();
+  for (const file of targets) {
+    if (!fs.existsSync(file)) continue;
+    const src = fs.readFileSync(file, "utf8");
+    const matches = [
+      ...src.matchAll(/\b(?:rc\.)?audit\??\.\s*\(\s*["']([a-z0-9_]+\.[a-z0-9_]+)["']/g),
+      ...src.matchAll(/\baction\s*:\s*["']([a-z0-9_]+\.[a-z0-9_]+)["']/g)
+    ];
+    for (const m of matches) {
+      const act = m[1];
+      if (!mapped.has(act) && !seenMissing.has(act)) {
+        seenMissing.add(act);
+        issues.push(`[AUDIT_ACTIONS_SYNC] ${path.relative(root, file)}: 审计动作 "${act}" 缺少中文映射，请同步登记至 public/js/views/users/audit-logs-panel.js 的 AUDIT_ACTIONS`);
+      }
+    }
+  }
+  return issues;
+};
+
 export const checkMountedRoutes = async (root, files) => {
   const issues = [];
   const registries = new Map();
@@ -106,5 +145,6 @@ export const checkMountedRoutes = async (root, files) => {
   const allRoutes = mountedRouteModules.flatMap((module) => registries.get(module) || []);
   issues.push(...checkRouteOrder(allRoutes));
   issues.push(...checkApiExamplesSync(allRoutes));
+  issues.push(...checkAuditActionsSync(root));
   return issues;
 };

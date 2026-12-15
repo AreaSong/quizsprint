@@ -1,10 +1,16 @@
-/* 设备硬件深度画像与 AI 机型建档档案样式（复用全站主题 Token，兼容浅/护眼/深色） */
+/* 设备硬件深度画像、精简展开条、完整研判报告弹窗、批量研判工作台与仅管理日志徽标 */
+
+.cl-cat-pill.is-admin {
+  color: var(--warn, #d97706);
+  background: color-mix(in srgb, var(--warn, #d97706) 14%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--warn, #d97706) 36%, transparent);
+}
 
 .dp-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 1px 7px;
+  padding: 1px 8px;
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 600;
@@ -24,109 +30,196 @@
   border-style: dashed;
 }
 
+.dp-badge--compact {
+  max-width: 190px;
+  flex-shrink: 0;
+}
+
+.dp-dev-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+.dp-dev-main,
+.dp-dev-sub {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dp-dev-sub {
+  font-size: 0.76rem;
+}
+
+button.dp-badge-btn {
+  cursor: pointer;
+  font-family: inherit;
+  transition: filter 120ms ease, border-color 120ms ease;
+}
+
+button.dp-badge-btn:hover,
+button.dp-badge-btn:focus-visible {
+  border-color: var(--accent);
+  filter: brightness(1.06);
+  outline: none;
+}
+
 .dp-badge-time {
   font-size: 0.7rem;
   font-weight: 400;
   color: var(--muted);
 }
 
-.dp-profile-card {
-  margin-top: 10px;
-  padding: 10px 12px;
-  border-radius: 10px;
+/* 登录轨迹展开行内：极简紧凑单行机型结论条（避免撑爆表格） */
+.dp-summary-bar {
+  margin-top: 8px;
+  padding: 8px 11px;
+  border-radius: 9px;
   border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line));
-  background: color-mix(in srgb, var(--accent-soft) 32%, var(--surface));
-}
-
-.dp-profile-head {
+  background: color-mix(in srgb, var(--accent-soft) 28%, var(--surface));
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
-.dp-profile-title {
-  font-size: 0.875rem;
+.dp-summary-bar.is-empty {
+  border-style: dashed;
+  border-color: var(--line);
+  background: var(--surface);
+}
+
+.dp-summary-main {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+}
+
+.dp-summary-title {
   font-weight: 700;
   color: var(--ink);
 }
 
-.dp-profile-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 4px;
-  font-size: 0.75rem;
-  color: var(--muted);
-}
-
-.dp-specs-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 14px;
-  margin-top: 8px;
-  font-size: 0.78rem;
-}
-
-.dp-cand-list {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--line);
-}
-
-.dp-cand-item {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  flex-wrap: wrap;
-  font-size: 0.78rem;
-}
-
-.dp-similar-banner {
-  margin-top: 10px;
-  padding: 8px 11px;
-  border-radius: 8px;
+.dp-similar-line {
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 7px;
   border: 1px dashed color-mix(in srgb, var(--warn, #d97706) 45%, var(--line));
-  background: color-mix(in srgb, var(--warn, #d97706) 9%, var(--surface));
-  font-size: 0.78rem;
-  line-height: 1.5;
+  background: color-mix(in srgb, var(--warn, #d97706) 8%, var(--surface));
+  font-size: 0.76rem;
   color: var(--ink);
 }
 
-.dp-empty-guide {
-  margin-top: 10px;
-  padding: 8px 11px;
-  border-radius: 8px;
-  border: 1px dashed var(--line);
-  background: var(--surface);
-  font-size: 0.78rem;
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
+/* 独立完整研判报告弹窗与批量工作台弹窗 */
 .dp-modal-card {
-  width: min(760px, 95vw);
-  max-width: 760px;
+  width: min(780px, 95vw);
+  max-width: 780px;
 }
 
 .dp-modal-body {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+}
+
+.dp-report-hero {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  background: color-mix(in srgb, var(--accent-soft) 32%, var(--surface));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dp-report-model {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.dp-spec-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dp-spec-card {
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dp-spec-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.dp-spec-val {
+  font-size: 0.8rem;
+  color: var(--ink);
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.dp-cand-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dp-cand-card {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dp-cand-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.82rem;
+}
+
+.dp-cand-note {
+  font-size: 0.76rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.dp-note-block {
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--ink);
 }
 
 .dp-textarea {
   width: 100%;
-  min-height: 170px;
+  min-height: 148px;
   padding: 10px;
   border-radius: 8px;
   border: 1px solid var(--line);
@@ -139,12 +232,40 @@
 }
 
 .dp-preview-box {
-  padding: 10px 12px;
+  padding: 9px 11px;
   border-radius: 8px;
   border: 1px solid var(--line);
   background: var(--surface-soft);
   font-size: 0.78rem;
   line-height: 1.55;
+}
+
+.dp-batch-list {
+  max-height: 210px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-soft);
+  display: flex;
+  flex-direction: column;
+}
+
+.dp-batch-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.dp-batch-row:last-child {
+  border-bottom: none;
+}
+
+.dp-batch-row:hover {
+  background: color-mix(in srgb, var(--accent-soft) 35%, transparent);
 }
 
 .dp-lib-list {
@@ -164,7 +285,7 @@
 }
 
 @media (max-width: 720px) {
-  .dp-specs-grid {
+  .dp-spec-cards {
     grid-template-columns: 1fr;
   }
 }

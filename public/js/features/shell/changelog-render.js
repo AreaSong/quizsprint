@@ -23,7 +23,8 @@ const classifyItem = (group, title) => {
   return CAT_MAP.opt;
 };
 
-export const parseChangelogVersions = (rawText) => {
+export const parseChangelogVersions = (rawText, adminMarkers = []) => {
+  const adminSet = new Set((Array.isArray(adminMarkers) ? adminMarkers : []).map((s) => String(s || "").trim()));
   const lines = String(rawText || "").trim().split(/\r?\n/);
   const versions = [];
   let curVer = null;
@@ -56,13 +57,15 @@ export const parseChangelogVersions = (rawText) => {
       const rawTitle = boldMatch ? boldMatch[1].trim() : cleanBody;
       const firstDetail = boldMatch ? (boldMatch[2] || "").trim() : "";
       const cat = classifyItem(curGroup, rawTitle);
+      const cleanTitle = rawTitle.replace(/`/g, "");
       lastItem = {
         seq: seq++,
         versionId: curVer.id,
         group: curGroup || "更新内容",
         catKind: cat.kind,
         catLabel: cat.label,
-        title: rawTitle.replace(/`/g, ""),
+        adminOnly: adminSet.has(cleanTitle),
+        title: cleanTitle,
         time,
         day: time ? time.slice(0, 10) : "",
         hm: time.length >= 16 ? time.slice(11, 16) : "",
@@ -133,6 +136,7 @@ const renderTimelineItemHtml = (it, { isOpen, isFirst, isSearching, q }) => {
   const metaHtml = `
     <span class="cl-tl-meta">
       ${isSearching ? `<span class="qs-tag">v${escapeHtml(it.versionId)}</span>` : ""}
+      ${it.adminOnly ? '<span class="cl-cat-pill is-admin" title="仅管理员可见，普通学员与访客自动隐藏">仅管理</span>' : ""}
       <span class="cl-cat-pill is-${it.catKind}">${it.catLabel}</span>
       ${it.hm ? `<span class="cl-tl-hm" title="${escapeHtml(it.time)}">${escapeHtml(it.hm)}</span>` : ""}
       ${it.details.length >= 2 ? `<span class="cl-tl-cnt">${it.details.length} 项</span>` : ""}

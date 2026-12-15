@@ -1,8 +1,10 @@
 /** 设备机型 AI 模板复制、粘贴导入/编辑弹窗、站内 AI 一键研判与机型库管理弹窗 */
 import { apiRequest, escapeHtml, getLocalAiConfig, showToast } from "../../api.js";
-import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
+import { formatShanghaiDateTime, shanghaiNowParts } from "../../core/shanghai-time.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { buildClientAiIdentifyPrompt, previewParsedAiText } from "./device-profile-helpers.js";
+import { openDeviceProfileReportModal, syncProfileSignatureForRecord } from "./device-profile-report-modal.js";
+export { syncProfileSignatureForRecord };
 
 const writeClipboardText = async (text) => {
   if (navigator.clipboard?.writeText) {
@@ -278,9 +280,12 @@ export const openDeviceProfileLibraryModal = async ({ onChanged, onPickDevice } 
         <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dpl-close" data-modal-close>关闭</button>
       </div>
       <div class="modal-body dp-modal-body">
-        <div class="row-gap" style="gap:6px;">
-          <input type="search" class="js-dpl-q" placeholder="搜索机型、品牌、设备 ID、硬件签名…" style="flex:1;height:32px;padding:0 10px;font-size:0.82rem;">
-          <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-dpl-refresh">刷新</button>
+        <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+          <input type="search" class="js-dpl-q" placeholder="搜索机型、品牌、设备 ID、硬件签名…" style="flex:1;min-width:180px;height:32px;padding:0 10px;font-size:0.82rem;">
+          <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-dpl-export" title="导出完整机型知识库 JSON，便于跨实例迁移或备份">导出 JSON</button>
+          <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-dpl-import" title="导入之前导出的机型库或外部 AI 批量 JSON 文件">导入 JSON</button>
+          <input type="file" class="js-dpl-file" accept=".json,application/json" hidden>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dpl-refresh">刷新</button>
         </div>
         <div class="dp-lib-list js-dpl-list"><div class="muted-text">加载中...</div></div>
       </div>
@@ -320,6 +325,7 @@ export const openDeviceProfileLibraryModal = async ({ onChanged, onPickDevice } 
                 <span class="qs-tag">命中 ${p.logHits || 0} 次</span>
               </div>
               <div class="row-gap" style="gap:4px;">
+                <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-dpl-report" data-devid="${escapeHtml(p.deviceId)}">报告</button>
                 <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dpl-pick" data-devid="${escapeHtml(p.deviceId)}">查轨迹</button>
                 <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dpl-edit" data-devid="${escapeHtml(p.deviceId)}">编辑</button>
                 <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-dpl-del" data-devid="${escapeHtml(p.deviceId)}">删除</button>
@@ -338,9 +344,90 @@ export const openDeviceProfileLibraryModal = async ({ onChanged, onPickDevice } 
     }
   };
 
+  const fileInput = modal.querySelector(".js-dpl-file");
+
+  fileInput?.addEventListener("change", async () => {
+    const file = fileInput.files?.[0];
+    fileInput.value = "";
+    if (!file) return;
+    try {
+      const rawText = await file.text();
+      const res = await apiRequest("/api/admin/device-profiles/import-batch", {
+        method: "POST",
+        body: JSON.stringify({ rawText, source: "ai_paste" }),
+        signal: ac.signal
+      });
+      if (ac.signal.aborted) return;
+      showToast(res.msg || `已导入 ${res.savedCount} 台设备机型`, "ok");
+      await loadList();
+      await onChanged?.();
+    } catch (err) {
+      if (!ac.signal.aborted) showToast(err.message || "导入 JSON 失败", "bad");
+    }
+  }, { signal: ac.signal });
+
   modal.addEventListener("click", async (e) => {
     if (e.target === modal || e.target.closest(".js-dpl-close")) return close();
     if (e.target.closest(".js-dpl-refresh")) return loadList();
+    if (e.target.closest(".js-dpl-import")) { fileInput?.click(); return; }
+    if (e.target.closest(".js-dpl-export")) {
+      if (!profiles.length) return showToast("当前没有可导出的已建档机型", "bad");
+      const { date, time } = shanghaiNowParts();
+      const stamp = `${date}-${time.replace(/:/g, "")}`;
+      const payload = {
+        schema: "quizsprint-device-profiles-batch/v1",
+        exportedAt: `${date} ${time}`,
+        items: profiles.map((p) => ({
+          deviceId: p.deviceId,
+          hardwareHash: p.hardwareHash,
+          similarHash: p.similarHash,
+          primaryModel: p.primaryModel,
+          brand: p.brand,
+          category: p.category,
+          confidence: p.confidence,
+          candidates: p.candidates || [],
+          specs: p.specs || {},
+          riskNote: p.riskNote || "",
+          summary: p.summary || ""
+        }))
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `quizsprint-device-profiles-${stamp}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      showToast(`已导出 ${profiles.length} 条设备机型知识库 JSON`, "ok");
+      return;
+    }
+    const reportBtn = e.target.closest(".js-dpl-report");
+    if (reportBtn) {
+      const target = profiles.find((x) => x.deviceId === reportBtn.dataset.devid);
+      if (!target) return;
+      const syntheticItem = {
+        deviceId: target.deviceId,
+        hardwareHash: target.hardwareHash,
+        similarHash: target.similarHash,
+        deviceProfile: { ...target, matchType: "exact_device", matchedFromDeviceId: target.deviceId }
+      };
+      openDeviceProfileReportModal(syntheticItem, {
+        onCopy: () => copyAiPromptForRecord(syntheticItem),
+        onEdit: () => openImportProfileModal(syntheticItem, {
+          initialMode: "manual",
+          onSaved: async () => { await loadList(); await onChanged?.(); }
+        }),
+        onDelete: async (devId) => {
+          const ok = await openConfirmDialog({ title: "删除机型档案", message: `确定删除设备 ${devId} 的机型档案吗？`, confirmText: "确认删除", danger: true });
+          if (!ok || ac.signal.aborted) return false;
+          await apiRequest(`/api/admin/device-profiles/${encodeURIComponent(devId)}`, { method: "DELETE", signal: ac.signal });
+          showToast("已删除该设备机型档案", "ok");
+          await loadList();
+          await onChanged?.();
+          return true;
+        }
+      });
+      return;
+    }
     const pickBtn = e.target.closest(".js-dpl-pick");
     if (pickBtn) {
       const devId = pickBtn.dataset.devid;
@@ -378,4 +465,26 @@ export const openDeviceProfileLibraryModal = async ({ onChanged, onPickDevice } 
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); }, { signal: ac.signal });
 
   await loadList();
+};
+
+/** 一站式打开完整设备研判报告弹窗（供登录轨迹 / 在线会话 / 多端 / 账号画像共用） */
+export const openProfileReportForRecord = (item, { onChanged, signal } = {}) => {
+  if (!item?.deviceProfile) return;
+  openDeviceProfileReportModal(item, {
+    onCopy: () => copyAiPromptForRecord(item),
+    onSyncSignature: () => syncProfileSignatureForRecord(item, { onChanged, signal }),
+    onEdit: () => openImportProfileModal(item, { onSaved: () => onChanged?.() }),
+    onDelete: async (devId) => {
+      const ok = await openConfirmDialog({ title: "删除机型档案", message: `确定删除设备 ${devId} 的机型档案吗？`, confirmText: "确认删除", danger: true });
+      if (!ok || signal?.aborted) return false;
+      try {
+        await apiRequest(`/api/admin/device-profiles/${encodeURIComponent(devId)}`, { method: "DELETE", signal });
+        if (!signal?.aborted) { showToast("已删除该设备机型档案", "ok"); await onChanged?.(); }
+        return true;
+      } catch (err) {
+        if (!signal?.aborted) showToast(err.message, "bad");
+        return false;
+      }
+    }
+  });
 };

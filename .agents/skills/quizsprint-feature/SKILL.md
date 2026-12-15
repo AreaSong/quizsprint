@@ -21,7 +21,7 @@ description: 在 QuizSprint 仓库中新增产品功能、后端接口、前端�
    - 涉及对外高频集成接口（油猴兼容、题库/试题、考试、组织/学员、安全/溯源、系统/灾备）时，同时更新 `public/js/views/system/system-api-examples.js` 的 `listExtendedApiExamples`，由 `[API_EXAMPLES_SYNC]` 自动校验。
 5. **安全与权限边界核对**：
    - 访客可见只读接口挂 `requireGuestMw`；普通用户写接口挂 `requireLoggedInUser`；分级管理接口挂 `requireOrgActorMw` 并校验 `guardScopedUser` / `guardScopedExam`；超管接口挂 `requireSuperAdminMw`。
-   - 写操作涉及删除/变更重要资源时：同步调用 `rc.audit?.(...)`，并检查关联表（`user_progress`、`exam_sessions`、`org_managers`、`invite_codes`、`scoped_api_keys`）的级联清理，避免孤儿数据。
+   - 写操作涉及删除/变更重要资源时：同步调用 `rc.audit?.(...)`，并**必须同步将新增的审计动作名登记到 `public/js/views/users/audit-logs-panel.js` 的 `AUDIT_ACTIONS` 中文词典及对应 `ACTION_GROUPS` 分组**（严禁界面裸露英文 `xxx.yyy` 变量名，由 `npm run check` 的 `[AUDIT_ACTIONS_SYNC]` 强制校验），同时检查关联表（`user_progress`、`exam_sessions`、`org_managers`、`invite_codes`、`scoped_api_keys`）的级联清理，避免孤儿数据。
    - 新增考试/题库公开列表或题库预览时，确认脱敏敏感字段（`password`、`accessCode`、`answerImages`、`answers`）。
 6. **时间统一**：所有时间戳与日期计算统一使用 `lib/core/shanghai-time.mjs`（`UTC+08:00`）。
 

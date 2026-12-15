@@ -1,8 +1,68 @@
 /** 设备硬件特征前端解码、脱敏 AI 研判模板生成与登录轨迹展开档案渲染 */
-import { escapeHtml } from "../../api.js";
+import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
+import { openFormDialog } from "../../ui/dialog.js";
 
 export const DEVICE_PROFILE_SCHEMA = "quizsprint-device-profile/v1";
+
+const NET_LABELS = {
+  public: ["公网", "is-public"],
+  private: ["局域网私网", "is-private"],
+  loopback: ["本机回环", "is-loopback"],
+  cgnat: ["运营商内网", "is-cgnat"],
+  link_local: ["链路本地", "is-private"],
+  reserved: ["保留地址", ""]
+};
+
+const inferNetFallback = (ip = "") => {
+  const s = String(ip || "").trim();
+  if (!s) return { netType: "", ipVersion: "" };
+  const ipVersion = s.includes(":") ? "IPv6" : (/^\d{1,3}(\.\d{1,3}){3}$/.test(s) ? "IPv4" : "");
+  if (s === "127.0.0.1" || s === "::1" || s.startsWith("127.")) return { netType: "loopback", ipVersion };
+  if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|fc|fd)/i.test(s)) return { netType: "private", ipVersion };
+  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(s)) return { netType: "cgnat", ipVersion };
+  return { netType: "", ipVersion };
+};
+
+export const renderNetPillHtml = (netType = "", ipVersion = "", ip = "") => {
+  const fb = (!netType || !ipVersion) ? inferNetFallback(ip) : {};
+  const nt = netType || fb.netType || "";
+  const iv = ipVersion || fb.ipVersion || "";
+  const [label, cls] = NET_LABELS[nt] || [nt ? nt : "未知", ""];
+  const ver = iv && iv !== "unknown" ? `${iv} · ` : "";
+  return `<span class="net-pill ${cls}">${escapeHtml(`${ver}${label}`)}</span>`;
+};
+
+export const renderRiskPillsHtml = (flags = []) =>
+  (Array.isArray(flags) ? flags : []).map((f) => `<span class="risk-pill">${escapeHtml(f)}</span>`).join(" ");
+
+export const quickBanIpDialog = async (ip, onDone) => {
+  const form = await openFormDialog({
+    title: `封禁 IP：${ip}`,
+    submitText: "确认封禁",
+    fields: [
+      { name: "cidr", label: "IP 或 CIDR 网段", value: ip, required: true },
+      { name: "durationMinutes", label: "封禁时长（分钟，0 表示永久封禁）", type: "number", value: "60" },
+      { name: "reason", label: "封禁原因（可选）", value: "异常访问/手动封禁", placeholder: "如：异常爆破、共享账号" }
+    ]
+  });
+  if (!form) return;
+  try {
+    await apiRequest("/api/admin/ip-rules", {
+      method: "POST",
+      body: JSON.stringify({
+        ruleType: "blacklist",
+        cidr: form.cidr.trim(),
+        durationMinutes: Number(form.durationMinutes || 0),
+        reason: form.reason.trim()
+      })
+    });
+    showToast(`已封禁 ${form.cidr.trim()}`, "ok");
+    await onDone?.();
+  } catch (err) {
+    showToast(err.message, "bad");
+  }
+};
 
 const KNOWN_RATIOS = [
   [16, 9, "16:9"], [16, 10, "16:10"], [3, 2, "3:2"], [4, 3, "4:3"],
@@ -62,9 +122,9 @@ export const buildClientAiIdentifyPrompt = (item = {}) => {
 
   return [
     "你是一位精通电脑、手机、平板硬件规格与浏览器指纹分析的专家。请根据以下脱敏后的浏览器终端硬件特征，联网或结合硬件规格库综合分析：",
-    "1. 给出最可能的主推断机型，以及**全部符合条件的候选机型列表**（如不同年份款/相近尺寸/同模具型号），并写明各候选机型的关键差异与无法进一步区分的原因；",
-    "2. 若存在虚拟化、软件渲染、自动化工具或 UA 伪造矛盾，请明确指出；",
-    "3. 请先用简洁中文给出分析结论，并在回复**最后**严格按下方 JSON 模板输出一个 ```json``` 代码块（字段名不可更改，便于系统一键导入建档）。",
+    "1. 给出最可能的主推断机型，以及**全部符合条件的候选机型列表**（如不同年份款/相近尺寸/同模具型号），每条候选说明控制在 1 句核心差异内；",
+    "2. specs.cpu / gpu / display / memory 请保持**精炼短参数**（各 15~35 字，不要写长段散文），summary 与 riskNote 简洁明确；",
+    "3. 请在回复**最后**严格按下方 JSON 模板输出一个 ```json``` 代码块（字段名不可更改，便于系统一键导入建档）。",
     "",
     "【终端脱敏硬件特征】",
     `- 设备指纹 ID：${item.deviceId || "未知"}`,
@@ -146,23 +206,31 @@ export const previewParsedAiText = (rawText = "") => {
   };
 };
 
-/** 渲染列表行/在线会话中显示的已建档机型小徽标（含记录时间悬停提示） */
-export const renderProfileBadgeHtml = (item = {}, { showTime = false } = {}) => {
+/** 列表紧凑展示时自动剥离括号内冗长配置细项（如 "(M4 Pro 12核CPU / ...)"），悬停/弹窗看完整名 */
+const shortenModelLabel = (model = "") => {
+  const full = String(model || "").trim();
+  if (!full) return "";
+  const stripped = full.replace(/\s*[（(][^）)]*[）)]\s*$/g, "").trim();
+  const base = stripped.length >= 4 ? stripped : full;
+  return base.length > 26 ? `${base.slice(0, 25)}…` : base;
+};
+
+/** 渲染列表行/在线会话中显示的已建档机型小徽标（悬停触发 60ms 精致悬浮卡，clickable 时点击弹窗看完整报告） */
+export const renderProfileBadgeHtml = (item = {}, { showTime = false, clickable = false, compact = false } = {}) => {
   const p = item.deviceProfile;
   if (!p?.primaryModel) return "";
   const isReuse = p.matchType === "exact_hardware";
   const recStr = formatShanghaiDateTime(p.recordedAt) || p.recordedAt || "-";
-  const updStr = formatShanghaiDateTime(p.updatedAt) || p.updatedAt || recStr;
-  const candsCnt = Array.isArray(p.candidates) ? p.candidates.length : 0;
-  const tip = [
-    `${isReuse ? "同硬件复用档案" : "本机已建档"}：${p.primaryModel}`,
-    `置信度：${p.confidence || "中"}${candsCnt > 1 ? `（共 ${candsCnt} 个候选机型）` : ""}`,
-    `首次记录：${recStr}${updStr !== recStr ? ` / 更新：${updStr}` : ""}`,
-    `来源：${p.sourceLabel || p.source || "AI 导入"}${isReuse && p.matchedFromDeviceId ? ` (源设备 ${p.matchedFromDeviceId})` : ""}`
-  ].join("\n");
-  const prefix = isReuse ? "复用 · " : "";
+  const prefix = isReuse ? "复用·" : "";
+  const displayName = compact ? shortenModelLabel(p.primaryModel) : p.primaryModel;
   const shortTime = showTime && recStr !== "-" ? `<span class="dp-badge-time"> · ${escapeHtml(recStr.slice(5, 16))}</span>` : "";
-  return `<span class="dp-badge ${isReuse ? "dp-badge--reuse" : ""}" title="${escapeHtml(tip)}">${escapeHtml(prefix + p.primaryModel)}${shortTime}</span>`;
+  const inner = `${escapeHtml(prefix + displayName)}${shortTime}`;
+  const tipKey = item.id || item.deviceId || p.deviceId || "";
+  const cls = `dp-badge ${isReuse ? "dp-badge--reuse" : ""}${compact ? " dp-badge--compact" : ""}${clickable ? " dp-badge-btn js-dp-view" : ""} js-dp-tip-trigger`;
+  if (clickable && tipKey) {
+    return `<button type="button" class="${cls}" data-lid="${escapeHtml(item.id || "")}" data-dp-tip-key="${escapeHtml(tipKey)}" aria-label="${escapeHtml(p.primaryModel)}">${inner}</button>`;
+  }
+  return `<span class="${cls}" data-dp-tip-key="${escapeHtml(tipKey)}" tabindex="0">${inner}</span>`;
 };
 
 const formatGpuShort = (raw = "") => {
@@ -186,7 +254,7 @@ export const formatDetailedDeviceHtml = (item) => {
   const m = item.clientMeta || {};
   const d = item.hardwareDecoded || {};
   const gpu = formatGpuShort(m.gpu);
-  const badgeHtml = renderProfileBadgeHtml(item, { showTime: true });
+  const badgeHtml = renderProfileBadgeHtml(item, { showTime: true, clickable: true, compact: true });
   const extras = [
     item.deviceId ? `ID:${item.deviceId}` : "",
     d.physicalScreen ? `${d.physicalScreen}${d.aspectRatio ? `(${d.aspectRatio})` : ""}` : (m.screen ? `${m.screen}${m.dpr ? `@${m.dpr}x` : ""}` : ""),
@@ -217,15 +285,14 @@ const renderHardwareDetailHtml = (l) => {
     m.refreshHz ? `${m.refreshHz}Hz` : "",
     m.colorGamut ? m.colorGamut.toUpperCase() : "",
     m.hdr ? "HDR" : "",
-    m.availScreen ? `可用 ${m.availScreen}` : "",
-    m.isExtended === true ? "外接多屏" : ""
+    m.isExtended === true ? "多屏" : ""
   ].filter(Boolean).join(" · ");
   const hwText = [
     m.cores ? `${m.cores}核` : "",
     m.memory ? `${m.memory}GB` : "",
-    m.arch ? `${m.arch}${m.bitness ? `/${m.bitness}bit` : ""}` : "",
-    formatTouchText(m),
-    m.netType ? m.netType.toUpperCase() : "",
+    typeof m.touchPoints === "number" ? formatTouchText(m) : "",
+    m.battery ? formatBatteryText(m.battery) : "",
+    Array.isArray(m.codecs) && m.codecs.length ? m.codecs.join("/") : "",
     m.timezone || ""
   ].filter(Boolean).join(" · ") || "-";
   const gpuText = [
@@ -233,111 +300,72 @@ const renderHardwareDetailHtml = (l) => {
     d.gpuLabel ? `[${d.gpuLabel}]` : "",
     m.webgpu ? `WebGPU: ${m.webgpu}` : ""
   ].filter(Boolean).join(" ");
-  const capText = [
-    Array.isArray(m.codecs) && m.codecs.length ? `硬解: ${m.codecs.join("/")}` : "",
-    m.audioChannels ? `${m.audioChannels}声道` : "",
-    m.battery ? `电源: ${formatBatteryText(m.battery)}` : "",
-    m.gpuMaxTex ? `MaxTex ${m.gpuMaxTex}` : ""
-  ].filter(Boolean).join(" · ") || "历史记录未采集扩展硬件能力";
   const proxyText = Array.isArray(m.proxyChain) && m.proxyChain.length ? m.proxyChain.join(" → ") : "直连 / 无反代链";
-  const chText = [m.platform, m.platformVersion, m.model, Array.isArray(m.formFactors) ? m.formFactors.join(",") : ""].filter(Boolean).join(" / ");
+  const chText = [m.platform, m.platformVersion, m.arch, m.model].filter(Boolean).join(" / ");
 
   return `
     <div class="ll-detail-grid">
       <div><span class="muted-text">设备指纹 / 签名：</span><code>${escapeHtml(l.deviceId || "未采集")}</code>${l.hardwareHash ? ` <span class="muted-text">·</span> <code>${escapeHtml(l.hardwareHash)}</code>` : ""}</div>
       <div><span class="muted-text">屏幕 / 物理推算：</span>${escapeHtml(screenText)}${dispExtra ? ` <span class="muted-text">(${escapeHtml(dispExtra)})</span>` : ""}</div>
-      <div><span class="muted-text">硬件与触控：</span>${escapeHtml(hwText)}</div>
-      <div><span class="muted-text">电源 / 编解码：</span>${escapeHtml(capText)}</div>
+      <div><span class="muted-text">硬件与环境：</span>${escapeHtml(hwText)}</div>
+      <div><span class="muted-text">代理链${chText ? " / CH" : ""}：</span><code>${escapeHtml(proxyText)}</code>${chText ? ` <span class="muted-text">· ${escapeHtml(chText)}</span>` : ""}</div>
       <div class="ll-detail-wide"><span class="muted-text">图形 / GPU：</span>${escapeHtml(gpuText)}</div>
-      <div><span class="muted-text">代理转发链：</span><code>${escapeHtml(proxyText)}</code></div>
-      <div><span class="muted-text">Client Hints：</span>${escapeHtml(chText || "-")}</div>
       ${l.reason ? `<div class="ll-detail-wide"><span class="muted-text">状态说明：</span>${escapeHtml(l.reason)}</div>` : ""}
       <div class="ll-detail-wide"><span class="muted-text">原始 UA：</span><code style="word-break:break-all;">${escapeHtml(l.userAgent || "-")}</code></div>
     </div>
   `;
 };
 
-const renderProfileCardHtml = (l) => {
+const renderCompactProfileBarHtml = (l) => {
   const p = l.deviceProfile;
   if (p?.primaryModel) {
     const isReuse = p.matchType === "exact_hardware";
     const recTime = formatShanghaiDateTime(p.recordedAt) || p.recordedAt || "-";
-    const updTime = formatShanghaiDateTime(p.updatedAt) || p.updatedAt || recTime;
-    const specs = p.specs || {};
-    const cands = Array.isArray(p.candidates) ? p.candidates : [];
+    const candsCnt = Array.isArray(p.candidates) ? p.candidates.length : 0;
     const confTone = p.confidence === "高" ? "qs-tag--ok" : (p.confidence === "低" ? "qs-tag--warn" : "");
     return `
-      <div class="dp-profile-card">
-        <div class="dp-profile-head">
-          <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-            <span class="dp-profile-title">${escapeHtml(p.primaryModel)}</span>
-            ${p.brand ? `<span class="qs-tag">${escapeHtml(p.brand)}</span>` : ""}
-            ${p.category ? `<span class="qs-tag">${escapeHtml(p.category)}</span>` : ""}
-            <span class="qs-tag ${confTone}">置信度：${escapeHtml(p.confidence || "中")}</span>
-            <span class="qs-tag">${escapeHtml(isReuse ? `同硬件复用 (源自 ${p.matchedFromDeviceId})` : (p.sourceLabel || "已建档"))}</span>
-          </div>
-          <div class="row-gap" style="gap:6px;">
-            <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dp-import" data-lid="${escapeHtml(l.id)}">${isReuse ? "单独覆写研判" : "更新/编辑档案"}</button>
-            ${!isReuse ? `<button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-dp-delete" data-devid="${escapeHtml(p.deviceId)}">删除档案</button>` : ""}
-          </div>
+      <div class="dp-summary-bar">
+        <div class="dp-summary-main">
+          <span class="dp-summary-title">${escapeHtml(p.primaryModel)}</span>
+          <span class="qs-tag ${confTone}">置信度 ${escapeHtml(p.confidence || "中")}</span>
+          ${candsCnt > 1 ? `<span class="qs-tag">${candsCnt} 个候选</span>` : ""}
+          <span class="qs-tag">${escapeHtml(isReuse ? `同硬件复用 (${p.matchedFromDeviceId})` : (p.sourceLabel || "已建档"))}</span>
+          <span class="muted-text">记录于 ${escapeHtml(recTime)}</span>
         </div>
-        <div class="dp-profile-meta">
-          <span>首次记录时间：<strong>${escapeHtml(recTime)}</strong></span>
-          ${updTime !== recTime ? `<span>· 最近更新：${escapeHtml(updTime)}</span>` : ""}
-          ${p.recordedBy ? `<span>· 记录人：${escapeHtml(p.recordedBy)}</span>` : ""}
+        <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+          <button type="button" class="qs-btn qs-btn--primary qs-btn--sm js-dp-view" data-lid="${escapeHtml(l.id)}">查看完整研判</button>
+          ${!isReuse && p.needsSignatureSync ? `<button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-dp-sync" data-lid="${escapeHtml(l.id)}" title="检测到本机最新登录携带更完整硬件签名，点击同步以便同款新设备自动复用">同步新签名</button>` : ""}
+          <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-dp-import" data-lid="${escapeHtml(l.id)}">${isReuse ? "单独覆写" : "更新"}</button>
+          ${!isReuse ? `<button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-dp-delete" data-devid="${escapeHtml(p.deviceId)}">删除</button>` : ""}
         </div>
-        ${(specs.cpu || specs.gpu || specs.display || specs.memory) ? `
-          <div class="dp-specs-grid">
-            ${specs.cpu ? `<div><span class="muted-text">推断 CPU：</span>${escapeHtml(specs.cpu)}</div>` : ""}
-            ${specs.gpu ? `<div><span class="muted-text">推断 GPU：</span>${escapeHtml(specs.gpu)}</div>` : ""}
-            ${specs.display ? `<div><span class="muted-text">屏幕解读：</span>${escapeHtml(specs.display)}</div>` : ""}
-            ${specs.memory ? `<div><span class="muted-text">内存解读：</span>${escapeHtml(specs.memory)}</div>` : ""}
-          </div>
-        ` : ""}
-        ${p.summary ? `<div style="margin-top:6px;font-size:0.78rem;line-height:1.5;">${escapeHtml(p.summary)}</div>` : ""}
-        ${p.riskNote ? `<div class="muted-text" style="margin-top:4px;font-size:0.76rem;">风控备注：${escapeHtml(p.riskNote)}</div>` : ""}
-        ${cands.length ? `
-          <div class="dp-cand-list">
-            <div class="muted-text" style="font-size:0.74rem;font-weight:600;">全部候选机型与差异参考 (${cands.length})</div>
-            ${cands.map((c) => `
-              <div class="dp-cand-item">
-                <span class="qs-tag ${c.match === "高" ? "qs-tag--ok" : (c.match === "低" ? "qs-tag--warn" : "")}">${escapeHtml(c.match || "中")}</span>
-                <strong>${escapeHtml(c.model || "")}</strong>
-                ${c.note ? `<span class="muted-text">— ${escapeHtml(c.note)}</span>` : ""}
-              </div>
-            `).join("")}
-          </div>
-        ` : ""}
       </div>
     `;
   }
   const sim = l.similarProfile;
   const simHtml = sim?.primaryModel
-    ? `<div class="dp-similar-banner">发现近似硬件参考：<strong>${escapeHtml(sim.primaryModel)}</strong>（记录于 ${escapeHtml(formatShanghaiDateTime(sim.recordedAt) || sim.recordedAt || "-")}，源设备 <code>${escapeHtml(sim.deviceId)}</code>）。因 GPU、刷新率或触控等核心特征与本机不完全一致（如不同年份款/配置版本），系统未自动套用，建议单独复制模板给 AI 研判。</div>`
+    ? `<div class="dp-similar-line">近似硬件参考：<strong>${escapeHtml(sim.primaryModel)}</strong>（记录于 ${escapeHtml(formatShanghaiDateTime(sim.recordedAt) || sim.recordedAt || "-")}）— 显卡/刷新率等核心特征存在差异，未自动复用。</div>`
     : "";
   return `
     ${simHtml}
-    <div class="dp-empty-guide">
-      <span>该设备尚未建档机型（可复制脱敏硬件模板发给外部 AI 后整段粘贴导入，或直接站内 AI 研判）。</span>
-      <div class="row-gap" style="gap:6px;">
-        <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-dp-copy" data-lid="${escapeHtml(l.id)}">复制 AI 研判模板</button>
-        <button type="button" class="qs-btn qs-btn--primary qs-btn--sm js-dp-import" data-lid="${escapeHtml(l.id)}">粘贴导入机型</button>
+    <div class="dp-summary-bar is-empty">
+      <div class="dp-summary-main muted-text">尚未建档机型（也可点顶部「批量研判」一次性导出全部未建档设备给 AI）</div>
+      <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+        <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-dp-copy" data-lid="${escapeHtml(l.id)}">复制 AI 模板</button>
+        <button type="button" class="qs-btn qs-btn--primary qs-btn--sm js-dp-import" data-lid="${escapeHtml(l.id)}">粘贴导入</button>
+        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dp-ai" data-lid="${escapeHtml(l.id)}">站内 AI</button>
       </div>
     </div>
   `;
 };
 
-/** 渲染登录轨迹展开行（深度硬件解码 + 机型档案卡 + 操作栏） */
+/** 渲染登录轨迹极简展开行（硬件摘要 + 单行机型结论条 + 账号/IP 快捷操作，完整报告点进弹窗查看） */
 export const renderEnhancedLogExpandRowHtml = (l) => `
   <tr class="ll-detail-row" data-detail-for="${escapeHtml(l.id)}">
     <td colspan="6">
       <div class="ll-detail-box">
         ${renderHardwareDetailHtml(l)}
-        ${renderProfileCardHtml(l)}
+        ${renderCompactProfileBarHtml(l)}
         <div class="row-gap" style="gap:6px;margin-top:8px;justify-content:flex-end;flex-wrap:wrap;">
-          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dp-copy" data-lid="${escapeHtml(l.id)}">复制 AI 模板</button>
-          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dp-import" data-lid="${escapeHtml(l.id)}">粘贴导入机型</button>
-          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dp-ai" data-lid="${escapeHtml(l.id)}">站内 AI 研判</button>
           ${l.username ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ll-pick" data-q="${escapeHtml(l.username)}">仅看此账号</button>` : ""}
           ${l.ip && l.ip !== "unknown" ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ll-pick" data-q="${escapeHtml(l.ip)}">仅看此 IP</button>` : ""}
           ${l.ip && l.ip !== "unknown" ? `<button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-ll-ban" data-ip="${escapeHtml(l.ip)}">封禁此 IP</button>` : ""}

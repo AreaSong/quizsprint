@@ -13,7 +13,7 @@ export const openChangelogModal = (info, isAdmin = false) => {
   modal.hidden = false;
   markAllUpdatesRead(info, getCloudUser());
 
-  const versions = parseChangelogVersions(info?.changelog || "");
+  const versions = parseChangelogVersions(info?.changelog || "", isAdmin ? (info?.changelogAdminMarkers || []) : []);
   const totalItems = versions.reduce((sum, v) => sum + v.items.length, 0);
   const updates = () => (Array.isArray(info?.contentUpdates) ? info.contentUpdates : []);
   const state = {

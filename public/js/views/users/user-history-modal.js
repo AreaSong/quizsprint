@@ -2,14 +2,19 @@ import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { formatDetailedDeviceHtml, quickBanIpDialog, renderNetPillHtml, renderRiskPillsHtml } from "./login-logs-panel.js";
+import { openProfileReportForRecord } from "./device-profile-modal.js";
+import { attachDeviceProfileHoverCard } from "./device-profile-report-modal.js";
 
 /** 打开单账号安全轨迹、在线会话与已绑定设备管理弹窗 */
 export const openUserHistoryModal = async (user, { onChanged } = {}) => {
   const backdrop = document.createElement("div");
   backdrop.className = "modal-backdrop";
   document.body.appendChild(backdrop);
-  const close = () => backdrop.remove();
+  const ac = new AbortController();
+  const close = () => { ac.abort(); backdrop.remove(); };
   backdrop._closeModal = close;
+  let allRecords = [];
+  attachDeviceProfileHoverCard(backdrop, (key) => allRecords.find((x) => x.id === key || x.deviceId === key), { signal: ac.signal });
 
   const loadAndDraw = async () => {
     backdrop.innerHTML = `<div class="modal-card modal-shell" style="max-width:780px;"><div class="modal-head"><h3>账号安全轨迹：${escapeHtml(user.username)}</h3><button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-uh-close">关闭</button></div><div class="modal-body muted-text">加载中...</div></div>`;
@@ -22,6 +27,7 @@ export const openUserHistoryModal = async (user, { onChanged } = {}) => {
       return;
     }
     const { logs = [], devices = [], sessions = [] } = data;
+    allRecords = [...sessions, ...logs];
     const me = getCloudUser();
     const isMe = Boolean(me && (me.id === user.id || me.username === user.username));
     backdrop.innerHTML = `
@@ -135,6 +141,12 @@ export const openUserHistoryModal = async (user, { onChanged } = {}) => {
         showToast("已解绑该设备", "ok");
         await loadAndDraw();
       } catch (err) { showToast(err.message, "bad"); }
+    }));
+    backdrop.querySelectorAll(".js-dp-view").forEach((btn) => btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const key = btn.dataset.dpTipKey || btn.dataset.lid || "";
+      const target = allRecords.find((x) => x.id === key || x.deviceId === key);
+      if (target) openProfileReportForRecord(target, { onChanged: async () => { await onChanged?.(); await loadAndDraw(); }, signal: ac.signal });
     }));
     backdrop.querySelectorAll(".js-uh-ban").forEach((b) => b.addEventListener("click", () => quickBanIpDialog(b.dataset.ip)));
   };

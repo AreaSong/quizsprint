@@ -5,13 +5,15 @@ import path from "node:path";
 import test from "node:test";
 import { isAdminRequest } from "../lib/services/auth.mjs";
 import { closeAllDbs } from "../lib/core/db.mjs";
+import { readAdminChangelogMarkers } from "../lib/core/version.mjs";
 import {
   buildDeviceIdentifyPrompt,
   computeHardwareHashes,
   computePhysicalDisplay,
   decodeGpuHardware,
   detectHardwareAnomalies,
-  parseAiDeviceProfilePayload
+  parseAiDeviceProfilePayload,
+  parseAiDeviceProfilesBatchPayload
 } from "../lib/services/device-intel.mjs";
 import { inspectClientTelemetry } from "../lib/services/device-telemetry.mjs";
 import { listLoginLogs, recordLoginEvent } from "../lib/services/login-log.mjs";
@@ -315,6 +317,127 @@ test("设备机型路由仅允许超管访问并支持整段粘贴导入", async
 
   const removed = await callRoute("DELETE", "/api/admin/device-profiles/DEV-ROUTE1", { headers: { "x-api-key": apiKey } });
   assert.equal(removed.status, 200);
+
+  // 批量粘贴导入 + 超长风控说明不截断
+  const longRisk = "当前未发现明显虚拟化或伪造矛盾，原始 UA 中的 macOS 10_15_7 属于 Chromium 冻结机制，".repeat(6);
+  const batchRes = await callRoute("POST", "/api/admin/device-profiles/import-batch", {
+    headers: { "x-api-key": apiKey },
+    body: {
+      rawText: [
+        "已完成 2 台设备分析：",
+        "```json",
+        JSON.stringify({
+          schema: "quizsprint-device-profiles-batch/v1",
+          items: [
+            { deviceId: "DEV-B001", primaryModel: "华为 MateBook 14s 2023", brand: "华为", confidence: "高", riskNote: longRisk, candidates: [{ model: "MateBook 14s 2023", match: "高", note: "120Hz" }] },
+            { deviceId: "DEV-B002", primaryModel: "苹果 MacBook Pro 14 2024", brand: "苹果", confidence: "高", specs: { cpu: "Apple M4 Pro 12核" } }
+          ]
+        }),
+        "```"
+      ].join("\n")
+    }
+  });
+  assert.equal(batchRes.status, 200);
+  assert.equal(batchRes.payload.savedCount, 2);
+  assert.equal(batchRes.payload.profiles[0].riskNote.length, longRisk.length);
+
+  const parsedBatch = parseAiDeviceProfilesBatchPayload('[{"deviceId":"DEV-X1","primaryModel":"ThinkPad X1"}]');
+  assert.equal(parsedBatch.items.length, 1);
+
+  // 旧档案硬件签名平滑同步：旧登录缺少刷新率/触控，新登录补齐后触发 needsSignatureSync，同步后同款新机立刻复用且保留首次记录时间
+  const oldReq = makeReq({
+    meta: {
+      deviceId: "DEV-SYNC01",
+      platform: "macOS",
+      arch: "arm",
+      screen: "1800x1169",
+      dpr: 2,
+      cores: 12,
+      memory: 16,
+      gpu: "Apple, ANGLE Metal Renderer: Apple M4 Pro"
+    }
+  });
+  const oldEv = recordLoginEvent(dir, oldReq, { userId: "u9", username: "sync_u", status: "success" });
+  const oldSaved = upsertDeviceProfile(dir, {
+    deviceId: "DEV-SYNC01",
+    hardwareHash: oldEv.telemetry.hardwareHash,
+    similarHash: oldEv.telemetry.similarHash,
+    primaryModel: "Apple MacBook Pro 14 2024 (M4 Pro)",
+    brand: "Apple",
+    confidence: "高",
+    source: "ai_paste",
+    recordedBy: "admin"
+  });
+
+  const newReqSameDev = makeReq({
+    meta: {
+      deviceId: "DEV-SYNC01",
+      platform: "macOS",
+      arch: "arm",
+      screen: "1800x1169",
+      dpr: 2,
+      refreshHz: 120,
+      touchPoints: 0,
+      cores: 12,
+      memory: 16,
+      gpu: "Apple, ANGLE Metal Renderer: Apple M4 Pro"
+    }
+  });
+  const newEv = recordLoginEvent(dir, newReqSameDev, { userId: "u9", username: "sync_u", status: "success" });
+  const latestLog = listLoginLogs(dir, { userId: "u9", limit: 1 })[0];
+  assert.equal(latestLog.deviceProfile.needsSignatureSync, true);
+  assert.equal(latestLog.deviceProfile.latestHardwareHash, newEv.telemetry.hardwareHash);
+
+  const syncRes = await callRoute("POST", "/api/admin/device-profiles/sync-signature", {
+    headers: { "x-api-key": apiKey },
+    body: { deviceId: "DEV-SYNC01", logId: latestLog.id }
+  });
+  assert.equal(syncRes.status, 200);
+  assert.equal(syncRes.payload.profile.recordedAt, oldSaved.profile.recordedAt);
+  assert.equal(syncRes.payload.profile.hardwareHash, newEv.telemetry.hardwareHash);
+
+  // 另一台同款完整指纹新机登录，同步后应立刻精确复用
+  const peerReq = makeReq({
+    meta: {
+      deviceId: "DEV-SYNC02",
+      platform: "macOS",
+      arch: "arm",
+      screen: "1800x1169",
+      dpr: 2,
+      refreshHz: 120,
+      touchPoints: 0,
+      cores: 12,
+      memory: 16,
+      gpu: "Apple, ANGLE Metal Renderer: Apple M4 Pro"
+    }
+  });
+  recordLoginEvent(dir, peerReq, { userId: "u10", username: "peer_u", status: "success" });
+  const peerLog = listLoginLogs(dir, { userId: "u10", limit: 1 })[0];
+  assert.equal(peerLog.deviceProfile.matchType, "exact_hardware");
+  assert.equal(peerLog.deviceProfile.primaryModel, "Apple MacBook Pro 14 2024 (M4 Pro)");
+
+  // 跨站点 JSON 知识库导入：保留导出文件自带的 hardwareHash 以便新库直接精准复用
+  const kbImport = await callRoute("POST", "/api/admin/device-profiles/import-batch", {
+    headers: { "x-api-key": apiKey },
+    body: {
+      rawText: JSON.stringify({
+        schema: "quizsprint-device-profiles-batch/v1",
+        items: [{
+          deviceId: "DEV-EXTKB1",
+          hardwareHash: "HW-ABCDEF123456",
+          similarHash: "SIM-123456ABCDEF",
+          primaryModel: "联想拯救者 Y9000P 2024",
+          brand: "联想",
+          confidence: "高"
+        }]
+      })
+    }
+  });
+  assert.equal(kbImport.status, 200);
+  assert.equal(kbImport.payload.profiles[0].hardwareHash, "HW-ABCDEF123456");
+
+  const markers = readAdminChangelogMarkers(path.resolve("."));
+  assert.ok(markers.length > 0);
   assert.equal(computeHardwareHashes({}).hardwareHash, "");
   assert.deepEqual(detectHardwareAnomalies({}), []);
 });

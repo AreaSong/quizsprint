@@ -10,6 +10,9 @@ import {
   summarizeDeviceName
 } from "./session-group-modal.js";
 import { attachSessionActivityTooltip, renderSeenCellHtml } from "./session-activity-card.js";
+import { dedupeUnprofiledLogs, openBatchIdentifyModal } from "./device-profile-batch-modal.js";
+import { openProfileReportForRecord } from "./device-profile-modal.js";
+import { attachDeviceProfileHoverCard } from "./device-profile-report-modal.js";
 import { openUserHistoryModal } from "./user-history-modal.js";
 
 const renderUserNameHtml = (item) => {
@@ -136,6 +139,7 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
       </div>
       <div class="row-gap" style="flex-wrap:wrap;gap:6px;">
         <input id="ses-kw" type="search" placeholder="筛选账号 / IP / 机型 / 设备ID…" style="min-width:188px;height:32px;padding:0 10px;font-size:0.8125rem;">
+        <button type="button" id="ses-batch-btn" class="qs-btn qs-btn--secondary qs-btn--sm" title="一键批量研判当前在线的未建档设备">批量研判</button>
         <label class="sec-check-chip" title="每 15 秒自动静默刷新在线会话"><input id="ses-auto" type="checkbox"><span>自动刷新</span></label>
         <button type="button" id="ses-refresh" class="qs-btn qs-btn--secondary qs-btn--sm">刷新</button>
         <button type="button" id="ses-kick-all" class="qs-btn qs-btn--danger-ghost qs-btn--sm">全员应急下线</button>
@@ -149,12 +153,13 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
     </div>
   `;
 
-  let quickFilter = "all"; // all | multi | mobile | admin
+  let quickFilter = "all"; // all | multi | mobile | admin | unprofiled
   let allSessions = [];
   let visibleGroups = [];
   let pollTimer = null;
 
   const kwInput = host.querySelector("#ses-kw");
+  const batchBtn = host.querySelector("#ses-batch-btn");
   const autoChk = host.querySelector("#ses-auto");
   const statsEl = host.querySelector("#ses-stats");
   const kickAllBtn = host.querySelector("#ses-kick-all");
@@ -169,6 +174,7 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
     const s = allSessions.find((x) => x.id === sid);
     return s ? { session: s, latestSeenAt: s.lastSeenAt } : null;
   }, { signal });
+  attachDeviceProfileHoverCard(tbody, (key) => allSessions.find((s) => s.id === key || s.deviceId === key), { signal });
 
   const stopPoll = () => { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } };
   signal?.addEventListener("abort", stopPoll, { once: true });
@@ -180,6 +186,11 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
     const uniqIps = new Set(allSessions.map((s) => s.ip).filter(Boolean)).size;
     const mobileCnt = allSessions.filter(isMobileDevice).length;
     const adminCnt = allGroups.filter((g) => g.role === "admin").length;
+    const unprofCnt = allSessions.filter((s) => !s.deviceProfile).length;
+    const uniqUnprofDevs = dedupeUnprofiledLogs(allSessions).length;
+    if (batchBtn) {
+      batchBtn.textContent = uniqUnprofDevs ? `批量研判 (${uniqUnprofDevs}台)` : "批量研判";
+    }
     const otherCnt = allSessions.filter((s) => !s.isCurrent).length;
     const multiKeySet = new Set(allGroups.filter((g) => g.sessions.length > 1).map((g) => g.key));
     if (kickAllBtn) {
@@ -193,6 +204,7 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
       <button type="button" class="ll-stat-btn ${multiUsers ? "is-warn" : ""} ${quickFilter === "multi" ? "is-active" : ""}" data-sf="multi">多端账号 ${multiUsers}</button>
       <button type="button" class="ll-stat-btn ${quickFilter === "mobile" ? "is-active" : ""}" data-sf="mobile">移动端 ${mobileCnt}</button>
       <button type="button" class="ll-stat-btn ${quickFilter === "admin" ? "is-active" : ""}" data-sf="admin">管理员 ${adminCnt}</button>
+      <button type="button" class="ll-stat-btn ${unprofCnt ? "is-warn" : ""} ${quickFilter === "unprofiled" ? "is-active" : ""}" data-sf="unprofiled">未建档 ${unprofCnt}</button>
       <span class="qs-tag">独立 IP ${uniqIps}</span>
     `;
 
@@ -201,6 +213,7 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
         if (quickFilter === "multi") return g.sessions.length > 1;
         if (quickFilter === "mobile") return g.sessions.some(isMobileDevice);
         if (quickFilter === "admin") return g.role === "admin";
+        if (quickFilter === "unprofiled") return g.sessions.some((s) => !s.deviceProfile);
         return true;
       });
       tbody.innerHTML = renderGroupedRowsHtml(visibleGroups);
@@ -212,6 +225,7 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
       if (quickFilter === "multi") return multiKeySet.has(s.userId || s.username || s.id);
       if (quickFilter === "mobile") return isMobileDevice(s);
       if (quickFilter === "admin") return s.role === "admin";
+      if (quickFilter === "unprofiled") return !s.deviceProfile;
       return true;
     });
     tbody.innerHTML = renderFlatSessionRowsHtml(filtered);
@@ -253,6 +267,7 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
       showToast("已开启每 15 秒自动刷新", "ok");
     }
   }, { signal });
+  batchBtn?.addEventListener("click", () => openBatchIdentifyModal(allSessions, { onSaved: () => reload(false) }), { signal });
   host.querySelector("#ses-refresh").addEventListener("click", () => reload(false), { signal });
   host.querySelector("#ses-kick-all").addEventListener("click", async () => {
     const vals = await openFormDialog({
@@ -281,6 +296,14 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
   }, { signal });
 
   tbody.addEventListener("click", async (e) => {
+    const viewBtn = e.target.closest(".js-dp-view");
+    if (viewBtn) {
+      e.stopPropagation();
+      const key = viewBtn.dataset.dpTipKey || viewBtn.dataset.lid || "";
+      const target = allSessions.find((s) => s.id === key || s.deviceId === key);
+      if (target) openProfileReportForRecord(target, { onChanged: () => reload(false), signal });
+      return;
+    }
     const profBtn = e.target.closest(".js-ses-profile");
     if (profBtn) {
       openUserHistoryModal(

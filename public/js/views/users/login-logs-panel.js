@@ -1,79 +1,27 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime, shanghaiNowParts } from "../../core/shanghai-time.js";
 import { storageGet, storageSet } from "../../core/storage.js";
-import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+import { openConfirmDialog } from "../../ui/dialog.js";
 import { bindActionMenus, renderActionMenuHtml } from "../../ui/menu.js";
 import {
   formatDetailedDeviceHtml,
+  quickBanIpDialog,
   renderEnhancedLogExpandRowHtml,
-  renderProfileBadgeHtml
+  renderNetPillHtml,
+  renderProfileBadgeHtml,
+  renderRiskPillsHtml
 } from "./device-profile-helpers.js";
-export { formatDetailedDeviceHtml };
+export { formatDetailedDeviceHtml, quickBanIpDialog, renderNetPillHtml, renderRiskPillsHtml };
 import {
   copyAiPromptForRecord,
   openDeviceProfileLibraryModal,
   openImportProfileModal,
-  runBuiltinAiIdentify
+  openProfileReportForRecord,
+  runBuiltinAiIdentify,
+  syncProfileSignatureForRecord
 } from "./device-profile-modal.js";
-
-const NET_LABELS = {
-  public: ["公网", "is-public"],
-  private: ["局域网私网", "is-private"],
-  loopback: ["本机回环", "is-loopback"],
-  cgnat: ["运营商内网", "is-cgnat"],
-  link_local: ["链路本地", "is-private"],
-  reserved: ["保留地址", ""]
-};
-
-const inferNetFallback = (ip = "") => {
-  const s = String(ip || "").trim();
-  if (!s) return { netType: "", ipVersion: "" };
-  const ipVersion = s.includes(":") ? "IPv6" : (/^\d{1,3}(\.\d{1,3}){3}$/.test(s) ? "IPv4" : "");
-  if (s === "127.0.0.1" || s === "::1" || s.startsWith("127.")) return { netType: "loopback", ipVersion };
-  if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|fc|fd)/i.test(s)) return { netType: "private", ipVersion };
-  if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(s)) return { netType: "cgnat", ipVersion };
-  return { netType: "", ipVersion };
-};
-
-export const renderNetPillHtml = (netType = "", ipVersion = "", ip = "") => {
-  const fb = (!netType || !ipVersion) ? inferNetFallback(ip) : {};
-  const nt = netType || fb.netType || "";
-  const iv = ipVersion || fb.ipVersion || "";
-  const [label, cls] = NET_LABELS[nt] || [nt ? nt : "未知", ""];
-  const ver = iv && iv !== "unknown" ? `${iv} · ` : "";
-  return `<span class="net-pill ${cls}">${escapeHtml(`${ver}${label}`)}</span>`;
-};
-
-export const renderRiskPillsHtml = (flags = []) =>
-  (Array.isArray(flags) ? flags : []).map((f) => `<span class="risk-pill">${escapeHtml(f)}</span>`).join(" ");
-
-export const quickBanIpDialog = async (ip, onDone) => {
-  const form = await openFormDialog({
-    title: `封禁 IP：${ip}`,
-    submitText: "确认封禁",
-    fields: [
-      { name: "cidr", label: "IP 或 CIDR 网段", value: ip, required: true },
-      { name: "durationMinutes", label: "封禁时长（分钟，0 表示永久封禁）", type: "number", value: "60" },
-      { name: "reason", label: "封禁原因（可选）", value: "异常访问/手动封禁", placeholder: "如：异常爆破、共享账号" }
-    ]
-  });
-  if (!form) return;
-  try {
-    await apiRequest("/api/admin/ip-rules", {
-      method: "POST",
-      body: JSON.stringify({
-        ruleType: "blacklist",
-        cidr: form.cidr.trim(),
-        durationMinutes: Number(form.durationMinutes || 0),
-        reason: form.reason.trim()
-      })
-    });
-    showToast(`已封禁 ${form.cidr.trim()}`, "ok");
-    await onDone?.();
-  } catch (err) {
-    showToast(err.message, "bad");
-  }
-};
+import { dedupeUnprofiledLogs, openBatchIdentifyModal } from "./device-profile-batch-modal.js";
+import { attachDeviceProfileHoverCard } from "./device-profile-report-modal.js";
 
 const formatCompactDevice = (item) => {
   const parts = [item.deviceModel, item.osDetail, item.browserDetail].filter(Boolean);
@@ -87,7 +35,8 @@ const renderDetailRowsHtml = (logs, expandedId) => {
     const hasRisk = (l.riskFlags || []).length > 0;
     const isOpen = expandedId === l.id;
     const rowCls = ["ll-row", isFail ? "is-fail" : (hasRisk ? "is-risk" : ""), isOpen ? "is-open" : ""].filter(Boolean).join(" ");
-    const badgeHtml = renderProfileBadgeHtml(l);
+    const badgeHtml = renderProfileBadgeHtml(l, { clickable: true, compact: true });
+    const shortEnv = [l.osDetail, l.browserDetail].filter(Boolean).join(" · ") || formatCompactDevice(l);
     return `
       <tr class="${rowCls}" data-lid="${escapeHtml(l.id)}">
         <td data-label="登录时间" class="muted-text" style="white-space:nowrap;">${escapeHtml(formatShanghaiDateTime(l.createdAt) || "-")}</td>
@@ -111,12 +60,11 @@ const renderDetailRowsHtml = (logs, expandedId) => {
         </td>
         <td data-label="归属地 / 运营商">${escapeHtml(l.location || "未知")}</td>
         <td data-label="终端环境">
-          <div class="row-gap" style="justify-content:space-between;gap:6px;">
-            <div style="min-width:0;display:flex;flex-direction:column;gap:2px;">
-              <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(formatCompactDevice(l))}">${escapeHtml(formatCompactDevice(l))}</span>
-              ${badgeHtml ? `<div>${badgeHtml}</div>` : ""}
-            </div>
-            <span class="ll-expand-chev muted-text" aria-hidden="true">${isOpen ? "▾" : "▸"}</span>
+          <div class="dp-dev-cell">
+            ${badgeHtml
+              ? `${badgeHtml}<span class="dp-dev-sub muted-text" title="${escapeHtml(formatCompactDevice(l))}">${escapeHtml(shortEnv)}</span>`
+              : `<span class="dp-dev-main" title="${escapeHtml(formatCompactDevice(l))}">${escapeHtml(formatCompactDevice(l))}</span>`}
+            <span class="ll-expand-chev muted-text" style="flex-shrink:0;" aria-hidden="true">${isOpen ? "▾" : "▸"}</span>
           </div>
         </td>
       </tr>
@@ -200,6 +148,7 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
           <option value="720">近 30 天</option>
         </select>
         <input id="ll-kw" type="search" placeholder="筛选账号 / IP / 机型 / GPU / 硬件ID…" style="min-width:210px;height:32px;padding:0 10px;font-size:0.8125rem;">
+        <button type="button" id="ll-batch-btn" class="qs-btn qs-btn--secondary qs-btn--sm js-ll-detail-only" title="按硬件签名去重，一键复制全部未建档设备给 AI 并批量建档">批量研判</button>
         <button type="button" id="ll-reset" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>重置筛选</button>
         <button type="button" id="ll-refresh" class="qs-btn qs-btn--secondary qs-btn--sm">刷新</button>
         ${renderActionMenuHtml({
@@ -207,6 +156,7 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
           label: "更多",
           buttonClass: "qs-btn qs-btn--ghost qs-btn--sm",
           items: [
+            { value: "batch", label: "批量研判未建档设备" },
             { value: "profiles", label: "管理已建档机型库" },
             { value: "backfill", label: "补查未知 IP 归属地" },
             { value: "export", label: "导出当前列表 CSV" },
@@ -234,10 +184,13 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
   const aggSortSel = host.querySelector("#ll-agg-sort");
   const hoursSel = host.querySelector("#ll-hours");
   const kwInput = host.querySelector("#ll-kw");
+  const batchBtn = host.querySelector("#ll-batch-btn");
   const resetBtn = host.querySelector("#ll-reset");
   const thead = host.querySelector("#ll-thead");
   const tbody = host.querySelector("#ll-tbody");
   const statsEl = host.querySelector("#ll-stats");
+
+  attachDeviceProfileHoverCard(tbody, (key) => allDetailLogs.find((x) => x.id === key || x.deviceId === key), { signal });
 
   const syncControls = () => {
     host.querySelectorAll(".js-ll-detail-only").forEach((el) => { el.hidden = mode !== "detail"; });
@@ -251,6 +204,10 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
     const riskCnt = allDetailLogs.filter((l) => (l.riskFlags || []).length > 0).length;
     const unprofCnt = allDetailLogs.filter((l) => !l.deviceProfile).length;
     const profCnt = allDetailLogs.length - unprofCnt;
+    const uniqUnprofDevs = dedupeUnprofiledLogs(allDetailLogs).length;
+    if (batchBtn) {
+      batchBtn.textContent = uniqUnprofDevs ? `批量研判 (${uniqUnprofDevs}台)` : "批量研判";
+    }
     const uniqIps = new Set(allDetailLogs.map((l) => l.ip).filter(Boolean)).size;
     visibleLogs = allDetailLogs.filter((l) => {
       if (detailFilter === "success") return l.status === "success";
@@ -334,7 +291,34 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
     if (afBtn) { aggFilter = afBtn.dataset.af; renderAggLocal(); }
   }, { signal });
 
+  const confirmDeleteProfile = async (devId) => {
+    const ok = await openConfirmDialog({ title: "删除机型档案", message: `确定删除设备 ${devId} 的机型档案吗？`, confirmText: "确认删除", danger: true });
+    if (!ok || signal?.aborted) return false;
+    try {
+      await apiRequest(`/api/admin/device-profiles/${encodeURIComponent(devId)}`, { method: "DELETE", signal });
+      if (!signal?.aborted) { showToast("已删除该设备机型档案", "ok"); await reload(true); }
+      return true;
+    } catch (err) {
+      if (!signal?.aborted) showToast(err.message, "bad");
+      return false;
+    }
+  };
+
   tbody.addEventListener("click", async (e) => {
+    const viewBtn = e.target.closest(".js-dp-view");
+    if (viewBtn) {
+      e.stopPropagation();
+      const target = allDetailLogs.find((x) => x.id === viewBtn.dataset.lid || x.deviceId === viewBtn.dataset.dpTipKey);
+      if (target) openProfileReportForRecord(target, { onChanged: () => reload(true), signal });
+      return;
+    }
+    const syncBtn = e.target.closest(".js-dp-sync");
+    if (syncBtn) {
+      e.stopPropagation();
+      const target = allDetailLogs.find((x) => x.id === syncBtn.dataset.lid);
+      if (target) await syncProfileSignatureForRecord(target, { onChanged: () => reload(true), signal });
+      return;
+    }
     const copyBtn = e.target.closest(".js-dp-copy");
     if (copyBtn) {
       e.stopPropagation();
@@ -359,13 +343,7 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
     const delProfBtn = e.target.closest(".js-dp-delete");
     if (delProfBtn) {
       e.stopPropagation();
-      const devId = delProfBtn.dataset.devid;
-      const ok = await openConfirmDialog({ title: "删除机型档案", message: `确定删除设备 ${devId} 的机型档案吗？`, confirmText: "确认删除", danger: true });
-      if (!ok || signal?.aborted) return;
-      try {
-        await apiRequest(`/api/admin/device-profiles/${encodeURIComponent(devId)}`, { method: "DELETE", signal });
-        if (!signal?.aborted) { showToast("已删除该设备机型档案", "ok"); await reload(true); }
-      } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
+      await confirmDeleteProfile(delProfBtn.dataset.devid);
       return;
     }
     const banBtn = e.target.closest(".js-ll-ban");
@@ -406,11 +384,16 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
     kwInput.value = ""; detailFilter = "all"; aggFilter = "all"; hoursSel.value = "0";
     mode === "agg" ? renderAggLocal() : reload(true);
   }, { signal });
+  batchBtn?.addEventListener("click", () => openBatchIdentifyModal(allDetailLogs, { onSaved: () => reload(true) }), { signal });
   host.querySelector("#ll-refresh").addEventListener("click", () => reload(true), { signal });
 
   bindActionMenus(host, {
     signal,
     onSelect: async ({ value }) => {
+      if (value === "batch") {
+        openBatchIdentifyModal(allDetailLogs, { onSaved: () => reload(true) });
+        return;
+      }
       if (value === "profiles") {
         await openDeviceProfileLibraryModal({
           onChanged: () => reload(true),

@@ -2,6 +2,8 @@ import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { formatDetailedDeviceHtml, quickBanIpDialog, renderNetPillHtml } from "./login-logs-panel.js";
+import { openProfileReportForRecord } from "./device-profile-modal.js";
+import { attachDeviceProfileHoverCard } from "./device-profile-report-modal.js";
 import { openUserHistoryModal } from "./user-history-modal.js";
 
 /** 拼接单条会话的可检索关键词文本 */
@@ -134,8 +136,10 @@ export const openSessionGroupModal = ({ group, keyword = "", getAllSessions, rel
   const backdrop = document.createElement("div");
   backdrop.className = "modal-backdrop";
   document.body.appendChild(backdrop);
-  const close = () => backdrop.remove();
+  const ac = new AbortController();
+  const close = () => { ac.abort(); backdrop.remove(); };
   backdrop._closeModal = close;
+  attachDeviceProfileHoverCard(backdrop, (key) => currentGroup.sessions.find((s) => s.id === key || s.deviceId === key), { signal: ac.signal });
 
   const draw = () => {
     const g = currentGroup;
@@ -200,6 +204,12 @@ export const openSessionGroupModal = ({ group, keyword = "", getAllSessions, rel
         showToast("已强制下线该设备", "ok");
         await refreshGroup();
       } catch (err) { showToast(err.message, "bad"); }
+    }));
+    backdrop.querySelectorAll(".js-dp-view").forEach((btn) => btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const key = btn.dataset.dpTipKey || btn.dataset.lid || "";
+      const target = currentGroup.sessions.find((s) => s.id === key || s.deviceId === key);
+      if (target) openProfileReportForRecord(target, { onChanged: refreshGroup, signal: ac.signal });
     }));
     backdrop.querySelectorAll(".js-sg-ban").forEach((btn) => btn.addEventListener("click", () => quickBanIpDialog(btn.dataset.ip, refreshGroup)));
   };

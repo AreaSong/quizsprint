@@ -1,5 +1,6 @@
 import { escapeHtml } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
+import { attachHoverCard } from "../../ui/hover-card.js";
 
 export const SCENE_NAMES = {
   practice: "刷题",
@@ -138,76 +139,14 @@ const renderCardInnerHtml = (session, latestSeenOverride = "") => {
   `;
 };
 
-/** 挂载 60ms 极速悬浮活跃度详情卡（替代原生慢速黑框 title，支持自动上下防裁切） */
-export const attachSessionActivityTooltip = (tbody, resolveSessionByKey, { signal } = {}) => {
-  if (!tbody) return;
-  const card = document.createElement("div");
-  card.setAttribute("role", "tooltip");
-  card.style.cssText = `
-    position:fixed;left:0;top:0;z-index:1350;width:296px;padding:11px 13px;pointer-events:none;
-    background:var(--surface);border:1px solid var(--line-strong,var(--line));border-radius:12px;
-    box-shadow:0 14px 36px rgba(0,0,0,0.34);opacity:0;transform:translateY(4px);
-    transition:opacity 110ms ease,transform 110ms ease;visibility:hidden;
-  `;
-  document.body.appendChild(card);
-
-  let showTimer = null;
-  let activeCell = null;
-
-  const hide = () => {
-    if (showTimer) { clearTimeout(showTimer); showTimer = null; }
-    activeCell = null;
-    card.style.opacity = "0";
-    card.style.transform = "translateY(4px)";
-    card.style.visibility = "hidden";
-  };
-
-  const positionCard = (cell) => {
-    const r = cell.getBoundingClientRect();
-    const cw = 296;
-    const ch = card.offsetHeight || 168;
-    const left = Math.max(12, Math.min(window.innerWidth - cw - 12, r.left + r.width / 2 - cw / 2));
-    const showAbove = r.bottom + ch + 14 > window.innerHeight && r.top > ch + 14;
-    const top = showAbove ? Math.max(10, r.top - ch - 8) : Math.min(window.innerHeight - ch - 10, r.bottom + 8);
-    card.style.left = `${Math.round(left)}px`;
-    card.style.top = `${Math.round(top)}px`;
-  };
-
-  const triggerShow = (cell) => {
-    if (!cell || cell === activeCell) return;
-    if (showTimer) clearTimeout(showTimer);
-    showTimer = setTimeout(() => {
+/** 挂载 60ms 极速悬浮活跃度详情卡（复用全站 hover-card 引擎，支持自动上下防裁切） */
+export const attachSessionActivityTooltip = (tbody, resolveSessionByKey, { signal } = {}) =>
+  attachHoverCard(tbody, {
+    selector: ".js-ses-seen-cell",
+    width: 296,
+    signal,
+    renderHtml: (cell) => {
       const resolved = resolveSessionByKey(cell.dataset.tipKey || "");
-      if (!resolved?.session) return;
-      activeCell = cell;
-      card.innerHTML = renderCardInnerHtml(resolved.session, resolved.latestSeenAt);
-      card.style.visibility = "visible";
-      positionCard(cell);
-      card.style.opacity = "1";
-      card.style.transform = "translateY(0)";
-    }, 60);
-  };
-
-  tbody.addEventListener("pointerover", (e) => {
-    const cell = e.target.closest(".js-ses-seen-cell");
-    if (cell) triggerShow(cell);
-  }, { signal });
-
-  tbody.addEventListener("pointerout", (e) => {
-    if (!activeCell && !showTimer) return;
-    const fromCell = e.target.closest(".js-ses-seen-cell");
-    if (!fromCell) return;
-    if (e.relatedTarget && fromCell.contains(e.relatedTarget)) return;
-    hide();
-  }, { signal });
-
-  tbody.addEventListener("focusin", (e) => {
-    const cell = e.target.closest(".js-ses-seen-cell");
-    if (cell) triggerShow(cell);
-  }, { signal });
-
-  tbody.addEventListener("focusout", hide, { signal });
-  tbody.closest(".admin-table-wrap")?.addEventListener("scroll", hide, { passive: true, signal });
-  window.addEventListener("scroll", hide, { passive: true, signal });
-  signal?.addEventListener("abort", () => { hide(); card.remove(); }, { once: true });
-};
+      return resolved?.session ? renderCardInnerHtml(resolved.session, resolved.latestSeenAt) : "";
+    }
+  });
