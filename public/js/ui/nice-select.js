@@ -2,6 +2,7 @@ import { notifyPopoverOpen, onOtherPopoverOpen } from "./surfaces.js";
 
 const CHEVRON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;opacity:.62;"><polyline points="6 9 12 15 18 9"></polyline></svg>';
 const CHECK_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+const STYLE_KEYS = ["width", "minWidth", "maxWidth", "flex", "height", "padding", "fontSize", "marginTop", "marginBottom"];
 
 const triggerMap = new WeakMap();
 let activeState = null;
@@ -11,9 +12,7 @@ const shouldSkip = (sel) =>
 
 const copyInlineStyle = (sel, btn) => {
   btn.style.cssText = "";
-  ["width", "minWidth", "maxWidth", "flex", "padding", "fontSize"].forEach((k) => {
-    if (sel.style[k]) btn.style[k] = sel.style[k];
-  });
+  STYLE_KEYS.forEach((k) => { if (sel.style[k]) btn.style[k] = sel.style[k]; });
 };
 
 const syncTrigger = (sel) => {
@@ -30,18 +29,26 @@ const syncTrigger = (sel) => {
   btn.disabled = Boolean(sel.disabled);
   btn.hidden = Boolean(sel.hidden || sel.style.display === "none");
   btn.setAttribute("aria-label", sel.getAttribute("aria-label") || label);
-  const tip = sel.getAttribute("title") || sel.dataset?.qsTip || "";
+  if (sel.dataset?.qtype !== undefined) btn.dataset.qtype = sel.dataset.qtype;
+  else delete btn.dataset.qtype;
+  const nativeTip = sel.getAttribute("title");
+  if (nativeTip) {
+    sel.dataset.qsTip = nativeTip;
+    sel.removeAttribute("title");
+  }
+  const tip = sel.dataset?.qsTip || "";
   if (tip) btn.dataset.qsTip = tip;
   else delete btn.dataset.qsTip;
 };
 
-const closeMenu = () => {
+const closeMenu = ({ restoreFocus = false } = {}) => {
   if (!activeState) return;
   const { menu, sel, btn } = activeState;
   menu.remove();
   activeState = null;
   if (sel.isConnected) syncTrigger(sel);
   btn?.setAttribute("aria-expanded", "false");
+  if (restoreFocus && btn?.isConnected) btn.focus();
 };
 
 const positionMenu = (btn, menu) => {
@@ -59,6 +66,21 @@ const positionMenu = (btn, menu) => {
   menu.style.transformOrigin = openUp ? "bottom left" : "top left";
 };
 
+const syncActiveOption = () => {
+  if (!activeState) return;
+  const { items, activeIdx } = activeState;
+  items.forEach((it, idx) => it.el.classList.toggle("is-active", idx === activeIdx));
+  items[activeIdx]?.el.scrollIntoView({ block: "nearest" });
+};
+
+const commitOption = (sel, opt) => {
+  const prev = sel.value;
+  sel.value = opt.value;
+  closeMenu({ restoreFocus: true });
+  syncTrigger(sel);
+  if (prev !== opt.value) sel.dispatchEvent(new Event("change", { bubbles: true }));
+};
+
 const openMenu = (sel, btn) => {
   if (activeState?.sel === sel) return closeMenu();
   closeMenu();
@@ -67,31 +89,36 @@ const openMenu = (sel, btn) => {
   const menu = document.createElement("div");
   menu.className = "dropdown-menu qs-select-menu";
   menu.setAttribute("role", "listbox");
+  const items = [];
+
+  const appendOpt = (opt) => {
+    if (opt.hidden) return;
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = `dropdown-item qs-select-option${opt.selected ? " is-selected" : ""}`;
+    item.disabled = Boolean(opt.disabled);
+    item.setAttribute("role", "option");
+    item.setAttribute("aria-selected", opt.selected ? "true" : "false");
+    const text = document.createElement("span");
+    text.textContent = opt.textContent.trim();
+    item.appendChild(text);
+    if (opt.selected) item.insertAdjacentHTML("beforeend", CHECK_SVG);
+    if (!opt.disabled) {
+      const idx = items.length;
+      items.push({ el: item, opt });
+      item.addEventListener("mouseenter", () => {
+        if (activeState) { activeState.activeIdx = idx; syncActiveOption(); }
+      });
+    }
+    item.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      commitOption(sel, opt);
+    });
+    menu.appendChild(item);
+  };
 
   [...sel.children].forEach((child) => {
-    const appendOpt = (opt) => {
-      if (opt.hidden) return;
-      const item = document.createElement("button");
-      item.type = "button";
-      item.className = `dropdown-item qs-select-option${opt.selected ? " is-selected" : ""}`;
-      item.disabled = Boolean(opt.disabled);
-      item.setAttribute("role", "option");
-      item.setAttribute("aria-selected", opt.selected ? "true" : "false");
-      const text = document.createElement("span");
-      text.textContent = opt.textContent.trim();
-      item.appendChild(text);
-      if (opt.selected) item.insertAdjacentHTML("beforeend", CHECK_SVG);
-      item.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const prev = sel.value;
-        sel.value = opt.value;
-        closeMenu();
-        syncTrigger(sel);
-        if (prev !== opt.value) sel.dispatchEvent(new Event("change", { bubbles: true }));
-      });
-      menu.appendChild(item);
-    };
     if (child.tagName === "OPTGROUP") {
       if (child.label) {
         const grp = document.createElement("div");
@@ -107,11 +134,51 @@ const openMenu = (sel, btn) => {
 
   notifyPopoverOpen(menu, btn);
   document.body.appendChild(menu);
-  activeState = { sel, btn, menu };
+  const selIdx = items.findIndex((it) => it.opt.selected);
+  activeState = { sel, btn, menu, items, activeIdx: selIdx >= 0 ? selIdx : 0 };
   btn.setAttribute("aria-expanded", "true");
   syncTrigger(sel);
   positionMenu(btn, menu);
-  menu.querySelector(".qs-select-option.is-selected")?.scrollIntoView({ block: "nearest" });
+  syncActiveOption();
+};
+
+const handleMenuKeydown = (e) => {
+  if (!activeState) return;
+  const { items, sel } = activeState;
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeMenu({ restoreFocus: true }); return; }
+  if (e.key === "Tab") { closeMenu(); return; }
+  if (!items.length) return;
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    activeState.activeIdx = (activeState.activeIdx + 1) % items.length;
+    syncActiveOption();
+  } else if (e.key === "ArrowUp") {
+    e.preventDefault();
+    activeState.activeIdx = (activeState.activeIdx - 1 + items.length) % items.length;
+    syncActiveOption();
+  } else if (e.key === "Home") {
+    e.preventDefault();
+    activeState.activeIdx = 0;
+    syncActiveOption();
+  } else if (e.key === "End") {
+    e.preventDefault();
+    activeState.activeIdx = items.length - 1;
+    syncActiveOption();
+  } else if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    const cur = items[activeState.activeIdx];
+    if (cur) commitOption(sel, cur.opt);
+  }
+};
+
+const cleanupRemoved = (node) => {
+  if (!(node instanceof Element)) return;
+  const cleanOne = (sel) => {
+    const btn = triggerMap.get(sel);
+    if (btn && !sel.isConnected) btn.remove();
+  };
+  if (node instanceof HTMLSelectElement) cleanOne(node);
+  else node.querySelectorAll?.("select.qs-native-select").forEach(cleanOne);
 };
 
 const enhanceSelect = (sel) => {
@@ -133,6 +200,21 @@ const enhanceSelect = (sel) => {
     e.stopPropagation();
     openMenu(sel, btn);
   });
+  btn.addEventListener("keydown", (e) => {
+    if (activeState?.sel === sel) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      openMenu(sel, btn);
+    }
+  });
+  // 拦截 <label> 包裹 <select> 时点击标签文案触发的原生激活，无缝转发至自研下拉菜单
+  sel.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    btn.focus();
+    openMenu(sel, btn);
+  });
+  sel.addEventListener("focus", () => { if (btn.isConnected && !btn.disabled) btn.focus(); });
   sel.addEventListener("change", () => syncTrigger(sel));
 };
 
@@ -142,6 +224,16 @@ const scanRoot = (root) => {
   else root.querySelectorAll?.("select").forEach(enhanceSelect);
 };
 
+const patchSelectProp = (prop) => {
+  const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, prop);
+  if (!desc?.set || !desc?.get) return;
+  Object.defineProperty(HTMLSelectElement.prototype, prop, {
+    configurable: true,
+    get() { return desc.get.call(this); },
+    set(v) { desc.set.call(this, v); queueMicrotask(() => syncTrigger(this)); }
+  });
+};
+
 let initialized = false;
 
 /** 将站内全部普通 select 控件统一升级为与主题一致的弹出菜单 */
@@ -149,15 +241,8 @@ export const initNiceSelects = () => {
   if (initialized) return;
   initialized = true;
   scanRoot(document.body);
-
-  const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
-  if (desc?.set && desc?.get) {
-    Object.defineProperty(HTMLSelectElement.prototype, "value", {
-      configurable: true,
-      get() { return desc.get.call(this); },
-      set(v) { desc.set.call(this, v); queueMicrotask(() => syncTrigger(this)); }
-    });
-  }
+  patchSelectProp("value");
+  patchSelectProp("selectedIndex");
 
   const mo = new MutationObserver((muts) => {
     for (const m of muts) {
@@ -165,23 +250,27 @@ export const initNiceSelects = () => {
       else if (m.type === "childList") {
         if (m.target instanceof HTMLSelectElement) syncTrigger(m.target);
         m.addedNodes.forEach((n) => scanRoot(n));
+        m.removedNodes.forEach((n) => cleanupRemoved(n));
       }
     }
     if (activeState && !activeState.sel.isConnected) closeMenu();
   });
-  mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "disabled", "class", "style", "title"] });
+  mo.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["hidden", "disabled", "class", "style", "title", "data-qtype", "data-qs-tip"]
+  });
 
   document.addEventListener("mousedown", (e) => {
     if (!activeState) return;
     if (!activeState.menu.contains(e.target) && !activeState.btn.contains(e.target)) closeMenu();
   });
   onOtherPopoverOpen(() => activeState?.menu || null, closeMenu);
-  window.addEventListener("resize", closeMenu);
-  window.addEventListener("hashchange", closeMenu);
+  window.addEventListener("resize", () => closeMenu());
+  window.addEventListener("hashchange", () => closeMenu());
   window.addEventListener("scroll", (e) => {
     if (activeState && e.target !== activeState.menu && !activeState.menu.contains(e.target)) closeMenu();
   }, true);
-  window.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && activeState) { e.stopPropagation(); closeMenu(); }
-  });
+  window.addEventListener("keydown", handleMenuKeydown);
 };

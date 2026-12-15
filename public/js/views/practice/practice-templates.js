@@ -275,7 +275,7 @@ export const buildSheetInnerHtml = ({ list, currentIndex, activeRecords, examSes
       `}
       ${includeSettings ? `
         <details class="sheet-settings">
-          <summary>练习偏好设置 ▾</summary>
+          <summary>练习偏好设置</summary>
           <div style="margin-top:8px;">
             <label class="switch-row"><span>背题模式（直出答案）</span><input class="js-sw-recite" type="checkbox" ${settings.reciteMode ? "checked" : ""}></label>
             <label class="switch-row"><span>背题遮罩自测（Space 翻卡）</span><input class="js-sw-recite-mask" type="checkbox" ${settings.reciteMask ? "checked" : ""}></label>

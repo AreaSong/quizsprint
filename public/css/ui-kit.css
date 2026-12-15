@@ -445,7 +445,7 @@
 /* 10. 全站单源头即时悬浮提示气泡（替代浏览器原生延迟 title） */
 .qs-tooltip {
   position: fixed;
-  z-index: 90;
+  z-index: 1420;
   pointer-events: none;
   display: inline-flex;
   align-items: center;

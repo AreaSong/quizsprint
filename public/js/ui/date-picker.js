@@ -76,9 +76,11 @@ let nativeValSetter = null;
 const isTargetInput = (el) =>
   el instanceof HTMLInputElement && (el.type === "date" || el.type === "datetime-local") && el.dataset.nativeDate === undefined;
 
+const STYLE_KEYS = ["width", "minWidth", "maxWidth", "flex", "height", "fontSize", "marginTop", "marginBottom"];
+
 const copyInlineStyle = (inp, btn) => {
   btn.style.cssText = "";
-  ["width", "minWidth", "maxWidth", "flex", "fontSize"].forEach((k) => {
+  STYLE_KEYS.forEach((k) => {
     if (inp.style[k]) btn.style[k] = inp.style[k];
   });
 };
@@ -99,7 +101,12 @@ const syncTrigger = (inp) => {
   btn.disabled = Boolean(inp.disabled);
   btn.hidden = Boolean(inp.hidden || inp.style.display === "none");
   btn.setAttribute("aria-label", inp.getAttribute("aria-label") || (shown || placeholder));
-  const tip = inp.getAttribute("title") || inp.dataset?.qsTip || "";
+  const nativeTip = inp.getAttribute("title");
+  if (nativeTip) {
+    inp.dataset.qsTip = nativeTip;
+    inp.removeAttribute("title");
+  }
+  const tip = inp.dataset?.qsTip || "";
   if (tip) btn.dataset.qsTip = tip;
   else delete btn.dataset.qsTip;
 };
@@ -138,8 +145,10 @@ const closePicker = () => {
 };
 
 const renderPopBody = (state) => {
-  const { pop, isDt, viewYear, viewMonth, draft, todayYmd } = state;
+  const { pop, inp, isDt, viewYear, viewMonth, draft, todayYmd } = state;
   const selYmd = draft ? `${String(draft.year).padStart(4, "0")}-${pad2(draft.month)}-${pad2(draft.day)}` : "";
+  const minYmd = String(inp?.min || "").slice(0, 10);
+  const maxYmd = String(inp?.max || "").slice(0, 10);
   const cells = buildCalendarCells(viewYear, viewMonth);
   pop.innerHTML = `
     <div class="qs-date-head">
@@ -155,8 +164,9 @@ const renderPopBody = (state) => {
     </div>
     <div class="qs-date-weekdays">${WEEKDAYS.map((w) => `<span>${w}</span>`).join("")}</div>
     <div class="qs-date-grid">${cells.map((c) => {
+      const dis = (minYmd && c.ymd < minYmd) || (maxYmd && c.ymd > maxYmd);
       const cls = ["qs-date-day", c.out ? "is-out" : "", c.ymd === todayYmd ? "is-today" : "", c.ymd === selYmd ? "is-selected" : ""].filter(Boolean).join(" ");
-      return `<button type="button" class="${cls}" data-ymd="${c.ymd}">${c.day}</button>`;
+      return `<button type="button" class="${cls}" data-ymd="${c.ymd}"${dis ? " disabled" : ""}>${c.day}</button>`;
     }).join("")}</div>
     ${isDt ? `
       <div class="qs-date-time">
@@ -284,7 +294,25 @@ const enhanceDateInput = (inp) => {
     e.stopPropagation();
     openPicker(inp, btn);
   });
+  // 拦截 <label> 包裹 date/datetime-local 时点击标签文案触发的原生激活，无缝转发至自研日历面板
+  inp.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    btn.focus();
+    openPicker(inp, btn);
+  });
+  inp.addEventListener("focus", () => { if (btn.isConnected && !btn.disabled) btn.focus(); });
   inp.addEventListener("change", () => syncTrigger(inp));
+};
+
+const cleanupRemoved = (node) => {
+  if (!(node instanceof Element)) return;
+  const cleanOne = (inp) => {
+    const btn = triggerMap.get(inp);
+    if (btn && !inp.isConnected) btn.remove();
+  };
+  if (node instanceof HTMLInputElement) cleanOne(node);
+  else node.querySelectorAll?.("input.qs-native-date").forEach(cleanOne);
 };
 
 const scanRoot = (root) => {
@@ -315,11 +343,19 @@ export const initDatePickers = () => {
   const mo = new MutationObserver((muts) => {
     for (const m of muts) {
       if (m.type === "attributes" && triggerMap.has(m.target)) syncTrigger(m.target);
-      else if (m.type === "childList") m.addedNodes.forEach((n) => scanRoot(n));
+      else if (m.type === "childList") {
+        m.addedNodes.forEach((n) => scanRoot(n));
+        m.removedNodes.forEach((n) => cleanupRemoved(n));
+      }
     }
     if (activeState && !activeState.inp.isConnected) closePicker();
   });
-  mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "disabled", "class", "style", "title", "value"] });
+  mo.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["hidden", "disabled", "class", "style", "title", "value", "data-qs-tip", "min", "max"]
+  });
 
   document.addEventListener("mousedown", (e) => {
     if (!activeState) return;

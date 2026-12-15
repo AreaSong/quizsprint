@@ -1,0 +1,87 @@
+import { showToast } from "../api.js";
+
+let initialized = false;
+let notifiedInTick = false;
+
+/** 提取表单控件的可读中文标签名 */
+export const readFieldLabel = (el) => {
+  if (!el) return "";
+  const aria = String(el.getAttribute?.("aria-label") || "").trim();
+  if (aria) return aria;
+  const lbl = el.closest?.("label");
+  if (lbl && typeof lbl.cloneNode === "function") {
+    const clone = lbl.cloneNode(true);
+    clone.querySelectorAll?.("input, select, textarea, button, datalist, .qs-select-trigger, .qs-date-trigger").forEach((n) => n.remove());
+    const txt = String(clone.textContent || "").replace(/\s+/g, " ").replace(/[：:*（(].*$/, "").trim();
+    if (txt && txt.length <= 24) return txt;
+  }
+  const ph = String(el.getAttribute?.("placeholder") || "").trim();
+  if (ph && ph.length <= 24) return ph;
+  return "";
+};
+
+/** 将浏览器 Constraint Validation 校验状态转换为友好的中文提示文案 */
+export const formatValidityMessage = (el) => {
+  const v = el?.validity;
+  const name = readFieldLabel(el);
+  const tag = name ? `「${name}」` : "该项";
+  if (!v) return `${tag}填写不符合要求`;
+  if (v.valueMissing) {
+    const isPick = el.tagName === "SELECT" || el.type === "checkbox" || el.type === "radio" || el.type === "date" || el.type === "datetime-local";
+    return isPick ? `请选择${tag}` : `请填写${tag}`;
+  }
+  if (v.typeMismatch) {
+    if (el.type === "url") return `${tag}请输入有效网址（以 http:// 或 https:// 开头）`;
+    if (el.type === "email") return `${tag}请输入有效的邮箱地址`;
+    return `${tag}格式不正确`;
+  }
+  if (v.rangeUnderflow) return `${tag}不能小于 ${el.min}`;
+  if (v.rangeOverflow) return `${tag}不能大于 ${el.max}`;
+  if (v.stepMismatch) return `${tag}数值步长不符合要求`;
+  if (v.tooShort) return `${tag}至少需要 ${el.minLength} 个字符`;
+  if (v.tooLong) return `${tag}不能超过 ${el.maxLength} 个字符`;
+  if (v.patternMismatch) return `${tag}格式不符合要求`;
+  if (v.badInput) return `${tag}输入内容无效`;
+  return String(el.validationMessage || `${tag}输入内容不符合要求`).trim();
+};
+
+/** 若无效字段已被自研触发器替代（select/date），返回用户可见的触发按钮 */
+export const resolveVisibleFocusTarget = (el) => {
+  if (!el) return null;
+  const cls = el.classList;
+  if (cls?.contains("qs-native-select") || cls?.contains("qs-native-date")) {
+    const next = el.nextElementSibling;
+    if (next && (next.classList?.contains("qs-select-trigger") || next.classList?.contains("qs-date-trigger"))) return next;
+  }
+  return el;
+};
+
+const markInvalidVisual = (sourceEl, targetEl) => {
+  if (!targetEl?.classList) return;
+  targetEl.classList.add("is-invalid");
+  const clear = () => targetEl.classList.remove("is-invalid");
+  sourceEl?.addEventListener?.("input", clear, { once: true });
+  sourceEl?.addEventListener?.("change", clear, { once: true });
+  setTimeout(clear, 3200);
+};
+
+/** 捕获全站表单 invalid 事件，彻底屏蔽浏览器原生校验气泡，统一以自研 Toast + 聚焦红框反馈 */
+export const initGlobalFormValidation = () => {
+  if (initialized || typeof document === "undefined") return;
+  initialized = true;
+
+  document.addEventListener("invalid", (e) => {
+    const el = e.target;
+    if (!el || typeof el !== "object") return;
+    e.preventDefault();
+    if (notifiedInTick) return;
+    notifiedInTick = true;
+    queueMicrotask(() => { notifiedInTick = false; });
+
+    const focusTarget = resolveVisibleFocusTarget(el);
+    markInvalidVisual(el, focusTarget);
+    try { focusTarget?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); } catch {}
+    try { focusTarget?.focus?.(); } catch {}
+    showToast(formatValidityMessage(el), "bad");
+  }, true);
+};

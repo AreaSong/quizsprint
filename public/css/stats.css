@@ -466,15 +466,4 @@
   .learn-note-bar { padding-left: var(--qs-pane-px); }
 }
 
-/* 自定义下拉选单（qs-select） */
-.qs-native-select { position: fixed !important; left: -9999px !important; top: -9999px !important; width: 1px !important; height: 1px !important; opacity: 0 !important; pointer-events: none !important; margin: 0 !important; padding: 0 !important; }
-:where(.qs-select-trigger) { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 100%; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 11px; line-height: 1.45; text-align: left; cursor: pointer; outline: none; transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease; }
-.qs-select-trigger:hover:not(:disabled) { border-color: var(--line-strong); }
-.qs-select-trigger.is-open, .qs-select-trigger:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.qs-select-trigger:disabled { opacity: 0.45; cursor: not-allowed; }
-.qs-select-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.qs-select-menu { position: fixed; right: auto; z-index: 120; max-height: 280px; overflow-y: auto; }
-.qs-select-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.qs-select-option span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.qs-select-option.is-selected { background: var(--accent-soft); color: var(--accent-fg); font-weight: 600; }
-.qs-select-group { padding: 6px 10px 2px; font-size: 0.72rem; font-weight: 700; color: var(--muted); }
+/* 自定义下拉选单（qs-select）单源头样式已迁入 ui-controls.css */

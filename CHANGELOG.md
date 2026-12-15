@@ -6,6 +6,12 @@
 ## [2.0.0] - 2026-12-07 00:13:52
 
 ### 全站大重构与体验焕新
+- **[2026-12-15 16:24:34] 全仓浏览器原生控件与交互气泡深度巡检与单源头自研收口**：
+  - **统一全局表单校验反馈（零浏览器原生校验气泡）**：新增单源头 `public/js/ui/form-validation.js` 并接入 `native-controls.js`，捕获全站表单 `invalid` 事件并彻底屏蔽系统默认校验气泡，改以友好中文 Toast 提示、自动滚动聚焦对应可见控件（含自研下拉/日历触发按钮）与统一 `.is-invalid` 红框高亮反馈。
+  - **自研下拉框、日历与联想控件深度加固**：将 `.qs-select-*` 与 `.qs-toggle` 统一迁入 `public/css/ui-controls.css` 单源头管理；增强 `nice-select.js` 与 `date-picker.js` 支持 `<label>` 文案点击无缝转发、动态 `selectedIndex` / `data-qtype` / 内联高度与边距同步、节点销毁孤儿触发器清理、`↑/↓/Home/End/Enter` 键盘导航及日历 `min/max` 范围禁用；优化 `datalist-enhance.js` 支持动态切换 `list` 与预填值一键展开切换。
+  - **消灭碎片化复选框冲突与原生 `title` 漏网**：收口全仓 4 处碎片化私有复选框样式并根治已勾选框双重对号重叠问题，居中校准 `:checked` / `:indeterminate` 伪元素；升级 `tooltip.js` 通过 `MutationObserver` 主动剥离包含 `disabled` 按钮在内的全站原生 `title` 属性并避让热力图专属提示；统一全站浮层 `z-index` 阶梯（下拉 `1320` / 日历与联想 `1325` / 气泡提示 `1420` / Toast `1450`）。
+  - **深色主题与移动端细节收口**：补充全局 `:-webkit-autofill` 深浅主题去白底适配与 `::-webkit-scrollbar-corner` 透明化；统一折叠块 `summary::marker` 隐藏与旋转箭头（移除刷题偏好设置静态 `▾`，补齐实验题纯符号按钮提示）；补全移动端窄屏对 `.qs-select-trigger` / `.qs-date-trigger` 与日历时分微调框 `.qs-date-spin` 的尺寸适配。
+  - [仅管理] 为「系统与维护 → API 集成」可折叠范例项补充旋转指示箭头，同步修复批量导题题型胶囊下拉的语义色同步与搜索筛选/分页选择器的桌面及窄屏高度对齐。
 - **[2026-12-15 16:07:29] 全站浏览器原生控件彻底清零：统一升级为自研主题组件体系**：
   - **基础表单控件全站统一**（`public/css/ui-controls.css`）：全局统一接管全部复选框（含 `:checked` 对勾与 `:indeterminate` 半选态，保留 `.switch-row` 与 `.qs-toggle` 滑动开关）、单选框、滑块（`range`）、数字框（隐藏浏览器原生微调小箭头）与折叠块 `<summary>`（去除系统黑三角并改为平滑旋转箭头），彻底消灭跨页面与跨浏览器的原生样式割裂。
   - **自研日期/时间选择器与 `<datalist>` 联想菜单**：新增单源头 `public/js/ui/date-picker.js` 与 `public/js/ui/datalist-enhance.js` 并经由 `public/js/ui/native-controls.js` 统一挂载，自动接管全站所有 `date` / `datetime-local` 输入框（弹出自适应主题的东八区中文月历与时分选择器，带「今天 / 此刻 / 清除」与原生 `.value`/`change` 双向同步）及 `input[list]`（替换为支持关键词高亮与键盘 `↑/↓/Enter/Esc` 导航的主题联想下拉）。

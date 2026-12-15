@@ -10,21 +10,8 @@
 .qtp-shell.is-side-collapsed .qtp-side,
 .qtp-shell.is-side-collapsed #qtp-side-resizer { opacity: 0; pointer-events: none; border-right: 0; }
 
-/* 统一自定义圆角复选框（零 OS 原生灰框） */
-.qtp-chk {
-  appearance: none; -webkit-appearance: none;
-  width: 16px !important; height: 16px !important; min-width: 16px; padding: 0 !important; margin: 0;
-  border-radius: 5px; border: 1.5px solid var(--line-strong); background: var(--surface);
-  display: inline-grid; place-items: center; flex: none; cursor: pointer; vertical-align: middle;
-  transition: border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
-}
-.qtp-chk:hover { border-color: var(--accent); }
-.qtp-chk:checked {
-  border-color: var(--accent); background-color: var(--accent);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='2.2 6.3 4.8 8.9 9.8 3.4'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: center; background-size: 11px 11px;
-}
-.qtp-chk:focus-visible { box-shadow: 0 0 0 3px var(--accent-soft); }
+/* 复选框外观统一继承 ui-controls.css 单源头样式，避免双重对号 */
+.qtp-chk { flex: none; }
 
 /* 双侧可拖拽分隔条 */
 .qtp-resizer {
@@ -291,8 +278,12 @@
 .qti-more { border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--surface) 65%, transparent); }
 .qti-more-sum { list-style: none; padding: 9px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; font-size: 0.78rem; font-weight: 600; color: var(--ink); }
 .qti-more-sum::-webkit-details-marker { display: none; }
-.qti-more-sum::after { content: "▾"; font-size: 0.76rem; color: var(--muted); transition: transform 0.14s ease; }
-.qti-more[open] .qti-more-sum::after { transform: rotate(180deg); }
+.qti-more-sum::after {
+  content: ""; width: 6px; height: 6px; flex: none;
+  border-right: 1.7px solid var(--muted); border-bottom: 1.7px solid var(--muted);
+  transform: rotate(-45deg); transition: transform 0.16s ease;
+}
+.qti-more[open] .qti-more-sum::after { transform: rotate(45deg); }
 .qti-more-body { padding: 2px 11px 11px; display: flex; flex-direction: column; gap: 10px; border-top: 1px dashed var(--line); padding-top: 10px; }
 .qti-events { display: flex; flex-direction: column; gap: 6px; max-height: 160px; overflow-y: auto; }
 .qti-ev { padding: 6px 8px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); font-size: 0.75rem; }

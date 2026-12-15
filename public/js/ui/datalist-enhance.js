@@ -84,9 +84,12 @@ const syncActiveRow = () => {
   rows[activeState.idx]?.scrollIntoView({ block: "nearest" });
 };
 
-const renderMenu = (inp) => {
+const renderMenu = (inp, { showAllOnExact = false } = {}) => {
   if (!inp.isConnected || inp.disabled || inp.readOnly) return closeMenu();
-  const items = filterDatalistOptions(readListValues(inp), inp.value);
+  const rawList = readListValues(inp);
+  const valLow = String(inp.value || "").trim().toLowerCase();
+  const exactMatch = showAllOnExact && valLow && rawList.some((x) => String(x || "").trim().toLowerCase() === valLow);
+  const items = filterDatalistOptions(rawList, exactMatch ? "" : inp.value);
   if (!items.length) return closeMenu();
   const menu = activeState?.inp === inp ? activeState.menu : document.createElement("div");
   menu.className = "qs-dl-menu";
@@ -95,10 +98,11 @@ const renderMenu = (inp) => {
   items.forEach((val, idx) => {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "qs-dl-opt";
+    const isCur = exactMatch && val.toLowerCase() === valLow;
+    btn.className = `qs-dl-opt${isCur ? " is-current" : ""}`;
     btn.setAttribute("role", "option");
     const span = document.createElement("span");
-    appendHighlightedText(span, val, inp.value);
+    appendHighlightedText(span, val, exactMatch ? "" : inp.value);
     btn.appendChild(span);
     btn.addEventListener("mousedown", (e) => {
       e.preventDefault();
@@ -119,14 +123,16 @@ const renderMenu = (inp) => {
 };
 
 const enhanceInput = (inp) => {
-  if (!(inp instanceof HTMLInputElement) || enhanced.has(inp)) return;
+  if (!(inp instanceof HTMLInputElement)) return;
   const listId = inp.getAttribute("list");
   if (!listId) return;
-  enhanced.add(inp);
   inp.dataset.qsList = listId;
   inp.removeAttribute("list");
+  if (enhanced.has(inp)) return;
+  enhanced.add(inp);
   if (!inp.getAttribute("autocomplete")) inp.setAttribute("autocomplete", "off");
-  inp.addEventListener("focus", () => renderMenu(inp));
+  inp.addEventListener("focus", () => renderMenu(inp, { showAllOnExact: true }));
+  inp.addEventListener("click", () => { if (!activeState || activeState.inp !== inp) renderMenu(inp, { showAllOnExact: true }); });
   inp.addEventListener("input", () => renderMenu(inp));
   inp.addEventListener("blur", () => {
     setTimeout(() => { if (activeState?.inp === inp) closeMenu(); }, 100);

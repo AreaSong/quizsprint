@@ -101,7 +101,7 @@ body {
   flex-wrap: wrap;
 }
 
-select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea {
+select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea {
   font: inherit;
   color: var(--ink);
   background: var(--surface);
@@ -115,7 +115,7 @@ textarea {
   max-width: 100%;
   resize: vertical;
 }
-select:focus, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus, textarea:focus {
+select:focus, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):focus, textarea:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
@@ -311,7 +311,7 @@ label.switch-row { cursor: pointer; user-select: none; }
   position: fixed;
   right: 18px;
   bottom: 52px;
-  z-index: 80;
+  z-index: 1450;
   display: flex;
   flex-direction: column;
   gap: 8px;

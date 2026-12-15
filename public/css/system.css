@@ -153,6 +153,12 @@
   padding: 8px 12px; cursor: pointer; list-style: none; font-size: 0.8125rem; font-weight: 600;
 }
 .api-ex-sum::-webkit-details-marker { display: none; }
+.api-ex-sum::before {
+  content: ""; width: 6px; height: 6px; flex: none;
+  border-right: 1.7px solid var(--muted); border-bottom: 1.7px solid var(--muted);
+  transform: rotate(-45deg); transition: transform 0.16s ease;
+}
+.api-ex-item[open] > .api-ex-sum::before { transform: rotate(45deg); border-color: var(--accent-fg); }
 .api-ex-sum:hover { background: var(--surface-soft); }
 .api-ex-sum code { font-weight: 500; color: var(--ink); }
 .api-ex-desc { font-weight: 400; color: var(--muted); font-size: 0.78rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }

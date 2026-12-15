@@ -198,7 +198,7 @@ export const mountWhiteboxLab = (root, opts = {}) => {
             <label>B <input type="number" class="lab-num-in" data-wb-idx="${idx}" data-wb-key="B" value="${escapeHtml(c.B ?? "")}" ${disAttr}></label>
             <label>X <input type="number" class="lab-num-in" data-wb-idx="${idx}" data-wb-key="X" value="${escapeHtml(c.X ?? "")}" ${disAttr}></label>
             <span class="muted-text" style="font-size:0.75rem;">路径 ${escapeHtml(evalRes.traces[idx]?.pathKey || "-")} · X=${escapeHtml(evalRes.traces[idx]?.outX ?? "-")}</span>
-            ${readOnly ? "" : `<button type="button" class="btn ghost tiny" data-wb-del="${idx}">删</button>`}
+            ${readOnly ? "" : `<button type="button" class="btn ghost tiny" data-wb-del="${idx}" title="删除该组测试数据" aria-label="删除该组测试数据">删</button>`}
           </div>
         `).join("")}
       </div>

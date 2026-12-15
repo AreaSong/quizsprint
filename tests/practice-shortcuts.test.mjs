@@ -6,6 +6,7 @@ import { positionMenuToViewport } from "../public/js/ui/menu.js";
 import { computeTooltipPos, parseTooltipParts, readTooltipText } from "../public/js/ui/tooltip.js";
 import { buildCalendarCells, formatDateDisplay, formatDateValue, parseDateValue } from "../public/js/ui/date-picker.js";
 import { filterDatalistOptions } from "../public/js/ui/datalist-enhance.js";
+import { formatValidityMessage, readFieldLabel, resolveVisibleFocusTarget } from "../public/js/ui/form-validation.js";
 
 const makeKeyEvent = (key) => {
   let prevented = false;
@@ -260,4 +261,37 @@ test("date-picker 解析/格式化/东八区月历网格与 datalist 联想过�
   const filtered = filterDatalistOptions(["核心主线", "主线任务", "主线", "运维主线", "核心主线"], "主线");
   assert.deepEqual(filtered, ["主线任务", "核心主线", "运维主线"]);
   assert.deepEqual(filterDatalistOptions(["A", "B", "A"], ""), ["A", "B"]);
+});
+
+test("form-validation 能提取可读字段名、输出中文校验提示并定位到自研可见触发按钮", () => {
+  const makeField = ({ tagName = "INPUT", type = "text", ariaLabel = "", placeholder = "", labelText = "", min, max, minLength, validity = {}, classes = [], nextEl = null } = {}) => ({
+    tagName,
+    type,
+    min,
+    max,
+    minLength,
+    validity,
+    classList: { contains: (c) => classes.includes(c) },
+    nextElementSibling: nextEl,
+    getAttribute: (k) => (k === "aria-label" ? ariaLabel : (k === "placeholder" ? placeholder : null)),
+    closest: (sel) => (sel === "label" && labelText ? {
+      cloneNode: () => ({ querySelectorAll: () => [], textContent: labelText })
+    } : null)
+  });
+
+  // 1. 必填输入框 / 下拉框 / 网址 / 数值下界
+  assert.equal(readFieldLabel(makeField({ labelText: "考试名称（必填）" })), "考试名称");
+  assert.equal(formatValidityMessage(makeField({ labelText: "用户名", validity: { valueMissing: true } })), "请填写「用户名」");
+  assert.equal(formatValidityMessage(makeField({ tagName: "SELECT", labelText: "选择题库", validity: { valueMissing: true } })), "请选择「选择题库」");
+  assert.equal(formatValidityMessage(makeField({ type: "url", labelText: "远程节点地址", validity: { typeMismatch: true } })), "「远程节点地址」请输入有效网址（以 http:// 或 https:// 开头）");
+  assert.equal(formatValidityMessage(makeField({ type: "number", labelText: "及格分", min: "1", validity: { rangeUnderflow: true } })), "「及格分」不能小于 1");
+  assert.equal(formatValidityMessage(makeField({ type: "password", placeholder: "输入密码", minLength: 4, validity: { tooShort: true } })), "「输入密码」至少需要 4 个字符");
+
+  // 2. 隐藏原生 select / date 控件的焦点应转发至相邻自研触发按钮
+  const triggerBtn = { classList: { contains: (c) => c === "qs-date-trigger" } };
+  const hiddenDate = makeField({ type: "datetime-local", classes: ["qs-native-date"], nextEl: triggerBtn });
+  assert.equal(resolveVisibleFocusTarget(hiddenDate), triggerBtn);
+
+  const plainInput = makeField({ type: "text" });
+  assert.equal(resolveVisibleFocusTarget(plainInput), plainInput);
 });

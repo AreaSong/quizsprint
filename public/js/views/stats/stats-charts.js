@@ -242,7 +242,7 @@ export const renderHeatmapCardHtml = (heatmapDays = [], timeSummary = {}) => {
             </div>
             <div class="heatmap-grid">
               ${cells.map((d) => (d
-                ? `<div class="hm-cell ${levelClass(d)}" data-hm-tip="${escapeHtml(formatDaySummary(d))}" title="${escapeHtml(formatDaySummary(d))}"></div>`
+                ? `<div class="hm-cell ${levelClass(d)}" data-hm-tip="${escapeHtml(formatDaySummary(d))}" aria-label="${escapeHtml(formatDaySummary(d))}"></div>`
                 : '<div class="hm-cell is-pad"></div>')).join("")}
             </div>
           </div>

@@ -332,7 +332,7 @@ export const mountDecisionLab = (root, opts = {}) => {
             ${caseDef.actions.map((actName, ai) => `
               <tr>
                 <td>${escapeHtml(actName)}</td>
-                ${cols.map((c, ci) => `<td style="text-align:center;"><button type="button" class="dec-cell-btn" data-dec-act="${ci}:${ai}" ${disAttr}>${c.acts[ai] ? "✓" : "·"}</button></td>`).join("")}
+                ${cols.map((c, ci) => `<td style="text-align:center;"><button type="button" class="dec-cell-btn" data-dec-act="${ci}:${ai}" title="点击切换该动作执行标记" aria-label="切换动作执行标记" ${disAttr}>${c.acts[ai] ? "✓" : "·"}</button></td>`).join("")}
               </tr>
             `).join("")}
           </tbody>

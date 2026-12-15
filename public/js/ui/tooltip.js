@@ -4,7 +4,7 @@
  * 消除浏览器原生延迟灰框，鼠标移入或键盘 :focus-visible 聚焦时即刻显示，并自动将末尾 `(快捷键)` 渲染为键帽。
  */
 const EXPLICIT_TIP_SEL = "[data-qs-tip], [title]:not([title=\"\"])";
-const RICH_HOVER_SKIP_SEL = ".kbd-help-wrap, [data-dp-tip-key], [data-tip-key]";
+const RICH_HOVER_SKIP_SEL = ".kbd-help-wrap, [data-dp-tip-key], [data-tip-key], [data-hm-tip]";
 
 const AUTO_BTN_SEL = "button, a.qs-btn, a.btn, [role=\"button\"], label.qs-btn";
 const SKIP_AUTO_TIP_SEL = ".qs-menu-item, .sub-picker-item, .wb-action-row, .note-history-item, .mastery-info, .qs-tab-btn, .qs-seg-btn, .option-item, .sheet-cell, .sheet-dot, .qs-ticker-item, .dropdown-item, .top-nav-btn, .admin-sub-btn";
@@ -131,10 +131,34 @@ const resolveTipTarget = (node) => {
   return isEligibleAutoBtn(autoBtn) ? autoBtn : null;
 };
 
+const stripOneTitle = (el) => {
+  if (!(el instanceof Element) || el.tagName === "IFRAME") return;
+  const raw = el.getAttribute("title");
+  if (raw === null) return;
+  const trimmed = String(raw).trim();
+  if (trimmed && !el.closest(RICH_HOVER_SKIP_SEL) && el.dataset) el.dataset.qsTip = trimmed;
+  el.removeAttribute("title");
+};
+
+const stripNativeTitles = (root) => {
+  if (!(root instanceof Element || root instanceof Document)) return;
+  if (root instanceof Element && root.hasAttribute("title")) stripOneTitle(root);
+  root.querySelectorAll?.("[title]").forEach(stripOneTitle);
+};
+
 /** 全局挂载单源头即时 Tooltip 监听（在 app.js 启动时调用一次） */
 export const initGlobalTooltips = () => {
   if (initialized || typeof document === "undefined") return;
   initialized = true;
+  stripNativeTitles(document.body);
+
+  const mo = new MutationObserver((muts) => {
+    for (const m of muts) {
+      if (m.type === "attributes" && m.target instanceof Element) stripOneTitle(m.target);
+      else if (m.type === "childList") m.addedNodes.forEach((n) => stripNativeTitles(n));
+    }
+  });
+  mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["title"] });
 
   document.addEventListener("pointerover", (e) => {
     if (e.pointerType === "touch") return;

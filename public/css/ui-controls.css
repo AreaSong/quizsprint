@@ -40,29 +40,30 @@
 :where(input[type="checkbox"]:not(.qs-toggle-input)):checked::after {
   content: "";
   position: absolute;
-  left: 4.5px;
-  top: 1.5px;
+  left: 50%;
+  top: 50%;
   width: 4.5px;
   height: 8.5px;
   border: solid #ffffff;
   border-width: 0 2px 2px 0;
-  transform: rotate(42deg);
+  transform: translate(-50%, -58%) rotate(42deg);
 }
 :where(input[type="checkbox"]:not(.qs-toggle-input)):indeterminate::after {
   content: "";
   position: absolute;
-  left: 3px;
-  top: 6px;
+  left: 50%;
+  top: 50%;
   width: 8px;
   height: 2px;
   border-radius: 1px;
   background: #ffffff;
+  transform: translate(-50%, -50%);
 }
 :where(input[type="checkbox"]:not(.qs-toggle-input)):disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
-/* 防止复选框 ::after 对号规则泄漏到 .switch-row 滑动开关圆点 */
+/* 防止复选框 ::after 对号与半选横杠泄漏到 .switch-row 滑动开关圆点 */
 .switch-row input[type="checkbox"]:checked::after {
   left: 2px;
   top: 2px;
@@ -73,6 +74,20 @@
   background: #ffffff;
   transform: translateX(16px);
 }
+.switch-row input[type="checkbox"]:indeterminate::after {
+  content: none;
+}
+
+/* 1b. 全站单源头滑动开关（.qs-toggle） */
+.qs-toggle { position: relative; display: inline-flex; flex: none; width: 36px; height: 20px; }
+.qs-toggle-input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.qs-toggle-track { width: 36px; height: 20px; border-radius: 999px; background: var(--line-strong); transition: background-color 0.16s ease, box-shadow 0.15s ease; position: relative; }
+.qs-toggle-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25); transition: transform 0.16s ease; }
+.qs-toggle-input:checked + .qs-toggle-track { background: var(--accent); }
+.qs-toggle-input:checked + .qs-toggle-track::after { transform: translateX(16px); }
+.qs-toggle-input:focus-visible + .qs-toggle-track { box-shadow: 0 0 0 3px var(--accent-soft); }
+.qs-toggle-input:disabled { cursor: not-allowed; }
+.qs-toggle-input:disabled + .qs-toggle-track { opacity: 0.48; cursor: not-allowed; }
 
 /* 2. 全站自定义单选框 */
 :where(input[type="radio"]) {
@@ -168,12 +183,13 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 /* 5. 统一折叠块 summary 去掉原生黑三角，改为柔和旋转箭头 */
 :where(details > summary) { list-style: none; }
 :where(details > summary)::-webkit-details-marker { display: none; }
-:where(details:not(.sheet-settings):not(.q-table-details) > summary:not(.cl-ver-sum):not(.cl-tl-sum):not(.qti-more-sum):not(.api-ex-sum):not(.search-summary):not(.docs-nav-group-head)) {
+:where(details > summary)::marker { content: ""; display: none; }
+:where(details:not(.q-table-details) > summary:not(.cl-ver-sum):not(.cl-tl-sum):not(.qti-more-sum):not(.api-ex-sum):not(.search-summary):not(.docs-nav-group-head)) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-:where(details:not(.sheet-settings):not(.q-table-details) > summary:not(.cl-ver-sum):not(.cl-tl-sum):not(.qti-more-sum):not(.api-ex-sum):not(.search-summary):not(.docs-nav-group-head))::before {
+:where(details:not(.q-table-details) > summary:not(.cl-ver-sum):not(.cl-tl-sum):not(.qti-more-sum):not(.api-ex-sum):not(.search-summary):not(.docs-nav-group-head))::before {
   content: "";
   width: 6px;
   height: 6px;
@@ -184,9 +200,24 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
   transform: rotate(-45deg);
   transition: transform 0.16s ease;
 }
-:where(details[open]:not(.sheet-settings):not(.q-table-details) > summary:not(.cl-ver-sum):not(.cl-tl-sum):not(.qti-more-sum):not(.api-ex-sum):not(.search-summary):not(.docs-nav-group-head))::before {
+:where(details[open]:not(.q-table-details) > summary:not(.cl-ver-sum):not(.cl-tl-sum):not(.qti-more-sum):not(.api-ex-sum):not(.search-summary):not(.docs-nav-group-head))::before {
   transform: rotate(45deg);
 }
+
+/* 5b. 全站单源头自定义下拉选单（qs-select） */
+.qs-native-select { position: fixed !important; left: -9999px !important; top: -9999px !important; width: 1px !important; height: 1px !important; opacity: 0 !important; pointer-events: none !important; margin: 0 !important; padding: 0 !important; }
+:where(.qs-select-trigger) { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 100%; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--qs-r-ctrl, 9px); padding: 8px 11px; line-height: 1.45; text-align: left; cursor: pointer; outline: none; transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease; }
+.qs-select-trigger:hover:not(:disabled) { border-color: var(--line-strong); }
+.qs-select-trigger.is-open, .qs-select-trigger:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.qs-select-trigger:disabled { opacity: 0.45; cursor: not-allowed; }
+.qs-select-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qs-select-menu { position: fixed; right: auto; z-index: 1320; max-height: 280px; overflow-y: auto; }
+.qs-select-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.qs-select-option span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qs-select-option.is-active { background: var(--surface-soft); }
+.qs-select-option.is-selected { background: var(--accent-soft); color: var(--accent-fg); font-weight: 600; }
+.qs-select-option:disabled { opacity: 0.45; cursor: not-allowed; }
+.qs-select-group { padding: 6px 10px 2px; font-size: 0.72rem; font-weight: 700; color: var(--muted); }
 
 /* 6. 全站单源头自定义日期/时间选择器（接管 input[type="date"] / input[type="datetime-local"]） */
 .qs-native-date {
@@ -213,7 +244,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--qs-r-ctrl, 9px);
   padding: 7px 10px;
   line-height: 1.4;
   text-align: left;
@@ -230,7 +261,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .qs-date-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qs-date-pop {
   position: fixed;
-  z-index: 125;
+  z-index: 1325;
   width: 286px;
   max-width: calc(100vw - 20px);
   padding: 12px;
@@ -280,7 +311,8 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
   cursor: pointer;
   transition: background-color 0.12s ease, color 0.12s ease;
 }
-.qs-date-day:hover { background: var(--surface-soft); }
+.qs-date-day:hover:not(:disabled) { background: var(--surface-soft); }
+.qs-date-day:disabled { opacity: 0.3; cursor: not-allowed; }
 .qs-date-day.is-out { color: var(--muted); opacity: 0.45; }
 .qs-date-day.is-today { box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent-fg); font-weight: 700; }
 .qs-date-day.is-selected { background: var(--accent); color: #ffffff; font-weight: 700; box-shadow: none; }
@@ -337,7 +369,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 /* 7. 全站自定义 datalist 联想菜单 */
 .qs-dl-menu {
   position: fixed;
-  z-index: 125;
+  z-index: 1325;
   max-height: 230px;
   overflow-y: auto;
   padding: 5px;
@@ -362,6 +394,25 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
   cursor: pointer;
   transition: background-color 0.12s ease, color 0.12s ease;
 }
+.qs-dl-opt.is-current { font-weight: 600; color: var(--accent-fg); }
 .qs-dl-opt:hover,
 .qs-dl-opt.is-active { background: var(--accent-soft); color: var(--accent-fg); }
 .qs-dl-opt mark { background: transparent; color: var(--accent-fg); font-weight: 700; text-decoration: underline; }
+
+/* 8. 深浅主题自动填充去白底、双轴滚动条角落透明化、自研表单校验红框 */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-text-fill-color: var(--ink);
+  caret-color: var(--ink);
+  box-shadow: 0 0 0 1000px var(--surface) inset;
+  transition: background-color 99999s ease-out 0s;
+}
+::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--muted) 55%, transparent); }
+.is-invalid {
+  border-color: var(--bad) !important;
+  box-shadow: 0 0 0 3px var(--bad-soft) !important;
+}
