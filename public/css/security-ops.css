@@ -1,0 +1,150 @@
+/* 安全驾驶舱：顶部 24h 态势条、安全基线体检卡、设备治理标签与 2 跳关联处置弹窗 */
+
+.sec-posture-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface-soft) 72%, var(--surface));
+  font-size: 0.76rem;
+}
+
+.sec-posture-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sec-posture-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.74rem;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.sec-posture-pill:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
+.sec-posture-pill strong { font-variant-numeric: tabular-nums; }
+.sec-posture-pill.is-warn { border-color: color-mix(in srgb, var(--warn) 48%, var(--line)); color: var(--warn); }
+.sec-posture-pill.is-bad { border-color: color-mix(in srgb, var(--bad) 52%, var(--line)); color: var(--bad); }
+.sec-posture-pill.is-ok { border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); }
+
+/* 设备治理标签（公共机房 / 可信 / 高危关注） */
+.dp-gov-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border: 1px solid var(--line);
+}
+.dp-gov-badge--shared_lab {
+  background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+  color: var(--accent);
+}
+.dp-gov-badge--trusted {
+  background: color-mix(in srgb, var(--ok) 12%, var(--surface));
+  border-color: color-mix(in srgb, var(--ok) 42%, var(--line));
+  color: var(--ok);
+}
+.dp-gov-badge--high_risk {
+  background: color-mix(in srgb, var(--bad) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--bad) 50%, var(--line));
+  color: var(--bad);
+}
+
+/* 安全基线体检条与卡片 */
+.sec-base-card {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+}
+.sec-base-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+.sec-base-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 0.77rem;
+}
+.sec-base-item.is-ok { border-color: color-mix(in srgb, var(--ok) 32%, var(--line)); }
+.sec-base-item.is-warn { border-color: color-mix(in srgb, var(--warn) 42%, var(--line)); }
+.sec-base-item.is-bad { border-color: color-mix(in srgb, var(--bad) 48%, var(--line)); }
+
+/* 2 跳关联反查与一键处置弹窗 */
+.srel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+.srel-box {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+.srel-node {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 0.77rem;
+}
+.srel-node-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+.srel-node-btn:hover { text-decoration: underline; }
+.srel-gov-panel {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

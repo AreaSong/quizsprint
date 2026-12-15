@@ -6,12 +6,14 @@ import { bindActionMenus, renderActionMenuHtml } from "../../ui/menu.js";
 import {
   formatDetailedDeviceHtml,
   quickBanIpDialog,
+  renderDeviceGovBadgeHtml,
   renderEnhancedLogExpandRowHtml,
   renderNetPillHtml,
   renderProfileBadgeHtml,
   renderRiskPillsHtml
 } from "./device-profile-helpers.js";
 export { formatDetailedDeviceHtml, quickBanIpDialog, renderNetPillHtml, renderRiskPillsHtml };
+import { openSecurityRelationModal } from "./security-relation-modal.js";
 import {
   copyAiPromptForRecord,
   openDeviceProfileLibraryModal,
@@ -64,8 +66,8 @@ const renderDetailRowsHtml = (logs, expandedId) => {
         <td data-label="终端环境">
           <div class="dp-dev-cell">
             ${badgeHtml
-              ? `${badgeHtml}<span class="dp-dev-sub muted-text" title="${escapeHtml(formatCompactDevice(l))}">${escapeHtml(shortEnv)}</span>`
-              : `<span class="dp-dev-main" title="${escapeHtml(formatCompactDevice(l))}">${escapeHtml(formatCompactDevice(l))}</span>`}
+              ? `${badgeHtml}${renderDeviceGovBadgeHtml(l.deviceGovernance)}<span class="dp-dev-sub muted-text" title="${escapeHtml(formatCompactDevice(l))}">${escapeHtml(shortEnv)}</span>`
+              : `${renderDeviceGovBadgeHtml(l.deviceGovernance)}<span class="dp-dev-main" title="${escapeHtml(formatCompactDevice(l))}">${escapeHtml(formatCompactDevice(l))}</span>`}
             <span class="ll-expand-chev muted-text" style="flex-shrink:0;" aria-hidden="true">${isOpen ? "▾" : "▸"}</span>
           </div>
         </td>
@@ -298,6 +300,16 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
   );
 
   tbody.addEventListener("click", async (e) => {
+    const relBtn = e.target.closest(".js-srel-open");
+    if (relBtn) {
+      e.stopPropagation();
+      openSecurityRelationModal({
+        type: relBtn.dataset.type || "device",
+        value: relBtn.dataset.val || "",
+        onChanged: () => reload(true)
+      });
+      return;
+    }
     const hwBtn = e.target.closest(".js-dp-hw");
     if (hwBtn) {
       e.stopPropagation();

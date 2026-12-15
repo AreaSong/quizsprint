@@ -281,7 +281,19 @@ export const formatClientNetGrade = (raw = "") => {
   return s.toUpperCase();
 };
 
-/** 供在线会话、多端弹窗与用户安全画像复用的终端设备摘要渲染（含已建档机型徽标与记录时间） */
+export const renderDeviceGovBadgeHtml = (gov) => {
+  if (!gov || (!gov.trustLevel && !gov.adminNote)) return "";
+  const lvl = gov.trustLevel || "";
+  const baseLabel = gov.trustLabel || (gov.adminNote ? "备注" : "");
+  const text = gov.adminNote ? (baseLabel && baseLabel !== "备注" ? `${baseLabel} · ${gov.adminNote}` : gov.adminNote) : baseLabel;
+  const cls = lvl ? `dp-gov-badge--${lvl}` : "";
+  const title = lvl === "shared_lab"
+    ? "公共机房/公用终端：自动免除同设备多号误报"
+    : (lvl === "high_risk" ? "高危重点关注设备：登录将标红并推送安全告警" : (gov.adminNote || baseLabel));
+  return `<span class="dp-gov-badge ${cls}" title="${escapeHtml(title)}">${escapeHtml(text.slice(0, 22))}</span>`;
+};
+
+/** 供在线会话、多端弹窗与用户安全画像复用的终端设备摘要渲染（含已建档机型徽标与治理标签） */
 export const formatDetailedDeviceHtml = (item) => {
   const titleParts = [item.deviceModel, item.osDetail, item.browserDetail].filter(Boolean);
   const main = titleParts.length ? titleParts.join(" · ") : (item.device || "-");
@@ -289,6 +301,7 @@ export const formatDetailedDeviceHtml = (item) => {
   const d = item.hardwareDecoded || {};
   const gpu = formatGpuShort(m.gpu);
   const badgeHtml = renderProfileBadgeHtml(item, { showTime: true, clickable: true, compact: true });
+  const govHtml = renderDeviceGovBadgeHtml(item.deviceGovernance);
   const extras = [
     item.deviceId ? `ID:${item.deviceId}` : "",
     d.physicalScreen ? `${d.physicalScreen}${d.aspectRatio ? `(${d.aspectRatio})` : ""}` : (m.screen ? `${m.screen}${m.dpr ? `@${m.dpr}x` : ""}` : ""),
@@ -301,6 +314,7 @@ export const formatDetailedDeviceHtml = (item) => {
     <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
       <span>${escapeHtml(main)}</span>
       ${badgeHtml}
+      ${govHtml}
     </div>
     ${extras.length ? `<div class="dev-meta-line">${escapeHtml(extras.join(" · "))}</div>` : ""}
   `;
@@ -424,6 +438,7 @@ export const renderEnhancedLogExpandRowHtml = (l) => `
         ${renderHardwareDetailHtml(l)}
         ${renderCompactProfileBarHtml(l)}
         <div class="row-gap" style="gap:6px;margin-top:8px;justify-content:flex-end;flex-wrap:wrap;">
+          ${l.deviceId ? `<button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-srel-open" data-type="device" data-val="${escapeHtml(l.deviceId)}" title="2跳关系反查、设置公共机房/高危标签与一键处置">关联 / 治理</button>` : ""}
           <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dp-hw" data-lid="${escapeHtml(l.id)}">完整硬件明细</button>
           ${l.username ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ll-pick" data-q="${escapeHtml(l.username)}">仅看此账号</button>` : ""}
           ${l.ip && l.ip !== "unknown" ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ll-pick" data-q="${escapeHtml(l.ip)}">仅看此 IP</button>` : ""}

@@ -4,6 +4,7 @@ import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { formatDetailedDeviceHtml, quickBanIpDialog, renderNetPillHtml, renderRiskPillsHtml } from "./login-logs-panel.js";
 import { openProfileReportForRecord } from "./device-profile-modal.js";
 import { attachDeviceProfileHoverCard } from "./device-profile-report-modal.js";
+import { openSecurityRelationModal } from "./security-relation-modal.js";
 
 /** 打开单账号安全轨迹、在线会话与已绑定设备管理弹窗 */
 export const openUserHistoryModal = async (user, { onChanged } = {}) => {
@@ -38,6 +39,7 @@ export const openUserHistoryModal = async (user, { onChanged } = {}) => {
             <div class="dev-meta-line">活跃会话 ${sessions.length} · 已登记设备 ${devices.length} · 近期登录记录 ${logs.length} 条</div>
           </div>
           <div class="row-gap" style="gap:6px;">
+            <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-uh-relation" title="2跳反查该账号的关联设备、交叉账号与来源 IP">2跳关联反查</button>
             <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-uh-kick-user" ${isMe ? 'disabled title="不能踢出当前登录的自己"' : ""}>强制全部下线</button>
             <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-uh-close" data-modal-close>关闭</button>
           </div>
@@ -148,6 +150,13 @@ export const openUserHistoryModal = async (user, { onChanged } = {}) => {
       const target = allRecords.find((x) => x.id === key || x.deviceId === key);
       if (target) openProfileReportForRecord(target, { onChanged: async () => { await onChanged?.(); await loadAndDraw(); }, signal: ac.signal });
     }));
+    backdrop.querySelector(".js-uh-relation")?.addEventListener("click", () => {
+      openSecurityRelationModal({
+        type: "user",
+        value: user.username || user.id,
+        onChanged: async () => { await onChanged?.(); await loadAndDraw(); }
+      });
+    });
     backdrop.querySelectorAll(".js-uh-ban").forEach((b) => b.addEventListener("click", () => quickBanIpDialog(b.dataset.ip)));
   };
 

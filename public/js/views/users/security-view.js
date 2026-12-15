@@ -7,6 +7,7 @@ import { openWatermarkRevealDialog } from "../exams/watermark-scanner-modal.js";
 import { mountAuditLogsPanel } from "./audit-logs-panel.js";
 import { mountLoginLogsPanel } from "./login-logs-panel.js";
 import { mountSecurityCenterPanel } from "./security-center-panel.js";
+import { mountSecurityPostureBar } from "./security-posture-bar.js";
 import { mountSecuritySessionsPanel } from "./security-sessions-panel.js";
 import { mountTelemetryMonitorPanel } from "./telemetry-monitor-panel.js";
 
@@ -29,7 +30,7 @@ const buildSecuritySubbarActionsHtml = () => `
 /** 独立「安全中心（#security）」视图：统一收纳在线会话、登录轨迹、IP 与风控策略、操作审计日志 */
 export const renderSecurityView = async (container, ctx) => {
   const { signal, onCleanup } = mountViewScope("security");
-  const { isAdmin, onRequireLogin, adminSubbarActions, routeParams } = ctx;
+  const { isAdmin, onRequireLogin, onNavigate, adminSubbarActions, routeParams } = ctx;
 
   if (!isAdmin) {
     container.innerHTML = renderPaneHtml({
@@ -52,6 +53,7 @@ export const renderSecurityView = async (container, ctx) => {
       ${renderTabsHtml({ items: SECURITY_TABS, activeValue: activeTab, dataAttr: "tab", btnClass: "js-sec-tab", ariaLabel: "安全中心子模块切换" })}
       ${hasSubbarSlot ? "" : `<div class="row-gap" style="gap:6px;flex:none;">${buildSecuritySubbarActionsHtml()}</div>`}
     </div>
+    <div id="sec-posture-slot"></div>
   `;
 
   const bodyHtml = SECURITY_TABS.map((t) => (
@@ -87,7 +89,7 @@ export const renderSecurityView = async (container, ctx) => {
   const tabMount = {
     sessions: (el, tabSignal) => mountSecuritySessionsPanel(el, { signal: tabSignal }),
     logs: (el, tabSignal) => mountLoginLogsPanel(el, { signal: tabSignal }),
-    policy: (el, tabSignal) => mountSecurityCenterPanel(el, { signal: tabSignal }),
+    policy: (el, tabSignal) => mountSecurityCenterPanel(el, { signal: tabSignal, onNavigate }),
     audit: (el, tabSignal) => mountAuditLogsPanel(el, { signal: tabSignal }),
     telemetry: (el, tabSignal) => mountTelemetryMonitorPanel(el, { signal: tabSignal })
   };
@@ -114,6 +116,13 @@ export const renderSecurityView = async (container, ctx) => {
 
   container.querySelectorAll(".js-sec-tab").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab), { signal });
+  });
+
+  mountSecurityPostureBar(container.querySelector("#sec-posture-slot"), {
+    signal,
+    onSwitchTab: (t) => switchTab(t),
+    onNavigate,
+    onRefreshCurrent: () => switchTab(activeTab, false)
   });
 
   switchTab(activeTab, false);

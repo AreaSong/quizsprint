@@ -58,7 +58,11 @@ export const renderSecEventRows = (events, { totalAll = events.length, selfIp = 
         <td>${ev.username ? `<button type="button" class="ll-pick-link js-ev-pick" data-q="${escapeHtml(ev.username)}" title="点击筛选此账号"><code>${escapeHtml(ev.username)}</code></button>` : "<code>-</code>"}</td>
         <td class="muted-text">${escapeHtml(ev.detail || ev.path || "-")}</td>
         <td>
-          ${canBan ? `<button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-ev-ban" data-ip="${escapeHtml(ev.ip)}">封 IP</button>` : '<span class="muted-text" style="font-size:0.75rem;">—</span>'}
+          <div class="row-gap" style="gap:4px;flex-wrap:nowrap;">
+            ${ev.eventType === "exam_risk" ? `<button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-ev-exam" title="前往在线考试中心核验成绩单风险卷">看考试</button>` : ""}
+            ${ev.deviceId ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ev-rel" data-type="device" data-val="${escapeHtml(ev.deviceId)}" title="2跳关系反查与一键处置">关联</button>` : ""}
+            ${canBan ? `<button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-ev-ban" data-ip="${escapeHtml(ev.ip)}">封 IP</button>` : (!ev.deviceId && ev.eventType !== "exam_risk" ? '<span class="muted-text" style="font-size:0.75rem;">—</span>' : "")}
+          </div>
         </td>
       </tr>
     `;

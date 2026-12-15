@@ -3,6 +3,8 @@ import { storageGet, storageSet } from "../../core/storage.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { renderQrCodeSvg } from "../../ui/qrcode-svg.js";
 import { renderNetPillHtml, quickBanIpDialog } from "./login-logs-panel.js";
+import { renderBaselineItemsHtml } from "./security-posture-bar.js";
+import { openSecurityRelationModal } from "./security-relation-modal.js";
 import {
   buildPolicyCardsHtml,
   collectPolicyPayload,
@@ -12,20 +14,21 @@ import {
 } from "./security-policy-form.js";
 
 /** 挂载「安全中心 → IP 与策略」3 段清爽面板（防护策略 / IP 规则 / 拦截事件） */
-export const mountSecurityCenterPanel = async (host, { signal } = {}) => {
+export const mountSecurityCenterPanel = async (host, { signal, onNavigate } = {}) => {
   if (!host) return;
   host.innerHTML = '<div class="muted-text" style="padding:12px;">正在加载安全中心配置...</div>';
 
   let data;
   try {
-    const [polRes, rulesRes, evRes, totpRes] = await Promise.all([
+    const [polRes, rulesRes, evRes, totpRes, posRes] = await Promise.all([
       apiRequest("/api/admin/security/policy", { fresh: true, signal }),
       apiRequest("/api/admin/ip-rules", { fresh: true, signal }),
       apiRequest("/api/admin/security/events?limit=120", { fresh: true, signal }),
-      apiRequest("/api/admin/2fa", { fresh: true, signal }).catch(() => ({ unsupported: true }))
+      apiRequest("/api/admin/2fa", { fresh: true, signal }).catch(() => ({ unsupported: true })),
+      apiRequest("/api/admin/security/posture", { fresh: true, signal }).catch(() => null)
     ]);
     if (signal?.aborted) return;
-    data = { policy: polRes.policy, selfInfo: polRes.currentClient, rules: rulesRes.rules || [], events: evRes.events || [], totpState: totpRes };
+    data = { policy: polRes.policy, selfInfo: polRes.currentClient, rules: rulesRes.rules || [], events: evRes.events || [], totpState: totpRes, baseline: posRes?.posture?.baseline || null };
   } catch (err) {
     if (!signal?.aborted) host.innerHTML = `<div class="panel"><p class="muted-text">${escapeHtml(err.message)}</p></div>`;
     return;
@@ -65,6 +68,7 @@ export const mountSecurityCenterPanel = async (host, { signal } = {}) => {
     </div>
 
     <div id="sp-pane-policy" class="view-scroll" style="flex:1;min-height:0;padding-right:2px;" ${subView === "policy" ? "" : "hidden"}>
+      ${data.baseline ? renderBaselineItemsHtml(data.baseline) : ""}
       ${buildPolicyCardsHtml(data.policy, data.totpState)}
     </div>
 
@@ -367,9 +371,18 @@ export const mountSecurityCenterPanel = async (host, { signal } = {}) => {
   }, { signal });
   evKw?.addEventListener("input", renderEventsLocal, { signal });
   evKw?.addEventListener("keydown", (e) => { if (e.key === "Escape" && evKw.value) { e.preventDefault(); evKw.value = ""; renderEventsLocal(); } }, { signal });
+  host.querySelector("#sp-pane-policy")?.addEventListener("click", (e) => {
+    const goBtn = e.target.closest(".js-sec-base-go");
+    if (goBtn?.dataset.navRoute) onNavigate?.(goBtn.dataset.navRoute);
+  }, { signal });
+
   evTbody.addEventListener("click", (e) => {
     const pick = e.target.closest(".js-ev-pick");
     if (pick) { evKw.value = pick.dataset.q || ""; renderEventsLocal(); return; }
+    const goExam = e.target.closest(".js-ev-exam");
+    if (goExam) { onNavigate?.("exams"); return; }
+    const relBtn = e.target.closest(".js-ev-rel");
+    if (relBtn) { openSecurityRelationModal({ type: relBtn.dataset.type || "ip", value: relBtn.dataset.val || "" }); return; }
     const ban = e.target.closest(".js-ev-ban");
     if (ban) quickBanIpDialog(ban.dataset.ip, reloadRules);
   }, { signal });
