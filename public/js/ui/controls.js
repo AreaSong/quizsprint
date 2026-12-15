@@ -89,6 +89,7 @@ const buildControlInputAttrs = ({ id, name, value, checked, disabled, required, 
  * @param {string} [opts.title=""] - 悬浮提示（自动写入 `data-qs-tip` 与无障碍兜底）
  * @param {string} [opts.ariaLabel=""] - 显式无障碍标签
  * @param {Record<string, unknown>|string} [opts.attrs] - 附加到 `<input>` 上的扩展属性
+ * @param {Record<string, unknown>|string} [opts.wrapAttrs] - 附加到外层容器（`<label>`/`<span>`）的扩展属性
  * @param {(label: string) => string} [opts.renderLabel] - 自定义主标题 HTML 覆写函数
  * @returns {string} HTML 字符串
  */
@@ -107,10 +108,12 @@ export const renderSwitchHtml = ({
   title = "",
   ariaLabel = "",
   attrs = "",
+  wrapAttrs = "",
   renderLabel
 } = {}) => {
   const mode = variant || (label || desc ? "row" : "inline");
   const tipAttr = title ? ` data-qs-tip="${escapeHtml(title)}"` : "";
+  const outerExtra = buildHtmlAttrs(wrapAttrs);
   const toggleCls = ["qs-toggle", size === "sm" ? "qs-toggle--sm" : ""].filter(Boolean).join(" ");
   const mergedInputClass = ["qs-toggle-input", inputClass].filter(Boolean).join(" ");
   const resolvedAria = ariaLabel || (mode === "inline" ? (title || label) : "");
@@ -125,19 +128,19 @@ export const renderSwitchHtml = ({
   if (mode === "inline") {
     // WHY: 使用 <span> 而非 <label>，既可独立点击（input 100% 铺满轨道），也可安全嵌套在外部 <label> 行内而不产生非法嵌套标签
     const wrapCls = [toggleCls, disabled ? "is-disabled" : "", className].filter(Boolean).join(" ");
-    return `<span class="${escapeHtml(wrapCls)}"${tipAttr}><input type="checkbox" role="switch" ${inputAttrs}><span class="qs-toggle-track" aria-hidden="true"></span></span>`;
+    return `<span class="${escapeHtml(wrapCls)}"${tipAttr}${outerExtra}><input type="checkbox" role="switch" ${inputAttrs}><span class="qs-toggle-track" aria-hidden="true"></span></span>`;
   }
 
   if (mode === "chip") {
     const wrapCls = ["qs-switch-chip", size === "sm" ? "qs-switch-chip--sm" : "", disabled ? "is-disabled" : "", className].filter(Boolean).join(" ");
-    return `<label class="${escapeHtml(wrapCls)}"${tipAttr}>${toggleCore}<span>${renderLabelContent(label, renderLabel)}</span></label>`;
+    return `<label class="${escapeHtml(wrapCls)}"${tipAttr}${outerExtra}>${toggleCore}<span>${renderLabelContent(label, renderLabel)}</span></label>`;
   }
 
   const wrapCls = ["switch-row", "qs-switch-row", size === "sm" ? "qs-switch-row--sm" : "", disabled ? "is-disabled" : "", className].filter(Boolean).join(" ");
   const textHtml = desc
     ? `<span class="qs-switch-copy"><span class="qs-switch-title">${renderLabelContent(label, renderLabel)}</span><span class="qs-switch-desc">${escapeHtml(desc)}</span></span>`
     : `<span>${renderLabelContent(label, renderLabel)}</span>`;
-  return `<label class="${escapeHtml(wrapCls)}"${tipAttr}>${textHtml}${toggleCore}</label>`;
+  return `<label class="${escapeHtml(wrapCls)}"${tipAttr}${outerExtra}>${textHtml}${toggleCore}</label>`;
 };
 
 /**
@@ -158,6 +161,7 @@ export const renderSwitchHtml = ({
  * @param {string} [opts.title=""] - 悬浮提示（`bare` 模式自动兜底 `aria-label`）
  * @param {string} [opts.ariaLabel=""] - 无障碍标签
  * @param {Record<string, unknown>|string} [opts.attrs] - 附加到 `<input>` 上的扩展属性
+ * @param {Record<string, unknown>|string} [opts.wrapAttrs] - 附加到外层 `<label>` 上的扩展属性
  * @param {(label: string) => string} [opts.renderLabel] - 自定义标签 HTML 覆写函数
  * @returns {string} HTML 字符串
  */
@@ -176,6 +180,7 @@ export const renderCheckboxHtml = ({
   title = "",
   ariaLabel = "",
   attrs = "",
+  wrapAttrs = "",
   renderLabel
 } = {}) => {
   const sizeCls = size === "sm" ? "qs-chk--sm" : "";
@@ -189,11 +194,12 @@ export const renderCheckboxHtml = ({
   const wrapCls = ["qs-check", size === "sm" ? "qs-check--sm" : "", disabled ? "is-disabled" : "", className].filter(Boolean).join(" ");
   const mergedInputClass = [sizeCls, inputClass].filter(Boolean).join(" ");
   const tipAttr = title ? ` data-qs-tip="${escapeHtml(title)}"` : "";
+  const outerExtra = buildHtmlAttrs(wrapAttrs);
   const inputAttrs = buildControlInputAttrs({ id, name, value, checked, disabled, inputClass: mergedInputClass, ariaLabel, attrs });
   const textHtml = desc
     ? `<span class="qs-check-copy"><span>${renderLabelContent(label, renderLabel)}</span><span class="qs-check-desc">${escapeHtml(desc)}</span></span>`
     : `<span>${renderLabelContent(label, renderLabel)}</span>`;
-  return `<label class="${escapeHtml(wrapCls)}"${tipAttr}><input type="checkbox" ${inputAttrs}>${textHtml}</label>`;
+  return `<label class="${escapeHtml(wrapCls)}"${tipAttr}${outerExtra}><input type="checkbox" ${inputAttrs}>${textHtml}</label>`;
 };
 
 /**
@@ -212,6 +218,7 @@ export const renderCheckboxHtml = ({
  * @param {string} [opts.title=""] - 悬浮提示（写入 `data-qs-tip`）
  * @param {string} [opts.ariaLabel=""] - 显式无障碍标签
  * @param {Record<string, unknown>|string} [opts.attrs] - 附加到 `<input>` 上的扩展属性
+ * @param {Record<string, unknown>|string} [opts.wrapAttrs] - 附加到外层 `<label>` 上的扩展属性
  * @param {(label: string) => string} [opts.renderLabel] - 自定义文案渲染覆写
  * @returns {string} HTML 字符串
  */
@@ -228,12 +235,14 @@ export const renderCheckChipHtml = ({
   title = "",
   ariaLabel = "",
   attrs = "",
+  wrapAttrs = "",
   renderLabel
 } = {}) => {
   const wrapCls = ["qs-check-chip", size === "sm" ? "qs-check-chip--sm" : "", disabled ? "is-disabled" : "", className].filter(Boolean).join(" ");
   const tipAttr = title ? ` data-qs-tip="${escapeHtml(title)}"` : "";
+  const outerExtra = buildHtmlAttrs(wrapAttrs);
   const inputAttrs = buildControlInputAttrs({ id, name, value, checked, disabled, inputClass, ariaLabel, attrs });
-  return `<label class="${escapeHtml(wrapCls)}"${tipAttr}><input type="checkbox" ${inputAttrs}><span>${renderLabelContent(label, renderLabel)}</span></label>`;
+  return `<label class="${escapeHtml(wrapCls)}"${tipAttr}${outerExtra}><input type="checkbox" ${inputAttrs}><span>${renderLabelContent(label, renderLabel)}</span></label>`;
 };
 
 /**
@@ -248,6 +257,7 @@ export const renderCheckChipHtml = ({
  * @param {string} [opts.className=""] - 外层容器追加类名
  * @param {string} [opts.itemClass=""] - 单个选项 `<label>` 追加类名
  * @param {string} [opts.ariaLabel=""] - 组级无障碍标签
+ * @param {Record<string, unknown>|string} [opts.wrapAttrs] - 附加到外层容器的扩展属性
  * @param {(item: object, checked: boolean) => string} [opts.renderLabel] - 自定义选项文案覆写
  * @returns {string} HTML 字符串
  */
@@ -260,12 +270,14 @@ export const renderRadioGroupHtml = ({
   className = "",
   itemClass = "",
   ariaLabel = "",
+  wrapAttrs = "",
   renderLabel
 } = {}) => {
   const groupCls = ["qs-radio-group", `qs-radio-group--${variant}`, size === "sm" ? "qs-radio-group--sm" : "", className].filter(Boolean).join(" ");
   const ariaAttr = ariaLabel ? ` aria-label="${escapeHtml(ariaLabel)}"` : "";
+  const outerExtra = buildHtmlAttrs(wrapAttrs);
   return `
-    <div class="${escapeHtml(groupCls)}" role="radiogroup"${ariaAttr}>
+    <div class="${escapeHtml(groupCls)}" role="radiogroup"${ariaAttr}${outerExtra}>
       ${items.map((it) => {
         const isChecked = String(it.value ?? "") === String(value ?? "");
         const optCls = ["qs-radio-opt", it.disabled ? "is-disabled" : "", itemClass].filter(Boolean).join(" ");

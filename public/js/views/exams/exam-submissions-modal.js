@@ -1,5 +1,6 @@
 import { openQuestionAiDrawer } from "../../features/ai/ai-drawer.js";
 import { aiRequest, apiRequest, escapeHtml, replaceLocalBankCache, showToast, TYPE_LABELS } from "../../api.js";
+import { renderCheckChipHtml } from "../../ui/controls.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
 import { attachSearchSuggest } from "../../ui/search-suggest.js";
@@ -47,7 +48,7 @@ const renderGradeDetail = (modal, { exam, sub, subs, onBack, onSaved, onOpenSub 
         <div class="modal-head">
           <h3>阅卷：${escapeHtml(sub.studentName)}（当前 ${sub.score} 分）</h3>
           <div class="row-gap">
-            <label class="sec-check-chip"><input id="gr-only-subj" type="checkbox" ${onlySubj ? "checked" : ""}><span>仅看主观题</span></label>
+            ${renderCheckChipHtml({ id: "gr-only-subj", label: "仅看主观题", checked: onlySubj, className: "sec-check-chip" })}
             <button id="gr-back" type="button" class="btn ghost tiny">← 返回成绩单</button>
             <button id="gr-close" type="button" class="btn ghost tiny" data-modal-close>关闭</button>
           </div>

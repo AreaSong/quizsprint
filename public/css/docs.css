@@ -70,7 +70,6 @@
   border-radius: 7px;
   user-select: none;
 }
-.docs-nav-group-head::-webkit-details-marker { display: none; }
 .docs-nav-group-head:hover { color: var(--ink); background: color-mix(in srgb, var(--surface-soft) 80%, transparent); }
 .docs-nav-group-title { flex: 1; min-width: 0; }
 .docs-sec-badge {

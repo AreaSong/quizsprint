@@ -151,6 +151,54 @@ export const isTargetInOwnLabels = (source, target) =>
   Boolean(source?.labels && target instanceof Node && [...source.labels].some((lbl) => lbl.contains(target)));
 
 /**
+ * 为已增强的隐藏原生表单控件绑定统一的代理事件：
+ * - 拦截 `<label>` 点击触发的原生激活并转发到自研触发器展开面板；
+ * - 拦截程序化 `.focus()` 并将焦点安全转移至可见触发按钮；
+ * - 监听原生 `change` 同步触发器文案与状态。
+ *
+ * @param {HTMLElement} source - 已隐藏的原生控件
+ * @param {HTMLButtonElement} trigger - 自研触发按钮
+ * @param {object} opts - 回调钩子
+ * @param {(el: HTMLElement) => void} opts.onSync - 同步触发器文案与状态的回调
+ * @param {(el: HTMLElement, trigger: HTMLButtonElement) => void} opts.onOpen - 展开自研面板的回调
+ * @param {(el: HTMLElement, trigger: HTMLButtonElement) => boolean} [opts.canOpen] - 允许展开前置判定（默认非 disabled 且未 hidden）
+ */
+export const bindNativeProxyEvents = (source, trigger, { onSync, onOpen, canOpen } = {}) => {
+  source.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onSync?.(source);
+    const allowed = canOpen ? canOpen(source, trigger) : (!source.disabled && !trigger.hidden);
+    if (!allowed) return;
+    trigger.focus();
+    onOpen?.(source, trigger);
+  });
+  source.addEventListener("focus", () => {
+    onSync?.(source);
+    if (trigger.isConnected && !trigger.disabled && !trigger.hidden) trigger.focus();
+  });
+  source.addEventListener("change", () => onSync?.(source));
+};
+
+/**
+ * 构造 `createControlObserver` 的节点移除清理函数，在原生控件从 DOM 卸载时同步移除其关联的自研触发按钮。
+ *
+ * @param {WeakMap<Element, Element>} triggerMap - 原生节点到自研触发器的映射表
+ * @param {string} nativeSelector - 已隐藏原生控件的 CSS 选择器（如 `"select.qs-native-select"`）
+ * @param {(node: Node) => boolean} [matchDirect] - 直接命中单节点的判定（可选，默认按 `matches(nativeSelector)`）
+ * @returns {(node: Node) => void} 传给 `createControlObserver({ cleanup })` 的清理回调
+ */
+export const createTriggerCleanup = (triggerMap, nativeSelector, matchDirect = null) => (node) => {
+  if (!(node instanceof Element)) return;
+  const cleanOne = (el) => {
+    const btn = triggerMap.get(el);
+    if (btn && !el.isConnected) btn.remove();
+  };
+  if (matchDirect ? matchDirect(node) : node.matches?.(nativeSelector)) cleanOne(node);
+  else node.querySelectorAll?.(nativeSelector).forEach(cleanOne);
+};
+
+/**
  * 轻量包装原生表单控件原型属性 setter（如 `value` / `selectedIndex` / `selected`），
  * 使业务代码通过脚本赋值时也能自动通过微任务同步自研触发按钮显示。
  *

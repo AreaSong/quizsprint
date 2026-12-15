@@ -1,4 +1,5 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
+import { renderCheckChipHtml } from "../../ui/controls.js";
 import { buildOrgSelectOptionsHtml, fetchOrgsTree } from "../../ui/org-picker.js";
 
 const NAME_RE = /^[a-zA-Z0-9_\u4e00-\u9fa5]{2,24}$/;
@@ -59,10 +60,13 @@ const buildBatchFormHtml = (orgUnits = [], isSuperAdmin = true) => `
           </label>
           <label id="bu-fixed-wrap" style="flex:1;min-width:130px;"><span>统一初始密码</span><input id="bu-fixed-pwd" value="123456" placeholder="至少 4 位"></label>
         </div>
-        <label class="sec-check-chip" style="align-self:flex-start;">
-          <input id="bu-must-change" type="checkbox" checked>
-          <span>新账号首次登录时要求修改初始密码</span>
-        </label>
+        ${renderCheckChipHtml({
+          id: "bu-must-change",
+          label: "新账号首次登录时要求修改初始密码",
+          checked: true,
+          className: "sec-check-chip",
+          wrapAttrs: { style: "align-self:flex-start;" }
+        })}
         <div class="modal-foot" style="padding:10px 0 0;border-top:1px solid var(--line);">
           <button type="button" class="btn ghost" data-modal-close>取消</button>
           <button type="submit" id="bu-submit" class="btn primary">开始生成账号</button>

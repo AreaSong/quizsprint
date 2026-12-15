@@ -195,16 +195,10 @@ export const bindActionMenus = (root, { signal, onSelect } = {}) => {
     isOpen: () => Boolean(getOpenPop()),
     getPopover: getOpenPop,
     isInside: (t) => Boolean(t instanceof Element && t.closest(".qs-menu-wrap") && root.contains(t)),
+    isSamePopover: (other) => Boolean(other && root.contains(other) && other.classList?.contains("qs-menu-pop")),
     onClose: () => closeAll(),
-    popoverMutex: false,
     signal
   });
-
-  document.addEventListener("qs:popover-open", (e) => {
-    const other = e.detail?.ownerEl;
-    if (other && root.contains(other) && other.classList?.contains("qs-menu-pop")) return;
-    closeAll();
-  }, { signal });
 
   return { closeAll };
 };

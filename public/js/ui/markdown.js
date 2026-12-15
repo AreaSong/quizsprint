@@ -1,3 +1,15 @@
+/**
+ * 全站单源头安全 Markdown 与数学公式渲染器（Safe Markdown & Math）。
+ *
+ * 定位与职责：
+ * - 全程先 `escapeHtml` 再按白名单语法还原（行内/块级公式、表格、代码块、安全上传配图 `/uploads/*` 与交互实验按钮），杜绝 XSS；
+ * - 供题干、解析、AI 助教回答、笔记与内置文档渲染共享。
+ *
+ * 使用示例：
+ * ```js
+ * import { renderRichMarkdown, renderInlineMarkdown, stripInlineImages } from "/js/ui/markdown.js";
+ * ```
+ */
 import { escapeHtml } from "../api.js";
 
 const GREEK_AND_SYMBOLS = [
@@ -18,6 +30,13 @@ const GREEK_AND_SYMBOLS = [
   [/\\[,;! ]/g, " "], [/\\(?:left|right)\b/g, ""]
 ];
 
+/**
+ * 将基础 LaTeX 数学表达式轻量美化为可读 HTML（希腊字母、运算符、分式、根号与上下标）。
+ * 调用前须已对原始文本完成 `escapeHtml`，确保零 XSS 风险。
+ *
+ * @param {string} expr - 已转义的数学表达式片段
+ * @returns {string} 美化后的安全 HTML
+ */
 export const prettifyMath = (expr) => {
   let out = String(expr || "").trim();
   for (const [re, sym] of GREEK_AND_SYMBOLS) out = out.replace(re, sym);
@@ -52,10 +71,20 @@ const formatInlineMd = (text) => {
   return out.replace(/@@INL_(\d+)@@/g, (_m, i) => tokens[Number(i)] || "");
 };
 
-/** 安全渲染选项或标题中的行内 Markdown、代码与数学公式 */
+/**
+ * 安全渲染选项或标题中的行内 Markdown、内联代码与数学公式。
+ *
+ * @param {string} rawText - 原始纯文本
+ * @returns {string} 转义并格式化的行内安全 HTML
+ */
 export const renderInlineMarkdown = (rawText) => formatInlineMd(escapeHtml(String(rawText || "")));
 
-/** 将题干中的内联图片标记替换为简洁占位符，供列表单行摘要展示 */
+/**
+ * 将题干中的内联图片与实验按钮标记替换为简洁占位符，供列表单行摘要展示。
+ *
+ * @param {string} text - 原始题干文本
+ * @returns {string} 单行摘要纯文本
+ */
 export const stripInlineImages = (text) =>
   String(text || "")
     .replace(UPLOAD_IMG_INLINE_RE, " [图] ")
@@ -79,7 +108,12 @@ const renderCodeBlock = (langRaw, code) => {
   return `<div class="md-code-block"><div class="md-code-head"><span>${lang || "code"}</span><button type="button" class="btn ghost tiny js-copy-code">复制代码</button></div><pre><code>${code.trimEnd()}</code></pre></div>`;
 };
 
-/** 将题干、答案与 AI 回复中的 Markdown（含代码块、表格与 $$/\[公式块）转为安全 HTML */
+/**
+ * 将题干、答案与 AI 回复中的块级 Markdown（代码块、表格、`$$`/`\[` 公式块、安全配图与实验按钮）转为安全 HTML。
+ *
+ * @param {string} rawText - 原始 Markdown 文本
+ * @returns {string} 块级安全 HTML 字符串
+ */
 export const renderRichMarkdown = (rawText) => {
   const safe = escapeHtml(String(rawText || ""));
   const blocks = [];

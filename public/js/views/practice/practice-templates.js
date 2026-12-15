@@ -1,6 +1,8 @@
 import { escapeHtml, LETTERS, parseMatchPair, TYPE_LABELS } from "../../api.js";
+import { renderIconBtnHtml } from "../../ui/controls.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderInlineMarkdown, renderRichMarkdown } from "../../ui/markdown.js";
+import { buildPracticeSettingsFieldsHtml } from "./practice-toolbar.js";
 import {
   buildMatchQuestionHtml,
   buildOrderQuestionHtml,
@@ -277,27 +279,7 @@ export const buildSheetInnerHtml = ({ list, currentIndex, activeRecords, examSes
         <details class="sheet-settings">
           <summary>练习偏好设置</summary>
           <div style="margin-top:8px;">
-            <label class="switch-row"><span>背题模式（直出答案）</span><input class="js-sw-recite" type="checkbox" ${settings.reciteMode ? "checked" : ""}></label>
-            <label class="switch-row"><span>背题遮罩自测（Space 翻卡）</span><input class="js-sw-recite-mask" type="checkbox" ${settings.reciteMask ? "checked" : ""}></label>
-            <label class="switch-row"><span>显示答案解析</span><input class="js-sw-analysis" type="checkbox" ${settings.showAnalysis !== false ? "checked" : ""}></label>
-            <label class="switch-row"><span>答对自动下一题</span><input class="js-sw-auto" type="checkbox" ${settings.autoNext ? "checked" : ""}></label>
-            <label class="switch-row"><span>选项乱序</span><input class="js-sw-shuffle" type="checkbox" ${settings.shuffleOptions ? "checked" : ""}></label>
-            ${examSession ? "" : `
-              <div class="switch-row">
-                <span>选题策略</span>
-                <select class="js-sw-strategy" style="padding:3px 6px;font-size:0.75rem;">
-                  <option value="default" ${settings.strategy === "default" ? "selected" : ""}>默认顺序</option>
-                  <option value="wrongFirst" ${settings.strategy === "wrongFirst" ? "selected" : ""}>错题优先</option>
-                  <option value="unansweredFirst" ${settings.strategy === "unansweredFirst" ? "selected" : ""}>未做题优先</option>
-                </select>
-              </div>
-              <div class="switch-row">
-                <span>错题移出条件</span>
-                <select class="js-sw-streak" style="padding:3px 6px;font-size:0.75rem;">
-                  ${[1, 2, 3].map((n) => `<option value="${n}" ${Number(settings.wrongClearStreak || 1) === n ? "selected" : ""}>连续答对 ${n} 次</option>`).join("")}
-                </select>
-              </div>
-            `}
+            ${buildPracticeSettingsFieldsHtml({ settings, examSession, selectClass: "", selectStyle: "padding:3px 6px;font-size:0.75rem;" })}
           </div>
         </details>
       ` : ""}
@@ -357,14 +339,14 @@ export const buildImmersiveBarHtml = (bankName, currentIndex, total, settings, i
       <kbd class="imm-pill-kbd">Esc</kbd>
     </button>
     <div class="imm-bar-right">
-      <button type="button" id="btn-imm-fullscreen" class="qs-btn qs-btn--sm qs-btn--icon imm-tool-btn ${isFs ? "qs-btn--soft" : "qs-btn--ghost"}" title="${isFs ? "退出全屏 (Esc)" : "浏览器全屏"}" aria-label="${isFs ? "退出全屏" : "浏览器全屏"}">${iconSvg(isFs ? "minimize" : "maximize", 14)}</button>
-      ${settings.reciteMode ? `<button type="button" id="btn-imm-mask" class="qs-btn qs-btn--sm qs-btn--icon imm-tool-btn ${settings.reciteMask ? "qs-btn--soft" : "qs-btn--ghost"}" title="背题遮罩自测（按 Space 翻卡）" aria-label="背题遮罩">${iconSvg("sliders", 14)}</button>` : ""}
-      <button type="button" id="btn-imm-recite" class="qs-btn qs-btn--sm qs-btn--icon imm-tool-btn ${settings.reciteMode ? "qs-btn--soft" : "qs-btn--ghost"}" title="开启或关闭背题模式 (R)" aria-label="背题模式">${iconSvg("eye", 15)}</button>
+      ${renderIconBtnHtml({ id: "btn-imm-fullscreen", icon: isFs ? "minimize" : "maximize", variant: isFs ? "soft" : "ghost", className: "imm-tool-btn", title: isFs ? "退出全屏 (Esc)" : "浏览器全屏" })}
+      ${settings.reciteMode ? renderIconBtnHtml({ id: "btn-imm-mask", icon: "sliders", variant: settings.reciteMask ? "soft" : "ghost", className: "imm-tool-btn", title: "背题遮罩自测（按 Space 翻卡）", ariaLabel: "背题遮罩" }) : ""}
+      ${renderIconBtnHtml({ id: "btn-imm-recite", icon: "eye", iconSize: 15, variant: settings.reciteMode ? "soft" : "ghost", className: "imm-tool-btn", title: "开启或关闭背题模式 (R)", ariaLabel: "背题模式" })}
       <span class="qs-bar-sep desktop-only-btn" aria-hidden="true"></span>
-      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon imm-tool-btn js-open-notes-modal" title="本题笔记" aria-label="本题笔记">${iconSvg("note", 15)}<i class="notes-tab-dot js-notes-tab-dot" hidden></i></button>
-      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon imm-tool-btn js-open-ai-modal" title="AI 助教 (I)" aria-label="AI 助教">${iconSvg("sparkles", 15)}</button>
-      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon imm-tool-btn js-open-sheet" title="答题卡与设置" aria-label="答题卡与设置">${iconSvg("grid", 15)}</button>
-      <button type="button" id="btn-imm-theme" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon imm-tool-btn" title="外观与主题" aria-label="外观与主题">${iconSvg("sliders", 15)}</button>
+      ${renderIconBtnHtml({ icon: "note", iconSize: 15, className: "imm-tool-btn js-open-notes-modal", title: "本题笔记", suffixHtml: '<i class="notes-tab-dot js-notes-tab-dot" hidden></i>' })}
+      ${renderIconBtnHtml({ icon: "sparkles", iconSize: 15, className: "imm-tool-btn js-open-ai-modal", title: "AI 助教 (I)", ariaLabel: "AI 助教" })}
+      ${renderIconBtnHtml({ icon: "grid", iconSize: 15, className: "imm-tool-btn js-open-sheet", title: "答题卡与设置" })}
+      ${renderIconBtnHtml({ id: "btn-imm-theme", icon: "sliders", iconSize: 15, className: "imm-tool-btn", title: "外观与主题" })}
     </div>
   </div>
 `;
@@ -434,9 +416,9 @@ export const buildQuestionHeadHtml = ({
   </div>
   <div class="row-gap q-head-actions" style="gap:3px;">
     ${inWrong ? `<button type="button" id="btn-rm-wrong" class="qs-btn qs-btn--ghost qs-btn--sm" title="移出错题本" aria-label="移出错题"><span>移出错题</span></button>` : ""}
-    ${canRedo ? `<button type="button" id="btn-redo-q" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon" title="重做本题" aria-label="重做本题">${iconSvg("rotate", 14)}</button>` : ""}
-    ${canCopyAns ? `<button type="button" id="btn-copy-ans" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon" title="复制参考答案" aria-label="复制参考答案">${iconSvg("copy", 14)}</button>` : ""}
-    <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon js-copy-qlink" title="复制本题分享链接" aria-label="复制本题链接">${iconSvg("link", 14)}</button>
+    ${canRedo ? renderIconBtnHtml({ id: "btn-redo-q", icon: "rotate", title: "重做本题" }) : ""}
+    ${canCopyAns ? renderIconBtnHtml({ id: "btn-copy-ans", icon: "copy", title: "复制参考答案" }) : ""}
+    ${renderIconBtnHtml({ icon: "link", className: "js-copy-qlink", title: "复制本题分享链接", ariaLabel: "复制本题链接" })}
     <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-fav-btn ${isFav ? "is-fav-active" : ""}" title="收藏 (F)" aria-label="${isFav ? "取消收藏" : "收藏"}">${iconSvg("star", 14)}<span>${isFav ? "已收藏" : "收藏"}</span></button>
     <button type="button" id="btn-master" class="qs-btn qs-btn--ghost qs-btn--sm ${isMastered ? "is-master-active" : ""}" title="斩题 (M)" aria-label="${isMastered ? "取消斩题" : "斩题"}">${iconSvg("check", 14)}<span>${isMastered ? "已斩题" : "斩题"}</span></button>
     ${canAi ? `<button type="button" id="btn-ai-explain" class="qs-btn qs-btn--ghost qs-btn--sm" title="AI 详细解析 (I)" aria-label="AI 解析">${iconSvg("sparkles", 14)}<span>AI 解析</span></button>` : ""}

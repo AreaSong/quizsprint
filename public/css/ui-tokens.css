@@ -1,7 +1,17 @@
-/* 全站统一设计令牌（Single Source of Truth）
- * 颜色变量由 themes.css 与色轮系统控制；本文件统一控制全站几何密度、容器宽屏标准与控件尺寸。
- * 调整此处变量，全站所有接入公共控件的页面自动同步生效。
- */
+/* ==========================================================================
+ * 全站统一设计令牌（Single Source of Truth）
+ * 样式层叠位置：main.css → ui-tokens.css → ui-kit.css → ui-surfaces.css → ui-controls.css → ui-popovers.css → search-suggest.css → 业务样式 → themes.css → mobile.css
+ *
+ * 分区目录：
+ *   1. 容器间距、面板内边距、控件高度与圆角阶梯（:root）
+ *   2. 降噪表面边框、投影、公告条速率与过渡曲线
+ *   3. 深色模式表面投影与三档界面密度（compact / normal / relaxed）
+ *   4. 窄屏断点容器间距收缩（<= 860px）
+ *
+ * 覆写约定：
+ *   - 颜色变量由 themes.css 与 360° 环形色轮控制；本文件统一控制全站几何密度与控件尺寸；
+ *   - 局部调整仅通过覆写 `--qs-*` 变量实现，全站公共控件自动同步生效。
+ * ========================================================================== */
 :root {
   /* 容器与布局间距 */
   --qs-page-px: 26px;
@@ -37,7 +47,7 @@
   --qs-ticker-h: 36px;
   --qs-ticker-speed: 34s;
 
-  /* 阴影与层级（严格低于全屏弹窗 .modal-backdrop 的 60） */
+  /* 阴影与层级（静态内联菜单默认 54；fixed 浮层由 ui-popovers.css 统一按 1315~1420 阶梯管理） */
   --qs-shadow-pop: var(--shadow-lg);
   --qs-z-menu: 54;
   --qs-transition: 0.16s cubic-bezier(0.22, 1, 0.36, 1);

@@ -106,7 +106,6 @@ export const attachHoverCard = (container, {
 
   container.addEventListener("focusout", hide, { signal });
   container.addEventListener("click", hide, { signal });
-  container.closest(".admin-table-wrap")?.addEventListener("scroll", hide, { passive: true, signal });
 
   bindFloatingDismiss({
     isOpen: () => Boolean(activeEl || showTimer),

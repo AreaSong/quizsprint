@@ -84,7 +84,11 @@ export const renderTabsHtml = ({
   </div>
 `;
 
-/** 将横向可滚页签条中当前激活项温和滚入可视区，避免移动端激活页签被裁切在边缘 */
+/**
+ * 将横向可滚页签条中当前激活项温和滚入可视区，避免移动端激活页签被裁切在边缘。
+ *
+ * @param {Document|Element} [root=document] - 扫描根容器
+ */
 export const scrollActiveTabsIntoView = (root = document) => {
   if (typeof requestAnimationFrame !== "function" || !root?.querySelectorAll) return;
   requestAnimationFrame(() => {
@@ -105,13 +109,24 @@ export const scrollActiveTabsIntoView = (root = document) => {
   });
 };
 
-/** 广播浮层/下拉菜单打开事件，确保全站浮窗互斥（同时仅展开一个） */
+/**
+ * 广播浮层/下拉菜单打开事件（`qs:popover-open`），确保全站浮窗互斥（同时仅展开一个）。
+ *
+ * @param {Element|null} ownerEl - 新打开的浮层根节点
+ * @param {Element|null} [anchorEl=ownerEl] - 触发锚点节点（用于允许浮层内嵌套子浮层展开）
+ */
 export const notifyPopoverOpen = (ownerEl, anchorEl = ownerEl) => {
   if (typeof document === "undefined") return;
   document.dispatchEvent(new CustomEvent("qs:popover-open", { detail: { ownerEl, anchorEl } }));
 };
 
-/** 监听站内其他浮层打开事件；若新浮层锚点不在当前浮层内部，则执行关闭回调 */
+/**
+ * 监听站内其他浮层打开事件；若新浮层锚点不在当前浮层内部，则执行关闭回调。
+ *
+ * @param {Element|(() => Element|null)} ownerOrGetter - 当前浮层节点或其动态获取函数
+ * @param {() => void} onClose - 互斥触发时的关闭回调
+ * @param {AbortSignal} [signal] - 可选视图生命周期信号
+ */
 export const onOtherPopoverOpen = (ownerOrGetter, onClose, signal) => {
   if (typeof document === "undefined") return;
   document.addEventListener("qs:popover-open", (e) => {

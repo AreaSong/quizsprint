@@ -1,6 +1,7 @@
 import { apiRequest, escapeHtml, getLocalAiConfig, showToast } from "../../api.js";
 import { copyTextSafe, uploadTodoScreenshotFile } from "../../features/shell/todo-actions.js";
 import { TODO_LABEL_META, TODO_STATUS_META } from "../../features/shell/todo-render.js";
+import { renderSwitchHtml } from "../../ui/controls.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
 
@@ -201,10 +202,7 @@ export const mountTodoInspector = ({
                   <strong>展示到「关于我们」公开路线图</strong>
                   <span class="muted-text">开启后学员可见标题与简介并可投票</span>
                 </span>
-                <span class="qs-toggle">
-                  <input type="checkbox" id="qti-pub" class="qs-toggle-input" ${item.isPublic ? "checked" : ""}>
-                  <span class="qs-toggle-track" aria-hidden="true"></span>
-                </span>
+                ${renderSwitchHtml({ id: "qti-pub", checked: Boolean(item.isPublic), variant: "inline" })}
               </label>
 
               <div class="qti-two-col">

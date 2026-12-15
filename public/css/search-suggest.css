@@ -1,5 +1,19 @@
-/* 全站搜索框视觉统一与 Spotlight 风格即时联想下拉面板（原生 search 清除按钮已由 ui-controls.css 全局清零） */
+/* ==========================================================================
+ * 全站单源头 Spotlight 风格搜索框与即时联想下拉面板（search-suggest.js）
+ * 样式层叠位置：ui-controls.css → ui-popovers.css → search-suggest.css → 业务样式 → themes.css → mobile.css
+ *
+ * 分区目录：
+ *   1. 搜索输入外壳、左侧图标与行内灰字幽灵补全层（.qs-sbox / .qs-sbox-field / .qs-sbox-ghost）
+ *   2. 柔和圆形清除按钮（.qs-sbox-clear / .search-clear-btn）
+ *   3. 固定定位联想下拉面板、状态徽章与高亮命中词（.qs-sbox-pop / .qs-sbox-item / .qs-sbox-hl）
+ *   4. 深色主题阴影增强与窄屏防裁剪适配
+ *
+ * 覆写约定：
+ *   - 仅通过外层宽度/高度或语义色令牌（--accent / --ok / --warn / --bad）覆写，严禁给 .qs-sbox-input 加 !important box-shadow 以免压掉深色 autofill 遮罩；
+ *   - 浮层层级固定 z-index: 1380（严格低于 tooltip 1420，高于 select/date/hover-card）。
+ * ========================================================================== */
 
+/* 1. 搜索输入外壳、左侧图标与行内灰字幽灵补全层 */
 .qs-sbox {
   position: relative;
   display: inline-flex;
@@ -98,6 +112,7 @@
   font-size: 0.9em;
 }
 
+/* 2. 柔和圆形清除按钮 */
 .qs-sbox-clear {
   flex: none;
   width: 19px;
@@ -134,7 +149,7 @@
   font-size: 0.875rem;
 }
 
-/* Spotlight 风格悬浮联想面板 */
+/* 3. 固定定位联想下拉面板、状态徽章与高亮命中词 */
 .qs-sbox-pop {
   position: fixed;
   left: 0;
@@ -386,6 +401,7 @@
   color: var(--muted);
 }
 
+/* 4. 窄屏防裁剪与快捷键提示收起适配 */
 @media (max-width: 720px) {
   .qs-sbox-keys {
     display: none;

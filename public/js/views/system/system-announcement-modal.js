@@ -6,6 +6,7 @@ import {
   AUDIENCE_LABELS,
   openAnnouncementPopupModal
 } from "../../features/shell/announcement-center.js";
+import { renderCheckChipHtml } from "../../ui/controls.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 
 const PRIO_KEYS = ["urgent", "important", "warn", "info"];
@@ -135,11 +136,14 @@ const openAnnouncementEditorModal = async (existing, { onSubmit }) => {
           <div style="font-size:0.76rem;font-weight:600;margin-bottom:6px;">选择目标组织节点（自动向下包含子专业/班级）：</div>
           <div class="sys-org-check-grid">
             ${orgUnits.length
-              ? orgUnits.map((u) => `
-                  <label class="sec-check-chip" style="padding:4px 8px;font-size:0.75rem;">
-                    <input type="checkbox" class="js-ae-org" value="${escapeHtml(u.id)}" ${selectedOrgs.has(String(u.id)) ? "checked" : ""}>
-                    <span>${escapeHtml((u.pathNames || []).join(" / ") || u.name)}</span>
-                  </label>`).join("")
+              ? orgUnits.map((u) => renderCheckChipHtml({
+                value: u.id,
+                inputClass: "js-ae-org",
+                checked: selectedOrgs.has(String(u.id)),
+                label: (u.pathNames || []).join(" / ") || u.name,
+                size: "sm",
+                className: "sec-check-chip"
+              })).join("")
               : '<span class="muted-text" style="font-size:0.75rem;">尚未创建组织架构节点，请先在「组织与学员 → 组织架构」添加。</span>'}
           </div>
         </div>
@@ -168,9 +172,9 @@ const openAnnouncementEditorModal = async (existing, { onSubmit }) => {
         </div>
 
         <div class="sec-check-row">
-          <label class="sec-check-chip"><input id="ae-popup" type="checkbox" ${init.popup ? "checked" : ""}><span>首次进入自动弹出居中提醒</span></label>
-          <label class="sec-check-chip"><input id="ae-pinned" type="checkbox" ${init.pinned || init.priority === "urgent" ? "checked" : ""} ${init.priority === "urgent" ? "disabled" : ""}><span>顶栏常驻不可关闭</span></label>
-          ${isEdit ? '<label class="sec-check-chip"><input id="ae-bump" type="checkbox"><span>更新后重新向已读学员弹窗提醒</span></label>' : ""}
+          ${renderCheckChipHtml({ id: "ae-popup", label: "首次进入自动弹出居中提醒", checked: Boolean(init.popup), className: "sec-check-chip" })}
+          ${renderCheckChipHtml({ id: "ae-pinned", label: "顶栏常驻不可关闭", checked: Boolean(init.pinned || init.priority === "urgent"), disabled: init.priority === "urgent", className: "sec-check-chip" })}
+          ${isEdit ? renderCheckChipHtml({ id: "ae-bump", label: "更新后重新向已读学员弹窗提醒", className: "sec-check-chip" }) : ""}
         </div>
       </form>
       <div class="modal-foot" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
@@ -217,6 +221,7 @@ const openAnnouncementEditorModal = async (existing, { onSubmit }) => {
     const pinEl = backdrop.querySelector("#ae-pinned");
     if (curPrio === "urgent") { pinEl.checked = true; pinEl.disabled = true; }
     else pinEl.disabled = false;
+    pinEl.closest(".qs-check-chip")?.classList.toggle("is-disabled", curPrio === "urgent");
   };
 
   backdrop.querySelectorAll(".js-ae-prio").forEach((b) => b.addEventListener("click", () => {

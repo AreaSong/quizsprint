@@ -1,12 +1,42 @@
+/**
+ * 全站单源头四级组织架构筛选与多选树组件（Org Picker）。
+ *
+ * 定位与职责：
+ * - 提供组织树读取（`fetchOrgsTree`）、层级展开与子树汇总（`buildOrgHierarchy` / `collectSubtreeOrgIds`）；
+ * - 提供标准下拉选项生成（`buildOrgSelectOptions` / `buildOrgSelectOptionsHtml`）、
+ *   四级级联下拉筛选条（`mountCascadeOrgFilter`，自动经 `nice-select.js` 接管）与多选组织树（`mountOrgTreeMultiPicker`）。
+ *
+ * 使用示例：
+ * ```js
+ * import { mountCascadeOrgFilter, mountOrgTreeMultiPicker } from "/js/ui/org-picker.js";
+ * const picker = mountCascadeOrgFilter(hostEl, units, { value: currentOrgId, onChange: (id) => reload(id) });
+ * ```
+ */
 import { apiRequest, escapeHtml } from "../api.js";
+import { renderCheckboxHtml } from "./controls.js";
 
+/** 四级组织节点类型的中文展示徽章映射 */
 export const ORG_TYPE_BADGE = { college: "学院", major: "专业", grade: "年级", class: "班级" };
 
+/**
+ * 拉取组织架构节点列表（自动捕获网络失败并回退空数组）。
+ *
+ * @param {object} [opts]
+ * @param {boolean} [opts.admin=false] - 为 `true` 时走管理端 `/api/admin/orgs` 接口
+ * @param {boolean} [opts.fresh=false] - 是否跳过 SWR 缓存强制拉取最新数据
+ * @returns {Promise<{ units: Array<object> }>}
+ */
 export const fetchOrgsTree = async ({ admin = false, fresh = false } = {}) => {
   const url = admin ? "/api/admin/orgs" : "/api/orgs";
   return apiRequest(url, { fresh }).catch(() => ({ units: [] }));
 };
 
+/**
+ * 将扁平组织节点列表构造成索引表、父子映射与先序深度遍历序列。
+ *
+ * @param {Array<object>} [units=[]] - 组织节点数组
+ * @returns {{ byId: Map<string, object>, childrenMap: Map<string, Array<object>>, roots: Array<object>, ordered: Array<object> }}
+ */
 export const buildOrgHierarchy = (units = []) => {
   const byId = new Map();
   const childrenMap = new Map();
@@ -28,6 +58,15 @@ export const buildOrgHierarchy = (units = []) => {
   return { byId, childrenMap, roots, ordered };
 };
 
+/**
+ * 生成供 `<select>` 或弹窗下拉框使用的组织节点选项数组。
+ *
+ * @param {Array<object>} [units=[]] - 组织节点数组
+ * @param {object} [opts]
+ * @param {string} [opts.emptyLabel="不指定组织/班级"] - 首项空值文案（传空串时不插入空项）
+ * @param {boolean} [opts.onlyManageable=false] - 是否仅保留当前管理员有权限管理的节点
+ * @returns {Array<{ value: string, label: string }>}
+ */
 export const buildOrgSelectOptions = (units = [], { emptyLabel = "不指定组织/班级", onlyManageable = false } = {}) => {
   const { ordered } = buildOrgHierarchy(units);
   const filtered = onlyManageable ? ordered.filter((u) => u.inScope !== false) : ordered;
@@ -38,6 +77,13 @@ export const buildOrgSelectOptions = (units = [], { emptyLabel = "不指定组�
   return opts;
 };
 
+/**
+ * 广度优先收集指定组织节点及其全部后代节点 ID 集合。
+ *
+ * @param {Array<object>} [units=[]] - 组织节点数组
+ * @param {string} [rootId=""] - 起始节点 ID
+ * @returns {Set<string>} 包含自身及子树的节点 ID 集合
+ */
 export const collectSubtreeOrgIds = (units = [], rootId = "") => {
   const { childrenMap } = buildOrgHierarchy(units);
   const clean = String(rootId || "");
@@ -53,12 +99,30 @@ export const collectSubtreeOrgIds = (units = [], rootId = "") => {
   return out;
 };
 
+/**
+ * 生成已安全转义的 `<option>` HTML 字符串片段（配合 `<select>` 由 `nice-select.js` 自动接管）。
+ *
+ * @param {Array<object>} [units=[]] - 组织节点数组
+ * @param {string} [selectedId=""] - 当前选中组织 ID
+ * @param {object} [opts] - 透传给 `buildOrgSelectOptions` 的配置项
+ * @returns {string} `<option>` HTML 片段
+ */
 export const buildOrgSelectOptionsHtml = (units = [], selectedId = "", opts = {}) =>
   buildOrgSelectOptions(units, opts)
     .map((o) => `<option value="${escapeHtml(o.value)}" ${String(o.value) === String(selectedId || "") ? "selected" : ""}>${escapeHtml(o.label)}</option>`)
     .join("");
 
-/** 挂载四级级联筛选器（学院 -> 专业 -> 年级 -> 班级），支持从任意层级筛选 */
+/**
+ * 挂载四级级联组织筛选条（学院 → 专业 → 年级 → 班级），支持从任意层级筛选并自动接入 `nice-select.js`。
+ *
+ * @param {Element|null} host - 挂载容器
+ * @param {Array<object>} [units=[]] - 组织节点数组
+ * @param {object} [opts]
+ * @param {string} [opts.value=""] - 初始选中组织 ID（或 `"__NONE__"` 表示未分配）
+ * @param {boolean} [opts.includeUnassigned=false] - 是否在学院级插入「未分配组织/班级」选项
+ * @param {(orgId: string) => void} [opts.onChange] - 层级变更回调（传入最深层级组织 ID）
+ * @returns {{ getValue: () => string, setValue: (id: string) => void }} 控制器句柄
+ */
 export const mountCascadeOrgFilter = (host, units = [], { value = "", includeUnassigned = false, onChange } = {}) => {
   if (!host) return { getValue: () => "", setValue: () => {} };
   const { byId, childrenMap } = buildOrgHierarchy(units);
@@ -140,7 +204,16 @@ export const mountCascadeOrgFilter = (host, units = [], { value = "", includeUna
   };
 };
 
-/** 挂载多选组织树控件（用于考试定向发布勾选学院/专业/年级/班级） */
+/**
+ * 挂载多选组织树控件（用于考试定向发布等场景勾选学院/专业/年级/班级）。
+ *
+ * @param {Element|null} host - 挂载容器
+ * @param {Array<object>} [units=[]] - 组织节点数组
+ * @param {object} [opts]
+ * @param {string[]} [opts.selectedIds=[]] - 初始已选节点 ID 列表
+ * @param {boolean} [opts.onlyManageable=false] - 是否仅显示当前管理员权限范围内的节点
+ * @returns {{ getSelectedIds: () => string[] }} 控制器句柄
+ */
 export const mountOrgTreeMultiPicker = (host, units = [], { selectedIds = [], onlyManageable = false } = {}) => {
   if (!host) return { getSelectedIds: () => [] };
   const { ordered } = buildOrgHierarchy(units);
@@ -156,7 +229,7 @@ export const mountOrgTreeMultiPicker = (host, units = [], { selectedIds = [], on
     <div class="org-picker-box">
       ${list.map((u) => `
         <label class="org-picker-item" style="padding-left:${8 + u.depth * 16}px;">
-          <input type="checkbox" class="js-org-pick" value="${escapeHtml(u.id)}" ${selected.has(u.id) ? "checked" : ""}>
+          ${renderCheckboxHtml({ bare: true, inputClass: "js-org-pick", value: u.id, checked: selected.has(u.id) })}
           <span class="badge">${escapeHtml(ORG_TYPE_BADGE[u.type] || "班级")}</span>
           <span>${escapeHtml(u.name)}</span>
           ${u.depth === 0 && u.pathLabel && u.pathLabel !== u.name ? `<span class="muted-text" style="font-size:0.72rem;">(${escapeHtml(u.pathLabel)})</span>` : ""}

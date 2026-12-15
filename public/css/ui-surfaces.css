@@ -218,7 +218,7 @@ table.data-table tbody tr:last-child td { border-bottom: 0; }
   .qs-pane-foot { padding-left: 10px; padding-right: 10px; }
 }
 
-/* 站点 5 层优先级通告栏与通告中心弹窗 */
+/* 5. 站点 5 层优先级通告栏与双栏时间轴更新日志弹窗 */
 .announcement-bar.is-info { background: var(--accent-soft); color: var(--accent-fg); border-bottom-color: color-mix(in srgb, var(--accent) 26%, transparent); }
 .announcement-bar.is-warn { background: color-mix(in srgb, var(--warn, #d97706) 15%, var(--surface)); color: var(--warn, #b45309); border-bottom-color: color-mix(in srgb, var(--warn, #d97706) 36%, transparent); }
 .announcement-bar.is-important { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 22%, var(--surface)), color-mix(in srgb, var(--accent-2, var(--accent)) 18%, var(--surface))); color: var(--ink); border-bottom-color: color-mix(in srgb, var(--accent) 44%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
@@ -290,8 +290,7 @@ table.data-table tbody tr:last-child td { border-bottom: 0; }
 .cl-tl-track { position: relative; margin-left: 6px; padding-left: 16px; border-left: 1.5px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
 .cl-tl-item { position: relative; border-radius: 9px; transition: background-color 0.14s ease; }
 .cl-tl-item[open] { background: color-mix(in srgb, var(--surface-soft) 72%, transparent); }
-.cl-tl-sum { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; cursor: pointer; list-style: none; border-radius: 9px; }
-.cl-tl-sum::-webkit-details-marker { display: none; }
+.cl-tl-sum { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; cursor: pointer; border-radius: 9px; }
 .cl-tl-sum:hover { background: color-mix(in srgb, var(--surface-soft) 85%, transparent); }
 .cl-tl-static .cl-tl-sum { cursor: default; }
 .cl-tl-static .cl-tl-sum:hover { background: transparent; }

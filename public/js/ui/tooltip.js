@@ -11,7 +11,7 @@
  * - 常规按钮直接写 `title="收藏 (F)"` 或 `data-qs-tip="收藏 (F)"`，`initGlobalTooltips()` 会自动剥离原生 `title`
  *   并为纯图标/纯符号按钮回填 `aria-label`。
  */
-import { computeFloatingPos } from "./floating.js";
+import { bindFloatingDismiss, computeFloatingPos } from "./floating.js";
 
 const EXPLICIT_TIP_SEL = "[data-qs-tip], [title]:not([title=\"\"])";
 const RICH_HOVER_SKIP_SEL = ".kbd-help-wrap, [data-dp-tip-key], [data-tip-key], [data-hm-tip]";
@@ -24,7 +24,13 @@ let initialized = false;
 let tipEl = null;
 let activeTarget = null;
 
-/** 拆分提示正文与末尾快捷键标记，例如 "收藏 (F)" -> { text: "收藏", kbd: "F" } */
+/**
+ * 拆分提示正文与末尾快捷键标记，例如 `"收藏 (F)"` → `{ text: "收藏", kbd: "F" }`。
+ * 仅剥离单个键名或标准控制键（`Space`/`Esc`/`Enter`/`Tab`），避免误切 `(TOTP)` 等业务缩写。
+ *
+ * @param {string} raw - 原始提示文案
+ * @returns {{ text: string, kbd: string }} 拆分后的正文与快捷键
+ */
 export const parseTooltipParts = (raw) => {
   const clean = String(raw || "").trim();
   if (!clean) return { text: "", kbd: "" };
@@ -77,7 +83,12 @@ const extractCompactButtonText = (el) => {
   return text.length <= 24 ? text : "";
 };
 
-/** 统一解析目标元素的提示文案（title > data-qs-tip > aria-label > 带图标按钮自身紧凑文案） */
+/**
+ * 按 `title` > `data-qs-tip` > `aria-label` > 带图标按钮自身紧凑文案的优先级解析目标提示文案。
+ *
+ * @param {Element|null} el - 目标节点
+ * @returns {string} 解析后的提示文案（无提示时返回空串）
+ */
 export const readTooltipText = (el) => {
   if (!el) return "";
   const nativeTitle = el.getAttribute?.("title");
@@ -150,7 +161,14 @@ const resolveTipTarget = (node) => {
 
 const DISABLED_TIP_SEL = ":scope > :disabled[data-qs-tip]";
 
-/** 检索直接子元素中位于指定坐标下且带显式提示的禁用控件（弥补浏览器不对 disabled 元素派发 pointerover 的限制） */
+/**
+ * 检索直接子元素中位于指定坐标下且带显式提示的禁用控件（弥补浏览器不对 `:disabled` 派发 `pointerover` 的限制）。
+ *
+ * @param {Element|null} container - 宿主容器节点
+ * @param {number} clientX - 指针视口横坐标
+ * @param {number} clientY - 指针视口纵坐标
+ * @returns {Element|null} 命中的禁用控件或 `null`
+ */
 export const findDisabledTipAtPoint = (container, clientX, clientY) => {
   if (!container || typeof container.querySelectorAll !== "function") return null;
   const nodes = container.querySelectorAll(DISABLED_TIP_SEL);
@@ -166,7 +184,11 @@ export const findDisabledTipAtPoint = (container, clientX, clientY) => {
 
 const ICON_BTN_A11Y_SEL = 'button, a, [role="button"], input[type="checkbox"], input[type="radio"]';
 
-/** 迁移并移除单个元素的原生 title，纯图标/纯符号按钮同步回填 aria-label 保障无障碍 */
+/**
+ * 迁移并移除单个元素的原生 `title` 至 `data-qs-tip`，对纯图标/纯符号按钮自动回填无障碍 `aria-label`。
+ *
+ * @param {Element|null} el - 待处理节点
+ */
 export const stripOneTitle = (el) => {
   if (!el || el.tagName === "IFRAME") return;
   const raw = el.getAttribute?.("title");
@@ -242,7 +264,9 @@ const bindPointerListeners = () => {
   }, { passive: true });
 };
 
-/** 全局挂载单源头即时 Tooltip 监听（在 app.js 启动时调用一次） */
+/**
+ * 全局初始化单源头即时 Tooltip 监听（由 `native-controls.js` 启动时幂等调用一次）。
+ */
 export const initGlobalTooltips = () => {
   if (initialized || typeof document === "undefined") return;
   initialized = true;
@@ -264,9 +288,17 @@ export const initGlobalTooltips = () => {
   document.addEventListener("focusout", hideTooltip);
   document.addEventListener("pointerdown", hideTooltip, { capture: true, passive: true });
   document.addEventListener("keydown", hideTooltip, { capture: true, passive: true });
-  window.addEventListener("scroll", hideTooltip, { capture: true, passive: true });
-  window.addEventListener("resize", hideTooltip, { passive: true });
-  window.addEventListener("blur", hideTooltip);
   window.addEventListener("qs:route-changed", hideTooltip);
-  document.addEventListener("qs:popover-open", hideTooltip);
+  bindFloatingDismiss({
+    isOpen: () => Boolean(activeTarget || (tipEl && !tipEl.hidden)),
+    getPopover: () => tipEl,
+    onClose: hideTooltip,
+    pointerOutside: false,
+    escape: false,
+    hashchange: false,
+    scroll: true,
+    resize: true,
+    blur: true,
+    popoverMutex: true
+  });
 };

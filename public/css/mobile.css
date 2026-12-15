@@ -80,7 +80,7 @@
   .qs-date-spin { width: 56px; height: 34px; padding: 0 4px; font-size: 16px; }
   .pert-mini-in { min-width: 56px; }
   :where(.qs-select-trigger, .qs-date-trigger) { min-width: 0; max-width: 100%; }
-  textarea {
+  :where(textarea) {
     width: 100%;
     max-width: 100% !important;
     resize: vertical;

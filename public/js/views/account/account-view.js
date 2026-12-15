@@ -13,6 +13,7 @@ import { resolveEffectiveTheme } from "../../features/appearance/appearance.js";
 import { findThemeMeta, FONT_SCALES } from "../../features/appearance/theme-presets.js";
 import { getEggSnapshot, openEasterCatalogModal } from "../../features/easter/easter-catalog.js";
 import { renderAvatarCircle } from "../../features/shell/site-shell.js";
+import { renderSwitchHtml } from "../../ui/controls.js";
 import { openFormDialog } from "../../ui/dialog.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
@@ -102,7 +103,7 @@ const renderProfileTabHtml = (user, ctx) => {
             <label class="acct-goal-input"><input type="number" id="acct-goal-m" min="1" max="600" value="30" aria-label="每日学习时长目标（分/天）"><span>分/天</span></label>
             <button type="button" id="acct-goal-save" class="qs-btn qs-btn--secondary qs-btn--sm">保存</button>
           </span>
-          <label class="qs-toggle" title="启用或关闭每日学习目标"><input id="acct-goal-enabled" class="qs-toggle-input" type="checkbox" aria-label="启用或关闭每日学习目标"><span class="qs-toggle-track" aria-hidden="true"></span></label>
+          ${renderSwitchHtml({ id: "acct-goal-enabled", title: "启用或关闭每日学习目标", variant: "inline" })}
         </div>
       </div>
       <label class="acct-pref-row">
@@ -110,14 +111,14 @@ const renderProfileTabHtml = (user, ctx) => {
           <strong>答对自动切换下一题</strong>
           <span class="muted-text">单选与判断题答对后自动跳到下一题，加快连续刷题节奏。</span>
         </div>
-        <span class="qs-toggle"><input id="acct-auto-next" class="qs-toggle-input" type="checkbox" ${s.autoNext !== false ? "checked" : ""}><span class="qs-toggle-track" aria-hidden="true"></span></span>
+        ${renderSwitchHtml({ id: "acct-auto-next", checked: s.autoNext !== false, variant: "inline" })}
       </label>
       <label class="acct-pref-row">
         <div class="acct-pref-text">
           <strong>默认随机打乱选项顺序</strong>
           <span class="muted-text">每次进入刷题时自动打乱 A/B/C/D 选项位置，避免机械记选项字母。</span>
         </div>
-        <span class="qs-toggle"><input id="acct-shuffle-opts" class="qs-toggle-input" type="checkbox" ${s.shuffleOptions ? "checked" : ""}><span class="qs-toggle-track" aria-hidden="true"></span></span>
+        ${renderSwitchHtml({ id: "acct-shuffle-opts", checked: Boolean(s.shuffleOptions), variant: "inline" })}
       </label>
       <div class="acct-row">
         <div class="acct-row-text">
@@ -137,7 +138,7 @@ const renderProfileTabHtml = (user, ctx) => {
           <strong>有版本或题目更新时自动弹出提示</strong>
           <span class="muted-text">默认关闭（仅页脚版本号红点提醒）；开启后有新内容会自动弹窗。</span>
         </div>
-        <span class="qs-toggle"><input id="acct-auto-updates" class="qs-toggle-input" type="checkbox" ${s.autoPopupUpdates ? "checked" : ""}><span class="qs-toggle-track" aria-hidden="true"></span></span>
+        ${renderSwitchHtml({ id: "acct-auto-updates", checked: Boolean(s.autoPopupUpdates), variant: "inline" })}
       </label>
       <label class="acct-pref-row ${canHideRank ? "" : "is-disabled"}">
         <div class="acct-pref-text">
@@ -147,7 +148,7 @@ const renderProfileTabHtml = (user, ctx) => {
           </div>
           <span class="muted-text">${canHideRank ? "开启后他人看到的为匿名代号，你自己的视角仍显示真名。" : "当前组织策略已要求排行榜实名展示，无法隐藏姓名。"}</span>
         </div>
-        <span class="qs-toggle"><input id="acct-hide" class="qs-toggle-input" type="checkbox" ${user.hideLeaderboard ? "checked" : ""} ${canHideRank ? "" : "disabled"}><span class="qs-toggle-track" aria-hidden="true"></span></span>
+        ${renderSwitchHtml({ id: "acct-hide", checked: Boolean(user.hideLeaderboard), disabled: !canHideRank, variant: "inline" })}
       </label>
       <div class="acct-row">
         <div class="acct-row-text">

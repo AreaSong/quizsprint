@@ -3,12 +3,13 @@ import { aiRequest, apiRequest, buildBankOptionsHtml, escapeHtml, getBankPractic
 import { storageGet, storageGetJson, storageSet, storageSetJson } from "../../core/storage.js";
 import { mountViewScope } from "../../core/view-host.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
+import { bindFloatingDismiss } from "../../ui/floating.js";
 import { renderSearchEasterCard } from "../../features/easter/easter-eggs.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
 import { startStudyTracker } from "../../features/shell/study-tracker.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
-import { renderPaneHtml } from "../../ui/surfaces.js";
+import { notifyPopoverOpen, renderPaneHtml } from "../../ui/surfaces.js";
 import { openQuestionEditorModal } from "./question-editor-modal.js";
 import { extractCoreQuestionQuery, formatFullQuestionCopyText, renderPagerHtml, renderSearchItemHtml } from "./search-helpers.js";
 
@@ -153,7 +154,10 @@ export const renderSearchView = (container, ctx) => {
         `).join("")}
       </div>
     `;
-    if (keepOpen && !inputEl.value.trim()) histPopEl.hidden = false;
+    if (keepOpen && !inputEl.value.trim()) {
+      notifyPopoverOpen(histPopEl, inputWrapEl);
+      histPopEl.hidden = false;
+    }
   };
 
   const maybeOpenHistPop = () => {
@@ -320,9 +324,16 @@ export const renderSearchView = (container, ctx) => {
     const b = e.target.closest(".js-search-hist");
     if (b) { inputEl.value = b.dataset.kw; hideHistPop(); runSearch({ resetPage: true }); }
   }, { signal });
-  document.addEventListener("click", (e) => {
-    if (!histPopEl.hidden && !inputWrapEl?.contains(e.target)) hideHistPop();
-  }, { signal });
+  bindFloatingDismiss({
+    isOpen: () => !histPopEl.hidden,
+    getPopover: () => histPopEl,
+    getAnchor: () => inputWrapEl,
+    onClose: hideHistPop,
+    escape: false,
+    scroll: false,
+    resize: false,
+    signal
+  });
   toggleAllBtn.addEventListener("click", () => {
     const items = [...listEl.querySelectorAll(".search-item")];
     const shouldOpen = !items.every((d) => d.open);

@@ -40,7 +40,14 @@ const renderIcon = (name = "search", size = 14) => {
 
 const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-const highlightMatch = (text, terms) => {
+/**
+ * 将匹配搜索关键词的片段包上 `<mark class="qs-sbox-hl">` 安全高亮标记。
+ *
+ * @param {string} text - 待高亮原文本
+ * @param {string[]} terms - 已拆分的小写搜索词数组
+ * @returns {string} 安全转义后的高亮 HTML
+ */
+export const highlightMatch = (text, terms) => {
   const raw = String(text ?? "");
   if (!raw || !terms.length) return escapeHtml(raw);
   const re = new RegExp(`(${terms.map(escapeRegex).join("|")})`, "ig");
@@ -49,7 +56,15 @@ const highlightMatch = (text, terms) => {
   )).join("");
 };
 
-const scoreAndFilterItems = (items, query, maxItems) => {
+/**
+ * 按精确匹配 > 前缀匹配 > 标题包含 > 关键词包含的权重对联想候选项打分排序并截断。
+ *
+ * @param {Array<object>} items - 候选列表
+ * @param {string} query - 用户输入词
+ * @param {number} [maxItems=8] - 最多返回条数
+ * @returns {Array<object>} 排序后的候选子集
+ */
+export const scoreAndFilterItems = (items, query, maxItems = 8) => {
   const list = Array.isArray(items) ? items : [];
   const q = String(query || "").trim().toLowerCase();
   if (!q) return list.slice(0, maxItems);
@@ -154,6 +169,21 @@ const createPopElement = (minWidth) => {
 
 /**
  * 为任意搜索框挂载 Spotlight 风格即时联想、行内灰字补全与柔和清除按钮。
+ *
+ * @param {HTMLInputElement|null} input - 目标搜索输入框（重复挂载幂等返回已有控制器）
+ * @param {object} opts - 挂载配置
+ * @param {(query: string) => (Array<object>|Promise<Array<object>>)} opts.getItems - 同步或异步候选项源
+ * @param {(item: object, input: HTMLInputElement) => void} [opts.onSelect] - 选中候选回调（默认派发 `input`/`change`）
+ * @param {(input: HTMLInputElement) => void} [opts.onClear] - 清空按钮回调（默认派发 `input`/`change`）
+ * @param {string} [opts.emptyTitle="推荐快捷检索"] - 空关键字时浮层顶栏标题
+ * @param {string} [opts.emptyText="无直接匹配项，按回车执行自由检索"] - 无匹配项兜底文案
+ * @param {string} [opts.defaultHint="回车选中"] - 行内灰字尾随操作提示
+ * @param {number} [opts.maxItems=8] - 最多展示候选条数
+ * @param {number} [opts.minWidth=300] - 悬浮面板最小宽度 px
+ * @param {boolean} [opts.showOnFocus=true] - 聚焦且输入为空时是否自动展开推荐
+ * @param {boolean} [opts.fillOnSelect=true] - 选中后是否自动回填输入框值
+ * @param {AbortSignal} [opts.signal] - 视图生命周期信号（卸载时自动移除面板与监听）
+ * @returns {{ open: () => Promise<void>, close: () => void, refresh: (o?: { openIfReady?: boolean }) => Promise<void>, syncClear: () => void } | null}
  */
 export const attachSearchSuggest = (input, {
   getItems,
@@ -392,7 +422,7 @@ export const attachSearchSuggest = (input, {
     onScroll: () => positionPop(),
     pointerOutside: false,
     escape: false,
-    hashchange: false,
+    hashchange: true,
     popoverMutex: true,
     signal
   });

@@ -1,5 +1,6 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
+import { renderCheckChipHtml } from "../../ui/controls.js";
 
 const TIER_LABELS = {
   root: { label: "L0 根密钥", cls: "qs-tag--bad" },
@@ -78,7 +79,7 @@ export const openApiKeyLogsModal = async ({ keyId = "", keyName = "" } = {}) => 
             <option value="user">L3 学员个人</option>
           </select>
           <input id="akl-kw" type="search" placeholder="筛选密钥名 / 身份 / 接口 / IP…" style="flex:1;min-width:180px;">
-          <label class="sec-check-chip"><input id="akl-denied" type="checkbox"><span>仅看拦截 (4xx/5xx)</span></label>
+          ${renderCheckChipHtml({ id: "akl-denied", label: "仅看拦截 (4xx/5xx)", className: "sec-check-chip" })}
           ${filterKeyId ? '<button type="button" id="akl-clear-key" class="qs-btn qs-btn--ghost qs-btn--sm">查看全部 Key</button>' : ""}
           <button type="button" id="akl-refresh" class="qs-btn qs-btn--secondary qs-btn--sm">刷新</button>
         </div>

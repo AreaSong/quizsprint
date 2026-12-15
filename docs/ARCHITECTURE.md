@@ -81,7 +81,7 @@ AI 和安全 Webhook 共用 `lib/services/outbound-http.mjs` 执行地址校验�
   - `view-host.js`（`mountViewScope`：切换路由自动 `AbortController.abort()` 并执行 `onCleanup`）
   - `client-rum.js`（全站静默 JS/Promise/资源异常捕获与 TTFB/FCP/LCP/API 耗时无感上报）
 - **组件层 `public/js/ui/`**：由浮层/接管原语、声明式控件原语与全局自动接管器三层构成（详见下方 5.1 节）。
-- **样式层叠顺序**（由 `scripts/repo-ui-checks.mjs` 的 `[UI_CSS_LOAD_ORDER]` 强校验）：`main.css` → `ui-tokens.css` → `ui-kit.css` → `ui-surfaces.css` → `ui-controls.css` → `ui-popovers.css` → `layout.css` / `views.css` / 业务模块样式（含 `admin.css` / `system.css`）→ `themes.css`（18 套双色主题 + 360° 环形色轮）→ `appearance-drawer.css` / `motion.css` / `stats.css` / `security.css` / `device-profiles.css` / `security-ops.css` / `search-suggest.css` / `org-graph.css` / `easter.css` / `about.css` / `docs.css` / `todo-float.css` / `todo-workspace.css` → `mobile.css` / `mobile-views.css`（始终位于层叠最末以保证窄屏覆写生效）。
+- **样式层叠顺序**（由 `scripts/repo-ui-checks.mjs` 的 `[UI_CSS_LOAD_ORDER]` 强校验）：`main.css` → `ui-tokens.css` → `ui-kit.css` → `ui-surfaces.css` → `ui-controls.css` → `ui-popovers.css` → `search-suggest.css` → `layout.css` / `views.css` / 业务模块样式（`subjects.css` / `practice-extra.css` / `se-lab.css` / `admin.css` / `system.css` / `appearance-drawer.css` / `motion.css` / `stats.css` / `security.css` / `device-profiles.css` / `security-ops.css` / `org-graph.css` / `easter.css` / `about.css` / `docs.css` / `todo-float.css` / `todo-workspace.css`）→ `themes.css`（18 套双色主题 + 360° 环形色轮）→ `mobile.css` → `mobile-views.css`（始终位于层叠最末以保证窄屏覆写生效）。
 
 ### 5.1 前端单源头 UI 控件底座与接管机制
 
@@ -104,11 +104,12 @@ public/js/app.js 启动
 
 | 层级 | 模块 / 样式文件 | 核心职责 | 可覆写 / 扩展约定 |
 |---|---|---|---|
-| 浮层定位原语 | `public/js/ui/floating.js` | `getViewportRect`、`computeFloatingPos`、`bindFloatingDismiss` | `placement`/`align`/`gap`/`pad`/`maxHeight`/`flipRequireFit`/`onResize`/`onScroll`/`signal` |
-| 控件接管底座 | `public/js/ui/control-enhancer.js` | `syncTriggerCommon`、`hideNativeControl`、`ensureTriggerMounted`、`patchPrototypeProperty`、`createControlObserver` | `match`/`enhance`/`attributeFilter`/`styleKeys`/`onMutations`/`onFormReset` |
-| 声明式控件原语 | `public/js/ui/controls.js` | `renderSwitchHtml`、`renderCheckboxHtml`、`renderCheckChipHtml`、`renderRadioGroupHtml`、`renderBtnHtml`、`renderIconBtnHtml`、`renderDisclosureHtml`、`buildHtmlAttrs` | `variant`/`size`/`className`/`inputClass`/`attrs`/`renderLabel`；图标按钮强校验 `title`/`tip` |
+| 浮层定位原语 | `public/js/ui/floating.js` | `getViewportRect`、`computeFloatingPos`、`bindFloatingDismiss` | `placement`/`align`/`gap`/`pad`/`maxHeight`/`flipRequireFit`/`isSamePopover`/`onResize`/`onScroll`/`signal` |
+| 控件接管底座 | `public/js/ui/control-enhancer.js` | `syncTriggerCommon`、`hideNativeControl`、`ensureTriggerMounted`、`bindNativeProxyEvents`、`createTriggerCleanup`、`patchPrototypeProperty`、`createControlObserver` | `match`/`enhance`/`attributeFilter`/`styleKeys`/`canOpen`/`onMutations`/`onFormReset` |
+| 声明式控件原语 | `public/js/ui/controls.js` | `renderSwitchHtml`、`renderCheckboxHtml`、`renderCheckChipHtml`、`renderRadioGroupHtml`、`renderBtnHtml`、`renderIconBtnHtml`、`renderDisclosureHtml`、`buildHtmlAttrs` | `variant`/`size`/`className`/`inputClass`/`attrs`/`wrapAttrs`/`renderLabel`；图标按钮强校验 `title`/`tip` |
 | 容器与展示原语 | `surfaces.js`、`primitives.js`、`menu.js`、`dialog.js`、`ticker.js`、`icons.js` | 三段面板、页签、分段条、数据条、气泡菜单、模态确认/表单弹窗、灯箱、跑马灯、SVG 图标 | 通过 `className`、`variant`、`size`、`items`、`signal` 按需覆写 |
-| 全局自动接管器 | `native-controls.js` 挂载 `nice-select.js`、`date-picker.js`、`datalist-enhance.js`、`tooltip.js`、`form-validation.js` | 自动消除浏览器原生 select/date/datalist/title/校验气泡差异，保持原生 DOM 与事件 100% 兼容 | `data-native-select` / `data-native-date` 跳过接管；`data-qs-tip` 自定义提示 |
+| 全局自动接管器 | `native-controls.js` 挂载 `nice-select.js`、`date-picker.js`（纯算法拆至 `date-picker-utils.js`）、`datalist-enhance.js`、`tooltip.js`、`form-validation.js` | 自动消除浏览器原生 select/date/datalist/title/校验气泡差异，保持原生 DOM 与事件 100% 兼容 | `data-native-select` / `data-native-date` 跳过接管；`data-qs-tip` 自定义提示 |
+| 静态防退化门禁 | `scripts/repo-ui-checks.mjs`（接入 `npm run check`） | 自动拦截 `accent-color`、业务 CSS 重复 `appearance: none` 复选/单选、重复 `::-webkit-details-marker`、未排除非文本控件的裸 `input`、样式表层叠顺序错乱或遗漏 `ui-*.css` 引入，以及缺失 `title`/`data-qs-tip` 的 `.qs-btn--icon` 按钮 | `controls.js` / `menu.js` 内部模板豁免，其余前端视图零豁免强制校验 |
 | 交互增强组件 | `hover-card.js`、`search-suggest.js`、`org-picker.js`、`markdown.js`、`qrcode-svg.js` | 60ms 悬浮详情卡、Spotlight 联想搜索、四级组织筛选树、安全 Markdown/数学公式、二维码 SVG | 均支持 `signal` 随视图销毁自动清理 |
 | 基础样式底座 | `ui-controls.css` + `ui-popovers.css` | checkbox/radio/switch/check-chip/range/details/autofill/invalid + select/date/dl/tooltip 浮层 | 基础控件用 `:where(...)` 低权重与 `--qs-check-size` 变量；浮层层级 `menu(1315) < select(1320) < date/dl(1325) < hover-card(1350) < search-suggest(1380) < tooltip(1420)` |
 

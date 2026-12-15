@@ -4,8 +4,9 @@ import { bindTodoStageActions, copyTextSafe } from "../../features/shell/todo-ac
 import { closeTodoFloat, toggleTodoFloat } from "../../features/shell/todo-float.js";
 import { parseTodoDocument } from "../../features/shell/todo-render.js";
 import { openFormDialog } from "../../ui/dialog.js";
+import { bindFloatingDismiss } from "../../ui/floating.js";
 import { renderSegmentedHtml } from "../../ui/primitives.js";
-import { notifyPopoverOpen, onOtherPopoverOpen } from "../../ui/surfaces.js";
+import { notifyPopoverOpen } from "../../ui/surfaces.js";
 import { bindWorkspaceStageEvents, buildWorkspaceSidebarHtml, renderWorkspaceStageHtml } from "./todo-board.js";
 import { bindInsightsEvents, renderInsightsPanelHtml } from "./todo-insights.js";
 import { openTodoRemoteConfigModal } from "./todo-remote-modal.js";
@@ -98,10 +99,15 @@ export const renderTodoView = async (container, ctx) => {
     filterPop.hidden = true;
     filterBtn.setAttribute("aria-expanded", "false");
   };
-  onOtherPopoverOpen(() => filterPop, closeFilterPop, signal);
-  document.addEventListener("click", (e) => {
-    if (!filterPop.hidden && !container.querySelector("#qtp-filter-anchor")?.contains(e.target)) closeFilterPop();
-  }, { signal });
+  bindFloatingDismiss({
+    isOpen: () => !filterPop.hidden,
+    getPopover: () => filterPop,
+    getAnchor: () => container.querySelector("#qtp-filter-anchor"),
+    onClose: closeFilterPop,
+    scroll: false,
+    resize: false,
+    signal
+  });
 
   const syncFilterUi = () => {
     const hasFilter = Boolean(state.label || state.milestone);

@@ -277,8 +277,7 @@
 .qti-shot-card { position: relative; display: inline-flex; }
 .qti-shot-empty { width: 100%; padding: 10px; text-align: center; font-size: 0.74rem; border: 1px dashed var(--line); border-radius: 8px; background: var(--surface); }
 .qti-more { border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--surface) 65%, transparent); }
-.qti-more-sum { list-style: none; padding: 9px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; font-size: 0.78rem; font-weight: 600; color: var(--ink); }
-.qti-more-sum::-webkit-details-marker { display: none; }
+.qti-more-sum { padding: 9px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; font-size: 0.78rem; font-weight: 600; color: var(--ink); }
 .qti-more-sum::after {
   content: ""; width: 6px; height: 6px; flex: none;
   border-right: 1.7px solid var(--muted); border-bottom: 1.7px solid var(--muted);

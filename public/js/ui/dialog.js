@@ -13,6 +13,7 @@
  * ```
  */
 import { escapeHtml } from "../api.js";
+import { renderCheckboxHtml, renderSwitchHtml } from "./controls.js";
 
 const renderFieldHtml = (f) => {
   const id = `dlg_f_${f.name}`;
@@ -31,23 +32,20 @@ const renderFieldHtml = (f) => {
       <div>
         <div style="font-size:0.8125rem;font-weight:600;margin-bottom:6px;">${escapeHtml(f.label)}</div>
         <div style="max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surface-soft);">
-          ${(f.options || []).map((o) => `
-            <label class="row-gap" style="flex-direction:row;font-weight:400;cursor:pointer;">
-              <input type="checkbox" name="${escapeHtml(f.name)}" value="${escapeHtml(o.value)}" ${selected.has(String(o.value)) ? "checked" : ""}>
-              <span>${escapeHtml(o.label)}</span>
-            </label>
-          `).join("")}
+          ${(f.options || []).map((o) => renderCheckboxHtml({
+            name: f.name,
+            value: o.value,
+            label: o.label,
+            checked: selected.has(String(o.value)),
+            className: "row-gap",
+            attrs: ""
+          })).join("")}
         </div>
       </div>
     `;
   }
   if (f.type === "checkbox") {
-    return `
-      <label class="switch-row" style="cursor:pointer;">
-        <span>${escapeHtml(f.label)}</span>
-        <input id="${id}" name="${escapeHtml(f.name)}" type="checkbox" ${f.value ? "checked" : ""}>
-      </label>
-    `;
+    return renderSwitchHtml({ id, name: f.name, label: f.label, checked: Boolean(f.value), variant: "row" });
   }
   if (f.type === "textarea") {
     const rows = Math.max(3, Math.min(20, Number(f.rows) || 6));
@@ -193,7 +191,12 @@ const LIGHTBOX_IMG_SELECTOR = "img.q-img, .md-content img, .answer-img-wrap img,
 
 const SAFE_LIGHTBOX_URL_RE = /^(?:\/(?:uploads|api\/admin\/todo\/assets)\/|https?:\/\/|data:image\/(?:png|jpeg|jpg|webp|gif);base64,)/i;
 
-/** 打开全屏图片放大灯箱，支持适应屏幕与 1:1 原图尺寸切换 */
+/**
+ * 打开全屏图片放大灯箱，校验白名单协议并支持适应屏幕与 1:1 原图尺寸切换。
+ *
+ * @param {string} src - 图片 URL（仅放行 `/uploads/`、待办附件接口、`http(s)` 或安全 `data:image/*`）
+ * @param {string} [alt=""] - 标题与图片替代文本
+ */
 export const openImageLightbox = (src, alt = "") => {
   const cleanSrc = String(src || "").trim();
   if (!cleanSrc || !SAFE_LIGHTBOX_URL_RE.test(cleanSrc)) return;
@@ -240,7 +243,9 @@ const closeBackdrop = (backdrop) => {
   backdrop.hidden = true;
 };
 
-/** 统一支持全站弹窗点击遮罩空白处与按 Esc 退出 */
+/**
+ * 全局初始化模态弹窗遮罩空白处点击关闭、最顶层 `Escape` 退出、交互实验快捷打开与配图灯箱委托（幂等）。
+ */
 export const initGlobalModalDismiss = () => {
   if (modalDismissInited) return;
   modalDismissInited = true;

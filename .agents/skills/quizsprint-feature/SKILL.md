@@ -33,9 +33,9 @@ description: 在 QuizSprint 仓库中新增产品功能、后端接口、前端�
    - 视图入口首行从 `mountViewScope("<name>")` 解构 `signal`，有需要释放的副作用时同时解构 `onCleanup`。
    - 复用容器和全局监听传 `{ signal }`，异步完成后先确认视图仍有效再渲染或触发回调，定时器和外部控制器随视图释放。静态门禁检查 `signal` 捕获，快切回归验证旧响应无法覆盖当前页面。
 3. **UI 单源头与存储红线（门禁强校验）**：
-   - 复用 `public/js/ui/` 单源头底座与 `ui-controls.css` / `ui-popovers.css` / `ui-kit.css`，严禁私造重复 checkbox/radio/switch/select/date/tooltip 样式，严禁使用 `accent-color`，严禁在业务 CSS 编写未排除 `checkbox/radio/range` 的裸 `input` 样式。
+   - 复用 `public/js/ui/` 单源头底座与 `ui-controls.css` / `ui-popovers.css` / `ui-kit.css`，严禁私造重复 checkbox/radio/switch/select/date/tooltip 样式，严禁使用 `accent-color`，严禁在 `ui-controls.css` 之外重复声明 `::-webkit-details-marker`，严禁在业务 CSS 编写未排除 `checkbox/radio/range` 的裸 `input` 样式。
    - 严禁原生 `alert` / `confirm` / `prompt`；严禁直调 `localStorage` / `sessionStorage`（统一走 `public/js/core/storage.js`）；严禁绕过 `escapeHtml` 拼接未转义用户输入。
-   - 纯图标 / 纯符号按钮必须带中文 `title`（或经 `renderIconBtnHtml` 传 `title`/`tip`）以与 `tooltip.js` 和 `aria-label` 联动。
+   - 纯图标 / 纯符号按钮必须带中文 `title`（或经 `renderIconBtnHtml` 传 `title`/`tip`）以与 `tooltip.js` 和 `aria-label` 联动（缺失 `title`/`data-qs-tip` 的 `.qs-btn--icon` 静态按钮会被 `npm run check` `[UI_ICON_BTN_TITLE]` 直接拦截）。
    - 样式必须适配全套浅色/护眼/深色底色（使用 CSS 变量 `--surface` / `--line` / `--ink` / `--accent` 等，避免写死纯白/纯黑）。
 
 ### 前端 UI 控件选型与覆写速查表
@@ -43,17 +43,17 @@ description: 在 QuizSprint 仓库中新增产品功能、后端接口、前端�
 |---|---|---|---|
 | 通高三段面板 / 二级页签 | `surfaces.js`: `renderPaneHtml` / `renderTabsHtml`（`.qs-pane` / `.qs-tabs`） | `headClass`、`bodyClass`、`dataAttr`、`btnClass` | — |
 | 分段切换 / 数据条 / 空状态 | `primitives.js`: `renderSegmentedHtml` / `renderStatStripHtml` / `renderEmptyStateHtml` | `scrollable`、`dataAttr`、`tone`、`actionHtml` | — |
-| 滑动开关（行内 / 设置行 / 胶囊） | `controls.js`: `renderSwitchHtml`（`.qs-toggle` / `.switch-row` / `.qs-switch-chip`） | `variant` (`inline`/`row`/`chip`)、`size` (`sm`/`md`)、`desc`、`inputClass`、`attrs`、`renderLabel` | CSS 单源头 |
-| 复选框 / 勾选筛选胶囊 | `controls.js`: `renderCheckboxHtml` / `renderCheckChipHtml`（`.qs-check` / `.qs-check-chip`） | `bare`、`size` (`sm`/`md`)、`--qs-check-size`、`inputClass`、`title`、`attrs`、`renderLabel` | CSS 单源头 |
-| 单选组 | `controls.js`: `renderRadioGroupHtml`（`.qs-radio-group`） | `variant` (`list`/`chip`/`seg`)、`size`、`itemClass`、`renderLabel` | CSS 单源头 |
+| 滑动开关（行内 / 设置行 / 胶囊） | `controls.js`: `renderSwitchHtml`（`.qs-toggle` / `.switch-row` / `.qs-switch-chip`） | `variant` (`inline`/`row`/`chip`)、`size` (`sm`/`md`)、`desc`、`inputClass`、`attrs`、`wrapAttrs`、`renderLabel` | CSS 单源头 |
+| 复选框 / 勾选筛选胶囊 | `controls.js`: `renderCheckboxHtml` / `renderCheckChipHtml`（`.qs-check` / `.qs-check-chip`） | `bare`、`size` (`sm`/`md`)、`--qs-check-size`、`inputClass`、`title`、`attrs`、`wrapAttrs`、`renderLabel` | CSS 单源头 |
+| 单选组 | `controls.js`: `renderRadioGroupHtml`（`.qs-radio-group`） | `variant` (`list`/`chip`/`seg`)、`size`、`itemClass`、`wrapAttrs`、`renderLabel` | CSS 单源头 |
 | 标准按钮 / 纯图标按钮 | `controls.js`: `renderBtnHtml` / `renderIconBtnHtml`（`.qs-btn` / `.qs-btn--icon`） | `variant`、`size`、`icon`、`symbol`、`title`/`tip`（图标按钮必填）、`attrs` | `tooltip.js` 自动接管 |
 | 折叠块 | `controls.js`: `renderDisclosureHtml`（`<details>` / `.qs-disclosure`） | `open`、`summaryHtml`、`className`、`attrs` | CSS 自动旋转箭头 |
 | 气泡操作菜单 | `menu.js`: `renderActionMenuHtml` + `bindActionMenus` | `align` (`left`/`right`)、`iconOnly`、`variant`、`items`、`signal` | `floating.js` 自动防溢出 |
 | 确认 / 表单弹窗 / 灯箱 | `dialog.js`: `openConfirmDialog` / `openFormDialog` / `openImageLightbox` | `danger`、`threeState`、`fields`、`maxWidth` | 遮罩与 `Esc` 全局收起 |
 | 下拉框 / 日期时间 / 联想输入 / 校验 | 原生 `<select>`、`<input type="date|datetime-local">`、`<input list>`、`<form>` | 跳过接管分别加 `data-native-select` / `data-native-date`；局部样式通过业务类名覆写 `:where(.qs-*-trigger)` | **`native-controls.js` 全站自动接管** |
 | 即时提示 / 60ms 悬浮卡 / 搜索联想 | `title` 或 `data-qs-tip`、`hover-card.js` (`attachHoverCard`)、`search-suggest.js` (`attachSearchSuggest`) | 末尾 `(快捷键)` 自动渲染 `<kbd>`；`width`、`delayMs`、`getItems`、`minWidth`、`signal` | `tooltip.js` 自动剥离原生 `title` |
-| 自定义弹出层定位与收起 | `floating.js`: `computeFloatingPos` + `bindFloatingDismiss` | `placement` (`bottom`/`top`/`left`/`right`)、`align`、`gap`、`pad`、`maxHeight`、`onResize`、`signal` | 统一 `qs:popover-open` 互斥 |
-| 新增原生控件接管器 | `control-enhancer.js`: `createControlObserver` + `syncTriggerCommon` | `match`、`enhance`、`attributeFilter`、`styleKeys`、`onFormReset` | 经 `native-controls.js` 挂载 |
+| 自定义弹出层定位与收起 | `floating.js`: `computeFloatingPos` + `bindFloatingDismiss` | `placement` (`bottom`/`top`/`left`/`right`)、`align`、`gap`、`pad`、`maxHeight`、`isSamePopover`、`onResize`、`signal` | 统一 `qs:popover-open` 互斥 |
+| 新增原生控件接管器 | `control-enhancer.js`: `createControlObserver` + `syncTriggerCommon` + `bindNativeProxyEvents` + `createTriggerCleanup` | `match`、`enhance`、`attributeFilter`、`styleKeys`、`canOpen`、`onFormReset` | 经 `native-controls.js` 挂载 |
 
 4. **交付前 UI 专项自检**：确认无新增浏览器原生控件残留、纯图标/纯符号按钮均带中文 `title`/`tip`、浮层与表单控件均复用上述单源头模块而非重复造轮子。
 5. **E2E 关键 DOM 契约**：修改题库中心、个人中心、学习统计、组织与会话管理页面时，保留 `docs/ARCHITECTURE.md` 中列出的 E2E 核心选择器。

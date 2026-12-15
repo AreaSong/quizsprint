@@ -1,4 +1,5 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
+import { renderCheckChipHtml } from "../../ui/controls.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { mountOrgTreeMultiPicker } from "../../ui/org-picker.js";
 import { openApiKeyLogsModal } from "./api-key-logs-modal.js";
@@ -25,12 +26,15 @@ const renderScopeCheckboxes = (scopes, selectedSet, tier) => {
     <div style="margin-bottom:6px;">
       <div class="muted-text" style="font-size:0.74rem;font-weight:600;margin-bottom:4px;">${escapeHtml(grp)}</div>
       <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-        ${list.map((s) => `
-          <label class="sec-check-chip" title="${escapeHtml(s.desc)}" style="font-size:0.76rem;padding:3px 8px;">
-            <input type="checkbox" class="js-sk-scope" value="${escapeHtml(s.id)}" ${selectedSet.has(s.id) ? "checked" : ""}>
-            <span>${escapeHtml(s.label)}</span>
-          </label>
-        `).join("")}
+        ${list.map((s) => renderCheckChipHtml({
+          inputClass: "js-sk-scope",
+          value: s.id,
+          checked: selectedSet.has(s.id),
+          label: s.label,
+          title: s.desc,
+          size: "sm",
+          className: "sec-check-chip"
+        })).join("")}
       </div>
     </div>
   `).join("");

@@ -216,10 +216,6 @@ body.is-resizing, body.is-resizing * { cursor: col-resize !important; user-selec
 .ans-analysis-tag::after { content: "·"; margin-left: 5px; opacity: 0.55; }
 .ans-analysis-text { min-width: 0; color: var(--muted); }
 .ans-analysis-rich { margin-top: 4px; color: var(--muted); }
-.cl-chip { display: inline-flex; align-items: center; gap: 6px; }
-.cl-chip-time { font-size: 0.6875rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
-.cl-float-pop-title { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.cl-float-pop-time { font-size: 0.7188rem; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* 数学公式、代码块头部与全局 AI 抽屉 */
 .md-math-inline { font-family: "Times New Roman", Georgia, serif; background: var(--surface-soft); padding: 1px 5px; border-radius: 4px; font-size: 0.96em; }

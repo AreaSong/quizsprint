@@ -6,6 +6,7 @@ import {
   shanghaiNowParts,
   shanghaiToday
 } from "../../core/shanghai-time.js";
+import { renderCheckChipHtml } from "../../ui/controls.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 
 const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
@@ -314,10 +315,13 @@ export const buildAutoBackupCardHtml = ({ backups = [], config = {}, resolvedDir
       ` : ""}
 
       <form id="sys-bak-cfg-form" class="sys-bak-form stack-form" ${showConfig ? "" : "hidden"}>
-        <label class="sec-check-chip" style="align-self:flex-start;">
-          <input id="bak-cfg-enabled" type="checkbox" ${enabled ? "checked" : ""}>
-          <span>开启服务端定时自动备份（按周期自动滚动写入）</span>
-        </label>
+        ${renderCheckChipHtml({
+          id: "bak-cfg-enabled",
+          label: "开启服务端定时自动备份（按周期自动滚动写入）",
+          checked: enabled,
+          className: "sec-check-chip",
+          wrapAttrs: { style: "align-self:flex-start;" }
+        })}
         <div class="sys-bak-fields ${enabled ? "" : "is-off"}">
           <div class="row-gap" style="flex-wrap:wrap;">
             <label style="flex:0.8;min-width:92px;"><span>间隔（小时）</span><input id="bak-cfg-interval" type="number" min="1" max="720" step="1" value="${escapeHtml(String(interval))}" ${enabled ? "" : "disabled"} required></label>

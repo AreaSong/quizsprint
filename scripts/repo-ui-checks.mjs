@@ -3,7 +3,9 @@
  * 1. [CSS_ACCENT_COLOR] 禁止新增 `accent-color`，统一使用 ui-controls.css 自定义主题控件；
  * 2. [CSS_DUPLICATE_CHECKBOX] 禁止在 ui-controls.css 之外对 checkbox/radio 重复手写 `appearance: none`；
  * 3. [CSS_BARE_INPUT] 禁止在公共或业务 CSS 中对裸 `input` 施加尺寸/边框/背景样式而未排除 checkbox/radio/range；
- * 4. [UI_CSS_LOAD_ORDER] 校验 public/index.html 中核心 UI 样式底座严格按层叠契约顺序加载。
+ * 4. [UI_CSS_LOAD_ORDER] 校验 public/index.html 中核心 UI 样式底座（含 search-suggest/themes/mobile-views）严格按层叠契约顺序加载且无遗漏 ui-*.css；
+ * 5. [UI_ICON_BTN_TITLE] 拦截前端模板中缺少 `title` / `data-qs-tip` 的 `.qs-btn--icon` 纯图标按钮；
+ * 6. [CSS_DUPLICATE_DETAILS_MARKER] 禁止在 ui-controls.css 之外重复声明 `::-webkit-details-marker`。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -83,14 +85,63 @@ const isUnsafeBareInputSelector = (sel) => {
   return !hasAllExclusions;
 };
 
+const ICON_BTN_CLS_RE = /(?<![a-zA-Z0-9_-])qs-btn--icon(?![a-zA-Z0-9_-])/;
+const VALID_TIP_ATTR_RE = /(?<![a-zA-Z0-9_-])(?:title|data-qs-tip)\s*=\s*(?:"[^"]+"|'[^']+'|\$\{)/;
+
+/** 提取源码中所有 `<button ...>` 开标签（兼容引号内 `>` 与模板插值 `${...}` 嵌套引号/大括号） */
+const extractButtonOpenTags = (src) => {
+  const clean = src.replace(/\/\*[\s\S]*?\*\//g, "");
+  const tags = [];
+  let idx = 0;
+  while ((idx = clean.indexOf("<button", idx)) >= 0) {
+    const nextCh = clean[idx + 7] || "";
+    if (!/[\s>]/.test(nextCh)) { idx += 7; continue; }
+    let i = idx + 7;
+    let tplDepth = 0;
+    let quote = "";
+    while (i < clean.length) {
+      const ch = clean[i];
+      if (ch === "$" && clean[i + 1] === "{") { tplDepth += 1; i += 2; continue; }
+      if (tplDepth > 0) {
+        if (ch === "{") tplDepth += 1;
+        else if (ch === "}") tplDepth -= 1;
+        i += 1;
+        continue;
+      }
+      if (quote) {
+        if (ch === "\\" && i + 1 < clean.length) { i += 2; continue; }
+        if (ch === quote) quote = "";
+        i += 1;
+        continue;
+      }
+      if (ch === '"' || ch === "'") { quote = ch; i += 1; continue; }
+      if (ch === ">") { tags.push(clean.slice(idx, i + 1)); idx = i + 1; break; }
+      i += 1;
+    }
+    if (i >= clean.length) break;
+  }
+  return tags;
+};
+
+const scanIconButtonsInSource = (rel, src, errors) => {
+  if (!src.includes("qs-btn--icon")) return;
+  for (const tag of extractButtonOpenTags(src)) {
+    if (!ICON_BTN_CLS_RE.test(tag)) continue;
+    if (!VALID_TIP_ATTR_RE.test(tag)) {
+      errors.push(`[UI_ICON_BTN_TITLE] ${rel} renders .qs-btn--icon without title or data-qs-tip: ${tag.slice(0, 90)}`);
+    }
+  }
+};
+
 /**
  * 执行前端 UI 控件与样式底座防退化静态检查。
  *
  * @param {string} rootDir - 仓库根目录绝对路径
  * @param {string[]} cssFiles - `public/css/` 下全部 CSS 文件绝对路径
+ * @param {string[]} [frontendFiles=[]] - `public/js/` 下全部前端 JS 文件绝对路径
  * @returns {string[]} 违规项错误列表
  */
-export const checkUiConventions = (rootDir, cssFiles) => {
+export const checkUiConventions = (rootDir, cssFiles, frontendFiles = []) => {
   const errors = [];
 
   for (const file of cssFiles) {
@@ -99,6 +150,9 @@ export const checkUiConventions = (rootDir, cssFiles) => {
 
     if (/\baccent-color\s*:/i.test(clean)) {
       errors.push(`[CSS_ACCENT_COLOR] ${rel} uses accent-color; rely on ui-controls.css custom controls`);
+    }
+    if (rel !== "public/css/ui-controls.css" && /::-webkit-details-marker\b/i.test(clean)) {
+      errors.push(`[CSS_DUPLICATE_DETAILS_MARKER] ${rel} duplicates ::-webkit-details-marker reset; already handled globally in ui-controls.css`);
     }
 
     const rules = extractLeafRules(clean);
@@ -126,7 +180,10 @@ export const checkUiConventions = (rootDir, cssFiles) => {
       "/css/ui-surfaces.css",
       "/css/ui-controls.css",
       "/css/ui-popovers.css",
-      "/css/mobile.css"
+      "/css/search-suggest.css",
+      "/css/themes.css",
+      "/css/mobile.css",
+      "/css/mobile-views.css"
     ];
     let prevPos = -1;
     let prevHref = "";
@@ -142,6 +199,19 @@ export const checkUiConventions = (rootDir, cssFiles) => {
       prevPos = idx;
       prevHref = href;
     }
+    for (const file of cssFiles) {
+      const base = path.basename(file);
+      if (base.startsWith("ui-") && !html.includes(`href="/css/${base}"`)) {
+        errors.push(`[UI_CSS_LOAD_ORDER] public/index.html missing UI foundation stylesheet: /css/${base}`);
+      }
+    }
+    scanIconButtonsInSource("public/index.html", html, errors);
+  }
+
+  for (const file of frontendFiles) {
+    const rel = path.relative(rootDir, file).split(path.sep).join("/");
+    if (rel === "public/js/ui/controls.js" || rel === "public/js/ui/menu.js") continue;
+    scanIconButtonsInSource(rel, fs.readFileSync(file, "utf8"), errors);
   }
 
   return errors;

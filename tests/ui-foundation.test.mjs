@@ -4,10 +4,13 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
+  bindNativeProxyEvents,
   copyTriggerInlineStyle,
+  createTriggerCleanup,
   ensureTriggerMounted,
   escapeAttr,
   hideNativeControl,
+  isTargetInOwnLabels,
   patchPrototypeProperty,
   syncTriggerCommon
 } from "../public/js/ui/control-enhancer.js";
@@ -22,6 +25,12 @@ import {
   renderSwitchHtml
 } from "../public/js/ui/controls.js";
 import { bindFloatingDismiss, computeFloatingPos, getViewportRect } from "../public/js/ui/floating.js";
+import { buildCalendarCells, clampDateTimeToBounds, formatDateDisplay, isMomentOutOfRange, parseDateValue } from "../public/js/ui/date-picker-utils.js";
+import { buildOrgHierarchy, buildOrgSelectOptions, collectSubtreeOrgIds } from "../public/js/ui/org-picker.js";
+import { renderEmptyStateHtml, renderSegmentedHtml, renderStatStripHtml } from "../public/js/ui/primitives.js";
+import { highlightMatch, scoreAndFilterItems } from "../public/js/ui/search-suggest.js";
+import { renderPaneHtml, renderTabsHtml } from "../public/js/ui/surfaces.js";
+import { renderTickerHtml } from "../public/js/ui/ticker.js";
 import { checkUiConventions } from "../scripts/repo-ui-checks.mjs";
 
 test("floating.js: getViewportRect 优先取 visualViewport 并正确兜底 innerWidth/innerHeight", () => {
@@ -72,6 +81,117 @@ test("floating.js: computeFloatingPos 支持四方向定位、三对齐、防溢
   const handle = bindFloatingDismiss({ isOpen: () => true, onClose: () => {} });
   assert.equal(typeof handle.dispose, "function");
   handle.dispose();
+});
+
+test("floating.js: bindFloatingDismiss 完整覆盖外部点击、内部放行、捕获 Esc、内外滚动、resize 覆写、互斥与 signal 卸载", () => {
+  const origDoc = globalThis.document;
+  const origWin = globalThis.window;
+  const origNode = globalThis.Node;
+  class FakeNode {
+    constructor(name = "") { this.name = name; this.children = []; }
+    append(child) { this.children.push(child); return child; }
+    contains(target) { return target === this || this.children.some((c) => c.contains?.(target)); }
+  }
+  const makeBus = () => {
+    const map = new Map();
+    return {
+      addEventListener(type, fn, opts) {
+        const sig = typeof opts === "object" ? opts?.signal : null;
+        if (sig?.aborted) return;
+        const list = map.get(type) || [];
+        const entry = { fn, capture: Boolean(typeof opts === "boolean" ? opts : opts?.capture) };
+        list.push(entry);
+        map.set(type, list);
+        sig?.addEventListener?.("abort", () => {
+          const cur = map.get(type) || [];
+          map.set(type, cur.filter((x) => x !== entry));
+        }, { once: true });
+      },
+      emit(type, ev = {}) {
+        for (const { fn } of [...(map.get(type) || [])]) fn(ev);
+      },
+      count(type) { return (map.get(type) || []).length; }
+    };
+  };
+  const docBus = makeBus();
+  const winBus = makeBus();
+  const vvBus = makeBus();
+  winBus.visualViewport = vvBus;
+  globalThis.Node = FakeNode;
+  globalThis.document = docBus;
+  globalThis.window = winBus;
+  try {
+    const pop = new FakeNode("pop");
+    const popChild = pop.append(new FakeNode("pop-child"));
+    const anchor = new FakeNode("anchor");
+    const extraInside = new FakeNode("label");
+    const outside = new FakeNode("outside");
+    let open = true;
+    const closed = [];
+    const resized = [];
+    const ac = new AbortController();
+
+    bindFloatingDismiss({
+      isOpen: () => open,
+      getPopover: () => pop,
+      getAnchor: () => anchor,
+      isInside: (t) => t === extraInside,
+      isSamePopover: (owner) => owner === pop,
+      onClose: (reason) => closed.push(reason),
+      onResize: () => resized.push("resize"),
+      signal: ac.signal
+    });
+
+    // 点击内部 / 锚点 / isInside 放行；点击外部关闭
+    docBus.emit("pointerdown", { target: popChild });
+    docBus.emit("pointerdown", { target: anchor });
+    docBus.emit("pointerdown", { target: extraInside });
+    assert.deepEqual(closed, []);
+    docBus.emit("pointerdown", { target: outside });
+    assert.deepEqual(closed, ["outside"]);
+
+    // 浮层内部滚动放行，外部滚动关闭
+    winBus.emit("scroll", { target: popChild });
+    assert.deepEqual(closed, ["outside"]);
+    winBus.emit("scroll", { target: outside });
+    assert.deepEqual(closed, ["outside", "scroll"]);
+
+    // onResize 覆写生效，不触发关闭
+    vvBus.emit("resize", {});
+    assert.deepEqual(resized, ["resize"]);
+    assert.deepEqual(closed, ["outside", "scroll"]);
+
+    // Escape 拦截冒泡与同级传播
+    let stopped = false;
+    let prevented = false;
+    docBus.emit("keydown", {
+      key: "Escape",
+      preventDefault: () => { prevented = true; },
+      stopPropagation: () => {},
+      stopImmediatePropagation: () => { stopped = true; }
+    });
+    assert.equal(prevented, true);
+    assert.equal(stopped, true);
+    assert.equal(closed.at(-1), "escape");
+
+    // qs:popover-open 互斥：同源放行、浮层内嵌套子浮层放行、其他浮层触发关闭
+    docBus.emit("qs:popover-open", { detail: { ownerEl: pop, anchorEl: anchor } });
+    docBus.emit("qs:popover-open", { detail: { ownerEl: new FakeNode("child-pop"), anchorEl: popChild } });
+    assert.equal(closed.length, 3);
+    docBus.emit("qs:popover-open", { detail: { ownerEl: new FakeNode("other-pop"), anchorEl: outside } });
+    assert.equal(closed.at(-1), "popover");
+
+    // signal abort 自动释放所有监听
+    ac.abort();
+    assert.equal(docBus.count("pointerdown"), 0);
+    assert.equal(docBus.count("keydown"), 0);
+    assert.equal(winBus.count("scroll"), 0);
+    open = false;
+  } finally {
+    globalThis.document = origDoc;
+    globalThis.window = origWin;
+    globalThis.Node = origNode;
+  }
 });
 
 test("control-enhancer.js: 样式/无障碍镜像、js-* 隔离、重挂载自愈、title 迁移与原型属性劫持", async () => {
@@ -155,6 +275,77 @@ test("control-enhancer.js: 样式/无障碍镜像、js-* 隔离、重挂载自�
   inst.value = "2026-12-16";
   await Promise.resolve();
   assert.deepEqual(synced, ["2026-12-16"]);
+
+  // isTargetInOwnLabels / bindNativeProxyEvents / createTriggerCleanup
+  const origNode = globalThis.Node;
+  const origEl = globalThis.Element;
+  class FakeNode {
+    constructor(kids = []) { this.kids = kids; }
+    contains(t) { return t === this || this.kids.some((k) => k.contains?.(t)); }
+  }
+  class FakeEl extends FakeNode {
+    constructor({ connected = true, matched = false, sub = [] } = {}) {
+      super();
+      this.isConnected = connected;
+      this.removed = false;
+      this._matched = matched;
+      this._sub = sub;
+      this._ev = new Map();
+      this.focused = 0;
+    }
+    matches() { return this._matched; }
+    querySelectorAll() { return this._sub; }
+    remove() { this.removed = true; }
+    focus() { this.focused += 1; }
+    addEventListener(type, fn) { this._ev.set(type, fn); }
+    fire(type, e = { preventDefault() {}, stopPropagation() {} }) { this._ev.get(type)?.(e); }
+  }
+  globalThis.Node = FakeNode;
+  globalThis.Element = FakeEl;
+  try {
+    const lblText = new FakeNode();
+    const ownLabel = new FakeNode([lblText]);
+    assert.equal(isTargetInOwnLabels({ labels: [ownLabel] }, lblText), true);
+    assert.equal(isTargetInOwnLabels({ labels: [ownLabel] }, new FakeNode()), false);
+
+    const srcEl = new FakeEl();
+    srcEl.disabled = false;
+    srcEl.readOnly = false;
+    const trigEl = new FakeEl();
+    trigEl.hidden = false;
+    trigEl.disabled = false;
+    const events = [];
+    bindNativeProxyEvents(srcEl, trigEl, {
+      onSync: () => events.push("sync"),
+      onOpen: () => events.push("open"),
+      canOpen: (s, t) => !s.disabled && !s.readOnly && !t.hidden
+    });
+    srcEl.fire("click");
+    assert.deepEqual(events, ["sync", "open"]);
+    assert.equal(trigEl.focused, 1);
+    srcEl.readOnly = true;
+    srcEl.fire("click");
+    assert.deepEqual(events, ["sync", "open", "sync"]);
+    srcEl.fire("focus");
+    assert.equal(trigEl.focused, 2);
+    srcEl.fire("change");
+    assert.equal(events.at(-1), "sync");
+
+    const map = new WeakMap();
+    const deadSrc = new FakeEl({ connected: false, matched: true });
+    const deadTrig = new FakeEl();
+    const liveSrc = new FakeEl({ connected: true, matched: true });
+    const liveTrig = new FakeEl();
+    map.set(deadSrc, deadTrig);
+    map.set(liveSrc, liveTrig);
+    const cleanup = createTriggerCleanup(map, "select.qs-native-select");
+    cleanup(new FakeEl({ sub: [deadSrc, liveSrc] }));
+    assert.equal(deadTrig.removed, true);
+    assert.equal(liveTrig.removed, false);
+  } finally {
+    globalThis.Node = origNode;
+    globalThis.Element = origEl;
+  }
 });
 
 test("controls.js: 声明式控件原语支持安全转义、默认配置与多变体覆写，图标按钮强校验提示", () => {
@@ -181,9 +372,9 @@ test("controls.js: 声明式控件原语支持安全转义、默认配置与多�
   assert.match(chkLbl, /&lt;script&gt;x&lt;\/script&gt;/);
   assert.match(chkLbl, /qs-check-desc/);
 
-  // CheckChip
-  const chip = renderCheckChipHtml({ id: "cc1", label: "仅看主观题", checked: true, size: "sm", title: "过滤客观题" });
-  assert.match(chip, /class="qs-check-chip qs-check-chip--sm" data-qs-tip="过滤客观题"/);
+  // CheckChip（含 wrapAttrs 外层覆写与安全转义）
+  const chip = renderCheckChipHtml({ id: "cc1", label: "仅看主观题", checked: true, size: "sm", title: "过滤客观题", wrapAttrs: { style: "align-self:flex-start;", "data-k": 'a"b' } });
+  assert.match(chip, /class="qs-check-chip qs-check-chip--sm" data-qs-tip="过滤客观题" style="align-self:flex-start;" data-k="a&quot;b"/);
   assert.match(chip, /id="cc1"/);
   assert.match(chip, /checked/);
 
@@ -231,6 +422,7 @@ test("repo-ui-checks.mjs: 精准拦截 accent-color、重复复选外观、裸 i
     fs.writeFileSync(badCss, `
       .foo { accent-color: var(--accent); }
       .my-chk input[type="checkbox"] { appearance: none; width: 16px; }
+      .dup-sum::-webkit-details-marker { display: none; }
       @media (max-width: 720px) {
         input { padding: 8px; }
       }
@@ -240,6 +432,8 @@ test("repo-ui-checks.mjs: 精准拦截 accent-color、重复复选外观、裸 i
       :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select) { padding: 6px; }
       button, input, select { touch-action: manipulation; }
     `);
+    const orphanUiCss = path.join(tmp, "public/css/ui-orphan.css");
+    fs.writeFileSync(orphanUiCss, `.qs-orphan { color: var(--ink); }`);
     fs.writeFileSync(path.join(tmp, "public/index.html"), `
       <link rel="stylesheet" href="/css/main.css">
       <link rel="stylesheet" href="/css/ui-controls.css">
@@ -247,16 +441,90 @@ test("repo-ui-checks.mjs: 精准拦截 accent-color、重复复选外观、裸 i
       <link rel="stylesheet" href="/css/ui-kit.css">
       <link rel="stylesheet" href="/css/ui-surfaces.css">
       <link rel="stylesheet" href="/css/ui-popovers.css">
+      <link rel="stylesheet" href="/css/search-suggest.css">
+      <link rel="stylesheet" href="/css/themes.css">
       <link rel="stylesheet" href="/css/mobile.css">
+      <link rel="stylesheet" href="/css/mobile-views.css">
     `);
-    const errs = checkUiConventions(tmp, [badCss]);
+    fs.mkdirSync(path.join(tmp, "public/js"), { recursive: true });
+    const badJs = path.join(tmp, "public/js/bad-btn.js");
+    fs.writeFileSync(badJs, `
+      export const a = () => '<button type="button" class="qs-btn qs-btn--icon">×</button>';
+      export const a2 = () => '<button type="button" class="qs-btn qs-btn--icon" data-title="误放行">×</button>';
+      export const a3 = () => '<button type="button" class="qs-btn qs-btn--icon" title="">×</button>';
+      export const b = (on) => \`<button type="button" class="qs-btn qs-btn--icon \${on ? "is-on" : ""}" aria-label="a > b" title="关闭">×</button>\`;
+      export const c = () => '<button type="button" class="qs-btn qs-btn--icon" data-qs-tip="刷新">↻</button>';
+      export const d = () => '<button type="button" class="qs-btn qs-btn--icon-text">带文字</button>';
+    `);
+    const errs = checkUiConventions(tmp, [badCss, orphanUiCss], [badJs]);
     assert.ok(errs.some((e) => e.includes("[CSS_ACCENT_COLOR]")));
     assert.ok(errs.some((e) => e.includes("[CSS_DUPLICATE_CHECKBOX]")));
+    assert.ok(errs.some((e) => e.includes("[CSS_DUPLICATE_DETAILS_MARKER]")));
     assert.ok(errs.some((e) => e.includes("[CSS_BARE_INPUT]")));
-    assert.ok(errs.some((e) => e.includes("[UI_CSS_LOAD_ORDER]")));
+    assert.ok(errs.some((e) => e.includes("[UI_CSS_LOAD_ORDER]") && e.includes("before")));
+    assert.ok(errs.some((e) => e.includes("[UI_CSS_LOAD_ORDER]") && e.includes("ui-orphan.css")));
+    // 缺提示、仅有 data-title、空 title="" 三处均命中；合法含 `>` 属性、data-qs-tip 与 qs-btn--icon-text 零误报
+    assert.equal(errs.filter((e) => e.includes("[UI_ICON_BTN_TITLE]")).length, 3);
     // 裸 input 与仅排除 checkbox 漏排 radio/range 的两处均被命中，合法规则零误报
     assert.equal(errs.filter((e) => e.includes("[CSS_BARE_INPUT]")).length, 2);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("surfaces / primitives / ticker / org-picker / search-suggest 纯函数输出与排序高亮正确", () => {
+  const pane = renderPaneHtml({ id: "p1", headHtml: "<b>头</b>", bodyHtml: "体", footHtml: "尾" });
+  assert.match(pane, /<section id="p1" class="qs-pane">/);
+  assert.match(pane, /qs-pane-head/);
+  assert.match(pane, /qs-pane-foot/);
+
+  const tabs = renderTabsHtml({ items: [{ value: "a", label: "总览", count: 3 }, { value: "b", label: "明细" }], activeValue: "a", btnClass: "js-t" });
+  assert.match(tabs, /aria-selected="true" data-tab="a"/);
+  assert.match(tabs, /qs-tab-cnt">3</);
+
+  const seg = renderSegmentedHtml({ items: [{ value: "1", label: "全部" }, { value: "2", label: "错题" }], activeValue: "2", scrollable: true });
+  assert.match(seg, /class="qs-seg qs-seg--scroll"/);
+  assert.match(seg, /is-active" role="tab" aria-selected="true"/);
+
+  const strip = renderStatStripHtml([{ value: 12, label: "已答", tone: "ok" }]);
+  assert.match(strip, /qs-stat-item is-ok/);
+  assert.equal(renderStatStripHtml([]), "");
+
+  const empty = renderEmptyStateHtml({ title: "暂无<题>", desc: "换个筛选试试" });
+  assert.match(empty, /暂无&lt;题&gt;/);
+
+  const tkSingle = renderTickerHtml({ leadText: "公告", items: [{ title: "单条静止" }] });
+  assert.match(tkSingle, /qs-ticker is-static/);
+  const tkMulti = renderTickerHtml({ leadText: "公告", items: [{ title: "A" }, { title: "B" }] });
+  assert.match(tkMulti, /aria-hidden="true"/);
+
+  const units = [
+    { id: "c1", name: "计算机学院", type: "college", parentId: "", pathLabel: "计算机学院" },
+    { id: "m1", name: "软件工程", type: "major", parentId: "c1", pathLabel: "计算机学院 / 软件工程" },
+    { id: "k1", name: "软工1班", type: "class", parentId: "m1", pathLabel: "计算机学院 / 软件工程 / 软工1班", inScope: false }
+  ];
+  const { ordered } = buildOrgHierarchy(units);
+  assert.deepEqual(ordered.map((u) => [u.id, u.depth]), [["c1", 0], ["m1", 1], ["k1", 2]]);
+  assert.deepEqual([...collectSubtreeOrgIds(units, "c1")], ["c1", "m1", "k1"]);
+  assert.equal(buildOrgSelectOptions(units, { onlyManageable: true, emptyLabel: "" }).length, 2);
+
+  assert.equal(highlightMatch("Hello <World>", ["world"]), 'Hello &lt;<mark class="qs-sbox-hl">World</mark>&gt;');
+  const ranked = scoreAndFilterItems([
+    { value: "x-admin-log", label: "包含匹配" },
+    { value: "admin-user", label: "前缀匹配" },
+    { value: "admin", label: "精确匹配" }
+  ], "admin", 3);
+  assert.deepEqual(ranked.map((r) => r.value), ["admin", "admin-user", "x-admin-log"]);
+});
+
+test("date-picker-utils.js: 东八区日期解析、边界钳制、此刻越界判定与 42 格月历稳定输出", () => {
+  assert.deepEqual(parseDateValue("2026-12-16T09:05", true), { year: 2026, month: 12, day: 16, hour: 9, minute: 5 });
+  assert.equal(parseDateValue("2026-02-30", false), null);
+  assert.equal(formatDateDisplay("2026-12-16T09:05", true), "2026-12-16 09:05");
+  assert.equal(clampDateTimeToBounds("2026-12-16T08:00", "2026-12-16T09:30", "2026-12-16T18:00"), "2026-12-16T09:30");
+  assert.equal(isMomentOutOfRange({ min: "2026-12-17", max: "" }, { date: "2026-12-16", hm: "10:00" }, false), true);
+  assert.equal(isMomentOutOfRange({ min: "2026-12-16T09:00", max: "2026-12-16T12:00" }, { date: "2026-12-16", hm: "10:00" }, true), false);
+  const cells = buildCalendarCells(2026, 12);
+  assert.equal(cells.length, 42);
+  assert.equal(cells.filter((c) => !c.out).length, 31);
 });

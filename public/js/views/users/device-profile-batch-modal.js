@@ -1,5 +1,6 @@
 /** 未建档设备自动去重、一键批量复制 AI 研判模板与整段粘贴批量建档工作台 */
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
+import { renderCheckChipHtml } from "../../ui/controls.js";
 import { computePhysicalDisplayLocal, formatBatteryText, formatTouchText } from "./device-profile-helpers.js";
 
 const BATCH_SCHEMA = "quizsprint-device-profiles-batch/v1";
@@ -216,7 +217,7 @@ export const openBatchIdentifyModal = (allLogs = [], { onSaved } = {}) => {
           <div class="row-gap" style="justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
             <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
               <span style="font-size:0.8rem;font-weight:600;">第 1 步：勾选待分析硬件并复制批量模板</span>
-              ${lowSignalCount ? `<label class="sec-check-chip" style="padding:3px 9px;font-size:0.74rem;"><input type="checkbox" class="js-dpb-low"><span>显示脚本/无硬件 (${lowSignalCount})</span></label>` : ""}
+              ${lowSignalCount ? renderCheckChipHtml({ inputClass: "js-dpb-low", label: `显示脚本/无硬件 (${lowSignalCount})`, size: "sm", className: "sec-check-chip" }) : ""}
             </div>
             <div class="row-gap" style="gap:5px;flex-wrap:wrap;">
               <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dpb-sel" data-mode="top15">选前 15 台</button>

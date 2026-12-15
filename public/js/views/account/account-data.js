@@ -12,6 +12,7 @@ import {
 import { sessionRemovePrefix } from "../../core/storage.js";
 import { applyAppearance } from "../../features/appearance/appearance.js";
 import { exportMyProgressJson, triggerImportMyProgress } from "../../features/shell/site-shell.js";
+import { renderSwitchHtml } from "../../ui/controls.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 
 const SHORTCUT_ITEMS = [
@@ -73,11 +74,11 @@ const openResetBankModal = async (modalEl, banks, ctx, signal) => {
         </label>
         <label class="acct-pref-row" style="padding:2px 0;">
           <span style="font-size:0.82rem;color:var(--ink);">保留本题库的全部笔记</span>
-          <span class="qs-toggle"><input type="checkbox" id="acct-rb-notes" class="qs-toggle-input" checked><span class="qs-toggle-track" aria-hidden="true"></span></span>
+          ${renderSwitchHtml({ id: "acct-rb-notes", checked: true, variant: "inline" })}
         </label>
         <label class="acct-pref-row" style="padding:2px 0;">
           <span style="font-size:0.82rem;color:var(--ink);">保留本题库的全部收藏</span>
-          <span class="qs-toggle"><input type="checkbox" id="acct-rb-favs" class="qs-toggle-input" checked><span class="qs-toggle-track" aria-hidden="true"></span></span>
+          ${renderSwitchHtml({ id: "acct-rb-favs", checked: true, variant: "inline" })}
         </label>
       </div>
       <div class="row-gap" style="justify-content:flex-end;gap:8px;margin-top:16px;">

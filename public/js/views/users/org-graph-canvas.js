@@ -1,6 +1,8 @@
 import { showToast } from "../../api.js";
 import { storageGet, storageSet } from "../../core/storage.js";
+import { bindFloatingDismiss } from "../../ui/floating.js";
 import { iconSvg } from "../../ui/icons.js";
+import { notifyPopoverOpen } from "../../ui/surfaces.js";
 import {
   buildEdgePath,
   buildForest,
@@ -315,6 +317,7 @@ export const mountOrgGraphView = (host, { units = [], isSuperAdmin = false, stat
     exportMenu.hidden = true;
     state.selectedId = u.id;
     renderGraph(false);
+    notifyPopoverOpen(ctxMenu, stage);
     showGraphContextMenu(ctxMenu, stage, { clientX: e.clientX, clientY: e.clientY, unit: u });
   }, { signal });
 
@@ -437,8 +440,20 @@ export const mountOrgGraphView = (host, { units = [], isSuperAdmin = false, stat
   exportBtn?.addEventListener("click", (e) => {
     e.stopPropagation();
     ctxMenu.hidden = true;
-    exportMenu.hidden = !exportMenu.hidden;
+    const willOpen = exportMenu.hidden;
+    if (willOpen) notifyPopoverOpen(exportMenu, exportBtn);
+    exportMenu.hidden = !willOpen;
   }, { signal });
+  bindFloatingDismiss({
+    isOpen: () => !ctxMenu.hidden || !exportMenu.hidden,
+    getPopover: () => (!ctxMenu.hidden ? ctxMenu : exportMenu),
+    isInside: (t) => Boolean(t instanceof Node && (ctxMenu.contains(t) || exportMenu.contains(t) || exportBtn?.contains(t))),
+    onClose: closeMenus,
+    escape: false,
+    scroll: false,
+    resize: false,
+    signal
+  });
   exportMenu?.addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-gexp]");
     if (!btn) return;

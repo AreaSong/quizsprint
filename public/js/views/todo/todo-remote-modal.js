@@ -1,4 +1,5 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
+import { renderCheckChipHtml } from "../../ui/controls.js";
 
 /** 独立的「规划数据源设置」弹窗（支持本地模式 / 直连公网 / 直连内网、测试连通性与免重启即时生效） */
 export const openTodoRemoteConfigModal = async ({ onSaved } = {}) => {
@@ -55,10 +56,13 @@ export const openTodoRemoteConfigModal = async ({ onSaved } = {}) => {
             <span style="font-size:0.78rem;color:var(--ink-2);">远程 API Key（推荐 L1 <code>ak_dev_</code> 研发协作密钥）</span>
             <input id="qtr-key" type="password" autocomplete="off" placeholder="${cfg.hasApiKey ? `已保存 ${escapeHtml(cfg.apiKeyMask)}（留空保持不变，填写则覆盖）` : "填入 ak_dev_... 密钥"}">
           </label>
-          <label class="sec-check-chip" style="justify-content:flex-start;">
-            <input id="qtr-autosync" type="checkbox" ${cfg.autoSyncLocalFile !== false ? "checked" : ""}>
-            <span>拉取或修改远程规划后，默认自动同步到本地 <code>TODO.md</code> 与 <code>data/todo-assets/</code></span>
-          </label>
+          ${renderCheckChipHtml({
+            id: "qtr-autosync",
+            checked: cfg.autoSyncLocalFile !== false,
+            className: "sec-check-chip",
+            wrapAttrs: { style: "justify-content:flex-start;" },
+            renderLabel: () => "拉取或修改远程规划后，默认自动同步到本地 <code>TODO.md</code> 与 <code>data/todo-assets/</code>"
+          })}
         </div>
         <div id="qtr-status" class="muted-text" style="font-size:0.77rem;">
           ${cfg.active ? `当前已直连：${escapeHtml(cfg.url)}（${cfg.source === "env" ? "来自 .env" : "来自本机设置"}）` : "当前使用本机仓库 TODO.md 与本地规划库"}

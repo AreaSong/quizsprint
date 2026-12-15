@@ -142,7 +142,7 @@ for (const file of cssFiles) {
     errors.push(`[CSS_DARK_SELECTOR] ${rel} uses deprecated [data-theme="dark"]; use :root[data-color-scheme="dark"]`);
   }
 }
-errors.push(...checkUiConventions(ROOT, cssFiles));
+errors.push(...checkUiConventions(ROOT, cssFiles, frontendFiles));
 
 // 5. 版本号全站 9 处一致性、CHANGELOG 公网脱敏与文档内链校验
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));

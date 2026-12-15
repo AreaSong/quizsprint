@@ -10,17 +10,31 @@
  * - 业务页面直接写 `<input type="datetime-local" min="..." max="...">` 即可自动升级，照常读写 `.value` 与监听 `change`；
  * - 导出的纯函数 `parseDateValue` / `formatDateValue` / `clampDateTimeToBounds` / `buildCalendarCells` 可直接用于单测或业务复用。
  */
-import { shanghaiDayOfWeek, shanghaiNowParts } from "../core/shanghai-time.js";
+import { shanghaiNowParts } from "../core/shanghai-time.js";
 import {
+  bindNativeProxyEvents,
   createControlObserver,
+  createTriggerCleanup,
   ensureTriggerMounted,
   hideNativeControl,
   isTargetInOwnLabels,
   patchPrototypeProperty,
   syncTriggerCommon
 } from "./control-enhancer.js";
+import {
+  buildCalendarCells,
+  clampDateTimeToBounds,
+  clampInt,
+  formatDateDisplay,
+  formatDateValue,
+  isMomentOutOfRange,
+  pad2,
+  parseDateValue
+} from "./date-picker-utils.js";
 import { bindFloatingDismiss, computeFloatingPos, getViewportRect } from "./floating.js";
 import { notifyPopoverOpen } from "./surfaces.js";
+
+export { buildCalendarCells, clampDateTimeToBounds, formatDateDisplay, formatDateValue, parseDateValue };
 
 const CAL_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;opacity:.62;"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
 const PREV_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>';
@@ -28,111 +42,6 @@ const NEXT_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" st
 const DPREV_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="11 17 6 12 11 7"/><polyline points="18 17 13 12 18 7"/></svg>';
 const DNEXT_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="13 17 18 12 13 7"/><polyline points="6 17 11 12 6 7"/></svg>';
 const WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"];
-
-const pad2 = (n) => String(Math.max(0, Math.floor(Number(n) || 0))).padStart(2, "0");
-const daysInMonth = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
-const clampInt = (v, min, max, fallback = min) => {
-  const n = Number.parseInt(String(v ?? ""), 10);
-  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
-};
-
-/**
- * 解析标准 `date` (`YYYY-MM-DD`) 或 `datetime-local` (`YYYY-MM-DDTHH:mm`) 值。
- *
- * @param {string} raw - 原始日期时间字符串
- * @param {boolean} [isDateTime=false] - 是否解析时分
- * @returns {{ year: number, month: number, day: number, hour: number, minute: number } | null}
- */
-export const parseDateValue = (raw, isDateTime = false) => {
-  const text = String(raw || "").trim();
-  const m = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
-  if (!m) return null;
-  const year = Number(m[1]);
-  const month = Number(m[2]);
-  const day = Number(m[3]);
-  if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) return null;
-  const hour = isDateTime ? clampInt(m[4], 0, 23, 0) : 0;
-  const minute = isDateTime ? clampInt(m[5], 0, 59, 0) : 0;
-  return { year, month, day, hour, minute };
-};
-
-/**
- * 将拆分后的日期时间对象格式化为标准原生控件值字符串。
- *
- * @param {{ year: number, month: number, day: number, hour?: number, minute?: number } | null} parts
- * @param {boolean} [isDateTime=false]
- * @returns {string}
- */
-export const formatDateValue = (parts, isDateTime = false) => {
-  if (!parts) return "";
-  const ymd = `${String(parts.year).padStart(4, "0")}-${pad2(parts.month)}-${pad2(parts.day)}`;
-  return isDateTime ? `${ymd}T${pad2(parts.hour)}:${pad2(parts.minute)}` : ymd;
-};
-
-/**
- * 将标准 `date` / `datetime-local` 字符串约束在 `min` / `max` 边界内（纯东八区 wall-clock 字符串比较）。
- *
- * @param {string} value - 待钳制值
- * @param {string} [minRaw] - 下限属性
- * @param {string} [maxRaw] - 上限属性
- * @returns {string}
- */
-export const clampDateTimeToBounds = (value, minRaw, maxRaw) => {
-  const v = String(value || "").trim();
-  if (!v) return "";
-  const isDateOnly = v.length === 10;
-  const minStr = String(minRaw || "").trim();
-  const minB = minStr ? (isDateOnly ? minStr.slice(0, 10) : (minStr.length >= 16 ? minStr.slice(0, 16) : (minStr.length === 10 ? `${minStr}T00:00` : ""))) : "";
-  if (minB && v < minB) return minB;
-  const maxStr = String(maxRaw || "").trim();
-  const maxB = maxStr ? (isDateOnly ? maxStr.slice(0, 10) : (maxStr.length >= 16 ? maxStr.slice(0, 16) : (maxStr.length === 10 ? `${maxStr}T23:59` : ""))) : "";
-  if (maxB && v > maxB) return maxB;
-  return v;
-};
-
-/**
- * 生成触发按钮上展示的友好日期时间文案（将 `T` 替换为空格）。
- *
- * @param {string} raw
- * @param {boolean} [isDateTime=false]
- * @returns {string}
- */
-export const formatDateDisplay = (raw, isDateTime = false) => {
-  const p = parseDateValue(raw, isDateTime);
-  if (!p) return "";
-  const ymd = `${String(p.year).padStart(4, "0")}-${pad2(p.month)}-${pad2(p.day)}`;
-  return isDateTime ? `${ymd} ${pad2(p.hour)}:${pad2(p.minute)}` : ymd;
-};
-
-/**
- * 构建周一为首列的 42 格月历网格（纯东八区日期，零本地时区偏移）。
- *
- * @param {number} year - 四位年份
- * @param {number} month - 月份（1~12）
- * @returns {Array<{ year: number, month: number, day: number, out: boolean, ymd: string }>}
- */
-export const buildCalendarCells = (year, month) => {
-  const firstYmd = `${String(year).padStart(4, "0")}-${pad2(month)}-01`;
-  const lead = (shanghaiDayOfWeek(firstYmd) + 6) % 7;
-  const prevY = month === 1 ? year - 1 : year;
-  const prevM = month === 1 ? 12 : month - 1;
-  const nextY = month === 12 ? year + 1 : year;
-  const nextM = month === 12 ? 1 : month + 1;
-  const prevTotal = daysInMonth(prevY, prevM);
-  const curTotal = daysInMonth(year, month);
-  const cells = [];
-  for (let i = lead - 1; i >= 0; i--) {
-    const d = prevTotal - i;
-    cells.push({ year: prevY, month: prevM, day: d, out: true, ymd: `${String(prevY).padStart(4, "0")}-${pad2(prevM)}-${pad2(d)}` });
-  }
-  for (let d = 1; d <= curTotal; d++) {
-    cells.push({ year, month, day: d, out: false, ymd: `${String(year).padStart(4, "0")}-${pad2(month)}-${pad2(d)}` });
-  }
-  for (let d = 1; cells.length < 42; d++) {
-    cells.push({ year: nextY, month: nextM, day: d, out: true, ymd: `${String(nextY).padStart(4, "0")}-${pad2(nextM)}-${pad2(d)}` });
-  }
-  return cells;
-};
 
 const triggerMap = new WeakMap();
 let activeState = null;
@@ -207,21 +116,6 @@ const closePicker = ({ restoreFocus = false, cancel = false } = {}) => {
   if (restoreFocus && btn?.isConnected) btn.focus();
 };
 
-const isMomentOutOfRange = (inp, now, isDt) => {
-  const minRaw = String(inp?.min || "").trim();
-  const maxRaw = String(inp?.max || "").trim();
-  const cur = isDt ? `${now.date}T${now.hm}` : now.date;
-  if (minRaw) {
-    const cmp = isDt && minRaw.length >= 16 ? minRaw.slice(0, 16) : minRaw.slice(0, 10);
-    if (cur.slice(0, cmp.length) < cmp) return true;
-  }
-  if (maxRaw) {
-    const cmp = isDt && maxRaw.length >= 16 ? maxRaw.slice(0, 16) : maxRaw.slice(0, 10);
-    if (cur.slice(0, cmp.length) > cmp) return true;
-  }
-  return false;
-};
-
 const renderPopBody = (state) => {
   const { pop, inp, isDt, viewYear, viewMonth, draft, todayYmd } = state;
   const selYmd = draft ? `${String(draft.year).padStart(4, "0")}-${pad2(draft.month)}-${pad2(draft.day)}` : "";
@@ -266,64 +160,69 @@ const renderPopBody = (state) => {
   `;
 };
 
+const readTimeFromPop = (state) => ({
+  hour: clampInt(state.pop.querySelector(".js-dp-hh")?.value, 0, 23, state.draft?.hour ?? 0),
+  minute: clampInt(state.pop.querySelector(".js-dp-mm")?.value, 0, 59, state.draft?.minute ?? 0)
+});
+
+const stepCalendarNav = (state, nav) => {
+  if (nav === "py") state.viewYear -= 1;
+  else if (nav === "ny") state.viewYear += 1;
+  else if (nav === "pm") { state.viewMonth -= 1; if (state.viewMonth < 1) { state.viewMonth = 12; state.viewYear -= 1; } }
+  else if (nav === "nm") { state.viewMonth += 1; if (state.viewMonth > 12) { state.viewMonth = 1; state.viewYear += 1; } }
+  if (state.isDt && state.draft) Object.assign(state.draft, readTimeFromPop(state));
+  renderPopBody(state);
+};
+
+const selectCalendarDay = (state, ymd) => {
+  const { inp, isDt } = state;
+  const base = parseDateValue(ymd, false);
+  if (!base) return;
+  const t = isDt ? readTimeFromPop(state) : { hour: 0, minute: 0 };
+  const committed = commitInputValue(inp, formatDateValue({ ...base, ...t }, isDt));
+  state.draft = parseDateValue(committed, isDt) || { ...base, ...t };
+  state.timeDirty = false;
+  state.viewYear = state.draft.year;
+  state.viewMonth = state.draft.month;
+  if (!isDt) closePicker();
+  else if (activeState === state) renderPopBody(state);
+};
+
+const handlePopAction = (state, act) => {
+  if (act === "clear") { state.timeDirty = false; commitInputValue(state.inp, ""); closePicker(); return; }
+  if (act === "ok") { state.flushTime(); closePicker(); return; }
+  if (act !== "now") return;
+  const now = shanghaiNowParts();
+  if (isMomentOutOfRange(state.inp, now, state.isDt)) return;
+  const p = parseDateValue(`${now.date}T${now.hm}`, state.isDt);
+  state.timeDirty = false;
+  commitInputValue(state.inp, formatDateValue(p, state.isDt));
+  closePicker();
+};
+
 const bindPopEvents = (state) => {
   const { pop, inp, isDt } = state;
-  const readTime = () => ({
-    hour: clampInt(pop.querySelector(".js-dp-hh")?.value, 0, 23, state.draft?.hour ?? 0),
-    minute: clampInt(pop.querySelector(".js-dp-mm")?.value, 0, 59, state.draft?.minute ?? 0)
-  });
-  const applyNow = () => {
-    const now = shanghaiNowParts();
-    if (isMomentOutOfRange(inp, now, isDt)) return;
-    const p = parseDateValue(`${now.date}T${now.hm}`, isDt);
-    state.timeDirty = false;
-    commitInputValue(inp, formatDateValue(p, isDt));
-    closePicker();
-  };
   state.flushTime = () => {
     const base = state.draft || parseDateValue(state.todayYmd, false);
-    state.draft = { ...base, ...readTime() };
+    state.draft = { ...base, ...readTimeFromPop(state) };
     state.timeDirty = false;
     commitInputValue(inp, formatDateValue(state.draft, true));
   };
   pop.addEventListener("click", (e) => {
     const nav = e.target.closest("[data-nav]")?.dataset.nav;
-    if (nav) {
-      if (nav === "py") state.viewYear -= 1;
-      else if (nav === "ny") state.viewYear += 1;
-      else if (nav === "pm") { state.viewMonth -= 1; if (state.viewMonth < 1) { state.viewMonth = 12; state.viewYear -= 1; } }
-      else if (nav === "nm") { state.viewMonth += 1; if (state.viewMonth > 12) { state.viewMonth = 1; state.viewYear += 1; } }
-      if (isDt && state.draft) Object.assign(state.draft, readTime());
-      renderPopBody(state);
-      return;
-    }
+    if (nav) return stepCalendarNav(state, nav);
     const dayBtn = e.target.closest("[data-ymd]");
-    if (dayBtn) {
-      const base = parseDateValue(dayBtn.dataset.ymd, false);
-      if (!base) return;
-      const t = isDt ? readTime() : { hour: 0, minute: 0 };
-      const committed = commitInputValue(inp, formatDateValue({ ...base, ...t }, isDt));
-      state.draft = parseDateValue(committed, isDt) || { ...base, ...t };
-      state.timeDirty = false;
-      state.viewYear = state.draft.year;
-      state.viewMonth = state.draft.month;
-      if (!isDt) closePicker();
-      else if (activeState === state) renderPopBody(state);
-      return;
-    }
+    if (dayBtn) return selectCalendarDay(state, dayBtn.dataset.ymd);
     const act = e.target.closest("[data-act]")?.dataset.act;
-    if (act === "clear") { state.timeDirty = false; commitInputValue(inp, ""); closePicker(); }
-    else if (act === "now") applyNow();
-    else if (act === "ok") { state.flushTime(); closePicker(); }
+    if (act) handlePopAction(state, act);
   });
   pop.addEventListener("input", (e) => {
     if (isDt && e.target.matches(".js-dp-hh, .js-dp-mm")) state.timeDirty = true;
   });
   pop.addEventListener("change", (e) => {
     if (activeState !== state || !isDt || !e.target.matches(".js-dp-hh, .js-dp-mm")) return;
-    const t = readTime();
     const base = state.draft || parseDateValue(state.todayYmd, false);
-    const clamped = parseDateValue(clampDateTimeToBounds(formatDateValue({ ...base, ...t }, true), inp.min, inp.max), true) || { ...base, ...t };
+    const clamped = parseDateValue(clampDateTimeToBounds(formatDateValue({ ...base, ...readTimeFromPop(state) }, true), inp.min, inp.max), true) || { ...base, ...readTimeFromPop(state) };
     const hhEl = pop.querySelector(".js-dp-hh");
     const mmEl = pop.querySelector(".js-dp-mm");
     if (hhEl) hhEl.value = pad2(clamped.hour);
@@ -399,30 +298,14 @@ const enhanceDateInput = (inp) => {
       openPicker(inp, btn);
     }
   });
-  // WHY: 拦截 <label> 包裹 date/datetime-local 时点击标签文案触发的原生激活，无缝转发至自研日历面板
-  inp.addEventListener("click", (e) => {
-    e.preventDefault(); e.stopPropagation();
-    syncTrigger(inp);
-    if (inp.disabled || inp.readOnly || btn.hidden) return;
-    btn.focus();
-    openPicker(inp, btn);
+  bindNativeProxyEvents(inp, btn, {
+    onSync: syncTrigger,
+    onOpen: openPicker,
+    canOpen: (el, trig) => !el.disabled && !el.readOnly && !trig.hidden
   });
-  inp.addEventListener("focus", () => {
-    syncTrigger(inp);
-    if (btn.isConnected && !btn.disabled && !btn.hidden) btn.focus();
-  });
-  inp.addEventListener("change", () => syncTrigger(inp));
 };
 
-const cleanupRemoved = (node) => {
-  if (!(node instanceof Element)) return;
-  const cleanOne = (inp) => {
-    const btn = triggerMap.get(inp);
-    if (btn && !inp.isConnected) btn.remove();
-  };
-  if (node instanceof HTMLInputElement) cleanOne(node);
-  else node.querySelectorAll?.("input.qs-native-date").forEach(cleanOne);
-};
+const cleanupRemoved = createTriggerCleanup(triggerMap, "input.qs-native-date", (n) => n instanceof HTMLInputElement);
 
 /**
  * 全局初始化单源头东八区日期/时间选择器接管器（由 `native-controls.js` 幂等调用一次）。

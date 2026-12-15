@@ -1,5 +1,6 @@
 import { buildBankOptionsHtml, escapeHtml, LETTERS, TYPE_LABELS } from "../../api.js";
 import { describeLabSpec } from "../../labs/lab-grader.js";
+import { renderCheckboxHtml } from "../../ui/controls.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
 import { renderActionMenuHtml } from "../../ui/menu.js";
@@ -132,7 +133,7 @@ export const buildManageShellHtml = (bank, banks, isAdmin, useSubbarSlot = true)
   ` : "";
   const footHtml = `
     <div class="manage-foot-left">
-      ${isAdmin ? '<label class="manage-foot-chk"><input id="chk-all" class="manage-chk" type="checkbox"><span>全选本页</span></label><button id="btn-sel-all-filtered" type="button" class="qs-btn qs-btn--ghost qs-btn--sm">全选匹配</button>' : ""}
+      ${isAdmin ? `${renderCheckboxHtml({ id: "chk-all", label: "全选本页", className: "manage-foot-chk", inputClass: "manage-chk" })}<button id="btn-sel-all-filtered" type="button" class="qs-btn qs-btn--ghost qs-btn--sm">全选匹配</button>` : ""}
       <div class="manage-foot-pager">
         <span id="m-page-info" class="muted-text" style="font-size:0.7813rem;"></span>
         <label class="search-psize-wrap">
@@ -240,7 +241,7 @@ export const buildQuestionListHtml = (pageEntries, selectedIds, isAdmin, keyword
       <details class="search-item manage-item" data-qid="${escapeHtml(q.id)}" ${expandedAll ? "open" : ""}>
         <summary class="search-summary">
           <div class="search-sum-main">
-            ${isAdmin ? `<label class="manage-chk-hit" title="选中此题"><input class="row-chk manage-chk" type="checkbox" aria-label="选中此题" ${selectedIds.has(q.id) ? "checked" : ""}></label>` : ""}
+            ${isAdmin ? `<label class="manage-chk-hit" title="选中此题">${renderCheckboxHtml({ bare: true, inputClass: "row-chk manage-chk", checked: selectedIds.has(q.id), ariaLabel: "选中此题" })}</label>` : ""}
             <span class="type-pill search-type-col" data-qtype="${escapeHtml(q.type)}" title="${escapeHtml(fullTypeLabel)}">${escapeHtml(typeShort)}</span>
             <div class="search-title-col">
               <span class="search-q-title" title="${escapeHtml(summaryTitle)}">${highlightText(summaryTitle, keyword)}</span>

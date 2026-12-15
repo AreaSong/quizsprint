@@ -61,6 +61,57 @@ const alignCrossAxis = (start, size, popSize, align) => {
   return start;
 };
 
+const computeHorizontalPos = ({ anchor, popW, popH, vw, vh, placement, align, gap, padX, padY, maxHeight, minHeight, flip, flipBias, flipThreshold, flipRequireFit, availWidth }) => {
+  const spaceRight = Math.max(0, vw - anchor.right - gap - padX);
+  const spaceLeft = Math.max(0, anchor.left - gap - padX);
+  const needW = flipThreshold > 0 ? flipThreshold : popW;
+  const isRight = placement === "right";
+  const primarySpace = isRight ? spaceRight : spaceLeft;
+  const oppSpace = isRight ? spaceLeft : spaceRight;
+  const shouldFlip = flip && primarySpace < needW && (
+    flipRequireFit ? oppSpace >= popW : oppSpace > primarySpace + flipBias
+  );
+  const finalPlacement = shouldFlip ? (isRight ? "left" : "right") : placement;
+  const rawLeft = finalPlacement === "left" ? anchor.left - gap - popW : anchor.right + gap;
+  const left = clamp(rawLeft, padX, Math.max(padX, vw - padX - popW));
+  const availH = maxHeight > 0 ? Math.max(minHeight, Math.min(maxHeight, vh - padY * 2)) : Math.max(0, vh - padY * 2);
+  const usedH = maxHeight > 0 ? Math.min(popH || availH, availH) : popH;
+  const top = clamp(alignCrossAxis(anchor.top, anchor.height, usedH, align), padY, Math.max(padY, vh - padY - usedH));
+  const vOrigin = align === "end" ? "bottom" : (align === "center" ? "center" : "top");
+  return {
+    top: Math.round(top), left: Math.round(left), placement: finalPlacement,
+    flipped: finalPlacement !== placement, maxHeight: Math.floor(availH),
+    availHeight: Math.floor(availH), availWidth: Math.floor(availWidth),
+    transformOrigin: `${vOrigin} ${finalPlacement === "left" ? "right" : "left"}`
+  };
+};
+
+const computeVerticalPos = ({ anchor, popW, popH, vw, vh, placement, align, gap, padX, padY, maxHeight, minHeight, flip, flipBias, flipThreshold, flipRequireFit, availWidth }) => {
+  const spaceBelow = Math.max(0, vh - anchor.bottom - gap - padY);
+  const spaceAbove = Math.max(0, anchor.top - gap - padY);
+  const needH = flipThreshold > 0 ? flipThreshold : popH;
+  const isBottom = placement !== "top";
+  const primarySpace = isBottom ? spaceBelow : spaceAbove;
+  const oppSpace = isBottom ? spaceAbove : spaceBelow;
+  const shouldFlip = flip && primarySpace < needH && (
+    flipRequireFit ? oppSpace >= popH : oppSpace > primarySpace + flipBias
+  );
+  const finalPlacement = shouldFlip ? (isBottom ? "top" : "bottom") : (isBottom ? "bottom" : "top");
+  const activeSpace = finalPlacement === "top" ? spaceAbove : spaceBelow;
+  const availH = maxHeight > 0 ? Math.max(minHeight, Math.min(maxHeight, activeSpace)) : Math.max(minHeight, activeSpace);
+  const usedH = maxHeight > 0 ? Math.min(popH || availH, availH) : popH;
+  const rawTop = finalPlacement === "top" ? anchor.top - gap - usedH : anchor.bottom + gap;
+  const top = clamp(rawTop, padY, Math.max(padY, vh - padY - usedH));
+  const left = clamp(alignCrossAxis(anchor.left, anchor.width, popW, align), padX, Math.max(padX, vw - padX - popW));
+  const hOrigin = align === "end" ? "right" : (align === "center" ? "center" : "left");
+  return {
+    top: Math.round(top), left: Math.round(left), placement: finalPlacement,
+    flipped: finalPlacement !== placement, maxHeight: Math.floor(availH),
+    availHeight: Math.floor(availH), availWidth: Math.floor(availWidth),
+    transformOrigin: `${finalPlacement === "top" ? "bottom" : "top"} ${hOrigin}`
+  };
+};
+
 /**
  * 基于锚点视口坐标计算防溢出、可自动翻转的 `fixed` 浮层定位结果（纯函数，无 DOM 副作用）。
  *
@@ -92,88 +143,56 @@ const alignCrossAxis = (start, size, popSize, align) => {
  */
 export const computeFloatingPos = (anchorRect, popRect = {}, opts = {}) => {
   const {
-    placement = "bottom",
-    align = "start",
-    gap = 6,
-    pad = 10,
-    padX = pad,
-    padY = pad,
-    maxHeight = 0,
-    minHeight = 0,
-    flip = true,
-    flipBias = 0,
-    flipThreshold = 0,
-    flipRequireFit = false,
+    placement = "bottom", align = "start", gap = 6, pad = 10,
+    padX = pad, padY = pad, maxHeight = 0, minHeight = 0,
+    flip = true, flipBias = 0, flipThreshold = 0, flipRequireFit = false,
     win = typeof window !== "undefined" ? window : null
   } = opts;
-
   const { width: vw, height: vh } = getViewportRect(win);
-  const anchor = normalizeAnchorRect(anchorRect);
-  const popW = Number(popRect.width || 0);
-  const popH = Number(popRect.height || 0);
-  const availWidth = Math.max(0, vw - padX * 2);
-
-  if (placement === "left" || placement === "right") {
-    const spaceRight = Math.max(0, vw - anchor.right - gap - padX);
-    const spaceLeft = Math.max(0, anchor.left - gap - padX);
-    const needW = flipThreshold > 0 ? flipThreshold : popW;
-    const isRight = placement === "right";
-    const primarySpace = isRight ? spaceRight : spaceLeft;
-    const oppSpace = isRight ? spaceLeft : spaceRight;
-    const shouldFlip = flip && primarySpace < needW && (
-      flipRequireFit ? oppSpace >= popW : oppSpace > primarySpace + flipBias
-    );
-    const finalPlacement = shouldFlip ? (isRight ? "left" : "right") : placement;
-    const rawLeft = finalPlacement === "left" ? anchor.left - gap - popW : anchor.right + gap;
-    const left = clamp(rawLeft, padX, Math.max(padX, vw - padX - popW));
-    const availH = maxHeight > 0 ? Math.max(minHeight, Math.min(maxHeight, vh - padY * 2)) : Math.max(0, vh - padY * 2);
-    const usedH = maxHeight > 0 ? Math.min(popH || availH, availH) : popH;
-    const rawTop = alignCrossAxis(anchor.top, anchor.height, usedH, align);
-    const top = clamp(rawTop, padY, Math.max(padY, vh - padY - usedH));
-    const vOrigin = align === "end" ? "bottom" : (align === "center" ? "center" : "top");
-    return {
-      top: Math.round(top),
-      left: Math.round(left),
-      placement: finalPlacement,
-      flipped: finalPlacement !== placement,
-      maxHeight: Math.floor(availH),
-      availHeight: Math.floor(availH),
-      availWidth: Math.floor(availWidth),
-      transformOrigin: `${vOrigin} ${finalPlacement === "left" ? "right" : "left"}`
-    };
-  }
-
-  const spaceBelow = Math.max(0, vh - anchor.bottom - gap - padY);
-  const spaceAbove = Math.max(0, anchor.top - gap - padY);
-  const needH = flipThreshold > 0 ? flipThreshold : popH;
-  const isBottom = placement !== "top";
-  const primarySpace = isBottom ? spaceBelow : spaceAbove;
-  const oppSpace = isBottom ? spaceAbove : spaceBelow;
-  const shouldFlip = flip && primarySpace < needH && (
-    flipRequireFit ? oppSpace >= popH : oppSpace > primarySpace + flipBias
-  );
-  const finalPlacement = shouldFlip ? (isBottom ? "top" : "bottom") : (isBottom ? "bottom" : "top");
-  const activeSpace = finalPlacement === "top" ? spaceAbove : spaceBelow;
-  const availH = maxHeight > 0
-    ? Math.max(minHeight, Math.min(maxHeight, activeSpace))
-    : Math.max(minHeight, activeSpace);
-  const usedH = maxHeight > 0 ? Math.min(popH || availH, availH) : popH;
-  const rawTop = finalPlacement === "top" ? anchor.top - gap - usedH : anchor.bottom + gap;
-  const top = clamp(rawTop, padY, Math.max(padY, vh - padY - usedH));
-  const rawLeft = alignCrossAxis(anchor.left, anchor.width, popW, align);
-  const left = clamp(rawLeft, padX, Math.max(padX, vw - padX - popW));
-  const hOrigin = align === "end" ? "right" : (align === "center" ? "center" : "left");
-
-  return {
-    top: Math.round(top),
-    left: Math.round(left),
-    placement: finalPlacement,
-    flipped: finalPlacement !== placement,
-    maxHeight: Math.floor(availH),
-    availHeight: Math.floor(availH),
-    availWidth: Math.floor(availWidth),
-    transformOrigin: `${finalPlacement === "top" ? "bottom" : "top"} ${hOrigin}`
+  const ctx = {
+    anchor: normalizeAnchorRect(anchorRect),
+    popW: Number(popRect.width || 0),
+    popH: Number(popRect.height || 0),
+    vw, vh, placement, align, gap, padX, padY, maxHeight, minHeight,
+    flip, flipBias, flipThreshold, flipRequireFit,
+    availWidth: Math.max(0, vw - padX * 2)
   };
+  return (placement === "left" || placement === "right")
+    ? computeHorizontalPos(ctx)
+    : computeVerticalPos(ctx);
+};
+
+const createLinkedAbortController = (signal) => {
+  const ctrl = new AbortController();
+  // WHY: 兼容 Safari < 17.4 / Firefox < 124 等未实现 AbortSignal.any 的浏览器环境
+  if (signal) {
+    if (signal.aborted) ctrl.abort();
+    else signal.addEventListener("abort", () => ctrl.abort(), { once: true });
+  }
+  return ctrl;
+};
+
+const bindViewportDismiss = ({ isOpen, getPopover, onClose, onResize, onScroll, resize, hashchange, blur, scroll, sig }) => {
+  if (resize) {
+    const handleResize = (e) => {
+      if (!isOpen()) return;
+      if (onResize) onResize(e);
+      else onClose("resize", e);
+    };
+    window.addEventListener("resize", handleResize, { passive: true, signal: sig });
+    window.visualViewport?.addEventListener("resize", handleResize, { passive: true, signal: sig });
+  }
+  if (hashchange) window.addEventListener("hashchange", (e) => { if (isOpen()) onClose("hashchange", e); }, { signal: sig });
+  if (blur) window.addEventListener("blur", (e) => { if (isOpen()) onClose("blur", e); }, { signal: sig });
+  if (scroll) {
+    window.addEventListener("scroll", (e) => {
+      if (!isOpen()) return;
+      const pop = getPopover();
+      if (pop && (e.target === pop || (e.target instanceof Node && pop.contains(e.target)))) return;
+      if (onScroll) onScroll(e);
+      else onClose("scroll", e);
+    }, { capture: true, passive: true, signal: sig });
+  }
 };
 
 /**
@@ -199,87 +218,47 @@ export const computeFloatingPos = (anchorRect, popRect = {}, opts = {}) => {
  * @param {boolean} [opts.hashchange=true] - 是否监听 `hashchange`
  * @param {boolean} [opts.blur=false] - 是否在窗口失焦时收起（适合 Tooltip / HoverCard）
  * @param {boolean} [opts.popoverMutex=true] - 是否接入 `qs:popover-open` 互斥关闭
+ * @param {(ownerEl: Element|null, anchorEl: Element|null) => boolean} [opts.isSamePopover] - 可选同源浮层判定（用于单容器管理多个菜单等场景）
  * @param {AbortSignal} [opts.signal] - 可选视图生命周期信号（视图卸载自动解绑）
  * @returns {{ dispose: () => void }} 手动解绑句柄
  */
 export const bindFloatingDismiss = ({
-  isOpen,
-  getPopover = () => null,
-  getAnchor = () => null,
-  isInside = null,
-  onClose,
-  onResize = null,
-  onScroll = null,
-  pointerOutside = true,
-  escape = true,
-  scroll = true,
-  resize = true,
-  hashchange = true,
-  blur = false,
-  popoverMutex = true,
-  signal
+  isOpen, getPopover = () => null, getAnchor = () => null, isInside = null,
+  onClose, onResize = null, onScroll = null,
+  pointerOutside = true, escape = true, scroll = true, resize = true,
+  hashchange = true, blur = false, popoverMutex = true, isSamePopover = null, signal
 } = {}) => {
   if (typeof document === "undefined" || typeof window === "undefined" || typeof isOpen !== "function" || typeof onClose !== "function") {
     return { dispose: () => {} };
   }
-
-  const ctrl = new AbortController();
-  // WHY: 兼容 Safari < 17.4 / Firefox < 124 等未实现 AbortSignal.any 的浏览器环境
-  if (signal) {
-    if (signal.aborted) ctrl.abort();
-    else signal.addEventListener("abort", () => ctrl.abort(), { once: true });
-  }
+  const ctrl = createLinkedAbortController(signal);
   const sig = ctrl.signal;
 
   if (pointerOutside) {
     document.addEventListener("pointerdown", (e) => {
       if (!isOpen()) return;
-      const pop = getPopover();
-      const anchor = getAnchor();
       const t = e.target;
-      if (pop?.contains?.(t) || anchor?.contains?.(t) || isInside?.(t)) return;
+      if (getPopover()?.contains?.(t) || getAnchor()?.contains?.(t) || isInside?.(t)) return;
       onClose("outside", e);
     }, { signal: sig });
   }
-
   if (popoverMutex) {
-    onOtherPopoverOpen(getPopover, () => {
-      if (isOpen()) onClose("popover");
-    }, sig);
+    if (typeof isSamePopover === "function") {
+      document.addEventListener("qs:popover-open", (e) => {
+        if (!isOpen()) return;
+        const { ownerEl, anchorEl } = e.detail || {};
+        if (isSamePopover(ownerEl || null, anchorEl || null)) return;
+        const pop = getPopover();
+        if (pop && anchorEl && typeof pop.contains === "function") {
+          try { if (pop.contains(anchorEl)) return; } catch {}
+        }
+        onClose("popover", e);
+      }, { signal: sig });
+    } else {
+      onOtherPopoverOpen(getPopover, () => { if (isOpen()) onClose("popover"); }, sig);
+    }
   }
-
-  if (resize) {
-    const handleResize = (e) => {
-      if (!isOpen()) return;
-      if (onResize) onResize(e);
-      else onClose("resize", e);
-    };
-    window.addEventListener("resize", handleResize, { passive: true, signal: sig });
-    window.visualViewport?.addEventListener("resize", handleResize, { passive: true, signal: sig });
-  }
-
-  if (hashchange) {
-    window.addEventListener("hashchange", (e) => {
-      if (isOpen()) onClose("hashchange", e);
-    }, { signal: sig });
-  }
-
-  if (blur) {
-    window.addEventListener("blur", (e) => {
-      if (isOpen()) onClose("blur", e);
-    }, { signal: sig });
-  }
-
-  if (scroll) {
-    window.addEventListener("scroll", (e) => {
-      if (!isOpen()) return;
-      const pop = getPopover();
-      if (pop && (e.target === pop || (e.target instanceof Node && pop.contains(e.target)))) return;
-      if (onScroll) onScroll(e);
-      else onClose("scroll", e);
-    }, { capture: true, passive: true, signal: sig });
-  }
-
+  bindViewportDismiss({ isOpen, getPopover, onClose, onResize, onScroll, resize, hashchange, blur, scroll, sig });
   if (escape) {
     // 捕获阶段优先拦截 Esc，避免在弹窗内关闭子浮层时误关底层弹窗
     document.addEventListener("keydown", (e) => {

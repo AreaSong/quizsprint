@@ -2,6 +2,7 @@ import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { highlightHtml } from "../../features/shell/changelog-render.js";
 import { copyTextSafe } from "../../features/shell/todo-actions.js";
 import { extractTodoShots, TODO_LABEL_MAP, TODO_STATUS_MAP } from "../../features/shell/todo-render.js";
+import { renderCheckboxHtml } from "../../ui/controls.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 
 const PRI_ORDER = { p0: 0, p1: 1, p2: 2, "": 3 };
@@ -57,7 +58,7 @@ const renderListRowHtml = (it, { q, selectedId, selSet, voteCounts, showGroup = 
   const priCls = it.priority ? `is-pri-${it.priority}` : "";
   return `
     <div class="qtp-row ${priCls} ${it.done ? "is-done" : ""} ${selectedId === it.id ? "is-selected" : ""} ${checked ? "is-checked" : ""}" data-card-id="${escapeHtml(it.id)}" tabindex="0">
-      <input type="checkbox" class="qtp-chk js-qtt-chk" data-id="${escapeHtml(it.id)}" ${checked ? "checked" : ""} aria-label="选择 #${it.num}">
+      ${renderCheckboxHtml({ bare: true, inputClass: "qtp-chk js-qtt-chk", checked, ariaLabel: `选择 #${it.num}`, attrs: { "data-id": it.id } })}
       <button type="button" class="qtt-star js-star-btn ${it.starred ? "is-on" : ""}" data-id="${escapeHtml(it.id)}" title="今日焦点">${it.starred ? "★" : "☆"}</button>
       <span class="qtt-st-pill is-${st.tone}">${st.label}</span>
       <span class="qtp-row-title"><span class="cl-todo-num">#${it.num}</span> ${highlightHtml(escapeHtml(it.title), q)}</span>
@@ -125,7 +126,7 @@ export const renderUnifiedListHtml = (list, state, voteCounts = {}) => {
           <table class="qtt-table">
             <thead>
               <tr>
-                <th style="width:34px;"><input type="checkbox" id="qtt-all" class="qtp-chk" ${allChecked ? "checked" : ""} aria-label="全选"></th>
+                <th style="width:34px;">${renderCheckboxHtml({ bare: true, id: "qtt-all", inputClass: "qtp-chk", checked: allChecked, ariaLabel: "全选" })}</th>
                 <th style="width:54px;">${thSort("num", "#")}</th>
                 <th style="width:86px;">${thSort("status", "状态")}</th>
                 <th style="width:68px;">${thSort("priority", "优先级")}</th>
@@ -143,7 +144,7 @@ export const renderUnifiedListHtml = (list, state, voteCounts = {}) => {
                 const votes = voteCounts?.[it.key] || 0;
                 return `
                   <tr class="qtt-tr ${it.done ? "is-done" : ""} ${state.selectedId === it.id ? "is-selected" : ""}" data-card-id="${escapeHtml(it.id)}">
-                    <td><input type="checkbox" class="qtp-chk js-qtt-chk" data-id="${escapeHtml(it.id)}" ${selSet.has(it.id) ? "checked" : ""} aria-label="选择 #${it.num}"></td>
+                    <td>${renderCheckboxHtml({ bare: true, inputClass: "qtp-chk js-qtt-chk", checked: selSet.has(it.id), ariaLabel: `选择 #${it.num}`, attrs: { "data-id": it.id } })}</td>
                     <td class="qtt-num">#${it.num}</td>
                     <td><span class="qtt-st-pill is-${st.tone}">${st.label}</span></td>
                     <td>${it.priority ? `<span class="cl-todo-pri is-${it.priority}">${it.priority.toUpperCase()}</span>` : '<span class="muted-text">-</span>'}</td>

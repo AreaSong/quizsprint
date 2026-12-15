@@ -13,7 +13,6 @@ import { getEggSnapshot, hasUnlockedHiddenSkins, hasUnlockedLegendSkin } from ".
 export { ACCENT_OPTIONS, LEGEND_THEME_OPTIONS, SECRET_THEME_OPTIONS } from "./theme-presets.js";
 
 let themeSwitchTimer = null;
-let keydownBound = false;
 const liveWheelState = { hue: DEFAULT_CUSTOM_HUE, sat: DEFAULT_CUSTOM_SAT };
 
 export const resolveEffectiveTheme = (pref) => {
@@ -308,12 +307,6 @@ export const initAppearanceControl = (hostEl) => {
     }
   });
   hostEl.addEventListener("click", (e) => handleAppearanceClick(e, hostEl, liveWheelState));
-  if (!keydownBound) {
-    keydownBound = true;
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !hostEl.hidden) closeAppearanceDrawer(hostEl);
-    });
-  }
   const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
   mq?.addEventListener?.("change", () => { if (getGlobalSettings().theme === "auto") applyAppearance(true, hostEl, true); });
 };

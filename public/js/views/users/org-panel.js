@@ -1,5 +1,6 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { storageGet, storageSet } from "../../core/storage.js";
+import { renderCheckboxHtml } from "../../ui/controls.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { buildOrgHierarchy, ORG_TYPE_BADGE } from "../../ui/org-picker.js";
 import { createOrgGraphState, mountOrgGraphView } from "./org-graph-canvas.js";
@@ -47,7 +48,7 @@ const openManagersModal = async (unit, candidates, onSaved) => {
           <div id="om-list" class="org-picker-box" style="max-height:280px;">
             ${visible.length ? visible.map((u) => `
               <label class="org-picker-item">
-                <input type="checkbox" class="manage-chk js-om-chk" value="${escapeHtml(u.id)}" ${selected.has(u.id) ? "checked" : ""}>
+                ${renderCheckboxHtml({ bare: true, inputClass: "manage-chk js-om-chk", value: u.id, checked: selected.has(u.id) })}
                 <strong>${escapeHtml(u.nickname || u.username)}</strong>
                 <code>${escapeHtml(u.username)}</code>
                 ${u.groupName ? `<span class="qs-tag">${escapeHtml(u.groupName)}</span>` : ""}

@@ -8,8 +8,9 @@ import { initClientRum } from "./core/client-rum.js";
 import { initGlobalModalDismiss } from "./ui/dialog.js";
 import { initDiagnostics } from "./features/shell/diagnostics.js";
 import { initEasterEggs } from "./features/easter/easter-eggs.js";
+import { bindFloatingDismiss } from "./ui/floating.js";
 import { initNativeControlEnhancers } from "./ui/native-controls.js";
-import { notifyPopoverOpen, onOtherPopoverOpen, scrollActiveTabsIntoView } from "./ui/surfaces.js";
+import { notifyPopoverOpen, scrollActiveTabsIntoView } from "./ui/surfaces.js";
 import { buildHashForRoute, initGlobalHelpers, parseHashLocation } from "./core/router-helper.js";
 import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, openChangelogModal, renderAvatarCircle } from "./features/shell/site-shell.js";
 import { createAdminUpdateWatcher, initSystemAndDisclaimerModals } from "./features/shell/system-modal.js";
@@ -357,38 +358,46 @@ const syncUserModalMode = () => {
   document.getElementById("u-toggle-mode").textContent = userRegisterMode ? "已有账号？去登录" : "没有账号？去注册";
 };
 
+const closeUserDropdown = () => {
+  userDropdownOpen = false;
+  const dd = document.getElementById("user-dropdown");
+  if (dd) dd.hidden = true;
+};
+
 document.addEventListener("click", (e) => {
   const stabBtn = e.target.closest("[data-stats-tab]");
   if (stabBtn) {
-    userDropdownOpen = false;
-    const dd = document.getElementById("user-dropdown");
-    if (dd) dd.hidden = true;
+    closeUserDropdown();
     return navigate("stats", { tab: stabBtn.dataset.statsTab });
   }
   const ltabBtn = e.target.closest("[data-learning-tab]");
   if (ltabBtn) {
-    userDropdownOpen = false;
-    const dd = document.getElementById("user-dropdown");
-    if (dd) dd.hidden = true;
+    closeUserDropdown();
     return navigate("learning", { tab: ltabBtn.dataset.learningTab });
-  }
-  if (userDropdownOpen && !e.target.closest("#user-menu-wrap")) {
-    userDropdownOpen = false;
-    const dd = document.getElementById("user-dropdown");
-    if (dd) dd.hidden = true;
-  }
-  if (appearanceMenu && !appearanceMenu.hidden && !e.target.closest("#appearance-menu") && !e.target.closest("#appearance-btn") && !e.target.closest("#btn-imm-theme")) {
-    closeAppearanceDrawer(appearanceMenu);
   }
   const routeBtn = e.target.closest("[data-route]");
   if (routeBtn) {
-    userDropdownOpen = false;
-    const dd = document.getElementById("user-dropdown");
-    if (dd) dd.hidden = true;
+    closeUserDropdown();
     closeAppearanceDrawer(appearanceMenu);
     navigate(routeBtn.dataset.route);
   }
   if (e.target.closest(".qs-tab-btn, .learn-top-tab, .admin-sub-btn")) scrollActiveTabsIntoView(document);
+});
+bindFloatingDismiss({
+  isOpen: () => userDropdownOpen,
+  getPopover: () => document.getElementById("user-dropdown"),
+  getAnchor: () => userMenuWrap,
+  onClose: closeUserDropdown,
+  scroll: false,
+  resize: false
+});
+bindFloatingDismiss({
+  isOpen: () => Boolean(appearanceMenu && !appearanceMenu.hidden),
+  getPopover: () => appearanceMenu,
+  isInside: (t) => Boolean(t instanceof Element && (t.closest("#appearance-btn") || t.closest("#btn-imm-theme"))),
+  onClose: () => closeAppearanceDrawer(appearanceMenu),
+  scroll: false,
+  resize: false
 });
 const goHomeEl = document.getElementById("go-home");
 goHomeEl.addEventListener("click", () => navigate("banks"));
@@ -398,19 +407,11 @@ goHomeEl.addEventListener("keydown", (e) => {
 focusBackBtn?.addEventListener("click", () => navigate(focusBackTarget));
 document.getElementById("appearance-btn")?.addEventListener("click", (e) => {
   e.stopPropagation();
-  userDropdownOpen = false;
-  const dd = document.getElementById("user-dropdown");
-  if (dd) dd.hidden = true;
+  closeUserDropdown();
   if (!appearanceMenu) return;
   if (appearanceMenu.hidden) openAppearanceDrawer(appearanceMenu);
   else closeAppearanceDrawer(appearanceMenu);
 });
-onOtherPopoverOpen(() => document.getElementById("user-dropdown"), () => {
-  userDropdownOpen = false;
-  const dd = document.getElementById("user-dropdown");
-  if (dd) dd.hidden = true;
-});
-onOtherPopoverOpen(() => appearanceMenu, () => closeAppearanceDrawer(appearanceMenu));
 
 document.getElementById("user-close").addEventListener("click", () => { userModal.hidden = true; });
 document.getElementById("u-toggle-mode").addEventListener("click", () => {

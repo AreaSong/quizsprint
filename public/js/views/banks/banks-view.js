@@ -10,9 +10,10 @@ import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { storageGet, storageSet } from "../../core/storage.js";
 import { mountViewScope } from "../../core/view-host.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+import { bindFloatingDismiss } from "../../ui/floating.js";
 import { bindActionMenus } from "../../ui/menu.js";
 import { renderSegmentedHtml } from "../../ui/primitives.js";
-import { notifyPopoverOpen, onOtherPopoverOpen, renderPaneHtml } from "../../ui/surfaces.js";
+import { notifyPopoverOpen, renderPaneHtml } from "../../ui/surfaces.js";
 import { openBankConfigModal, openBankCreateModal, openBankMergeModal, openSubjectModal } from "./banks-modals.js";
 import {
   renderBanksTickerHtml,
@@ -337,13 +338,15 @@ export const renderBanksView = (container, ctx) => {
     }
   });
 
-  document.addEventListener("click", (e) => {
-    if (pickerOpen && !e.target.closest(".sub-picker-wrap")) setPickerOpen(false);
-  }, { signal });
-  document.addEventListener("keydown", (e) => {
-    if (pickerOpen && e.key === "Escape") setPickerOpen(false);
-  }, { signal });
-  onOtherPopoverOpen(() => container.querySelector("#sub-picker-pop"), () => { if (pickerOpen) setPickerOpen(false); }, signal);
+  bindFloatingDismiss({
+    isOpen: () => pickerOpen,
+    getPopover: () => container.querySelector("#sub-picker-pop"),
+    isInside: (t) => Boolean(t instanceof Element && t.closest(".sub-picker-wrap")),
+    onClose: () => setPickerOpen(false),
+    scroll: false,
+    resize: false,
+    signal
+  });
 
   container.addEventListener("input", (e) => {
     if (e.target.id === "banks-kw") { keyword = e.target.value; renderListArea(); }

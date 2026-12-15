@@ -11,7 +11,9 @@
  * - 如个别特殊场景需强制保留原生选择器，添加 `data-native-select` 属性即可跳过。
  */
 import {
+  bindNativeProxyEvents,
   createControlObserver,
+  createTriggerCleanup,
   ensureTriggerMounted,
   hideNativeControl,
   isTargetInOwnLabels,
@@ -202,15 +204,7 @@ const handleMenuKeydown = (e) => {
   }
 };
 
-const cleanupRemoved = (node) => {
-  if (!(node instanceof Element)) return;
-  const cleanOne = (sel) => {
-    const btn = triggerMap.get(sel);
-    if (btn && !sel.isConnected) btn.remove();
-  };
-  if (node instanceof HTMLSelectElement) cleanOne(node);
-  else node.querySelectorAll?.("select.qs-native-select").forEach(cleanOne);
-};
+const cleanupRemoved = createTriggerCleanup(triggerMap, "select.qs-native-select", (n) => n instanceof HTMLSelectElement);
 
 const enhanceSelect = (sel) => {
   if (!isTargetSelect(sel)) return;
@@ -241,19 +235,7 @@ const enhanceSelect = (sel) => {
       openMenu(sel, btn);
     }
   });
-  // WHY: 拦截 <label> 包裹 <select> 时点击标签文案触发的原生激活，无缝转发至自研下拉菜单
-  sel.addEventListener("click", (e) => {
-    e.preventDefault(); e.stopPropagation();
-    syncTrigger(sel);
-    if (sel.disabled || btn.hidden) return;
-    btn.focus();
-    openMenu(sel, btn);
-  });
-  sel.addEventListener("focus", () => {
-    syncTrigger(sel);
-    if (btn.isConnected && !btn.disabled && !btn.hidden) btn.focus();
-  });
-  sel.addEventListener("change", () => syncTrigger(sel));
+  bindNativeProxyEvents(sel, btn, { onSync: syncTrigger, onOpen: openMenu });
 };
 
 /**
@@ -263,8 +245,8 @@ export const initNiceSelects = () => {
   if (initialized || typeof document === "undefined") return;
   initialized = true;
 
-  patchPrototypeProperty(HTMLSelectElement.prototype, "value", (el) => syncTrigger(el));
-  patchPrototypeProperty(HTMLSelectElement.prototype, "selectedIndex", (el) => syncTrigger(el));
+  patchPrototypeProperty(HTMLSelectElement.prototype, "value", (el) => syncTrigger(el), (el) => triggerMap.has(el));
+  patchPrototypeProperty(HTMLSelectElement.prototype, "selectedIndex", (el) => syncTrigger(el), (el) => triggerMap.has(el));
   patchPrototypeProperty(HTMLOptionElement.prototype, "selected", (opt) => {
     const owner = opt.closest?.("select");
     if (owner && triggerMap.has(owner)) syncTrigger(owner);

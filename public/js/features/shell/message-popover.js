@@ -1,6 +1,7 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
-import { notifyPopoverOpen, onOtherPopoverOpen } from "../../ui/surfaces.js";
+import { bindFloatingDismiss, computeFloatingPos, getViewportRect } from "../../ui/floating.js";
+import { notifyPopoverOpen } from "../../ui/surfaces.js";
 import { ANNOUNCEMENT_PRIORITIES } from "./announcement-center.js";
 
 const PRIO_WEIGHT = { urgent: 4, important: 3, warn: 2, info: 1 };
@@ -122,16 +123,27 @@ const fetchPopoverMessages = async ({ showLoader = false } = {}) => {
   }
 };
 
+const positionPanel = (anchorBtn) => {
+  if (!panelEl || !anchorBtn) return;
+  const { width: vw } = getViewportRect();
+  const w = Math.min(380, Math.max(260, Math.round(vw * 0.94)));
+  const pos = computeFloatingPos(anchorBtn.getBoundingClientRect(), { width: w, height: Math.min(460, panelEl.offsetHeight || 360) }, {
+    placement: "bottom", align: "end", gap: 8, pad: 10, maxHeight: 520, minHeight: 200
+  });
+  panelEl.style.width = `${w}px`;
+  panelEl.style.top = `${pos.top}px`;
+  panelEl.style.left = `${pos.left}px`;
+  panelEl.style.maxHeight = `${pos.maxHeight}px`;
+};
+
 const openPanel = (anchorBtn) => {
   if (panelEl) return closePanel();
-  const rect = anchorBtn.getBoundingClientRect();
   panelEl = document.createElement("div");
   panelEl.id = "qs-msg-popover";
   panelEl.setAttribute("role", "dialog");
   panelEl.setAttribute("aria-label", "站内消息中心");
   panelEl.style.cssText = `
-    position:fixed;top:${Math.round(rect.bottom + 8)}px;right:${Math.max(12, Math.round(window.innerWidth - rect.right))}px;
-    width:min(380px,94vw);max-height:72vh;display:flex;flex-direction:column;z-index:1200;
+    position:fixed;display:flex;flex-direction:column;z-index:1200;
     background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg,12px);
     box-shadow:0 16px 42px rgba(0,0,0,0.28);overflow:hidden;
   `;
@@ -151,6 +163,7 @@ const openPanel = (anchorBtn) => {
     <div id="qs-msg-pop-body" style="overflow:auto;flex:1;min-height:140px;"></div>
   `;
   document.body.appendChild(panelEl);
+  positionPanel(anchorBtn);
   anchorBtn.setAttribute("aria-expanded", "true");
   notifyPopoverOpen(panelEl, anchorBtn);
 
@@ -221,13 +234,14 @@ export const syncTopMessageBell = (siteInfo = null) => {
       e.stopPropagation();
       openPanel(btn);
     });
-    document.addEventListener("click", (e) => {
-      if (panelEl && !panelEl.contains(e.target) && !btn.contains(e.target)) closePanel();
+    bindFloatingDismiss({
+      isOpen: () => Boolean(panelEl),
+      getPopover: () => panelEl,
+      getAnchor: () => btn,
+      onClose: closePanel,
+      onResize: () => positionPanel(btn),
+      scroll: false
     });
-    document.addEventListener("keydown", (e) => {
-      if (panelEl && e.key === "Escape") closePanel();
-    });
-    onOtherPopoverOpen(() => panelEl, () => { if (panelEl) closePanel(); });
   }
 
   refreshUnreadBadge();

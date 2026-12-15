@@ -1,4 +1,5 @@
 import { apiRequest, buildBankOptionsHtml, escapeHtml, fetchBankQuestionsSafe, getBankPassword, showToast, TYPE_LABELS } from "../../api.js";
+import { renderSwitchHtml } from "../../ui/controls.js";
 import { fetchOrgsTree, mountOrgTreeMultiPicker } from "../../ui/org-picker.js";
 import { isoToShanghaiWall, shanghaiWallToIso } from "../../core/shanghai-time.js";
 export { exportSubmissionsCsv, openMySubmissionsModal, openSubmissionsModal } from "./exam-submissions-modal.js";
@@ -32,9 +33,7 @@ const renderSwitchGridHtml = (prefix, opts = {}) => {
   ];
   return `
     <div class="exam-switch-grid">
-      ${items.map(([id, label, checked]) => `
-        <label class="switch-row exam-switch-item"><span>${label}</span><input id="${id}" type="checkbox" ${checked ? "checked" : ""}></label>
-      `).join("")}
+      ${items.map(([id, label, checked]) => renderSwitchHtml({ id, label, checked, variant: "row", className: "exam-switch-item" })).join("")}
     </div>
   `;
 };

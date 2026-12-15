@@ -1,5 +1,6 @@
 import { escapeHtml } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
+import { renderCheckboxHtml } from "../../ui/controls.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderActionMenuHtml } from "../../ui/menu.js";
 import { renderPaneHtml, renderTabsHtml } from "../../ui/surfaces.js";
@@ -59,7 +60,7 @@ export const buildUsersShellHtml = (regPolicy, isSuperAdmin, activeTab = "accoun
         <table class="data-table mobile-card-table">
           <thead>
             <tr>
-              <th style="width:36px;"><input id="usr-check-all" class="manage-chk" type="checkbox" title="全选当前页" aria-label="全选当前页"></th>
+              <th style="width:36px;">${renderCheckboxHtml({ bare: true, id: "usr-check-all", inputClass: "manage-chk", title: "全选当前页" })}</th>
               <th>用户名与状态</th>
               <th>昵称</th>
               <th>所属组织 / 班级</th>
@@ -136,7 +137,6 @@ export const buildUsersRowsHtml = (pageUsers, me, selectedIds, isSuperAdmin) => 
   if (!pageUsers.length) return '<tr><td colspan="7" class="muted-text" style="text-align:center;padding:28px;">没有匹配的账号</td></tr>';
   return pageUsers.map((u) => {
     const isMe = Boolean(me && (u.id === me.id || u.username === me.username));
-    const checked = selectedIds.has(u.id) ? "checked" : "";
     const orgText = u.orgPath || u.groupName || "";
     const mgrPills = (u.managedOrgs || []).map((m) => `<span class="qs-tag qs-tag--ok" title="${escapeHtml(m.pathLabel)}">管·${escapeHtml(m.name)}</span>`).join(" ");
     const menuItems = [
@@ -159,7 +159,7 @@ export const buildUsersRowsHtml = (pageUsers, me, selectedIds, isSuperAdmin) => 
     });
     return `
       <tr data-uid="${escapeHtml(u.id)}">
-        <td data-label="选择"><input type="checkbox" class="manage-chk js-usr-chk" value="${escapeHtml(u.id)}" ${checked} aria-label="选择用户 ${escapeHtml(u.username || u.nickname || "")}"></td>
+        <td data-label="选择">${renderCheckboxHtml({ bare: true, inputClass: "manage-chk js-usr-chk", value: u.id, checked: selectedIds.has(u.id), ariaLabel: `选择用户 ${u.username || u.nickname || ""}` })}</td>
         <td data-label="用户名">
           <div class="row-gap" style="gap:5px;flex-wrap:wrap;">
             <code>${escapeHtml(u.username)}</code>

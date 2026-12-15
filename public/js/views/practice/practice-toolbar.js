@@ -1,7 +1,9 @@
 import { buildBankOptionsHtml, escapeHtml, showToast, TYPE_LABELS } from "../../api.js";
+import { renderSwitchHtml } from "../../ui/controls.js";
+import { bindFloatingDismiss } from "../../ui/floating.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderActionMenuHtml } from "../../ui/menu.js";
-import { notifyPopoverOpen, onOtherPopoverOpen } from "../../ui/surfaces.js";
+import { notifyPopoverOpen } from "../../ui/surfaces.js";
 
 const PRACTICE_MODES = [
   { id: "order", label: "顺序练习", icon: "play" },
@@ -14,33 +16,42 @@ const PRACTICE_MODES = [
   { id: "exam", label: "模拟考试", icon: "clock" }
 ];
 
+/** 渲染练习偏好设置公共表单项（复用于顶栏设置浮窗与答题卡折叠块，单源头避免双份维护） */
+export const buildPracticeSettingsFieldsHtml = ({ settings, examSession, selectClass = "p-set-sel", selectStyle = "" }) => {
+  const selAttr = selectStyle ? ` style="${escapeHtml(selectStyle)}"` : "";
+  const selCls = selectClass ? ` ${escapeHtml(selectClass)}` : "";
+  return `
+    ${renderSwitchHtml({ label: "背题模式（直出答案）", inputClass: "js-sw-recite", checked: Boolean(settings.reciteMode), variant: "row" })}
+    ${renderSwitchHtml({ label: "背题遮罩自测（Space 翻卡）", inputClass: "js-sw-recite-mask", checked: Boolean(settings.reciteMask), variant: "row" })}
+    ${renderSwitchHtml({ label: "显示答案解析", inputClass: "js-sw-analysis", checked: settings.showAnalysis !== false, variant: "row" })}
+    ${renderSwitchHtml({ label: "答对自动下一题", inputClass: "js-sw-auto", checked: Boolean(settings.autoNext), variant: "row" })}
+    ${renderSwitchHtml({ label: "选项乱序", inputClass: "js-sw-shuffle", checked: Boolean(settings.shuffleOptions), variant: "row" })}
+    ${examSession ? "" : `
+      <div class="switch-row">
+        <span>选题策略</span>
+        <select class="js-sw-strategy${selCls}"${selAttr}>
+          <option value="default" ${settings.strategy === "default" ? "selected" : ""}>默认顺序</option>
+          <option value="wrongFirst" ${settings.strategy === "wrongFirst" ? "selected" : ""}>错题优先</option>
+          <option value="unansweredFirst" ${settings.strategy === "unansweredFirst" ? "selected" : ""}>未做题优先</option>
+        </select>
+      </div>
+      <div class="switch-row">
+        <span>错题移出条件</span>
+        <select class="js-sw-streak${selCls}"${selAttr}>
+          ${[1, 2, 3].map((n) => `<option value="${n}" ${Number(settings.wrongClearStreak || 1) === n ? "selected" : ""}>连续答对 ${n} 次</option>`).join("")}
+        </select>
+      </div>
+    `}
+  `;
+};
+
 const buildPracticeSettingsPopHtml = ({ settings, examSession }) => `
   <div id="p-settings-pop" class="p-settings-pop" role="dialog" aria-label="练习偏好设置" hidden>
     <div class="p-settings-head">
       <strong>练习偏好设置</strong>
     </div>
     <div class="p-settings-body">
-      <label class="switch-row"><span>背题模式（直出答案）</span><input class="js-sw-recite" type="checkbox" ${settings.reciteMode ? "checked" : ""}></label>
-      <label class="switch-row"><span>背题遮罩自测（Space 翻卡）</span><input class="js-sw-recite-mask" type="checkbox" ${settings.reciteMask ? "checked" : ""}></label>
-      <label class="switch-row"><span>显示答案解析</span><input class="js-sw-analysis" type="checkbox" ${settings.showAnalysis !== false ? "checked" : ""}></label>
-      <label class="switch-row"><span>答对自动下一题</span><input class="js-sw-auto" type="checkbox" ${settings.autoNext ? "checked" : ""}></label>
-      <label class="switch-row"><span>选项乱序</span><input class="js-sw-shuffle" type="checkbox" ${settings.shuffleOptions ? "checked" : ""}></label>
-      ${examSession ? "" : `
-        <div class="switch-row">
-          <span>选题策略</span>
-          <select class="js-sw-strategy p-set-sel">
-            <option value="default" ${settings.strategy === "default" ? "selected" : ""}>默认顺序</option>
-            <option value="wrongFirst" ${settings.strategy === "wrongFirst" ? "selected" : ""}>错题优先</option>
-            <option value="unansweredFirst" ${settings.strategy === "unansweredFirst" ? "selected" : ""}>未做题优先</option>
-          </select>
-        </div>
-        <div class="switch-row">
-          <span>错题移出条件</span>
-          <select class="js-sw-streak p-set-sel">
-            ${[1, 2, 3].map((n) => `<option value="${n}" ${Number(settings.wrongClearStreak || 1) === n ? "selected" : ""}>连续答对 ${n} 次</option>`).join("")}
-          </select>
-        </div>
-      `}
+      ${buildPracticeSettingsFieldsHtml({ settings, examSession })}
     </div>
   </div>
 `;
@@ -230,11 +241,16 @@ export const bindImmersiveEscape = ({ container, signal, getImmersive, onExit, o
 };
 
 export const bindPracticeSettingsDismiss = (container, signal) => {
-  document.addEventListener("click", (e) => {
-    if (!e.target.closest(".p-settings-wrap") && !e.target.closest(".qs-select-menu")) closePracticeSettingsPop(container);
-  }, { signal });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePracticeSettingsPop(container); }, { signal });
-  onOtherPopoverOpen(() => container.querySelector("#p-settings-pop"), () => closePracticeSettingsPop(container), signal);
+  const getPop = () => container.querySelector("#p-settings-pop");
+  bindFloatingDismiss({
+    isOpen: () => Boolean(getPop() && !getPop().hidden),
+    getPopover: getPop,
+    isInside: (t) => Boolean(t instanceof Element && (t.closest(".p-settings-wrap") || t.closest(".qs-select-menu"))),
+    onClose: () => closePracticeSettingsPop(container),
+    scroll: false,
+    resize: false,
+    signal
+  });
 };
 
 export const bindPracticeBarEvents = (container, handlers, { keepSettingsOpen = false } = {}) => {

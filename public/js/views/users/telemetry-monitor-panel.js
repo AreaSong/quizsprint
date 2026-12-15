@@ -5,6 +5,7 @@
  */
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
+import { renderSwitchHtml } from "../../ui/controls.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { attachSearchSuggest } from "../../ui/search-suggest.js";
 import { formatClientNetGrade } from "./device-profile-helpers.js";
@@ -333,13 +334,7 @@ export const mountTelemetryMonitorPanel = (host, { signal } = {}) => {
         <span class="muted-text tm-toolbar-hint" id="tm-meta-hint">正在加载前端静默遥测指标...</span>
       </div>
       <div class="tm-toolbar-actions">
-        <label class="tm-switch-chip" title="每 15 秒自动静默刷新遥测看板">
-          <span class="qs-toggle">
-            <input id="tm-auto-poll" type="checkbox" class="qs-toggle-input">
-            <span class="qs-toggle-track"></span>
-          </span>
-          <span>15秒自动刷新</span>
-        </label>
+        ${renderSwitchHtml({ id: "tm-auto-poll", label: "15秒自动刷新", variant: "chip", title: "每 15 秒自动静默刷新遥测看板", className: "tm-switch-chip" })}
         <button id="tm-copy-brief-btn" type="button" class="qs-btn qs-btn--ghost qs-btn--sm" title="复制脱敏性能与异常简报（可发给 AI 诊断）">复制简报</button>
         <button id="tm-srv-err-btn" type="button" class="qs-btn qs-btn--ghost qs-btn--sm" title="联动查看服务端最近 500 级异常堆栈">服务端异常</button>
         <button id="tm-refresh-btn" type="button" class="qs-btn qs-btn--secondary qs-btn--sm">刷新</button>

@@ -5,8 +5,17 @@
  * - 捕获阶段拦截全站 `<form>` 的 `invalid` 事件并屏蔽浏览器原生气泡；
  * - 提取字段中文名称并输出友好中文提示（通过 `showToast`），自动展开祖先折叠 `<details>`，
  *   对已隐藏原生控件（`nice-select` / `date-picker`）自动聚焦到可见触发按钮并联动 `.is-invalid` 红框。
+ *
+ * 使用示例：
+ * - 由 `native-controls.js` 启动时统一挂载一次 `initGlobalFormValidation()`，业务表单正常使用原生
+ *   `required` / `min` / `max` / `minlength` / `pattern` 即可获得统一中文校验反馈。
  */
 import { showToast } from "../api.js";
+
+/** 已隐藏的原生接管控件类名与其对应的可见触发器类名（新增接管器时仅需追加此处单源头表） */
+const NATIVE_CONTROL_CLASSES = ["qs-native-select", "qs-native-date"];
+const TRIGGER_CONTROL_CLASSES = ["qs-select-trigger", "qs-date-trigger"];
+const TRIGGER_EXCLUDE_SEL = `input, select, textarea, button, datalist, ${TRIGGER_CONTROL_CLASSES.map((c) => `.${c}`).join(", ")}, .muted-text`;
 
 let initialized = false;
 let notifiedInTick = false;
@@ -14,12 +23,17 @@ let notifiedInTick = false;
 const extractLabelText = (lbl) => {
   if (!lbl || typeof lbl.cloneNode !== "function") return "";
   const clone = lbl.cloneNode(true);
-  clone.querySelectorAll?.("input, select, textarea, button, datalist, .qs-select-trigger, .qs-date-trigger, .muted-text").forEach((n) => n.remove());
+  clone.querySelectorAll?.(TRIGGER_EXCLUDE_SEL).forEach((n) => n.remove());
   const txt = String(clone.textContent || "").replace(/\s+/g, " ").replace(/[：:*（(].*$/, "").trim();
   return txt && txt.length <= 24 ? txt : "";
 };
 
-/** 提取表单控件的可读中文标签名 */
+/**
+ * 按 `aria-label` → 包裹 `<label>` → `label[for]` → `placeholder` 优先级提取表单控件的可读中文名称。
+ *
+ * @param {HTMLElement|null} el - 目标表单控件
+ * @returns {string} 提取到的字段标签（无法识别时返回空串）
+ */
 export const readFieldLabel = (el) => {
   if (!el) return "";
   const aria = String(el.getAttribute?.("aria-label") || "").trim();
@@ -37,7 +51,12 @@ export const readFieldLabel = (el) => {
   return "";
 };
 
-/** 将浏览器 Constraint Validation 校验状态转换为友好的中文提示文案 */
+/**
+ * 将浏览器 Constraint Validation 校验状态转换为友好的中文提示文案。
+ *
+ * @param {HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement|null} el - 触发 `invalid` 的表单控件
+ * @returns {string} 中文错误提示文案
+ */
 export const formatValidityMessage = (el) => {
   const v = el?.validity;
   const name = readFieldLabel(el);
@@ -63,18 +82,27 @@ export const formatValidityMessage = (el) => {
   return String(el.validationMessage || `${tag}输入内容不符合要求`).trim();
 };
 
-/** 若无效字段已被自研触发器替代（select/date），返回用户可见的触发按钮 */
+/**
+ * 若无效字段已被自研触发器替代（select/date），解析并返回用户可见的触发按钮以承接聚焦与红框。
+ *
+ * @param {HTMLElement|null} el - 原生表单控件
+ * @returns {HTMLElement|null} 可见聚焦目标
+ */
 export const resolveVisibleFocusTarget = (el) => {
   if (!el) return null;
   const cls = el.classList;
-  if (cls?.contains("qs-native-select") || cls?.contains("qs-native-date")) {
+  if (NATIVE_CONTROL_CLASSES.some((c) => cls?.contains(c))) {
     const next = el.nextElementSibling;
-    if (next && (next.classList?.contains("qs-select-trigger") || next.classList?.contains("qs-date-trigger"))) return next;
+    if (next && TRIGGER_CONTROL_CLASSES.some((c) => next.classList?.contains(c))) return next;
   }
   return el;
 };
 
-/** 若无效字段位于折叠收起的 details 内，自动展开所有祖先 details 确保可见可聚焦 */
+/**
+ * 若无效字段位于折叠收起的 `<details>` 内，自动展开所有祖先 `<details>` 确保可见可聚焦。
+ *
+ * @param {HTMLElement|null} el - 目标节点
+ */
 export const expandAncestorDetails = (el) => {
   let cur = el?.parentElement || null;
   while (cur) {
@@ -104,7 +132,9 @@ const markInvalidVisual = (sourceEl, targetEl) => {
   if (sourceEl) invalidCleanups.set(sourceEl, clear);
 };
 
-/** 捕获全站表单 invalid 事件，彻底屏蔽浏览器原生校验气泡，统一以自研 Toast + 聚焦红框反馈 */
+/**
+ * 全局初始化单源头表单校验接管器（由 `native-controls.js` 启动时幂等调用一次）。
+ */
 export const initGlobalFormValidation = () => {
   if (initialized || typeof document === "undefined") return;
   initialized = true;

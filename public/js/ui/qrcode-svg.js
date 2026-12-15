@@ -1,6 +1,12 @@
 /**
  * 零依赖纯本地离线标准 QR Code（ISO/IEC 18004 Byte 模式，纠错等级 M，支持 V1-V11）SVG 生成器。
  * 专用于 2FA / TOTP 绑定二维码等隐私敏感场景，绝不向任何外部第三方接口发送密钥。
+ *
+ * 使用示例：
+ * ```js
+ * import { renderQrCodeSvg } from "/js/ui/qrcode-svg.js";
+ * box.innerHTML = renderQrCodeSvg(otpauthUri, { size: 180, margin: 4 });
+ * ```
  */
 
 const VERSION_M_SPECS = [
@@ -224,6 +230,12 @@ const scoreMatrix = (mat) => {
   return score;
 };
 
+/**
+ * 将 UTF-8 文本编码为 ISO/IEC 18004 二维码模块矩阵（Byte 模式，纠错等级 M，V1~V11 自动选最优掩码）。
+ *
+ * @param {string} text - 待编码文本（如 `otpauth://...` URI）
+ * @returns {Uint8Array[]} `N × N` 黑白模块矩阵（`1` 为暗模块，`0` 为亮模块）
+ */
 export const buildQrMatrix = (text) => {
   const bytes = new TextEncoder().encode(String(text || ""));
   let version = 0;
@@ -289,6 +301,15 @@ export const buildQrMatrix = (text) => {
   return bestMat;
 };
 
+/**
+ * 离线渲染纯内联 SVG 二维码字符串（零网络外发，专用于 2FA / TOTP 绑定）。
+ *
+ * @param {string} text - 待编码文本
+ * @param {object} [opts]
+ * @param {number} [opts.size=176] - SVG 展示宽高（px）
+ * @param {number} [opts.margin=4] - 四周静区留白（模块数）
+ * @returns {string} 完整 `<svg>` 字符串
+ */
 export const renderQrCodeSvg = (text, { size = 176, margin = 4 } = {}) => {
   const mat = buildQrMatrix(text);
   const n = mat.length;

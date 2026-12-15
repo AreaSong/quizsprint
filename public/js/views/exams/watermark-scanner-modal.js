@@ -1,6 +1,7 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { decodeBlindWatermarkFromRgba } from "../../core/blind-watermark.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
+import { renderCheckChipHtml } from "../../ui/controls.js";
 import { iconSvg } from "../../ui/icons.js";
 
 const renderTraceResultHtml = (decoded, trace, lookupErr = "") => {
@@ -113,7 +114,7 @@ export const openWatermarkRevealDialog = (modalEl = document.getElementById("sit
         <div id="wm-visual-panel" hidden>
           <div class="row-gap" style="justify-content:flex-end;gap:12px;margin-bottom:8px;">
             <label class="row-gap" style="font-size:0.7813rem;color:var(--muted);">显影强度 <input id="wm-rev-gain" type="range" min="10" max="96" value="36" style="width:110px;"><strong id="wm-rev-gain-v" style="min-width:26px;">36x</strong></label>
-            <label class="sec-check-chip" style="padding:3px 9px;font-size:0.76rem;"><input id="wm-rev-inv" type="checkbox"><span>反相</span></label>
+            ${renderCheckChipHtml({ id: "wm-rev-inv", label: "反相", size: "sm", className: "sec-check-chip" })}
           </div>
           <div class="wm-reveal-stage"><canvas id="wm-rev-canvas" hidden></canvas><span id="wm-rev-empty" class="muted-text">请先粘贴或选择一张考场截图</span></div>
         </div>

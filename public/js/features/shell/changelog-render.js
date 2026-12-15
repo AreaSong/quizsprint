@@ -1,5 +1,6 @@
 import { escapeHtml } from "../../api.js";
 import { shanghaiDayOfWeek, shanghaiToday } from "../../core/shanghai-time.js";
+import { renderSwitchHtml } from "../../ui/controls.js";
 import { iconSvg } from "../../ui/icons.js";
 import { formatUpdateDateTime } from "./update-notice.js";
 
@@ -312,7 +313,7 @@ export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount
     </div>
     <div class="modal-foot" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
       <label class="row-gap" style="gap:8px;cursor:pointer;font-size:0.8rem;color:var(--muted);">
-        <span class="qs-toggle"><input type="checkbox" id="cl-auto-pop" class="qs-toggle-input" ${autoPopup ? "checked" : ""}><span class="qs-toggle-track" aria-hidden="true"></span></span>
+        ${renderSwitchHtml({ id: "cl-auto-pop", checked: Boolean(autoPopup), variant: "inline" })}
         <span>有新更新时自动弹出提示</span>
       </label>
       <span class="muted-text cl-foot-kbd" style="font-size:0.74rem;">↑/↓ 切换版本 · 点击条目展开详情 · Esc 关闭</span>

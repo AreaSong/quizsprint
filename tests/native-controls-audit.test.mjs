@@ -84,8 +84,8 @@ test("全仓原生控件复查收口契约：日期样式同步、datalist 阻�
   assert.match(qEdSrc, /#ed-form button\[type="submit"\]/);
 
   assert.match(read("public/js/views/users/security-invites-panel.js"), /id="inv-exp"[^>]*aria-label="过期时间（东八区）"/);
-  assert.match(read("public/js/views/todo/todo-table.js"), /js-qtt-chk[^>]*aria-label="选择 #\$\{it\.num\}"/);
-  assert.match(read("public/js/views/users/users-helpers.js"), /js-usr-chk[^>]*aria-label="选择用户 /);
+  assert.match(read("public/js/views/todo/todo-table.js"), /renderCheckboxHtml\(\{[^}]*js-qtt-chk[^}]*ariaLabel:\s*`选择 #\$\{it\.num\}`/);
+  assert.match(read("public/js/views/users/users-helpers.js"), /renderCheckboxHtml\(\{[^}]*js-usr-chk[^}]*ariaLabel:\s*`选择用户 /);
 
   assert.match(read("public/css/ui-controls.css"), /\.switch-row input\[type="checkbox"\]:not\(\.qs-toggle-input\)\s*\{[^}]*display:\s*inline-block/);
   const statsCss = read("public/css/stats.css");
@@ -331,9 +331,9 @@ test("全仓原生控件二次深度收口契约：隐藏原生节点无障碍�
 
   assert.match(read("public/css/ui-controls.css"), /\.qs-toggle:has\(\.is-invalid\) \.qs-toggle-track/);
   assert.match(read("public/css/appearance-drawer.css"), /\.accent-wheel-ring:focus-visible\s*\{[^}]*box-shadow:/);
-  assert.match(read("public/js/views/account/account-view.js"), /id="acct-goal-enabled"[^>]*aria-label=/);
+  assert.match(read("public/js/views/account/account-view.js"), /renderSwitchHtml\(\{\s*id:\s*"acct-goal-enabled"[^}]*title:/);
   assert.match(read("public/js/views/account/account-view.js"), /id="acct-goal-q"[^>]*aria-label=/);
-  assert.match(read("public/js/views/manage/manage-helpers.js"), /row-chk manage-chk[^>]*aria-label="选中此题"/);
+  assert.match(read("public/js/views/manage/manage-helpers.js"), /renderCheckboxHtml\(\{[^}]*row-chk manage-chk[^}]*ariaLabel:\s*"选中此题"/);
   assert.match(read("public/js/views/todo/todo-inspector.js"), /js-qti-sub-chk[^>]*aria-label=/);
-  assert.match(read("public/js/views/users/users-helpers.js"), /id="usr-check-all"[^>]*aria-label="全选当前页"/);
+  assert.match(read("public/js/views/users/users-helpers.js"), /renderCheckboxHtml\(\{[^}]*id:\s*"usr-check-all"[^}]*title:\s*"全选当前页"/);
 });

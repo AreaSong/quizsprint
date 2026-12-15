@@ -2,6 +2,12 @@
  * 全站单源头线性 SVG 图标库（Icons）。
  * 所有图标默认 `aria-hidden="true"`，纯图标按钮需经由 `controls.js` 的 `renderIconBtnHtml`
  * 或显式 `title`/`data-qs-tip` + `aria-label` 提供无障碍语义。
+ *
+ * 使用示例：
+ * ```js
+ * import { iconSvg } from "/js/ui/icons.js";
+ * btn.innerHTML = `${iconSvg("search", 14)}<span>搜索</span>`;
+ * ```
  */
 const SVG_PATHS = {
   book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a2.5 2.5 0 0 1 0-5H20"/>',
