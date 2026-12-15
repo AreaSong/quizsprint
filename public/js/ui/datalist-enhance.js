@@ -29,8 +29,10 @@ let initialized = false;
 
 const closeMenu = () => {
   if (!activeState) return;
-  activeState.menu.remove();
+  const { inp, menu } = activeState;
+  menu.remove();
   activeState = null;
+  if (inp?.isConnected) inp.setAttribute("aria-expanded", "false");
 };
 
 const readListValues = (inp) => {
@@ -38,7 +40,7 @@ const readListValues = (inp) => {
   if (!listId) return [];
   const dl = document.getElementById(listId);
   if (!dl) return [];
-  return [...dl.querySelectorAll("option")].map((o) => o.value || o.textContent || "");
+  return [...dl.querySelectorAll("option")].filter((o) => !o.disabled).map((o) => o.value || o.textContent || "");
 };
 
 const positionMenu = (inp, menu) => {
@@ -92,6 +94,10 @@ const renderMenu = (inp, { showAllOnExact = false } = {}) => {
   const items = filterDatalistOptions(rawList, exactMatch ? "" : inp.value);
   if (!items.length) return closeMenu();
   const menu = activeState?.inp === inp ? activeState.menu : document.createElement("div");
+  if (!menu._qsDlBound) {
+    menu._qsDlBound = true;
+    menu.addEventListener("mousedown", (e) => { e.preventDefault(); });
+  }
   menu.className = "qs-dl-menu";
   menu.setAttribute("role", "listbox");
   menu.textContent = "";
@@ -119,6 +125,7 @@ const renderMenu = (inp, { showAllOnExact = false } = {}) => {
     document.body.appendChild(menu);
   }
   activeState = { inp, menu, items, idx: -1 };
+  inp.setAttribute("aria-expanded", "true");
   positionMenu(inp, menu);
 };
 
@@ -131,6 +138,8 @@ const enhanceInput = (inp) => {
   if (enhanced.has(inp)) return;
   enhanced.add(inp);
   if (!inp.getAttribute("autocomplete")) inp.setAttribute("autocomplete", "off");
+  inp.setAttribute("aria-autocomplete", "list");
+  inp.setAttribute("aria-expanded", "false");
   inp.addEventListener("focus", () => renderMenu(inp, { showAllOnExact: true }));
   inp.addEventListener("click", () => { if (!activeState || activeState.inp !== inp) renderMenu(inp, { showAllOnExact: true }); });
   inp.addEventListener("input", () => renderMenu(inp));
@@ -138,7 +147,13 @@ const enhanceInput = (inp) => {
     setTimeout(() => { if (activeState?.inp === inp) closeMenu(); }, 100);
   });
   inp.addEventListener("keydown", (e) => {
-    if (!activeState || activeState.inp !== inp) return;
+    if (!activeState || activeState.inp !== inp) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        renderMenu(inp, { showAllOnExact: true });
+      }
+      return;
+    }
     if (e.key === "ArrowDown") {
       e.preventDefault();
       activeState.idx = (activeState.idx + 1) % activeState.items.length;
@@ -149,12 +164,8 @@ const enhanceInput = (inp) => {
       syncActiveRow();
     } else if (e.key === "Enter" && activeState.idx >= 0) {
       e.preventDefault();
-      pickOption(inp, activeState.items[activeState.idx]);
-    } else if (e.key === "Escape") {
-      e.preventDefault();
       e.stopPropagation();
-      e.stopImmediatePropagation();
-      closeMenu();
+      pickOption(inp, activeState.items[activeState.idx]);
     }
   });
 };
@@ -172,13 +183,24 @@ export const initDatalistEnhance = () => {
   scanRoot(document.body);
 
   const mo = new MutationObserver((muts) => {
+    let refreshActive = false;
+    const activeListId = activeState?.inp?.dataset?.qsList || "";
     for (const m of muts) {
-      if (m.type === "attributes" && m.target instanceof HTMLInputElement && m.target.hasAttribute("list")) enhanceInput(m.target);
-      else if (m.type === "childList") m.addedNodes.forEach((n) => scanRoot(n));
+      if (m.type === "attributes") {
+        if (m.target instanceof HTMLInputElement && m.target.hasAttribute("list")) enhanceInput(m.target);
+        else if (activeListId && m.target instanceof Element && m.target.closest("datalist")?.id === activeListId) refreshActive = true;
+      } else if (m.type === "childList") {
+        m.addedNodes.forEach((n) => {
+          scanRoot(n);
+          if (activeListId && n instanceof Element && (n.id === activeListId || n.querySelector?.(`datalist#${CSS.escape(activeListId)}`))) refreshActive = true;
+        });
+        if (activeListId && m.target instanceof Element && m.target.closest("datalist")?.id === activeListId) refreshActive = true;
+      }
     }
     if (activeState && !activeState.inp.isConnected) closeMenu();
+    else if (refreshActive && activeState?.inp) renderMenu(activeState.inp);
   });
-  mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["list"] });
+  mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["list", "value", "disabled"] });
 
   onOtherPopoverOpen(() => activeState?.menu || null, closeMenu);
   window.addEventListener("resize", closeMenu);
@@ -186,4 +208,13 @@ export const initDatalistEnhance = () => {
   window.addEventListener("scroll", (e) => {
     if (activeState && e.target !== activeState.menu && !activeState.menu.contains(e.target)) closeMenu();
   }, true);
+  // 捕获阶段优先拦截 Esc，确保弹窗/抽屉内关闭联想菜单时不误关底层弹窗
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && activeState) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      closeMenu();
+    }
+  }, { capture: true });
 };

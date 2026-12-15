@@ -81,7 +81,7 @@ export const mountSecurityCenterPanel = async (host, { signal, onNavigate, prese
           <option value="whitelist">全局白名单</option>
           <option value="admin_whitelist">后台白名单</option>
         </select>
-        <input id="sec-ipr-cidr" required placeholder="单个 IP 或 CIDR 网段，如 117.148.0.0/16" style="flex:1.2;min-width:180px;height:32px;padding:0 10px;">
+        <input id="sec-ipr-cidr" required placeholder="单个 IP 或 CIDR 网段，如 117.148.0.0/16" aria-label="IP 或 CIDR 网段" style="flex:1.2;min-width:180px;height:32px;padding:0 10px;">
         <select id="sec-ipr-ttl" class="manage-select-sm" style="min-width:104px;">
           <option value="0">永久生效</option>
           <option value="15">15 分钟</option>

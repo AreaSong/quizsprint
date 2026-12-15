@@ -7,6 +7,7 @@ import { computeTooltipPos, parseTooltipParts, readTooltipText, stripOneTitle } 
 import { buildCalendarCells, formatDateDisplay, formatDateValue, parseDateValue } from "../public/js/ui/date-picker.js";
 import { filterDatalistOptions } from "../public/js/ui/datalist-enhance.js";
 import { formatValidityMessage, readFieldLabel, resolveVisibleFocusTarget } from "../public/js/ui/form-validation.js";
+import { notifyPopoverOpen, onOtherPopoverOpen } from "../public/js/ui/surfaces.js";
 
 const makeKeyEvent = (key) => {
   let prevented = false;
@@ -355,4 +356,85 @@ test("stripOneTitle 剥离原生 title 时自动为纯图标/符号按钮回填 
   textBtn.setAttribute("title", "");
   stripOneTitle(textBtn);
   assert.equal(textBtn.dataset.qsTip, undefined);
+});
+
+test("全仓原生控件收口回归：零 SVG 原生 title、日历无原生 title 属性、关键单源头样式与交互契约完备", async () => {
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const read = (rel) => fs.readFileSync(path.resolve(rel), "utf8");
+
+  // 1. 学习中心趋势图与考试走势图禁止残留浏览器原生 SVG <title> 灰框
+  assert.equal(/<title>/.test(read("public/js/views/stats/stats-charts.js")), false);
+  assert.equal(/<title>/.test(read("public/js/views/stats/stats-tabs.js")), false);
+
+  // 2. 日历导航按钮直出 data-qs-tip，且 nice-select / date-picker 均兼容 label 点击防闪弹与 form.reset 同步
+  const dpSrc = read("public/js/ui/date-picker.js");
+  assert.equal(/class="qs-date-nav"[^>]*\btitle=/.test(dpSrc), false);
+  assert.match(dpSrc, /inOwnLabel/);
+  assert.match(dpSrc, /addEventListener\("reset"/);
+
+  const nsSrc = read("public/js/ui/nice-select.js");
+  assert.match(nsSrc, /inOwnLabel/);
+  assert.match(nsSrc, /patchOptionSelected/);
+  assert.match(nsSrc, /addEventListener\("reset"/);
+
+  // 3. datalist 联想菜单支持滚动条防失焦、Enter 阻断冒泡与动态 datalist 变更刷新
+  const dlSrc = read("public/js/ui/datalist-enhance.js");
+  assert.match(dlSrc, /_qsDlBound/);
+  assert.match(dlSrc, /closest\("datalist"\)/);
+
+  // 4. 样式单源头对齐：radio 绝对居中、todo-inspector 日期按钮 30px 等高、移动端联想搜索框幽灵层 16px 对齐
+  assert.match(read("public/css/ui-controls.css"), /:where\(input\[type="radio"\]\):checked::after[\s\S]*?position:\s*absolute/);
+  assert.match(read("public/css/todo-workspace.css"), /\.qti-field\s+\.qs-date-trigger/);
+  assert.match(read("public/css/mobile.css"), /\.qs-sbox\s+\.qs-sbox-ghost/);
+
+  // 5. 浮层协同防崩溃、焦点同步、只读日期与焦点双环消除、Tooltip 去冗余、datalist Esc 捕获与 ArrowDown 重开
+  assert.match(read("public/js/ui/surfaces.js"), /typeof owner\.contains === "function"/);
+  assert.equal(/onOtherPopoverOpen\("todo-filter"/.test(read("public/js/views/todo/todo-view.js")), false);
+  assert.match(nsSrc, /document\.activeElement === sel/);
+  assert.match(dpSrc, /document\.activeElement === inp/);
+  assert.match(dpSrc, /inp\.disabled \|\| inp\.readOnly/);
+  assert.match(dlSrc, /document\.addEventListener\("keydown"[\s\S]*?capture:\s*true/);
+  assert.match(dlSrc, /aria-autocomplete/);
+  assert.match(read("public/js/ui/tooltip.js"), /\.qs-select-trigger,\s*\.qs-date-trigger/);
+  assert.equal(/clearBtn\.title\s*=/.test(read("public/js/ui/search-suggest.js")), false);
+  assert.match(read("public/css/ui-controls.css"), /\.qs-select-trigger:focus-visible\s*\{\s*outline:\s*none;/);
+  assert.match(read("public/css/ui-controls.css"), /\.qs-date-trigger:focus-visible\s*\{\s*outline:\s*none;/);
+  assert.match(read("public/css/ui-controls.css"), /input:-webkit-autofill:active/);
+  assert.match(read("public/css/mobile.css"), /\.qs-date-spin\s*\{[^}]*font-size:\s*16px/);
+  assert.match(read("public/css/admin.css"), /\.import-opt-ind\.is-radio\.is-on::after[\s\S]*?var\(--accent-ink/);
+});
+
+test("onOtherPopoverOpen 兼容非 Element 句柄防报错，且对自身内部锚点不误关", () => {
+  const prevDoc = globalThis.document;
+  const prevCustomEvent = globalThis.CustomEvent;
+  const listeners = [];
+  globalThis.CustomEvent = class MockCustomEvent {
+    constructor(type, init = {}) { this.type = type; this.detail = init.detail; }
+  };
+  globalThis.document = {
+    addEventListener: (type, fn) => { if (type === "qs:popover-open") listeners.push(fn); },
+    dispatchEvent: (ev) => { listeners.forEach((fn) => fn(ev)); }
+  };
+  try {
+    let closedStr = 0;
+    let closedHost = 0;
+    const innerAnchor = { id: "inner-btn" };
+    const hostEl = { contains: (node) => node === innerAnchor };
+
+    onOtherPopoverOpen("legacy-string-owner", () => { closedStr += 1; });
+    onOtherPopoverOpen(() => hostEl, () => { closedHost += 1; });
+
+    // 1. 内部锚点打开子浮层（如弹层内展开下拉框）：非 Element 句柄不应抛 TypeError，hostEl 不应被误关
+    notifyPopoverOpen({ id: "sub-menu" }, innerAnchor);
+    assert.equal(closedStr, 1);
+    assert.equal(closedHost, 0);
+
+    // 2. 外部锚点打开浮层：hostEl 正常关闭
+    notifyPopoverOpen({ id: "other-menu" }, { id: "outside-btn" });
+    assert.equal(closedHost, 1);
+  } finally {
+    globalThis.document = prevDoc;
+    globalThis.CustomEvent = prevCustomEvent;
+  }
 });

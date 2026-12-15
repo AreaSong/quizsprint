@@ -223,11 +223,11 @@
 .import-opt-ind.is-on { border-color: var(--accent); background: var(--accent); }
 .import-opt-ind.is-radio.is-on::after {
   content: ""; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px;
-  border-radius: 50%; background: #ffffff; transform: translate(-50%, -50%);
+  border-radius: 50%; background: var(--accent-ink, #ffffff); transform: translate(-50%, -50%);
 }
 .import-opt-ind.is-check.is-on::after {
   content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 7.5px;
-  border: solid #ffffff; border-width: 0 1.8px 1.8px 0; transform: translate(-50%, -58%) rotate(45deg);
+  border: solid var(--accent-ink, #ffffff); border-width: 0 1.8px 1.8px 0; transform: translate(-50%, -58%) rotate(45deg);
 }
 .import-opt-letter { font-weight: 700; color: var(--accent-fg); flex: none; }
 .import-opt-text { min-width: 0; word-break: break-word; }

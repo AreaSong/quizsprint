@@ -6,6 +6,15 @@
 ## [2.0.0] - 2026-12-07 00:13:52
 
 ### 全站大重构与体验焕新
+- **[2026-12-15 21:25:18] 全仓原生控件彻底巡检与边界缺陷收口（焦点无缝转发 / 键盘聚焦单环 / 浮层协同加固）**：
+  - **自研下拉框、日历与联想控件边界补齐**：修复同步调用 `.focus()`（如通用表单弹窗首项为下拉/日期框、本地 AI 模型列表由隐藏切换可见）时焦点滞留隐藏原生节点或静默失败的问题；为 `date-picker.js` 补齐 `readOnly` 只读拦截与只读态样式，以及「今天 / 此刻」对 `min` / `max` 范围的联动禁用；升级 `datalist-enhance.js` 支持关闭后按 `ArrowDown` 重新展开、`document` 捕获阶段优先拦截 `Esc` 防误关弹窗、过滤禁用 `<option>`、监听动态 `<datalist>` 变更并补齐 `aria-autocomplete` / `aria-expanded` 无障碍状态；`nice-select.js` 同步透传 `<option>` 提示并防止禁用/隐藏态误触发。
+  - **消除悬浮提示冗余复读与聚焦双环冲突**：`tooltip.js` 屏蔽无显式提示的 `.qs-select-trigger` / `.qs-date-trigger` 自复读气泡及已展开触发器的重叠气泡；`search-suggest.js` 清空按钮直写 `data-qs-tip`；`ui-controls.css` 为下拉/日历触发器 `:focus-visible` 消除与 `motion.css` 叠加的双重焦点环，补齐 `:-webkit-autofill:active` 深色防闪白；`mobile.css` 将移动端（`<= 860px`）日历时分微调框 `.qs-date-spin` 调整至 `16px` 防止 iOS 自动缩放并为触发器兜底防溢出；`form-validation.js` 为连续提交的红框定时清除增加防竞态重置。
+  - [仅管理] 修复 `surfaces.js` 与规划工作台（`#todo`）筛选浮层在展开自研下拉/日历/联想控件时因非元素句柄调用 `.contains()` 触发的运行时异常；同步将批量导题预览单选/复选指示器对齐 `var(--accent-ink)` 以适配黑金主题高对比度。
+- **[2026-12-15 21:13:58] 全仓原生控件与原生提示二次深查收口（零原生 SVG 提示 / 表单交互与移动端对齐）**：
+  - **消除学习中心图表原生 SVG `<title>` 灰框**：移除学习趋势柱状图（`stats-charts.js`）与历次考试走势点（`stats-tabs.js`）中遗留的浏览器原生 SVG `<title>` 标签并统一改用无障碍 `aria-label`，避免悬停时与卡片实时明细条叠加弹出系统默认灰框。
+  - **自研下拉框、日历与联想控件边界闭环**：修复 `<label>` 包裹下拉框或日期选择器时点击标签文案触发「先收起再闪弹」的交互缺陷；补充 `form.reset()` 表单重置状态同步、`HTMLOptionElement.prototype.selected` 编程改写同步、控件禁用/隐藏时自动收起浮层、日历触发按钮 `↑/↓` 键盘展开与导航按钮直出 `data-qs-tip`；加固 `datalist-enhance.js` 支持菜单滚动条防失焦、键盘 `Enter` 选定阻断冒泡及动态 `<datalist>` 选项实时刷新。
+  - **多端视觉细节与表单校验提示补全**：`ui-controls.css` 单选框内圆点改用绝对定位居中以统一全引擎表现；修复移动端窄屏（`<= 860px`）下 Spotlight 搜索框内幽灵补全层与 `16px` 输入框字号错位问题；为全站多处独立必填框与分值框补全 `aria-label`，确保自研校验 Toast 精确输出中文项名。
+  - [仅管理] 修复规划详情面板（`#todo`）中「截止日期」自研日历按钮与相邻「版本里程碑」输入框高度不一致（`36px` vs `30px`）的问题，并补全更新动态、待办录入与安全中心 IP 规则必填输入框的无障碍中文标签。
 - **[2026-12-15 16:39:21] 全仓浏览器原生控件权重冲突根治与弹窗交互收口**：
   - **消除全站输入框 CSS 权重覆盖失效**：将 `public/css/main.css`、`public/css/ui-surfaces.css` 与 `public/css/mobile.css` 中的泛化输入框/下拉框兜底规则统一用 `:where(...)` 降权至 `(0,0,0)` 并补齐 `:not([type="file"])` 排除，根治此前高权重规则压过日历时分微调框（`.qs-date-spin`）、个人中心学习目标输入框、学习中心与排行榜带图标搜索框、实验题紧凑数字格及文档/更新日志搜索框内边距与边框的问题。
   - **弹窗内浮层 `Esc` 分层关闭与表单校验协同**：将 `nice-select.js`、`date-picker.js` 与 `menu.js` 的 `Esc` 关闭监听调整为 `document` 捕获阶段并阻止穿透，同步修复 `nice-select.js` 键盘确认选定防重弹及 `search-suggest.js` / `datalist-enhance.js` 键盘 `Esc` 冒泡问题，在任意弹窗内按 `Esc` 仅先收起已展开的下拉/日历/联想浮层而不误关底层弹窗；同步支持 `nice-select.js` 处理 `<optgroup disabled>` 与嵌套子节点变更、`datalist-enhance.js` 实测宽防右溢出、以及表单校验红框（`.is-invalid`）在自研下拉/日历触发器重绘时持久保留与 `label[for]` / 具体步长提示。

@@ -68,7 +68,7 @@ const wrapSearchInput = (input) => {
   const clearBtn = document.createElement("button");
   clearBtn.type = "button";
   clearBtn.className = "qs-sbox-clear";
-  clearBtn.title = "清空搜索";
+  clearBtn.dataset.qsTip = "清空搜索";
   clearBtn.setAttribute("aria-label", "清空搜索");
   clearBtn.textContent = "×";
   clearBtn.hidden = !input.value;

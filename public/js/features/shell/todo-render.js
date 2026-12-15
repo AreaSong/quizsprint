@@ -315,7 +315,7 @@ const renderQuickAddFormHtml = (groups) => {
         <option value="p2">P2 常规</option>
         <option value="">无标记</option>
       </select>
-      <input id="cl-todo-title" placeholder="记录新想法、待修问题或优化项…" required maxlength="120" class="cl-todo-in-title">
+      <input id="cl-todo-title" placeholder="记录新想法、待修问题或优化项…" aria-label="待办标题" required maxlength="120" class="cl-todo-in-title">
       <button type="submit" class="qs-btn qs-btn--primary qs-btn--sm">添加待办</button>
     </form>
   `;

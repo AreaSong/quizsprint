@@ -65,14 +65,25 @@ export const resolveVisibleFocusTarget = (el) => {
   return el;
 };
 
+const invalidCleanups = new WeakMap();
+
 const markInvalidVisual = (sourceEl, targetEl) => {
   const targets = [targetEl, sourceEl !== targetEl ? sourceEl : null].filter((n) => n?.classList);
   if (!targets.length) return;
+  if (sourceEl && invalidCleanups.has(sourceEl)) invalidCleanups.get(sourceEl)();
   targets.forEach((n) => n.classList.add("is-invalid"));
-  const clear = () => targets.forEach((n) => n.classList.remove("is-invalid"));
-  sourceEl?.addEventListener?.("input", clear, { once: true });
-  sourceEl?.addEventListener?.("change", clear, { once: true });
-  setTimeout(clear, 3200);
+  let tid = null;
+  const clear = () => {
+    if (tid != null) { clearTimeout(tid); tid = null; }
+    sourceEl?.removeEventListener?.("input", clear);
+    sourceEl?.removeEventListener?.("change", clear);
+    targets.forEach((n) => n.classList.remove("is-invalid"));
+    if (sourceEl && invalidCleanups.get(sourceEl) === clear) invalidCleanups.delete(sourceEl);
+  };
+  sourceEl?.addEventListener?.("input", clear);
+  sourceEl?.addEventListener?.("change", clear);
+  tid = setTimeout(clear, 3200);
+  if (sourceEl) invalidCleanups.set(sourceEl, clear);
 };
 
 /** 捕获全站表单 invalid 事件，彻底屏蔽浏览器原生校验气泡，统一以自研 Toast + 聚焦红框反馈 */

@@ -367,7 +367,7 @@ export const renderExamTrendTabHtml = (examTrend = [], user = null, { limit = "a
               return `
                 <g class="exam-dot-g js-exam-dot ${isLast ? "is-active" : ""}" data-sid="${escapeHtml(e.submissionId)}" data-tip="${escapeHtml(tip)}">
                   <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="10" fill="transparent" />
-                  <circle class="exam-dot" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${isLast ? 4.4 : 3.2}" fill="${e.passed ? "var(--accent)" : "var(--bad)"}" stroke="var(--surface)" stroke-width="1.6"><title>${escapeHtml(tip)}</title></circle>
+                  <circle class="exam-dot" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${isLast ? 4.4 : 3.2}" fill="${e.passed ? "var(--accent)" : "var(--bad)"}" stroke="var(--surface)" stroke-width="1.6" aria-label="${escapeHtml(tip)}" />
                   ${showLbl ? `<text x="${cx.toFixed(1)}" y="${Math.max(10, cy - 7).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--ink)">${e.score}/${e.totalScore}</text>` : ""}
                   <text x="${cx.toFixed(1)}" y="${H - 3}" text-anchor="middle" font-size="10" fill="var(--muted)">#${offset + i + 1}</text>
                 </g>

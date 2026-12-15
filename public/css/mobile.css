@@ -72,7 +72,13 @@
     min-width: 0;
     max-width: 100%;
   }
-  .qs-date-spin { height: 32px; padding: 0 4px; }
+  .qs-sbox { min-height: 36px; height: auto; }
+  .qs-sbox .qs-sbox-field,
+  .qs-sbox .qs-sbox-ghost,
+  .search-input-wrap .qs-sbox-field,
+  .search-input-wrap .qs-sbox-ghost { font-size: 16px; }
+  .qs-date-spin { width: 56px; height: 34px; padding: 0 4px; font-size: 16px; }
+  :where(.qs-select-trigger, .qs-date-trigger) { min-width: 0; max-width: 100%; }
   textarea {
     width: 100%;
     max-width: 100% !important;

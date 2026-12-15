@@ -95,12 +95,14 @@ const syncTrigger = (inp) => {
   if (labelEl) labelEl.textContent = shown || placeholder;
   const classes = [...inp.classList].filter((c) => c !== "qs-native-date");
   if (!shown) classes.push("is-empty");
+  if (inp.readOnly) classes.push("is-readonly");
   if (activeState?.inp === inp) classes.push("is-open");
   if (btn.classList.contains("is-invalid") && !classes.includes("is-invalid")) classes.push("is-invalid");
   btn.className = `qs-date-trigger ${classes.join(" ")}`.trim();
   copyInlineStyle(inp, btn);
   btn.disabled = Boolean(inp.disabled);
   btn.hidden = Boolean(inp.hidden || inp.style.display === "none");
+  if (activeState?.inp === inp && (btn.disabled || btn.hidden || inp.readOnly)) closePicker();
   btn.setAttribute("aria-label", inp.getAttribute("aria-label") || (shown || placeholder));
   const nativeTip = inp.getAttribute("title");
   if (nativeTip) {
@@ -146,22 +148,38 @@ const closePicker = ({ restoreFocus = false } = {}) => {
   if (restoreFocus && btn?.isConnected) btn.focus();
 };
 
+const isMomentOutOfRange = (inp, now, isDt) => {
+  const minRaw = String(inp?.min || "").trim();
+  const maxRaw = String(inp?.max || "").trim();
+  const cur = isDt ? `${now.date}T${now.hm}` : now.date;
+  if (minRaw) {
+    const cmp = isDt && minRaw.length >= 16 ? minRaw.slice(0, 16) : minRaw.slice(0, 10);
+    if (cur.slice(0, cmp.length) < cmp) return true;
+  }
+  if (maxRaw) {
+    const cmp = isDt && maxRaw.length >= 16 ? maxRaw.slice(0, 16) : maxRaw.slice(0, 10);
+    if (cur.slice(0, cmp.length) > cmp) return true;
+  }
+  return false;
+};
+
 const renderPopBody = (state) => {
   const { pop, inp, isDt, viewYear, viewMonth, draft, todayYmd } = state;
   const selYmd = draft ? `${String(draft.year).padStart(4, "0")}-${pad2(draft.month)}-${pad2(draft.day)}` : "";
   const minYmd = String(inp?.min || "").slice(0, 10);
   const maxYmd = String(inp?.max || "").slice(0, 10);
+  const todayDisabled = isMomentOutOfRange(inp, shanghaiNowParts(), isDt);
   const cells = buildCalendarCells(viewYear, viewMonth);
   pop.innerHTML = `
     <div class="qs-date-head">
       <div class="qs-date-nav-grp">
-        <button type="button" class="qs-date-nav" data-nav="py" title="上一年" aria-label="上一年">${DPREV_SVG}</button>
-        <button type="button" class="qs-date-nav" data-nav="pm" title="上一月" aria-label="上一月">${PREV_SVG}</button>
+        <button type="button" class="qs-date-nav" data-nav="py" data-qs-tip="上一年" aria-label="上一年">${DPREV_SVG}</button>
+        <button type="button" class="qs-date-nav" data-nav="pm" data-qs-tip="上一月" aria-label="上一月">${PREV_SVG}</button>
       </div>
       <span class="qs-date-ym">${viewYear} 年 ${pad2(viewMonth)} 月</span>
       <div class="qs-date-nav-grp">
-        <button type="button" class="qs-date-nav" data-nav="nm" title="下一月" aria-label="下一月">${NEXT_SVG}</button>
-        <button type="button" class="qs-date-nav" data-nav="ny" title="下一年" aria-label="下一年">${DNEXT_SVG}</button>
+        <button type="button" class="qs-date-nav" data-nav="nm" data-qs-tip="下一月" aria-label="下一月">${NEXT_SVG}</button>
+        <button type="button" class="qs-date-nav" data-nav="ny" data-qs-tip="下一年" aria-label="下一年">${DNEXT_SVG}</button>
       </div>
     </div>
     <div class="qs-date-weekdays">${WEEKDAYS.map((w) => `<span>${w}</span>`).join("")}</div>
@@ -182,7 +200,7 @@ const renderPopBody = (state) => {
     <div class="qs-date-foot">
       <button type="button" class="qs-date-act" data-act="clear">清除</button>
       <div class="qs-date-foot-r">
-        <button type="button" class="qs-date-act" data-act="now">${isDt ? "此刻" : "今天"}</button>
+        <button type="button" class="qs-date-act" data-act="now"${todayDisabled ? " disabled" : ""}>${isDt ? "此刻" : "今天"}</button>
         ${isDt ? '<button type="button" class="qs-date-act is-primary" data-act="ok">确定</button>' : ""}
       </div>
     </div>
@@ -197,6 +215,7 @@ const bindPopEvents = (state) => {
   });
   const applyNow = () => {
     const now = shanghaiNowParts();
+    if (isMomentOutOfRange(inp, now, isDt)) return;
     const p = parseDateValue(`${now.date}T${now.hm}`, isDt);
     commitInputValue(inp, formatDateValue(p, isDt));
     closePicker();
@@ -259,7 +278,7 @@ const bindPopEvents = (state) => {
 const openPicker = (inp, btn) => {
   if (activeState?.inp === inp) return closePicker();
   closePicker();
-  if (inp.disabled) return;
+  if (inp.disabled || inp.readOnly) return;
   const isDt = inp.type === "datetime-local";
   const now = shanghaiNowParts();
   const parsed = parseDateValue(inp.value, isDt);
@@ -298,19 +317,32 @@ const enhanceDateInput = (inp) => {
   inp.after(btn);
   triggerMap.set(inp, btn);
   syncTrigger(inp);
+  if (document.activeElement === inp && !btn.disabled && !btn.hidden) btn.focus();
   btn.addEventListener("click", (e) => {
     e.preventDefault();
     e.stopPropagation();
     openPicker(inp, btn);
   });
+  btn.addEventListener("keydown", (e) => {
+    if (activeState?.inp === inp) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      openPicker(inp, btn);
+    }
+  });
   // 拦截 <label> 包裹 date/datetime-local 时点击标签文案触发的原生激活，无缝转发至自研日历面板
   inp.addEventListener("click", (e) => {
     e.preventDefault();
     e.stopPropagation();
+    syncTrigger(inp);
+    if (inp.disabled || inp.readOnly || btn.hidden) return;
     btn.focus();
     openPicker(inp, btn);
   });
-  inp.addEventListener("focus", () => { if (btn.isConnected && !btn.disabled) btn.focus(); });
+  inp.addEventListener("focus", () => {
+    syncTrigger(inp);
+    if (btn.isConnected && !btn.disabled && !btn.hidden) btn.focus();
+  });
   inp.addEventListener("change", () => syncTrigger(inp));
 };
 
@@ -333,8 +365,14 @@ const scanRoot = (root) => {
 const bindGlobalPickerListeners = () => {
   document.addEventListener("mousedown", (e) => {
     if (!activeState) return;
-    if (!activeState.pop.contains(e.target) && !activeState.btn.contains(e.target)) closePicker();
+    const inOwnLabel = Boolean(activeState.inp.labels && [...activeState.inp.labels].some((l) => l.contains(e.target)));
+    if (!activeState.pop.contains(e.target) && !activeState.btn.contains(e.target) && !inOwnLabel) closePicker();
   });
+  document.addEventListener("reset", (e) => {
+    const form = e.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    queueMicrotask(() => { form.querySelectorAll("input.qs-native-date").forEach(syncTrigger); });
+  }, true);
   onOtherPopoverOpen(() => activeState?.pop || null, closePicker);
   window.addEventListener("resize", closePicker);
   window.addEventListener("hashchange", closePicker);
@@ -373,8 +411,10 @@ export const initDatePickers = () => {
 
   const mo = new MutationObserver((muts) => {
     for (const m of muts) {
-      if (m.type === "attributes" && triggerMap.has(m.target)) syncTrigger(m.target);
-      else if (m.type === "childList") {
+      if (m.type === "attributes") {
+        if (triggerMap.has(m.target)) syncTrigger(m.target);
+        else if (isTargetInput(m.target)) enhanceDateInput(m.target);
+      } else if (m.type === "childList") {
         m.addedNodes.forEach((n) => scanRoot(n));
         m.removedNodes.forEach((n) => cleanupRemoved(n));
       }
@@ -385,7 +425,7 @@ export const initDatePickers = () => {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["hidden", "disabled", "class", "style", "title", "value", "data-qs-tip", "min", "max"]
+    attributeFilter: ["hidden", "disabled", "readonly", "type", "class", "style", "title", "value", "aria-label", "placeholder", "data-qs-tip", "min", "max"]
   });
 
   bindGlobalPickerListeners();

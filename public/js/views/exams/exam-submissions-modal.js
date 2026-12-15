@@ -63,7 +63,7 @@ const renderGradeDetail = (modal, { exam, sub, subs, onBack, onSaved, onOpenSub 
                     <button type="button" class="btn ghost tiny js-quick-sc" data-qid="${escapeHtml(d.questionId)}" data-val="${Math.round((Number(d.maxScore || 0) / 2) * 10) / 10}">半分</button>
                     <button type="button" class="btn ok tiny js-quick-sc" data-qid="${escapeHtml(d.questionId)}" data-val="${d.maxScore || 0}">满分</button>
                     ${["4", "6"].includes(String(d.type)) ? `<button type="button" class="btn soft-active tiny js-ai-grade" data-qid="${escapeHtml(d.questionId)}">AI 预判分</button>` : ""}
-                    <input type="number" class="gr-score-inp" data-qid="${escapeHtml(d.questionId)}" min="0" max="${d.maxScore || 100}" step="0.5" value="${d.earnedScore ?? 0}" style="width:68px;"> / ${d.maxScore ?? "-"}
+                    <input type="number" class="gr-score-inp" data-qid="${escapeHtml(d.questionId)}" min="0" max="${d.maxScore || 100}" step="0.5" value="${d.earnedScore ?? 0}" aria-label="题目得分" style="width:68px;"> / ${d.maxScore ?? "-"}
                   </div>
                 </div>
                 <div class="muted-text" style="margin-top:6px;white-space:pre-wrap;"><strong>考生作答：</strong>${escapeHtml(formatDetailAnswer(d))}</div>
@@ -218,7 +218,7 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated }) => {
                   <button type="button" class="btn ghost tiny js-bq-set" data-sid="${escapeHtml(s.id)}" data-val="0">0分</button>
                   <button type="button" class="btn ghost tiny js-bq-set" data-sid="${escapeHtml(s.id)}" data-val="${Math.round((Number(item.maxScore || 0) / 2) * 10) / 10}">半分</button>
                   <button type="button" class="btn ok tiny js-bq-set" data-sid="${escapeHtml(s.id)}" data-val="${item.maxScore || 0}">满分</button>
-                  <input type="number" class="bq-sc" data-sid="${escapeHtml(s.id)}" min="0" max="${item.maxScore || 100}" step="0.5" value="${item.earnedScore ?? 0}" style="width:68px;"> / ${item.maxScore}
+                  <input type="number" class="bq-sc" data-sid="${escapeHtml(s.id)}" min="0" max="${item.maxScore || 100}" step="0.5" value="${item.earnedScore ?? 0}" aria-label="题目得分" style="width:68px;"> / ${item.maxScore}
                 </div>
               </div>
               <div class="muted-text" style="margin-top:4px;white-space:pre-wrap;">${escapeHtml(formatDetailAnswer(item))}</div>

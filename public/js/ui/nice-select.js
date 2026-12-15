@@ -29,6 +29,7 @@ const syncTrigger = (sel) => {
   copyInlineStyle(sel, btn);
   btn.disabled = Boolean(sel.disabled);
   btn.hidden = Boolean(sel.hidden || sel.style.display === "none");
+  if (activeState?.sel === sel && (btn.disabled || btn.hidden)) closeMenu();
   btn.setAttribute("aria-label", sel.getAttribute("aria-label") || label);
   if (sel.dataset?.qtype !== undefined) btn.dataset.qtype = sel.dataset.qtype;
   else delete btn.dataset.qtype;
@@ -104,6 +105,8 @@ const openMenu = (sel, btn) => {
     const text = document.createElement("span");
     text.textContent = opt.textContent.trim();
     item.appendChild(text);
+    const optTip = opt.dataset?.qsTip || opt.getAttribute("title") || "";
+    if (optTip) item.dataset.qsTip = optTip;
     if (opt.selected) item.insertAdjacentHTML("beforeend", CHECK_SVG);
     if (!isDisabled) {
       const idx = items.length;
@@ -203,6 +206,7 @@ const enhanceSelect = (sel) => {
   sel.after(btn);
   triggerMap.set(sel, btn);
   syncTrigger(sel);
+  if (document.activeElement === sel && !btn.disabled && !btn.hidden) btn.focus();
 
   btn.addEventListener("click", (e) => {
     e.preventDefault();
@@ -220,10 +224,15 @@ const enhanceSelect = (sel) => {
   sel.addEventListener("click", (e) => {
     e.preventDefault();
     e.stopPropagation();
+    syncTrigger(sel);
+    if (sel.disabled || btn.hidden) return;
     btn.focus();
     openMenu(sel, btn);
   });
-  sel.addEventListener("focus", () => { if (btn.isConnected && !btn.disabled) btn.focus(); });
+  sel.addEventListener("focus", () => {
+    syncTrigger(sel);
+    if (btn.isConnected && !btn.disabled && !btn.hidden) btn.focus();
+  });
   sel.addEventListener("change", () => syncTrigger(sel));
 };
 
@@ -243,6 +252,20 @@ const patchSelectProp = (prop) => {
   });
 };
 
+const patchOptionSelected = () => {
+  const desc = Object.getOwnPropertyDescriptor(HTMLOptionElement.prototype, "selected");
+  if (!desc?.set || !desc?.get) return;
+  Object.defineProperty(HTMLOptionElement.prototype, "selected", {
+    configurable: true,
+    get() { return desc.get.call(this); },
+    set(v) {
+      desc.set.call(this, v);
+      const owner = this.closest?.("select");
+      if (owner && triggerMap.has(owner)) queueMicrotask(() => syncTrigger(owner));
+    }
+  });
+};
+
 let initialized = false;
 
 /** 将站内全部普通 select 控件统一升级为与主题一致的弹出菜单 */
@@ -252,6 +275,7 @@ export const initNiceSelects = () => {
   scanRoot(document.body);
   patchSelectProp("value");
   patchSelectProp("selectedIndex");
+  patchOptionSelected();
 
   const mo = new MutationObserver((muts) => {
     for (const m of muts) {
@@ -269,13 +293,19 @@ export const initNiceSelects = () => {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["hidden", "disabled", "class", "style", "title", "selected", "label", "data-qtype", "data-qs-tip"]
+    attributeFilter: ["hidden", "disabled", "class", "style", "title", "selected", "label", "aria-label", "data-qtype", "data-qs-tip"]
   });
 
   document.addEventListener("mousedown", (e) => {
     if (!activeState) return;
-    if (!activeState.menu.contains(e.target) && !activeState.btn.contains(e.target)) closeMenu();
+    const inOwnLabel = Boolean(activeState.sel.labels && [...activeState.sel.labels].some((l) => l.contains(e.target)));
+    if (!activeState.menu.contains(e.target) && !activeState.btn.contains(e.target) && !inOwnLabel) closeMenu();
   });
+  document.addEventListener("reset", (e) => {
+    const form = e.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    queueMicrotask(() => { form.querySelectorAll("select.qs-native-select").forEach(syncTrigger); });
+  }, true);
   onOtherPopoverOpen(() => activeState?.menu || null, closeMenu);
   window.addEventListener("resize", () => closeMenu());
   window.addEventListener("hashchange", () => closeMenu());

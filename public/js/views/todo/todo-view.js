@@ -98,7 +98,7 @@ export const renderTodoView = async (container, ctx) => {
     filterPop.hidden = true;
     filterBtn.setAttribute("aria-expanded", "false");
   };
-  onOtherPopoverOpen("todo-filter", closeFilterPop, signal);
+  onOtherPopoverOpen(() => filterPop, closeFilterPop, signal);
   document.addEventListener("click", (e) => {
     if (!filterPop.hidden && !container.querySelector("#qtp-filter-anchor")?.contains(e.target)) closeFilterPop();
   }, { signal });
@@ -117,7 +117,7 @@ export const renderTodoView = async (container, ctx) => {
   filterBtn.addEventListener("click", (e) => {
     e.stopPropagation();
     const open = filterPop.hidden;
-    if (open) { notifyPopoverOpen("todo-filter"); syncFilterUi(); }
+    if (open) { notifyPopoverOpen(filterPop, filterBtn); syncFilterUi(); }
     filterPop.hidden = !open;
     filterBtn.setAttribute("aria-expanded", open ? "true" : "false");
   }, { signal });

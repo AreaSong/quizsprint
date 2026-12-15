@@ -96,7 +96,7 @@ export const buildTodoWorkspaceShellHtml = (state) => `
 
       <form id="qtp-composer" class="qtp-composer" hidden>
         <div class="qtp-comp-row">
-          <input id="qtp-title" type="text" placeholder="输入待办标题（支持 Ctrl+V 直接粘贴截图，回车入库，Esc 收起）…" maxlength="120" required class="qtp-comp-in">
+          <input id="qtp-title" type="text" placeholder="输入待办标题（支持 Ctrl+V 直接粘贴截图，回车入库，Esc 收起）…" aria-label="待办标题" maxlength="120" required class="qtp-comp-in">
           <input id="qtp-group" list="qtp-groups-dl" value="工程治理与发布收口" placeholder="分组" maxlength="40" class="qtp-comp-grp">
           <datalist id="qtp-groups-dl"></datalist>
           <div class="qtp-comp-pri" id="qtp-comp-pri" role="group" aria-label="优先级">

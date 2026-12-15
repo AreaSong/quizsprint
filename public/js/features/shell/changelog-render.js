@@ -255,7 +255,7 @@ export const renderContentStageHtml = (updates = [], isAdmin = false) => `
       <select id="cl-cu-cat" class="manage-select-sm" style="height:30px;width:82px;font-size:0.78rem;">
         ${["导题", "题库", "题目", "考试", "公告", "更新"].map((c) => `<option value="${c}">${c}</option>`).join("")}
       </select>
-      <input id="cl-cu-title" placeholder="记录新增题目、新题库或内容补充说明…" required maxlength="120" style="flex:1;min-width:160px;height:30px;padding:0 10px;font-size:0.8rem;">
+      <input id="cl-cu-title" placeholder="记录新增题目、新题库或内容补充说明…" aria-label="更新动态内容" required maxlength="120" style="flex:1;min-width:160px;height:30px;padding:0 10px;font-size:0.8rem;">
       <button type="submit" class="qs-btn qs-btn--primary qs-btn--sm">发布动态</button>
     </form>
   ` : ""}

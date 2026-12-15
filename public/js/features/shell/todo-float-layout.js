@@ -95,7 +95,7 @@ export const buildFloatShellHtml = (pref, groups) => {
     <div class="qtf-content" id="qtf-content">
       <form class="qtf-compose ${pref.composeOpen ? "is-open" : ""}" id="qtf-compose-form">
         <div class="qtf-compose-row">
-          <input id="qtf-title" type="text" placeholder="边测边记：输入想法或 Ctrl+V 直接粘贴截图…" maxlength="120" required class="qtf-in-title">
+          <input id="qtf-title" type="text" placeholder="边测边记：输入想法或 Ctrl+V 直接粘贴截图…" aria-label="待办标题" maxlength="120" required class="qtf-in-title">
           <input id="qtf-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
           <button type="button" id="qtf-pick-shot" class="qs-btn qs-btn--ghost qs-btn--sm" title="选择或拖拽/粘贴截图">贴图</button>
           <button type="button" id="qtf-more-btn" class="qs-btn qs-btn--ghost qs-btn--sm" aria-expanded="${pref.composeOpen ? "true" : "false"}" title="展开分组、优先级与细节选项">${pref.composeOpen ? "精简" : "选项"}</button>

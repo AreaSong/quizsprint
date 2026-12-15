@@ -7,7 +7,7 @@ const EXPLICIT_TIP_SEL = "[data-qs-tip], [title]:not([title=\"\"])";
 const RICH_HOVER_SKIP_SEL = ".kbd-help-wrap, [data-dp-tip-key], [data-tip-key], [data-hm-tip]";
 
 const AUTO_BTN_SEL = "button, a.qs-btn, a.btn, [role=\"button\"], label.qs-btn";
-const SKIP_AUTO_TIP_SEL = ".qs-menu-item, .sub-picker-item, .wb-action-row, .note-history-item, .mastery-info, .qs-tab-btn, .qs-seg-btn, .option-item, .sheet-cell, .sheet-dot, .qs-ticker-item, .dropdown-item, .top-nav-btn, .admin-sub-btn";
+const SKIP_AUTO_TIP_SEL = ".qs-menu-item, .sub-picker-item, .wb-action-row, .note-history-item, .mastery-info, .qs-tab-btn, .qs-seg-btn, .option-item, .sheet-cell, .sheet-dot, .qs-ticker-item, .dropdown-item, .top-nav-btn, .admin-sub-btn, .qs-select-trigger, .qs-date-trigger";
 const BADGE_SEL = ".er-top-ans-cnt, .nav-update-badge, .topbar-todo-badge, .qs-tab-cnt, .sub-picker-cnt, .qs-seg-cnt, .notes-tab-dot, kbd";
 
 let initialized = false;
@@ -132,6 +132,7 @@ const resolveTipTarget = (node) => {
   const explicit = node.closest(EXPLICIT_TIP_SEL);
   if (explicit && !explicit.disabled && explicit.getAttribute?.("aria-disabled") !== "true") {
     if (explicit.classList?.contains("recite-blur-mask") && explicit.classList.contains("is-revealed")) return null;
+    if (explicit.classList?.contains("is-open") && explicit.matches?.(".qs-select-trigger, .qs-date-trigger")) return null;
     return explicit;
   }
   const autoBtn = node.closest(AUTO_BTN_SEL);
@@ -182,7 +183,7 @@ export const initGlobalTooltips = () => {
   document.addEventListener("pointerover", (e) => {
     if (e.pointerType === "touch") return;
     const target = resolveTipTarget(e.target);
-    if (!target) { if (activeTarget && !activeTarget.contains(e.target)) hideTooltip(); return; }
+    if (!target) { if (activeTarget) hideTooltip(); return; }
     if (target === activeTarget) return;
     showTooltip(target);
   }, { passive: true });
@@ -206,4 +207,5 @@ export const initGlobalTooltips = () => {
   window.addEventListener("resize", hideTooltip, { passive: true });
   window.addEventListener("blur", hideTooltip);
   window.addEventListener("qs:route-changed", hideTooltip);
+  document.addEventListener("qs:popover-open", hideTooltip);
 };

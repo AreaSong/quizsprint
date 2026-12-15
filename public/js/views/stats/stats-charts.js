@@ -296,7 +296,7 @@ export const renderDualTrendSvgHtml = (days, rangeDays, activeIdx, metric = "ans
         const x = xAt(i) - barW / 2;
         const y = padT + plotH - h;
         const isAct = i === activeIdx;
-        return `<rect class="dual-bar js-dual-col ${v ? "has-val" : ""} ${isAct ? "is-active" : ""}" data-idx="${i}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3"><title>${escapeHtml(formatDaySummary(d))}</title></rect>`;
+        return `<rect class="dual-bar js-dual-col ${v ? "has-val" : ""} ${isAct ? "is-active" : ""}" data-idx="${i}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3" aria-label="${escapeHtml(formatDaySummary(d))}"></rect>`;
       }).join("")}
       ${linePts.length > 1 ? `<polyline fill="none" stroke="var(--ok)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />` : ""}
       ${linePts.map((p) => `<circle class="dual-dot js-dual-col ${p.i === activeIdx ? "is-active" : ""}" data-idx="${p.i}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.i === activeIdx ? 4.2 : 2.8}" />`).join("")}

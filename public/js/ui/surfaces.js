@@ -83,7 +83,9 @@ export const onOtherPopoverOpen = (ownerOrGetter, onClose, signal) => {
     const owner = typeof ownerOrGetter === "function" ? ownerOrGetter() : ownerOrGetter;
     const { ownerEl: other, anchorEl } = e.detail || {};
     if (owner && other === owner) return;
-    if (owner && anchorEl && owner.contains(anchorEl)) return;
+    if (owner && anchorEl && typeof owner.contains === "function") {
+      try { if (owner.contains(anchorEl)) return; } catch {}
+    }
     onClose();
   }, signal ? { signal } : undefined);
 };

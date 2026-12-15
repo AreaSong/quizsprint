@@ -216,7 +216,7 @@ export const openCreateExamModal = async (modal, { banks, activeBankId, onCreate
           <span class="type-pill" data-qtype="${escapeHtml(q.type)}">${TYPE_LABELS[q.type] || "其他"}</span>
           <span>${escapeHtml(q.title.slice(0, 46))}</span>
         </label>
-        <input type="number" class="m-pick-sc" data-qid="${escapeHtml(q.id)}" min="0.5" step="0.5" value="${manualScores[q.id] || 2}" style="width:66px;">
+        <input type="number" class="m-pick-sc" data-qid="${escapeHtml(q.id)}" min="0.5" step="0.5" value="${manualScores[q.id] || 2}" aria-label="题目分值" style="width:66px;">
       </div>
     `).join("") || '<p class="muted-text">没有匹配的题目</p>';
   };
