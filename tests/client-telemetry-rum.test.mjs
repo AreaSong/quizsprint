@@ -249,8 +249,38 @@ test("telemetry beacon strips PII/query strings, computes RUM stats and enforces
     fs.rmSync(dir, { recursive: true, force: true });
   }
 
-  // Direct service helper smoke check
-  const direct = recordClientTelemetryBeacon({ perf: { ttfb: 30 } }, { userAgent: "Mozilla/5.0" });
-  assert.equal(direct.accepted, 1);
+  // Direct service helper smoke check + personal vs global lag diagnosis
+  clearClientTelemetry();
+  for (let i = 0; i < 4; i++) {
+    recordClientTelemetryBeacon(
+      { net: "4g", perf: { route: "banks", ttfb: 30, fcp: 150, lcp: 320 }, apis: [{ path: "/api/banks", status: 200, ms: 25 }] },
+      { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36", user: { id: `ok_${i}`, username: `fast_${i}`, nickname: `Fast${i}` } }
+    );
+  }
+  recordClientTelemetryBeacon(
+    {
+      net: "3g",
+      offlineCount: 1,
+      perf: { route: "banks", ttfb: 480, fcp: 1400, lcp: 3600 },
+      apis: [{ path: "/api/banks", status: 200, ms: 620 }],
+      longTasks: [
+        { route: "banks", ms: 320 },
+        { route: "banks", ms: 290 },
+        { route: "banks", ms: 280 }
+      ],
+      errors: [{ kind: "js", message: "Render freeze error", route: "banks" }]
+    },
+    { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36", user: { id: "u_lag", username: "lag_user", nickname: "卡顿同学" } }
+  );
+
+  const globalSnap = getClientTelemetryOverview();
+  assert.ok(globalSnap.activeUsers.some((u) => u.username === "lag_user" && u.isSlow === true));
+  const personalSnap = getClientTelemetryOverview({ user: "lag_user" });
+  assert.equal(personalSnap.scope.mode, "user");
+  assert.equal(personalSnap.diagnosis.tone, "bad");
+  assert.ok(personalSnap.diagnosis.reasons.some((r) => r.category === "network"));
+  assert.ok(personalSnap.diagnosis.reasons.some((r) => r.category === "render"));
+  assert.ok(personalSnap.diagnosis.reasons.some((r) => r.category === "errors"));
+  assert.ok(personalSnap.vitals.ttfb.p50 === 480 && personalSnap.globalBaseline.vitals.ttfb.p50 < 100);
   clearClientTelemetry();
 });

@@ -1,11 +1,12 @@
 /** 前端非侵入式终端画像采集（Client Hints + 标准零弹窗硬件特征）与防外泄动态水印 */
-import { storageGet, storageSet } from "./storage.js";
+import { sessionGet, sessionSet, storageGet, storageSet } from "./storage.js";
 import { shanghaiToday } from "./shanghai-time.js";
 import { buildBlindWatermarkTileDataUrl } from "./blind-watermark.js";
 import {
   collectSyncHardwareSnapshot,
   probeAudioInfoOnGesture,
   probeBatterySummary,
+  probeHeavySyncFeatures,
   probeHighEntropyUaCh,
   probeMediaCodecs,
   probeRefreshRate,
@@ -15,10 +16,49 @@ import {
 } from "./client-hardware.js";
 
 const DEV_ID_KEY = "qs_client_device_id";
+const HW_SESSION_CACHE_KEY = "qs_client_hw_cache_v1";
+const HW_CACHE_TTL_MS = 30 * 60 * 1000;
 let cachedMeta = null;
 let cachedHeader = "";
 let wmObserver = null;
 let wmCurrentKey = "";
+
+const loadCachedStaticHw = () => {
+  try {
+    const raw = sessionGet(HW_SESSION_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || !parsed.data || (Date.now() - Number(parsed.ts || 0)) > HW_CACHE_TTL_MS) {
+      return null;
+    }
+    return parsed.data;
+  } catch {
+    return null;
+  }
+};
+
+const saveCachedStaticHw = (meta) => {
+  if (!meta) return;
+  try {
+    const keys = [
+      "platform", "platformVersion", "model", "arch", "bitness", "wow64", "formFactors", "mobile", "browserFull",
+      "gpu", "gpuVendor", "gpuMaxTex", "gpuMaxRb", "gpuMaxVp", "gpuTexUnits", "gpuGlsl", "webgl2",
+      "webgpu", "refreshHz", "audioChannels", "audioSampleRate", "codecs", "battery",
+      "storageQuotaGb", "incognitoHint", "osFonts", "voiceFamily"
+    ];
+    const data = {};
+    for (const k of keys) if (meta[k] !== undefined) data[k] = meta[k];
+    sessionSet(HW_SESSION_CACHE_KEY, JSON.stringify({ ts: Date.now(), data }));
+  } catch {}
+};
+
+const scheduleIdle = (fn) => {
+  if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+    window.requestIdleCallback(() => fn(), { timeout: 1200 });
+    return;
+  }
+  setTimeout(fn, 450);
+};
 
 const getOrCreateDeviceId = () => {
   try {
@@ -54,54 +94,83 @@ const refreshHeader = () => {
 
 export const initClientTelemetry = () => {
   if (typeof window === "undefined" || cachedMeta) return;
-  cachedMeta = { deviceId: getOrCreateDeviceId(), ...collectSyncHardwareSnapshot() };
+  const light = collectSyncHardwareSnapshot({ includeHeavy: false });
+  const warm = loadCachedStaticHw();
+  cachedMeta = { deviceId: getOrCreateDeviceId(), ...light, ...(warm || {}) };
   refreshHeader();
-  const tasks = [
-    probeHighEntropyUaCh().then((hi) => {
-      if (!hi || !cachedMeta) return;
-      if (hi.platform) cachedMeta.platform = hi.platform;
-      if (hi.platformVersion) cachedMeta.platformVersion = hi.platformVersion;
-      if (hi.model) cachedMeta.model = hi.model;
-      if (hi.arch) cachedMeta.arch = hi.arch;
-      if (hi.bitness) cachedMeta.bitness = hi.bitness;
-      if (typeof hi.wow64 === "boolean") cachedMeta.wow64 = hi.wow64;
-      if (hi.formFactors?.length) cachedMeta.formFactors = hi.formFactors;
-      if (typeof hi.mobile === "boolean") cachedMeta.mobile = hi.mobile;
-      if (hi.browserFull) cachedMeta.browserFull = hi.browserFull;
-      refreshHeader();
-    }),
-    probeRefreshRate().then((hz) => {
-      if (hz > 0 && cachedMeta) { cachedMeta.refreshHz = hz; refreshHeader(); }
-    }),
-    probeWebGpuInfo().then((info) => {
-      if (info && cachedMeta) { cachedMeta.webgpu = info; refreshHeader(); }
-    }),
-    probeBatterySummary().then((bat) => {
-      if (bat && cachedMeta) { cachedMeta.battery = bat; refreshHeader(); }
-    }),
-    probeMediaCodecs().then((codecs) => {
-      if (codecs?.length && cachedMeta) { cachedMeta.codecs = codecs; refreshHeader(); }
-    }),
-    probeStorageQuota().then((st) => {
-      if (st && cachedMeta) {
-        cachedMeta.storageQuotaGb = st.storageQuotaGb;
-        cachedMeta.incognitoHint = st.incognitoHint;
+
+  // 会话缓存命中时（F5 刷新），无需重新拉起 WebGL/WebGPU/字体/解码器，零阻塞直接完成
+  if (warm) {
+    if (!cachedMeta.audioChannels && !cachedMeta.audioSampleRate) {
+      probeAudioInfoOnGesture().then((audio) => {
+        if (!audio || !cachedMeta) return;
+        if (audio.audioChannels || audio.audioSampleRate) {
+          cachedMeta.audioChannels = audio.audioChannels;
+          cachedMeta.audioSampleRate = audio.audioSampleRate;
+          refreshHeader();
+          saveCachedStaticHw(cachedMeta);
+          window.dispatchEvent(new Event("qs-telemetry-ready"));
+        }
+      }).catch(() => {});
+    }
+    return;
+  }
+
+  // 首次进站：等首屏渲染空闲后再执行重型 GPU/字体/异步探针，并缓存至 sessionStorage
+  scheduleIdle(() => {
+    if (!cachedMeta) return;
+    Object.assign(cachedMeta, probeHeavySyncFeatures());
+    refreshHeader();
+    const tasks = [
+      probeHighEntropyUaCh().then((hi) => {
+        if (!hi || !cachedMeta) return;
+        if (hi.platform) cachedMeta.platform = hi.platform;
+        if (hi.platformVersion) cachedMeta.platformVersion = hi.platformVersion;
+        if (hi.model) cachedMeta.model = hi.model;
+        if (hi.arch) cachedMeta.arch = hi.arch;
+        if (hi.bitness) cachedMeta.bitness = hi.bitness;
+        if (typeof hi.wow64 === "boolean") cachedMeta.wow64 = hi.wow64;
+        if (hi.formFactors?.length) cachedMeta.formFactors = hi.formFactors;
+        if (typeof hi.mobile === "boolean") cachedMeta.mobile = hi.mobile;
+        if (hi.browserFull) cachedMeta.browserFull = hi.browserFull;
         refreshHeader();
-      }
-    }),
-    probeVoiceFamily().then((vf) => {
-      if (vf && cachedMeta) { cachedMeta.voiceFamily = vf; refreshHeader(); }
-    })
-  ];
-  Promise.allSettled(tasks).then(() => {
-    window.dispatchEvent(new Event("qs-telemetry-ready"));
+      }),
+      probeRefreshRate().then((hz) => {
+        if (hz > 0 && cachedMeta) { cachedMeta.refreshHz = hz; refreshHeader(); }
+      }),
+      probeWebGpuInfo().then((info) => {
+        if (info && cachedMeta) { cachedMeta.webgpu = info; refreshHeader(); }
+      }),
+      probeBatterySummary().then((bat) => {
+        if (bat && cachedMeta) { cachedMeta.battery = bat; refreshHeader(); }
+      }),
+      probeMediaCodecs().then((codecs) => {
+        if (codecs?.length && cachedMeta) { cachedMeta.codecs = codecs; refreshHeader(); }
+      }),
+      probeStorageQuota().then((st) => {
+        if (st && cachedMeta) {
+          cachedMeta.storageQuotaGb = st.storageQuotaGb;
+          cachedMeta.incognitoHint = st.incognitoHint;
+          refreshHeader();
+        }
+      }),
+      probeVoiceFamily().then((vf) => {
+        if (vf && cachedMeta) { cachedMeta.voiceFamily = vf; refreshHeader(); }
+      })
+    ];
+    Promise.allSettled(tasks).then(() => {
+      saveCachedStaticHw(cachedMeta);
+      window.dispatchEvent(new Event("qs-telemetry-ready"));
+    });
   });
+
   probeAudioInfoOnGesture().then((audio) => {
     if (!audio || !cachedMeta) return;
     if (audio.audioChannels || audio.audioSampleRate) {
       cachedMeta.audioChannels = audio.audioChannels;
       cachedMeta.audioSampleRate = audio.audioSampleRate;
       refreshHeader();
+      saveCachedStaticHw(cachedMeta);
       window.dispatchEvent(new Event("qs-telemetry-ready"));
     }
   }).catch(() => {});

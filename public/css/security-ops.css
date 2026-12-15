@@ -1,22 +1,51 @@
 /* 安全驾驶舱：顶部 24h 态势条、安全基线体检卡、设备治理标签与 2 跳关联处置弹窗 */
 
+.sec-head-with-posture {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.sec-head-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.sec-posture-inline {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+
 .sec-posture-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: flex-end;
+  gap: 6px;
   flex-wrap: wrap;
-  padding: 6px 12px;
-  border-top: 1px solid var(--line);
-  background: color-mix(in srgb, var(--surface-soft) 72%, var(--surface));
-  font-size: 0.76rem;
+  padding: 2px 0;
+  font-size: 0.75rem;
 }
 
 .sec-posture-pills {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 5px;
   flex-wrap: wrap;
+}
+
+.sec-posture-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--line);
+  margin: 0 2px;
+  flex: none;
 }
 
 .sec-posture-pill {
@@ -147,4 +176,59 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* 个人锁定 vs 全站基线自动卡顿归因卡 */
+.tm-diag-card {
+  margin-bottom: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  overflow: hidden;
+}
+.tm-diag-card.is-bad { border-color: color-mix(in srgb, var(--bad) 52%, var(--line)); }
+.tm-diag-card.is-warn { border-color: color-mix(in srgb, var(--warn) 48%, var(--line)); }
+.tm-diag-card.is-ok { border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); }
+
+.tm-diag-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-soft);
+}
+
+.tm-diag-body {
+  display: grid;
+  grid-template-columns: minmax(280px, 1fr) minmax(300px, 1.25fr);
+  gap: 12px;
+  padding: 10px 12px;
+}
+
+.tm-diag-reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tm-diag-reason {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+}
+.tm-diag-reason.is-bad { border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
+.tm-diag-reason.is-warn { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+.tm-diag-reason-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 860px) {
+  .tm-diag-body { grid-template-columns: 1fr; }
 }

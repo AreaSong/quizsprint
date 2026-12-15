@@ -142,7 +142,11 @@ const refreshSiteInfo = async (fresh = false) => {
 };
 
 const refreshAuth = async (reloadSite = false) => {
-  const [adminRes, userRes] = await Promise.all([apiRequest("/api/auth/me"), apiRequest("/api/user/me")]);
+  const [adminRes, userRes, prefetchedSite] = await Promise.all([
+    apiRequest("/api/auth/me"),
+    apiRequest("/api/user/me"),
+    reloadSite ? apiRequest("/api/site/info", { fresh: true }).catch(() => null) : null
+  ]);
   const changed = setApiSessionIdentity(JSON.stringify([
     userRes.user?.id || "", Boolean(adminRes.admin), Boolean(adminRes.isOrgManager),
     [...(adminRes.directOrgIds || [])].sort(), [...(adminRes.manageableOrgIds || [])].sort()
@@ -153,6 +157,7 @@ const refreshAuth = async (reloadSite = false) => {
   appState.canAccessAdmin = Boolean(adminRes.canAccessAdmin ?? adminRes.admin);
   appState.manageableOrgIds = adminRes.manageableOrgIds || [];
   appState.registrationMode = userRes.registrationMode || "open";
+  if (prefetchedSite && !changed) appState.siteInfo = prefetchedSite;
   applySiteInfo(appState.siteInfo, appState.isAdmin);
   if (changed) setCloudSession(userRes.user || null, null, userRes.featurePolicy || null);
   const [progress, siteInfo] = await Promise.all([
@@ -160,17 +165,17 @@ const refreshAuth = async (reloadSite = false) => {
       if (err.name === "AbortError") throw err;
       return null;
     }) : null,
-    (reloadSite || changed) ? apiRequest("/api/site/info", { fresh: true }).catch(() => null) : null
+    ((reloadSite && !prefetchedSite) || changed) ? apiRequest("/api/site/info", { fresh: true }).catch(() => null) : null,
+    syncUserCloudStateOnAuth(userRes.user || null, {
+      onAppearanceChanged: () => applyAppearance(false, appearanceMenu),
+      onEggsSynced: () => refreshAppearanceMenu(appearanceMenu)
+    })
   ]);
   setCloudSession(userRes.user || null, progress?.progress, userRes.featurePolicy || null);
   if (siteInfo) {
     appState.siteInfo = siteInfo;
     applySiteInfo(siteInfo, appState.isAdmin);
   }
-  await syncUserCloudStateOnAuth(userRes.user || null, {
-    onAppearanceChanged: () => applyAppearance(false, appearanceMenu),
-    onEggsSynced: () => refreshAppearanceMenu(appearanceMenu)
-  });
   renderUserMenu();
   updateWatcher.sync(appState.isAdmin);
 };
@@ -476,7 +481,8 @@ const bootstrap = async () => {
   const { route: initialRoute } = parseHashLocation(location.hash, VALID_ROUTES);
   const preloadView = (VIEW_LOADERS[initialRoute] || VIEW_LOADERS.banks)().catch(() => {});
   await refreshAuth(true);
-  await refreshBanks();
+  const banksTask = refreshBanks();
+  if (["banks", "practice", "search", "learning", "stats", "manage", "import", "exams"].includes(initialRoute)) await banksTask;
   await preloadView;
   window.addEventListener("qs-site-info-refresh", async () => { await refreshSiteInfo(true); syncCurrentWatermark(); });
   window.addEventListener("hashchange", syncRouteFromHash);

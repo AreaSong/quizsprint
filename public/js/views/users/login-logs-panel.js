@@ -92,10 +92,12 @@ const downloadCsv = (filenamePrefix, head, rows, okMsg) => {
 };
 
 /** 挂载「登录轨迹与 IP 日志」面板（可点击快筛、时间范围、IP 聚合搜索、行内钻取与完整环境展开） */
-export const mountLoginLogsPanel = async (host, { signal } = {}) => {
+export const mountLoginLogsPanel = async (host, { signal, preset = "" } = {}) => {
   if (!host) return;
   const savedMode = storageGet("qs_sec_logs_mode");
-  let mode = savedMode === "agg" || savedMode === "dev" ? savedMode : "detail";
+  let mode = preset === "high_risk_dev"
+    ? "dev"
+    : ((preset === "risk24" || preset === "unprof24") ? "detail" : (savedMode === "agg" || savedMode === "dev" ? savedMode : "detail"));
   host.innerHTML = `
     <div class="ll-toolbar">
       <div class="row-gap" style="flex-wrap:wrap;gap:8px;">
@@ -145,8 +147,8 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
     </div>
   `;
 
-  let detailFilter = "all"; // all | success | failed | risk | unprofiled | profiled
-  let aggFilter = "all"; // all | multi | fail
+  let detailFilter = preset === "risk24" ? "risk" : (preset === "unprof24" ? "unprofiled" : "all"); // all | success | failed | risk | unprofiled | profiled
+  let aggFilter = "all"; // all | multi | fail | unprofiled
   let expandedId = "";
   let allDetailLogs = [];
   let visibleLogs = [];
@@ -155,6 +157,7 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
 
   const aggSortSel = host.querySelector("#ll-agg-sort");
   const hoursSel = host.querySelector("#ll-hours");
+  if (preset === "risk24" || preset === "unprof24") hoursSel.value = "24";
   const kwInput = host.querySelector("#ll-kw");
   const batchBtn = host.querySelector("#ll-batch-btn");
   const resetBtn = host.querySelector("#ll-reset");
@@ -221,6 +224,11 @@ export const mountLoginLogsPanel = async (host, { signal } = {}) => {
         : `${g.ip} ${g.location || ""} ${(g.usernames || []).join(" ")}`;
       return hay.toLowerCase().includes(q);
     }).sort((a, b) => {
+      if (isDev) {
+        const ra = a.deviceGovernance?.trustLevel === "high_risk" ? 1 : 0;
+        const rb = b.deviceGovernance?.trustLevel === "high_risk" ? 1 : 0;
+        if (rb !== ra) return rb - ra;
+      }
       if (sortBy === "fails") return (b.failCount - a.failCount) || (b.uniqueUsers - a.uniqueUsers) || (b.total - a.total);
       if (sortBy === "recent") return String(b.lastAt || "").localeCompare(String(a.lastAt || ""));
       return (b.uniqueUsers - a.uniqueUsers) || (b.failCount - a.failCount) || (b.total - a.total);

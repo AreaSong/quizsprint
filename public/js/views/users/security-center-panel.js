@@ -14,7 +14,7 @@ import {
 } from "./security-policy-form.js";
 
 /** 挂载「安全中心 → IP 与策略」3 段清爽面板（防护策略 / IP 规则 / 拦截事件） */
-export const mountSecurityCenterPanel = async (host, { signal, onNavigate } = {}) => {
+export const mountSecurityCenterPanel = async (host, { signal, onNavigate, preset = "" } = {}) => {
   if (!host) return;
   host.innerHTML = '<div class="muted-text" style="padding:12px;">正在加载安全中心配置...</div>';
 
@@ -25,7 +25,7 @@ export const mountSecurityCenterPanel = async (host, { signal, onNavigate } = {}
       apiRequest("/api/admin/ip-rules", { fresh: true, signal }),
       apiRequest("/api/admin/security/events?limit=120", { fresh: true, signal }),
       apiRequest("/api/admin/2fa", { fresh: true, signal }).catch(() => ({ unsupported: true })),
-      apiRequest("/api/admin/security/posture", { fresh: true, signal }).catch(() => null)
+      apiRequest("/api/admin/security/posture", { signal }).catch(() => null)
     ]);
     if (signal?.aborted) return;
     data = { policy: polRes.policy, selfInfo: polRes.currentClient, rules: rulesRes.rules || [], events: evRes.events || [], totpState: totpRes, baseline: posRes?.posture?.baseline || null };
@@ -34,7 +34,7 @@ export const mountSecurityCenterPanel = async (host, { signal, onNavigate } = {}
     return;
   }
 
-  let subView = storageGet("qs_sec_policy_sub") || "policy";
+  let subView = preset === "events" ? "events" : (storageGet("qs_sec_policy_sub") || "policy");
   if (!["policy", "rules", "events"].includes(subView)) subView = "policy";
   let ruleFilter = "all";
   let evSeverity = "all"; // all | high | warn | info

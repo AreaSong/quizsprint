@@ -122,6 +122,36 @@ test("静态资源 ETag 304 协商缓存与文件修改后自动失效正常", a
     const res4 = createMockRes();
     serve(pubDir, "../secret.txt", { headers: {} }, res4);
     assert.equal(res4.statusCode, 403);
+
+    // 5. 零构建内存 CSS 合并与修改自动失效
+    fs.mkdirSync(path.join(pubDir, "css"), { recursive: true });
+    fs.writeFileSync(path.join(pubDir, "css/a.css"), ".a{color:red;}\n", "utf8");
+    fs.writeFileSync(path.join(pubDir, "css/b.css"), ".b{color:blue;}\n", "utf8");
+    fs.writeFileSync(path.join(pubDir, "index.html"), '<head><link rel="stylesheet" href="/css/a.css"><link rel="stylesheet" href="/css/b.css"></head>', "utf8");
+    const rHtml1 = createMockRes();
+    serve(pubDir, "index.html", { headers: {} }, rHtml1);
+    await rHtml1.done;
+    const htmlStr1 = rHtml1.text();
+    assert.match(htmlStr1, /\/css\/app-bundle\.css\?v=1\.4\.0-[a-f0-9]{10}/);
+    assert.equal(htmlStr1.includes("/css/a.css"), false);
+
+    const rBundle1 = createMockRes();
+    serve(pubDir, "css/app-bundle.css", { url: "/css/app-bundle.css?v=1.4.0-x", headers: {} }, rBundle1);
+    await rBundle1.done;
+    assert.equal(rBundle1.statusCode, 200);
+    const bCss1 = rBundle1.text();
+    assert.ok(bCss1.includes(".a{color:red;}") && bCss1.includes(".b{color:blue;}"));
+
+    const oldEtag = rHtml1.headers.ETag;
+    const bPath = path.join(pubDir, "css/b.css");
+    fs.writeFileSync(bPath, ".b{color:green;}\n", "utf8");
+    const nextTime = new Date(Date.now() + 2000);
+    fs.utimesSync(bPath, nextTime, nextTime);
+    const rHtml2 = createMockRes();
+    serve(pubDir, "index.html", { headers: { "if-none-match": oldEtag } }, rHtml2);
+    await rHtml2.done;
+    assert.equal(rHtml2.statusCode, 200);
+    assert.notEqual(rHtml2.headers.ETag, oldEtag);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

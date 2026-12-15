@@ -49,11 +49,13 @@ export const renderSecurityView = async (container, ctx) => {
   const hasSubbarSlot = Boolean(adminSubbarActions);
 
   const headHtml = `
-    <div class="users-head-row">
+    <div class="users-head-row sec-head-with-posture">
       ${renderTabsHtml({ items: SECURITY_TABS, activeValue: activeTab, dataAttr: "tab", btnClass: "js-sec-tab", ariaLabel: "安全中心子模块切换" })}
-      ${hasSubbarSlot ? "" : `<div class="row-gap" style="gap:6px;flex:none;">${buildSecuritySubbarActionsHtml()}</div>`}
+      <div class="sec-head-right">
+        <div id="sec-posture-slot" class="sec-posture-inline"></div>
+        ${hasSubbarSlot ? "" : `<div class="row-gap" style="gap:6px;flex:none;">${buildSecuritySubbarActionsHtml()}</div>`}
+      </div>
     </div>
-    <div id="sec-posture-slot"></div>
   `;
 
   const bodyHtml = SECURITY_TABS.map((t) => (
@@ -88,13 +90,13 @@ export const renderSecurityView = async (container, ctx) => {
 
   const tabMount = {
     sessions: (el, tabSignal) => mountSecuritySessionsPanel(el, { signal: tabSignal }),
-    logs: (el, tabSignal) => mountLoginLogsPanel(el, { signal: tabSignal }),
-    policy: (el, tabSignal) => mountSecurityCenterPanel(el, { signal: tabSignal, onNavigate }),
+    logs: (el, tabSignal, preset) => mountLoginLogsPanel(el, { signal: tabSignal, preset }),
+    policy: (el, tabSignal, preset) => mountSecurityCenterPanel(el, { signal: tabSignal, onNavigate, preset }),
     audit: (el, tabSignal) => mountAuditLogsPanel(el, { signal: tabSignal }),
     telemetry: (el, tabSignal) => mountTelemetryMonitorPanel(el, { signal: tabSignal })
   };
 
-  const switchTab = (next, updateHash = true) => {
+  const switchTab = (next, updateHash = true, preset = "") => {
     if (!VALID_TABS.includes(next)) return;
     tabAc?.abort();
     tabAc = new AbortController();
@@ -111,7 +113,7 @@ export const renderSecurityView = async (container, ctx) => {
       const h = buildHashForRoute("security", next === "sessions" ? {} : { tab: next });
       if (location.hash !== h) history.replaceState(null, "", h);
     }
-    tabMount[next]?.(tabPanes[next], tabSignal);
+    tabMount[next]?.(tabPanes[next], tabSignal, preset);
   };
 
   container.querySelectorAll(".js-sec-tab").forEach((btn) => {
@@ -120,7 +122,7 @@ export const renderSecurityView = async (container, ctx) => {
 
   mountSecurityPostureBar(container.querySelector("#sec-posture-slot"), {
     signal,
-    onSwitchTab: (t) => switchTab(t),
+    onSwitchTab: (t, preset = "") => switchTab(t, true, preset),
     onNavigate,
     onRefreshCurrent: () => switchTab(activeTab, false)
   });

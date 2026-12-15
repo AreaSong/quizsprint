@@ -165,13 +165,22 @@ const readIntlDetails = () => {
   }
 };
 
-export const collectSyncHardwareSnapshot = () => {
+/** 仅在浏览器空闲期执行的重型同步探针（WebGL2 GPU 上下文初始化 + 6 项系统内置字体测量），避免阻塞首屏渲染 */
+export const probeHeavySyncFeatures = () => ({
+  ...readWebGlInfo(),
+  osFonts: probeOsDefaultFonts()
+});
+
+/** 超轻同步快照（<1ms）：仅读取纯内存属性，绝不创建 WebGL/Canvas 上下文，确保 F5 刷新零阻塞 */
+export const collectSyncHardwareSnapshot = ({ includeHeavy = false } = {}) => {
   const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
   const intl = readIntlDetails();
   const langs = Array.isArray(navigator.languages)
     ? navigator.languages.map((x) => String(x || "").trim()).filter(Boolean).slice(0, 4)
     : [];
-  const gl = readWebGlInfo();
+  const gl = includeHeavy
+    ? readWebGlInfo()
+    : { gpu: "", gpuVendor: "", gpuMaxTex: 0, gpuMaxRb: 0, gpuMaxVp: "", gpuTexUnits: 0, gpuGlsl: "", webgl2: false };
   const disp = readDisplayAndWindow();
   const heapBytes = Number(window.performance?.memory?.jsHeapSizeLimit || 0);
   return {
@@ -198,7 +207,7 @@ export const collectSyncHardwareSnapshot = () => {
     battery: null,
     storageQuotaGb: 0,
     incognitoHint: false,
-    osFonts: probeOsDefaultFonts(),
+    osFonts: includeHeavy ? probeOsDefaultFonts() : [],
     voiceFamily: "",
     hostApp: detectHostApp(),
     pdfViewer: typeof navigator.pdfViewerEnabled === "boolean" ? navigator.pdfViewerEnabled : null,

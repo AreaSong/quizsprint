@@ -33,7 +33,8 @@ const getCacheRules = [
   [/^\/api\/site\/info$/, 20000, 180000],
   [/^\/api\/admin\/(users|registration|backups|system\/status|db\/stats)$/, 20000, 180000],
   [/^\/api\/admin\/audit-logs(\?.*)?$/, 20000, 180000],
-  [/^\/api\/admin\/login-logs(\?.*)?$/, 15000, 120000]
+  [/^\/api\/admin\/login-logs(\?.*)?$/, 15000, 120000],
+  [/^\/api\/admin\/security\/posture$/, 15000, 120000]
 ];
 const apiGetCache = new Map();
 const inflightGets = new Map();

@@ -1,12 +1,17 @@
 /**
  * 安全中心「前端与性能监控」超管专属面板：
  * 展示首屏性能分位（TTFB/FCP/LCP）、SPA 路由切换与主线程长任务、接口耗时与网络层失败、
- * 前端静默异常聚合（0 异常紧凑健康条 / 分类筛选 / 完整堆栈弹窗）、一键复制健康简报与服务端异常联动。
+ * 前端静默异常聚合（0 异常紧凑健康条 / 分类筛选 / 一键复制给 AI 修复 / 完整堆栈弹窗）与服务端异常联动。
  */
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { formatClientNetGrade } from "./device-profile-helpers.js";
+import {
+  buildPersonalDiagnosisAiPrompt,
+  renderActiveUsersTableHtml,
+  renderPersonalDiagnosisCardHtml
+} from "./telemetry-diagnosis-ui.js";
 
 const fmtMs = (ms) => {
   const n = Number(ms);
@@ -28,6 +33,79 @@ const KIND_LABELS = {
   resource: ["资源加载失败", "qs-tag--accent"]
 };
 
+const copyTextSafe = async (text, okMsg = "已复制到剪贴板") => {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      showToast(okMsg, "ok");
+      return true;
+    }
+  } catch { /* fallback */ }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.cssText = "position:fixed;opacity:0;pointer-events:none;";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    showToast(ok ? okMsg : "复制失败，请手动复制", ok ? "ok" : "bad");
+    return ok;
+  } catch {
+    showToast("复制失败，请手动复制", "bad");
+    return false;
+  }
+};
+
+const buildSingleErrorAiPrompt = (err) => {
+  const kindName = KIND_LABELS[err.kind]?.[0] || "运行异常";
+  const loc = err.source ? `${err.source}${err.line ? `:${err.line}${err.col ? `:${err.col}` : ""}` : ""}` : "（未捕获文件行号）";
+  return [
+    "请帮我排查并修复 QuizSprint 前端监控捕获到的这条线上报错：",
+    "",
+    `- 异常类型：${kindName} (${err.kind || "js"})`,
+    `- 报错摘要：${err.message || "-"}`,
+    `- 触发页面路由：#${err.route || "/"}`,
+    `- 来源位置：${loc}`,
+    `- 终端环境：${err.lastBrowser || "-"} · ${err.lastOs || "-"}`,
+    `- 触发统计：累计 ${err.count || 1} 次（首次 ${formatShanghaiDateTime(err.firstSeen)} / 最近 ${formatShanghaiDateTime(err.lastSeen)}）`,
+    ...(err.stack ? ["", "堆栈信息：", "```text", err.stack, "```"] : []),
+    "",
+    "要求：请定位具体源码文件与根因，给出最小改动的修复方案并说明如何验证（若是失效图片/静态资源引用，请说明对应数据或清理路径）。"
+  ].join("\n");
+};
+
+const buildAllErrorsAiPrompt = (errors = []) => {
+  const items = errors.slice(0, 15).map((e, i) => {
+    const kindName = KIND_LABELS[e.kind]?.[0] || "运行异常";
+    const loc = e.source ? `${e.source}${e.line ? `:${e.line}` : ""}` : "无行号";
+    return [
+      `### ${i + 1}. [${kindName}] ${e.message}`,
+      `- 路由：#${e.route || "/"} ｜ 来源：${loc} ｜ 次数：${e.count || 1} ｜ 终端：${e.lastBrowser || "-"} · ${e.lastOs || "-"} ｜ 最近：${formatShanghaiDateTime(e.lastSeen)}`,
+      ...(e.stack ? ["```text", e.stack, "```"] : [])
+    ].join("\n");
+  });
+  return [
+    `请帮我逐条排查并修复 QuizSprint 前端静默监控汇总的 ${errors.length} 类报错（已自动去重脱敏）：`,
+    "",
+    ...items,
+    "",
+    "要求：请按优先级列出每条报错的根因、对应文件位置与修复方案。"
+  ].join("\n");
+};
+
+const buildServerErrorAiPrompt = (r) => [
+  "请帮我排查并修复 QuizSprint 服务端捕获的以下 500 级异常：",
+  "",
+  `- 错误编号 (X-Request-Id)：${r.requestId || "-"}`,
+  `- 请求接口：${r.method || ""} ${r.pathname || ""} (HTTP ${r.status || 500})`,
+  `- 发生时间：${formatShanghaiDateTime(r.at || r.ts || "")}`,
+  `- 错误信息：${r.message || "服务内部错误"}`,
+  ...(r.stack ? ["", "服务端堆栈：", "```text", String(r.stack).slice(0, 1400), "```"] : []),
+  "",
+  "要求：请定位根因文件与触发条件，给出根治修复代码与回归测试要点。"
+].join("\n");
+
 const buildHealthBriefMarkdown = (ov) => {
   const v = ov.vitals || {};
   const s = ov.summary || {};
@@ -48,7 +126,7 @@ const buildHealthBriefMarkdown = (ov) => {
   if ((ov.errors || []).length) {
     lines.push("", "## 前端异常 Top 5");
     for (const e of ov.errors.slice(0, 5)) {
-      lines.push(`- [${e.kind}] (${e.count}次 @ ${e.route}) ${e.message}${e.source ? ` [${e.source}:${e.line}]` : ""}`);
+      lines.push(`- [${e.kind}] (${e.count}次 @ #${e.route}) ${e.message}${e.source ? ` [${e.source}:${e.line}]` : ""}`);
     }
   }
   return lines.join("\n");
@@ -64,12 +142,15 @@ const openErrorDetailModal = (err) => {
     <div class="modal-card modal-shell" style="max-width:680px;">
       <div class="modal-head">
         <h3><span class="qs-tag ${kCls}" style="margin-right:6px;">${escapeHtml(kLabel)}</span>前端静默异常详情</h3>
-        <button type="button" class="btn ghost tiny" data-modal-close>关闭</button>
+        <div class="row-gap" style="gap:6px;">
+          <button type="button" class="qs-btn qs-btn--primary qs-btn--sm js-err-copy-ai">复制给 AI 修复</button>
+          <button type="button" class="btn ghost tiny" data-modal-close>关闭</button>
+        </div>
       </div>
       <div class="modal-body stack-form">
         <div><strong>异常摘要</strong><div class="dp-preview-box" style="margin-top:4px;word-break:break-word;">${escapeHtml(err.message)}</div></div>
         <div class="row-gap" style="flex-wrap:wrap;gap:8px;font-size:0.8rem;">
-          <span class="qs-tag">页面路由：${escapeHtml(err.route || "/")}</span>
+          <span class="qs-tag">页面路由：#${escapeHtml(err.route || "/")}</span>
           <span class="qs-tag">累计触发：${err.count} 次</span>
           <span class="qs-tag">终端：${escapeHtml(`${err.lastBrowser || "-"} · ${err.lastOs || "-"}`)}</span>
           <span class="qs-tag">首次：${escapeHtml(formatShanghaiDateTime(err.firstSeen))}</span>
@@ -79,7 +160,13 @@ const openErrorDetailModal = (err) => {
         <div><strong>堆栈片段（已自动脱敏去参）</strong><pre class="dp-preview-box mono" style="margin-top:4px;white-space:pre-wrap;word-break:break-all;">${escapeHtml(err.stack || "浏览器未提供堆栈信息（可能是静态资源失败或跨域脚本异常）")}</pre></div>
       </div>
     </div>`;
-  modal.addEventListener("click", (e) => { if (e.target === modal || e.target.closest("[data-modal-close]")) close(); });
+  modal.addEventListener("click", (e) => {
+    if (e.target.closest(".js-err-copy-ai")) {
+      copyTextSafe(buildSingleErrorAiPrompt(err), "已复制 AI 修复提示词，可直接发给 AI");
+      return;
+    }
+    if (e.target === modal || e.target.closest("[data-modal-close]")) close();
+  });
   document.body.appendChild(modal);
 };
 
@@ -97,11 +184,14 @@ const openServerErrorsQuickModal = async (signal) => {
   modal.className = "modal-backdrop";
   const close = () => modal.remove();
   modal._closeModal = close;
-  const bodyHtml = rows.length ? rows.map((r) => `
+  const bodyHtml = rows.length ? rows.map((r, idx) => `
     <div class="dp-preview-box" style="margin-bottom:8px;">
       <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">
         <div><code class="tm-bad-text">${escapeHtml(r.requestId || "-")}</code> <strong>${escapeHtml(r.method || "")} ${escapeHtml(r.pathname || "")}</strong> <span class="qs-tag qs-tag--bad">${r.status || 500}</span></div>
-        <span class="muted-text mono" style="font-size:0.74rem;">${escapeHtml(formatShanghaiDateTime(r.at || r.ts || ""))}</span>
+        <div class="row-gap" style="gap:6px;">
+          <span class="muted-text mono" style="font-size:0.74rem;">${escapeHtml(formatShanghaiDateTime(r.at || r.ts || ""))}</span>
+          <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-srv-copy-ai" data-idx="${idx}">复制给 AI</button>
+        </div>
       </div>
       <div style="margin-top:4px;font-weight:600;">${escapeHtml(r.message || "服务内部错误")}</div>
       ${r.stack ? `<pre class="mono muted-text" style="margin:4px 0 0;font-size:0.72rem;white-space:pre-wrap;word-break:break-all;">${escapeHtml(String(r.stack).slice(0, 600))}</pre>` : ""}
@@ -114,7 +204,15 @@ const openServerErrorsQuickModal = async (signal) => {
       </div>
       <div class="modal-body" style="max-height:70vh;overflow:auto;">${bodyHtml}</div>
     </div>`;
-  modal.addEventListener("click", (e) => { if (e.target === modal || e.target.closest("[data-modal-close]")) close(); });
+  modal.addEventListener("click", (e) => {
+    const cBtn = e.target.closest(".js-srv-copy-ai");
+    if (cBtn) {
+      const row = rows[Number(cBtn.dataset.idx)];
+      if (row) copyTextSafe(buildServerErrorAiPrompt(row), "已复制服务端报错 AI 修复提示词");
+      return;
+    }
+    if (e.target === modal || e.target.closest("[data-modal-close]")) close();
+  });
   document.body.appendChild(modal);
 };
 
@@ -161,13 +259,20 @@ const renderErrorsSectionHtml = (allErrors = [], kindFilter = "") => {
       <td>${escapeHtml(`${e.lastBrowser || "-"} · ${e.lastOs || "-"}`)}</td>
       <td class="mono"><strong>${e.count}</strong></td>
       <td class="mono">${escapeHtml(formatShanghaiDateTime(e.lastSeen))}</td>
+      <td><button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-tm-err-copy-ai" data-idx="${idx}" title="复制完整报错上下文与修复提示词给 AI">复制给 AI</button></td>
     </tr>`;
-  }).join("") : `<tr><td colspan="6" class="muted-text" style="text-align:center;padding:14px;">该分类下暂无异常记录</td></tr>`;
+  }).join("") : `<tr><td colspan="7" class="muted-text" style="text-align:center;padding:14px;">该分类下暂无异常记录</td></tr>`;
 
   return `<div class="tm-section">
-    <div class="tm-sec-head"><strong>前端静默异常聚合（点行看完整堆栈）</strong><div class="row-gap" style="gap:6px;">${chips}</div></div>
+    <div class="tm-sec-head">
+      <strong>前端静默异常聚合（点行看完整堆栈）</strong>
+      <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+        ${chips}
+        ${list.length ? `<button type="button" class="qs-btn qs-btn--primary qs-btn--sm js-tm-err-copy-all" title="打包当前列表全部报错为 AI 修复提示词">全部复制给 AI</button>` : ""}
+      </div>
+    </div>
     <div class="table-wrap"><table class="qs-table tm-table">
-      <thead><tr><th style="width:105px;">类型</th><th>异常摘要与定位</th><th style="width:105px;">页面路由</th><th style="width:155px;">最近终端</th><th style="width:66px;">次数</th><th style="width:152px;">最近发生</th></tr></thead>
+      <thead><tr><th style="width:102px;">类型</th><th>异常摘要与定位</th><th style="width:96px;">页面路由</th><th style="width:155px;">最近终端</th><th style="width:58px;">次数</th><th style="width:148px;">最近发生</th><th style="width:92px;">操作</th></tr></thead>
       <tbody>${rows}</tbody>
     </table></div>
   </div>`;
@@ -232,7 +337,14 @@ export const mountTelemetryMonitorPanel = (host, { signal } = {}) => {
   if (!host) return;
   host.innerHTML = `
     <div class="tm-toolbar">
-      <span class="muted-text tm-toolbar-hint" id="tm-meta-hint">正在加载前端静默遥测指标...</span>
+      <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
+        <form id="tm-scope-form" class="row-gap" style="gap:5px;">
+          <input id="tm-scope-input" type="search" placeholder="锁定用户账号或设备ID对比…" style="width:205px;height:30px;padding:0 9px;font-size:0.78rem;">
+          <button type="submit" class="qs-btn qs-btn--secondary qs-btn--sm">个人定位</button>
+          <button type="button" id="tm-scope-reset" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>返回全局</button>
+        </form>
+        <span class="muted-text tm-toolbar-hint" id="tm-meta-hint">正在加载前端静默遥测指标...</span>
+      </div>
       <div class="tm-toolbar-actions">
         <label class="tm-switch-chip" title="每 15 秒自动静默刷新遥测看板">
           <span class="qs-toggle">
@@ -253,8 +365,11 @@ export const mountTelemetryMonitorPanel = (host, { signal } = {}) => {
   const bodyEl = host.querySelector("#tm-body");
   const hintEl = host.querySelector("#tm-meta-hint");
   const autoPollEl = host.querySelector("#tm-auto-poll");
+  const scopeInput = host.querySelector("#tm-scope-input");
+  const scopeResetBtn = host.querySelector("#tm-scope-reset");
   let lastOverview = null;
   let kindFilter = "";
+  let lockedTarget = "";
   let pollTimer = null;
 
   const stopPoll = () => { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } };
@@ -264,23 +379,32 @@ export const mountTelemetryMonitorPanel = (host, { signal } = {}) => {
     if (!lastOverview) return;
     const ov = lastOverview;
     const s = ov.summary || {};
+    const isPersonal = ov.scope?.mode === "user";
+    if (scopeResetBtn) scopeResetBtn.hidden = !isPersonal;
     if (hintEl) {
-      hintEl.textContent = `统计起自 ${formatShanghaiDateTime(ov.startedAt)} · 累计信标 ${s.beacons || 0} 次（低频快照持久化，零个人敏感信息）`;
+      hintEl.textContent = isPersonal
+        ? `已锁定「${ov.scope.user || ov.scope.deviceId}」对比全站基线 · 命中 ${s.beacons || 0} 次采样`
+        : `全局视角 · 统计起自 ${formatShanghaiDateTime(ov.startedAt)} · 累计信标 ${s.beacons || 0} 次`;
     }
     bodyEl.innerHTML = `
+      ${isPersonal ? renderPersonalDiagnosisCardHtml(ov) : ""}
       ${renderKpiCardsHtml(ov)}
       ${renderErrorsSectionHtml(ov.errors || [], kindFilter)}
       <div class="tm-split-grid">
         ${renderSlowApisHtml(ov.slowApis)}
         ${renderSlowRoutesHtml(ov.slowRoutes)}
       </div>
+      ${isPersonal ? "" : renderActiveUsersTableHtml(ov.activeUsers || [])}
       ${renderEnvBreakdownHtml(ov.envBreakdown)}
     `;
   };
 
   const load = async () => {
     try {
-      const res = await apiRequest("/api/admin/telemetry/overview", { fresh: true, signal });
+      const q = lockedTarget
+        ? (/^DEV-/i.test(lockedTarget) ? `?deviceId=${encodeURIComponent(lockedTarget)}` : `?user=${encodeURIComponent(lockedTarget)}`)
+        : "";
+      const res = await apiRequest(`/api/admin/telemetry/overview${q}`, { fresh: true, signal });
       if (signal?.aborted) return;
       lastOverview = res.overview || {};
       renderLocal();
@@ -290,9 +414,45 @@ export const mountTelemetryMonitorPanel = (host, { signal } = {}) => {
     }
   };
 
+  const lockOnTarget = (val = "") => {
+    lockedTarget = String(val || "").trim();
+    if (scopeInput) scopeInput.value = lockedTarget;
+    kindFilter = "";
+    load();
+  };
+
+  host.querySelector("#tm-scope-form")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    lockOnTarget(scopeInput?.value || "");
+  }, { signal });
+  scopeResetBtn?.addEventListener("click", () => lockOnTarget(""), { signal });
+
   bodyEl.addEventListener("click", (e) => {
+    const pickUser = e.target.closest(".js-tm-pick-user");
+    if (pickUser) { lockOnTarget(pickUser.dataset.user || ""); return; }
+    if (e.target.closest(".js-tm-clear-scope")) { lockOnTarget(""); return; }
+    if (e.target.closest(".js-tm-copy-diag") && lastOverview) {
+      copyTextSafe(buildPersonalDiagnosisAiPrompt(lastOverview), "已复制个人卡顿对比诊断给 AI");
+      return;
+    }
     const kindBtn = e.target.closest(".js-tm-err-kind");
     if (kindBtn) { kindFilter = kindBtn.dataset.kind || ""; renderLocal(); return; }
+    const copyAllBtn = e.target.closest(".js-tm-err-copy-all");
+    if (copyAllBtn && lastOverview) {
+      const all = lastOverview.errors || [];
+      const list = kindFilter ? all.filter((x) => x.kind === kindFilter) : all;
+      if (list.length) copyTextSafe(buildAllErrorsAiPrompt(list), `已复制 ${list.length} 类报错 AI 修复提示词`);
+      return;
+    }
+    const copyRowBtn = e.target.closest(".js-tm-err-copy-ai");
+    if (copyRowBtn && lastOverview) {
+      e.stopPropagation();
+      const all = lastOverview.errors || [];
+      const list = kindFilter ? all.filter((x) => x.kind === kindFilter) : all;
+      const err = list[Number(copyRowBtn.dataset.idx)];
+      if (err) copyTextSafe(buildSingleErrorAiPrompt(err), "已复制 AI 修复提示词，可直接发给 AI");
+      return;
+    }
     const row = e.target.closest(".js-tm-err-row");
     if (row && lastOverview) {
       const all = lastOverview.errors || [];
@@ -307,12 +467,9 @@ export const mountTelemetryMonitorPanel = (host, { signal } = {}) => {
     if (autoPollEl.checked) pollTimer = setInterval(load, 15_000);
   }, { signal });
 
-  host.querySelector("#tm-copy-brief-btn")?.addEventListener("click", async () => {
+  host.querySelector("#tm-copy-brief-btn")?.addEventListener("click", () => {
     if (!lastOverview) return;
-    try {
-      await navigator.clipboard.writeText(buildHealthBriefMarkdown(lastOverview));
-      showToast("已复制脱敏前端性能健康简报", "ok");
-    } catch { showToast("剪贴板写入失败，请手动复制", "bad"); }
+    copyTextSafe(buildHealthBriefMarkdown(lastOverview), "已复制脱敏前端性能健康简报");
   }, { signal });
 
   host.querySelector("#tm-srv-err-btn")?.addEventListener("click", () => openServerErrorsQuickModal(signal), { signal });

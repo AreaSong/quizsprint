@@ -5,6 +5,9 @@
  * - 自动过滤查询参数与令牌，严格限流并在页面隐藏/定时窗口批量上报。
  */
 
+import { getClientMetaHeaderValue } from "./client-telemetry.js";
+import { storageGet } from "./storage.js";
+
 const BEACON_URL = "/api/telemetry/beacon";
 const MAX_ERRORS_QUEUE = 10;
 const MAX_APIS_QUEUE = 16;
@@ -84,11 +87,14 @@ const sendPayload = (payload, preferBeacon = false) => {
       if (navigator.sendBeacon(BEACON_URL, blob)) return;
     }
     if (typeof fetch === "function") {
+      const headers = { "Content-Type": "application/json" };
+      const cm = getClientMetaHeaderValue();
+      if (cm) headers["X-Client-Meta"] = cm;
       fetch(BEACON_URL, {
         method: "POST",
         credentials: "same-origin",
         keepalive: true,
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: text
       }).catch(() => {});
     }
@@ -102,6 +108,7 @@ const flushTelemetry = ({ includePerf = false, preferBeacon = false } = {}) => {
   if (perf) navSent = true;
   const payload = {
     net: readNetType(),
+    deviceId: storageGet("qs_client_device_id") || "",
     ...(perf ? { perf } : {}),
     ...(errorQueue.length ? { errors: errorQueue.splice(0, MAX_ERRORS_QUEUE) } : {}),
     ...(apiQueue.length ? { apis: apiQueue.splice(0, MAX_APIS_QUEUE) } : {}),
