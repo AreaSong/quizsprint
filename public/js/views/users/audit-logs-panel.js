@@ -133,9 +133,17 @@ const formatTargetHtml = (target = "") => {
   const raw = String(target || "").trim();
   if (!raw) return '<span class="muted-text">-</span>';
   const hint = TARGET_HINTS[raw];
-  return hint
-    ? `<code>${escapeHtml(raw)}</code> <span class="muted-text" style="font-size:0.74rem;">(${escapeHtml(hint)})</span>`
-    : `<code>${escapeHtml(raw)}</code>`;
+  if (hint) {
+    return `<button type="button" class="ll-pick-link js-aud-pick" data-q="${escapeHtml(raw)}" title="点击筛选此对象"><code>${escapeHtml(raw)}</code></button> <span class="muted-text" style="font-size:0.74rem;">(${escapeHtml(hint)})</span>`;
+  }
+  // 可读名称 + 括号内原始 ID（如《数据结构期末考》(ex_a421f351)）拆成主标题与浅灰小字编号
+  const split = raw.match(/^(.+?)\s*\(([a-zA-Z0-9_.:/-]{3,32})\)$/);
+  if (split) {
+    return `<button type="button" class="ll-pick-link js-aud-pick" data-q="${escapeHtml(split[1].trim())}" title="完整对象：${escapeHtml(raw)}（点击筛选）" style="text-align:left;white-space:normal;word-break:break-word;"><span>${escapeHtml(split[1].trim())}</span> <code class="muted-text" style="font-size:0.72rem;">${escapeHtml(split[2])}</code></button>`;
+  }
+  const isBareCode = /^[a-zA-Z0-9_.:/@-]+$/.test(raw);
+  const inner = isBareCode ? `<code>${escapeHtml(raw)}</code>` : `<span>${escapeHtml(raw)}</span>`;
+  return `<button type="button" class="ll-pick-link js-aud-pick" data-q="${escapeHtml(raw)}" title="点击筛选此对象" style="text-align:left;white-space:normal;word-break:break-word;">${inner}</button>`;
 };
 
 const renderAuditRowsHtml = (logs, totalAll) => {

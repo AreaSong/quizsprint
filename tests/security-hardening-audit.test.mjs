@@ -8,6 +8,7 @@ import { createStaticFileHandler } from "../lib/core/static-server.mjs";
 import { filterChangelogForRole } from "../lib/core/version.mjs";
 import { handleApiRoutes } from "../lib/routes/index.mjs";
 import { handleLegacyRoutes } from "../lib/routes/legacy-routes.mjs";
+import { listAuditLogs, recordAuditLog } from "../lib/services/audit.mjs";
 import { buildBoundDeviceCookie, buildUserCookie, createUserToken } from "../lib/services/auth.mjs";
 import { enforceLayeredApiKey } from "../lib/services/api-key-guard.mjs";
 import { inspectClientTelemetry } from "../lib/services/device-telemetry.mjs";
@@ -275,6 +276,40 @@ test("安全加固回归2：跨组织补考IDOR、API Key权限放大/吊销、�
     assert.ok(!publicChangelog.includes("48×48"));
     assert.ok(!publicChangelog.includes("安全态势条"));
     assert.ok(!publicChangelog.includes("组织级权限策略引擎"));
+
+    // 10. 审计日志可读化：删除前自动快照考试/题库名称与详情 + 存量裸 ID 实时反查补全
+    const auditEvents = [];
+    const callWithAudit = async (method, urlPath, body = null) => {
+      const req = {
+        method, url: urlPath, headers: { host: "127.0.0.1:8787" }, socket: { remoteAddress: "127.0.0.1" }
+      };
+      const res = makeRes();
+      const parsedUrl = new URL(urlPath, "http://127.0.0.1:8787");
+      await handleApiRoutes(req, res, parsedUrl, {
+        store, userStore, examStore, dataDir: tmpDir, uploadsDir,
+        requireAdmin: () => true, requireGuestAllowed: () => true,
+        readBody: async () => body ?? {}, readRawBody: async () => Buffer.from(JSON.stringify(body ?? {})),
+        sendJson, sendDownload: () => {},
+        audit: (action, target, detail) => {
+          auditEvents.push({ action, target, detail });
+          recordAuditLog(tmpDir, { actor: "admin", action, target, detail, ip: "127.0.0.1" });
+        }
+      });
+      return { status: res.status };
+    };
+    const delEx = await callWithAudit("DELETE", `/api/exams/${exam.id}`);
+    assert.equal(delEx.status, 200);
+    const delExAud = auditEvents.find((e) => e.action === "exam.delete");
+    assert.ok(delExAud.target.includes("计院测验"));
+    assert.ok(delExAud.detail.includes("原含 1 题"));
+
+    recordAuditLog(tmpDir, { actor: "admin", action: "user.role", target: stuA.id, detail: "变更为 student" });
+    recordAuditLog(tmpDir, { actor: "admin", action: "site.feature_policy", target: "global", detail: JSON.stringify({ allowUserAi: false, allowUser2fa: true }) });
+    const enrichedLogs = listAuditLogs(tmpDir, 20);
+    const roleLog = enrichedLogs.find((l) => l.action === "user.role");
+    assert.ok(roleLog.target.includes("stu_a"));
+    const polLog = enrichedLogs.find((l) => l.action === "site.feature_policy");
+    assert.ok(polLog.detail.includes("AI助教:关") && polLog.detail.includes("自助2FA:开"));
   } finally {
     closeAllDbs();
     fs.rmSync(tmpDir, { recursive: true, force: true });
