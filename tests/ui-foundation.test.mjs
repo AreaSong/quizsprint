@@ -6,6 +6,7 @@ import test from "node:test";
 import {
   bindNativeProxyEvents,
   copyTriggerInlineStyle,
+  createControlObserver,
   createTriggerCleanup,
   ensureTriggerMounted,
   escapeAttr,
@@ -25,12 +26,15 @@ import {
   renderSwitchHtml
 } from "../public/js/ui/controls.js";
 import { bindFloatingDismiss, computeFloatingPos, getViewportRect } from "../public/js/ui/floating.js";
+import { filterDatalistOptions } from "../public/js/ui/datalist-enhance.js";
 import { buildCalendarCells, clampDateTimeToBounds, formatDateDisplay, isMomentOutOfRange, parseDateValue } from "../public/js/ui/date-picker-utils.js";
-import { buildOrgHierarchy, buildOrgSelectOptions, collectSubtreeOrgIds } from "../public/js/ui/org-picker.js";
+import { buildOrgHierarchy, buildOrgSelectOptions, buildOrgSelectOptionsHtml, collectSubtreeOrgIds } from "../public/js/ui/org-picker.js";
 import { renderEmptyStateHtml, renderSegmentedHtml, renderStatStripHtml } from "../public/js/ui/primitives.js";
+import { buildQrMatrix, renderQrCodeSvg } from "../public/js/ui/qrcode-svg.js";
 import { highlightMatch, scoreAndFilterItems } from "../public/js/ui/search-suggest.js";
-import { renderPaneHtml, renderTabsHtml } from "../public/js/ui/surfaces.js";
+import { notifyPopoverOpen, onOtherPopoverOpen, renderPaneHtml, renderTabsHtml } from "../public/js/ui/surfaces.js";
 import { renderTickerHtml } from "../public/js/ui/ticker.js";
+import { parseTooltipParts, readTooltipText } from "../public/js/ui/tooltip.js";
 import * as uiIndex from "../public/js/ui/index.js";
 import { bindModalBackdropClose, createModalBackdrop } from "../public/js/ui/dialog.js";
 import { checkUiConventions } from "../scripts/repo-ui-checks.mjs";
@@ -539,8 +543,9 @@ test("ui/index.js 聚合导出完整性与 dialog.js bindModalBackdropClose 幂�
     "computeFloatingPos", "bindFloatingDismiss", "attachHoverCard", "attachSearchSuggest",
     "renderPaneHtml", "renderTabsHtml", "renderSegmentedHtml", "renderStatStripHtml",
     "renderEmptyStateHtml", "renderActionMenuHtml", "bindActionMenus",
-    "openConfirmDialog", "openFormDialog", "createModalBackdrop", "bindModalBackdropClose",
-    "initNativeControlEnhancers"
+    "openConfirmDialog", "openFormDialog", "openImageLightbox", "createModalBackdrop", "bindModalBackdropClose",
+    "initNativeControlEnhancers", "renderRichMarkdown", "renderInlineMarkdown", "stripInlineImages",
+    "renderQrCodeSvg", "buildQrMatrix", "filterDatalistOptions", "parseDateValue", "formatValidityMessage"
   ]) {
     assert.equal(typeof uiIndex[fn], "function", `ui/index.js 缺少导出 ${fn}`);
   }
@@ -612,24 +617,184 @@ test("repo-ui-checks.mjs: 精准拦截复合选择器裸 input 与重复 range �
     fs.mkdirSync(jsDir, { recursive: true });
     fs.mkdirSync(uiDir, { recursive: true });
     const badJs = path.join(jsDir, "bad-view.js");
+    const badModalJs = path.join(jsDir, "bad-modal.js");
     const goodJs = path.join(jsDir, "good-view.js");
     const controlsJs = path.join(uiDir, "controls.js");
     const dialogJs = path.join(uiDir, "dialog.js");
     fs.writeFileSync(badJs, 'export const a = () => `<input id="x" type="checkbox">`;\nexport const b = () => `<input type=\'radio\' name="r">`;\nexport const c = (m) => { m._closeModal = () => {}; };\n');
-    fs.writeFileSync(goodJs, '// 注释示例 <input type="checkbox"> m._closeModal = fn\nexport const cmp = (m, fn) => m._closeModal === fn;\nexport const sel = \'input[type="checkbox"]\';\nexport const ok = () => `<input type="text">`;\n');
+    fs.writeFileSync(badModalJs, 'export const openRogue = () => { const d = document.createElement("div"); d.className = "modal-backdrop"; document.body.appendChild(d); };\n');
+    fs.writeFileSync(goodJs, '// 注释示例 <input type="checkbox"> m._closeModal = fn\nexport const cmp = (m, fn) => m._closeModal === fn;\nexport const sel = \'input[type="checkbox"]\';\nexport const ok = () => `<input type="text">`;\nexport const okDrawer = (bindModalBackdropClose) => { const d = document.createElement("div"); d.className = "modal-backdrop"; bindModalBackdropClose(d, () => {}); };\n');
     fs.writeFileSync(controlsJs, 'export const singleSource = () => `<input type="checkbox">`;\n');
     fs.writeFileSync(dialogJs, 'export const bind = (m, fn) => { m._closeModal = fn; };\n');
 
-    const errs = checkUiConventions(tmp, [badCss, goodCss], [badJs, goodJs, controlsJs, dialogJs]);
+    const errs = checkUiConventions(tmp, [badCss, goodCss], [badJs, badModalJs, goodJs, controlsJs, dialogJs]);
     assert.ok(errs.some((e) => e.includes("[CSS_BARE_INPUT]") && e.includes("biz-bad.css")), "应拦截带容器前缀的裸 input");
     assert.ok(errs.some((e) => e.includes("[CSS_DUPLICATE_RANGE]") && e.includes("biz-bad.css")), "应拦截重复 range 滑块伪元素");
     assert.ok(!errs.some((e) => e.includes("biz-good.css")), "已排除非文本控件或指定 type 的规则不应误报");
     assert.equal(errs.filter((e) => e.includes("[UI_RAW_CHECKBOX_RADIO]") && e.includes("bad-view.js")).length, 2, "应拦截业务模块手写 checkbox/radio");
     assert.equal(errs.filter((e) => e.includes("[UI_RAW_MODAL_CLOSE]") && e.includes("bad-view.js")).length, 1, "应拦截 dialog.js 之外直接赋值 _closeModal");
-    assert.ok(!errs.some((e) => e.includes("good-view.js")), "注释、选择器与普通文本框不应误报");
+    assert.equal(errs.filter((e) => e.includes("[UI_UNMANAGED_MODAL]") && e.includes("bad-modal.js")).length, 1, "应拦截未接入 dialog.js 的动态 modal-backdrop 创建");
+    assert.ok(!errs.some((e) => e.includes("good-view.js")), "注释、选择器、普通文本框与合法托管抽屉不应误报");
     assert.ok(!errs.some((e) => e.includes("public/js/ui/controls.js")), "单源头 controls.js 应正常豁免");
     assert.ok(!errs.some((e) => e.includes("public/js/ui/dialog.js")), "单源头 dialog.js 应正常豁免");
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("control-enhancer / datalist / tooltip / surfaces / floating / qrcode-svg 补全边界单测", async () => {
+  // 1. filterDatalistOptions: 去重、前缀优先、排除精确匹配与截断
+  assert.deepEqual(
+    filterDatalistOptions(["  Java ", "JavaScript", "Java", "TypeScript", "MyJava", ""], "java", 3),
+    ["JavaScript", "MyJava"]
+  );
+  assert.deepEqual(filterDatalistOptions(["A", "B", "C"], "", 2), ["A", "B"]);
+
+  // 2. parseTooltipParts 与 readTooltipText 优先级
+  assert.deepEqual(parseTooltipParts("收藏本题 (F)"), { text: "收藏本题", kbd: "F" });
+  assert.deepEqual(parseTooltipParts("两步验证 (TOTP)"), { text: "两步验证 (TOTP)", kbd: "" });
+  const fakeTipBtn = {
+    dataset: { qsTip: "缓存提示" },
+    _attrs: new Map([["title", "原生标题"], ["aria-label", "无障碍"]]),
+    getAttribute(k) { return this._attrs.get(k) ?? null; },
+    removeAttribute(k) { this._attrs.delete(k); }
+  };
+  assert.equal(readTooltipText(fakeTipBtn), "原生标题");
+  assert.equal(fakeTipBtn.getAttribute("title"), null);
+  assert.equal(fakeTipBtn.dataset.qsTip, "原生标题");
+
+  // 3. buildOrgSelectOptionsHtml
+  const orgOptsHtml = buildOrgSelectOptionsHtml([{ id: "c1", name: "计算机<学院>", type: "college", parentId: "" }], "c1");
+  assert.match(orgOptsHtml, /value="c1" selected/);
+  assert.match(orgOptsHtml, /计算机&lt;学院&gt;/);
+
+  // 4. qrcode-svg.js
+  const mat = buildQrMatrix("otpauth://totp/QuizSprint:demo?secret=JBSWY3DPEHPK3PXP");
+  assert.ok(mat.length >= 21 && mat.length === mat[0].length);
+  const svg = renderQrCodeSvg("https://example.com", { size: 160, margin: 2 });
+  assert.match(svg, /^<svg[^>]*width="160" height="160"/);
+  assert.throws(() => buildQrMatrix("x".repeat(400)), /过长/);
+
+  // 5. createControlObserver + surfaces(notifyPopoverOpen/onOtherPopoverOpen) + floating(hashchange/blur/onScroll/dispose)
+  const origDoc = globalThis.document;
+  const origWin = globalThis.window;
+  const origEl = globalThis.Element;
+  const origNode = globalThis.Node;
+  const origMO = globalThis.MutationObserver;
+  const origForm = globalThis.HTMLFormElement;
+  const origCE = globalThis.CustomEvent;
+  try {
+    class FakeNode {
+      constructor(kids = []) { this.kids = kids; }
+      contains(t) { return t === this || this.kids.some((k) => k.contains?.(t)); }
+    }
+    class FakeEl extends FakeNode {
+      constructor(kids = [], matchFlag = false) { super(kids); this._matchFlag = matchFlag; }
+      querySelectorAll() { return this.kids; }
+    }
+    class FakeForm extends FakeEl {}
+    const docEv = new Map();
+    const winEv = new Map();
+    const attach = (map) => ({
+      addEventListener(type, fn, opts) {
+        const sig = typeof opts === "object" ? opts?.signal : null;
+        if (sig?.aborted) return;
+        const arr = map.get(type) || [];
+        arr.push(fn);
+        map.set(type, arr);
+        sig?.addEventListener?.("abort", () => map.set(type, (map.get(type) || []).filter((x) => x !== fn)), { once: true });
+      },
+      removeEventListener(type, fn) { map.set(type, (map.get(type) || []).filter((x) => x !== fn)); },
+      dispatchEvent(ev) { for (const fn of [...(map.get(ev.type) || [])]) fn(ev); }
+    });
+    const docBus = attach(docEv);
+    const winBus = attach(winEv);
+    let moCb = null;
+    let disconnected = false;
+    globalThis.Node = FakeNode;
+    globalThis.Element = FakeEl;
+    globalThis.HTMLFormElement = FakeForm;
+    globalThis.CustomEvent = class FakeCustomEvent { constructor(type, init) { this.type = type; this.detail = init?.detail; } };
+    globalThis.MutationObserver = class FakeMO {
+      constructor(cb) { moCb = cb; }
+      observe() {}
+      disconnect() { disconnected = true; }
+    };
+    globalThis.document = docBus;
+    globalThis.window = winBus;
+
+    const enhanced = [];
+    const cleaned = [];
+    const resetSynced = [];
+    const initialEl = new FakeEl([], true);
+    const addedEl = new FakeEl([], true);
+    const removedEl = new FakeEl([], true);
+    const rootEl = new FakeEl([initialEl]);
+    let afterBatches = 0;
+
+    const obs = createControlObserver({
+      root: rootEl,
+      selector: "select",
+      match: (n) => Boolean(n._matchFlag),
+      enhance: (el) => enhanced.push(el),
+      cleanup: (el) => cleaned.push(el),
+      onAfterBatch: () => { afterBatches += 1; },
+      nativeSelector: "select.qs-native-select",
+      onFormReset: (el) => resetSynced.push(el)
+    });
+    assert.deepEqual(enhanced, [initialEl]);
+    moCb([{ type: "childList", addedNodes: [addedEl], removedNodes: [removedEl] }]);
+    assert.deepEqual(enhanced, [initialEl, addedEl]);
+    assert.deepEqual(cleaned, [removedEl]);
+    assert.equal(afterBatches, 1);
+
+    const form = new FakeForm([initialEl]);
+    docBus.dispatchEvent({ type: "reset", target: form });
+    await Promise.resolve();
+    assert.deepEqual(resetSynced, [initialEl]);
+    obs.disconnect();
+    assert.equal(disconnected, true);
+    assert.equal((docEv.get("reset") || []).length, 0);
+
+    // onOtherPopoverOpen: 嵌套子浮层放行，兄弟浮层关闭
+    const nestedChild = new FakeNode();
+    const popOwner = new FakeNode([nestedChild]);
+    const otherPop = new FakeNode();
+    let mutexClosed = 0;
+    const popAc = new AbortController();
+    onOtherPopoverOpen(() => popOwner, () => { mutexClosed += 1; }, popAc.signal);
+    notifyPopoverOpen(popOwner, popOwner);
+    notifyPopoverOpen(otherPop, nestedChild);
+    assert.equal(mutexClosed, 0);
+    notifyPopoverOpen(otherPop, otherPop);
+    assert.equal(mutexClosed, 1);
+    popAc.abort();
+
+    // bindFloatingDismiss: hashchange / blur / onScroll / dispose
+    const reasons = [];
+    let scrollHits = 0;
+    const handle = bindFloatingDismiss({
+      isOpen: () => true,
+      getPopover: () => popOwner,
+      onClose: (r) => reasons.push(r),
+      onScroll: () => { scrollHits += 1; },
+      blur: true
+    });
+    winBus.dispatchEvent({ type: "scroll", target: otherPop });
+    winBus.dispatchEvent({ type: "hashchange" });
+    winBus.dispatchEvent({ type: "blur" });
+    assert.equal(scrollHits, 1);
+    assert.deepEqual(reasons, ["hashchange", "blur"]);
+    handle.dispose();
+    winBus.dispatchEvent({ type: "hashchange" });
+    assert.deepEqual(reasons, ["hashchange", "blur"]);
+  } finally {
+    globalThis.document = origDoc;
+    globalThis.window = origWin;
+    globalThis.Element = origEl;
+    globalThis.Node = origNode;
+    globalThis.MutationObserver = origMO;
+    globalThis.HTMLFormElement = origForm;
+    globalThis.CustomEvent = origCE;
   }
 });

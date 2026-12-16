@@ -3,6 +3,7 @@ import { parseHashLocation } from "../../core/router-helper.js";
 import { VALID_ROUTES } from "../../core/route-registry.js";
 import { mountViewScope } from "../../core/view-host.js";
 import { renderDisclosureHtml } from "../../ui/controls.js";
+import { openImageLightbox } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { highlightDocsTerm, renderDocsMarkdown, searchDocsIndex } from "./docs-markdown.js";
 
@@ -159,28 +160,12 @@ export const renderDocsView = async (container, ctx) => {
     const ready = shotEl.querySelector(".docs-shot-frame")?.dataset.shotReady;
     const isDark = ready === "dark" || (ready !== "light" && document.documentElement.dataset.colorScheme === "dark");
     const src = `/api/docs/asset/${isDark ? "dark" : "light"}/${encodeURIComponent(id)}.webp`;
-    document.getElementById("docs-lightbox")?.remove();
-    const lb = document.createElement("div");
-    lb.id = "docs-lightbox";
-    lb.className = "docs-lightbox";
-    lb.innerHTML = `
-      <div class="docs-lb-inner">
-        <img src="${src}" alt="${escapeHtml(cap)}">
-        <div class="docs-lb-bar">
-          <span>${escapeHtml(cap)}（${isDark ? "深色主题" : "浅色主题"}）</span>
-          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-lb-close">关闭 (Esc)</button>
-        </div>
-      </div>
-    `;
-    const closeLb = () => lb.remove();
-    lb.addEventListener("click", (ev) => { if (ev.target === lb || ev.target.closest(".js-lb-close")) closeLb(); }, { signal });
-    document.body.appendChild(lb);
+    openImageLightbox(src, `${cap ? `${cap}（` : ""}${isDark ? "深色主题" : "浅色主题"}${cap ? "）" : ""}`, { signal });
   };
 
   onCleanup(() => {
     clearTimeout(searchTimer);
     if (rafId) cancelAnimationFrame(rafId);
-    document.getElementById("docs-lightbox")?.remove();
   });
 
   const setDrawerOpen = (open) => {
@@ -378,8 +363,6 @@ export const renderDocsView = async (container, ctx) => {
       searchInput?.focus();
       searchInput?.select();
     } else if (e.key === "Escape") {
-      const lb = document.getElementById("docs-lightbox");
-      if (lb) { lb.remove(); return; }
       if (sidebar?.classList.contains("is-open")) setDrawerOpen(false);
     }
   }, { signal });

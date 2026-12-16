@@ -94,33 +94,18 @@ const buildControlInputAttrs = ({ id, name, value, checked, disabled, required, 
  * @returns {string} HTML 字符串
  */
 export const renderSwitchHtml = ({
-  id = "",
-  name = "",
-  value,
-  label = "",
-  desc = "",
-  checked = false,
-  disabled = false,
-  variant = "",
-  size = "md",
-  className = "",
-  inputClass = "",
-  title = "",
-  ariaLabel = "",
-  attrs = "",
-  wrapAttrs = "",
-  renderLabel
+  id = "", name = "", value, label = "", desc = "", checked = false, disabled = false,
+  variant = "", size = "md", className = "", inputClass = "", title = "", ariaLabel = "",
+  attrs = "", wrapAttrs = "", renderLabel
 } = {}) => {
   const mode = variant || (label || desc ? "row" : "inline");
   const tipAttr = title ? ` data-qs-tip="${escapeHtml(title)}"` : "";
   const outerExtra = buildHtmlAttrs(wrapAttrs);
   const toggleCls = ["qs-toggle", size === "sm" ? "qs-toggle--sm" : ""].filter(Boolean).join(" ");
-  const mergedInputClass = ["qs-toggle-input", inputClass].filter(Boolean).join(" ");
-  const resolvedAria = ariaLabel || (mode === "inline" ? (title || label) : "");
   const inputAttrs = buildControlInputAttrs({
     id, name, value, checked, disabled,
-    inputClass: mergedInputClass,
-    ariaLabel: resolvedAria,
+    inputClass: ["qs-toggle-input", inputClass].filter(Boolean).join(" "),
+    ariaLabel: ariaLabel || (mode === "inline" ? (title || label) : ""),
     attrs
   });
   const inputHtml = `<input type="checkbox" role="switch" ${inputAttrs}><span class="qs-toggle-track" aria-hidden="true"></span>`;
@@ -130,14 +115,11 @@ export const renderSwitchHtml = ({
     const wrapCls = [toggleCls, disabled ? "is-disabled" : "", className].filter(Boolean).join(" ");
     return `<span class="${escapeHtml(wrapCls)}"${tipAttr}${outerExtra}>${inputHtml}</span>`;
   }
-
   const toggleCore = `<span class="${escapeHtml(toggleCls)}">${inputHtml}</span>`;
-
   if (mode === "chip") {
     const wrapCls = ["qs-switch-chip", size === "sm" ? "qs-switch-chip--sm" : "", disabled ? "is-disabled" : "", className].filter(Boolean).join(" ");
     return `<label class="${escapeHtml(wrapCls)}"${tipAttr}${outerExtra}>${toggleCore}<span>${renderLabelContent(label, renderLabel)}</span></label>`;
   }
-
   const wrapCls = ["switch-row", "qs-switch-row", size === "sm" ? "qs-switch-row--sm" : "", disabled ? "is-disabled" : "", className].filter(Boolean).join(" ");
   const textHtml = desc
     ? `<span class="qs-switch-copy"><span class="qs-switch-title">${renderLabelContent(label, renderLabel)}</span><span class="qs-switch-desc">${escapeHtml(desc)}</span></span>`

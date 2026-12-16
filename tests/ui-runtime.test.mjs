@@ -9,9 +9,12 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { bindModalBackdropClose, initGlobalModalDismiss, openConfirmDialog, openFormDialog, openImageLightbox } from "../public/js/ui/dialog.js";
+import { resolveVisibleFocusTarget } from "../public/js/ui/form-validation.js";
 import { attachHoverCard } from "../public/js/ui/hover-card.js";
 import { iconSvg } from "../public/js/ui/icons.js";
+import { bindActionMenus, renderActionMenuHtml } from "../public/js/ui/menu.js";
 import { initNativeControlEnhancers } from "../public/js/ui/native-controls.js";
+import { mountOrgTreeMultiPicker } from "../public/js/ui/org-picker.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -168,6 +171,14 @@ test("dialog.js: openImageLightbox 严格校验图片 URL 安全协议白名单�
     assert.equal(lb._parts.zoomBtn.textContent, "适应屏幕");
     lb._parts.closeBtn.dispatch("click");
     assert.equal(lb._removed, true);
+
+    // 放行内置文档中心深浅双主题配图接口并支持 signal 中止自动关闭
+    const docAc = new AbortController();
+    openImageLightbox("/api/docs/asset/dark/demo.webp", "文档截图", { signal: docAc.signal });
+    assert.equal(bodyChildren.length, 2);
+    const docLb = bodyChildren[1];
+    docAc.abort();
+    assert.equal(docLb._removed, true);
   });
 });
 
@@ -203,6 +214,14 @@ test("dialog.js: openConfirmDialog 支持确认、取消与 threeState 三态返
     const d3 = bodyChildren[bodyChildren.length - 1];
     d3._parts.noBtn.dispatch("click");
     assert.equal(await p3, false);
+
+    // 传入 signal 在视图切换时自动取消并关闭弹窗
+    const sigAc = new AbortController();
+    const p4 = openConfirmDialog({ title: "切路由关闭", threeState: true, signal: sigAc.signal });
+    const d4 = bodyChildren[bodyChildren.length - 1];
+    sigAc.abort();
+    assert.equal(await p4, null);
+    assert.equal(d4._removed, true);
   });
 });
 
@@ -342,30 +361,119 @@ test("dialog.js: initGlobalModalDismiss 支持栈顶 Escape、锁定拦截、防
     close1();
     assert.equal(closed1, 1);
     assert.equal(removeCalls, 1);
+
+    // 5. reusable: true 遮罩处于打开态（hidden: false）遇到视图卸载 signal.abort() 时自动收尾
+    const m3 = mkBackdrop();
+    m3.hidden = false;
+    let closed3 = 0;
+    const reuseAc = new AbortController();
+    bindModalBackdropClose(m3, () => { closed3 += 1; m3.hidden = true; }, { signal: reuseAc.signal, reusable: true });
+    reuseAc.abort();
+    assert.equal(closed3, 1);
+    assert.equal(m3._closeModal, undefined);
   });
 });
 
-test("全仓业务弹窗收口回归：全部动态与持久弹窗均托管至 dialog.js 且无重复手写 Escape 或裸遮罩点击", () => {
+test("menu.js / form-validation.js / org-picker.js 运行时交互与防重监听回归", async () => {
+  // 1. renderActionMenuHtml 与 bindActionMenus 开关/选中/signal 清理
+  const menuHtml = renderActionMenuHtml({
+    menuId: "row-ops",
+    icon: "more",
+    iconOnly: true,
+    items: [
+      { type: "group", label: "常用" },
+      { value: "edit", label: "编辑" },
+      { type: "sep" },
+      { value: "del", label: "删除", danger: true }
+    ]
+  });
+  assert.match(menuHtml, /title="更多操作"/);
+  assert.match(menuHtml, /qs-menu-sep/);
+  assert.match(menuHtml, /qs-menu-group-label/);
+
+  await withFakeDom(({ docBus }) => {
+    globalThis.document.dispatchEvent = (ev) => docBus.dispatch(ev.type, ev);
+    const root = createFakeEl("div");
+    const wrap = createFakeEl("div");
+    wrap.className = "qs-menu-wrap";
+    wrap.dataset.qsMenuId = "row-ops";
+    const trig = createFakeEl("button");
+    trig.className = "js-qs-menu-trigger";
+    const pop = createFakeEl("div");
+    pop.className = "qs-menu-pop";
+    pop.hidden = true;
+    const item = createFakeEl("button");
+    item.dataset.qsMenuValue = "edit";
+    wrap.querySelector = (sel) => (sel === ".qs-menu-pop" ? pop : (sel === ".js-qs-menu-trigger" ? trig : null));
+    root.querySelectorAll = (sel) => (sel === ".qs-menu-wrap" ? [wrap] : []);
+    root.querySelector = (sel) => (sel === ".qs-menu-pop:not([hidden])" && !pop.hidden ? pop : null);
+    root.contains = () => true;
+    trig.closest = (sel) => (sel === ".js-qs-menu-trigger" ? trig : (sel === ".qs-menu-wrap" ? wrap : null));
+    item.closest = (sel) => (sel === "[data-qs-menu-value]" ? item : (sel === ".qs-menu-wrap" ? wrap : null));
+
+    const picked = [];
+    const menuAc = new AbortController();
+    bindActionMenus(root, { signal: menuAc.signal, onSelect: (p) => picked.push(p.value) });
+    root.dispatch("click", { target: trig, stopPropagation() {} });
+    assert.equal(pop.hidden, false);
+    assert.equal(trig.getAttribute("aria-expanded"), "true");
+    root.dispatch("click", { target: item, stopPropagation() {} });
+    assert.deepEqual(picked, ["edit"]);
+    assert.equal(pop.hidden, true);
+    menuAc.abort();
+  });
+
+  // 2. form-validation.js: resolveVisibleFocusTarget 转发隐藏原生 select/date 到触发按钮
+  const fakeTrig = { classList: createMiniClassList("qs-select-trigger") };
+  const fakeHiddenSel = { classList: createMiniClassList("qs-native-select"), nextElementSibling: fakeTrig };
+  const fakePlainInp = { classList: createMiniClassList("input"), nextElementSibling: null };
+  assert.equal(resolveVisibleFocusTarget(fakeHiddenSel), fakeTrig);
+  assert.equal(resolveVisibleFocusTarget(fakePlainInp), fakePlainInp);
+
+  // 3. org-picker.js: mountOrgTreeMultiPicker 重复挂载同一容器自动中止旧监听，避免重复触发
+  const host = createFakeEl("div");
+  const units = [{ id: "u1", name: "计科院", type: "college", parentId: "" }];
+  const p1 = mountOrgTreeMultiPicker(host, units, { selectedIds: [] });
+  const p2 = mountOrgTreeMultiPicker(host, units, { selectedIds: [] });
+  const chk = { value: "u1", checked: true, closest: (s) => (s === ".js-org-pick" ? chk : null) };
+  host.dispatch("change", { target: chk });
+  assert.deepEqual(p1.getSelectedIds(), [], "旧挂载器监听应已中止");
+  assert.deepEqual(p2.getSelectedIds(), ["u1"], "最新挂载器应正确记录勾选");
+});
+
+test("全仓业务弹窗与灯箱收口回归：全部动态与持久弹窗均托管至 dialog.js 且无重复手写 Escape 或裸遮罩点击", () => {
   const managedModals = [
     "public/js/features/ai/ai-drawer.js",
+    "public/js/features/easter/easter-catalog.js",
     "public/js/features/shell/announcement-center.js",
     "public/js/features/shell/changelog-modal.js",
     "public/js/features/shell/diagnostics.js",
+    "public/js/features/shell/site-shell.js",
+    "public/js/features/shell/update-notice.js",
     "public/js/labs/se-lab-modal.js",
+    "public/js/views/account/about-view.js",
     "public/js/views/account/account-data.js",
+    "public/js/views/banks/banks-view.js",
+    "public/js/views/exams/exam-modals.js",
     "public/js/views/exams/exam-room-view.js",
+    "public/js/views/exams/exam-submissions-modal.js",
     "public/js/views/exams/watermark-scanner-modal.js",
     "public/js/views/manage/import-view.js",
+    "public/js/views/manage/manage-quality-modal.js",
     "public/js/views/manage/question-editor-modal.js",
     "public/js/views/practice/practice-view.js",
     "public/js/views/system/system-announcement-modal.js",
     "public/js/views/system/system-feedback-card.js",
+    "public/js/views/todo/todo-remote-modal.js",
+    "public/js/views/users/api-key-logs-modal.js",
     "public/js/views/users/device-hardware-modal.js",
     "public/js/views/users/device-profile-batch-modal.js",
     "public/js/views/users/device-profile-modal.js",
     "public/js/views/users/device-profile-report-modal.js",
+    "public/js/views/users/org-modals.js",
     "public/js/views/users/org-panel.js",
     "public/js/views/users/org-policy-modal.js",
+    "public/js/views/users/scoped-keys-modal.js",
     "public/js/views/users/security-posture-bar.js",
     "public/js/views/users/security-relation-modal.js",
     "public/js/views/users/session-group-modal.js",
@@ -381,4 +489,9 @@ test("全仓业务弹窗收口回归：全部动态与持久弹窗均托管至 d
     assert.doesNotMatch(src, /\._closeModal\s*=/, `${rel} 不应绕过 dialog.js 直接赋值 _closeModal`);
     assert.doesNotMatch(src, /e\.target\s*===\s*(?:backdrop|modal|drawerEl|aiChatModal|sheetModal)\b/, `${rel} 不应手写无 mousedown 校验的裸遮罩 click 关闭`);
   }
+  const docsViewSrc = fs.readFileSync(path.join(ROOT, "public/js/views/docs/docs-view.js"), "utf8");
+  assert.match(docsViewSrc, /\bopenImageLightbox\b/, "docs-view.js 应复用 dialog.js 单源头图片灯箱");
+  assert.doesNotMatch(docsViewSrc, /docs-lightbox/, "docs-view.js 不应保留自建灯箱");
+  const pertSrc = fs.readFileSync(path.join(ROOT, "public/js/labs/pert-lab.js"), "utf8");
+  assert.match(pertSrc, /ev\.key === "Escape"[\s\S]*?stopImmediatePropagation\(\)/, "pert-lab.js 浮窗 Esc 应阻断冒泡防误关外层实验弹窗");
 });

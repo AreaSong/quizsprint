@@ -1,6 +1,6 @@
 /* ==========================================================================
  * 全站单源头自研浮层与选择器样式（Enhanced Pickers, HoverCard & Tooltips）
- * 样式层叠位置：ui-tokens.css → ui-kit.css → ui-surfaces.css → ui-controls.css → ui-popovers.css → 业务样式
+ * 样式层叠位置：main.css → ui-tokens.css → ui-kit.css → ui-surfaces.css → ui-controls.css → ui-popovers.css → search-suggest.css → 业务样式 → themes.css → mobile.css → mobile-views.css
  *
  * 分区目录：
  *   1. 接管控件公共隐藏与触发器基础态（.qs-native-* / .qs-select-trigger / .qs-date-trigger）

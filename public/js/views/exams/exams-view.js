@@ -277,6 +277,7 @@ export const renderExamsView = async (container, ctx) => {
       try {
         await openSubmissionsModal(modal, {
           exam: ex,
+          signal,
           onUpdated: (nextCnt) => {
             if (typeof nextCnt === "number") {
               ex.submissionCount = nextCnt;

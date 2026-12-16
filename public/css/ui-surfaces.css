@@ -1,6 +1,6 @@
 /* ==========================================================================
  * 全站容器级标准件与旧类名令牌桥接（Surfaces Single Source of Truth）
- * 样式层叠位置：ui-tokens.css → ui-kit.css → ui-surfaces.css → ui-controls.css → ui-popovers.css → 业务样式
+ * 样式层叠位置：main.css → ui-tokens.css → ui-kit.css → ui-surfaces.css → ui-controls.css → ui-popovers.css → search-suggest.css → 业务样式 → themes.css → mobile.css → mobile-views.css
  *
  * 分区目录：
  *   1. 通高三段工作面板（.qs-pane / .qs-pane-head / .qs-pane-body / .qs-pane-foot）

@@ -1,7 +1,9 @@
 /**
  * 全站单源头线性 SVG 图标库（Icons）。
- * 所有图标默认 `aria-hidden="true"`，纯图标按钮需经由 `controls.js` 的 `renderIconBtnHtml`
- * 或显式 `title`/`data-qs-tip` + `aria-label` 提供无障碍语义。
+ *
+ * 定位与职责：
+ * - 统一托管高频界面线性 SVG 图标路径，所有输出默认携带 `aria-hidden="true"` 避免读屏噪声；
+ * - 纯图标按钮请经由 `controls.js` 的 `renderIconBtnHtml` 或显式 `title`/`data-qs-tip` 提供中文提示与无障碍标签。
  *
  * 使用示例：
  * ```js

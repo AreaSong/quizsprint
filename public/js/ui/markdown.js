@@ -108,14 +108,7 @@ const renderCodeBlock = (langRaw, code) => {
   return `<div class="md-code-block"><div class="md-code-head"><span>${lang || "code"}</span><button type="button" class="btn ghost tiny js-copy-code">复制代码</button></div><pre><code>${code.trimEnd()}</code></pre></div>`;
 };
 
-/**
- * 将题干、答案与 AI 回复中的块级 Markdown（代码块、表格、`$$`/`\[` 公式块、安全配图与实验按钮）转为安全 HTML。
- *
- * @param {string} rawText - 原始 Markdown 文本
- * @returns {string} 块级安全 HTML 字符串
- */
-export const renderRichMarkdown = (rawText) => {
-  const safe = escapeHtml(String(rawText || ""));
+const extractMarkdownBlocks = (safe) => {
   const blocks = [];
   const pushBlock = (html) => {
     const idx = blocks.length;
@@ -134,12 +127,20 @@ export const renderRichMarkdown = (rawText) => {
       return labM ? pushBlock(`<div class="md-lab-wrap"><button type="button" class="btn soft-active tiny js-open-se-lab" data-lab="${labM[1]}">🧪 ${labM[2]}</button></div>`) : line;
     })
     .join("\n");
+  return { blocks, lines: withPlaceholders.split("\n") };
+};
 
-  const lines = withPlaceholders.split("\n");
+/**
+ * 将题干、答案与 AI 回复中的块级 Markdown（代码块、表格、`$$`/`\[` 公式块、安全配图与实验按钮）转为安全 HTML。
+ *
+ * @param {string} rawText - 原始 Markdown 文本
+ * @returns {string} 块级安全 HTML 字符串
+ */
+export const renderRichMarkdown = (rawText) => {
+  const { blocks, lines } = extractMarkdownBlocks(escapeHtml(String(rawText || "")));
   const out = [];
   let listTag = "";
   let tableRows = [];
-
   const flushList = () => { if (listTag) { out.push(`</${listTag}>`); listTag = ""; } };
   const flushTable = () => { if (tableRows.length) { out.push(renderTableHtml(tableRows)); tableRows = []; } };
 

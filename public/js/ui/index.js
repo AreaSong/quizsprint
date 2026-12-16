@@ -29,6 +29,16 @@ export {
   renderSwitchHtml
 } from "./controls.js";
 
+export { filterDatalistOptions } from "./datalist-enhance.js";
+
+export {
+  buildCalendarCells,
+  clampDateTimeToBounds,
+  formatDateDisplay,
+  formatDateValue,
+  parseDateValue
+} from "./date-picker-utils.js";
+
 export {
   bindModalBackdropClose,
   createModalBackdrop,
@@ -44,8 +54,21 @@ export {
   getViewportRect
 } from "./floating.js";
 
+export {
+  expandAncestorDetails,
+  formatValidityMessage,
+  readFieldLabel,
+  resolveVisibleFocusTarget
+} from "./form-validation.js";
+
 export { attachHoverCard } from "./hover-card.js";
 export { iconSvg } from "./icons.js";
+export {
+  prettifyMath,
+  renderInlineMarkdown,
+  renderRichMarkdown,
+  stripInlineImages
+} from "./markdown.js";
 export { bindActionMenus, positionMenuToViewport, renderActionMenuHtml } from "./menu.js";
 export { initNativeControlEnhancers } from "./native-controls.js";
 export {
@@ -63,6 +86,7 @@ export {
   renderSegmentedHtml,
   renderStatStripHtml
 } from "./primitives.js";
+export { buildQrMatrix, renderQrCodeSvg } from "./qrcode-svg.js";
 export { attachSearchSuggest, highlightMatch, scoreAndFilterItems } from "./search-suggest.js";
 export {
   notifyPopoverOpen,

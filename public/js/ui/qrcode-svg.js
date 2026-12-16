@@ -1,6 +1,9 @@
 /**
- * 零依赖纯本地离线标准 QR Code（ISO/IEC 18004 Byte 模式，纠错等级 M，支持 V1-V11）SVG 生成器。
- * 专用于 2FA / TOTP 绑定二维码等隐私敏感场景，绝不向任何外部第三方接口发送密钥。
+ * 全站单源头纯本地离线 QR Code SVG 生成器（ISO/IEC 18004 Byte 模式，纠错等级 M，V1~V11）。
+ *
+ * 定位与职责：
+ * - 零第三方依赖纯前端本地编码并输出内联 SVG，专用于 2FA / TOTP 绑定二维码等隐私敏感场景；
+ * - 严禁向任何外部接口发送密钥或 URI，确保凭据全程停留在本地浏览器。
  *
  * 使用示例：
  * ```js
@@ -230,6 +233,45 @@ const scoreMatrix = (mat) => {
   return score;
 };
 
+const placeQrCodewords = (base, fn, codewords) => {
+  const n = base.length;
+  let bitIdx = 0;
+  let upward = true;
+  for (let col = n - 1; col >= 1; col -= 2) {
+    if (col === 6) col -= 1;
+    for (let step = 0; step < n; step += 1) {
+      const row = upward ? n - 1 - step : step;
+      for (const dc of [0, -1]) {
+        const c = col + dc;
+        if (fn[row][c]) continue;
+        const cw = codewords[bitIdx >> 3] || 0;
+        base[row][c] = (cw >> (7 - (bitIdx & 7))) & 1;
+        bitIdx += 1;
+      }
+    }
+    upward = !upward;
+  }
+};
+
+const selectBestQrMask = (base, fn) => {
+  const n = base.length;
+  let bestMat = null;
+  let bestScore = Infinity;
+  for (let mask = 0; mask < 8; mask += 1) {
+    const cand = base.map((row) => Uint8Array.from(row));
+    const maskFn = MASK_FNS[mask];
+    for (let r = 0; r < n; r += 1) {
+      for (let c = 0; c < n; c += 1) {
+        if (!fn[r][c] && maskFn(r, c)) cand[r][c] ^= 1;
+      }
+    }
+    drawFormatInfo(cand, fn, mask);
+    const sc = scoreMatrix(cand);
+    if (sc < bestScore) { bestScore = sc; bestMat = cand; }
+  }
+  return bestMat;
+};
+
 /**
  * 将 UTF-8 文本编码为 ISO/IEC 18004 二维码模块矩阵（Byte 模式，纠错等级 M，V1~V11 自动选最优掩码）。
  *
@@ -265,40 +307,8 @@ export const buildQrMatrix = (text) => {
   }
   drawFormatInfo(base, fn, 0);
   drawVersionInfo(base, fn, version);
-
-  const codewords = encodeDataCodewords(bytes, version);
-  let bitIdx = 0;
-  let upward = true;
-  for (let col = n - 1; col >= 1; col -= 2) {
-    if (col === 6) col -= 1;
-    for (let step = 0; step < n; step += 1) {
-      const row = upward ? n - 1 - step : step;
-      for (const dc of [0, -1]) {
-        const c = col + dc;
-        if (fn[row][c]) continue;
-        const cw = codewords[bitIdx >> 3] || 0;
-        base[row][c] = (cw >> (7 - (bitIdx & 7))) & 1;
-        bitIdx += 1;
-      }
-    }
-    upward = !upward;
-  }
-
-  let bestMat = null;
-  let bestScore = Infinity;
-  for (let mask = 0; mask < 8; mask += 1) {
-    const cand = base.map((row) => Uint8Array.from(row));
-    const maskFn = MASK_FNS[mask];
-    for (let r = 0; r < n; r += 1) {
-      for (let c = 0; c < n; c += 1) {
-        if (!fn[r][c] && maskFn(r, c)) cand[r][c] ^= 1;
-      }
-    }
-    drawFormatInfo(cand, fn, mask);
-    const sc = scoreMatrix(cand);
-    if (sc < bestScore) { bestScore = sc; bestMat = cand; }
-  }
-  return bestMat;
+  placeQrCodewords(base, fn, encodeDataCodewords(bytes, version));
+  return selectBestQrMask(base, fn);
 };
 
 /**

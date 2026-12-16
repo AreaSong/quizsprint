@@ -1,5 +1,6 @@
 import { escapeHtml, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
 import { storageGetJson, storageSetJson } from "../../core/storage.js";
+import { bindModalBackdropClose } from "../../ui/dialog.js";
 import { playEggSound } from "./easter-audio.js";
 import { playConfetti, playSparkBurst } from "./easter-fx.js";
 import { formatShanghaiDateTime, shanghaiToday } from "../../core/shanghai-time.js";
@@ -336,7 +337,8 @@ export const openEasterCatalogModal = () => {
       </div>
     </div>
   `;
-  modal.querySelector("#egg-cat-close")?.addEventListener("click", () => { modal.hidden = true; });
+  const closeModal = bindModalBackdropClose(modal, () => { modal.hidden = true; });
+  modal.querySelector("#egg-cat-close")?.addEventListener("click", closeModal);
   modal.querySelector("#egg-cat-replay")?.addEventListener("click", () => {
     playEggSound("grand");
     playConfetti({ intensity: "grand" });

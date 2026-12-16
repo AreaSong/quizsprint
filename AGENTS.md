@@ -19,14 +19,14 @@
   - `lib/services/`：认证、安全风控、AI、文档解析、学情统计与灾备运维服务。
 - **前端分层（`public/js/` + `public/css/`）**：
   - 入口与聚合门面：[public/index.html](./public/index.html)、[public/js/app.js](./public/js/app.js)、[public/js/api.js](./public/js/api.js)。
-  - `public/js/core/`：运行内核（`http.js`、`storage.js`、`store.js`、`view-host.js`、`progress-sync.js`、`shanghai-time.js`、`router-helper.js`、`client-telemetry.js`）。
+  - `public/js/core/`：运行内核（`http.js`、`storage.js`、`store.js`、`view-host.js`、`route-registry.js`、`progress-sync.js`、`shanghai-time.js`、`router-helper.js`、`client-telemetry.js`、`client-rum.js`、`client-hardware.js`、`blind-watermark.js`、`session-heartbeat.js`）。
   - `public/js/ui/`：全站单源头公共 UI 组件与底座（可通过聚合出口 [index.js](./public/js/ui/index.js) 按需导入，也支持子模块直引）：
     - 浮层与接管底座：[floating.js](./public/js/ui/floating.js)（视口定位/翻转与统一收起）、[control-enhancer.js](./public/js/ui/control-enhancer.js)（原生控件接管公共底座）、[native-controls.js](./public/js/ui/native-controls.js)（启动统一挂载入口）；
-    - 容器与声明式控件原语：[surfaces.js](./public/js/ui/surfaces.js)（`qs-pane` / `qs-tabs` / 浮层互斥）、[primitives.js](./public/js/ui/primitives.js)（`qs-seg` / `qs-stat-strip` / 空状态）、[controls.js](./public/js/ui/controls.js)（开关/复选框/筛选胶囊/单选组/按钮/图标按钮/折叠块）、[menu.js](./public/js/ui/menu.js)、[dialog.js](./public/js/ui/dialog.js)（含 `createModalBackdrop` / `bindModalBackdropClose` 统一遮罩与 `Esc` 收起）、[ticker.js](./public/js/ui/ticker.js)、[icons.js](./public/js/ui/icons.js)；
-    - 增强交互与工具组件：[tooltip.js](./public/js/ui/tooltip.js)、[nice-select.js](./public/js/ui/nice-select.js)、[date-picker.js](./public/js/ui/date-picker.js)、[datalist-enhance.js](./public/js/ui/datalist-enhance.js)、[search-suggest.js](./public/js/ui/search-suggest.js)、[hover-card.js](./public/js/ui/hover-card.js)、[form-validation.js](./public/js/ui/form-validation.js)、[markdown.js](./public/js/ui/markdown.js)、[org-picker.js](./public/js/ui/org-picker.js)。
+    - 容器与声明式控件原语：[surfaces.js](./public/js/ui/surfaces.js)（`qs-pane` / `qs-tabs` / 浮层互斥）、[primitives.js](./public/js/ui/primitives.js)（`qs-seg` / `qs-stat-strip` / 空状态）、[controls.js](./public/js/ui/controls.js)（开关/复选框/筛选胶囊/单选组/按钮/图标按钮/折叠块）、[menu.js](./public/js/ui/menu.js)、[dialog.js](./public/js/ui/dialog.js)（含 `createModalBackdrop` / `bindModalBackdropClose` / `openImageLightbox` 统一遮罩、灯箱与 `Esc` 收起）、[ticker.js](./public/js/ui/ticker.js)、[icons.js](./public/js/ui/icons.js)；
+    - 增强交互与工具组件：[tooltip.js](./public/js/ui/tooltip.js)、[nice-select.js](./public/js/ui/nice-select.js)、[date-picker.js](./public/js/ui/date-picker.js)（纯算法 [date-picker-utils.js](./public/js/ui/date-picker-utils.js)）、[datalist-enhance.js](./public/js/ui/datalist-enhance.js)、[search-suggest.js](./public/js/ui/search-suggest.js)、[hover-card.js](./public/js/ui/hover-card.js)、[form-validation.js](./public/js/ui/form-validation.js)、[markdown.js](./public/js/ui/markdown.js)、[org-picker.js](./public/js/ui/org-picker.js)、[qrcode-svg.js](./public/js/ui/qrcode-svg.js)。
   - `public/js/features/`：横切独立功能（`ai/`、`appearance/`、`easter/`、`shell/`）。
   - `public/js/labs/`：交互实验题求解与渲染引擎。
-  - `public/js/views/`：按业务领域拆分的懒加载页面模块（`banks/`、`practice/`、`exams/`、`stats/`、`manage/`、`users/`、`system/`、`account/`）。
+  - `public/js/views/`：按业务领域拆分的懒加载页面模块（`banks/`、`practice/`、`exams/`、`stats/`、`manage/`、`users/`、`system/`、`account/`、`docs/`、`todo/`、`messages/`）。
   - 样式底座（严格层叠顺序，由 [scripts/repo-ui-checks.mjs](./scripts/repo-ui-checks.mjs) 强校验）：[main.css](./public/css/main.css) → [ui-tokens.css](./public/css/ui-tokens.css) → [ui-kit.css](./public/css/ui-kit.css) → [ui-surfaces.css](./public/css/ui-surfaces.css) → [ui-controls.css](./public/css/ui-controls.css) → [ui-popovers.css](./public/css/ui-popovers.css) → [search-suggest.css](./public/css/search-suggest.css) → 业务样式 → [themes.css](./public/css/themes.css) → [mobile.css](./public/css/mobile.css) → [mobile-views.css](./public/css/mobile-views.css)。
 
 ## 新增功能开发蓝图（必循）
@@ -39,7 +39,7 @@
    - 页面模块放 `public/js/views/<domain>/`，在 [public/js/core/route-registry.js](./public/js/core/route-registry.js) 的 `VIEW_LOADERS` 以动态 `import()` 按需注册。
    - 视图入口首行**必须调用 `mountViewScope("<name>")`**，所有事件监听传 `{ signal }`，异步返回前校验 `signal.aborted`，定时器/副作用通过 `onCleanup` 注册。
    - **单源头 UI 控件与样式硬约束（必循，部分由 `npm run check` 静态门禁强拦截）**：
-     - 新增表单、弹窗、工具栏、下拉菜单、日期选择或悬浮提示时，**必须复用 `public/js/ui/` 单源头原语（可经 `ui/index.js` 聚合导入）与 `ui-controls.css` / `ui-popovers.css` / `ui-kit.css` 样式变体**（开关/复选框/筛选胶囊/单选组/按钮/折叠块统一调用 `controls.js`，禁止在 `controls.js` 之外手写 `<input type="checkbox|radio">`（`[UI_RAW_CHECKBOX_RADIO]` 强拦截）；自定义模态遮罩统一调用 `dialog.js` 的 `createModalBackdrop` / `bindModalBackdropClose`（持久复用静态遮罩传 `{ reusable: true }`），严禁绕过直接赋值 `._closeModal`（`[UI_RAW_MODAL_CLOSE]` 强拦截）、私写 `Escape` 监听或无 `mousedown` 校验的遮罩 `click`；浮层定位与收起统一复用 `floating.js`，层级严格引用 `ui-tokens.css` 的 `--qs-z-*` 阶梯）。
+     - 新增表单、弹窗、工具栏、下拉菜单、日期选择或悬浮提示时，**必须复用 `public/js/ui/` 单源头原语（可经 `ui/index.js` 聚合导入）与 `ui-controls.css` / `ui-popovers.css` / `ui-kit.css` 样式变体**（开关/复选框/筛选胶囊/单选组/按钮/折叠块统一调用 `controls.js`，禁止在 `controls.js` 之外手写 `<input type="checkbox|radio">`（`[UI_RAW_CHECKBOX_RADIO]` 强拦截）；自定义模态遮罩与图片放大灯箱统一调用 `dialog.js` 的 `createModalBackdrop` / `bindModalBackdropClose`（持久复用静态遮罩传 `{ reusable: true }`）与 `openImageLightbox`（均支持 `signal`），严禁绕过直接赋值 `._closeModal`（`[UI_RAW_MODAL_CLOSE]` 强拦截）、动态自建未托管 `.modal-backdrop`（`[UI_UNMANAGED_MODAL]` 强拦截）、私写 `Escape` 监听或无 `mousedown` 校验的遮罩 `click`；浮层定位与收起统一复用 `floating.js`，层级严格引用 `ui-tokens.css` 的 `--qs-z-*` 阶梯）。
      - **严禁私造重复的 checkbox / radio / switch / range / select / date / tooltip 样式**，严禁使用 `accent-color`，严禁在 `ui-controls.css` 之外重复声明 `::-webkit-details-marker` 或滑动条轨道/滑块伪元素（`[CSS_DUPLICATE_RANGE]`），严禁在业务 CSS 中编写未排除 `:not([type="checkbox"]):not([type="radio"]):not([type="range"])` 的裸 `input` 样式规则（含带容器前缀的 `.foo input`）。
      - **纯图标 / 纯符号按钮必须携带中文 `title`（或经 `renderIconBtnHtml` 传入 `title`/`tip`）**，以自动接入 `tooltip.js` 即时气泡与读屏无障碍标签（静态 `.qs-btn--icon` 模板由 `repo-ui-checks.mjs` `[UI_ICON_BTN_TITLE]` 强制拦截）；原生 `<select>`、`<input type="date|datetime-local">`、`<input list>` 与表单校验已由 `native-controls.js` 自动接管，无需各页面重复实现。
    - 所有浏览器本地存储与会话存储读写**必须经由 [public/js/core/storage.js](./public/js/core/storage.js)**，禁止业务模块直调 `localStorage` / `sessionStorage`。
@@ -53,11 +53,11 @@
 ## 强制更新日志与使用手册规范（必做）
 1. **代码变更同步更新日志**：后续每次对项目进行功能新增、问题修复、重要优化或版本发布时，**必须同步在 [CHANGELOG.md](./CHANGELOG.md) 顶部对应版本条目中记录改动说明**（如新增题目类型、交互改进、接口或运维变更），每条新增/重要变更需附精确到秒的时间戳 `[YYYY-MM-DD HH:MM:SS]`。
 2. **功能变更同步更新使用手册（内置文档中心 + 指南）**：凡新增产品功能、交互入口、管理治理或核心行为变更，**必须按三级角色隔离同步更新内置文档中心 [docs/manual/](./docs/manual/manifest.json) 对应页面与摘要（公共功能入 `getting-started/` / `user/`，分级管理入 `admin/org-and-users.md` / `exam-governance.md`，超管功能入 `admin/security-center.md` / `system-and-ops.md` / `banks-and-import.md`，严禁把后台管理功能写进 `public` 公开文档）及 [docs/USER_GUIDE.md](./docs/USER_GUIDE.md)**。
-2. **管理员专属日志隔离（严禁泄露给普通用户）**：
+3. **管理员专属日志隔离（严禁泄露给普通用户）**：
    - 凡涉及**管理后台功能、安全治理/IP/风控/审计/2FA、组织架构与分级管理员管理、批量建号/导题治理、服务端运维/定时备份/一键更新、`X-API-Key` 或服务端内部排障**的更新条目，**必须添加 `[仅管理]` 标记**（格式：`- **[YYYY-MM-DD HH:MM:SS] [仅管理] 标题**：...`，或在混合条目的管理专属子项前加 `  - [仅管理] ...`）。
    - 系统后端（[lib/core/version.mjs](./lib/core/version.mjs) `filterChangelogForRole`）会自动对未登录访客与普通学员彻底隐藏 `[仅管理]` 条目及其子项（并自动移除过滤后的空小节），仅管理员登录后可见，切勿将后台管理变更直接暴露在普通用户更新日志或未读公告中。
-3. **版本号同步**：升级版本号时，**必须使用 `npm run version:bump -- <x.y.z>`** 自动同步更新全站 9 处文件：[package.json](./package.json)、[README.md](./README.md)、[docs/USER_GUIDE.md](./docs/USER_GUIDE.md)、[CHANGELOG.md](./CHANGELOG.md) 以及 `lib/core/version.mjs`、`public/index.html`、`public/js/features/shell/site-shell.js`、`public/js/views/system/system-view.js`、`public/js/views/account/about-view.js`（由 [scripts/check-repo.mjs](./scripts/check-repo.mjs) 强制校验一致性）。
-4. **运行期题库/题目更新动态**：管理员通过接口创建题库、录题、批量导题或发布考试时，系统会自动调用 `appendContentUpdate` 写入 `content_updates`；人工整理或导入重要题库后也可在页脚版本号弹窗内的「题库与内容更新动态」补充说明。
+4. **版本号同步**：升级版本号时，**必须使用 `npm run version:bump -- <x.y.z>`** 自动同步更新全站 9 处文件：[package.json](./package.json)、[README.md](./README.md)、[docs/USER_GUIDE.md](./docs/USER_GUIDE.md)、[CHANGELOG.md](./CHANGELOG.md) 以及 `lib/core/version.mjs`、`public/index.html`、`public/js/features/shell/site-shell.js`、`public/js/views/system/system-view.js`、`public/js/views/account/about-view.js`（由 [scripts/check-repo.mjs](./scripts/check-repo.mjs) 强制校验一致性）。
+5. **运行期题库/题目更新动态**：管理员通过接口创建题库、录题、批量导题或发布考试时，系统会自动调用 `appendContentUpdate` 写入 `content_updates`；人工整理或导入重要题库后也可在页脚版本号弹窗内的「题库与内容更新动态」补充说明。
 
 ## 改动后强制验证命令与本地提交钩子
 首次克隆或切换环境建议执行 `npm run hooks:install` 启用 `.githooks/pre-commit`，提交时自动运行 `npm run check`。每次提交或交付前必须运行并全部通过：

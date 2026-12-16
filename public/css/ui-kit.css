@@ -1,6 +1,6 @@
 /* ==========================================================================
  * 全站公共 UI 组件库（qs-* 单源头样式）
- * 样式层叠位置：ui-tokens.css → ui-kit.css → ui-surfaces.css → ui-controls.css → ui-popovers.css → 业务样式
+ * 样式层叠位置：main.css → ui-tokens.css → ui-kit.css → ui-surfaces.css → ui-controls.css → ui-popovers.css → search-suggest.css → 业务样式 → themes.css → mobile.css → mobile-views.css
  *
  * 分区目录：
  *   1. 满宽双栏骨架（.qs-split / .qs-panel / .qs-subpanel）

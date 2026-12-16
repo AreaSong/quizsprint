@@ -1,5 +1,6 @@
 import { apiRequest, buildBankOptionsHtml, escapeHtml, fetchBankQuestionsSafe, getBankPassword, showToast, TYPE_LABELS } from "../../api.js";
 import { renderCheckboxHtml, renderRadioGroupHtml, renderSwitchHtml } from "../../ui/controls.js";
+import { bindModalBackdropClose } from "../../ui/dialog.js";
 import { fetchOrgsTree, mountOrgTreeMultiPicker } from "../../ui/org-picker.js";
 import { isoToShanghaiWall, shanghaiWallToIso } from "../../core/shanghai-time.js";
 export { exportSubmissionsCsv, openMySubmissionsModal, openSubmissionsModal } from "./exam-submissions-modal.js";
@@ -40,7 +41,7 @@ const renderSwitchGridHtml = (prefix, opts = {}) => {
 
 const renderCreateExamShell = (banks, activeBankId) => `
   <div class="modal-card modal-shell" style="max-width:680px;">
-    <div class="modal-head"><h3>发起在线考试</h3><button id="ex-m-close" type="button" class="btn ghost tiny">关闭</button></div>
+    <div class="modal-head"><h3>发起在线考试</h3><button id="ex-m-close" type="button" class="btn ghost tiny" data-modal-close>关闭</button></div>
     <form id="ex-m-form">
       <div class="modal-body stack-form">
         <div class="row-gap">
@@ -255,7 +256,7 @@ export const openCreateExamModal = async (modal, { banks, activeBankId, onCreate
     recalcTotal();
   };
 
-  const closeModal = () => { modal.hidden = true; };
+  const closeModal = bindModalBackdropClose(modal, () => { modal.hidden = true; });
   modal.querySelector("#ex-m-close").addEventListener("click", closeModal);
   modal.querySelector("#ex-m-cancel").addEventListener("click", closeModal);
   bankSel.addEventListener("change", loadBankPool);
@@ -305,7 +306,7 @@ export const openCreateExamModal = async (modal, { banks, activeBankId, onCreate
 
 const renderEditExamBody = (exam) => `
   <div class="modal-card modal-shell" style="max-width:600px;">
-    <div class="modal-head"><h3>编辑考试设置</h3><button id="ex-e-close" type="button" class="btn ghost tiny">关闭</button></div>
+    <div class="modal-head"><h3>编辑考试设置</h3><button id="ex-e-close" type="button" class="btn ghost tiny" data-modal-close>关闭</button></div>
     <form id="ex-e-form">
       <div class="modal-body stack-form">
         <p class="muted-text" style="margin:0;">固定试卷共 ${exam.questionCount || 0} 题（满分 ${exam.totalScore || 100} 分），调整规则不影响已抽题目与历史成绩。</p>
@@ -360,7 +361,7 @@ export const openEditExamModal = (modal, { exam, onUpdated }) => {
       onlyManageable: !res.isSuperAdmin
     });
   });
-  const closeModal = () => { modal.hidden = true; };
+  const closeModal = bindModalBackdropClose(modal, () => { modal.hidden = true; });
   modal.querySelector("#ex-e-close").addEventListener("click", closeModal);
   modal.querySelector("#ex-e-cancel").addEventListener("click", closeModal);
   modal.querySelector("#ex-e-form").addEventListener("submit", async (e) => {

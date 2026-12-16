@@ -197,10 +197,19 @@ export const mountCascadeOrgFilter = (host, units = [], { value = "", includeUna
  * @param {object} [opts]
  * @param {string[]} [opts.selectedIds=[]] - 初始已选节点 ID 列表
  * @param {boolean} [opts.onlyManageable=false] - 是否仅显示当前管理员权限范围内的节点
+ * @param {AbortSignal} [opts.signal] - 可选视图生命周期信号（重复挂载自动中止旧监听防累积）
  * @returns {{ getSelectedIds: () => string[] }} 控制器句柄
  */
-export const mountOrgTreeMultiPicker = (host, units = [], { selectedIds = [], onlyManageable = false } = {}) => {
+export const mountOrgTreeMultiPicker = (host, units = [], { selectedIds = [], onlyManageable = false, signal } = {}) => {
   if (!host) return { getSelectedIds: () => [] };
+  // WHY: 同一容器重复挂载时先中止旧监听，避免 change 回调累积重复触发
+  host._qsOrgPickAc?.abort();
+  const ac = new AbortController();
+  host._qsOrgPickAc = ac;
+  if (signal) {
+    if (signal.aborted) ac.abort();
+    else signal.addEventListener("abort", () => ac.abort(), { once: true });
+  }
   const { ordered } = buildOrgHierarchy(units);
   const selected = new Set((Array.isArray(selectedIds) ? selectedIds : []).map(String));
   const list = onlyManageable ? ordered.filter((u) => u.inScope !== false) : ordered;
@@ -228,7 +237,7 @@ export const mountOrgTreeMultiPicker = (host, units = [], { selectedIds = [], on
     if (!chk) return;
     if (chk.checked) selected.add(chk.value);
     else selected.delete(chk.value);
-  });
+  }, { signal: ac.signal });
 
   return { getSelectedIds: () => [...selected] };
 };

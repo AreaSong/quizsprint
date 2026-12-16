@@ -326,7 +326,14 @@ export const mountPertLab = (root, opts = {}) => {
         state.grade = null; notify(); render("#pert-fl-crit");
       });
       root.querySelector(".pert-float-editor")?.addEventListener("keydown", (ev) => {
-        if (ev.key === "Escape") { state.floatOpen = false; return render(); }
+        if (ev.key === "Escape") {
+          // WHY: 阻断事件冒泡到全局模态 Escape 监听，避免在实验弹窗内关闭节点浮窗时误关外层弹窗
+          ev.preventDefault();
+          ev.stopPropagation();
+          ev.stopImmediatePropagation();
+          state.floatOpen = false;
+          return render();
+        }
         if (ev.key !== "Enter") return;
         ev.preventDefault();
         if (ev.target.id === "pert-fl-e") return root.querySelector("#pert-fl-l")?.focus();

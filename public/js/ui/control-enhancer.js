@@ -222,6 +222,19 @@ export const patchPrototypeProperty = (proto, prop, onSet, shouldSync = null) =>
   return desc.set;
 };
 
+const bindFormResetSync = (nativeSelector, onFormReset) => {
+  if (!nativeSelector || typeof onFormReset !== "function" || typeof document === "undefined") return null;
+  const resetHandler = (e) => {
+    const form = e.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    queueMicrotask(() => {
+      form.querySelectorAll(nativeSelector).forEach(onFormReset);
+    });
+  };
+  document.addEventListener("reset", resetHandler, true);
+  return () => document.removeEventListener("reset", resetHandler, true);
+};
+
 /**
  * 创建并启动原生控件动态接管观察器（含首屏扫描、增量挂载/卸载、`form.reset` 同步）。
  *
@@ -242,34 +255,21 @@ export const patchPrototypeProperty = (proto, prop, onSet, shouldSync = null) =>
  */
 export const createControlObserver = ({
   root = typeof document !== "undefined" ? document.body : null,
-  selector,
-  match,
-  enhance,
-  cleanup = null,
-  onMutations = null,
-  onMutation = null,
-  onAfterBatch = null,
-  attributeFilter = [],
-  characterData = false,
-  nativeSelector = "",
-  onFormReset = null
+  selector, match, enhance, cleanup = null, onMutations = null, onMutation = null,
+  onAfterBatch = null, attributeFilter = [], characterData = false, nativeSelector = "", onFormReset = null
 } = {}) => {
   const scanRoot = (node) => {
     if (!(node instanceof Element || node instanceof Document)) return;
     if (match(node)) enhance(node);
     else node.querySelectorAll?.(selector).forEach(enhance);
   };
-
   if (!root || typeof MutationObserver === "undefined") {
     return { observer: null, scanRoot, disconnect: () => {} };
   }
-
   scanRoot(root);
-
   const observer = new MutationObserver((muts) => {
-    if (onMutations) {
-      onMutations(muts, scanRoot);
-    } else {
+    if (onMutations) onMutations(muts, scanRoot);
+    else {
       for (const m of muts) {
         if (m.type === "childList") {
           m.addedNodes.forEach((n) => scanRoot(n));
@@ -280,7 +280,6 @@ export const createControlObserver = ({
     }
     onAfterBatch?.();
   });
-
   observer.observe(root, {
     childList: true,
     subtree: true,
@@ -288,25 +287,6 @@ export const createControlObserver = ({
     attributes: attributeFilter.length > 0,
     ...(attributeFilter.length > 0 ? { attributeFilter } : {})
   });
-
-  let resetHandler = null;
-  if (nativeSelector && typeof onFormReset === "function") {
-    resetHandler = (e) => {
-      const form = e.target;
-      if (!(form instanceof HTMLFormElement)) return;
-      queueMicrotask(() => {
-        form.querySelectorAll(nativeSelector).forEach(onFormReset);
-      });
-    };
-    document.addEventListener("reset", resetHandler, true);
-  }
-
-  return {
-    observer,
-    scanRoot,
-    disconnect: () => {
-      observer.disconnect();
-      if (resetHandler) document.removeEventListener("reset", resetHandler, true);
-    }
-  };
+  const unbindReset = bindFormResetSync(nativeSelector, onFormReset);
+  return { observer, scanRoot, disconnect: () => { observer.disconnect(); unbindReset?.(); } };
 };

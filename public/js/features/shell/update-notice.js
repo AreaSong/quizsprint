@@ -1,5 +1,6 @@
 import { apiRequest, escapeHtml, getGlobalSettings } from "../../api.js";
 import { storageGetJson, storageSetJson } from "../../core/storage.js";
+import { bindModalBackdropClose } from "../../ui/dialog.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { mergeUnreadUpdates } from "./project-updates.js";
 
@@ -132,7 +133,7 @@ const renderUnreadModal = (unread, project, content) => `
 `;
 
 const bindUnreadModal = (modal, siteInfo, user, ids, onOpenChangelog) => {
-  const closeModal = () => { modal.hidden = true; };
+  const closeModal = bindModalBackdropClose(modal, () => { modal.hidden = true; });
   const acknowledge = async () => {
     closeModal();
     await commitUpdatesRead(siteInfo, user, ids);

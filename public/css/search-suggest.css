@@ -1,6 +1,6 @@
 /* ==========================================================================
  * 全站单源头 Spotlight 风格搜索框与即时联想下拉面板（search-suggest.js）
- * 样式层叠位置：ui-controls.css → ui-popovers.css → search-suggest.css → 业务样式 → themes.css → mobile.css
+ * 样式层叠位置：main.css → ui-tokens.css → ui-kit.css → ui-surfaces.css → ui-controls.css → ui-popovers.css → search-suggest.css → 业务样式 → themes.css → mobile.css → mobile-views.css
  *
  * 分区目录：
  *   1. 搜索输入外壳、左侧图标与行内灰字幽灵补全层（.qs-sbox / .qs-sbox-field / .qs-sbox-ghost）

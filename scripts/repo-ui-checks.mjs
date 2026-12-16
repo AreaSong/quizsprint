@@ -8,7 +8,8 @@
  * 6. [UI_ICON_BTN_TITLE] 拦截前端模板中缺少 `title` / `data-qs-tip` 的 `.qs-btn--icon` 纯图标按钮；
  * 7. [CSS_DUPLICATE_DETAILS_MARKER] 禁止在 ui-controls.css 之外重复声明 `::-webkit-details-marker`；
  * 8. [UI_RAW_CHECKBOX_RADIO] 禁止在 public/js/ui/controls.js 之外手写 `<input type="checkbox|radio">`，强制复用单源头声明式控件；
- * 9. [UI_RAW_MODAL_CLOSE] 禁止在 public/js/ui/dialog.js 之外私写 `._closeModal =`，强制经 `createModalBackdrop`/`bindModalBackdropClose` 托管。
+ * 9. [UI_RAW_MODAL_CLOSE] 禁止在 public/js/ui/dialog.js 之外私写 `._closeModal =`，强制经 `createModalBackdrop`/`bindModalBackdropClose` 托管；
+ * 10. [UI_UNMANAGED_MODAL] 禁止在 public/js/ui/dialog.js 之外动态创建 `.modal-backdrop` 节点而未接入 `createModalBackdrop`/`bindModalBackdropClose`。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -168,6 +169,11 @@ const scanRawModalCloseInSource = (rel, src, errors) => {
   const clean = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
   if (/(?:\._closeModal|\[\s*["']_closeModal["']\s*\])\s*=(?!=)/.test(clean)) {
     errors.push(`[UI_RAW_MODAL_CLOSE] ${rel} assigns ._closeModal directly; use ui/dialog.js createModalBackdrop/bindModalBackdropClose`);
+  }
+  const createsBackdrop = /\.className\s*=\s*["'`][^"'`]*\bmodal-backdrop\b/.test(clean)
+    || /\.classList\.add\([^)]*["']modal-backdrop["']/.test(clean);
+  if (createsBackdrop && !/\b(?:createModalBackdrop|bindModalBackdropClose)\b/.test(clean)) {
+    errors.push(`[UI_UNMANAGED_MODAL] ${rel} creates .modal-backdrop dynamically without ui/dialog.js createModalBackdrop/bindModalBackdropClose`);
   }
 };
 

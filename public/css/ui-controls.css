@@ -1,6 +1,6 @@
 /* ==========================================================================
  * 全站单源头基础表单控件样式（Zero Native Controls Base）
- * 样式层叠位置：ui-tokens.css → ui-kit.css → ui-surfaces.css → ui-controls.css → ui-popovers.css → 业务样式
+ * 样式层叠位置：main.css → ui-tokens.css → ui-kit.css → ui-surfaces.css → ui-controls.css → ui-popovers.css → search-suggest.css → 业务样式 → themes.css → mobile.css → mobile-views.css
  *
  * 分区目录：
  *   1. 全站自定义复选框（checkbox）与标签行（.qs-check）

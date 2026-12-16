@@ -1,4 +1,5 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
+import { bindModalBackdropClose } from "../../ui/dialog.js";
 import { renderAnnouncementBar } from "./announcement-center.js";
 import { openChangelogModal as openChangelogDialog } from "./changelog-modal.js";
 import { syncTopMessageBell } from "./message-popover.js";
@@ -142,7 +143,8 @@ export const maybeOpenSetupWizard = (info, onCompleted) => {
       </form>
     </div>
   `;
-  modal.querySelector("#setup-skip").addEventListener("click", () => { modal.hidden = true; });
+  const closeSetup = bindModalBackdropClose(modal, () => { modal.hidden = true; });
+  modal.querySelector("#setup-skip").addEventListener("click", closeSetup);
   modal.querySelector("#setup-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     try {

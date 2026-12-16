@@ -13,6 +13,56 @@
  */
 import { bindFloatingDismiss, computeFloatingPos, getViewportRect } from "./floating.js";
 
+const positionHoverCard = (card, el, { width, placement, align }) => {
+  const { width: vw } = getViewportRect();
+  const cw = card.offsetWidth || Math.min(width, vw - 24);
+  const ch = card.offsetHeight || 168;
+  const pos = computeFloatingPos(el.getBoundingClientRect(), { width: cw, height: ch }, {
+    placement,
+    align,
+    gap: 8,
+    padX: 12,
+    padY: 10,
+    flipRequireFit: true
+  });
+  card.style.left = `${pos.left}px`;
+  card.style.top = `${pos.top}px`;
+};
+
+const bindHoverCardEvents = (container, { selector, triggerShow, hide, isOpen, card, signal }) => {
+  container.addEventListener("pointerover", (e) => {
+    if (e.pointerType === "touch") return;
+    const el = e.target.closest(selector);
+    if (el) triggerShow(el);
+  }, { signal });
+  container.addEventListener("pointerout", (e) => {
+    if (!isOpen()) return;
+    const fromEl = e.target.closest(selector);
+    if (!fromEl) return;
+    if (e.relatedTarget && fromEl.contains(e.relatedTarget)) return;
+    hide();
+  }, { signal });
+  container.addEventListener("focusin", (e) => {
+    const el = e.target.closest(selector);
+    if (el) triggerShow(el);
+  }, { signal });
+  container.addEventListener("focusout", hide, { signal });
+  container.addEventListener("click", hide, { signal });
+  bindFloatingDismiss({
+    isOpen,
+    getPopover: () => card,
+    onClose: hide,
+    pointerOutside: false,
+    escape: false,
+    scroll: true,
+    resize: true,
+    hashchange: true,
+    blur: true,
+    popoverMutex: true,
+    signal
+  });
+};
+
 /**
  * 为容器内匹配选择器的元素委托挂载悬浮详情卡。
  *
@@ -29,14 +79,7 @@ import { bindFloatingDismiss, computeFloatingPos, getViewportRect } from "./floa
  * @returns {{ hide: () => void } | null}
  */
 export const attachHoverCard = (container, {
-  selector,
-  renderHtml,
-  width = 296,
-  delayMs = 60,
-  placement = "bottom",
-  align = "center",
-  className = "",
-  signal
+  selector, renderHtml, width = 296, delayMs = 60, placement = "bottom", align = "center", className = "", signal
 } = {}) => {
   if (!container || !selector || typeof renderHtml !== "function") return null;
   const card = document.createElement("div");
@@ -47,29 +90,11 @@ export const attachHoverCard = (container, {
 
   let showTimer = null;
   let activeEl = null;
-
   const hide = () => {
     if (showTimer) { clearTimeout(showTimer); showTimer = null; }
     activeEl = null;
     card.classList.remove("is-visible");
   };
-
-  const positionCard = (el) => {
-    const { width: vw } = getViewportRect();
-    const cw = card.offsetWidth || Math.min(width, vw - 24);
-    const ch = card.offsetHeight || 168;
-    const pos = computeFloatingPos(el.getBoundingClientRect(), { width: cw, height: ch }, {
-      placement,
-      align,
-      gap: 8,
-      padX: 12,
-      padY: 10,
-      flipRequireFit: true
-    });
-    card.style.left = `${pos.left}px`;
-    card.style.top = `${pos.top}px`;
-  };
-
   const triggerShow = (el) => {
     if (!el || el === activeEl) return;
     if (showTimer) clearTimeout(showTimer);
@@ -78,47 +103,12 @@ export const attachHoverCard = (container, {
       if (!html) return;
       activeEl = el;
       card.innerHTML = html;
-      positionCard(el);
+      positionHoverCard(card, el, { width, placement, align });
       card.classList.add("is-visible");
     }, delayMs);
   };
 
-  container.addEventListener("pointerover", (e) => {
-    if (e.pointerType === "touch") return;
-    const el = e.target.closest(selector);
-    if (el) triggerShow(el);
-  }, { signal });
-
-  container.addEventListener("pointerout", (e) => {
-    if (!activeEl && !showTimer) return;
-    const fromEl = e.target.closest(selector);
-    if (!fromEl) return;
-    if (e.relatedTarget && fromEl.contains(e.relatedTarget)) return;
-    hide();
-  }, { signal });
-
-  container.addEventListener("focusin", (e) => {
-    const el = e.target.closest(selector);
-    if (el) triggerShow(el);
-  }, { signal });
-
-  container.addEventListener("focusout", hide, { signal });
-  container.addEventListener("click", hide, { signal });
-
-  bindFloatingDismiss({
-    isOpen: () => Boolean(activeEl || showTimer),
-    getPopover: () => card,
-    onClose: hide,
-    pointerOutside: false,
-    escape: false,
-    scroll: true,
-    resize: true,
-    hashchange: true,
-    blur: true,
-    popoverMutex: true,
-    signal
-  });
+  bindHoverCardEvents(container, { selector, triggerShow, hide, isOpen: () => Boolean(activeEl || showTimer), card, signal });
   signal?.addEventListener("abort", () => { hide(); card.remove(); }, { once: true });
-
   return { hide };
 };

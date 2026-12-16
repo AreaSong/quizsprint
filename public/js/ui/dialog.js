@@ -1,15 +1,19 @@
 /**
- * 全站单源头模态对话框与图片灯箱组件（Confirm / Form Dialog / Image Lightbox）。
+ * 全站单源头模态对话框、自定义遮罩托管与图片灯箱组件（Dialog / Modal Backdrop / Image Lightbox）。
  *
  * 定位与职责：
- * - 替代浏览器原生 `alert` / `confirm` / `prompt`，提供统一主题、动效退出与遮罩/Esc 关闭；
+ * - 替代浏览器原生 `alert` / `confirm` / `prompt`，提供统一主题、动效退出与栈顶 `Escape` / 遮罩防拖选误关；
+ * - 提供 `createModalBackdrop` / `bindModalBackdropClose` 与 `initGlobalModalDismiss`，统一托管全站所有动态与持久模态遮罩；
  * - 通用表单弹窗 `openFormDialog` 内置 `select` / `checkbox` / `checkboxes` / `textarea` / `number` 等字段渲染，
- *   自动与 `native-controls.js` 的下拉、日期、校验接管器协同。
+ *   自动与 `native-controls.js` 的下拉、日期、校验接管器协同；
+ * - 全屏图片灯箱 `openImageLightbox` 严格校验安全 URL 协议白名单（含 `/uploads/`、待办附件与文档中心配图）。
  *
  * 使用示例：
  * ```js
- * import { openConfirmDialog, openFormDialog } from "/js/ui/dialog.js";
+ * import { openConfirmDialog, openFormDialog, createModalBackdrop, bindModalBackdropClose, openImageLightbox } from "/js/ui/dialog.js";
  * const ok = await openConfirmDialog({ title: "删除题库", message: "删除后不可恢复", danger: true });
+ * const { backdrop, close } = createModalBackdrop({ html: "...", signal });
+ * const closeStatic = bindModalBackdropClose(modalEl, () => { modalEl.hidden = true; }, { signal, reusable: true });
  * ```
  */
 import { escapeHtml } from "../api.js";
@@ -96,6 +100,7 @@ const closeAnimatedBackdrop = (backdrop, done) => {
  * @param {string} [opts.cancelText="取消"] - 取消按钮文案（传空串可作纯提示框）
  * @param {boolean} [opts.danger=false] - 高危红色主按钮
  * @param {boolean} [opts.threeState=false] - 为 `true` 时关闭/遮罩返回 `null`，取消返回 `false`，确认返回 `true`
+ * @param {AbortSignal} [opts.signal] - 可选视图生命周期信号（路由切换时自动取消并关闭弹窗）
  * @returns {Promise<boolean|null>}
  */
 export const openConfirmDialog = ({
@@ -104,7 +109,8 @@ export const openConfirmDialog = ({
   confirmText = "确定",
   cancelText = "取消",
   danger = false,
-  threeState = false
+  threeState = false,
+  signal
 } = {}) =>
   new Promise((resolve) => {
     const backdrop = document.createElement("div");
@@ -122,10 +128,16 @@ export const openConfirmDialog = ({
         </div>
       </div>
     `;
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      closeAnimatedBackdrop(backdrop, () => resolve(val));
+    };
+    const dismiss = bindModalBackdropClose(backdrop, () => finish(threeState ? null : false), { signal });
+    if (signal?.aborted) return;
     document.body.appendChild(backdrop);
-    const finish = (val) => closeAnimatedBackdrop(backdrop, () => resolve(val));
-    backdrop._closeModal = () => finish(threeState ? null : false);
-    backdrop.querySelector(".js-dlg-dismiss").addEventListener("click", () => finish(threeState ? null : false));
+    backdrop.querySelector(".js-dlg-dismiss").addEventListener("click", dismiss);
     backdrop.querySelector(".js-dlg-no")?.addEventListener("click", () => finish(false));
     backdrop.querySelector(".js-dlg-yes").addEventListener("click", () => finish(true));
     backdrop.querySelector(".js-dlg-yes").focus();
@@ -141,9 +153,10 @@ export const openConfirmDialog = ({
  * @param {string} [opts.submitText="确定"] - 提交按钮文案
  * @param {boolean} [opts.danger=false] - 高危红色提交按钮
  * @param {number} [opts.maxWidth=460] - 最大宽度 px（自动钳制在 360~820）
+ * @param {AbortSignal} [opts.signal] - 可选视图生命周期信号（路由切换时自动关闭并返回 `null`）
  * @returns {Promise<Record<string, any>|null>} 取消返回 `null`，提交返回字段键值对象
  */
-export const openFormDialog = ({ title = "输入信息", description = "", fields = [], submitText = "确定", danger = false, maxWidth = 460 }) =>
+export const openFormDialog = ({ title = "输入信息", description = "", fields = [], submitText = "确定", danger = false, maxWidth = 460, signal }) =>
   new Promise((resolve) => {
     const backdrop = document.createElement("div");
     backdrop.className = "modal-backdrop";
@@ -164,12 +177,18 @@ export const openFormDialog = ({ title = "输入信息", description = "", field
         </form>
       </div>
     `;
+
+    let settled = false;
+    const close = (val) => {
+      if (settled) return;
+      settled = true;
+      closeAnimatedBackdrop(backdrop, () => resolve(val));
+    };
+    const cancel = bindModalBackdropClose(backdrop, () => close(null), { signal });
+    if (signal?.aborted) return;
     document.body.appendChild(backdrop);
 
-    const close = (val) => closeAnimatedBackdrop(backdrop, () => resolve(val));
-    backdrop._closeModal = () => close(null);
-
-    backdrop.querySelectorAll(".js-dlg-cancel").forEach((b) => b.addEventListener("click", () => close(null)));
+    backdrop.querySelectorAll(".js-dlg-cancel").forEach((b) => b.addEventListener("click", cancel));
     backdrop.querySelector(".js-dlg-form").addEventListener("submit", (e) => {
       e.preventDefault();
       const out = {};
@@ -191,17 +210,19 @@ export const openFormDialog = ({ title = "输入信息", description = "", field
 let modalDismissInited = false;
 const LIGHTBOX_IMG_SELECTOR = "img.q-img, .md-content img, .answer-img-wrap img, .search-detail-body img, .q-table-detail-box img, img.cl-todo-thumb";
 
-const SAFE_LIGHTBOX_URL_RE = /^(?:\/(?:uploads|api\/admin\/todo\/assets)\/|https?:\/\/|data:image\/(?:png|jpeg|jpg|webp|gif);base64,)/i;
+const SAFE_LIGHTBOX_URL_RE = /^(?:\/(?:uploads|api\/admin\/todo\/assets|api\/docs\/asset)\/|https?:\/\/|data:image\/(?:png|jpeg|jpg|webp|gif);base64,)/i;
 
 /**
  * 打开全屏图片放大灯箱，校验白名单协议并支持适应屏幕与 1:1 原图尺寸切换。
  *
- * @param {string} src - 图片 URL（仅放行 `/uploads/`、待办附件接口、`http(s)` 或安全 `data:image/*`）
+ * @param {string} src - 图片 URL（仅放行 `/uploads/`、待办附件、文档配图接口、`http(s)` 或安全 `data:image/*`）
  * @param {string} [alt=""] - 标题与图片替代文本
+ * @param {object} [opts]
+ * @param {AbortSignal} [opts.signal] - 可选视图生命周期信号（路由切换自动关闭灯箱）
  */
-export const openImageLightbox = (src, alt = "") => {
+export const openImageLightbox = (src, alt = "", { signal } = {}) => {
   const cleanSrc = String(src || "").trim();
-  if (!cleanSrc || !SAFE_LIGHTBOX_URL_RE.test(cleanSrc)) return;
+  if (!cleanSrc || !SAFE_LIGHTBOX_URL_RE.test(cleanSrc) || signal?.aborted) return;
   const backdrop = document.createElement("div");
   backdrop.className = "modal-backdrop";
   backdrop.innerHTML = `
@@ -218,6 +239,7 @@ export const openImageLightbox = (src, alt = "") => {
       </div>
     </div>
   `;
+  const close = bindModalBackdropClose(backdrop, () => closeAnimatedBackdrop(backdrop, () => {}), { signal });
   document.body.appendChild(backdrop);
   const img = backdrop.querySelector("img");
   const zoomBtn = backdrop.querySelector(".js-lb-zoom");
@@ -225,8 +247,7 @@ export const openImageLightbox = (src, alt = "") => {
     const actual = img.classList.toggle("is-actual");
     zoomBtn.textContent = actual ? "适应屏幕" : "原图尺寸";
   };
-  backdrop._closeModal = () => closeAnimatedBackdrop(backdrop, () => {});
-  backdrop.querySelector(".js-lb-close").addEventListener("click", () => backdrop._closeModal());
+  backdrop.querySelector(".js-lb-close").addEventListener("click", close);
   zoomBtn.addEventListener("click", toggleZoom);
   img.addEventListener("click", toggleZoom);
 };

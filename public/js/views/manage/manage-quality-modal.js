@@ -1,5 +1,5 @@
 import { escapeHtml, TYPE_LABELS } from "../../api.js";
-import { bindModalBackdropClose } from "../../ui/dialog.js";
+import { createModalBackdrop } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 
 const buildMetricCardHtml = ({ key, title, count, desc, tone, actionLabel = "筛选定位", extraBtnHtml = "" }) => `
@@ -40,9 +40,8 @@ export const openBankQualityModal = (report, { onFilter, onDedup, onAiFill, onCl
   const scoreTone = score >= 90 ? "ok" : (score >= 70 ? "warn" : "bad");
   const totalIssues = Number(s.missingAnswer || 0) + Number(s.missingAnalysis || 0) + Number(s.brokenImage || 0) + Number(s.removableDuplicates || 0);
 
-  const backdrop = document.createElement("div");
-  backdrop.className = "modal-backdrop";
-  backdrop.innerHTML = `
+  const { backdrop, close } = createModalBackdrop({
+    html: `
     <div class="modal-card" role="dialog" aria-modal="true" aria-label="题库质量一键体检" style="width:min(680px,94vw);max-height:86vh;display:flex;flex-direction:column;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;">
         <div class="row-gap" style="gap:8px;">
@@ -98,9 +97,9 @@ export const openBankQualityModal = (report, { onFilter, onDedup, onAiFill, onCl
         <button type="button" class="qs-btn qs-btn--primary qs-btn--sm" data-qc-close>完成</button>
       </div>
     </div>
-  `;
+  `
+  });
 
-  const close = bindModalBackdropClose(backdrop, () => backdrop.remove());
   backdrop.addEventListener("click", (e) => {
     if (e.target.closest("[data-qc-close]")) return close();
     const filterBtn = e.target.closest("[data-qc-filter]");
@@ -117,5 +116,4 @@ export const openBankQualityModal = (report, { onFilter, onDedup, onAiFill, onCl
       else if (actBtn.dataset.qcAct === "clean-broken") onCleanBrokenImages?.();
     }
   });
-  document.body.appendChild(backdrop);
 };

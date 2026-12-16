@@ -1,7 +1,7 @@
 import { openQuestionAiDrawer } from "../../features/ai/ai-drawer.js";
 import { aiRequest, apiRequest, escapeHtml, replaceLocalBankCache, showToast, TYPE_LABELS } from "../../api.js";
 import { renderCheckChipHtml } from "../../ui/controls.js";
-import { openConfirmDialog } from "../../ui/dialog.js";
+import { bindModalBackdropClose, openConfirmDialog } from "../../ui/dialog.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
 import { attachSearchSuggest } from "../../ui/search-suggest.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
@@ -170,7 +170,7 @@ const renderAnalyticsBodyHtml = (ana) => {
   `;
 };
 
-export const openSubmissionsModal = async (modal, { exam, onUpdated }) => {
+export const openSubmissionsModal = async (modal, { exam, onUpdated, signal }) => {
   let subs = [];
   let analytics = null;
   let activeTab = "list";
@@ -232,6 +232,7 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated }) => {
   };
 
   let subSuggestAc = null;
+  const closeModal = bindModalBackdropClose(modal, () => { subSuggestAc?.abort(); modal.hidden = true; }, { signal });
   const renderModal = () => {
     subSuggestAc?.abort();
     subSuggestAc = new AbortController();
@@ -309,7 +310,7 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated }) => {
         </div>
       </div>`;
 
-    modal.querySelector("#sub-close").addEventListener("click", () => { subSuggestAc?.abort(); modal.hidden = true; });
+    modal.querySelector("#sub-close").addEventListener("click", closeModal);
     modal.querySelector("#sub-csv").addEventListener("click", () => exportSubmissionsCsv(exam.title || "考试", filteredSubs));
     modal.querySelectorAll(".js-sub-tab").forEach((b) => b.addEventListener("click", () => { activeTab = b.dataset.tab; renderModal(); }));
     modal.querySelector("#sub-f-status")?.addEventListener("change", (e) => { filterStatus = e.target.value; renderModal(); });
@@ -452,6 +453,7 @@ const renderMySubmissionDetail = (modal, sub, onBack) => {
 export const openMySubmissionsModal = async (modal, targetSubmissionId = "") => {
   const res = await apiRequest("/api/user/submissions", { fresh: true });
   const subs = res.submissions || [];
+  const closeModal = bindModalBackdropClose(modal, () => { modal.hidden = true; });
   const renderMyList = () => {
     modal.hidden = false;
     modal.innerHTML = `
@@ -476,7 +478,7 @@ export const openMySubmissionsModal = async (modal, targetSubmissionId = "") => 
           </div>
         </div>
       </div>`;
-    modal.querySelector("#my-sub-close").addEventListener("click", () => { modal.hidden = true; });
+    modal.querySelector("#my-sub-close").addEventListener("click", closeModal);
     modal.querySelectorAll(".js-my-detail").forEach((b) => b.addEventListener("click", () => {
       const sub = subs.find((x) => x.id === b.dataset.sid);
       if (sub) renderMySubmissionDetail(modal, sub, renderMyList);

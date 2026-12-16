@@ -275,39 +275,7 @@ html:not([data-color-scheme="dark"]) .docs-shot-frame[data-shot-ready="dark"] .i
 }
 .docs-shot:hover .docs-shot-zoom { opacity: 1; }
 .docs-shot-cap { margin-top: 7px; text-align: center; font-size: 0.76rem; color: var(--muted); }
-.docs-lightbox {
-  position: fixed;
-  inset: 0;
-  z-index: var(--qs-z-lightbox, 1200);
-  background: rgba(9, 13, 24, 0.84);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-}
-.docs-lb-inner {
-  max-width: min(94vw, 1320px);
-  max-height: 92vh;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.docs-lb-inner img {
-  max-width: 100%;
-  max-height: calc(92vh - 48px);
-  object-fit: contain;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.48);
-}
-.docs-lb-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  color: #e2e8f0;
-  font-size: 0.82rem;
-}
+/* 文档截图放大灯箱已单源头收敛至 ui/dialog.js openImageLightbox */
 
 /* 上下篇导览 */
 .docs-pager { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 30px; padding-top: 18px; border-top: 1px solid var(--line); }
