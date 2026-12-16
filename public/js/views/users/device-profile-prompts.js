@@ -1,4 +1,4 @@
-/** 前端单条与批量 AI 设备研判提示词单源头生成（证据分级、外设/采样偏差约束、v1 标准 JSON 输出） */
+/** 前端单条与批量 AI 设备研判提示词单源头生成（动态证据权重、外设/历史数据兼容、v1 协议） */
 export const DEVICE_PROFILE_SCHEMA = "quizsprint-device-profile/v1";
 export const DEVICE_PROFILE_BATCH_SCHEMA = "quizsprint-device-profiles-batch/v1";
 
@@ -13,7 +13,7 @@ export const computePhysicalDisplayLocal = (screen = "", dpr = 1) => {
   if (!m) return { logical: "", dpr: 0, scalePct: 0, physical: "", ratio: "" };
   const lw = Number(m[1]);
   const lh = Number(m[2]);
-  const scale = Number(dpr) > 0 ? Math.round(Number(dpr) * 100) / 100 : 1;
+  const scale = Number(dpr) > 0 ? Math.round(Number(dpr) * 10000) / 10000 : 1;
   const pw = Math.round(lw * scale);
   const ph = Math.round(lh * scale);
   const hi = Math.max(pw, ph);
@@ -28,10 +28,18 @@ export const computePhysicalDisplayLocal = (screen = "", dpr = 1) => {
 };
 
 const fmtYesNo = (v, yes = "支持", no = "不支持") => (v === null || v === undefined ? "未采集" : (v ? yes : no));
+const fmtTriBool = (v, yes = "支持", no = "未检测到") => (v === null || v === undefined ? "未采集" : (v ? yes : no));
 
 const fmtExtendedDisplay = (v) => {
   if (v === null || v === undefined) return "未采集";
   return v ? "检测到扩展多屏" : "未检测到";
+};
+
+const fmtCaptureMeta = (item = {}, m = {}) => {
+  const rawTime = item.createdAt || item.lastSeenAt || item.lastAt || "";
+  const t = rawTime ? String(rawTime).replace("T", " ").slice(0, 19) : "未记录";
+  const ver = Number(m.metaVer || 0) >= 2 ? `v${m.metaVer}（高精度 DPR）` : "v1/历史版（DPR 可能存在 1 位小数舍入）";
+  return `${t} / 采集器 ${ver}`;
 };
 
 export const formatBatteryText = (bat) => {
@@ -50,23 +58,36 @@ export const formatTouchText = (m = {}) => {
 const SHARED_IDENTIFY_PRINCIPLES = [
   "## 一、识别原则",
   "1. 区分浏览器实际观测值、硬件规格推断值与整机型号推断值，不得将浏览器报告的参数直接等同于设备原厂硬件配置。",
-  "2. 证据分级：优先依据强证据（WebGL 渲染器型号、PCI ID、CPU 架构、系统平台、明确设备型号标识）做核心硬件匹配；结合中等证据（CPU 线程数、内存档位、电池状态、触控能力、WebGPU 架构）辅助筛选；将屏幕分辨率、估算刷新率、缩放、色域、窗口尺寸、音频、字体、语言、时区视为可变弱证据。",
+  "2. 按设备类型动态调整证据权重：优先依据明确型号码、WebGL 渲染器/PCI ID、CPU 架构与系统平台做核心匹配；Windows/Linux 的显示参数通常为弱证据；Android/iPhone/iPad 的屏幕分辨率、DPR 与 GPU/SoC 组合具较高型号筛选价值，但不得仅凭分辨率锁定单一机型。",
   "3. 必须考虑以下非原厂配置及检测偏差：",
   "   - 外接显示器、合盖仅用外接单屏、屏幕更换、非原生分辨率、页面/系统缩放及刷新率采样误差；",
   "   - 外接显卡（eGPU）、混合显卡/独显直连、GPU 直通、软件渲染、远程桌面及云计算环境；",
-  "   - 内存升级、CPU 核心禁用、线程限制、虚拟机资源分配及浏览器隐私保护（注：Chromium 147+ 桌面端已支持报告至 16GB/32GB 内存档位）；",
+  "   - 内存升级、CPU 核心禁用、线程限制、虚拟机资源分配及浏览器隐私保护；",
   "   - UA 修改、浏览器指纹伪装、设备模拟及自动化工具。",
   "4. 屏幕分辨率、刷新率、色域、触控、内存等可变参数不得作为排除整机型号的唯一依据。扩展多屏状态未检测到不代表没有外接显示器，formFactors=Desktop 不代表一定是台式机，webdriver=false 不代表一定不存在自动化。",
   "5. 按正常使用场景优先推断；没有明确证据时，不得将外接显卡、虚拟化或指纹伪造认定为事实，也不得过度放大低概率情况。",
   "",
   "## 二、机型匹配与置信度规则",
   "1. 给出证据支持下最可能的设备型号、品牌与设备形态，并尽量列出可核实的合理候选机型（优先原厂配置吻合机型，其次列出核心硬件吻合、需用外接屏或升级解释差异的机型）。",
-  "2. 不得虚构机型、年份或不存在的 CPU/GPU 组合；每条候选说明控制在 1 句话内（指出吻合依据与关键差异）；无法穷举时说明覆盖范围，没有可靠候选时 candidates 可为空数组。",
+  "2. 不得虚构机型、年份或不存在的 CPU/GPU 组合；每条候选说明控制在 1 句话内（指出吻合依据与关键差异）；通用 Windows 硬件不得为凑候选数量罗列缺乏区分依据的品牌型号，没有可靠候选时 candidates 设为空数组。",
   "3. confidence 表示【整机型号识别置信度】而非单项 GPU 置信度：",
-  "   - 高：存在明确型号标识，或多项独立高区分度证据可靠锁定具体机型；",
+  "   - 高：存在明确型号标识，或多项相对独立且具高区分度的证据可靠锁定具体机型；",
   "   - 中：核心硬件高度吻合且候选范围较小，但仍存在年份/配置/同模具差异；",
   "   - 低：仅能确定设备形态、硬件系列或存在大量相似机型，无法可靠锁定品牌及具体型号。",
   "4. 证据不足时使用简洁通用名称（如“iPad”“Windows 笔记本”“RTX 4060 游戏笔记本”），品牌不明确填“未知”，不要强行绑定型号或年份。"
+];
+
+const DATA_COMPAT_RULES = [
+  "1. 考虑历史数据精度丢失、DPR 1 位小数舍入（如 1.3 可能来自 1.25、1.8 可能来自 1.75）、页面缩放及推算误差；非标准推算分辨率应优先检查合理舍入误差，不得直接判为特殊屏幕或异常设备，也不得擅自覆盖原始观测值。",
+  "2. 结合浏览器版本、内置 WebView 与采集时间/版本解释 API 特征（如旧版 Chromium 内存档位封顶 8GB，Chrome 147+ 桌面端支持 2/4/8/16/32GB，实际物理内存仍可能高于报告档位）；未采集、不支持、空值与明确检测为否必须严格区别处理。",
+  "3. WebGL、PCI ID 与 WebGPU 可能来自同一图形适配器，不得视为多项完全独立的证据；单一渲染器不代表整机全部已安装 GPU（混合显卡可能存在未激活的核显或独显）。",
+  "4. 硬件特征签名相同不代表同一台物理设备，签名不同也不代表不同物理设备；外接显示器、外接显卡、硬件升级属于正常使用场景，不应直接归类为安全风险，仅在存在明确异常证据时才标注风险。"
+];
+
+const BATCH_CHECK_RULES = [
+  "5. 批量输入对象是设备指纹记录或硬件特征分组，而非已验证的唯一物理设备；必须独立分析每条输入，不得擅自合并、删除或关联设备。",
+  "6. 批量结果 items 数量必须与输入记录组数量完全一致，保持原始顺序，deviceId 不得遗漏、重复或修改；即使无法识别具体型号，也必须输出完整的低置信度记录。",
+  "7. 优先保证全部设备完成建档与 JSON 完整合法，不得因部分记录缺少证据而中断整个批次；输出前自检 items 数量、deviceId 集合、字段名/类型/枚举与 JSON 语法，禁止出现省略号、占位符、注释或未完成对象。"
 ];
 
 /** 生成与后端一致的脱敏单设备 AI 研判提示词（可直接粘贴发给 ChatGPT / Gemini / Claude） */
@@ -95,25 +116,29 @@ export const buildClientAiIdentifyPrompt = (item = {}) => {
     "1. 先用简洁中文给出识别结论、候选机型及关键不确定因素。",
     "2. specs.cpu / gpu / display / memory 保持精炼短参数（各约 12~30 字，直接写硬件名，勿加无意义推断前缀）：gpu 写当前检测到的图形渲染器（不默认内置），display 写当前观测显示模式（不默认内置/原生），memory 写浏览器报告容量档位及必要说明。",
     "3. riskNote 简洁说明真实异常、矛盾及必要的外设/虚拟化可能性，区分“已发现异常”与“无法排除”；summary 用一句话概括设备画像及进一步识别所缺关键证据。",
-    "4. 在回复【最后】严格输出下方 JSON 代码块（字段名、类型与 schema 不可更改，勿加注释或尾随逗号，便于系统一键导入建档）。",
+    "4. 在回复【最后】严格输出下方 JSON 代码块（字段名、类型与 schema 不可更改，勿加注释、省略号或尾随逗号，便于系统一键导入建档）。",
+    "",
+    "## 四、数据兼容与证据校验规则",
+    ...DATA_COMPAT_RULES,
     "",
     "【终端脱敏硬件特征】",
     `- 设备指纹 ID：${item.deviceId || "未知"}`,
+    `- 采集时间与版本：${fmtCaptureMeta(item, m)}`,
     `- 浏览器硬件特征签名：${item.hardwareHash || d.hardwareHash || "未生成"}`,
     `- 系统与浏览器：${[item.osDetail, item.browserDetail].filter(Boolean).join(" · ") || item.device || "未知"}`,
     `- Client Hints：platform=${m.platform || "-"} / ver=${m.platformVersion || "-"} / arch=${m.arch || "-"} ${m.bitness ? `${m.bitness}bit` : ""} / model=${m.model || "-"} / formFactors=${formFactors}`,
     `- 屏幕分辨率：逻辑 ${disp.logical || "未采集"} @ ${dprText} → 推算当前显示像素 ${phys || "未采集"}（比例 ${ratio || "-"}）`,
     `- 窗口与多屏：可用区 ${m.availScreen || "-"} / 视口 ${m.viewport || "-"} / 窗口 ${m.outerWindow || "-"} / 坐标 ${m.winPos || "-"} / 色深 ${m.colorDepth ? `${m.colorDepth}bit` : "-"} / 扩展多屏状态：${fmtExtendedDisplay(m.isExtended)}`,
-    `- 屏幕素质：估算刷新率 ${m.refreshHz ? `${m.refreshHz}Hz` : "未采集"} / 色域 ${m.colorGamut || "未采集"} / HDR：${m.hdr ? "支持" : "未检测到"}${m.displayMode ? ` / 模式 ${m.displayMode}` : ""}`,
+    `- 屏幕素质：估算刷新率 ${m.refreshHz ? `${m.refreshHz}Hz` : "未采集"} / 色域 ${m.colorGamut || "未采集"} / HDR：${fmtTriBool(m.hdr, "支持", "未检测到")}${m.displayMode ? ` / 模式 ${m.displayMode}` : ""}`,
     `- 触控与输入：${touchText} / pointer=${m.pointer || "-"} / any-pointer=${m.anyPointer || "-"} / hover=${m.hover || "-"}`,
     `- CPU、内存与存储：${m.cores ? `${m.cores} 逻辑线程` : "未采集"} / 浏览器报告内存档位 ${m.memory ? `${m.memory}GB` : "未采集"}${m.jsHeapLimitMb ? ` / JS堆上限 ${m.jsHeapLimitMb}MB` : ""}${m.storageQuotaGb ? ` / 存储配额 ${m.storageQuotaGb}GB${m.incognitoHint ? "(疑似无痕模式)" : ""}` : ""}`,
-    `- WebGL 当前渲染器：${m.gpu || "未采集"}${d.gpuPciId ? `（PCI ID: ${d.gpuPciId}）` : ""}${d.gpuLabel ? ` / 初步解码：${d.gpuLabel}` : ""}`,
+    `- WebGL 当前渲染器：${m.gpu || "未采集"}${d.gpuPciId ? `（PCI ID: ${d.gpuPciId}）` : ""}${d.gpuLabel ? ` / 初步解码：${d.gpuLabel}` : ""}${m.gpuAlt ? ` / 异构电源偏好渲染器：${m.gpuAlt}` : ""}`,
     `- WebGPU 与图形上限：${m.webgpu || "未采集"} / WebGL2=${fmtYesNo(m.webgl2)} / MaxTex=${m.gpuMaxTex || "-"} / MaxRB=${m.gpuMaxRb || "-"} / MaxVP=${m.gpuMaxVp || "-"} / TexUnits=${m.gpuTexUnits || "-"}`,
     `- 编解码与音频：浏览器报告的硬件解码能力 ${codecs} / 音频 ${m.audioChannels || "-"}声道 ${m.audioSampleRate ? `${m.audioSampleRate}Hz` : ""}`,
     `- 系统默认字体与语音家族：OS字体 ${osFonts} / 系统语音 ${m.voiceFamily || "未采集"}${m.hostApp ? ` / 宿主 ${m.hostApp}` : ""}`,
     `- 电池与电源形态：${formatBatteryText(m.battery)}`,
     `- 时区、语言与 HTTP 特征：${m.timezone || "未采集"} / ${langs}${m.httpVersion ? ` / HTTP/${m.httpVersion}` : ""}${m.acceptEncoding ? ` / Enc=${m.acceptEncoding}` : ""}${m.secFetch ? ` / Fetch=${m.secFetch}` : ""}`,
-    `- 自动化/异常检测：webdriver=${m.webdriver ? "true" : "false"} / 系统标记：${anomalies}`,
+    `- 自动化/异常检测：webdriver=${m.webdriver === null || m.webdriver === undefined ? "未采集" : (m.webdriver ? "true" : "false")} / 系统标记：${anomalies}`,
     `- 原始 UA：${item.userAgent || "未采集"}`,
     "",
     "【请严格在回复末尾输出以下 JSON 代码块（仅输出合法 JSON，勿加注释）】",
@@ -148,34 +173,39 @@ const formatDeviceBlockForBatch = (g, idx) => {
   const disp = computePhysicalDisplayLocal(m.screen, m.dpr);
   const phys = d.physicalScreen || disp.physical;
   const ratio = d.aspectRatio || disp.ratio;
-  const dprStr = disp.dpr ? `DPR ${disp.dpr}` : "-";
+  const dprStr = disp.dpr ? `DPR ${disp.dpr}` : "未采集";
   const formFactors = Array.isArray(m.formFactors) && m.formFactors.length ? m.formFactors.join(",") : "-";
   const lines = [
-    `### 设备 ${idx + 1}：deviceId=${l.deviceId}（浏览器硬件特征签名 ${l.hardwareHash || d.hardwareHash || "未生成"} · 覆盖 ${g.logCount} 条记录 / ${g.deviceCount} 个ID）`,
+    `### 记录组 ${idx + 1}：deviceId=${l.deviceId}（硬件特征分组：含 ${g.logCount} 条记录 / ${g.deviceCount} 个设备指纹ID，不代表同一物理设备）`,
+    `- 采集与签名：${fmtCaptureMeta(l, m)} | 浏览器硬件特征签名 ${l.hardwareHash || d.hardwareHash || "未生成"}`,
     `- 系统与浏览器：${[l.osDetail, l.browserDetail].filter(Boolean).join(" · ") || l.device || "未知"} | CH: platform=${m.platform || "-"} ver=${m.platformVersion || "-"} arch=${m.arch || "-"} model=${m.model || "-"} formFactors=${formFactors}`,
-    `- 显示与输入：逻辑 ${disp.logical || "-"} @${dprStr} → 推算当前显示像素 ${phys || "-"} (${ratio || "-"}) | 估算刷新率 ${m.refreshHz ? `${m.refreshHz}Hz` : "未采"} | 色域 ${m.colorGamut || "-"} | HDR=${m.hdr ? "是" : "-"} | ${formatTouchText(m)} | 视口 ${m.viewport || "-"} 坐标 ${m.winPos || "-"} 扩展多屏状态=${fmtExtendedDisplay(m.isExtended)}`,
-    `- 硬件与存储：${m.cores || "-"}线程 / 报告内存档位 ${m.memory ? `${m.memory}GB` : "-"}${m.jsHeapLimitMb ? ` / JS堆${m.jsHeapLimitMb}MB` : ""}${m.storageQuotaGb ? ` / 配额${m.storageQuotaGb}GB${m.incognitoHint ? "(疑似无痕)" : ""}` : ""} | WebGL当前渲染器: ${m.gpu || "未采"}${d.gpuPciId ? ` (PCI:${d.gpuPciId})` : ""}${m.gpuMaxTex ? ` [Tex:${m.gpuMaxTex}/RB:${m.gpuMaxRb || "-"}/TU:${m.gpuTexUnits || "-"}]` : ""}${m.webgpu ? ` | WebGPU: ${m.webgpu}` : ""}`,
-    `- 音视频与防伪：报告硬解 ${(m.codecs || []).join(",") || "-"} | 音频 ${m.audioChannels || "-"}ch/${m.audioSampleRate ? `${m.audioSampleRate}Hz` : "-"} | 电源 ${m.battery ? formatBatteryText(m.battery) : "-"} | OS字体 ${(m.osFonts || []).join(",") || "-"} | 语音 ${m.voiceFamily || "-"} | HTTP ${m.httpVersion || "-"} ${m.secFetch || ""}`,
-    `- 原始 UA：${l.userAgent || "-"}`
+    `- 显示与输入：逻辑 ${disp.logical || "未采集"} @${dprStr} → 推算当前显示像素 ${phys || "未采集"} (${ratio || "-"}) | 估算刷新率 ${m.refreshHz ? `${m.refreshHz}Hz` : "未采集"} | 色域 ${m.colorGamut || "未采集"} | HDR=${fmtTriBool(m.hdr, "支持", "未检测到")} | ${formatTouchText(m)} | 视口 ${m.viewport || "-"} 坐标 ${m.winPos || "-"} 扩展多屏状态=${fmtExtendedDisplay(m.isExtended)}`,
+    `- 硬件与存储：${m.cores ? `${m.cores}线程` : "未采集"} / 报告内存档位 ${m.memory ? `${m.memory}GB` : "未采集"}${m.jsHeapLimitMb ? ` / JS堆${m.jsHeapLimitMb}MB` : ""}${m.storageQuotaGb ? ` / 配额${m.storageQuotaGb}GB${m.incognitoHint ? "(疑似无痕)" : ""}` : ""} | WebGL当前渲染器: ${m.gpu || "未采集"}${d.gpuPciId ? ` (PCI:${d.gpuPciId})` : ""}${m.gpuAlt ? ` | 异构GPU:${m.gpuAlt}` : ""}${m.gpuMaxTex ? ` [Tex:${m.gpuMaxTex}/RB:${m.gpuMaxRb || "-"}/TU:${m.gpuTexUnits || "-"}]` : ""}${m.webgpu ? ` | WebGPU: ${m.webgpu}` : ""}`,
+    `- 音视频与防伪：报告硬解 ${(m.codecs || []).join(",") || "未采集"} | 音频 ${m.audioChannels || "-"}ch/${m.audioSampleRate ? `${m.audioSampleRate}Hz` : "-"} | 电源 ${m.battery ? formatBatteryText(m.battery) : "未采集"} | OS字体 ${(m.osFonts || []).join(",") || "未采集"} | 语音 ${m.voiceFamily || "未采集"} | webdriver=${m.webdriver === null || m.webdriver === undefined ? "未采集" : (m.webdriver ? "true" : "false")} | HTTP ${m.httpVersion || "-"} ${m.secFetch || ""}`,
+    `- 原始 UA：${l.userAgent || "未采集"}`
   ];
   return lines.join("\n");
 };
 
-/** 生成脱敏的批量多设备 AI 研判提示词（与单条识别原则、证据分级、字段语义严格对齐） */
+/** 生成脱敏的批量多设备 AI 研判提示词（动态证据权重、历史兼容与严格批量完整性校验） */
 export const buildBatchAiIdentifyPrompt = (groups = []) => [
-  `你是一位精通电脑、手机、平板、硬件规格数据库与浏览器指纹分析的专家。下面共有 ${groups.length} 台脱敏后的未建档终端硬件特征，请逐一联网或结合可靠规格库进行综合分析。`,
+  `你是一位精通电脑、手机、平板、硬件规格数据库与浏览器指纹分析的专家。下面共有 ${groups.length} 组脱敏后的未建档硬件特征分组，请逐组联网或结合可靠规格库进行独立分析。`,
   "",
   ...SHARED_IDENTIFY_PRINCIPLES,
   "",
   "## 三、批量输出要求",
-  "1. 逐台给出简洁识别结论与关键不确定因素，并务必保留每台设备对应的原始 `deviceId`。",
+  "1. 逐组给出简洁识别结论与关键不确定因素，并务必保留每组对应的原始 `deviceId`。",
   "2. specs.cpu / gpu / display / memory 保持精炼短参数（各约 12~30 字，gpu 为当前渲染器、display 为当前观测显示模式、memory 为报告档位与必要说明）。",
-  "3. riskNote 区分“已发现异常”与“无法排除”的外设/虚拟化可能；没有可靠候选时 candidates 可为空数组。",
-  "4. 在回复【最后】严格按下方批量 JSON 模板输出一个 ```json``` 代码块（字段名、类型与 schema 不可更改，勿加注释或尾随逗号）。",
+  "3. riskNote 区分“已发现异常”与“无法排除”的外设/虚拟化可能；没有可靠候选时 candidates 设为空数组。",
+  "4. 在回复【最后】严格按下方批量 JSON 模板输出一个 ```json``` 代码块（字段名、类型与 schema 不可更改，勿加注释、省略号或尾随逗号）。",
+  "",
+  "## 四、数据兼容与批量校验规则",
+  ...DATA_COMPAT_RULES,
+  ...BATCH_CHECK_RULES,
   "",
   ...groups.map((g, i) => formatDeviceBlockForBatch(g, i)),
   "",
-  "【请严格在回复末尾输出以下批量 JSON 代码块（仅输出合法 JSON，勿加注释）】",
+  `【请严格在回复末尾输出包含全部 ${groups.length} 条记录的批量 JSON 代码块（仅输出合法 JSON，勿加注释或省略号）】`,
   "```json",
   JSON.stringify({
     schema: DEVICE_PROFILE_BATCH_SCHEMA,

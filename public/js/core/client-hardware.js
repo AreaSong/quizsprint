@@ -1,5 +1,6 @@
 /** 浏览器零弹窗、非侵入式标准硬件与环境特征全量采集（仅公开标准 API，不触发任何权限弹窗） */
 
+export const CLIENT_META_VERSION = 2;
 const STANDARD_REFRESH_RATES = [60, 75, 90, 100, 120, 144, 165, 180, 240, 300, 360];
 const OS_DEFAULT_FONTS = [
   "Segoe UI",
@@ -15,12 +16,27 @@ const safeMediaMatch = (query) => {
   catch { return false; }
 };
 
+const readRendererForPowerPref = (powerPreference) => {
+  try {
+    const c = document.createElement("canvas");
+    const gl = c.getContext("webgl2", { powerPreference }) || c.getContext("webgl", { powerPreference });
+    if (!gl) return "";
+    const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+    const raw = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "") : "";
+    gl.getExtension("WEBGL_lose_context")?.loseContext?.();
+    return raw.replace(/\s+/g, " ").trim().slice(0, 240);
+  } catch {
+    return "";
+  }
+};
+
 const readWebGlInfo = () => {
+  const empty = { gpu: "", gpuAlt: "", gpuVendor: "", gpuMaxTex: 0, gpuMaxRb: 0, gpuMaxVp: "", gpuTexUnits: 0, gpuGlsl: "", webgl2: false };
   try {
     const canvas = document.createElement("canvas");
     const gl2 = canvas.getContext("webgl2");
     const gl = gl2 || canvas.getContext("webgl") || canvas.getContext("experimental-webgl");
-    if (!gl) return { gpu: "", gpuVendor: "", gpuMaxTex: 0, gpuMaxRb: 0, gpuMaxVp: "", gpuTexUnits: 0, gpuGlsl: "", webgl2: false };
+    if (!gl) return empty;
     const dbg = gl.getExtension("WEBGL_debug_renderer_info");
     const rawRenderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "") : "";
     const rawVendor = dbg ? String(gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) || "") : "";
@@ -30,12 +46,19 @@ const readWebGlInfo = () => {
     const maxVp = vpDims && vpDims.length >= 2 ? `${vpDims[0]}x${vpDims[1]}` : "";
     const texUnits = Number(gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS) || 0);
     const glsl = String(gl.getParameter(gl.SHADING_LANGUAGE_VERSION) || "").replace(/\s+/g, " ").trim().slice(0, 48);
-    const gpu = rawRenderer.replace(/\s+/g, " ").trim().slice(0, 160);
+    const gpu = rawRenderer.replace(/\s+/g, " ").trim().slice(0, 280);
     const gpuVendor = rawVendor.replace(/\s+/g, " ").trim().slice(0, 64);
     gl.getExtension("WEBGL_lose_context")?.loseContext?.();
-    return { gpu, gpuVendor, gpuMaxTex: maxTex, gpuMaxRb: maxRb, gpuMaxVp: maxVp, gpuTexUnits: texUnits, gpuGlsl: glsl, webgl2: Boolean(gl2) };
+    let gpuAlt = "";
+    if (gpu) {
+      for (const pref of ["high-performance", "low-power"]) {
+        const alt = readRendererForPowerPref(pref);
+        if (alt && alt !== gpu) { gpuAlt = `${pref}:${alt}`.slice(0, 240); break; }
+      }
+    }
+    return { gpu, gpuAlt, gpuVendor, gpuMaxTex: maxTex, gpuMaxRb: maxRb, gpuMaxVp: maxVp, gpuTexUnits: texUnits, gpuGlsl: glsl, webgl2: Boolean(gl2) };
   } catch {
-    return { gpu: "", gpuVendor: "", gpuMaxTex: 0, gpuMaxRb: 0, gpuMaxVp: "", gpuTexUnits: 0, gpuGlsl: "", webgl2: false };
+    return empty;
   }
 };
 
@@ -70,8 +93,8 @@ const readDisplayAndWindow = () => {
     viewport: iw && ih ? `${iw}x${ih}` : "",
     outerWindow: ow && oh ? `${ow}x${oh}` : "",
     winPos: sx !== null && sy !== null ? `${sx},${sy}` : "",
-    vpScale: vpScale > 0 ? Math.round(vpScale * 100) / 100 : 1,
-    dpr: Math.round((Number(window.devicePixelRatio || 1)) * 100) / 100,
+    vpScale: vpScale > 0 ? Math.round(vpScale * 1000) / 1000 : 1,
+    dpr: Math.round((Number(window.devicePixelRatio || 1)) * 10000) / 10000,
     colorDepth: Number(window.screen?.colorDepth || 0),
     isExtended: typeof window.screen?.isExtended === "boolean" ? window.screen.isExtended : null,
     orientation: String(window.screen?.orientation?.type || "").slice(0, 24),
@@ -180,10 +203,11 @@ export const collectSyncHardwareSnapshot = ({ includeHeavy = false } = {}) => {
     : [];
   const gl = includeHeavy
     ? readWebGlInfo()
-    : { gpu: "", gpuVendor: "", gpuMaxTex: 0, gpuMaxRb: 0, gpuMaxVp: "", gpuTexUnits: 0, gpuGlsl: "", webgl2: false };
+    : { gpu: "", gpuAlt: "", gpuVendor: "", gpuMaxTex: 0, gpuMaxRb: 0, gpuMaxVp: "", gpuTexUnits: 0, gpuGlsl: "", webgl2: false };
   const disp = readDisplayAndWindow();
   const heapBytes = Number(window.performance?.memory?.jsHeapSizeLimit || 0);
   return {
+    metaVer: CLIENT_META_VERSION,
     platform: navigator.userAgentData?.platform || "",
     platformVersion: "",
     model: "",
@@ -238,7 +262,7 @@ const snapRefreshRate = (hz) => {
   return Math.round(hz);
 };
 
-/** 通过 10 帧轻量 requestAnimationFrame 估算屏幕刷新率（仅页面可见时运行，约 100ms） */
+/** 通过 18 帧轻量 requestAnimationFrame（丢弃前 2 帧热身与极端离群间隔）估算屏幕刷新率，降低偶发掉帧误判 */
 export const probeRefreshRate = () => new Promise((resolve) => {
   if (typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") return resolve(0);
   if (document.visibilityState && document.visibilityState !== "visible") return resolve(0);
@@ -247,16 +271,17 @@ export const probeRefreshRate = () => new Promise((resolve) => {
   let frames = 0;
   const step = (ts) => {
     if (document.visibilityState && document.visibilityState !== "visible") return resolve(0);
-    if (prev > 0) {
+    if (prev > 0 && frames >= 2) {
       const dt = ts - prev;
       if (dt > 1.5 && dt < 50) deltas.push(dt);
     }
     prev = ts;
     frames += 1;
-    if (frames >= 11) {
-      if (deltas.length < 4) return resolve(0);
+    if (frames >= 18) {
+      if (deltas.length < 5) return resolve(0);
       deltas.sort((a, b) => a - b);
-      return resolve(snapRefreshRate(1000 / deltas[Math.floor(deltas.length / 2)]));
+      const trimmed = deltas.length >= 8 ? deltas.slice(1, -1) : deltas;
+      return resolve(snapRefreshRate(1000 / trimmed[Math.floor(trimmed.length / 2)]));
     }
     window.requestAnimationFrame(step);
   };

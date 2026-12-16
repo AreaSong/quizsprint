@@ -93,6 +93,7 @@ const buildInspectorSections = (item = {}) => {
       ["WebGL 厂商", fmtVal(m.gpuVendor)],
       ["PCI ID / 本地解码", fmtVal([d.gpuPciId ? `0x${d.gpuPciId}` : "", d.gpuLabel].filter(Boolean).join(" · "))],
       ["WebGL 当前渲染器", m.gpu ? `<code style="word-break:break-all;">${escapeHtml(m.gpu)}</code>` : fmtVal(""), true],
+      ...(m.gpuAlt ? [["异构电源偏好渲染器", `<code style="word-break:break-all;">${escapeHtml(m.gpuAlt)}</code>`, true]] : []),
       ["WebGPU 适配器", fmtVal(m.webgpu), true],
       ["WebGL2 / 纹理上限", fmtVal([m.webgl2 === true ? "WebGL2" : (m.webgl2 === false ? "仅WebGL1" : ""), m.gpuMaxTex ? `MaxTex ${m.gpuMaxTex}` : "", m.gpuMaxRb ? `MaxRB ${m.gpuMaxRb}` : ""].filter(Boolean).join(" · "))],
       ["视口 / 纹理单元 / GLSL", fmtVal([m.gpuMaxVp ? `MaxVP ${m.gpuMaxVp}` : "", m.gpuTexUnits ? `TexUnits ${m.gpuTexUnits}` : "", m.gpuGlsl].filter(Boolean).join(" · "))]

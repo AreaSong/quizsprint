@@ -30,7 +30,7 @@ import {
 } from "./client-hardware.js";
 
 const DEV_ID_KEY = "qs_client_device_id";
-const HW_SESSION_CACHE_KEY = "qs_client_hw_cache_v1";
+const HW_SESSION_CACHE_KEY = "qs_client_hw_cache_v2";
 const HW_CACHE_TTL_MS = 30 * 60 * 1000;
 let cachedMeta = null;
 let cachedHeader = "";
@@ -56,8 +56,8 @@ const saveCachedStaticHw = (meta) => {
   if (!meta) return;
   try {
     const keys = [
-      "platform", "platformVersion", "model", "arch", "bitness", "wow64", "formFactors", "mobile", "browserFull",
-      "gpu", "gpuVendor", "gpuMaxTex", "gpuMaxRb", "gpuMaxVp", "gpuTexUnits", "gpuGlsl", "webgl2",
+      "metaVer", "platform", "platformVersion", "model", "arch", "bitness", "wow64", "formFactors", "mobile", "browserFull",
+      "gpu", "gpuAlt", "gpuVendor", "gpuMaxTex", "gpuMaxRb", "gpuMaxVp", "gpuTexUnits", "gpuGlsl", "webgl2",
       "webgpu", "refreshHz", "audioChannels", "audioSampleRate", "codecs", "battery",
       "storageQuotaGb", "incognitoHint", "osFonts", "voiceFamily"
     ];

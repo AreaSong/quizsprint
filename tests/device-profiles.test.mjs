@@ -677,7 +677,7 @@ test("设备研判提示词证据分级与非误导语义、站内 AI 全字段�
   );
   assert.equal(status, 200);
   const p = payload.prompt;
-  assert.ok(p.includes("证据分级"));
+  assert.ok(p.includes("动态调整证据权重"));
   assert.ok(p.includes("外接显示器"));
   assert.ok(p.includes("整机型号识别置信度"));
   assert.ok(p.includes("浏览器硬件特征签名"));
@@ -716,7 +716,7 @@ test("设备研判提示词证据分级与非误导语义、站内 AI 全字段�
     deviceCount: 1
   }]);
   assert.ok(batchPrompt.includes("quizsprint-device-profiles-batch/v1"));
-  assert.ok(batchPrompt.includes("证据分级"));
+  assert.ok(batchPrompt.includes("动态调整证据权重"));
   assert.ok(batchPrompt.includes("推算当前显示像素 1920×1080"));
   assert.ok(batchPrompt.includes("估算刷新率 240Hz"));
 
@@ -765,4 +765,113 @@ test("设备研判提示词证据分级与非误导语义、站内 AI 全字段�
   const peerLog = listLoginLogs(dir, { userId: "u_rtx_b", limit: 1 })[0];
   assert.equal(peerLog.deviceProfile, null);
   assert.equal(peerLog.similarProfile, null);
+});
+
+test("P0/P1/P2 回归：4位小数 DPR 精度、三态布尔区分、双渲染器 gpuAlt、动态证据权重与批量 ID 完整性校验", async (t) => {
+  const { dir, userStore } = setup(t);
+  const apiKey = userStore.getApiKey();
+
+  // 1. DPR 保留 4 位小数，完整 WebGL 字符串不截断（>160 字符），三态区分 hdr/webdriver 与未采集，透传 metaVer & gpuAlt
+  const longGpu = `ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11, Driver ${"X".repeat(120)})`;
+  const v2Tel = inspectClientTelemetry(makeReq({
+    meta: {
+      metaVer: 2,
+      deviceId: "DEV-V2PREC",
+      screen: "1536x864",
+      dpr: 1.125,
+      hdr: false,
+      webdriver: false,
+      gpu: longGpu,
+      gpuAlt: "low-power:ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x0000A7A0) Direct3D11)"
+    }
+  }));
+  assert.equal(v2Tel.clientMeta.metaVer, 2);
+  assert.equal(v2Tel.clientMeta.dpr, 1.125);
+  assert.equal(v2Tel.clientMeta.hdr, false);
+  assert.equal(v2Tel.clientMeta.webdriver, false);
+  assert.ok(v2Tel.clientMeta.gpu.length > 180);
+  assert.match(v2Tel.clientMeta.gpuAlt, /low-power:ANGLE \(Intel/);
+  assert.equal(computePhysicalDisplay("1536x864", 1.125).physical, "1728×972");
+
+  // 历史未采集记录：hdr 与 webdriver 为 undefined，提示词显式标注“未采集”而非“未检测到”
+  const legacyPrompt = buildDeviceIdentifyPrompt({
+    deviceId: "DEV-OLD13",
+    osDetail: "Windows 11",
+    browserDetail: "Chrome 122",
+    clientMeta: { screen: "1536x864", dpr: 1.3 }
+  });
+  assert.ok(legacyPrompt.includes("v1/历史版（DPR 可能存在 1 位小数舍入）"));
+  assert.ok(legacyPrompt.includes("HDR：未采集"));
+  assert.ok(legacyPrompt.includes("webdriver=未采集"));
+  assert.ok(legacyPrompt.includes("按设备类型动态调整证据权重"));
+  assert.ok(legacyPrompt.includes("1.3 可能来自 1.25"));
+  assert.ok(legacyPrompt.includes("硬件特征签名相同不代表同一台物理设备"));
+
+  const v2Prompt = buildDeviceIdentifyPrompt(v2Tel);
+  assert.ok(v2Prompt.includes("v2（高精度 DPR）"));
+  assert.ok(v2Prompt.includes("HDR：未检测到"));
+  assert.ok(v2Prompt.includes("webdriver=false"));
+  assert.ok(v2Prompt.includes("异构电源偏好渲染器：low-power:ANGLE (Intel"));
+
+  // 2. 前端批量提示词包含记录组防合并约束、动态证据权重与输出数量/顺序/无省略号校验规则
+  const batchPrompt = buildBatchAiIdentifyPrompt([{
+    key: "HW-TEST1",
+    sample: { ...v2Tel, createdAt: "2026-12-16T19:50:00+08:00" },
+    deviceId: "DEV-V2PREC",
+    hardwareHash: "HW-TEST1",
+    logCount: 5,
+    deviceCount: 5
+  }]);
+  assert.ok(batchPrompt.includes("记录组 1：deviceId=DEV-V2PREC（硬件特征分组：含 5 条记录 / 5 个设备指纹ID，不代表同一物理设备）"));
+  assert.ok(batchPrompt.includes("四、数据兼容与批量校验规则"));
+  assert.ok(batchPrompt.includes("必须独立分析每条输入，不得擅自合并"));
+  assert.ok(batchPrompt.includes("禁止出现省略号"));
+  assert.ok(batchPrompt.includes("异构GPU:low-power:ANGLE (Intel"));
+
+  // 3. 批量解析与路由导入严格校验：重复 deviceId 去重报错 + expectedDeviceIds 检出漏报与非本批 ID
+  const dupParsed = parseAiDeviceProfilesBatchPayload(JSON.stringify({
+    schema: "quizsprint-device-profiles-batch/v1",
+    items: [
+      { deviceId: "DEV-AA01", primaryModel: "华为 MateBook 14s 2023", confidence: "高" },
+      { deviceId: "DEV-AA01", primaryModel: "重复条目应被跳过", confidence: "低" },
+      { deviceId: "DEV-EXTRA9", primaryModel: "iPhone 13", confidence: "中" }
+    ]
+  }));
+  assert.equal(dupParsed.items.length, 2);
+  assert.deepEqual(dupParsed.duplicateDeviceIds, ["DEV-AA01"]);
+  assert.ok(dupParsed.errors.some((e) => e.includes("重复的 deviceId")));
+
+  let status = 0;
+  let payload = null;
+  await handleDeviceProfileRoutes(
+    { method: "POST", headers: { "x-api-key": apiKey }, socket: { remoteAddress: "127.0.0.1" } },
+    {},
+    new URL("http://127.0.0.1/api/admin/device-profiles/import-batch"),
+    {
+      dataDir: dir,
+      userStore,
+      readBody: async () => ({
+        expectedDeviceIds: ["DEV-AA01", "DEV-MISS02"],
+        rawText: JSON.stringify({
+          schema: "quizsprint-device-profiles-batch/v1",
+          items: [
+            { deviceId: "DEV-AA01", primaryModel: "华为 MateBook 14s 2023", confidence: "高" },
+            { deviceId: "DEV-AA01", primaryModel: "重复条目", confidence: "低" },
+            { deviceId: "DEV-EXTRA9", primaryModel: "iPhone 13", confidence: "中" }
+          ]
+        })
+      }),
+      sendJson: (_r, s, p) => { status = s; payload = p; },
+      requireAdmin: (r) => isAdminRequest(r, apiKey, userStore),
+      audit: () => {},
+      pickLocalAiConfig: () => ({})
+    }
+  );
+  assert.equal(status, 200);
+  assert.equal(payload.savedCount, 2);
+  assert.deepEqual(payload.missingDeviceIds, ["DEV-MISS02"]);
+  assert.deepEqual(payload.unexpectedDeviceIds, ["DEV-EXTRA9"]);
+  assert.deepEqual(payload.duplicateDeviceIds, ["DEV-AA01"]);
+  assert.ok(payload.msg.includes("漏报 1 台"));
+  assert.ok(payload.msg.includes("非本批 ID 1 台"));
 });
