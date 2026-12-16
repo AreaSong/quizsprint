@@ -271,8 +271,6 @@ table.data-table tbody tr:last-child td { border-bottom: 0; }
 .cl-rail-archive { display: flex; flex-direction: column; gap: 3px; }
 .cl-rail-archive-sum { list-style: none; display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 8px; font-size: 0.74rem; font-weight: 600; color: var(--muted); cursor: pointer; user-select: none; transition: background-color var(--qs-transition), color var(--qs-transition); }
 .cl-rail-archive-sum:hover { background: color-mix(in srgb, var(--surface) 66%, transparent); color: var(--ink); }
-.cl-rail-archive-chev { display: inline-flex; align-items: center; transition: transform var(--qs-transition); }
-.cl-rail-archive[open] > .cl-rail-archive-sum .cl-rail-archive-chev { transform: rotate(90deg); }
 .cl-rail-archive-cnt { margin-left: auto; padding: 1px 6px; border-radius: 999px; font-size: 0.68rem; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--surface) 75%, var(--surface-soft)); border: 1px solid var(--line); color: var(--muted); }
 .cl-rail-archive-list { display: flex; flex-direction: column; gap: 3px; padding-top: 2px; }
 .cl-rail-sep { height: 1px; background: color-mix(in srgb, var(--line) 85%, transparent); margin: 8px 8px; }

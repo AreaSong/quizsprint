@@ -1,0 +1,661 @@
+# 更新日志 · 管理员与运维详版 (Admin Changelog)
+
+本项目遵循 [Semantic Versioning](https://semver.org/) 语义化版本规范，并启用 **内测（`alpha`）→ 公测（`beta`）→ 候选（`rc`）→ 正式（`stable`）** 四阶段发布生命周期（详见 [版本阶段与发布生命周期规范](./RELEASE_LIFECYCLE.md)）。
+> 约定：每次版本迭代、功能变更、问题修复或题库内容调整，均在本文档或平台「题库与内容更新动态」中同步体现；内部管理与安全运维类条目按权限自动隔离展示。
+> 归档说明：公测前的早期研发版本（原 `1.0.0` ～ `2.0.0`）已统一归档为内测阶段（`1.0.0-alpha` ～ `2.0.0-alpha`），自 `1.0.0-beta.1` 起正式进入公开测试阶段。
+
+## [1.0.0-beta.1] - 2026-12-17 01:29:10
+
+### 公测里程碑与版本阶段体系
+- **[2026-12-17 02:10:00] [仅管理] 更新日志物理拆分为「纯净用户版」与「管理员/运维详版」，弹窗支持管理双视角一键切换**：
+  - [仅管理] **物理双日志隔离**：根目录 `CHANGELOG.md` 全面收口为面向学员与公开展示的纯净功能日志（零代码名词、零后台运维细节）；管理后台、安全风控、性能压测与工程架构记录独立维护于 `docs/CHANGELOG_ADMIN.md`，由 `lib/core/version.mjs` 与 `GET /api/site/changelog` 按权限物理隔离下发。
+  - [仅管理] **弹窗双视角切换与发版同步**：管理员在「版本与更新日志」弹窗顶栏新增「管理详版 / 用户版」切换分段，随时预览普通用户视角；同步修复左侧「内测历史归档」折叠双箭头，并升级 `bump-version.mjs`、`check-repo.mjs` 与 `AGENTS.md` 同步校验双日志。
+- **[2026-12-17 01:55:00] 全站弹窗单源头底座自动增强（`modal-shell.js`）与四档标准大画布体系落地**：
+  - **全站 40+ 页面弹窗自动公用升级**：新增单源头模块 `public/js/ui/modal-shell.js`（导出声明式原语 `renderModalShellHtml` 与底座增强器 `enhanceModalBackdrop` 并聚合至 `ui/dialog.js` / `ui/index.js`）；所有经由 `createModalBackdrop` / `openStaticModal` 托管的弹窗自动将顶栏纯文字「关闭」升级为统一 `×` 图标键，并为全部中大型内容弹窗自动注入「全屏放大 / 还原」图标键与双击顶栏全屏切换；统一定义 `sm (460px)` / `md (820px)` / `lg (1080px)` / `xl (1240px)` 四档标准宽度与 `96vw × 94dvh` 准全屏沉浸态。
+  - **重点大弹窗收口与排版升级**：「版本与更新日志」移除特例放大代码全面收口回底座，并将「内测历史归档」升级为默认折叠分组（搜索命中或切入归档版本时自动展开）；「完整硬件采样明细」与「历史压测详情」迁移至 `renderModalShellHtml({ size: "xl" })` 公用壳层，硬件 5 组明细在宽屏自动切换为 2 列舒展卡片网格并移除底栏重复关闭键。
+- **[2026-12-17 01:41:00] 全站弹窗视觉底座（`.modal-shell`）与「版本与更新日志」弹窗现代分层重构**：
+  - **全站弹窗底座质感统一升级**：升级 `main.css` 与 `ui-surfaces.css` 的单源头模态遮罩（`8px` 背景模糊）、多层悬浮阴影与顶部微高光描边，清晰拉开顶栏、阅读正文区与底栏的表面明度层级；新增全站统一的图标关闭按钮（`.qs-modal-close`）与键帽原语（`.qs-kbd`），并将 `dialog.js` 通用确认框与表单弹窗统一升级为标准化分层壳层。
+  - **「版本与更新日志」沉浸大画布与一键全屏**：默认画布升级至 `1240px × 90dvh`、左侧目录扩至 `268px` 并强制版本号单行等宽防折断，自动按「公测与发布版本 / 内测历史归档」清晰分区并以发光点标识最新活跃版；顶栏新增「全屏放大 / 还原」按钮与搜索放大镜图标，同步放大正文阅读字号与展开卡片呼吸感、修复相对路径 Markdown 链接源码裸露，底栏快捷键升级为键帽样式；同步放宽站点通告中心与问题诊断弹窗至宽屏舒适尺寸。
+- **[2026-12-17 01:29:10] QuizSprint 正式迈入公测阶段（`v1.0.0-beta.1`），并启用全站四阶段版本生命周期规范**：
+  - **版本阶段体系正式启用与历史内测归档**：确立 **内测（`alpha`）→ 公测（`beta`）→ 候选（`rc`）→ 正式（`stable`）** 四阶段发布模型，将此前全部早期研发版本统一归档为内测阶段（`1.0.0-alpha` ～ `2.0.0-alpha`），并以 `v1.0.0-beta.1` 作为公开测试全新起点；欢迎师生在使用过程中通过底部「问题诊断」或「关于我们 → 联系与反馈」提交体验意见。
+  - **全站版本号自动展示阶段徽章**：页脚版本按钮、关于我们页、版本与更新日志弹窗（含左侧各历史版本目录）自动识别版本号阶段并渲染统一徽章（`公测` / `内测` / `候选`），内置使用文档中心与使用指南同步补充版本阶段说明。
+  - [仅管理] **发布生命周期规范与发版工具链升级**：新增 [docs/RELEASE_LIFECYCLE.md](./RELEASE_LIFECYCLE.md) 明确各阶段准入/晋级验收门槛与历史归档口径；升级 `lib/core/version.mjs`、`public/js/core/version-stage.js`、`scripts/bump-version.mjs` 与 `scripts/check-repo.mjs` 原生支持标准语义化阶段号（`x.y.z-(alpha|beta|rc).N`），并在 `/api/bootstrap`、`/health` 与系统与维护页同步透出与展示阶段元信息。
+
+---
+> 以下为公测前内测阶段（Alpha）历史迭代归档。
+
+## [2.0.0-alpha] - 2026-12-07 00:13:52
+
+### 全站大重构与体验焕新
+- **[2026-12-17 01:03:06] [仅管理] 历史压测记录支持持久化逐档曲线并一键点开完整可视化报告弹窗**：
+  - [仅管理] **逐档曲线持久化与按需详情接口**：扩展 `host-metrics-collectors.mjs`、`host-metrics.mjs` 与 `bench-runner.mjs`，压测完成后自动将最多 100 档结构化曲线（`steps`）与 120 行原始终端日志（`logs`）持久化存入对应历史记录；高频 3 秒轮询 `/api/admin/system/metrics` 自动剥离大体积详情仅透出轻量计数，新增超管按需查询接口 `GET /api/admin/system/capacity-baseline/:id`（同步登记 `route-catalog.mjs`）。
+  - [仅管理] **历史压测报告一键复盘**：在 `system-bench-visual.js` 新增单源头弹窗 `openBenchDetailModal`（托管至 `dialog.js`），并在「扩容容量对比历史」每条记录上提供点击名称与「详情」按钮入口，随时回看任意一次历史压测的三段精准区间、登录/刷题/开考爬坡曲线、全量可滚动档位表（支持按当前阶段筛选）与原始日志，同时将多核列头统一规范为「服务CPU / 整机」。
+- **[2026-12-17 00:31:54] [仅管理] 架构级多核并行升级：原生 `node:cluster` 多核集群、异步多核登录密码哈希与压测红线抗抖动复核**：
+  - [仅管理] **登录/注册密码校验升级异步多核线程池**：在 `lib/core/load-env.mjs` 自动放宽 `UV_THREADPOOL_SIZE`（按宿主机核数最高至 16），`lib/services/auth.mjs` 新增异步 `hashPasswordAsync`（`crypto.scrypt`），`user-store.mjs` 与 `security-guard.mjs` 登录/注册全面切换为非阻塞多核并行哈希，彻底消除集中登录阻塞刷题与考场主线程的瓶颈。
+  - [仅管理] **原生 `node:cluster` 多核集群启动器（`cluster.mjs`）**：新增 `cluster.mjs` 与 `lib/core/cluster-ipc.mjs`，将 `npm start` 升级为默认按宿主机核心数拉起多核并行 Worker 集群（`WORKERS=auto`，最多 8 进程，同时保留 `npm run start:single` 与 `WORKERS=N` 覆盖）；定时备份、自动更新探测、远端待办同步、随机管理密码分发与网页压测调度统一由 Primary 主进程单例托管，并通过轻量 IPC 聚合全集群实时 RPS / CPU / 内存 / 并发数回显到监控驾驶舱（「N 核集群并行」徽章）。
+  - [仅管理] **压测默认直测真实多核生产集群与红线抗抖动复核**：`scripts/load-test-cluster.mjs` 与 `scripts/load-test.mjs` 改为直接拉起单端口 `cluster.mjs` 真实集群压测（与生产一致，可切换 `--single-core` 单核对照）；首次触发绝对红线时自动执行一次冷却复测（`[复核红线]`），防止瞬时后台抖动提前锁死上界。
+- **[2026-12-17 00:11:57] [仅管理] 极限压测升级为「指数定界 + 双边界二分精测」（精准三段区间）与可视化看板全量滚动升级**：
+  - [仅管理] **三段精准边界二分收敛**：重构 `scripts/load-test.mjs` 新增 `runPrecisionPhase`，每个业务场景先指数定界，再对「绝对流畅上限」与「绝对红线（崩盘边界）」分别执行二分精测（带 1.2 秒高压冷却防残留队列污染），收敛出精确到 `±4%~8%` 的「绝对流畅 / 轻微卡顿 / 绝对红线」三段区间；同步将 `bench-runner.mjs` 超时保护放宽至 `900` 秒并解析 `[精测流畅]` / `[精测红线]` 节点标记。
+  - [仅管理] **可视化看板全量滚动与阶段曲线切换**：`system-bench-visual.js` 移除档位表 8 行截断，改为固定表头纵向滚动查看全部档位（并在 1.2 秒轮询刷新时保持滚动位置）；爬坡柱状图改为按并发人数升序排列并支持点击切换查看「登录 / 刷题 / 开考」完整曲线，压测完成后自动展示三段精准区间结论卡。
+- **[2026-12-17 00:01:39] [仅管理] 网页极限压测过程升级为「实时可视化压测看板」**：
+  - [仅管理] **后端结构化档位解析与平滑进度**：扩展 `lib/services/bench-runner.mjs` 新增 `parseBenchStepLine` 实时将登录/刷题/开考每档输出解析为结构化指标数组 `steps`（并发、P95、错误率、单核/整机 CPU、Lag 与 `PASS / 拥堵承压 / 崩盘死线` 判定），并随每档结果平滑推进阶段百分比。
+  - [仅管理] **前端可视化看板替换纯文本终端**：新增 `public/js/views/system/system-bench-visual.js`，实时呈现 4 步阶段步进条、最新档位 4 格速览卡、按 P95 高度生长的红/黄/绿爬坡柱状图以及对齐清晰的档位指标表，原始终端日志收口进底部折叠栏（并在轮询刷新期间保持展开态），彻底告别窄栏终端折行。
+- **[2026-12-16 23:57:35] [仅管理] 监控驾驶舱高密度紧致重排、每核实时 CPU 热力柱与波形图原生坐标防拉伸修复**：
+  - [仅管理] **一屏全览高密度布局**：将 6 项核心指标收束为单排 6 列紧致 KPI 条（移除冗余小圆环、统一 CPU 数值与进度条口径，垂直高度直接压缩近一半，桌面端首屏可同时一览顶部监控与下方压测/服务控制）；将压测历史进一步压缩为紧凑双行扩容对比条（增减徽章 + 内联流畅/崩盘数字 + 双层容量条 + 一键启用）。
+  - [仅管理] **实时分核 CPU 热力柱与零拉伸波形图**：`host-metrics.mjs` 零额外系统调用采集每颗 CPU 核心实时占用数组 `corePcts`，在中段右侧以 `htop` 风格分核柱图配合 2×3 深度遥测矩阵呈现；`system-metrics-chart.js` 将纵轴刻度、横轴时间与末点发光锚点改为原生 HTML 叠加并启用 `vector-effect="non-scaling-stroke"`，根治宽屏下 SVG 文字与圆点横向拉扁变形。
+- **[2026-12-16 23:51:47] [仅管理] 「主机实时监控驾驶舱」视觉重塑、全宽交互式波形面积图与压测历史扩容对比升级**：
+  - [仅管理] **全宽实时波形图与高质感紧凑 KPI 卡片**：新增 `public/js/views/system/system-metrics-chart.js`，将 60 秒趋势图升级为全宽带参考网格、面积渐变填充、末点发光锚点与**鼠标悬停十字准星数值浮标**的交互式波形图（支持「CPU / 内存」「RPS / P95」「出 / 入站网速」三模切换）；同步重构 6 张监控卡片为紧凑高信息密度 KPI 布局，彻底消除卡片右侧大面积留白。
+  - [仅管理] **修正 3 处误导性指标口径**：静态磁盘空间预警与实时算力负载正式分离（避免空闲服务器因硬盘占用高而常年亮起「高负载警戒」红灯）；V8 堆内存占比改按真实 `heap_size_limit` 上限计算（消除按需动态分配下的 `92.9%` 假告警）；HTTP 处理中并发数自动扣除监控接口自身轮询请求。
+  - [仅管理] **可视化扩容对比历史卡与历史基准一键切换**：新增超管接口 `POST /api/admin/system/capacity-baseline/:id/activate`（同步登记 `route-catalog.mjs`）；每条压测历史改为结构化三列数字格（刷题 / 开考 / 登录，分别标明流畅与崩盘）、相对上次增减百分比徽章（`↑ / ↓ %`）、横向双层容量对比条及一键「设为基准」切换，压测完成后日志自动折叠使左右两栏自然对齐。
+- **[2026-12-16 23:32:32] [仅管理] 主机实时负载与容量占用仪表盘全面升级至 6 组多维监控盘、深度遥测条与双模趋势图**：
+  - [仅管理] **补齐 4 大核心可观测维度**：拆分 `lib/services/host-metrics-collectors.mjs` 并在 `server.mjs` 接入零分配 HTTP 耗时与状态码埋点，新增**磁盘空间与数据构成**（宿主机剩余空间及主库/WAL/附件/备份分项大小，30 秒缓存防频繁扫盘）、**HTTP 实时响应与健康**（近 60 秒 P50/P95 延迟、4xx/5xx 错误率、处理中并发数 `inFlight`）、**双向网络流量**（出站 TX / 入站 RX Mbps，Linux 自动读取 `/proc/net/dev` 整机非环回网卡总流量）以及**深度系统指标**（`1m/5m/15m` 负载与核比、主机持续运行时长、V8 堆内存占比）。
+  - [仅管理] **业务容量与硬件水位彻底解耦及双模趋势切换**：将仪表盘升级为 3×2 六组高密度环形盘，独立呈现「在线业务容量」与「硬件水位」，消除低在线时因宿主机内存较高导致的误导性高占比显示；底部新增紧凑系统遥测摘要条与可切换 60 秒双折线趋势图（支持「CPU / 内存」与「RPS / P95」无缝切换且跨 3 秒轮询自动保持选中态）。
+- **[2026-12-16 22:40:19] [仅管理] 极限压测升级三段「流畅 → 拥堵 → 真崩盘死线」与可选「多核满载烤机」集群模式**：
+  - [仅管理] **直压真实崩盘死线**：改造 `scripts/load-test.mjs` 与 `scripts/load-test-runner.mjs`，不再在单核刚满 95% 或延迟刚破 1 秒时提前终止，而是标记拥堵拐点后继续加压，直到真正压出超时/失败率 `≥ 10%`、`P95 ≥ 10 秒`彻底卡死、事件循环假死 `≥ 3 秒`或内存逼近 `96%` 防死机线才停，完整记录三段刻度（`max*` / `break*` / `crash*`）。
+  - [仅管理] **可选多核满载集群压测（`--multi-core`）**：新增 `scripts/load-test-cluster.mjs`（多实例隔离集群 + `worker_threads` 并行发压），在「服务与监控 → 本机极限压测工作台」新增「多核满载极限」单源头滑动开关（`renderSwitchHtml`），可按需将整机多核 CPU 拉至近 100% 满载测出主机物理上限；同步扩展 `host-metrics.mjs`、`bench-runner.mjs`（超时保护放宽至 `480` 秒）与仪表盘/历史记录三段刻度展示。
+- **[2026-12-16 22:17:03] [仅管理] 极限压测引擎升级为无封顶动态探顶（直压真实卡死/过载拐点）**：
+  - [仅管理] **移除人工并发封顶、动态倍增探顶**：重构 `scripts/load-test.mjs`、`scripts/load-test-runner.mjs` 与 `lib/services/bench-runner.mjs`，彻底取消原先 `1600/450/220` 固定人数上限与带宽截断，改为按主机实时健康度自适应爬坡（空闲翻倍、升温后 `×1.35` 精细推进），按需毫秒级动态补齐隔离考生账号，直到真正触达错误率 `> 2%`、`P95` 延迟超标、事件循环 `Lag > 300ms`、单核或整机 CPU `>= 95%` 或内存 `>= 94%` 的真实卡顿/过载拐点才停止（并将网页压测超时保护放宽至 `360` 秒）。
+  - [仅管理] **双刻度「流畅上限 → 卡死拐点」展示与归因**：扩展 `host-metrics.mjs` 容量基准持久化字段（`breakPracticeUsers`、`breakExamBurst`、`breakLoginBurst`、`peakProcCpu`、`peakLagMs`），并在「服务与监控」仪表盘和历史对比列表中同步呈现各场景的流畅上限、真实卡死拐点与峰值单核 CPU / Lag / RPS 归因。
+- **[2026-12-16 22:09:37] [仅管理] 拆分「服务与监控」独立页签、上线网页端一键极限压测工作台并修复 macOS 内存可用口径**：
+  - [仅管理] **系统维护信息架构重整**：新增独立顶栏页签 **「服务与监控」**（上：主机实时负载与容量占用仪表盘；下左：网页一键极限压测工作台与最近 12 次历史对比；下右：服务可用性控制总闸），同时让 **「更新与灾备」** 恢复一屏清爽两栏布局。
+  - [仅管理] **网页端一键极限压测与单实例调度**：新增 `lib/services/bench-runner.mjs` 及超管接口 `GET /api/admin/system/bench`、`POST /api/admin/system/bench/start`、`POST /api/admin/system/bench/stop`（同步登记路由目录与审计词典 `system.bench_run`），支持直接在网页端发起隔离临时目录极限压测、实时滚动查看各档进度日志、随时中止并在完成后自动更新仪表盘满刻度。
+  - [仅管理] **修复 macOS 主机内存占用偏高假告警**：`host-metrics.mjs` 在 `darwin` 下改用异步 `vm_stat` 统计可回收页（`free + inactive + speculative + purgeable`），与 Linux `/proc/meminfo` `MemAvailable` 一致排除系统文件页缓存，消除空闲主机误报 `99%` 红色告警。
+- **[2026-12-16 21:42:37] [仅管理] 上线主机实时负载与容量占用仪表盘及零依赖极限探顶压测套件（`npm run bench`）**：
+  - [仅管理] **主机轻量采样器与容量基准历史对比**：新增 `lib/services/host-metrics.mjs` 与超管路由 `GET /api/admin/system/metrics`、`PUT /api/admin/system/capacity-baseline`、`DELETE /api/admin/system/capacity-baseline/:id`（同步登记 `route-catalog.mjs` 与中文审计动作 `system.capacity_baseline`），每 2 秒极轻采集整机 CPU（拆分 QuizSprint 单核与同机其他服务占比）、整机/进程内存、事件循环 P95 延迟、实时 RPS/出网 Mbps 与活跃在线/考场人数，保留 60 秒趋势与最近 12 次压测历史基准便于多服务主机扩容复测对比。
+  - [仅管理] **纯 SVG 实时仪表盘与内置极限探顶压测**：在「系统与维护 → 更新与灾备」顶部新增「主机实时负载与容量占用仪表盘」（4 组自适应绿/黄/红环形刻度盘 + 60 秒双折线趋势 + 3 秒静默局部刷新 + 压测 JSON 一键粘贴校准弹窗）；新增零外部依赖压测脚本 `scripts/load-test.mjs` / `scripts/load-test-runner.mjs`（`npm run bench`），支持在独立临时数据目录自动探顶集中登录峰值、日常稳态刷题极限与集中开考/草稿/交卷写尖峰，自动输出多档带宽折算结论与可直接回写仪表盘的容量基准 JSON。
+- **[2026-12-16 21:13:10] [仅管理] 上线三层升级维护不可用页与管理员「服务可用性总闸」一键控制**：
+  - [仅管理] **管理员服务状态一键总闸**：新增 `PUT /api/admin/service-mode`（自动记录 `service.mode_change` 中文审计日志）并扩展维护策略模型（新增 `title` 主标题、`eta` 预计恢复时间与 `startedAt` 起始时间，同步至 `/health?probe=1` 轻量状态透出）；在「系统与维护 → 更新与灾备」顶部新增「服务可用性控制」卡片，支持一键切换 **正常运行 / 只读保护 / 停服维护**、快捷场景预设、东八区预计恢复时间选择、**一键预览维护页**及 Nginx/Caddy 反代 502/503 静态兜底配置复制，与安全中心实时单源头同步。
+  - **三层无缝维护与重连体验**：新增零外部依赖单文件静态兜底页 `public/maintenance.html`（自适应浅色/护眼/深色主题，自动轮询 `/health?probe=1` 并在服务恢复且退出维护后自动重进，供反代零 `502` 兜底）；新增应用内 `public/js/features/shell/service-status-overlay.js`，停服维护期间为非管理员展示精致全屏维护落地页（保留管理员登录入口与自动恢复检测），在线学员遇到升级重启 `502/503/504` 时平滑弹出自动重连遮罩且完整保留当前页面草稿。
+- **[2026-12-16 20:52:30] [仅管理] Prompt v1.0.0 最终措辞精修并正式冻结**：在 [device-prompt.mjs](../lib/services/device-prompt.mjs) 与 [device-profile-prompts.js](../public/js/views/users/device-profile-prompts.js) 开头增补总优先级原则（准确性、不虚构与合法 JSON 优先于候选数量与字数）、收紧高置信度判定（要求明确型号标识与其他核心证据一致且无重大未解释矛盾）、修正内存分档近似值双向误差表述，并统一 `riskNote` 四态前缀与技术特征/安全风险区分规范，同步补齐单测断言。
+- **[2026-12-16 20:23:43] [仅管理] 设备建档工程体系闭环升级（Prompt v1.0.0 最终 6 条规范、人工确认锁定防覆盖、识别历史版本与批量漏报一键重试）**：
+  - **Prompt v1.0.0 最终 6 条规范化收口与 Schema 强校验**：在 [device-prompt.mjs](../lib/services/device-prompt.mjs) 与 [device-profile-prompts.js](../public/js/views/users/device-profile-prompts.js) 补齐第 12~17 条规则（候选匹配度三级细则、官方标准化机型命名、联网核实来源可追溯、风险四态区分、联网搜索隐私最小化与批量输出预算控制）；后端 `device-intel.mjs` 扩充常见 NVIDIA RTX 30/40 系 PCI ID 本地解码并升级 Schema 强校验（拦截模板占位符入库、归一化 `category` 枚举、剔除重复/占位候选与非标量字段）。
+  - **识别历史版本留痕、人工确认锁定与批量漏报局部重试**：为 `device_profiles` 表幂等增量扩展 `verified` / `verified_by` / `verified_at` / `prompt_version` / `history_json` 字段，新增超管路由 `PUT /api/admin/device-profiles/:deviceId/verify`（同步登记 `route-catalog.mjs` 与 `audit-logs-panel.js` 审计中文词典 `device_profile.verify`）；每次更新机型前自动留存最近 12 次历史快照，在完整研判报告弹窗展示「人工已确认」「Prompt 版本」「查看识别与修正历史」及一键锁定/解锁操作；已人工确认机型在批量/站内 AI 研判时自动跳过防误覆盖（返回 `protectedDeviceIds`）；批量建档工作台在 AI 漏报部分记录组时保留工作台并提供一键「仅勾选漏报 N 组并复制重试模板」局部重试，同步补全 `tests/device-profiles.test.mjs` 全链路回归测试。
+- **[2026-12-16 20:07:05] [仅管理] 正式定版 QuizSprint Device Profile Prompt v1.0.0 Stable（证据来源层级、未知回退与聚合边界收口）**：
+  - 在后端 [device-prompt.mjs](../lib/services/device-prompt.mjs) 与前端 [device-profile-prompts.js](../public/js/views/users/device-profile-prompts.js) 第五节末尾追加第 9~11 条规则并将版本常量定版为 `v1.0.0`：明确区分客户端原始采集值、采集器解析结果、规则分类标签与数学推算值（同步将提示词行标明为「采集器解析系统/浏览器（非独立硬件证据）」）；明确极端缺失数据下允许 `primaryModel`/`brand` 填「未知」、`category` 填「其他」、`confidence` 填「低」、`candidates` 置空数组；明确多记录聚合特征分组的代表记录不代表组内全部历史记录，并在 `tests/device-profiles.test.mjs` 补齐极端缺失回退单测。
+- **[2026-12-16 20:02:45] [仅管理] 定稿 QuizSprint Device Profile Prompt v1.0（冻结基础版）并加固硬件字段防提示词注入清洗**：
+  - 在后端 [device-prompt.mjs](../lib/services/device-prompt.mjs) 与前端 [device-profile-prompts.js](../public/js/views/users/device-profile-prompts.js) 单条及批量提示词中统一追加「五、补充识别与可靠性规则」（8 条）：覆盖多证据冲突保矛盾降置信度、禁止以推断机型反证未知硬件防循环论证、macOS Retina/HiDPI 与 UA Reduction 正确解读、跨设备形态可行性与 `category="其他"` 回退、规格来源优先级与禁假称联网验证、`candidates.match` 与 `confidence` 语义解耦、防硬件字段提示词注入及浏览器版本/推荐长度去僵化；同时在程序层新增 `sanitizePromptField` 对全部不可信客户端硬件字段执行换行单行化与三重反引号转义，并在 `tests/device-profiles.test.mjs` 补齐终版规则与防注入回归测试。
+- **[2026-12-16 19:56:33] [仅管理] 设备建档高精度采集（v2）、动态证据权重与批量导入前完整性校验升级**：
+  - **P0 采集精度、三态缺失区分与 P1/P2 探针增强**：`client-hardware.js` 与 `device-telemetry.mjs` 升级为 `metaVer: 2`（同步升级会话缓存键至 `qs_client_hw_cache_v2`），将 `dpr` 精度由 2 位扩展至 4 位小数（彻底兼容 `1.125 / 1.25 / 1.3333 / 1.75` 等缩放档位并避免历史 1 位小数舍入导致分辨率误判）；放宽 `WebGL` 渲染器字符串上限至 `280` 字符防截断；新增低/高性能双电源偏好异构 GPU 探测（`gpuAlt`）辅助识别混合显卡笔记本；升级刷新率探针为 18 帧去热身与去离群中位数采样；服务端保留 `hdr` / `webdriver` 布尔三态以严格区分「未采集 / 不支持 / 明确检测为否」，并在快照与提示词中附带采集时间与采集器版本。
+  - **动态证据权重、历史数据兼容与批量工作台完整性护栏**：单条与批量提示词统一追加「四、数据兼容与批量校验规则」（Windows/Linux 与 Android/iPhone/iPad 按设备类型动态调整证据权重、兼容历史 DPR 1 位小数舍入误差与不同版本 Chromium 内存报告档位、WebGL/PCI ID/WebGPU 同源去重、严禁按硬件签名擅自合并物理设备、禁止通用 Windows 机型凑数与 JSON 省略号截断）；批量建档工作台默认勾选调整为推荐值 **10 组**（提供 `前 5 / 10 / 15 组` 快捷按钮与超 15 组截断提醒），并实现前后端双重导入前完整性校验（实时核验预期数量、缺失 `deviceId`、非本批拼错 ID、重复 ID 与置信度枚举），同步在 `tests/device-profiles.test.mjs` 补全回归单测。
+- **[2026-12-16 19:42:31] [仅管理] 安全中心设备建档研判提示词体系升级、站内 AI 全字段透传与语音家族归类修复**：
+  - **AI 设备研判提示词证据分级与非误导语义重构（兼容 v1 建档结构）**：新增单源头提示词模块 `lib/services/device-prompt.mjs` 与 `public/js/views/users/device-profile-prompts.js`，统一单台复制、站内 AI 研判与批量研判规则——明确区分「浏览器观测值 / 硬件规格推断 / 整机型号推断」并按强/中/弱证据分级，要求考虑外接显示器（含合盖仅外接单屏）、屏幕更换/缩放与刷新率采样误差、混合显卡/eGPU/直通及 Chromium 147+ 高内存档位（16GB/32GB），避免把可变显示参数当作排除原厂机型的硬门槛；明确 `confidence` 代表整机型号置信度并支持空候选数组 `[]` 通用名称建档；同步将提示词与硬件明细弹窗中易误导字段表述规范为「推算当前显示像素」「DPR（系统缩放与页面缩放未独立验证）」「扩展多屏状态：未检测到」「估算刷新率」「当前报告触控点数」「浏览器报告内存档位」「WebGL 当前渲染器」「浏览器报告的硬件解码能力」与「浏览器硬件特征签名」。
+  - **站内 AI 字段漏传、Windows Edge 语音误报与建档展示细节修复**：修复 `POST /api/admin/device-profiles/identify` 重组硬件快照时遗漏 `osFonts` / `voiceFamily` / `storageQuotaGb` / `incognitoHint` / `jsHeapLimitMb` / `gpuMaxRb` / `httpVersion` / `secFetch` 等 18 项字段的问题；重构 `public/js/core/client-hardware.js` 语音家族归类函数 `classifyVoiceFamily` 改为逐条判定并优先识别 Microsoft/Google/Linux，根治 Windows Edge 在线语音（如 `Microsoft FlorianMultilingual` 误中 `Flo`）被错标为 `Windows/Apple` 的缺陷；过滤低置信度泛化档案避免污染近似硬件参考，同步修正前端粘贴预览数组解包与置信度分色、报告规格卡语义标签及 0 候选悬停卡文案，并在 `tests/device-profiles.test.mjs` 补全全链路回归单测。
+- **[2026-12-16 18:47:15] 全站微交互与现代动效体系系统性升级与单源头规范收口**：
+  - **统一动效令牌、全站浮层/弹窗自然进退场与「精简动效」开关**：在 `ui-tokens.css` 收口四档时长令牌（`90ms / 140ms / 200ms / 280ms`）与四条标准缓动曲线，并新增 `public/js/ui/motion.js` 统一提供竞态安全进退场（`showAnimated` / `animateOutAndHide` / `animateOutAndRemove`）、方向感知 `transform-origin`（`applyFloatingMotion`）与可打断单次动效原语；全站动态与静态模态框、下拉选单、日期选择器、输入联想、Spotlight 搜索、操作菜单、60ms 悬浮卡、即时 Tooltip、外观调色抽屉、题库选科器、搜题历史下拉、搜题 AI 解答卡、刷题偏好浮窗、消息浮窗、AI 助教抽屉、考场防作弊锁屏、顶栏通告关闭、文档移动抽屉与 Toast 全面实现沿触发方向轻盈弹出与平滑退场，消除 `hidden` 生硬闪现与退场期间快捷键误拦截；外观浮窗新增「界面动效（流畅动效 / 精简动效）」开关（支持云端同步与 0ms 首帧预同步），同步遵循 `prefers-reduced-motion: reduce` 无障碍降级并联动暂停骨架扫光与公告跑马灯，同步将全站公共控件、进度条、分隔手柄（改为 GPU `scaleY` 零重排）与浮层样式表剩余硬编码过渡时长统一收敛至单源头令牌。
+  - **页面路由、页签滑移与核心学习微交互精修**：补齐缓存命中跨路由轻淡入、折叠块 `<details>` 展开与箭头同步动效、以及 `.qs-tabs` / `.qs-seg` / 辅助栏 / 统计微页签 / 实验分段条 / 外观分段条的胶囊滑移指示与学习中心（`.learn-top-tabs`）、个人中心（`.acct-top-tabs`）、题库与考试分类（`.banks-cat-tabs`）的 2px 主题色下划线 GPU 滑移指示（免疫点击后水平滚动错位并跳过语义彩色开关胶囊）；在线刷题与正式考场逐题模式补齐不阻塞连按的 140ms 方向感切题入场、收藏/斩题图标 SVG 弹簧反馈、背题遮罩模糊到清晰的柔和揭晓、沉浸顶栏滑入及进度条平滑推进；修复刷题作答后同题收藏/斩题触发题干重建、答题卡弹窗叠加确认框按 `Esc` 穿透双关、答题卡跳题硬隐藏以及成绩弹窗内筛选/切错题重播整卡入场动画的细节缺陷；全面打磨按钮按压、卡片悬停浮起、复选对勾与单选内核轻弹、滑动开关阻尼与重复提交可重放的表单校验红框轻抖反馈。
+  - [仅管理] **管理工作台浮层/侧栏/批量底栏动效收口与协作规范沉淀**：为试题管理、组织与学员与项目规划（原地增量更新勾选态，消除连勾重播与硬消失）的批量操作底栏、超管「规划」浮窗与右侧详情检查器抽屉（`.qti-host` 侧向滑入滑出）、内联新建栏与筛选/撤销条、批量导题来源/结果提示条、系统维护在线考试选择器面板以及组织架构拓扑图右键/导出/搜索浮层补齐平滑进退场，为安全中心（含防护策略面板）、批量开号弹窗、组织与学员、系统维护及项目规划子面板补齐内容柔和淡入，修复重复打开通告与实验弹窗直接移除节点跳过清理回调的问题；将全站动效令牌、浮层原语与 GPU 合成层性能红线沉淀至 `AGENTS.md`、`.agents/skills/quizsprint-feature/SKILL.md` 与 `docs/ARCHITECTURE.md`，同步更新内置使用文档与 `docs/USER_GUIDE.md`，并完善 `tests/motion.test.mjs` 全覆盖回归单元测试。
+- **[2026-12-16 17:04:17] 全站 17 路由 0ms 骨架一致性收口、首屏启动模块链减重与全链路高频读写性能精修**：
+  - **17 路由真 0ms 首帧骨架全覆盖与壳层竞态修复**：补齐 `theme-boot.js` 对考试列表/网格、搜题中心、学习中心、排行榜、个人中心与关于页等全站页面专属首帧骨架，修正移动端消息中心双栏骨架隐藏方向；修复路由快切与权限重定向时复用到旧路由骨架的问题，修复未登录访客与模拟考配置页误触发刷题沉浸态隐藏顶栏的缺陷；题库中心首次渲染同步读取新鲜考场缓存消除顶部横幅微跳动，个人中心缓存每日目标状态消除切回页签二次加载闪烁，并修复跨库「我的学习」中仅位于模糊/待复习队列的题目偶发漏查问题。
+  - **首屏模块瘦身与大题库/考场渲染提速**：抽离轻量 `easter-store.js` 将彩蛋图鉴 UI 移出首屏静态依赖，将日期选择器与联想增强器改为首次命中 DOM 按需懒加载，延迟构建隐藏态外观抽屉并异步同步站点图标，首屏关键静态模块缩减 44.8 KB；将模拟考交卷 SRS 更新改为单次批处理（消除大题库交卷高复杂度集合拷贝），题库中心单帧复用统计计算，正式考场整卷答题改用卡片哈希索引与单容器事件委托。
+  - [仅管理] **管理路由 0ms 骨架补齐、后端热点排序零临时表、高热写瘦身与轮询接口 ETag 304 全覆盖**：补齐试题管理、批量导题、组织与学员、安全中心、系统与维护等管理页 0ms 首帧专属骨架；将登录轨迹与 API Key 审计的时间索引幂等升级为升序方向，使 `ORDER BY created_at DESC, rowid DESC` 保留同秒确定性排序的同时直接逆序扫描索引、彻底消除临时排序；为 `POST /api/user/progress` 增设 `?slim=1` 轻量写回通道（跳过高频刷题落库后无用的全量进度反序列化回传，保持旧调用方 100% 兼容）；批量导题、批量改题与考场交卷预编译语句外提至循环外，启动聚合复用已加载安全策略；为私信聊天轮询（`/api/messages/thread/:peerId`）、未读数、在线会话轮询（`/api/admin/sessions`）、遥测看板轮询（`/api/admin/telemetry/overview`）、个人会话/登录历史/进度/学习目标与考场/考情分析补齐弱 `ETag` 304 协商缓存并完善题库/搜题/路由表 `apiKeyId` 隔离，同步在 `tests/perf-deep-opt.test.mjs` 扩充全量回归测试。
+- **[2026-12-16 16:31:23] 真 0ms 零白屏骨架屏升级、首屏载荷瘦身 94% 与前后端全链路深度性能优化**：
+  - **真 0ms 首帧预同步与骨架形态对齐**：在 `theme-boot.js` 中通过 `MutationObserver` 于 HTML 解析出主容器瞬间（早于全部 ES Module 依赖下载）即注入贴合路由布局的轻量专属骨架，并同步修正考场专注态标题、沉浸态零内边距与顶栏右侧消息/头像占位防抖动；校准题库中心/在线考试列表与网格骨架、刷题侧栏折叠与沉浸通栏骨架、学习中心与个人中心骨架形态，修复交叉淡出覆盖层在沉浸态与移动端下的内边距偏移与层级穿透；消除个人中心与文档中心的二阶段加载闪烁，同步修复移动端消息中心双栏溢出。
+  - **大题库高频交互与长列表减负**：顺序刷题翻页进度持久化升级为 250ms 防抖（切页与卸载自动冲刷），跳过非章节模式冗余统计并将进度计算改为单遍无分配循环；考场填空与简答题输入新增 180ms 防抖（失焦及离开页面自动刷盘）；题库中心切换选中改为原地高亮更新；学习统计热力图改为容器事件委托（消除数百个独立监听），全站搜题补齐路由切换请求中止。
+  - [仅管理] **首屏载荷瘦身 94%、全链路缓存与 10 项数据库深层热点索引**：新增 `GET /api/site/changelog` 按需拉取完整更新日志与管理员徽标（带弱 ETag 304 与角色隔离），将首屏 `GET /api/bootstrap` 更新日志精简为近期一级摘要（保留 100% 一致的未读提醒计算，载荷由 94~205 KB 压降至 5~12 KB）；补齐管理顶栏「规划」与窄屏管理按钮 0ms 防抖动及「组织与学员」子页签离屏预载消除空白闪烁；为 `theme-boot.js` 启用内容哈希 `immutable` 缓存、收紧 `app-bundle.css` `immutable` 精确版本校验、扩容静态资源 LRU 内存缓存至 320 项并削减冗余 `existsSync` 系统调用；引入请求级鉴权缓存（消除单次请求重复查库）、将用户反馈建表检查改为按实例一次性执行、复用组织树消除考场列表 N+1 查询，并为设备机型档案索引增加写失效短缓存；将弱 ETag 304 协商缓存扩展至 `/api/user/submissions`、`/api/admin/users`、`/api/admin/orgs`、`/api/admin/audit-logs`、`/api/admin/login-logs`、`/api/admin/feedback`、`/api/user/feedback`、`/api/messages`、`/api/messages/conversations`、`/api/admin/todo/workspace`、`/api/roadmap`、`/api/admin/device-profiles` 与 `/api/exams/:examId/submissions`（补齐 `apiKeyId` 隔离防串缓存）；补齐登录日志、用户反馈、设备档案、邀请码、考试列表、高频错题、API Key 审计、组织学员、活跃会话与组织名称共 10 项缺失复合索引，消除临时排序与重启重复全表扫描；试题管理页改为折叠详情按需渲染与原地展开、组织管理员弹窗搜索改为防抖局部刷新（根治打断中文输入法）且安全策略检索补齐防抖，同步新增 `tests/perf-deep-opt.test.mjs` 全覆盖回归单测。
+- **[2026-12-16 16:02:55] 全链路极速启动、零闪烁过渡与高频大列表渲染深度优化**：
+  - **首屏模块链瘦身与真平滑淡出淡入衔接**：将首屏非关键浮窗与彩蛋/诊断/AI 配置模块改为按需或空闲期懒加载，显著缩减首屏 JS 加载体积；修复沉浸刷题、专注考场与管理子栏在页面刷新首帧短暂闪烁的时序缺陷；骨架屏切向真实视图时升级为柔和叠层淡出 + 轻柔上浮淡入（自动遵循 `prefers-reduced-motion` 无障碍设置）；使用文档首次进入合并目录树与默认首篇为单次请求，并在切章等待时展示正文专属骨架屏。
+  - **千题级题库与跨库学习页流畅度跃升**：修复携带取消信号的页面请求意外绕过前端内存缓存的瓶颈，让学情统计、排行榜、在线考试、学习中心与文档中心高频切换秒级命中缓存；在线刷题补齐题号哈希索引（消除千题级保存笔记与单题更新的线性扫描）并实现单格原地增量更新；学习中心采用事件委托、勾选原地更新与折叠详情按需展开，大题单滚动与勾选更轻快；题库选科器与日志检索补齐防抖。
+  - [仅管理] **后端热点查询瘦身、内存短缓存与协商缓存扩面**：新增单源头轻量投影 `lib/stores/exam-list.mjs`，在数据库侧直接统计考卷题量并读取防作弊配置（消除 `GET /api/exams` 全量试题快照反序列化与逐场安全元数据 N+1 查询）；`GET /api/bootstrap` 同步聚合未读站内消息数与考试列表并预热前端缓存（登录后首屏请求由 3 轮压降至 1 轮），超管自动更新探测延迟至首屏就绪后执行；系统与维护页面改为按当前页签按需加载（首屏接口请求由 9 个降至 3 个）；安全中心离屏挂载等待态势栏与遥测面板就绪后再平滑切出骨架；安全策略/IP 规则引入短周期写失效内存缓存（消除热路径重复查库），题库/学科列表改写为单遍聚合查询，规划文档预览与帮助文档正文补齐按 `mtime` 失效的内存缓存；将弱 `ETag` 304 协商缓存扩展至 `/api/search`、`/api/user/learning-items`、`/api/admin/routes` 及公开文档配图（非公开管理配图继续强制 `private, no-store`），同步在 `tests/perf-skeleton-bootstrap.test.mjs` 补齐回归单测。
+- **[2026-12-16 15:07:58] 逐页骨架屏体验精修与前后端高频链路深度性能优化**：
+  - **骨架卡片样式修复与全路由真零闪烁衔接**：修复骨架卡片样式类名失配导致卡片占位缺少边框与圆角的问题；重构搜题中心、消息中心与使用文档中心（目录树与指定正文并行拉取）首屏加载时序，彻底消除同步清空骨架屏与“正在加载文档…”二段式闪烁。
+  - **大题库刷题答题卡增量更新与高频搜索防抖**：在线刷题答题卡改为原地增量更新（作答与切题不再重建千题级题号按钮）；考场答题卡状态同步从嵌套扫描压降至单遍更新；题库中心与在线考试列表检索补齐防抖，大题库与长列表操作更顺滑。
+  - [仅管理] **管理后台骨架与防抖精修、静态服务零重复 IO、ETag 304 扩展与数据库深层热点索引**：优化安全中心离屏挂载保留专属骨架，并为试题管理（缓存全库去重指标）、批量导题解析预览（提交/预检自动冲刷）、项目规划与安全/审计检索补齐 `120~160ms` 输入防抖；`static-server.mjs` 与 `static-cache.mjs` 为 CSS 合并器与启动依赖扫描器补齐短周期 `stat` 缓存（消除单次 HTML 请求 87 次同步磁盘 `statSync`）、内容哈希 CSS 启用 `immutable` 缓存、升级 `safePathCache` 为 LRU 并加固注释过滤与弱 ETag 比较；`http-etag.mjs` 修复 CORS `Vary` 头被覆盖缺陷并消除 200 响应二次 `JSON.stringify`，将弱 ETag 304 协商缓存扩展至 `/api/orgs`、`/api/exams`、`/api/stats`、`/api/stats/detail` 与 `/api/ranking`；`version.mjs` 与 `docs-routes.mjs` 增加按 `mtime` 自动失效的更新日志与文档清单内存缓存；补齐用户、登录日志、私信收件箱、每日学情与考场同 IP 共 9 项复合索引，消除私信会话 N+1 查询、统计页冗余排行榜查询及每次登录全表裁剪开销，同步扩充 `tests/perf-skeleton-bootstrap.test.mjs` 回归单测。
+- **[2026-12-16 14:41:38] 全站零白屏逐页专属骨架屏、首屏极速加载与流畅交互升级**：
+  - **0ms 首帧壳层同步与 17 路由专属骨架屏**：刷新页面或慢速切换路由时不再出现空白空壳、顶栏导航错位高亮或沉浸刷题模式顶栏闪现；为题库中心、在线刷题（含沉浸态）、在线考试（含考场双栏）、搜题中心、学习统计、排行榜、个人中心、使用文档与移动端等全部页面定制了高度贴合真实布局的专属骨架屏，全面适配 18 套浅色/护眼/深色主题与 `prefers-reduced-motion` 无障碍降级。
+  - **平滑衔接与极速防闪烁**：骨架屏就绪后以柔和淡出与轻量上浮淡入平滑过渡至真实页面；命中本地缓存极速返回（`< 60ms`）时不强行闪现骨架，兼顾快慢网络体验。
+  - **刷题与大题库流畅度提升**：优化长题库答题卡切换与事件响应、增加公式/富文本渲染有界缓存、排行榜搜索防抖及全站非首屏配图异步懒加载，大题库翻页与长列表滚动更轻快。
+  - [仅管理] **前后端全链路性能重构（聚合启动 + 静态内存压缩缓存 + 协商缓存 + 热点索引）**：新增首屏聚合接口 `GET /api/bootstrap`（同步纳入强改密、维护模式白名单与活跃考场防作弊锁隔离，并登记至 `route-catalog.mjs`），与首屏视图按需加载并行执行以消除 4 级串行启动瀑布；`static-server.mjs` 新增按 `(path, mtimeMs, size, encoding)` 自动失效的静态文本 LRU 内存压缩缓存与核心启动模块 `<link rel="modulepreload">` 自动注入；为题库/试题、学科、站点信息与文档中心等高频只读接口补齐按权限角色严格隔离的弱 `ETag` + `If-None-Match` 304 协商缓存（带 `private, no-cache` 与 `Vary`）；为高频查询大表补齐 7 项缺失复合索引以消除全表扫描与临时排序，同步补充 `tests/perf-skeleton-bootstrap.test.mjs` 与 `tests/markdown.test.mjs` 回归单测。
+- **[2026-12-16 14:16:17] [仅管理] 前端 UI 单源头体系终极规范沉淀、全站层级令牌收口、分段原语全量迁移与增强器运行时单测补盲**：
+  - **全站 `z-index` 层级阶梯终极收敛与历史死样式清理**：在 `public/css/ui-tokens.css` 补齐 `--qs-z-lock(980)`（置于 `popover-panel(960)` 与 `modal(1000)` 之间，确保考场锁屏彻底覆盖顶栏/待办/消息浮窗且不遮挡确认弹窗）、`--qs-z-watermark(9990)` 与 `--qs-z-blind-watermark(9995)` 令牌，并将全站 9 处业务浮层/下拉/锁屏/水印硬编码层级（`appearance-drawer.css`、`todo-float.css`、`security.css`、`main.css`、`mobile.css`、`admin.css`、`subjects.css`、`practice-extra.css`、`todo-workspace.css`）统一收口至 `--qs-z-*`；清理 `ui-controls.css` 47 行已退役的历史裸 `.switch-row input` 兼容样式与 `appearance-drawer.css` 死样式 `.cl-auto-pop-toggle`。
+  - **模态全局委托、局部浮层收口与分段原语全量落地**：升级 `public/js/ui/dialog.js` 的 `initGlobalModalDismiss` 统一委托托管遮罩内的 `[data-modal-close]` 按钮关闭（带防递归与 `lockDismiss` 保护），为 `exam-modals.js` 补全 `signal` 自动收尾并清理全仓 4 处已废弃 `.modal-mask` 选择器；将组织架构图右键菜单（`org-graph-overlays.js`）定位迁入 `computeFloatingPos`、文档移动端抽屉 `Esc` 增加弹窗共存保护、`site-shell.js` 打开更新日志改用 `notifyPopoverOpen` 互斥；增强 `primitives.js` 的 `renderSegmentedHtml` 支持 `id`/`btnClass`/`wrapAttrs`/`item.attrs` 覆写并将全仓 15 个业务视图手写 `.qs-seg` 统一迁入单源头原语（同步采用 `public/js/ui/index.js` 聚合导入），同时补齐 12 个模块 23 处纯符号/图标按钮的静态 `aria-label` 无障碍标签。
+  - **第 11 道静态防退化门禁、协作文档同步与核心增强器运行时单测补盲**：在 `scripts/repo-ui-checks.mjs` 新增 `[CSS_Z_TOKEN_HIGH]` 护栏永久拦截 `ui-tokens.css` 之外硬编码 `z-index >= 500` 魔数并同步沉淀至 `AGENTS.md`、`.agents/skills/quizsprint-feature/SKILL.md` 与 `docs/ARCHITECTURE.md`；新增 `tests/ui-enhancers-runtime.test.mjs` 补齐 `dialog.js` 全局关闭委托、`search-suggest.js`、`form-validation.js`、`datalist-enhance.js`、`tooltip.js`、`org-picker.js` 级联筛选、`surfaces.js` 与 `markdown.js` 的真实 DOM 运行时回归单测。
+- **[2026-12-16 13:52:48] [仅管理] 前端 UI 单源头底座精修、全仓剩余灯箱/弹窗收口、超长函数清零与门禁/单测/文档全闭环**：
+  - **公共 UI 底座全部 22 模块零超长函数与边界加固**：拆瘦 `search-suggest.js`（原 247 行 `attachSearchSuggest` 拆为高内聚辅助函数并补齐触屏指针防 `blur` 抢关保护）、`hover-card.js`、`control-enhancer.js`、`controls.js`、`markdown.js` 与 `qrcode-svg.js`，使 `public/js/ui/` 全部 22 个模块所有函数均控制在 `≤ 50` 行；`dialog.js` 的 `openConfirmDialog` / `openFormDialog` / `openImageLightbox` 全面复用 `bindModalBackdropClose` 并支持可选 `signal` 随路由切换自动关闭，灯箱白名单扩充至 `/api/docs/asset/`；`org-picker.js` 的 `mountOrgTreeMultiPicker` 新增重复挂载自动防重与 `signal` 清理；补齐 `public/js/ui/index.js` 对 Markdown、离线二维码与日期/联想/校验纯函数的全量聚合导出，统一补齐 `dialog.js` / `icons.js` / `qrcode-svg.js` JSDoc 与 6 个核心 UI CSS 文件的完整层叠顺序/层级阶梯注释。
+  - **业务侧最后遗留灯箱、共享遮罩与 `Esc` 穿透缺陷清零**：将文档中心自建 `#docs-lightbox`（手写裸遮罩 `click` 与 `Escape` 监听）收口至 `openImageLightbox`，同步清理 `docs.css` 32 行重复灯箱死样式；修复 PERT 交互实验节点浮窗（`pert-lab.js`）按 `Escape` 未阻断传播导致误关外层实验弹窗的缺陷；将 `manage-quality-modal.js` 收口为 `createModalBackdrop`，为 `exam-modals.js`、`exam-submissions-modal.js`（修复遮罩/切路由关闭时联想浮层残留）、`easter-catalog.js`、`update-notice.js` 与 `site-shell.js` 共享静态遮罩全面接入 `bindModalBackdropClose`。
+  - **静态门禁升级、协作文档对齐与单测盲区清零**：在 `scripts/repo-ui-checks.mjs` 新增第 10 道零误报护栏 `[UI_UNMANAGED_MODAL]` 永久拦截未托管的动态 `.modal-backdrop` 创建；同步修正 `AGENTS.md`、`docs/ARCHITECTURE.md` 与 `.agents/skills/quizsprint-feature/SKILL.md` 中的视图计数、路由树、目录清单与门禁说明；在 `tests/ui-foundation.test.mjs` 与 `tests/ui-runtime.test.mjs` 补全 `createControlObserver`、`filterDatalistOptions`、`menu.js`、`surfaces.js` 嵌套互斥、`form-validation.js` 焦点转发、`tooltip.js` 解析、`qrcode-svg.js`、`org-picker.js` 重复挂载防重、`dialog.js` `signal` 自动收尾与全仓 38 个业务弹窗/灯箱回归测试。
+- **[2026-12-16 13:33:09] [仅管理] 前端 UI 单源头体系全仓闭环清扫（剩余 15 处弹窗全面托管、持久遮罩 `reusable` 支持、超长函数拆瘦与 `[UI_RAW_MODAL_CLOSE]` 门禁加固）**：
+  - **模态遮罩原语补齐持久复用态与全仓零遗漏收口**：为 `public/js/ui/dialog.js` 的 `bindModalBackdropClose` 新增 `reusable: true` 选项以支持静态隐藏复用遮罩反复开合且仅在视图卸载 `signal` 时解绑；将全仓剩余 12 个动态弹窗模块（`announcement-center.js`、`diagnostics.js`、`se-lab-modal.js`、`system-feedback-card.js`、`device-hardware-modal.js`、`device-profile-modal.js`、`device-profile-report-modal.js`、`org-panel.js`、`session-group-modal.js`、`user-history-modal.js`、`users-batch-modal.js`、`users-view.js`）统一迁至 `createModalBackdrop`，并将 3 处持久复用遮罩（`ai-drawer.js`、`practice-view.js` `#ai-chat-modal`、`exam-room-view.js` `#er-sheet-modal`）迁至 `bindModalBackdropClose(..., { reusable: true })`，彻底清零全仓最后 11 处无 `mousedown` 防拖选校验的裸遮罩 `click` 与 16 处手动 `._closeModal` 赋值。
+  - **公共 UI 底座超长函数拆瘦与防退化门禁升级**：拆瘦 `dialog.js`（`renderFieldHtml`）、`nice-select.js`（`openMenu`）与 `org-picker.js`（`mountCascadeOrgFilter`）全部核心函数至 `≤ 50` 行结构上限；在 `scripts/repo-ui-checks.mjs` 新增第 9 道零误报门禁 `[UI_RAW_MODAL_CLOSE]` 永久拦截 `dialog.js` 之外私写 `._closeModal =`，同步沉淀至 `AGENTS.md`、`.agents/skills/quizsprint-feature/SKILL.md` 与 `docs/ARCHITECTURE.md`，并在 `tests/ui-foundation.test.mjs` 与 `tests/ui-runtime.test.mjs` 补全 `reusable: true`、新门禁正反断言与全仓 26 个弹窗托管回归测试。
+- **[2026-12-16 13:12:47] [仅管理] 前端 UI 单源头体系终极收口（全仓弹窗托管、最后 3 处实验裸复选框清零、开关行收敛、静态门禁与运行时单测补全）**：
+  - **11 处业务弹窗统一托管至 `dialog.js` 遮罩原语**：将 `system-announcement-modal.js`、`org-policy-modal.js`、`device-profile-batch-modal.js`、`security-posture-bar.js`、`security-relation-modal.js`、`telemetry-monitor-panel.js` 收口为 `createModalBackdrop`，将复用静态遮罩的 `changelog-modal.js`、`question-editor-modal.js`、`import-view.js`、`watermark-scanner-modal.js`、`account-data.js` 收口为 `bindModalBackdropClose`，彻底消除叠层按 `Esc` 双关、拖选文本移出遮罩误关及关闭时跳过 `AbortController.abort()` 导致的全局监听泄露。
+  - **全仓裸 `checkbox`/`radio` 彻底清零与开关设置行/死样式收敛**：将交互实验模块（`dfd-decision-labs.js`、`pert-lab.js`）最后 3 处手写 `<input type="checkbox">` 迁至 `controls.js` 的 `renderCheckboxHtml`；将个人中心偏好与数据重置（`account-view.js`、`account-data.js`）及规划工作台（`todo-insights.js`、`todo-inspector.js`）重复手写的开关设置行收敛为 `renderSwitchHtml({ variant: "row" })`，同步清理 `about.css`、`todo-workspace.css` 重复开关行布局规则与 `views.css` 已失效的 `.bank-card:has(.dropdown-menu)` 死样式。
+  - **静态防退化门禁、协作规范与运行时单测闭环**：在 `scripts/repo-ui-checks.mjs` 新增 `[UI_RAW_CHECKBOX_RADIO]` 零误报强校验（拦截 `public/js/ui/controls.js` 之外手写 `<input type="checkbox|radio">`），同步沉淀至 `AGENTS.md`、`.agents/skills/quizsprint-feature/SKILL.md` 与 `docs/ARCHITECTURE.md`；新增 `tests/ui-runtime.test.mjs` 补齐 `icons.js`、`native-controls.js`、`dialog.js`（确认/表单/灯箱 URL 安全白名单）与 `hover-card.js` 运行时回归测试，并在 `tests/ui-foundation.test.mjs` 增补新门禁正反断言。
+- **[2026-12-16 12:54:08] [仅管理] 前端 UI 单源头体系深度闭环、全站浮层层级令牌化、弹窗关闭收口与静态门禁升级**：
+  - **全站 `z-index` 层级阶梯单源头化与遮挡根治**：在 `public/css/ui-tokens.css` 统一沉淀 `--qs-z-popover-panel(960)` → `--qs-z-modal(1000)` → `--qs-z-lightbox(1200)` → `--qs-z-menu-fixed(1315)` → `--qs-z-select(1320)` → `--qs-z-picker(1325)` → `--qs-z-hover-card(1350)` → `--qs-z-suggest(1380)` → `--qs-z-tooltip(1420)` → `--qs-z-toast(1450)` 层级变量，根治全屏组织拓扑图（65/90）、消息浮窗（原 1200）、学习下拉菜单（原 60）等压住模态弹窗（原 60）的层级冲突；将 `hover-card.js` 内联样式迁入 `ui-popovers.css` `.qs-hover-card` 并开放 `placement`/`align`/`className` 参数覆写。
+  - **模态遮罩原语与全仓残留手写控件清零**：在 `public/js/ui/dialog.js` 新增 `bindModalBackdropClose` / `createModalBackdrop`，收口 `about-view.js`、`banks-view.js`、`manage-quality-modal.js`、`todo-remote-modal.js`、`api-key-logs-modal.js`、`org-modals.js`、`scoped-keys-modal.js` 共 7 处未接入 `_closeModal` 的弹窗并消除私有 `createModalBox` 与 `Escape` 监听泄露；将 `org-graph-canvas.js` 的 `#og-search-list` 纳入 `bindFloatingDismiss`；新增 `public/js/ui/index.js` 聚合出口；将全仓剩余 6 处手写 checkbox、2 组手写 radio、7 处标准 `<details>` 折叠面板与 6 处手写 `.qs-btn--icon` 全部迁至 `controls.js`（清零 `renderRadioGroupHtml` / `renderDisclosureHtml` 零使用率），同步清理 `system-api-examples.js` 私有 `escapeHtml` 并为页脚版本号按钮补全中文提示。
+  - **CSS 底座去重、移动端回归修复与静态门禁增强**：合并 `ui-popovers.css` 内重复原生隐藏/触发器状态规则；修正 `search-suggest.css` 注释与 `!important` 矛盾、`motion.css` 裸 `input:focus-visible` 遗漏 `file`/`color` 排除以及 `mobile-views.css` 覆盖 `mobile.css` 导致刷题吸底栏与底部悬浮导航重叠的回归缺陷；清理 `.dp-chk`、`layout.css` 已失效旧移动端规则（瘦身至 455 行）及全站 12 处带容器前缀的裸 `input` 风险；升级 `scripts/repo-ui-checks.mjs` 将 `[CSS_BARE_INPUT]` 扩展至复合选择器并新增 `[CSS_DUPLICATE_RANGE]` 门禁，同步更新 `AGENTS.md`、`SKILL.md`、`docs/ARCHITECTURE.md` 与 `tests/ui-foundation.test.mjs` 回归单测。
+- **[2026-12-16 01:43:15] [仅管理] 前端 UI 控件体系全仓终检收口、残留业务浮层统一接管与静态门禁/行为单测补齐**：
+  - **浮层原语与 5 处业务浮层彻底闭环**：在 `public/js/ui/floating.js` 为 `bindFloatingDismiss` 新增 `isSamePopover` 钩子以消除 `menu.js` 手写互斥监听，清理 `hover-card.js` 冗余滚动监听，为 `search-suggest.js` 开启 `hashchange` 自动收起并导出 `scoreAndFilterItems`/`highlightMatch`；将顶栏用户菜单与外观抽屉（`app.js` / `appearance.js`）、题库科目选择器（`banks-view.js`）、规划筛选浮层（`todo-view.js`）、搜题历史下拉（`search-view.js`）及组织画布右键/导出菜单（`org-graph-canvas.js`）全面接入 `bindFloatingDismiss` 与 `notifyPopoverOpen`，补齐 `Escape`、触屏 `pointerdown`、路由切换与跨浮层互斥收起。
+  - **接管底座去重、声明式控件落地与死样式清理**：在 `public/js/ui/control-enhancer.js` 下沉 `bindNativeProxyEvents` 与 `createTriggerCleanup` 消除 `nice-select.js` 与 `date-picker.js` 两处对称样板，并为 `nice-select.js` 补齐 `shouldSync` 原型同步过滤；将刷题顶栏/题头 10 处图标按钮（`practice-templates.js`）及规划清单/题库管理/账号管理/组织树高频复选框（`todo-table.js`、`manage-helpers.js`、`users-helpers.js`、`org-panel.js`、`org-picker.js`）落地为 `controls.js` 单源头渲染；清理 `views.css`/`practice-extra.css` 旧版更新日志死样式与全站 7 处重复 `::-webkit-details-marker`（含 `system.css` 重复折叠箭头），收正 `public/index.html` 中 `search-suggest.css` 与 `themes.css` 的层叠顺序，并补齐 `public/js/ui/` 全部 21 个模块的中文 JSDoc 与 `ui-tokens.css`/`ui-surfaces.css`/`search-suggest.css` 分区覆写注释。
+  - **防退化门禁与行为单测加固**：升级 `scripts/repo-ui-checks.mjs` 新增 `[CSS_DUPLICATE_DETAILS_MARKER]` 并在 `[UI_CSS_LOAD_ORDER]` 中纳入 `search-suggest.css`、`themes.css`、`mobile-views.css` 与 `ui-*.css` 全量引入校验；在 `tests/ui-foundation.test.mjs` 补齐 `bindFloatingDismiss` 完整事件流、`bindNativeProxyEvents`/`createTriggerCleanup` 及 `surfaces`/`primitives`/`ticker`/`org-picker`/`search-suggest` 行为单测，同步沉淀至 `AGENTS.md`、`SKILL.md` 与 `docs/ARCHITECTURE.md`。
+- **[2026-12-16 01:27:07] [仅管理] 前端 UI 控件底座深化收口、超限模块拆解与图标按钮提示门禁加固**：
+  - **超限模块与超长函数拆解及全量 JSDoc 补全**：抽离 `public/js/ui/date-picker-utils.js` 承接东八区日期解析、边界钳制、此刻越界判定与 42 格月历算法（由 `date-picker.js` 原样导出保持兼容），将 `date-picker.js` 从 478 行压降至 375 行并拆瘦事件处理；将 `floating.js` 的 `computeFloatingPos` 与 `bindFloatingDismiss` 拆解为横向/纵向及视口监听小函数；将 `tooltip.js` 视口与互斥收起监听收口至 `bindFloatingDismiss`；补齐 `public/js/ui/` 全部导出函数的中文 JSDoc（含 `search-suggest.js`、`org-picker.js`、`ticker.js`、`markdown.js`、`qrcode-svg.js`）及 `public/css/search-suggest.css` 分区与覆写约定注释。
+  - **残留手写浮层与重复业务控件全仓清零收口**：为 `controls.js` 开关/复选/勾选胶囊/单选组补齐外层属性覆写钩子 `wrapAttrs`；将站内消息浮窗（`message-popover.js`）与刷题设置浮窗（`practice-toolbar.js`）接入 `floating.js` 统一防溢出定位与互斥收起；合并 `practice-toolbar.js` 与 `practice-templates.js` 重复的练习偏好设置表单为单源头 `buildPracticeSettingsFieldsHtml`；将 `dialog.js` 及 `account-view.js`、`account-data.js`、`changelog-render.js`、`todo-inspector.js`、`todo-remote-modal.js`、`security-sessions-panel.js`、`telemetry-monitor-panel.js`、`system-extra-cards.js`、`system-ops-cards.js`、`system-announcement-modal.js`、`exam-modals.js`、`exam-submissions-modal.js`、`watermark-scanner-modal.js`、`api-key-logs-modal.js`、`scoped-keys-modal.js`、`device-profile-batch-modal.js`、`users-batch-modal.js` 中所有残留手写滑动开关与勾选筛选胶囊统一收口至 `controls.js`。
+  - **门禁、测试与文档同步**：在 `scripts/repo-ui-checks.mjs` 新增 `[UI_ICON_BTN_TITLE]` 静态门禁拦截缺失 `title`/`data-qs-tip` 的 `.qs-btn--icon` 模板并接入 `npm run check`，在 `tests/ui-foundation.test.mjs` 补充门禁、`wrapAttrs` 覆写与东八区日期算法单测，同步更新 `docs/ARCHITECTURE.md`、`AGENTS.md` 与 `SKILL.md`。
+- **[2026-12-16 01:00:39] [仅管理] 前端 UI 控件与公共组件体系系统性收口、文档规范沉淀与静态门禁加固**：
+  - **浮层定位与原生控件接管双底座抽离**：新增 `public/js/ui/floating.js`（统一 `getViewportRect` / `computeFloatingPos` / `bindFloatingDismiss` 四方向定位、防溢出翻转、`visualViewport` 适配、`pointerdown`/滚动/缩放/捕获 `Esc` 收起与 `qs:popover-open` 互斥）与 `public/js/ui/control-enhancer.js`（统一内联样式/无障碍同步、隐藏原生节点、重挂载自愈、原型属性劫持与 `MutationObserver` 扫描），全面重构 `nice-select.js`、`date-picker.js`、`datalist-enhance.js`、`menu.js`、`tooltip.js`、`hover-card.js` 与 `search-suggest.js` 消除 7 处重复样板。
+  - **声明式表单控件原语与 CSS 单源头收敛**：新增 `public/js/ui/controls.js`（提供 `renderSwitchHtml`、`renderCheckboxHtml`、`renderCheckChipHtml`、`renderRadioGroupHtml`、`renderBtnHtml`、`renderIconBtnHtml` 强制提示校验与 `renderDisclosureHtml`），并在安全策略表单与规划偏好设置页率先落地；将近 500 行的样式按职责拆清为 `public/css/ui-controls.css`（基础表单控件、统一滑动开关/勾选胶囊/单选组/autofill/校验红框）与 `public/css/ui-popovers.css`（下拉/日历/联想/Tooltip 浮层），清理 `main.css`、`security.css`、`device-profiles.css`、`search-suggest.css`、`admin.css`、`todo-workspace.css`、`stats.css`、`about.css` 中的重复控件规则，并补齐 `public/js/ui/` 中文 JSDoc 与 CSS 分区/覆写注释。
+  - **协作规范沉淀与防退化门禁**：同步更新 `AGENTS.md`、`.agents/skills/quizsprint-feature/SKILL.md`（新增《前端 UI 控件选型与覆写速查表》与交付前 UI 专项自检）与 `docs/ARCHITECTURE.md`（新增 5.1 节前端单源头 UI 控件底座架构与层级说明）；新增 `scripts/repo-ui-checks.mjs` 并接入 `npm run check`，自动拦截 `accent-color`、业务 CSS 重复 checkbox/radio `appearance: none`、未排除非文本控件的裸 `input` 样式及核心样式表加载顺序错乱，同时补充 `tests/ui-foundation.test.mjs` 全覆盖单元测试。
+- **[2026-12-16 00:45:32] 全仓原生控件全链路复查与触屏/无障碍细节收口（pointerdown 收起 / 触屏联想防误关 / 色轮焦点环与读屏去重）**：
+  - **自研浮层触屏与动态同步加固**：将 `nice-select.js`、`date-picker.js` 与 `datalist-enhance.js` 的外部点击关闭事件统一由 `mousedown` 升级为 `pointerdown`（修复移动端空白处轻触不收起问题）；`datalist-enhance.js` 新增菜单指针态保护避免触屏滚动或慢点候选项时因 `blur` 抢先关闭浮层；`nice-select.js` 在展开态监听到子 `<option>`/`<optgroup>` 属性或文本变更时自动收起刷新，`date-picker.js` 在展开态动态变更 `min`/`max` 时实时重绘可选日期格并补齐日期格 `aria-label` / `aria-pressed` / `aria-current="date"`。
+  - **无障碍标签零遗漏与焦点/校验视觉闭环**：为隐藏原生 `.qs-native-select` 与 `.qs-native-date` 补齐 `aria-hidden="true"` 消除读屏重复播报；升级 `tooltip.js` 的 `stripOneTitle` 纳管独立 `checkbox` / `radio` 自动回填 `aria-label`，同步补齐个人中心每日目标开关与数字输入框的无障碍标签；修复外观抽屉 360° 主题色轮 `.accent-wheel-ring:focus-visible` 焦点环被 `::before` 遮罩裁切不可见的问题；`ui-controls.css` 新增 `.qs-toggle:has(.is-invalid) .qs-toggle-track` 联动红框，`form-validation.js` 补全 `time`/`month`/`week`/`file` 选择型必填文案。
+  - [仅管理] 补齐试题管理列表勾选框（`.row-chk`）、学员管理全选复选框（`#usr-check-all`）与规划检查器子任务复选框（`.js-qti-sub-chk`）的无障碍中文标签。
+- **[2026-12-16 00:15:17] 全仓原生控件深度巡检与自研边界缺陷收口（禁用提示恢复 / 日历钳制回读 / 重挂载自愈）**：
+  - **禁用态按钮解释性提示零丢失**：在 `public/js/ui/tooltip.js` 新增轻量坐标命中辅助 `findDisabledTipAtPoint` 与按需容器监听，弥补浏览器不对 `:disabled` 控件派发 `pointerover` 导致剥离原生 `title` 后禁用原因气泡失声的问题，鼠标移入任意带显式说明的禁用按钮即可即时弹出自研主题气泡；同步扩充纯符号识别字符集（涵盖分栏符号）并为学习中心顶栏页签补齐 `:focus-visible` 焦点环。
+  - **自研日期、下拉与联想控件生命周期闭环**：修复 `date-picker.js` 在 `datetime-local` 模式下点击受 `min`/`max` 时分约束的边界日期后弹窗时分框与实际钳制值脱节的问题；修复 `nice-select.js` 与 `date-picker.js` 在原生控件节点被移动或重新挂载回文档后未将触发按钮重新挂载导致控件消失的隐患，并同步透传 `aria-required` 无障碍属性；`nice-select.js` 拦截全禁用选项菜单下的 `Enter`/`Space` 防止误触发表单提交；`datalist-enhance.js` 候选项选定改由 `click` 触发防止移动端滚动误选，并补齐 `readonly`/`hidden` 动态变更自动收起。
+  - [仅管理] 修复移动端窄屏下批量导题题库下拉触发器（`#imp-bank + .qs-select-trigger`）宽度收束匹配，并为登录轨迹设备画像标签按钮补全键盘 `:focus-visible` 焦点环。
+- **[2026-12-15 23:54:42] 全仓原生控件全链路复检与多主题/移动端视口定位收口**：
+  - **全站自研浮层统一接入 `visualViewport` 与语义色多主题适配**：将 `nice-select.js`、`search-suggest.js`、`tooltip.js`、`menu.js` 与 `hover-card.js` 的视口边界计算统一升级为 `visualViewport` 优先，并补齐 `search-suggest.js` 软键盘弹出时的列表动态限高与 `resize` 重定位；`search-suggest.css` 的状态图标与徽章（`is-ok` / `is-warn` / `is-bad`）全面改用 `var(--ok)` / `var(--warn)` / `var(--bad)` 主题令牌，修复浅色与护眼主题下对比度偏低问题。
+  - **提示生命周期、键盘切换与表单校验细节闭环**：修复 `tooltip.js` 动态清空 `title=""` 时未同步清除自动回填 `aria-label` 导致过期气泡复现的问题；`datalist-enhance.js` 补齐按 `Tab` 键立即关闭联想菜单；`form-validation.js` 将 `datetime-local` 范围越界提示格式化为友好空格时间；`dialog.js` 通用弹窗补齐下拉框 `required` 与数字框 `step` 透传；`ui-controls.css` 补齐个人中心目标输入框 `.acct-goal-input` 自动填充软底色遮罩，`mobile.css` 放宽移动端实验题紧凑数字格 `.pert-mini-in` 最小宽度防截断；补全判定表条件单元格与 PERT 关键路径复选框的悬浮提示与无障碍标签。
+  - [仅管理] 为「系统与维护 → 反馈收件箱」的请求号追踪按钮补充中文悬浮提示。
+- **[2026-12-15 23:27:16] 全仓原生控件深度复检与移动端交互边界收口（软键盘防误关 / 悬浮卡防悬空 / 折叠表单校验兜底）**：
+  - **移动端软键盘弹出防误关与动态列表协同**：修复 `date-picker.js` 在移动端编辑 `datetime-local` 时分框（`.js-dp-hh` / `.js-dp-mm`）以及 `datalist-enhance.js` 聚焦自动补全输入框时，系统软键盘触发 `resize` 导致浮层瞬间被关闭的问题，改为按需重算定位并同步监听 `visualViewport`；同步支持 `<datalist>` 初始为空、聚焦后异步写入 `<option>` 时自动展开候选项；`nice-select.js` 修正 `selectedIndex === -1` 空值文案回退逻辑并在展开态选项动态变更时自动收起旧菜单。
+  - **悬浮详情卡与折叠表单校验加固**：`hover-card.js` 补齐 `scroll` 捕获阶段监听（根治弹窗/面板内滚动卡片悬空）、忽略触屏误触发并接入 `qs:popover-open` / `resize` / `hashchange` / `blur` 统一收口；`form-validation.js` 新增 `expandAncestorDetails`，失效必填字段位于折叠 `<details>` 内时自动展开再滚动聚焦。
+  - **单源头样式权重与跨引擎边角收齐**：`ui-controls.css` 将复选框 `:checked` / `:indeterminate` 伪类内收进 `:where(...)` 进一步降低权重防泄漏，按跨引擎独立选择器块分别屏蔽 Edge 原生 `::-ms-clear` 与只读/密钥框 `::-ms-reveal`（避免不可宽容选择器列表污染 WebKit 搜索框规则），并补齐 `textarea` / `select` 的 `:-webkit-autofill:hover` 及只读框获焦态深色自动填充底色。
+- **[2026-12-15 22:54:58] 全仓原生控件与表单交互闭环巡检收口（隐藏模式防误拦 / 动态无障碍同步 / 键盘焦点环与窄屏适配）**：
+  - **表单校验与隐藏面板协同加固**：`form-validation.js` 提取字段名称时自动剥离 `<label>` 内的 `.muted-text` 长说明，避免校验提示退化为占位文案；同步修复模拟考试配置（`practice-exam.js`）与建考弹窗（`exam-modals.js`）切换组卷模式时隐藏区受限输入框未禁用导致误拦截提交的问题，并为题型抽题数与分值框补全明确 `aria-label`。
+  - **自研控件细节与无障碍闭环**：`tooltip.js` 扩展纯符号识别集合并在动态更新 `title` 时同步刷新自动回填的 `aria-label`（避免切换态按钮无障碍标签滞留旧值）；`date-picker.js` 补齐触发按钮内联样式同步白名单（`padding` / `marginLeft` / `marginRight` / `alignSelf`）；`datalist-enhance.js` 按 `Enter` 选定候选项时阻断同节点后续监听穿透；`main.css` 显式固定 `.switch-row` 滑动开关布局避免继承复选框网格；`stats.css` 为学习中心 5 处列表/排序按钮补齐键盘 `:focus-visible` 焦点环。
+  - [仅管理] 为录题弹窗（`question-editor-modal.js`）补充预览态提交缺必填项自动切回编辑态与答案无障碍标签；为班级邀请码过期时间、规划表格与账号列表复选框补全 `aria-label`；修复移动端（`<= 860px`）下 `#usr-kw` / `#ses-kw` / `#fb-filter-q` 经 `attachSearchSuggest` 包装为 `.qs-sbox` 后的满宽响应式样式匹配。
+- **[2026-12-15 22:18:08] 全仓原生控件深度巡检与单源头边界收口（深色搜索框 Autofill 遮罩 / 日期时分防丢值 / 弹层层级与事件完备）**：
+  - **深色主题搜索框自动填充与表单校验红框闭环**：修复 `.qs-sbox-input` 与 `.search-input-wrap input` 的 `box-shadow: none !important` 压掉 `ui-controls.css` 自动填充遮罩导致深色模式偶发白底的问题；同步补齐 `.search-input-wrap:has(.is-invalid)` 与 `.acct-goal-input:has(.is-invalid)` 外层校验红框联动。
+  - **自研日期、下拉、联想、提示与气泡菜单细节加固**：`date-picker.js` 修复修改 `datetime-local` 时分后直接点击外部关闭导致输入静默丢失的问题（保留 `Esc` 取消语义），并新增纯东八区 `clampDateTimeToBounds` 约束边界时分；`nice-select.js` 补齐 `input`+`change` 双事件派发、`selectedIndex` 变更判定、`<option>` 文本节点 `characterData` 监听与更多弹性布局样式同步；`datalist-enhance.js` 动态刷新保留完整列表展开态并支持外部点击即刻收起；`tooltip.js` 纳管 `label.btn` 并在悬停目标动态更新 `title` 时即时刷新可见气泡；`menu.js` 固定定位展开时提升至 `z-index: 1315` 避免在弹窗/全屏画布内被遮挡；磁盘位示图实验题（`os-mem-lab.js`）单字符格子补齐无障碍标签与悬浮提示。
+  - [仅管理] 为规划详情检查器（`todo-workspace.css`）表单输入选择器补齐 `:not([type="range"])` 排除，保持与全站控件选择器一致。
+- **[2026-12-15 21:58:09] 全仓浏览器原生控件终极巡检与跨引擎边界收口（Safari 搜索框清零 / 矮视口弹层防裁切 / 行为钩子隔离）**：
+  - **跨引擎外观与权重最后死角清零**：在 `public/css/ui-controls.css` 为全站 `input[type="search"]` 统一补齐 `-webkit-appearance: none; appearance: none;`（彻底消除 Safari 原生搜索胶囊外观），为 WebKit / Firefox `input[type="range"]` 手柄统一补齐 `box-sizing: border-box` 消除双引擎尺寸偏差，将通用折叠块 `<summary>` 升级为整行可点 `display: flex`，为 `:-webkit-autofill:focus` 与 `.is-invalid:-webkit-autofill` 合并保留聚焦环/校验红环，并新增 `.qs-sbox:has(.is-invalid)` 联动红框；同步将 `public/css/main.css` 的 `input[readonly]` / `textarea[readonly]` 规则降权至 `:where(...)` 并排除非文本控件。
+  - **自研浮层矮视口防遮挡与 DOM 钩子隔离**：为 `nice-select.js` 补齐 `<optgroup hidden>` 过滤，为 `nice-select.js`、`date-picker.js` 与 `datalist-enhance.js` 补齐矮视口（如手机横屏/软键盘弹出）动态 `maxHeight` 与双向边界钳制，防止浮层遮挡触发控件或溢出顶部；`nice-select.js` 与 `date-picker.js` 透传类名时自动过滤 `js-*` 行为钩子，同步收紧正式考场配对题（`exam-room-inputs.js`）与级联组织筛选（`org-picker.js`）的 `<select>` 选择器；`hover-card.js` 补齐窄屏 `max-width` 防横向溢出。
+  - [仅管理] 为超管规划工作台（`#todo`）批量操作栏与快速新建栏的 `P0`/`P1`/`P2` 缩写优先级按钮补全中文悬浮说明提示。
+- **[2026-12-15 21:25:18] 全仓原生控件彻底巡检与边界缺陷收口（焦点无缝转发 / 键盘聚焦单环 / 浮层协同加固）**：
+  - **自研下拉框、日历与联想控件边界补齐**：修复同步调用 `.focus()`（如通用表单弹窗首项为下拉/日期框、本地 AI 模型列表由隐藏切换可见）时焦点滞留隐藏原生节点或静默失败的问题；为 `date-picker.js` 补齐 `readOnly` 只读拦截与只读态样式，以及「今天 / 此刻」对 `min` / `max` 范围的联动禁用；升级 `datalist-enhance.js` 支持关闭后按 `ArrowDown` 重新展开、`document` 捕获阶段优先拦截 `Esc` 防误关弹窗、过滤禁用 `<option>`、监听动态 `<datalist>` 变更并补齐 `aria-autocomplete` / `aria-expanded` 无障碍状态；`nice-select.js` 同步透传 `<option>` 提示并防止禁用/隐藏态误触发。
+  - **消除悬浮提示冗余复读与聚焦双环冲突**：`tooltip.js` 屏蔽无显式提示的 `.qs-select-trigger` / `.qs-date-trigger` 自复读气泡及已展开触发器的重叠气泡；`search-suggest.js` 清空按钮直写 `data-qs-tip`；`ui-controls.css` 为下拉/日历触发器 `:focus-visible` 消除与 `motion.css` 叠加的双重焦点环，补齐 `:-webkit-autofill:active` 深色防闪白；`mobile.css` 将移动端（`<= 860px`）日历时分微调框 `.qs-date-spin` 调整至 `16px` 防止 iOS 自动缩放并为触发器兜底防溢出；`form-validation.js` 为连续提交的红框定时清除增加防竞态重置。
+  - [仅管理] 修复 `surfaces.js` 与规划工作台（`#todo`）筛选浮层在展开自研下拉/日历/联想控件时因非元素句柄调用 `.contains()` 触发的运行时异常；同步将批量导题预览单选/复选指示器对齐 `var(--accent-ink)` 以适配黑金主题高对比度。
+- **[2026-12-15 21:13:58] 全仓原生控件与原生提示二次深查收口（零原生 SVG 提示 / 表单交互与移动端对齐）**：
+  - **消除学习中心图表原生 SVG `<title>` 灰框**：移除学习趋势柱状图（`stats-charts.js`）与历次考试走势点（`stats-tabs.js`）中遗留的浏览器原生 SVG `<title>` 标签并统一改用无障碍 `aria-label`，避免悬停时与卡片实时明细条叠加弹出系统默认灰框。
+  - **自研下拉框、日历与联想控件边界闭环**：修复 `<label>` 包裹下拉框或日期选择器时点击标签文案触发「先收起再闪弹」的交互缺陷；补充 `form.reset()` 表单重置状态同步、`HTMLOptionElement.prototype.selected` 编程改写同步、控件禁用/隐藏时自动收起浮层、日历触发按钮 `↑/↓` 键盘展开与导航按钮直出 `data-qs-tip`；加固 `datalist-enhance.js` 支持菜单滚动条防失焦、键盘 `Enter` 选定阻断冒泡及动态 `<datalist>` 选项实时刷新。
+  - **多端视觉细节与表单校验提示补全**：`ui-controls.css` 单选框内圆点改用绝对定位居中以统一全引擎表现；修复移动端窄屏（`<= 860px`）下 Spotlight 搜索框内幽灵补全层与 `16px` 输入框字号错位问题；为全站多处独立必填框与分值框补全 `aria-label`，确保自研校验 Toast 精确输出中文项名。
+  - [仅管理] 修复规划详情面板（`#todo`）中「截止日期」自研日历按钮与相邻「版本里程碑」输入框高度不一致（`36px` vs `30px`）的问题，并补全更新动态、待办录入与安全中心 IP 规则必填输入框的无障碍中文标签。
+- **[2026-12-15 16:39:21] 全仓浏览器原生控件权重冲突根治与弹窗交互收口**：
+  - **消除全站输入框 CSS 权重覆盖失效**：将 `public/css/main.css`、`public/css/ui-surfaces.css` 与 `public/css/mobile.css` 中的泛化输入框/下拉框兜底规则统一用 `:where(...)` 降权至 `(0,0,0)` 并补齐 `:not([type="file"])` 排除，根治此前高权重规则压过日历时分微调框（`.qs-date-spin`）、个人中心学习目标输入框、学习中心与排行榜带图标搜索框、实验题紧凑数字格及文档/更新日志搜索框内边距与边框的问题。
+  - **弹窗内浮层 `Esc` 分层关闭与表单校验协同**：将 `nice-select.js`、`date-picker.js` 与 `menu.js` 的 `Esc` 关闭监听调整为 `document` 捕获阶段并阻止穿透，同步修复 `nice-select.js` 键盘确认选定防重弹及 `search-suggest.js` / `datalist-enhance.js` 键盘 `Esc` 冒泡问题，在任意弹窗内按 `Esc` 仅先收起已展开的下拉/日历/联想浮层而不误关底层弹窗；同步支持 `nice-select.js` 处理 `<optgroup disabled>` 与嵌套子节点变更、`datalist-enhance.js` 实测宽防右溢出、以及表单校验红框（`.is-invalid`）在自研下拉/日历触发器重绘时持久保留与 `label[for]` / 具体步长提示。
+  - **多主题对比度、无障碍与细节收口**：`ui-controls.css` 选中对勾/单选圆点/日历选中态统一改用 `var(--accent-ink, #ffffff)` 以适配黑金等高亮主题，补齐 Firefox `range` 滑块悬停/聚焦反馈、标准 `:autofill` 深色适配与折叠块 `summary` 确定性去原生标记及键盘聚焦环；`tooltip.js` 剥离原生 `title` 时自动为纯图标/符号按钮回填 `aria-label`（不覆盖长文本按钮与表单字段）并在 `title=""` 时清理旧缓存；学习中心全选复选框补齐 `:indeterminate` 半选态。
+  - [仅管理] 同步修复规划工作台搜索框内边距与规划表格全选复选框 `:indeterminate` 半选态。
+- **[2026-12-15 16:24:34] 全仓浏览器原生控件与交互气泡深度巡检与单源头自研收口**：
+  - **统一全局表单校验反馈（零浏览器原生校验气泡）**：新增单源头 `public/js/ui/form-validation.js` 并接入 `native-controls.js`，捕获全站表单 `invalid` 事件并彻底屏蔽系统默认校验气泡，改以友好中文 Toast 提示、自动滚动聚焦对应可见控件（含自研下拉/日历触发按钮）与统一 `.is-invalid` 红框高亮反馈。
+  - **自研下拉框、日历与联想控件深度加固**：将 `.qs-select-*` 与 `.qs-toggle` 统一迁入 `public/css/ui-controls.css` 单源头管理；增强 `nice-select.js` 与 `date-picker.js` 支持 `<label>` 文案点击无缝转发、动态 `selectedIndex` / `data-qtype` / 内联高度与边距同步、节点销毁孤儿触发器清理、`↑/↓/Home/End/Enter` 键盘导航及日历 `min/max` 范围禁用；优化 `datalist-enhance.js` 支持动态切换 `list` 与预填值一键展开切换。
+  - **消灭碎片化复选框冲突与原生 `title` 漏网**：收口全仓 4 处碎片化私有复选框样式并根治已勾选框双重对号重叠问题，居中校准 `:checked` / `:indeterminate` 伪元素；升级 `tooltip.js` 通过 `MutationObserver` 主动剥离包含 `disabled` 按钮在内的全站原生 `title` 属性并避让热力图专属提示；统一全站浮层 `z-index` 阶梯（下拉 `1320` / 日历与联想 `1325` / 气泡提示 `1420` / Toast `1450`）。
+  - **深色主题与移动端细节收口**：补充全局 `:-webkit-autofill` 深浅主题去白底适配与 `::-webkit-scrollbar-corner` 透明化；统一折叠块 `summary::marker` 隐藏与旋转箭头（移除刷题偏好设置静态 `▾`，补齐实验题纯符号按钮提示）；补全移动端窄屏对 `.qs-select-trigger` / `.qs-date-trigger` 与日历时分微调框 `.qs-date-spin` 的尺寸适配。
+  - [仅管理] 为「系统与维护 → API 集成」可折叠范例项补充旋转指示箭头，同步修复批量导题题型胶囊下拉的语义色同步与搜索筛选/分页选择器的桌面及窄屏高度对齐。
+- **[2026-12-15 16:07:29] 全站浏览器原生控件彻底清零：统一升级为自研主题组件体系**：
+  - **基础表单控件全站统一**（`public/css/ui-controls.css`）：全局统一接管全部复选框（含 `:checked` 对勾与 `:indeterminate` 半选态，保留 `.switch-row` 与 `.qs-toggle` 滑动开关）、单选框、滑块（`range`）、数字框（隐藏浏览器原生微调小箭头）与折叠块 `<summary>`（去除系统黑三角并改为平滑旋转箭头），彻底消灭跨页面与跨浏览器的原生样式割裂。
+  - **自研日期/时间选择器与 `<datalist>` 联想菜单**：新增单源头 `public/js/ui/date-picker.js` 与 `public/js/ui/datalist-enhance.js` 并经由 `public/js/ui/native-controls.js` 统一挂载，自动接管全站所有 `date` / `datetime-local` 输入框（弹出自适应主题的东八区中文月历与时分选择器，带「今天 / 此刻 / 清除」与原生 `.value`/`change` 双向同步）及 `input[list]`（替换为支持关键词高亮与键盘 `↑/↓/Enter/Esc` 导航的主题联想下拉）。
+  - **全站 `title` 提示彻底告别原生灰框**：升级 `public/js/ui/tooltip.js` 接管全站所有非空 `[title]` 元素（自动避让已有专属富浮层卡片），并同步完善 `nice-select.js` 传递原 `<select title>` 至自定义触发按钮。
+- **[2026-12-15 15:59:35] 全站图标按钮公用悬浮提示（Tooltip）全量巡检与统一接管**：
+  - 增强全站单源头公用组件 `public/js/ui/tooltip.js`：扩展接管范围至全部 `button` / `a` / `[role="button"]` / 拖拽分隔线 / 徽标与带 `<svg>` 图标按钮，按 `title` → `data-qs-tip` → `aria-label` → 带图标按钮紧凑文案（自动剥离角标数字）四级兜底，鼠标移入或键盘聚焦即时弹出统一主题气泡并彻底消除浏览器原生延迟灰框。
+  - 全仓逐文件巡检并补齐 14 处此前缺失显式中文提示的图标/符号按钮（涵盖顶栏品牌入口、公告/外观/彩蛋/待办/导题/实验题关闭与删除按钮、考场顶栏答题卡/明暗主题/标记/翻题按钮、刷题翻题与移动端收藏/AI 按钮、通用图标下拉菜单 `menu.js` 默认提示等），确保全站所有带图标控件均稳定复用同一公用提示组件。
+- **[2026-12-15 15:47:08] 提升桌面端沉浸模式阅读字阶与画布舒展度**：
+  - 桌面端沉浸模式画布微拓至 `900px`，整体放大题干（`1.5625rem`）、选项与填空框（`1.0625rem`）、简答答案正文（`1.125rem`）与解析脚注（`0.875rem`）并匹配更舒展的选项间距；移动端（`<= 980px`）自动回落紧凑字阶。
+- **[2026-12-15 15:44:28] 沉浸模式新增浏览器真全屏（Fullscreen）一键切换与 `Esc` 分层退出保护**：
+  - 沉浸顶栏右侧新增「浏览器全屏」纯图标开关（`#btn-imm-fullscreen`，进入全屏后切换为收拢图标并高亮），支持一键进入/退出类似 `F11` 的浏览器全屏并实时监听 `fullscreenchange` 同步图标与提示文案。
+  - 完善 `Esc` 分层退出顺序：浏览器全屏态按 `Esc` 仅退出全屏并停留在沉浸模式（含 250ms 防抖保护避免连锁误退），非全屏沉浸态再按 `Esc` 才退出沉浸；主动退出沉浸或离开刷题页时自动清理浏览器全屏状态。
+- **[2026-12-15 15:40:43] 上线全站单源头即时悬浮提示气泡（Tooltip）组件**：
+  - 新增 `public/js/ui/tooltip.js` 与 `ui-kit.css` `.qs-tooltip` 统一样式，自动接管全站按钮/链接的 `title` 与 `[data-qs-tip]` 元素，彻底告别浏览器原生延迟灰框；鼠标移入或键盘 `:focus-visible` 聚焦时即时平滑弹出主题自适应气泡，自动识别末尾快捷键（如 `收藏 (F)`、`AI 详细解析 (I)`）渲染为键帽，并具备视口边缘防溢出与自动上下翻转定位。
+- **[2026-12-15 15:37:21] 统一选择题与填空题的紧凑「答案：」前缀展示**：
+  - 选择题与判断题下方统一保留精简的「`答案：A` / `答案：A、B、C` / `答案：正确`」汇总（不受关闭解析影响，关闭解析后仅隐藏解析脚注）；单空填空题在背题绿框内左端自动附带「`答案：`」前缀（开启遮罩时前缀清晰、答案值模糊，翻卡一键揭晓），下方不再重复。
+- **[2026-12-15 15:34:40] 修复背题模式下已做题与未做题展示不一致的问题**：
+  - 背题模式统一以标准答案纯净视图呈现，不再因历史作答记录（`record`）突兀弹出「回答正确 / 正确答案」卡片或混入旧错选红标/旧填空内容；退出背题回到做题模式时历史作答记录完整保留。
+- **[2026-12-15 15:27:38] 新增「显示答案解析」偏好开关并统一背题模式原控件直出答案体验**：
+  - **偏好新增「显示答案解析」开关（支持云端同步）**：纯背题时可随时在「偏好」浮窗关闭解析展示（选择题/填空/排序/配对在关闭解析后彻底无多余底部卡片，简答题仅保留纯净答案正文）。
+  - **背题模式统一由原控件直接承载答案**：选择题/判断题（绿标选项）、填空题（预填绿框输入框）、排序/配对题（标绿交互板）均在上方原控件直接展示答案，下方卡片彻底去除重复的「正确答案：...」行，仅清爽呈现解析或配图；开启「背题遮罩」时同步对选项高亮、填空输入框文字与排序/配对板进行模糊防剧透，点击或按 `Space` 一键翻卡揭晓。
+- **[2026-12-15 15:23:21] 消除背题模式下填空题、排序题与配对题的答案重复展示**：
+  - 填空题在背题（无用户作答）态不再渲染预填答案的只读输入框，仅保留下方聚焦答案卡片（同步消除背题遮罩下的输入框提前剧透）；排序与配对题在背题或答对态上方交互板已完整展示正确结果，下方答案卡不再重复输出列表，仅清爽呈现解析或配图。
+- **[2026-12-15 15:20:05] 修复「练习偏好设置」浮窗点击任一开关或下拉项后自动关闭的问题**：
+  - 顶栏重绘时自动保留「练习偏好设置」浮窗的展开状态，且点击浮窗内自定义下拉菜单（`.qs-select-menu`）选项时不再误触发外部点击关闭，支持连续调整多项偏好后再点击空白处或按 `Esc` 收起。
+- **[2026-12-15 15:18:50] 修复「选项乱序」反复开关命中旧缓存导致顺序不变的问题**：
+  - 新增 `shuffleOptionsDistinct` 并引入轮次序号（`shuffleEpoch`），每次重新开启「选项乱序」、点击「重做本题」或切换练习模式时都会清空旧缓存重新洗牌，且确保结果既不回落为原序也不与上一次乱序完全一致。
+- **[2026-12-15 15:17:34] 升级全站 `.switch-row` 开关行控件为统一主题滑动开关（Toggle Switch）**：
+  - 在 `public/css/main.css` 将练习偏好浮窗、答题卡设置、考试配置与通用弹窗中的 `.switch-row` 复选框统一美化为自适应浅/护眼/深色主题的现代滑动开关（支持阻尼滑块动效、悬停反馈与键盘 `:focus-visible` 焦点环），告别浏览器原生方块复选框。
+- **[2026-12-15 15:14:16] 精简选择题答案区字母展示并修复背题遮罩提前亮绿剧透**：
+  - **选择题直接显示选项字母**：单选、多选与不定项答案区不再重复复读完整选项正文，改按当前屏幕选项顺序动态输出字母（如 `正确答案：A` / `正确答案：B、D`，完整兼容「选项乱序」）；判断题继续直观展示 `正确 / 错误`。
+  - **背题无解析免冗余卡片与遮罩防剧透**：背题模式（未开遮罩）下无解析且无配图的选择题直接以选项绿标呈现，不再渲染多余空答案框；开启「背题遮罩」时同步隐藏选择题选项高亮，点击或按 `Space` 翻卡时一并揭晓选项高亮与底部解析。
+- **[2026-12-15 15:05:43] 升级刷题画布为「题目 + 答案绝对主角」居中聚焦排版，并区分普通态留字与沉浸态全纯图标**：
+  - **800px 居中黄金阅读列宽与题头全宽右上角操作收口**：桌面端普通模式题头与底部翻页栏铺满卡片全宽，中间题目与答案正文稳稳居中在 `800px` 舒适阅读列宽；「复制链接 / 收藏 / 斩题 / AI 解析 / 重做 / 复制答案 / 移出错题」全部统一收口至题卡右上角，答案区彻底零按钮零干扰。
+  - **答案直出正文与考点提亮**：背题与简答翻看态取消「重点内容/参考答案」独立占行标题（保留无障碍 `aria-label`），直接呈现正文；正文柔化底色与序号，提亮加粗考点词并将行内代码字号放大至 `0.9em` 配合主题色高亮。
+  - **模式清晰分层**：普通模式完整保留所有辅助按钮文字；沉浸模式将顶栏「遮罩/背题/笔记/AI/答题卡/外观」、题头「收藏/斩题」及答案卡「AI 解析」全部自动收为纯图标（悬停提示完整功能），并隐藏重复题号与退出冗余字样，实现极简零干扰专注阅读。
+- **[2026-12-15 14:52:07] 修复题库中心及全站列表操作菜单（`...`）被滚动容器顶部截断的问题**：
+  - 全站统一气泡菜单组件（`public/js/ui/menu.js`）切换为基于触发按钮坐标的视口级 `fixed` 自适应定位，彻底脱离 `.qs-pane-body` / `.admin-table-wrap` 等滚动容器裁剪边界，并按上下可用视口空间自动翻转与收紧最大高度；外层列表滚动或窗口缩放时自动收起浮层。
+- **[2026-12-15 14:39:27] 优化刷题顶栏居中防跳动与答案卡片/沉浸栏精简降噪**：
+  - **顶栏对称居中防跳动**：普通刷题顶栏升级为三栏对称网格（`minmax(0, 1fr) auto minmax(0, 1fr)`）固定中间进度条，开启「背题」时「遮罩」开关在其左侧原地浮现，背题按钮与中间进度条均保持纹丝不动。
+  - **聚焦阅读式答案卡片**：移除正文左侧刺眼的荧光绿通栏竖线与外层重复线框噪音，消除与 Markdown 引用块并排撞线问题；将「重点内容/参考答案」退让为极轻小号眉标、右上角操作栏与「AI 解析」默认静默降噪（悬停恢复清晰）、底栏解析化作无框页脚脚注，同时放大答案正文排版与列表呼吸感、柔化序号标号，让视觉焦点绝对聚焦于答案正文；简答题仅直接翻看时不再误显示「✓ 回答正确」，底部自评栏仅在主观题、答错或待复习态精简呈现。
+  - **沉浸顶栏降噪**：沉浸模式顶栏右侧工具入口（笔记、AI、答题卡、外观）统一收紧为纯图标轻按钮并支持笔记状态蓝点提示，降低刷题视觉干扰。
+- **[2026-12-15 14:25:00] 修复 `/uploads/*` 静态图片白名单误拦截矢量图（`.svg`）头像与示意图的问题**：
+  - 静态资源服务在保持严格沙箱隔离（`Content-Security-Policy: default-src 'none'; sandbox` + `nosniff`）且继续拦截非图片后缀（如 `.html`/`.js`/`.db`）的同时，放行 `.svg` 图片读取，恢复预置矢量头像与题目流程图正常显示（用户上传入口仍严格仅接受 PNG/JPEG/WebP/GIF 魔数校验）。
+- **[2026-12-15 14:16:00] [仅管理] 审计日志全量可读化升级：删除前自动快照具体名称与上下文，存量裸 ID 实时反查补全**：
+  - [仅管理] **全仓审计埋点具体化**：新增 `lib/services/audit-formatter.mjs` 并升级全仓 9 个路由文件的 25+ 处审计埋点；删除考试/题库/试题/账号/组织/IP 规则/邀请码/分级密钥/机型档案/反馈与内容动态前先快照标题、用户名、CIDR、题数与关联交卷数等可读上下文，彻底告别 `ex_xxxx` + `-` 的裸 ID 记录；全站/组织策略变更详情改为中文摘要替代原始 JSON。
+  - [仅管理] **存量历史记录自动补全与前端排版升级**：`listAuditLogs` 自动为历史记录中仍存活的 `u_*` / `ex_*` / `org_*` / 题库 ID 与旧 JSON 策略详情批量反查补全中文名称；审计日志表格「对象」列自动将可读名称与括号内编号分层呈现并支持点击对象快筛。
+- **[2026-12-15 13:55:00] [仅管理] 完成二、三轮独立安全复核与全栈收口修复（考场/设备锁/实验题判分/前端回归与日志脱敏）**：
+  - [仅管理] **服务端安全与健壮性闭环**：前置登录/注册 `HttpOnly` 设备绑定 Cookie 生成时机彻底消除首登设备锁自锁与客户端 `X-Client-Meta` 伪造绕过；修复 DFD 交互实验题判分原型键绕过与判定表空列异常；封堵远程规划配置跨 URL 复用已存 `apiKey`、旧版/组卷加密题库防爆破遗漏、`GET /api/exams/:examId` 后台 IP 白名单校验、畸形 JSON/非数组进度引发的 500 报错、`/uploads/*` 非图片后缀访问、自动备份受保护路径及降权/重置密码 API Key 级联吊销；修正安全基线体检自动备份与防爆破字段映射。
+  - [仅管理] **前端考场与安全中心回归收口**：修复考场超时补交回调笔误（`onBackExams`）及 PERT/判定表实验题复选框事件串扰；恢复交卷后「加入错题本」按钮、暗水印正确透明度与防护策略「撤销改动」保留基线卡片；补齐按设备聚合 CSV 导出与批量研判、嵌套弹窗 `Escape` 分层关闭、未映射安全事件码中文译名、成绩单 CSV 公式注入防护与全站更新日志 `[仅管理]` 严格隔离。
+- **[2026-12-15 13:03:33] [仅管理] 全仓深度安全体检与纵深加固（封堵考场防作弊与 F12 篡改边界、越权/API Key/XSS/SSRF 与主页 CSP）**：
+  - [仅管理] **考场防泄题与计时硬封堵**：上线服务端全局「考场活跃会话锁」（`enforceActiveExamLock`），正式考试未交卷前强制 `403` 拦截全部题库读/搜/导出、旧版查题与学员 AI 求解接口；`GET /api/exams/:examId` 对非管理员不再提前下发题干快照，改为仅在 `POST /start` 开计时后下发且服务端剥离 DFD 预置 `challengeId`/`faults`；移除 `single_kick` 单端租约空令牌放行缺口，并强制切屏超限后交卷仅按冻结草稿判分。
+  - [仅管理] **防 F12 刷榜、遥测投毒与服务端签名设备绑定**：修复 `server.mjs` `readBody(req, limit)` 忽略载荷上限缺陷并收紧未登录遥测配额与设备维度绑定；新增 `lib/stores/progress-guard.mjs` 校验真实题库与题号、封顶每日学时/答题量、防单号刷票污染全站高频错题榜并修复原型键查表报错；对学时与在线会话活跃度实施服务端墙钟钳制；登录/注册自动签发 `HttpOnly` HMAC 签名设备绑定 Cookie 加固设备锁与考场 `lock_first`；明暗水印新增 `getComputedStyle` 定期防 CSS 隐藏自愈巡检。
+  - [仅管理] **越权、分级 API Key、XSS、SSRF 与主页严格 CSP 收口**：修复跨组织补考 IDOR、分级 `users:write` API Key 批量删号与改组织管理员/策略放大、本地旧版写入接口跨站写保护、实验题渲染器 XSS 转义、远端规划代理 SSRF/密钥外泄/响应沙箱；补齐 L3 个人 API Key 改密/批操作级联吊销与全局开关实时生效、2FA/进度/搜题限流、维护模式/强制改密边界隔离、附件魔数与路径真实 containment 校验；抽离主题引导至 `public/theme-boot.js` 并为主页启用严格 `script-src 'self'` CSP 与 HTTPS 下 HSTS。
+- **[2026-12-15 11:24:41] [仅管理] 统一全站搜索框视觉并上线 Spotlight 风格即时联想与行内灰字补全**：
+  - [仅管理] **单源头 Spotlight 联想搜索组件**：新增 `public/js/ui/search-suggest.js` 与 `public/css/search-suggest.css`，全站隐藏浏览器原生搜索清除叉并替换为统一搜索图标 + 柔和自定义清空键（清空即复位）；支持聚焦展示热门/活跃推荐、输入实时过滤与关键词高亮、行内幽灵灰字预补全（`Tab` / `→` 补全）、`↑`/`↓`/`Enter`/`Esc` 全键盘闭环与浮层防裁切自适应定位。
+  - [仅管理] **安全中心全量 8 处 + 高频管理台搜索收尾**：全面接入前端与性能监控个人锁定、2 跳安全关系反查（支持跨设备/账号/IP 智能切换反查）、在线会话、登录轨迹（明细/IP 聚合/设备聚合）、IP 规则、安全事件、审计日志、已建档机型库，以及邀请码、组织与学员、系统 API 路由、用户反馈/服务端异常与考场交卷检索。
+- **[2026-12-15 11:06:17] [仅管理] 升级「前端与性能监控」为「全局默认 ⇄ 个人锁定对比自动卡顿归因」，并支持报错一键复制给 AI 修复**：
+  - [仅管理] **个人定位锁定与自动卡顿归因引擎**：新增 `lib/services/client-rum-diagnose.mjs` 与 `public/js/views/users/telemetry-diagnosis-ui.js`，`GET /api/admin/telemetry/overview` 支持 `?user=` / `?deviceId=` 锁定单一用户或终端；全局视角新增「活跃用户体感排行（置顶疑似偏慢/报错用户，点行直达诊断）」，锁定个人后自动将该用户的 TTFB / FCP / LCP / 切页渲染 / 接口耗时与全站基线对比，输出「网络链路延迟」「终端本地算力或渲染瓶颈」「客户端报错拖慢」「单接口慢于全站」或「全站共性波动」中文归因及一键「复制对比诊断给 AI」。
+  - [仅管理] **前后端报错一键「复制给 AI 修复」与终端识别修复**：前端静默异常列表支持单条、批量及详情弹窗一键复制结构化 AI 排障提示词，服务端异常弹窗同步支持一键复制给 AI；修复遥测上下文中浏览器/系统字段映射（`browserDetail`/`osDetail`）并优化安全中心顶部态势胶囊并排入页签栏右侧。
+- **[2026-12-15 10:54:03] 零构建样式资源合并与首屏加载并行加速**：
+  - **样式资源自动合并与压缩传输**：静态资源服务按原始层叠顺序将多份样式表自动合并为单一内容哈希文件并启用 Brotli/Gzip 预压缩，大幅减少首屏请求排队，显著提升页面首次绘制与内容呈现速度。
+  - **首屏启动请求并行化**：在首轮状态校验时同步并行预拉站点信息，并将外观与彩蛋云同步调整为后台非阻塞执行，省去多轮首屏串行等待。
+  - [仅管理] **安全态势胶囊精准带筛直达与索引补全**：点击安全中心顶部态势条的「24h 风险登录 / 未建档硬件 / 24h 拦截与考场预警 / 高危设备」将自动切入目标页签并激活对应筛选与置顶排序；为 `security_events(created_at)` 与 `device_profiles(trust_level)` 补充查询索引。
+- **[2026-12-15 10:49:21] 优化全站页面刷新与首屏加载速度**：
+  - 优化首屏启动调度与页面初始化并行度，显著缩短本地及公网环境下的页面刷新与首屏呈现耗时。
+  - [仅管理] **硬件采集空闲化 + 会话缓存与态势并发去重**：`client-hardware.js` 与 `client-telemetry.js` 拆分超轻同步基础层（`<1ms`）与重型 GPU/字体探针（`probeHeavySyncFeatures`），首次进站延后至 `requestIdleCallback` 空闲期执行并将静态硬件结果缓存于 `sessionStorage`（30 分钟有效），彻底消除每次 F5 刷新拉起 WebGL2/WebGPU、Canvas 字体光栅化、硬件编解码器与语音 IPC 的主线程阻塞；`/api/admin/security/posture` 纳入 15 秒 SWR 缓存合并并发请求。
+- **[2026-12-15 10:43:22] [仅管理] 安全中心升级为「态势驾驶舱」：上线设备治理标签降噪、24h 态势摘要条、6 项安全基线体检与 2 跳关联一键处置**：
+  - [仅管理] **设备治理标签与公共机房降噪**：`device_profiles` 新增 `trust_level` / `admin_note` 与 `PUT /api/admin/device-profiles/:deviceId/governance`，支持为任意设备（含未建档机型）标注「公共机房（自动免除同设备多号误报）」「可信设备」或「高危关注（登录自动标红并触发 Webhook 告警）」及机房编号备注，并在登录轨迹、在线会话、设备聚合与关联弹窗全站醒目展示。
+  - [仅管理] **顶部 24h 安全态势条与 6 项安全基线体检**：新增 `lib/services/security-ops.mjs`、`GET /api/admin/security/posture` 与 `security-posture-bar.js`；在不增加顶级页签的前提下，在安全中心顶部呈现 1 行可点击 24h 态势胶囊（在线人数/风险登录/未建档硬件/安全拦截与考场预警/前端异常/高危设备）与「安全基线 N分」6 项体检报告（同步内嵌于「IP 与策略」顶部，拦截事件中 `exam_risk` 支持一键跳转考场核验）。
+  - [仅管理] **2 跳关联关系反查与一键风险处置**：新增 `GET /api/admin/security/relations`、`POST /api/admin/security/quick-action` 与 `security-relation-modal.js`，打通安全中心顶栏、按设备/IP 聚合、登录明细展开行与账号安全画像 4 大入口；支持按设备/账号/IP 执行 2 跳交叉关系下钻反查，并支持一键踢出设备全部在线会话、强制涉事非超管账号下次登录改密下线及封禁 IP（同步登记 `device_profile.governance` 与 `security.quick_action` 中文审计动作）。
+- **[2026-12-15 09:56:20] [仅管理] 精修安全中心与考务 UI 控件一致性，优化「前端与性能监控」首屏密度、健康简报复制与服务端异常联动**：
+  - [仅管理] **零异常紧凑健康条、简报复制与服务端异常联动**：「前端与性能监控」在 0 异常时收口为单行绿色健康横条，一屏完整展示 6 张 KPI 卡、慢接口、路由卡顿与终端体验分布；顶栏新增「复制简报」（导出脱敏性能与报错 Markdown 供 AI 诊断）与「服务端异常」直达堆栈弹窗。
+  - [仅管理] **按设备聚合补齐「未建档」快筛与批量研判**：登录轨迹「按设备聚合」新增 `未建档 N` 统计快筛胶囊与顶部「批量研判」入口，按设备视角可直接批量清理未建档终端。
+  - [仅管理] **彻底消灭残余原生老复选框并统一拨动开关**：将「在线会话」「前端与性能监控」自动刷新统一升级为 `.qs-toggle` 胶囊拨动开关，并将批量研判、批量建号、考场阅卷、手动选题与暗水印扫描中的原生复选框全部替换为自定义圆角复选框（`.dp-chk` / `.sec-check-chip`）。
+- **[2026-12-15 09:46:09] [仅管理] 修复异地闪现异步漏判、网络层失败与考场心跳缺陷，并完善 RUM 快照持久化、路由卡顿监控与考场风险快筛**：
+  - [仅管理] **异地闪现补算与省份归一化修复**：新增 `extractCnProvince` 与 `backfillTravelRiskAfterGeo`，兼容无空格归属地（如 `中国广西`）并剥离省/市/自治区后缀防同省误报；首次陌生公网 IP 异步查回归属地后自动补算「异地登录 / 高速异地闪现」写回轨迹风险标签。
+  - [仅管理] **静默采集链路全量兜底修复**：`POST /api/telemetry/beacon` 纳入维护/只读模式与强制改密放行白名单防 403/503 误拦；`public/js/core/http.js` 补齐网络断连/超时（`status=0`）失败采集；修正 `session-heartbeat.js` 考场场景检测选择器（`#er-top-submit` / `.er-immersive-shell`）确保正式考试精确识别与 180 秒活跃阈值生效。
+  - [仅管理] **RUM 快照持久化、SPA 路由卡顿与面板增强**：`client-rum.mjs` / `client-rum.js` 新增 SPA 路由切换渲染耗时与主线程长任务（`≥150ms`）采集，每 5 分钟及服务优雅重启/退出时自动持久化精简快照防重启清零；安全中心「前端与性能监控」支持异常分类快筛、点击弹出完整脱敏堆栈详情与 15 秒自动刷新开关。
+  - [仅管理] **设备聚合与考场风险排查效率升级**：「按设备聚合」表格新增行内一键「硬件明细」与未建档快捷「建档」按钮；考试成绩单新增「仅看风险交卷 (N)」一键筛选并按风险条数降序排前。
+- **[2026-12-15 09:31:46] [仅管理] 上线安全中心「前端与性能监控」遥测看板、登录轨迹按设备聚合、高速异地闪现/同设备多号风控与考场深度行为遥测**：
+  - [仅管理] **零警告静默采集优化**：将音频通道与采样率探针延后至首次用户交互手势触发（`probeAudioInfoOnGesture`），彻底消除浏览器控制台 `AudioContext` 自动播放警告。
+  - [仅管理] **高速异地闪现、同设备多号与按设备聚合排查**：`lib/services/login-log.mjs` 新增 2 小时跨省「高速异地闪现」与 24 小时「同设备多号」登录风控标记及 `aggregateLoginLogsByDevice` 聚合接口（`GET /api/admin/login-logs/aggregate-devices`）；安全中心「登录轨迹」升级为「明细轨迹 / 按 IP 聚合 / 按设备聚合」三模切换并联动机型悬浮卡与完整研判报告。
+  - [仅管理] **考场深度防作弊行为遥测**：新增 `public/js/views/exams/exam-behavior-telemetry.js`，正式考场静默统计累计离屏失焦时长、最长单次失焦、复制/粘贴次数与断网次数，联动 `lib/services/exam-security.mjs` 自动标记离屏失焦、考场粘贴/复制、考场断网、极速高分与硬件异常风险。
+  - [仅管理] **前端静默异常聚合与真实用户体验性能（RUM）看板**：新增 `public/js/core/client-rum.js`、`lib/services/client-rum.mjs` 与 `lib/routes/telemetry-routes.mjs`（3 条路由 1:1 登记，纯内存环形缓冲、去敏去重限流）；安全中心新增超管专属第 5 页签「前端与性能监控」（`telemetry-monitor-panel.js`），集中呈现 TTFB/FCP/LCP/API 耗时分位、慢接口排行、终端网络体验分布与前端异常聚合，并同步更新内置使用手册与审计词典。
+- **[2026-12-15 09:17:04] [仅管理] 上线秒登异步硬件回填、5 分组全量硬件明细透视与本机实时采样自检弹窗**：
+  - [仅管理] **秒登异步硬件自动回填**：在 `session-heartbeat.js` 与 `session-store.mjs`（`enrichSessionClientMeta`）实现异步探测就绪静默补报，自动将刷新率、WebGPU、存储配额、电池与离线语音家族合并回写至当前在线会话与本次登录轨迹并重算硬件签名，彻底消除秒点登录漏采。
+  - [仅管理] **全量硬件明细与本机实时自检**：新增 `public/js/views/users/device-hardware-modal.js`，在登录轨迹展开行提供「完整硬件明细」5 大卡片分组透视弹窗，在「更多」菜单提供「查看本机实时采样指纹」（无需退出重登即刻实时查看当前浏览器全部零弹窗硬件与 HTTP 字段）；同步更新 `docs/ARCHITECTURE.md` 与 `scripts/seed-full/` 示例数据。
+- **[2026-12-15 09:09:12] [仅管理] 补全零弹窗全量标准终端/HTTP 硬件特征采集，收紧低置信复用防污染并优化展开行 IP 与悬浮卡展示**：
+  - [仅管理] **全量零弹窗标准硬件与 HTTP 特征扩展**：在 `client-hardware.js` 与 `device-telemetry.mjs` 新增窗口视口与副屏坐标（`viewport`/`outerWindow`/`winPos`/`displayMode`）、WebGL 全量上限参数（`MAX_RENDERBUFFER_SIZE`/`MAX_VIEWPORT_DIMS`/`MAX_COMBINED_TEXTURE_IMAGE_UNITS`/`GLSL`）、存储配额与 Chromium 无痕窗口倾向（`storage.estimate()`）、JS 堆上限（`jsHeapSizeLimit`）、音频硬件采样率（`sampleRate`）、H.264 硬解、6 项操作系统内置默认字体（不扫用户私有字体）、离线语音包 OS 家族、以及服务端 HTTP 头特征（`httpVersion`/`Accept-Language`/`Accept-Encoding`/`Sec-Fetch-*`/`Accept-CH` 扩展），同步升级跨平台字体/语音 UA 伪造交叉风控。
+  - [仅管理] **防污染复用门槛与展示精修**：仅对高辨识度硬件生成精确 `hardwareHash`，禁止低置信度或「未知/暂定」档案跨设备自动复用；登录轨迹展开行重新固定展示可点击反查的 IP/归属地、代理转发链与设备指纹 ID；列表胶囊去掉冗长 `复用·` 字样并按置信度自然分色，瘦身悬浮预览卡并同步补全单条/批量 AI 研判模板。
+- **[2026-12-15 08:50:16] [仅管理] 完善终端机型库全站交互闭环：公共 60ms 悬浮卡、硬件签名平滑同步、JSON 知识库迁移与审计词典强门禁**：
+  - [仅管理] **全站四处机型徽标统一交互**：提炼 `public/js/ui/hover-card.js` 复用 60ms 极速悬浮预览卡；打通「登录轨迹 / 在线会话 / 多端会话弹窗 / 账号安全画像 / 已建档机型库」五处入口点击机型徽标直达完整研判报告，在线会话同步新增「未建档」快筛与「批量研判」按钮。
+  - [仅管理] **批量研判智能过滤、硬件签名同步与 JSON 迁移**：批量研判默认跳过脚本/无有效硬件的空壳记录（支持开关展开）；新增 `POST /api/admin/device-profiles/sync-signature` 一键将旧档案平滑升级到最新完整硬件签名（保留首次记录时间），已建档机型库新增 JSON 知识库导出/导入（保留跨实例硬件签名）。
+  - [仅管理] **审计动作中文映射强门禁**：补全全部 6 个 `device_profile.*` 中文审计译名，并在 `scripts/repo-route-checks.mjs` 新增 `[AUDIT_ACTIONS_SYNC]` 静态校验，彻底杜绝审计日志界面裸露英文变量名。
+- **[2026-12-15 00:44:52] [仅管理] 重构设备研判展示为「精简展开条 + 独立报告弹窗」，新增「批量研判未建档工作台」与更新日志「仅管理」徽标**：
+  - [仅管理] **精简展开行 + 独立研判报告弹窗**：登录轨迹展开行收口为紧凑硬件摘要 + 单行机型结论条，不再平铺大段长文撑爆表格；点击列表机型徽标或「查看完整研判」在独立弹窗以 2×2 规格卡与候选对照表完整展示（同步放宽 `summary`/`riskNote`/`specs` 存储上限防半句截断，精炼 AI 模板短参数约束，并去除重复按钮）。
+  - [仅管理] **批量研判未建档工作台**：新增 `POST /api/admin/device-profiles/import-batch` 与顶部「批量研判」入口，自动按硬件签名去重聚合全部未建档设备，支持一键勾选/选前 15 台复制批量 AI 研判模板、整段粘贴外部 AI 批量回复实时预览并一次性全部建档。
+  - [仅管理] **管理员更新日志「仅管理」徽标**：`/api/site/info` 仅对管理员附带 `changelogAdminMarkers`，在版本与更新日志弹窗中醒目标注 `仅管理` 徽标（普通学员与访客仍彻底隐藏），并同步完善安全中心内置使用手册与开发规范。
+- **[2026-12-15 00:20:33] [仅管理] 升级无感标准终端硬件画像与「AI 机型研判模板 + 持久化机型库」闭环**：
+  - [仅管理] **零弹窗标准硬件画像扩展**：新增 `public/js/core/client-hardware.js` 与 `lib/services/device-intel.mjs`，在完全不触发权限弹窗的前提下补齐触控点数、高熵 Client Hints（`platformVersion`/`arch`/`bitness`/`formFactors`/`model`）、屏幕可用区/色深/外接多屏/广色域/HDR、轻量 10 帧屏幕刷新率估算、WebGL 完整驱动与 PCI ID、WebGPU 适配器信息、AV1/HEVC/VP9 硬件解码能力、音频通道数与电池电源形态（辅助识别台式机与笔记本）；同步修复高分屏 `1.25x`/`1.75x` DPR 舍入误差，并新增 WebDriver 自动化、虚拟化/软件渲染 GPU 与 UA 硬件矛盾风控自动标记。
+  - [仅管理] **双级硬件指纹签名（精确复用 / 近似提示防跨代误判）**：新增 `device_profiles` 数据表、`lib/stores/device-profile-store.mjs` 与 `lib/routes/device-profile-routes.mjs`（5 条路由同步 1:1 登记至全量 API 路由表）；精确硬件签名（含 GPU PCI ID、物理分辨率、核数、内存、触控、刷新率与机型码）完全一致时自动复用已建档机型并注明源记录时间；近似硬件（如不同年份款显卡/刷新率有差异）仅在展开行提示参考而不自动套用，防止跨代误判。
+  - [仅管理] **外部 AI 模板协同、站内 AI 一键研判与未建档快筛**：安全中心「登录轨迹」新增「未建档 / 已建档」快筛与深度硬件关键词搜索（支持搜机型名、品牌、GPU/PCI ID、物理分辨率与刷新率）；展开行与「在线会话」同步展示已建档机型徽标及精确首次记录/更新时间，支持一键复制脱敏 AI 研判提示词（要求列出全部候选机型及差异点）、整段粘贴 AI 回复自动解析建档、站内 AI 一键研判与「已建档机型库」集中管理。
+- **[2026-12-14 09:42:00] [仅管理] 新增本地全量测试数据一键初始化脚本（`npm run seed:full`）**：
+  - [仅管理] 新增 `scripts/seed-full.mjs` 及模块化生成器（`scripts/seed-full/`），执行前自动通过 `VACUUM INTO` 备份原库并保留 `admin` 密码，随后向全部 27 张业务表、18 项 `kv_store` 配置与 `.qsbak` 灾备快照灌入全量分页级测试数据：4 级 16 节点组织树与组织策略覆写、42 个全角色/2FA/边界状态账号（支持 30 条/页翻页）、4 科目 9 题库（144 题覆盖全部 5 种 `BANK_CATEGORIES` 含课本重点 `notes`、0~9 全题型、10 大交互实验、加密题库、未分类质量体检缺陷库与孤儿附件）、11 场多状态防作弊考试（50 份交卷含待人工阅卷、补考授权、进行中/超时/已交卷会话与 12 条盲水印溯源）、`admin` 及全员 180 天满格学习热力图（2104 条日统计）/7 场考试成绩趋势曲线/艾宾浩斯待复习/模拟考历史/彩蛋、站内通知与多轮私信/屏蔽、10 条多状态反馈与诊断包、9 条邀请码/3 类 IP 规则/25 条 10 类安全事件/32 条全分栏中文审计日志/54 条跨 14 天登录轨迹/11 条在线与历史会话/7 把全层级 API Key 与 38 条调用审计，以及 `#todo` 规划评论/回收站与 `#about` 公开路线图投票。
+- **[2026-12-13 17:58:00] [仅管理] 上线 API Key 全层级调用审计日志与安全中心会话活跃度精细监控**：
+  - [仅管理] **API Key 全层级调用审计日志（`#17`）**：新增 `GET /api/admin/api-key-logs` 审计接口与持久化留痕，全量记录 L0 根密钥、L1 研发协作、L2 组织分级与 L3 学员个人 PAT 的每次调用（含所用密钥名/前缀、层级与身份归属、中文操作说明、HTTP 路径、状态码、耗时、来源 IP 与 401/403/429 拦截原因）；在「系统与维护 → API 集成」与「分层 API Key 管理」弹窗内支持一键筛选与按密钥追溯。
+  - [仅管理] **安全中心会话活跃度精细参数（`#16`）**：在线会话监控新增累计活跃时长、当前学习场景与分场景时长分布统计，前端按场景采用差异化空闲阈值（背题/考试 180 秒、刷题 60 秒、搜题/浏览 90 秒）经 `POST /api/user/session-heartbeat` 静默上报；安全中心在线会话列表实时展示会话存活时长、有效活跃时长与占比、当前状态标签（刷题中/背题中/考试中/搜题中）及场景分布。
+  - [仅管理] **站内消息浮窗零刷新秒切与未分班默认组私信修复**：顶栏消息浮窗改为一次拉取 + 本地瞬切页签（SWR 后台静默更新）；修复未分班学员在同组织默认模式下无法搜到同为未分班同学或管理员的问题。
+- **[2026-12-13 17:35:15] 全新上线「站内消息中心」（顶栏悬浮消息面板 ⇄ 独立全页 `#messages`）并优化公告与考试动态**：
+  - **顶栏消息铃铛与双形态交互**：顶栏新增站内「消息」入口与实时未读红点，点击默认弹出轻量悬浮消息面板（不打断刷题，支持按全部/通知/公告/私信筛选与一键全部已读），点击「全页展开」即可进入独立全页消息中心 `#messages`。
+  - **系统自动通知 + 同学站内私信（含考场防作弊静默锁）**：支持自动接收反馈回复、考试补考等系统通知与管理员定向通知；开放同学站内私信与单人屏蔽功能，正式考场作答期间自动静默私信防作弊。
+  - **公告已知晓跨端同步收起 & 过期考试动态隐藏**：点击公告弹窗「我已知晓」后自动落云端持久化并同步收起顶部横幅（换设备登录不再重复提示，历史公告统一归档至消息中心回看）；题库中心顶部自动过滤日期已过的历史考试安排。
+- **[2026-12-13 17:35:15] [仅管理] 站内消息中心后台管控、定向群发与公网规划防脏保护**：
+  - [仅管理] **站内消息后台配置与定向通知**：新增 `user_messages` / `user_message_blocks` 数据表（同步纳入 `.qsbak` 灾备包与删号级联清理）与 `lib/routes/message-routes.mjs`（10 条路由 1:1 登记）；在「系统与维护 → 站点与默认策略」支持开关同学私信与限制同组织/全站范围，超管与分级管理员可在消息中心定向发送站内通知。
+  - [仅管理] **公网部署模式防写脏与 30 秒本地绑定同步**：公网访问自动隐藏并禁用「写回 `TODO.md`」，在线更新检测到仅 `TODO.md` 变更时自动还原解锁，并修复脏文件列表首字符裁切问题；本机绑定公网规划源后每 30 秒后台静默对齐本地 `TODO.md` 与规划截图。
+- **[2026-12-13 16:16:04] 新增模拟考历史记录与错题重做、学习中心跨库「今日待复习」混合刷题**：
+  - **模拟考试历史存档与错题复盘**：刷题页模拟考试交卷后自动持久化最近 30 次成绩与错题快照（随账号云端同步），支持查看近期模考及格情况并一键重做某次模考的错题。
+  - **全站跨题库「今日待复习」聚合队列**：学习中心（`#learning`）新增「今日待复习」页签，自动汇总各题库的艾宾浩斯到期题与模糊题，支持跨库混合连续刷题、批量标记掌握与打印空白复习卷。
+- **[2026-12-13 16:16:04] [仅管理] 上线正式考试单人加时/准予补考、孤儿附件瘦身清理、并发乐观锁与失效图片一键修复**：
+  - [仅管理] **考务单人加时与准予补考**：新增 `lib/services/exam-accommodations.mjs` 及 `POST /api/exams/:examId/sessions/:sessionId/extend`、`POST /api/exams/:examId/users/:userId/grant-retake`，支持在交卷列表保留原记录留痕的同时为指定考生额外开放补考，或延长单人考场会话时间。
+  - [仅管理] **孤儿附件扫描与一键瘦身**：新增 `lib/services/orphan-assets.mjs` 及 `/api/admin/maintenance/orphan-assets` 扫描/清理接口，在「系统与维护 → 更新与灾备」支持扫描并安全清理 `uploads/` 与 `data/todo-assets/` 中不再被引用的孤儿图片，缩减 `.qsbak` 灾备包体积。
+  - [仅管理] **多端协作乐观锁与体检一键修复**：`PUT /api/admin/todo` 与 `PUT /api/banks/:bankId/questions/:qid` 支持 `expectedUpdatedAt` 乐观锁防并发静默覆盖（冲突返回 409）；题库质量体检新增 `POST /api/banks/:bankId/quality-check/clean-broken-images` 一键剥离失效本地图片引用。
+- **[2026-12-13 15:35:07] 个人中心新增「个人 API 密钥（PAT）」安全管理（受站点总开关管控）**：
+  - 当站点开启后，学员可在「个人中心 → 账号安全」按需创建最多 3 把、最长 90 天有效期的个人学习数据同步密钥（`ak_usr_`），用于 Obsidian / Anki / 个人脚本同步本人错题与笔记；系统从底层强制禁止考场作答、学时上报、跨账号访问与密钥自管理，改密或账号停用时自动级联失效。
+- **[2026-12-13 15:35:07] [仅管理] 全面升级五层统一 API Key 权限治理体系与本地开发直连公网规划代理**：
+  - [仅管理] **五层权限模型与 5 级动作粒度**：新增 `lib/core/api-key-policy.mjs` 与 `lib/services/api-key-guard.mjs`，建立 `L0 根密钥 / L1 研发协作 (ak_dev_) / L2 组织分级 (ak_org_) / L3 个人学习 (ak_usr_) / L4 采集隔离` 五层体系，细分普通读、敏感导出/PII、普通写、破坏性删除与特权执行 5 级动作；内置 10 类特殊业务红线（考场、2FA/密码/风控/密钥自管理、热恢复与重启一律拒绝分层密钥）。
+  - [仅管理] **层级单调衰减分配、平滑轮换与越权自动熔断**：升级 `scoped_api_keys` 表结构与 `lib/stores/scoped-key-store.mjs`，向分级管理员开放管辖范围内下级密钥签发（严格校验权限单调衰减与归属人实时交集），支持全局 `GET` 方法锁、有效期（TTL）、IP/CIDR 白名单、10 分钟宽限期一键平滑轮换、按 Key 独立限流、连续 403 越权探测自动冻结告警，以及 `POST /api/admin/scoped-keys/preview` 实时路由命中预览。
+  - [仅管理] **本地开发直连公网规划与一键拉取**：新增 `lib/services/remote-dev-proxy.mjs` 与 `npm run remote:inbox`（`scripts/remote-inbox.mjs`），并在 `#todo`「工具与偏好设置」页新增「规划数据源直连（本地 / 公网 / 内网）」卡片（支持页面直接填公网/内网地址与 `ak_dev_` 密钥、一键测试连通性并免重启实时切换，或通过本地 `.env` 配置），内置防自环/多跳循环保护且不入 Git、不进灾备包。
+- **[2026-12-13 14:10:03] 题库中心新增「今日待复习」跨库入口，全站打印升级空白练习卷 + 独立答案附录页**：
+  - **跨题库今日待复习队列**：题库中心顶部自动汇总所有题库的艾宾浩斯到期复习题与模糊题（0 题时不占位），右侧工作台同步新增「今日待复习」快捷入口，点击直达对应题库的间隔重复复习队列。
+  - **定制化空白练习卷与独立答案附录页**：打印导出引擎新增卷末分页「独立参考答案与解析附录页」模式；学习本、题库中心及刷题页（支持自由勾选当前列表 / 仅错题 / 仅收藏）均可一键导出空白练习卷或附独立答案页的练习卷。
+- **[2026-12-13 14:10:03] [仅管理] 上线题库质量一键体检、服务端 Brotli/Gzip 压缩、`.qsbak` 规划截图灾备与依赖安全升级**：
+  - [仅管理] **题库质量一键体检**：新增 `lib/services/bank-quality.mjs` 与 `GET /api/banks/:bankId/quality-check`（同步 1:1 登记至全量路由表），在试题管理「题库工具」提供一键体检报告弹窗，扫描缺答案、缺解析、失效 `/uploads/` 本地图片与重复题并给出健康度评分，支持一键筛选定位、智能去重与 AI 补全解析。
+  - [仅管理] **服务端 HTTP 响应压缩**：新增 `lib/core/http-compress.mjs`，按客户端 `Accept-Encoding` 为 `>= 1KB` 的文本静态资源与 JSON 接口自动启用 `br`（优先）或 `gzip` 压缩，规范合并 `Vary: Accept-Encoding` 并保持弱 `ETag` 304 协商缓存（支持环境变量 `HTTP_COMPRESSION=0` 关闭）。
+  - [仅管理] **全量灾备覆盖 `data/todo-assets/`**：扩展 `lib/services/db-restore.mjs` 与 `lib/services/restore-attachments.mjs` 多目录原子暂存/提交/回滚日志，`.qsbak` 全量灾备包同步打包并热恢复规划截图目录及待办配置键值。
+  - [仅管理] **依赖与 CI 工作流升级**：升级 `undici` 至 `8.14.1`（`lib/services/outbound-http.mjs` 统一同源使用 `undici` 的 `fetch` 与 `Agent` 以彻底兼容主版本变更）、`mammoth` 至 `1.13.1`，并同步升级 GitHub Actions 工作流至 `actions/checkout@v7`、`actions/setup-node@v7`、`softprops/action-gh-release@v3`。
+- **[2026-12-13 13:52:10] 移动端底部导航栏升级为 iOS 26 液态玻璃悬浮胶囊，支持按住左右拖动切换**：
+  - **悬浮毛玻璃胶囊与液态透镜视觉**：将移动端底部导航栏升级为底部居中悬浮的大圆角半透明毛玻璃胶囊（自动适配浅色与深色主题及底部安全区），5 个导航项（题库 / 刷题 / 考试 / 搜题 / 学习）采用等宽「图标 + 名称」常驻排布，并配独立弹性滑动高亮胶囊指示器。
+  - **按住浮起液态水滴 + 棱镜色散 + 连续放大交互**：新增 `public/js/features/shell/mobile-tabbar.js`，在底栏轻按或左右滑动时浮起透明液态玻璃水滴透镜（带边缘棱镜色散高光、曲面反光弧、基于滑动速度的果冻形变与两端橡皮筋阻尼），水滴滑过各图标时随距离连续放大并微折射，松手后弹性吸附并切换页面；同步调整主内容区与刷题底栏留白避免遮挡。
+- **[2026-12-07 23:02:51] [仅管理] 极简重构 `#todo` 规划工作台布局与控件体系（全宽无死白、零原生控件、折叠空列与三大视图收口）**：
+  - [仅管理] **顶部四栏压单栏 + 双侧拖拽调宽 + 视图收口**：将原顶部四层堆叠横栏收敛为单行顶栏（自定义气泡筛选 + `+ 新建` 按需展开录入条，支持 `C` 唤起），左侧导航去重精简为 5 个不重叠视角并支持左右分隔条自由拖拽调宽与双击还原；将原 5 个重叠视图收口为「看板（空列自动折叠为 44px 竖条且支持直接拖入、已完成卡片紧凑归档） / 清单（100% 全宽整合分组·版本进度·表格与无原生下拉批量条） / 工具（全宽双栏进度概览·AI/日志·GitHub·回收站）」三大高密度视图，并移除「版本与更新日志」弹窗内重复的待办入口。
+  - [仅管理] **彻底消灭原生丑控件与检查器分层**：全面替换为全站统一 `.qs-toggle` 拨动开关、自定义圆角 `.qtp-chk` 复选框与分段胶囊控件（整个工作台零原生 `<select>` / 原生 checkbox）；右侧详情检查器升级为头部吸顶 + 中间滚动 + 底部吸底保存栏，将低频高级属性、公开开关与时间线折叠收口至底部「更多属性」区，并为「推 GitHub」补充二次确认防误触弹窗；同步修复「关于我们」公开路线图区块与平台特点卡的重叠问题。
+- **[2026-12-07 21:18:59] 「关于我们」新增公开功能路线图与需求投票**：
+  - 在「关于我们」页面新增「功能路线图与需求投票」模块，透明展示即将推出的学员向功能规划与研发进展，已登录同学可为最期待的新功能点击投票助力排期（内部工程事项、运维排障与缺陷明细严格脱敏隔离，不对外透出）。
+- **[2026-12-07 21:18:59] [仅管理] 全套工业级升级 `#todo` 项目规划中台（五态独立滚列看板、多视图批量治理、研发洞察、AI 助教与 GitHub 联动）**：
+  - [仅管理] **五态工作流、完整元数据与看板每列独立滚动**：新增 `lib/stores/todo-markdown.mjs` 与 `lib/stores/todo-meta-store.mjs`，向后兼容扩展 Markdown 规范支持五态（`[-]` 想法池 / `[ ]` 待规划 / `[/]` 进行中 / `[?]` 待验收 / `[x]` 已完成）、稳定短编号 `#N`、彩色多选标签（`#bug/#feat/#ui/#perf/#sec/#refactor/#ops/#docs`）、里程碑 `@v2.x`、工作量 `~XS/S/M/L`、截止日 `due:YYYY-MM-DD`、今日焦点 `★`、公开标记 `[公开]`、可勾选子任务清单（支持全勾自动流转待验收规则）与阻塞依赖（`blocked-by: #N` / `relates: #N`）；看板彻底升级为每列定高吸顶与列内独立滚动，彻底告别单列拉长整页。
+  - [仅管理] **五大视图、快捷视图、回收站与 Linear 键盘流**：独立拆出 `lib/routes/todo-routes.mjs`（16 条路由，全站路由增至 219 条 1:1 登记）与 `todo-table.js` / `todo-insights.js` / `todo-view-shell.js`，提供「看板（五态/模块） / 表格（排序与多选批量改状态·优先级·里程碑·删除·批量生成 AI 提示词与更新日志草稿） / 列表 / 里程碑进度视图 / 研发洞察」五大视图；支持自定义快捷视图标签、今日焦点条、任务模板（Bug/新功能/性能优化）、回收站恢复与 6.5 秒撤销条、详情检查器 Markdown 预览与评论/活动时间线，以及 `C` 新建、`J/K` 切任务、`Esc` 关抽屉键盘流。
+  - [仅管理] **QuizSprint 生态闭环与 AI/GitHub 联动**：新增 `lib/services/todo-extras.mjs`，打通「系统与维护 → 反馈收件箱」一键「转为规划待办」、超管 AI 任务拆解/智能分拣与每日进度简报、基于已完成条目一键生成规范化 `CHANGELOG.md` 草稿、本地 Git 与 GitHub CLI（`gh`）Issues/PRs 概览与一键推送创建 GitHub Issue，以及「关于我们」脱敏公开路线图与投票票数回流看板。
+- **[2026-12-07 20:54:33] [仅管理] 旗舰升级 `#todo` 项目规划工作台（三态流转、双模拖拽看板、右侧详情检查器与一键复制给 AI）**：
+  - [仅管理] **三态流转与跨列/列内拖拽排序**：`lib/stores/todo-store.mjs` 与前端解析器向后兼容支持标准 Markdown `[/]` 进行中状态（待规划 / 进行中 / 已完成），`PUT /api/admin/todo` 新增 `move` 操作支持跨分组拖拽、跨状态流转与列内精准插队排序。
+  - [仅管理] **Linear 风格旗舰工作台交互**：拆分为 `todo-board.js`、`todo-inspector.js` 与 `todo-workspace.css`，支持左栏一键折叠释放 100% 宽画布、看板「按状态（3 列工作流） ⇄ 按模块」双维切换、每列底部 `+ 快速添加`、卡片左侧优先级微色条以及右侧滑出式「待办详情检查器」（支持状态/优先级切换、说明编辑、截图粘贴与删除管理，以及一键「复制给 AI」打包结构化需求与截图本地路径）。
+- **[2026-12-07 18:25:51] [仅管理] 升级超管待办浮窗为四向自由拉伸与默认紧凑折叠，并新增独立全页「项目规划主页（`#todo`）」**：
+  - [仅管理] **高密度默认收起与四向自由拉伸**：待办条目默认收起详情与截图（悬停/聚焦显示编辑与删除动作，含截图条目透出 `图 N` 徽章），一屏可视条目密度翻倍；浮窗支持东/西/南/东南四向自由拖拽缩放宽高并持久化记忆（双击标题栏还原默认尺寸），顶部录入区默认折叠为单行极简输入条并新增「仅本页 `#route`」快筛芯片。
+  - [仅管理] **独立全页规划主页（`#todo`）**：新增懒加载视图 `public/js/views/todo/todo-view.js`（严格仅超管可进入），采用与全站一致的满屏通高双栏独立滚动布局（左栏进度条、视图筛选、分组目录与底部同步区；右栏清爽单行快捷录入条与无套娃分隔线列表/多列看板双视图），支持与可拖动浮窗一键互切与三端实时同步；同步将全站深度优化路线整理入 `TODO.md`。
+- **[2026-12-07 17:39:21] [仅管理] 上线超管顶部「规划」入口与非模态可拖动待办浮窗（支持粘贴截图与页面上下文自动记录）**：
+  - [仅管理] **顶栏一键呼出与非模态可拖动浮窗**：在顶栏右侧紧邻「管理后台」处新增超管专属「规划」按钮与未完成角标（支持 `Alt+T` 快捷切换，普通学员与分级管理员不可见）；新增 `todo-float.js` / `todo-float-layout.js` / `todo-float.css` 实现无遮罩可拖动浮动便签（按住标题栏自由拖动、支持位置与宽窄/收起状态记忆、切路由不关闭、移动端自动贴底抽屉），并与「版本与更新日志 → 项目待办清单」实时联动同步。
+  - [仅管理] **随手贴图与超管隔离截图存储**：新增 `lib/stores/todo-assets.mjs` 及超管接口 `POST /api/admin/todo/assets`、`GET /api/admin/todo/assets/:name`（同步纳入全量 208 条路由清单，图片存 `data/todo-assets/` 并施加 `private, no-store` 与沙箱 CSP 仅超管可读）；浮窗支持 `Ctrl/Cmd+V` 直接粘贴剪贴板截图、拖放/选图上传、自动附带当前测试路由与视口尺寸，待办子项自动渲染缩略图并接入全站灯箱放大预览。
+- **[2026-12-07 17:25:54] [仅管理] 升级超管「项目待办清单」为混合持久化与双向可编辑（支持一键写回 `TODO.md`）**：
+  - [仅管理] **不污染生产 Git 工作区的混合持久化引擎**：新增 `lib/stores/todo-store.mjs` 及超管接口 `PUT /api/admin/todo`、`POST /api/admin/todo/sync-file`（同步登记至全量 206 条路由清单与审计日志）；网页端勾选、快捷新增、编辑、删除与原文改写先持久化于站内数据库（随全量灾备备份，不触发生产「一键在线更新」工作区冲突），当仓库 `TODO.md` 同时被本地或 AI 修改时自动按条目智能合并。
+  - [仅管理] **弹窗内一站式双向编辑与同步**：在「版本与更新日志 → 项目待办清单」新增快捷添加表单、一键勾选完成复选框、通用多行表单弹窗编辑（同步为全站 `openFormDialog` 扩展 `textarea` 字段支持）、删除确认、整篇 Markdown 原文编辑、一键「复制 Markdown」、一键「写回 `TODO.md`」原子落盘及「还原仓库版」撤回能力。
+- **[2026-12-07 16:59:10] [仅管理] 新增仓库单源头项目待办清单（`TODO.md`）并接入「版本与更新日志」弹窗**：
+  - [仅管理] **仓库单源头与超管强隔离**：在仓库根目录新增 [TODO.md](../TODO.md) 统一维护未完成功能规划与发布收口事项；后端 `lib/core/version.mjs` 新增 `readTodoPreview`，由 `GET /api/site/info` 仅在超级管理员登录态下附带下发 `todo` 字段（未登录访客、普通学员与分级组织管理员均不返回，彻底隔离内部开发计划）。
+  - [仅管理] **更新日志弹窗一体化查看与检索**：新增 `public/js/features/shell/todo-render.js` 并在「版本与更新日志」弹窗左侧栏新增超管专属「项目待办清单」入口（显示待完成数量徽章，支持 `↑/↓` 键盘切换），右侧按分组展示优先级（`P0/P1/P2`）、完成态与子说明，支持「待完成 / 已完成 / 全部」一键筛选、顶部搜索框实时关键词高亮与展开/收起；同步移除已落地的旧规划文档 `docs/DOCS_PORTAL_PLAN.md`。
+- **[2026-12-07 16:38:27] 全站移动端工具栏统一降噪重构（纯图标视图切换 + 等宽网格收口）**：
+  - **学员高频视图工具栏齐平省空间**：在移动端（`≤640px`）将 `#exams` 在线考试与 `#banks` 题库中心的「横条 / 卡片」视图切换器统一升级为纯图标分段器（同步在 `primitives.js` 补全 `title` 与 `aria-label`），使其与搜索框完美同行，考试操作区由 3 行压为 2 行满宽齐平（工具栏高度由 `158px` 降至 `113px`），题库中心消除窄屏额外换行；同步隐藏移动端搜索框内桌面快捷键角标 `/`，并将 `#search` 搜题中心、`#learning` 我的题单、`#ranking` 排行榜的筛选下拉与操作按钮收口为等宽满排网格（桌面端 `1440×900` 保持原样）。
+  - [仅管理] **管理后台工具栏与子栏紧凑对齐**：移动端将 `#manage` 试题管理顶部子栏「题库工具」转为纯图标齿轮按钮，实现「题库选择 + ⚙ + 单题录入」单行齐平并将三项筛选下拉升级为 3 列等宽；`#users` 组织与学员子栏双按钮与筛选下拉升级双列等宽，组织架构顶部统计条改为单行横滑与 2×2 动作方阵；`#security` 在线会话统计胶囊单行横滑防折行；`#system` 反馈收件箱分类分段器满宽并与「搜索框 + 筛选按钮」严格同行消除孤儿按钮。
+- **[2026-12-07 16:20:20] 统一全站浮窗与下拉菜单互斥关闭机制**：
+  - 在 `public/js/ui/surfaces.js` 新增全局浮层打开事件广播（`notifyPopoverOpen` / `onOtherPopoverOpen`），接入刷题「练习偏好设置」、通用气泡菜单（模式切换 / 行尾菜单）、自定义下拉框、题库选科浮层、顶部「外观」浮窗与头像下拉菜单，修复因 `stopPropagation()` 阻断全局点击监听导致「练习偏好设置」与「练习模式」等浮窗同时展开重叠的问题，同时保留浮窗内部下拉框（如偏好设置内的选题策略选择器）正常展开不误关外层浮窗。
+- **[2026-12-07 16:08:50] 移动端浮窗菜单、刷题偏好弹层、自评条与简答输入区响应式精修**：
+  - **全站浮窗按手机视口响应式收紧**：刷题「练习偏好设置」弹层（`#p-settings-pop`）锁定靠右锚定在顶部设置图标下方并收紧至 `262×238px`，避免关闭背题时模式按钮串行导致浮窗居中偏位；同步收紧移动端外观浮窗、头像下拉菜单、题库选科浮层与通用气泡菜单的内边距与最大尺寸。
+  - **简答 / 多行文本输入框防横向撑破与高度收敛**：全局 `textarea` 统一限制 `max-width: 100%` 并改为仅允许纵向拉伸（`resize: vertical`），移动端强制收口内联宽度与 Flex 最小宽度，彻底杜绝简答题输入区（`#essay-input`）与考场简答框在拖拽或切换视口时向右冲出卡片及屏幕边界；同步将移动端简答框初始高度收紧至 `92px`，并优化答案区操作按钮间距。
+  - **刷题自评条与顶栏双行锁定**：锁定移动端刷题顶栏始终保持「第 1 行：题库名 + 右侧纯图标工具 / 第 2 行：模式下拉 + 进度统计」双行结构；隐藏移动端「掌握程度自评」按钮内的桌面 `1/2/3` 快捷键角标并让三枚自评按钮单行等宽排布。
+- **[2026-12-07 15:47:04] 移动端刷题工作台与底部导航栏升级极简纯图标紧凑布局**：
+  - **刷题顶栏与题头纯图标瘦身**：移动端（`≤860px`）将刷题顶栏的「遮罩 / 背题 / 沉浸 / 偏好」收紧为等宽纯图标按钮并与题库名并排，顶栏由 3 行压为 2 行（高度降至 `82px`）；题干右上角「复制 / 收藏 / 斩题」与沉浸模式顶栏按钮同步纯图标化（保留 `aria-label`、悬停提示与激活态高亮），释出完整单行题型与题号视野。
+  - **吸底切题栏与底部 5 Tab 栏省空间优化**：刷题吸底栏「笔记 / 答题卡 / AI」升级为纯图标并补齐笔记角标圆点，给「上一题 / 下一题」留出更宽热区；底部 5 Tab 栏升级为「未选中项纯图标 + 当前激活项横向胶囊显示图标与名称」设计（高度压至 `43px`），桌面端（`1440×900`）全部文字标签保持不变。
+- **[2026-12-07 15:27:31] 完成全站移动端与平板端深度适配精修（桌面端零回归）**：
+  - **全局外壳、底层滚动与弹窗统一治理**：新增独立视图适配层 `public/css/mobile-views.css` 并重构 `public/css/mobile.css`，彻底解除移动端 `.qs-pane` Flex 塌陷与底栏叠压列表问题，增加底部安全区留白与 iOS 输入框 `16px` 防自动缩放；顶部通告条收紧为单行省略并保障「全部 N 条」与关闭按钮完整可见；修正「问题诊断」状态徽章竖排、「版本与更新日志」顶底栏拥挤、「快捷键速查」标题错行与「我的成绩单」卡片双元素拉散，并在所有横向可滚页签条新增激活项自动滚入可视区。
+  - **学员核心视图与使用文档精细打磨**：刷题吸底栏在触屏端隐藏桌面快捷键按钮避免 360px 窄屏折行，补强交互实验画布与公式/表格区域的防误滑切题白名单；搜题中心升级为双层移动端卡片行消除题干挤压；修复我的题单搜索框图标压字、个人中心大头像被顶栏小头像规则误压小、安全与设备在线会话表格右侧「下线」按钮被裁切以及考试走势明细表竖排错乱；优化使用文档中心 Flex 自适应高度防滑入底栏后方及表格/跳转胶囊横滑展示；在不支持 Fullscreen API 的移动浏览器中自动隐藏正式考场无效全屏提示条。
+  - [仅管理] **管理后台 5 大工作台与暗水印弹窗移动端适配**：管理员登录态在窄屏收起顶栏「外观」文字防止品牌名碰撞并保护头像圆角不压扁；管理子栏隐藏冗余的「返回学习空间」行并支持导航横滑与操作槽换行防截断；试题管理升级双层卡片行并修复批量操作条叠压列表；批量导题解除双栏定高锁滚支持上下顺畅浏览；组织架构在窄屏默认优先展示列表视图并优化拓扑图全屏层级与底部控制条避让；安全中心会话设备列改为纵向堆叠、登录轨迹/审计风险色条移至卡片外框防压字并修复暗水印扫描弹窗分段样式与三列断行；系统与维护修复反馈筛选分段器右裁切与双栏滚动。
+- **[2026-12-07 14:56:25] 修复共用浏览器切换账号后漏显示未读通告**：访客与各账号分别保存强提醒确认记录及顶部通告栏关闭状态。同一账号已同步的确认记录仍可在其他设备使用。
+- **[2026-12-07 14:52:02] 修复使用文档切换深浅主题时配图短暂空白**：进入视口附近的浅、深配图一起懒加载，切换时保留图片尺寸。另一张配图尚未就绪时，继续显示已加载的图片，灯箱也会放大当前显示的版本。
+- **[2026-12-07 14:51:34] 修复紧急/重要通告在服务重启或刷新后时间跳变与重复弹出的问题**：
+  - **通告时间戳与 ID 稳定性修复**：修复后端读取站点配置时每次将通告更新时间覆写为当前时间的问题（同时保持修改无关设置或其他通告时不误刷未改动通告的时间，并为缺失 ID 的历史记录提供稳定确定性兜底）。
+  - **通告已读状态云端持久同步**：强提醒通告点击「我已知晓」、从顶部通告栏点击详情确认或打开「站点通告中心」阅读后，同步写入本地缓存与服务端账号已读记录（独立保留额度不被普通更新动态挤出），避免重启更新、换设备或清缓存后重复弹出；多条强弹窗通告并存时自动跳过已读项并精准展示剩余未读项。
+- **[2026-12-07 14:39:44] 修复旧版移动端与平板浏览器登录及拉取数据时报 `throwIfAborted is not a function` 的兼容性问题**：
+  - **底层 HTTP 请求信号中止兼容**：在 `public/js/core/http.js` 新增兼容兜底函数 `throwIfAborted` 并全量替换 `http.js` 与 `api.js` 中对 `AbortSignal.prototype.throwIfAborted()` 的直接调用，修复旧版 iPadOS/Safari（< 15.4）及部分 Android 平板/内置 WebView（Chromium < 100）在登录、刷新鉴权、读取加密题库与导出时报错的问题。
+- **[2026-12-07 13:46:27] 修复紧急通告首次自动强弹窗失效问题并加固后台反馈详情、阅卷容错与鉴权状态码**：
+  - **紧急/重要通告自动强弹窗修复**：修复 `maybeAutoPopup` 误将页面常驻隐藏弹窗容器识别为已打开弹窗的问题，恢复紧急通告与勾选「首次访问强弹窗」通告在首次进入站点时的自动弹出提醒与已读版本记录。
+  - [仅管理] **反馈详情首点弹窗与阅卷答案归一化修复**：修复「系统与维护 → 反馈与诊断」首次点击未读反馈「查看/回复」时因后台刷新中止当前渲染信号导致详情弹窗未打开的问题（同步保持弹窗内 `req_xxx` 追踪指向最新异常列表控制器）；服务端考试交卷将作答字段统一归一化为字符串数组并在前端阅卷台同步兜底非数组历史记录，杜绝异常交卷载荷导致阅卷弹窗崩溃；修正超管接口对已登录非超管账号返回语义标准的 `403`（未登录仍返回 `401`），并校准 `docs/ARCHITECTURE.md` 四级组织树层级说明为「学院/专业/年级/班级」。
+- **[2026-12-07 13:21:30] 修复个人中心彩蛋静默模式云端同步丢弃问题并校准全站使用手册细节**：
+  - **彩蛋氛围模式同步修复**：统一「个人中心 → 资料与偏好」与「彩蛋图鉴」的彩蛋静默模式枚举值为 `visual`（同步兼容自动归一化历史遗留的 `quiet` 配置），修复在个人中心选择「静默」后云端偏好丢失及两处分段按钮高亮不同步的问题。
+  - **学员使用手册校准**：精准校准在线考试「交卷后隐藏答案与解析」的复盘页展示说明与错题回流按钮文案、刷题模式题数显示范围、刷题右侧 AI 助教面板与全局 AI 抽屉的功能边界、题库中心导出打印入口文案，并补齐全局 AI 抽屉与文档配图快捷键速查项。
+  - [仅管理] **管理使用手册权限与操作口径校准**：明确 `docs/manual/admin/org-and-users.md` 中「登录轨迹与设备（账号安全画像）」与行内「解锁」仅限超级管理员，校准 `docs/manual/admin/exam-governance.md` 中单条删除异常交卷与清空整场全部记录的表述，并同步修正组织拓扑图 `/` 搜索快捷键与试题「克隆新题」按钮文案。
+- **[2026-12-07 12:28:59] 修复新学员考后首刷空白异常并校准站内快捷键速查与使用手册一致性**：
+  - **考后首次刷题稳定性修复**：修复新账号先参加某题库的正式考试（或仅记录学习时长）后首次进入该题库在线刷题时因云端进度结构不完整导致页面无法正常加载题目卡片的问题，全面加固云端与本地题库进度默认字段归一化及刷题顶栏统计防御。
+  - **快捷键速查与使用手册校准**：统一「个人中心 → 数据与工具」键盘快捷键速查弹窗与使用手册中的 `Space`、斩题 `M`、主观题 `1/2/3` 自评及实操题提交说明，补充排序题/配对题拖拽操作、在线考场单题切题与搜题历史快捷键说明，并校准题库导出与排行榜匿名入口描述。
+  - [仅管理] **补齐「全员应急下线」同步轮换签名密钥选项、修正 11 处 API 路由示例字段并明确通告受众口径**：在「安全中心 → 在线会话」的「全员应急下线」确认弹窗中新增可选「同时轮换服务端签名密钥」复选框（直连 `POST /api/admin/security/kick-all` 的 `rotateSecret` 参数）；全面校正 `lib/routes/route-catalog.mjs` 与 `public/js/views/system/system-api-examples.js` 中 `scoped-keys`、`eggs/sync`、`banks/merge`、`study-time`、`ai/*`、`grade-question`、`users/roster`、`users/batch-action`、`users/batch` 与 `2fa` 解绑等 11 处核心请求示例字段；明确 4 级通告 `admin` 受众标签为「仅超管」并同步校准安全、考务与反馈收件箱管理手册文案。
+- **[2026-12-07 11:41:03] 修复刷题快捷键冲突、AI 快捷呼出与全模式 `Esc` 关弹窗，并补齐文档与演示题库一致性**：
+  - **刷题快捷键交互优化**：修复 6~9 选项选择题在未作答状态下按 `F` / `I` 误触发收藏或 AI 的键位冲突（未作答时优先命中当前题有效选项，常规 4~5 选题及揭晓答案后仍直接触发收藏与 AI）；修复未作答且非背题状态下按 `I` 键无响应的问题，自动展开右侧 AI 助教页签（窄屏打开 AI 弹窗）；修复常规刷题模式下按 `Esc` 无法关闭笔记/答题卡/AI 弹窗的问题，并统一全站快捷键提示文案为 `A-I / 1-9`。
+  - **文档手册与演示样例校准**：为演示初始化脚本补齐 `type=9`（PERT/CPM 工程网络图）交互实验示例题，同步校准使用文档中 7 处主题名称与按钮文案以及问题诊断兜底版本号。
+  - [仅管理] **加固 IP 规则防自我锁定校验与修正全量 API 路由元信息**：修复 `POST /api/admin/ip-rules` 缺省 `ruleType` 时绕过防自我锁定校验的逻辑漏洞，并对误传 `type` 字段明确返回 `400` 提示防止白名单静默写入黑名单；全量校正 `lib/routes/route-catalog.mjs` 与 `public/js/views/system/system-api-examples.js` 中 13 条路由的鉴权级别、17 条路由的 Query/Body 示例（含 `DELETE /api/exams/:eid/submissions` 清空整场说明、`PUT /api/admin/scoped-keys/:kid` 与 `PUT /api/admin/invites/:id` 的 `enabled` 字段等）及路由总数注释（204 条）。
+- **[2026-12-07 10:47:00] [仅管理] 为「系统与维护 → API 集成」补齐「全部复制」一键复制当前接口代码功能**：在 `public/js/views/system/system-api-examples.js` 右侧工具栏新增「全部复制」按钮（`#api-copy-all`），支持按当前筛选结果（精选范例/全量路由、模块分组、HTTP 方法、关键词及 `cURL` / `JS fetch` 语言）一键复制含中文注释与真实密钥的完整调用代码清单。
+- **[2026-12-07 10:43:00] 修复题库中心切换学期或科目时顶部「考试安排」跑马灯重置刷新的问题**：优化题库中心局部刷新逻辑，切换学期、科目或首次异步拉取在线考试且无新增进行中考试时保留顶部考试安排跑马灯节点与滚动动画状态，避免跑马灯从头重播或闪烁。
+- **[2026-12-07 00:35:00] 上线内置三栏交互式使用文档中心（`#docs`）与双主题自动联动实拍图文手册**：
+  - **三栏零重绘文档工作台与双主题实拍配图**：新增 `使用文档`（页脚 / 头像菜单「帮助文档」 / 关于我们入口及通告直达 `#docs`），采用「左栏折叠目录树 + `Ctrl/Cmd+K` 实时全文检索 / 中栏居中正文（支持彩色提示块、表格、公式、代码一键复制、站内路由跳转胶囊与上下篇导览） / 右栏本页大纲联动」三栏通高设计（窄屏自动切为抽屉目录）；内置**晴空奶油浅色 + 深海靛蓝深色**双套高清实拍截图，覆盖全站核心学习页面与弹窗，随当前站点深浅主题零刷新自动切换并支持点击灯箱放大预览。
+  - **完整 v2.0.0 学员使用手册与 FAQ**：全面核验对齐最新题型编号、快捷键与界面布局，涵盖快速上手、登录/2FA、18 套双色主题与 15 枚彩蛋图鉴、快捷键手势、题库中心、8 大刷题模式与背题遮罩、全题型与交互实验画布、AI 助教划选入笔记、在线考试防作弊规则、搜题/学习/个人中心及高频 FAQ 共 11 篇公开文档。
+  - [仅管理] **服务端三级最小权限文档与配图隔离**：新增 `GET /api/docs/tree`、`GET /api/docs/page` 与 `GET /api/docs/asset/:theme/:name`（同步纳入全量 204 条路由 1:1 门禁），按 `public`（访客/学员）/ `scoped_admin`（分级管理员自动解锁组织与考务 2 篇管理指南及配图）/ `super_admin`（超管解锁科目导题、安全中心、系统运维与分层架构/盲水印原理 5 篇专属文档及配图）在服务端强校验过滤，同步修复「安全中心」顶部暗水印扫描按钮未传弹窗宿主导致点击无响应的问题，并刷新 `docs/ARCHITECTURE.md` 至 15 视图 / 24 表 / 204 路由实情。
+- **[2026-12-06 23:24:00] 焕新「版本与更新日志」弹窗为双栏 Release Notes 时间轴阅读器**：
+  - 弹窗升级为 `920px` 零重绘左右双栏结构（外框、搜索栏、左侧目录与底栏仅挂载一次，切换版本与全部展开零闪烁）：左栏直列各历史版本与「题库与内容动态」入口（窄屏自动切为顶部横滑标签，支持 `↑/↓` 键盘切版本），右栏按东八区时间戳严格降序分组为无框竖向时间线（自动消除历史版本跨小节日期倒挂），新增「新增 / 优化 / 安全 / 修复」四类带色点图例快筛条与同色发光节点，精简单段冗余计数与空手风琴，支持边输边搜关键词高亮、左栏版本命中计数联动与统一滑块开关。
+- **[2026-12-06 23:18:00] 升级全站 4 级优先级通告系统与站内通告中心（支持重大改版弹窗、定向推送与自动排期）**：
+  - **四级优先级与通告中心**：顶部通告升级为「紧急 / 重要（适合网站重构与大版本发布）/ 提醒 / 普通」四级体系，并与系统维护/只读模式组成 5 层严格优先级金字塔；支持多条生效通告并存，点击顶栏可展开支持 Markdown 正文与站内直达按钮的「站点通告中心」。
+  - **防打扰首次强提醒弹窗**：支持对「重要 / 紧急」通告开启首次进入弹窗提醒，确认「我已知晓」后按推送版本记录已读（考试/专注模式自动跳过，绝不打断答题）。
+  - [仅管理] **后台多级通告治理**：在「系统与维护 → 站点与默认策略」新增通告列表与弹窗编辑器，支持按全站 / 仅登录 / 四级组织树向下继承 / 仅超管服务端定向过滤、定时生效与自动过期、一键暂停/启用、静默改字与重推版本分离以及发布前实时弹窗预览。
+- **[2026-12-06 21:56:00] [仅管理] 升级「系统与维护 → 更新与灾备」双栏均衡布局、实时跳动运行时长与紧凑快照表格列表**：
+  - [仅管理] **顶部实时跳动运行时长**：管理子栏右侧运行时长接入 1 秒实时计时器（带绿色运行指示圆点与等宽数字防抖动，支持天/时/分/秒自动进位并随视图卸载自动清理），同步去除卡片内部重复的版本号与运行时长文案。
+  - [仅管理] **更新与灾备双栏重构、时间优先快照列表与应急兜底闭环**：采用「左栏：在线更新与服务管理 + 数据库即时灾备与维护 / 右栏：服务器定时备份与快照库」对称布局；在线更新新增结构化 Key-Value 视图、可折叠「未提交改动文件清单」与单行状态条；数据库概览升级为 7 格紧凑指标条并将风险写操作与只读导出分列，同时支持检测并一键下载恢复前自动保留的 `pre-restore.db` 应急快照（`GET /api/admin/backup/pre-restore`）；定时备份策略表单默认收起为摘要条（展示下次预计自动备份时间、已存配额与一键「复制路径」），历史快照区分 `手动 (manual-)` 与 `定时 (auto-)` 来源并升级为「今天/昨天/日期+星期+精确到秒+相对时间+最新徽章」时间优先主列与限高吸顶紧凑表格。
+- **[2026-12-06 21:43:00] [仅管理] 焕新「系统与维护（#system）」工作台并上线「全站默认学员功能权限策略」可视化配置**：
+  - [仅管理] **顶栏去重、子栏状态槽与 4 页签收口**：移除面板内重复大标题与已迁移至「安全中心」的重复审计日志卡片，将版本号、运行时长与「刷新状态」上移至管理子栏右侧操作槽；面板顶栏收口为 4 个单行平铺下划线页签（`更新与灾备 / 站点与默认策略 / 反馈与诊断 / API 集成`，支持 `#system?tab=...` 刷新保持）。
+  - [仅管理] **全站默认学员功能权限策略与站点设置对称双栏**：在「站点与默认策略」中采用「左 55% 站点基础设置与公告 / 右 45% 全站默认学员功能权限策略」对称双栏一屏全览布局；5 项学员默认策略升级为一键分段胶囊开关，内置「日常共学 / 考前严管」场景预设与已覆写组织明细速查；站点基础设置补齐顶部公告实时预览与一键清空、从在线考试一键导入日程与上下排序、全站维护/只读状态直达提醒以及未保存高亮与撤销改动。
+  - [仅管理] **反馈与诊断双栏联动排查**：升级为「左 58% 反馈与诊断收件箱 / 右 42% 服务端异常排查」等高满屏双栏（含居中空态、四线水平对齐）；收件箱支持一键状态快筛胶囊、紧凑类型切换、离线「解析诊断包」JSON 可视化弹窗、详情弹窗 `Esc` 关闭与快捷回复模板，点击任意 `req_xxx` 编号可直接定位右侧服务端堆栈；服务端异常支持独立刷新、堆栈默认折叠防刷屏与一键复制排障单。
+  - [仅管理] **API 集成安全双栏、201 条全量路由中文注释与 1:1 静态门禁强约束**：新增单源头路由元数据表 `lib/routes/route-catalog.mjs` 与 `GET /api/admin/routes`，为全站全部 201 条后端接口补齐精准中文说明、真实鉴权级别（修复函数内鉴权接口的权限误判）与常用 Query/Body 参数示例；API 集成升级为「左 40% 凭证与 0~9 题型速查 / 右 60% 精选范例（36 条）+ 全量路由（201 条）」，新增 HTTP 方法快筛、单行分组下拉、一键「导出清单 (.json)」、密钥默认掩码、「测试连通性」探针与 `cURL / JS fetch` 切换；同步在 `AGENTS.md`、`quizsprint-feature` 技能与 `scripts/repo-route-checks.mjs`（`[ROUTE_DOCS_SYNC]` + `[API_EXAMPLES_SYNC]`）固化全量 1:1 双射门禁，并在「系统与维护」切分栏时自动检测未保存表单弹窗防丢。
+  - [仅管理] **组件统一与快照列表重构**：全量替换旧版 `.btn` / `.badge` 与原生复选框为统一 `.qs-btn` / `.qs-tag` / `.sec-check-chip`；定时自动备份快照由密集气泡升级为清爽单行列表（支持点击下载、恢复与删除），并补齐全量 `{ signal }` 生命周期清理。
+- **[2026-12-06 20:36:00] [仅管理] 管理后台二级导航独立拆分「安全中心（#security）」并全面升级「登录轨迹」与「审计日志」**：
+  - [仅管理] **管理后台 5 项清晰二级架构**：管理子栏由 4 项升级为「试题管理 / 批量导题 / 组织与学员 / 安全中心 / 系统与维护」5 项对称结构；「组织与学员」收口为纯人事组织 3 页签（`账号管理 / 组织架构 / 邀请码与门禁`），其中「邀请码与门禁」新增门禁联动提醒与未保存高亮、东八区快捷有效期（长期/24时/7天/30天）、一键复制发群文案、用量微进度条与状态/关键词快筛；老链接 `#users?tab=logs|sessions|security` 自动平滑跳转至「安全中心」。
+  - [仅管理] **独立「安全中心（#security）」**：仅对超管开放，收纳「在线会话 / 登录轨迹 / IP 与策略 / 审计日志」4 个纯安全风控页签，管理子栏右侧常驻「暗水印扫描」快捷入口并接入管理后台隐形数字盲水印溯源（`admin:security`）；「IP 与策略」修复选项勾选横排对齐并拆分为「防护策略 / IP 黑白名单 / 拦截事件」3 段视图与顶部未保存高亮保存条。
+  - [仅管理] **「在线会话」「登录轨迹」与「审计日志」交互升级**：在线会话支持可点击快筛（多端/移动端/管理员）、实时在线微点与相对活跃时间、15 秒自动轮询开关及点击账号直达安全画像；登录轨迹顶栏低频维护项收口进「更多 ▾」，统计胶囊升级为可点击快筛，新增时间范围筛选（近 24 小时 / 近 7 天 / 近 30 天 / 全部）、按 IP 聚合搜索/时间窗/多维排序、点击账号/IP 一键钻取及点击行原地展开完整设备指纹、反代转发链与原始 UA；审计日志全面中文化 58 项管理动作并自动按高危删除/策略变更着色，支持本地风险快筛、固定列宽与东八区时间戳 CSV 导出。
+- **[2026-12-06 19:26:00] [仅管理] 焕新「组织与学员（#users）」管理工作台并上线按组织树覆写学员功能策略可视化面板**：
+  - [仅管理] **顶栏去重、子栏操作槽与子页签 URL 记忆**：移除重复大标题，将「批量开号 / 花名册」「+ 新建账号」上移至管理子栏右侧操作槽，面板头部收口为单行平铺下划线子页签（支持 `#users?tab=...` 刷新保持）+ 统计胶囊。
+  - [仅管理] **账号管理零跳动底栏与行内精简**：全面替换原生灰框为统一主题勾选框（支持半选态），批量操作条移入底栏三列居中内联（0px 跳动），每行操作列由 7~8 个按钮收口为「编辑 + 更多 ▾」（自动智能向上防裁切）；「公网注册门禁」合并进「邀请码与门禁」页签，账号页仅保留可点击状态轻胶囊。
+  - [仅管理] **组织架构无限画布拓扑图与组织级功能权限策略**：「组织架构」新增「列表 / 架构图」双视图切换，无限画布支持自由拖动漫游、滚轮/触控板捏合与双指手势、平滑聚焦动画与视角记忆（增删改查后保持原缩放与折展态）、左上角搜索定位自动展开父级并飞行居中、交互式缩略小地图、竖排树 ⇄ 横排脑图、全屏画布（`Esc` 退出）、选中节点双向高亮（向上归属虚线溯源 + 向下继承子树 + 非相关分支降透）、节点右键菜单/悬停快捷建下级/双击看成员，以及一键离线导出高清 PNG / 矢量 SVG；每个可管辖节点支持「功能策略」三态继承配置并在列表与节点卡透出「独立策略」徽章；「IP 与策略」顶栏新增「暗水印扫描」快捷入口。
+- **[2026-12-06 17:06:00] [仅管理] 焕新「批量导题（#import）」工作台（子栏落库槽、拖拽解析、文档来源条与手风琴实时预览）**：
+  - [仅管理] **统一子栏与单行工具条**：将目标题库、查重预检与确认导入（0 题禁用、提交防连点）上移至管理子栏右侧操作槽，移除重复大标题，主面板顶部收敛为「文档导入 / 五格式模板下载（Word `.docx`、Excel `.xlsx`、CSV `.csv`、JSON `.json`、纯文本 `.txt`） / AI 识别与出题」+「默认章节 / 定制主题复选框跳过已有」清爽单行。
+  - [仅管理] **所见即所得试卷直览 + 行内微调与闭环**：右侧默认升级为试卷级所见即所得预览卡片（大号序号、点击选项直接改答案、点击题型徽章直接纠偏、单题入库前弹窗编辑、点击格式异常卡自动高亮定位左侧原文行），并支持「直览 / 紧凑」一键切换；左侧新增「格式说明」速查弹窗，确认导入成功后展示结果条支持一键前往试题管理或清空待导入区；文本解析补齐 `(1)`/`（1）` 题号、行尾 `（√/×）` 判断题与多行答案兼容。
+- **[2026-12-06 16:44:00] [仅管理] 管理后台全页面启用隐形数字盲水印防泄密溯源，并统一三层中轴居中对齐与子栏动态操作槽**：
+  - [仅管理] **管理后台全页面数字盲水印**：超管与各级分级管理员进入试题管理、批量导题、组织与学员、系统与维护任意后台页面时，自动铺设与正式考场同级的 48×48px 蓝通道微格隐形盲水印并由服务端签发溯源档案（记录账号/身份、所属组织、访问页面、IP/归属地、主机设备与精确到秒的时间戳）；现有「暗水印扫描」弹窗自动识别后台截图并展示管理后台溯源档案，`admin:*` 档案仅限超级管理员反查以防越权。
+  - [仅管理] **三层中轴居中与子栏主操作槽**：主导航、管理子栏居中「返回学习空间」胶囊按钮与试题管理底部居中内联批量操作条严格三轴对齐，移除子栏左侧重复的「管理后台」标签，并将题库选择 / 题库工具 / 单题录入上移至子栏右侧动态操作槽。
+- **[2026-12-06 16:13:00] [仅管理] 焕新管理后台下划线导航与「试题管理」工作台（质检快筛、结构化预览、克隆录题与连续录题）**：
+  - [仅管理] **管理后台子导航统一**：顶部管理子导航条升级为与全站同源的平铺下划线风格并统一新版按钮样式。
+  - [仅管理] **试题管理对齐搜题中心手风琴质感**：移除面板内重复大标题，顶部收敛为单行筛选与空格多词搜索条（`/` 聚焦、`Esc` 清空、支持 `#题号` 检索），列表由旧表格升级为等高整行手风琴（清洗后的单行绿胶囊答案预览、自定义主题勾选框、单行不折行「编辑 / 克隆 / 删除」操作与结构化高亮展开预览），仅在存在重复题或缺失解析时自动浮现质检快筛，底栏统一全选/分页与等宽「全部展开/全部收起」，「题库工具」支持直接导出 Excel / JSON。
+  - [仅管理] **克隆录题与单题编辑器增强**：行内新增「克隆」一键基于现有题目变式录题，单题编辑器统一新版按钮、支持 `Esc` 关闭与「保存并录下一题」，并补齐全量 `{ signal }` 生命周期守护。
+- **[2026-12-06 15:20:00] 焕新「关于我们」为纯单页一屏零滚动介绍页 + 联系反馈浮窗，并将版权声明更新为 All Rights Reserved**：
+  - **纯单页一屏零滚动体验**：「关于我们」去掉多余页签与外层滚动，以黄金三段式单主面板舒展呈现品牌 Hero + 实时题库概况、`3 × 2` 无框核心能力与 4 列版权使用规范；点击「联系与反馈」弹出居中宽幅浮窗，一并承接留言提交、实时字数统计、`Ctrl / Cmd + Enter` 快捷发送、问题诊断上报与个人历史反馈回复。
+  - **反馈表单与历史记录优化**：新增实时字数统计（`0 / 2000` 右对齐）与 `Ctrl / Cmd + Enter` 快捷发送，历史反馈时间精简为 `YYYY-MM-DD HH:mm` 且超过 5 条默认折叠可展开，同时对普通学员文案完成去后台词与去技术词脱敏。
+  - **版权声明收敛**：[LICENSE](../LICENSE) 与站内声明统一调整为 `All Rights Reserved`（保留所有权利，仅供内部学习交流，未经书面授权禁止复制、分发与商业使用）。
+- **[2026-12-06 14:44:00] 升级「个人中心」离线 2FA 扫码绑定与学习进度防篡改防代刷签名**：
+  - **2FA 纯本地离线二维码与安全轨迹增强**：新增零依赖本地离线 QR Code SVG 生成器，2FA 绑定支持扫码与一键复制密钥（绝不向第三方发送密钥），且支持按所属组织策略向普通学员与班组管理员按需开放；近期登录记录支持默认 10 条 / 展开近 30 条，检测到登录失败或多设备在线时自动浮现安全提示条。
+  - **学习进度防跨号代导入与防篡改加固**：个人进度导出升级为带服务端 HMAC-SHA256 签名并绑定导出者账号的新格式，导入时强制验签与校验本账号归属，彻底阻止跨账号代导入进度或手动篡改学时/刷题数。
+  - **个人中心交互与组织权限同步**：修复每日学习目标原生复选框为统一开关与带单位输入框，修复「调整外观」按钮事件冒泡与分段控件选中态；个人中心各功能项随所属组织生效策略自动展示受控状态。
+  - [仅管理] 新增全站与组织级学员功能权限策略引擎（支持按组织树向下继承与覆写 AI 助教、自助 2FA、学习进度导入导出模式、单题库重置与排行榜匿名权限，服务端接口强制鉴权，删除组织节点时自动级联清理策略覆写）。
+- **[2026-12-06 14:24:00] 重构「个人中心」为 3 页签统一设置中心（资料与偏好 / 安全与设备 / 数据与工具）**：
+  - **上下单容器 3 页签设置结构**：个人中心改为与「学习中心」同源的极简平铺下划线顶栏（`资料与偏好 / 安全与设备 / 数据与工具`，支持 `#account?tab=...` 刷新保持）；顶部个人名片行合并头像上传、昵称、角色组织与彩蛋称号，移除与「学习中心 → 考试走势」重复的「我的成绩单」入口并精简桌面端头像下拉菜单。
+  - **云端偏好与数据工具收口**：「资料与偏好」集中收纳每日学习目标（与学习中心实时联动）、答对自动下一题、默认乱序选项、错题连对移出阈值、通知与隐私开关、彩蛋氛围模式及外观直达入口；「安全与设备」统一在线会话与登录记录排版并新增手动刷新与失败记录筛选；「数据与工具」新增 AI 配置状态展示、一键云端拉取同步、键盘快捷键速查、单题库进度重置（二刷）、清理本地缓存与恢复默认偏好。
+  - [仅管理] 管理员在个人中心「安全与设备」页签可直接查看两步验证（2FA / TOTP）状态并完成绑定或关闭。
+- **[2026-12-06 13:23:00] 重构「学习中心」3｜3｜1 统一顶栏与高颗粒度学情仪表盘，收口「个人中心」与「关于我们」**：
+  - **个人空间与全班公共榜清晰分界**：移除面板外双层悬浮导航，在主面板顶栏收口为单行 7 项下划线导航（我的学情：`总览 / 掌握分析 / 考试走势` ｜ 我的题单：`错题本 / 收藏夹 / 我的笔记` ｜ 全班公共榜：`排行榜`），子页签状态同步写入 URL Hash 刷新不丢；「全班高频易错榜」从个人学情中迁入「排行榜」内与「学习排行」双视图并列，管理员治理与组织筛选统一归位。
+  - **高颗粒度学情仪表盘与掌握分析焕新**：「总览」升级为紧凑 4 指标带 + 双栏仪表盘（左侧全宽齐平趋势图支持「刷题与正确率 / 有效学时」切换 + 带月份/星期刻度的 180 天热力图；右侧摊开四场景学时分布、可点击题库速览与最近考试速览）；「掌握分析」支持 `按科目与章节`（默认自动展开多列章节网格与多库排序）⇄ `按题型`（客观/主观交互两列无框极简分布）切换；「我的学习」统一单行筛选栏与纯内容展开。
+  - **个人中心与关于页精细收口**：「个人中心」操作按「账号与安全 / 学习数据与工具」分组，在线会话与登录记录表格统一新版标签按钮并优化页面切换清理；「关于我们」同步更新平台能力说明并收紧历史反馈排版。
+- **[2026-12-06 01:05:29] 焕新「搜题中心」交互与多关键词/整题提纯检索能力**：
+  - **跨库默认检索与单行紧凑工具栏**：搜题中心默认改为「全部题库」跨库搜索，移除冗余标题行，整合为带 `/` 快捷聚焦、`Esc` 一键清空的搜索主栏与下方轻量筛选/最近搜索历史条；历史记录仅在确认搜索/粘贴/AI 搜题时记入（不再被输入防抖刷屏），支持单条移除与一键清空。
+  - **多关键词联合检索与整题粘贴智能提纯**：后端 `/api/search` 升级支持空格分隔多关键词联合检索（AND）并逐词高亮；粘贴整道含题号/选项的题目未直接命中时自动提纯核心题干重试匹配并提示；精准命中 1～3 题时自动展开首题，收藏按钮支持实时状态回显与一键切换，全面统一为新版按钮与标签样式。
+- **[2026-12-06 00:30:59] [仅管理] 考场暗水印升级为 48px 微格数字隐写水印与自动扫描溯源**：
+  - [仅管理] **超密微格数字隐写水印**：考场底层隐形水印升级为 `48×48` 像素双极微格点阵（内置 2D 同步锚点、Hamming 纠错编码与 CRC-16 校验），深浅主题均肉眼不可见；即使仅截取考场中极小一块纯空白区域或带有文字/缩放的截图，仍保留完整溯源编码。
+  - [仅管理] 考试中心「暗水印显影」升级为「**暗水印扫描**」自动溯源弹窗：选择或 `Ctrl/Cmd+V` 粘贴考场截图后，纯本地自动识别缩放周期并解码出唯一溯源编号与分钟戳，联动后台查证展示完整考生姓名/账号、所属组织、主机与浏览器、设备指纹、IP 归属地与入场存证时间（原图不上传服务器），并保留高通显影预览与报告一键复制。
+- **[2026-12-06 00:03:34] 在线考场新增多端互斥接管管控与登录后自动直达进行中考试**：
+  - **单端生效与被挤下线实时守护**：考场默认采用「单端生效（新端挤掉旧端）」策略，同一账号在新终端接入正在进行的考试时会自动拉取云端最新草稿继续作答，旧终端将在 5 秒内收到被接管提示（展示新设备名称与接管时间）、锁定考卷并停止草稿同步与交卷，支持一键「重新夺回本场考试」或返回考试中心。
+  - **登录后智能直达进行中考试**：账号登录成功后若检测到本人仍有未交卷且未超时的进行中考试，在当前设备与网络满足本场考试准入规则时自动直达考场继续作答；若受「仅限 PC 桌面端」「严格锁死首台设备」或网段规则限制，则留在当前页并弹出明确提示。
+  - [仅管理] 发起/编辑/复制考试新增「多端考场管控策略」配置（支持「单端生效·新端挤掉旧端」「严格锁死首台设备」「允许多端同时作答」三档，大厅同步展示策略标签）。
+- **[2026-12-05 20:00:11] 焕新「在线考试中心」与正式考场三段流程（入场须知 / 考场控制台 / 成绩复盘）**：
+  - **考试中心大厅升级**：顶栏新增下划线式状态筛选页签（全部 / 进行中 / 未开始 / 已结束及实时计数）、关键词搜索与横条/卡片双视图切换；考试条目直显具体开放时间窗、核心规格与规则标签，仅「进行中」突出主行动按钮，普通学员视图隐藏多余发考入口。
+  - **正式考场全屏沉浸、单题/整卷双视图与防切屏/水印守护**：点击「开始答题」自动隐藏全局顶栏与页脚并触发浏览器全屏（等效 F11，切屏返回后点击作答自动拉回全屏，交卷自动退出全屏）；新增窗口失焦（`window.blur`）与页面隐藏双信号防切屏检测及 `1.2s` 冷却防重复计数，非全屏态切换至外部软件同样精准计次；默认进入「单题沉浸」作答（大字居中专注画布 + `←/→` 切题 + 答题卡弹窗直达），顶部一键无缝切换「整卷阅读」（`1180px` 宽幅两栏 + 吸顶大字倒计时控制台），草稿与计时实时共享；考场启用双层防外泄安全水印守护，并同步升级入场须知卡与大字交卷成绩复盘页。
+  - [仅管理] 发起/编辑/复制考试新增「强制全屏作答」权限开关（开启后考生中途退出全屏立即遮蔽考卷锁屏并计入切屏次数）；考试中心新增「暗水印显影」本地 Canvas 截图色阶放大工具（支持选择文件或 `Ctrl/Cmd+V` 粘贴截图显影隐藏的考生、设备与时间暗水印，不上传图片）。
+- **[2026-12-05 19:15:39] 重构「在线刷题」为舒展两栏专注工作台（做题主区 + 右侧三页签辅助栏）**：
+  - **取消左侧空白笔记栏，统一右侧 3 页签辅助栏与专注单卡画布**：将原三栏（左笔记 + 中做题 + 右答题卡/AI）合并为宽敞两栏，右侧辅助栏集成「答题卡 / 笔记 / AI 助教」三页签并支持单条拖拽调宽；收起辅助栏时，做题画布与顶栏全宽严丝合缝对齐（零按钮位移）、内部题目内容优雅居中至 900px 舒适阅读列并微增字号与留白，右侧边缘轻挂「答题卡 / 笔记 / AI」3 图标快捷浮耳（点击顶栏进度也可一键拉出答题卡）；当前题已有笔记时页签与浮耳同步亮蓝点提示，答题卡网格自适应撑满可用高度并自动滚至当前题。
+  - **顶栏偏好浮窗、背题一键遮罩与沉浸模式全面升级**：顶栏右侧按「遮罩 / 背题 ｜ 辅助栏 / 沉浸 / 偏好」逻辑分组排序，开启背题时「遮罩」于左侧无位移浮现；练习偏好收敛至最右端「偏好」浮窗，进度与标记清理回归答题卡底栏便于管理；AI 助教消息支持直接或划选局部片段后一键复制/写入当前题笔记；沉浸模式顶栏改用居中点击退出胶囊（同步支持分层 `Esc` 优先关弹窗再退出沉浸、原地更新进度条消除切题与点击闪烁，并直连右上角外观浮窗）；移除题卡顶重复进度条，升级底部切题按钮与「? 快捷键」悬浮提示，重构答案与解析区为清晰三段式与模拟考试配置页质感。
+- **[2026-12-05 18:10:36] 升级「题库中心」为宽两栏通高工作台（合并单行顶栏 & 复合选科浮层 + 右侧清爽工作台）**：
+  - **消除顶部多层叠罗汉与窄侧栏空洞**：回归黄金 7:3 两栏结构，将原两层筛选栏与管理条整合为主面板顶部单行工具栏——左上角提供复合「选科浮层」（376px 宽幅支持超长课名均衡换行、按学期自动分组、考期倒计时、多科目实时搜索与一键清除），中间接清爽下划线性质页签，右侧保留搜索、横条/卡片双视图与管理菜单，主体去框科目分节支持全宽展示任意长度课名与双击行直刷。
+  - **右侧工作台去重提质与考试动态防重复滚动**：拆除右侧进度盒套黑方块与重复入口，改为极简进度带（总题 / 已练 / 正确率）、主次双按钮（刷题/背题）与无框单列模式菜单（章节练习 / 随机练习 / 题型专项 / 错题本 / 收藏夹 / 模拟考试），彻底消除 2 列窄格文字挤压；顶部考试动态单条时静止清晰展示不再重复克隆滚动，多条时循环滚动并提供「日程 (N)」一键总览弹窗。
+- **[2026-12-05 13:07:32] 焕新全站双色主题体系、右侧外观抽屉与极简全局导航壳层**：
+  - **精选双色主题方案（Duo Palettes）与阅读密度三档**：新增「晴空奶油（默认）、新叶米纸、冰川珊瑚、向日翡翠、燕麦梅韵、亚麻砖红、柑橘香草、孔雀樱粉、暗夜翡翠」等成套双色主题（主色 × 柔底成对调校并自动联动品牌 Logo 与动态图标），新增「紧凑 / 标准 / 舒展」三档界面密度，完整兼容历史底色、限定彩蛋皮肤与 360° 自定义色轮，并支持账号云端偏好持久化同步。
+  - **无遮罩轻盈外观浮窗与常驻联动 360° 环形色轮**：将外观设置升级为自适应高度的右上角轻盈浮窗（无全屏暗遮罩，调色时实时预览全站真实配色），内置 3 列满排双色芯片卡与默认常驻的 360° 环形色轮（点击任意双色主题或预设强调色时，色轮指针、中心预览块与鲜艳度同步跳转到对应颜色）；精细化提纯各主题画布柔底与刷题答对/答错态配色（保持主墨色正文清晰阅读、弱化粗硬绿红边框），并修复彩蛋图鉴未解锁图标在浅色底上近乎隐形的问题；彩蛋反馈档位回归「彩蛋图鉴」弹窗。
+  - **精简顶栏导航、学习中心聚合与移动端 1:1 对齐**：顶栏收敛为「题库中心 / 在线刷题 / 在线考试 / 搜题中心 / 学习中心」5 个主入口（移除易误触的悬浮下拉），进入「学习中心」后可通过顶部统一频道条一键直达学习统计、错题本、收藏夹、我的笔记与排行榜；去重头像菜单中的重复后台入口并瘦身底部页脚，移动端底部 5 Tab 与桌面主导航严格一致。
+
+## [1.4.0-alpha] - 2026-12-05 02:19:54
+
+### 体验优化与功能演进
+- **[2026-12-05 02:19:54] 修复移动端/平板端页面闪烁白屏与刷题长图滑动误触切题**：
+  - **修复浏览器 GPU 合成层撕裂与加载白屏**：移除非滚动背景上的 `background-attachment: fixed` 与顶底栏不必要的全宽 `backdrop-filter`，将滚动公告条边缘渐隐由 `mask-image` 改为轻量渐变遮罩并取消全屏视图 `viewFadeIn` 位移透明动画；同步并行化首屏模块预加载与初始化请求，消除刷新及切页时的半屏空白/对角撕裂闪烁问题。
+  - **修复刷题长图/宽图滑动误触切题**：升级 `bindSwipeNav` 手势识别，排除图片、公式、代码块、实验画布、拖拽控件及横向可滚动容器，增加页面放大态（`visualViewport.scale`）与双指缩放保护、X/Y 轴方向锁与更高横向切题阈值，滑动或缩放长图时不再误切上/下一题。
+- **[2026-12-05 02:00:43] 修复切换账号后的页面数据隔离**：取消前一会话的读取，并将离线缓存限定为站点静态资源。
+- **[2026-12-05 02:00:43] [仅管理] 加固出站请求与灾备恢复**：绑定已校验的连接地址，完善附件恢复日志、故障回滚与备份告警，补齐隔离演练和运维手册，并将最低运行版本对齐到 Node.js 22.13.0。
+- **[2026-12-05 01:40:58] 校正 AI 使用与导航说明**：说明模型请求由站点服务端转发，并修复使用指南的目录跳转。
+- **[2026-12-05 01:40:58] [仅管理] 修复审查发现的导入、运维与工程门禁问题**：升级 Excel 解析依赖；修复系统维护页的旧请求覆盖新页面；为容器和重启轮询提供轻量存活探针；集中装配后端路由，补充访问中间件、文档锚点、运行期文件隔离和生产依赖审计检查；公开发布说明从当前版本日志提取并自动过滤管理条目。
+- **[2026-12-05 01:11:55] 界面样式细节修复与多页面快速切换体验优化**：
+  - **修复下拉菜单样式、移动端层叠与页面切换竞态**：补齐全局弹层圆角与阴影令牌，修复下拉菜单圆角与阴影丢失问题；调整移动端样式层叠至最末，修复学习统计页签样式割裂、移动端自定义下拉框尺寸与诊断录制条重叠，并优化深色模式下考场倒计时与标疑提示对比度；修复我的学习、排行榜、搜题中心及正式考场在快切路由或登出时的异步竞态与分栏拖拽监听累积，并修复多次限考场景下历史超时考场会话卡死复考的问题。
+  - [仅管理] **管理工作台细节、安全边界、高可用韧性与开源治理闭环**：补齐深色模式下管理后台网络标签与风险徽章对比度，修复试题管理、组织与学员、系统维护视图快切竞态；收紧跨源写请求 CSRF 校验（仅在 `TRUST_PROXY=1` 时采信 `X-Forwarded-Host`，拦截 `Origin: null` 并兜底校验 `Sec-Fetch-Site`/`Referer`）；将 Webhook 配置校验与推送升级为全量内网/私网/IPv6 映射地址黑名单与 DNS 复检；加密题库 JSON 导出改为先鉴权后查库，题库与考试口令全面改用恒定时间比对；为头像上传接入分级限流、PDF 文本流解压增设输出上限，将 `/api/ai/parse` 与 `/api/ai/generate` 纳入后台 IP 白名单；服务层显式配置反代长连接与请求超时、事务升级为 `BEGIN IMMEDIATE` 并发防死锁、自动备份与恢复前快照改为同目录原子改名写入、热恢复前先校验并写入附件、`/uploads/` 缺失附件直返 `404`、畸形 `Host` 返回 `400`、`sendDownload` 补齐 `X-Request-Id`/`CORS` 响应头；升级 `scripts/check-repo.mjs` 增补 CSS 未定义令牌、深色选择器、东八区时间、视图 `signal` 消费与 Markdown 内链自动化门禁；新增 `CONTRIBUTING.md`、`SECURITY.md`、GitHub Issue/PR 模板、自动发版 `release.yml` 与 Dependabot 配置，并同步校准全仓文档与部署模板。
+- **[2026-12-04 17:43:36] 独立架构复核修复与全站细节收官**：
+  - **修复前端事件泄漏与深色交互实验题标签配色**：修复「批量导题」视图反复进入时在根容器残留点击监听的问题，并补齐个人中心、系统维护与刷题分栏拖拽的路由卸载 `signal` 保护；修复 `midnight` / 黑板 / 终端 / 鎏金等深色底色下交互实验题（`data-qtype="9"`）题型胶囊回退浅色底的配色问题；清理统计/管理/刷题扩展样式表中约 90 行遗留死类与冲突规则，补齐旧版下拉菜单与分段控件的全局令牌桥接，并同步更新使用指南权限表与目录说明。
+  - [仅管理] **后端统计路由彻底归位、门禁升级与容器构建隔离**：将原位于服务/存储层的 10 条学情与排行路由独立收归 `lib/routes/stats-routes.mjs`，并将 `requireLoggedInMw` 改为完全自包含中间件；升级 `scripts/check-repo.mjs` 纳入 `tests/` 全量语法检查、强校验 `mountViewScope` 返回值捕获及 9 处版本号一致；补齐 `.gitignore` 全局 `.db` 规则与 `.dockerignore` 构建上下文隔离（屏蔽 `.env*`、`.agents`、`.githooks` 与私有临时目录）。
+- **[2026-12-04 17:23:58] [仅管理] 补全 AI 原生协作体系、版本发布自动化与全栈 CI 门禁闭环**：
+  - [仅管理] 新增项目专属技能 `.agents/skills/quizsprint-feature` 与 `.agents/skills/quizsprint-release`、多 Agent 统一入口 `CLAUDE.md` 与开发者架构速查地图 `docs/ARCHITECTURE.md`（沉淀 23 张数据表级联不变量、权限矩阵与 E2E DOM 契约）；
+  - [仅管理] 增强 `scripts/check-repo.mjs` 静态架构门禁（补齐版本号 8 处一致性、视图 `mountViewScope`、后端路由 `createRouter` 与日志脱敏前置拦截），新增一键发版脚本 `scripts/bump-version.mjs`（`npm run version:bump`）与仓库受控 `.githooks/pre-commit`（`npm run hooks:install`），并将无头浏览器 `npm run e2e` 纳入 GitHub Actions CI 全栈回归流水线。
+- **[2026-12-04 17:11:09] 前后端架构分层重构、自动化质量门禁与底层全面优化**：
+  - **首屏按需懒加载与刷新提速**：前端全部 13 个视图模块升级为原生动态 `import()` 按需加载，普通学员访问首页不再预下载管理后台与无关页面代码；静态脚本与样式升级为 `Cache-Control: no-cache` + 弱 `ETag` 304 协商缓存，文件未改动零流量瞬时命中、发版刷新仍立即可见最新内容；
+  - **前端分层模块化、轻内核闭环与样式精简**：将前端重构为 `core / ui / features / labs / views/<业务域>` 清晰目录结构，拆薄 `public/js/api.js` 为聚合门面并解耦 `core/http.js`、`progress-sync.js`、`store.js`、`storage.js`、`view-host.js`；全站 `localStorage` 与 `sessionStorage` 读写 100% 统一安全收口（完整保留既有数据键名）；全部 14 个视图（含关于页与在线考场）接入统一卸载生命周期；深度清理 300+ 行废弃与重复 CSS 规则，同步修复刷题底栏移动端快捷按钮在桌面端误显示问题。
+  - [仅管理] **后端四层目录重构、全站 100% 声明式路由与自动化递归门禁**：将后端 `lib/` 52 个模块重构为 `core / routes / stores / services` 四层清晰架构，新增零依赖声明式路由 `lib/core/router.mjs`、共享鉴权中间件 `lib/core/route-guards.mjs`、核心路由 `lib/routes/core-routes.mjs` 与统一路由总入口 `lib/routes/index.mjs`，全站后端 100% 迁入声明式范式（`server.mjs` 瘦身至 212 行纯启动装配入口）；新增递归质量门禁脚本 `scripts/check-repo.mjs`（自动校验语法、相对导入断链、全仓 ≤ 500 行上限与前端红线）并同步 CI 与 `AGENTS.md` 新功能开发蓝图；为 `lib/core/db.mjs` 补齐高并发 WAL 调优参数并新增 4 项架构专项回归测试。
+- **[2026-12-04 15:49:23] 全站 13 页系统化 UI 组件重构、通高工作台架构与前端轻内核升级**：
+  - **单源头设计令牌、通高面板与前端轻内核**：建立 `ui-tokens.css` / `ui-kit.css` / `ui-surfaces.css` 与 `public/js/ui/`（跑马灯 `ticker.js`、统一气泡菜单 `menu.js`、分段条/数据条 `primitives.js`、通高三段面板与页签 `surfaces.js`）及 `public/js/core/view-host.js` 视图自动清理内核，并将旧控件类桥接至全局令牌，实现一处调整全站生效且全面兼容全套护眼底色与 360° 环形色轮；
+  - **题库中心左右通高双面板与横向滚动公告条**：顶部「在线考试提醒」与「考试安排」合并为单行 36px 无缝滚动跑马灯；主体升级为顶底齐平、撑满可视高度的左右双面板（左面板融合筛选与滚动列表，右面板延伸到底并在底栏承载快捷看题/打印/导出动作），同步消除列表行重复标签与重复按钮；
+  - **在线刷题与关于我们页重构**：在线刷题顶栏重构为连贯三段工作条（左段题库与带实时题数徽标的模式下拉菜单、中段实时进度条与对/错统计、右段紧凑工具组），消除顶栏分裂空洞；「关于我们」页取消 960px 窄居中，改为满宽双栏齐平布局彻底消除宽屏左右镂空；
+  - **考试、搜题、学习资产、统计、排行与个人中心全量拉齐**：在线考试卡片将多按钮收敛为「进入考场 + ⋯ 菜单」，搜题中心将统计分页下沉至贴底底栏，我的学习将导出/打印/清空收敛至「整理 / 导出 ▾」菜单，个人中心升级为「左账号偏好 + 右通高安全设备」满宽双栏，学习统计与排行榜统一接入通高面板、公共页签与分段筛选。
+  - [仅管理] **管理后台四大工作台全面接入公共底座**：试题管理将智能去重、AI 补全解析与清空全库收纳至「题库工具 ▾」菜单并贴底分页；批量导题统一通高双栏工作台；组织与学员接入统一 `qs-tabs` 页签条；系统与维护新增「全部 / 更新与灾备 / 站点与反馈 / API 与日志」分组页签快速直达。
+- **[2026-12-04 14:18:40] 全站页面交互修复、反馈回复闭环与账号隔离体验升级**：
+  - **单题 AI 助教抽屉与考场导航修复**：修复搜题中心、我的学习、考试复盘与成绩单详情中点击「问 AI」抽屉无法显示的样式问题并接入 Esc 关闭；修复从考试中心点击「进入考场」后刷新丢状态及「返回考试中心」卡死的问题，同步完善考场浏览器后退确认、退出登录防误离场保护及排序题初始状态判定；
+  - **刷题体验与账号隔离修复**：本地刷题缓存全面按账号隔离，彻底避免同浏览器切换账号引发的进度串号；修复离开刷题页后交互实验全屏样式残留、跨题库专项练习笔记/草稿归属错位、考场全屏实验弹窗自动交卷前未同步收起及 AI 题伴当日消息时间显示问题；
+  - **反馈公开回复与个人中心优化**：在「关于我们」页面新增「我的历史反馈与回复」视图，学员提交留言后可随时追踪处理状态与管理员公开答复；个人中心修改密码补齐「确认新密码」二次校验并在改密后自动刷新在线设备列表，排行榜扩展至前 200 名多维展示。
+  - [仅管理] **安全防护与防作弊深度加固**：`CF-Connecting-IP` 代理头由默认信任改为显式开启（`TRUST_CF_HEADER=1`）并校验合法 IP；正式考场服务端强制校验开考会话、作答超时截止与切屏超限封卷，并深度脱敏 `type=9` 交互实验题判分答案与前端求解器；强制改密门禁扩展覆盖旧版兼容路由与 `/uploads/`，加密题库旧版接口禁止回环免密绕过；关闭管理员 2FA 强制校验 6 位动态验证码，启用 2FA 后自动关闭免码口令兜底入口；补齐分级管理员排行榜防同级越权、跨源写请求 CSRF 校验、考场阅卷/导出接口后台 IP 白名单、会话失效 fail-closed、`kick-all` 轮换密钥自保续签、进度导入防刷榜上限与 PERT 实验画布 XSS 转义。
+  - [仅管理] **管理工作台、数据级联与灾备运维闭环**：修复批量导题工作台 AI/PDF 解析与单题剔除后触发预检/展开被重解析覆盖的问题；试题管理改删操作保留筛选条件与页码；删除组织节点同步停用关联邀请码并清理失效分级 API Key，删除/移动/去重试题同步级联清理 `user_progress` 孤儿引用，单删/批量删用户同步清理考场会话与未读公告记录，清空交卷同步清理活跃考场会话；数据库热恢复补齐 `scoped_api_keys` 与 `user_feedback` 表、重跑东八区时间迁移并吊销旧会话；修复关闭访客浏览误拦分级 API Key、服务启动自动加载 `.env`、在线更新并发锁与 `npm ci` 超时保护、`Dockerfile` 改用 `su-exec` 保障 WAL 优雅刷盘、油猴脚本公网自托管重复回写、CI 自动化测试环境配置、站点页脚备注表单、`CHANGELOG.md` 历史条目 `[仅管理]` 隔离及使用指南同步。
+- **[2026-12-04 10:52:54] 用户外观偏好与彩蛋图鉴升级为云端持久化，新增「彩蛋收藏家」成长体系与全图鉴限定皮肤**：
+  - **云端同步不丢失**：将阅读底色、主题色/色轮、字号、画布质感、彩蛋反馈档位、更新提示偏好及刷题交互习惯同步保存至账号档案（`users.preferences_json`），换设备登录自动恢复；
+  - **15 枚彩蛋图鉴与「传奇收藏家」成就**：将「深夜陪伴（凌晨 0~5 点）」「虔诚祈福（木鱼敲满 108 下）」正式纳入彩蛋图鉴，集齐全部 14 枚普通彩蛋自动唤醒第 15 枚压轴彩蛋「💎 传奇收藏家」并支持图鉴内随时重温庆典；登录时自动与本地暂存进度做只增不减并集同步（切换账号自动隔离防串号）；
+  - **藏家段位与限定皮肤**：图鉴升级为「彩蛋探索者 → 彩蛋猎人 → 资深收藏家 → 传奇收藏家」成长体系，达成全图鉴解锁第 3 套限定暗金底色「鎏金典藏」；个人中心同步展示收藏家名片，学习排行榜在非匿名状态下展示资深/传奇收藏家勋章（开启「排行榜隐藏姓名」时自动隐藏勋章以保护隐私）。
+- **[2026-12-04 09:36:03] [仅管理] 在线会话面板支持按账号聚合与多端明细弹窗管理**：
+  - [仅管理] 后台「组织、用户与门禁 → 在线会话」默认切换为「按账号聚合」视图，每个在线账号仅占一行，避免多端登录导致重复刷屏；支持一键切换回「全部会话平铺」视图；
+  - [仅管理] 多端登录账号展示在线终端数与独立 IP 数徽章，点击「N 端在线」或「查看多端」可打开多端明细弹窗，支持逐端踢下线、封禁 IP、一键下线其他端或强制全部下线，搜索关键词命中非主端时自动高亮定位；
+  - [仅管理] 同步补全「账号安全画像」弹窗的「当前活跃在线会话」区块，支持单端踢下线与本机当前会话防误踢保护。
+- **[2026-12-03 23:35:20] 排行榜非匿名状态同步显示学号/账号名**：在「学习排行榜」中，未开启隐身或管理员显示真名视角下，若同学昵称与学号不同，则在昵称后附加显示学号/账号名（匿名状态下仍严格隐藏）。
+- **[2026-12-03 23:25:15] 新增自定义个人头像功能**：
+  - 在「个人中心」支持上传本地图片作为个人头像（支持 PNG / JPG / WEBP / GIF，自动居中裁剪为正方形并校验图片真实格式）及一键恢复默认首字母头像；
+  - 顶栏用户菜单与「学习排行榜」同步展示个人头像；开启「排行榜隐藏我的姓名」时，对他人自动隐藏真实头像以保护隐私；数据库一键维护自动保留已使用的用户头像文件。
+- **[2026-12-03 17:24:20] 优化版本与内容更新提醒为默认静默 + 红点提示**：
+  - 有新版本或题目/题库动态时，不再默认强行弹出更新公告，减少频繁打扰；
+  - 页脚版本号按钮（及移动端外观菜单/关于我们入口）新增未读红点提示，点击打开「版本与更新日志」弹窗查看后自动标记已读并消除红点；
+  - 在「个人中心」与「版本与更新日志」弹窗底部新增「有新更新时自动弹出提示」设置开关，按需开启即可恢复自动弹窗提醒。
+- **[2026-12-03 17:04:07] 服务器施展神秘加速魔法，全站访问与加载速度大幅飙升**：经过站长一番不愿透露姓名的神秘优化，站点网络链路已全面打通任督二脉，页面打开、切题刷题、搜题与考场加载延迟显著降低，整体响应更丝滑顺畅。
+  - [仅管理] 域名已完成 ICP 备案，站点接入方案由外部中转隧道切换为源站直连部署，大幅缩短公网往返延迟并提升连接稳定性。
+
+## [1.3.0-alpha] - 2026-12-03 16:40:58
+
+### 体验优化与功能演进
+- **[2026-12-03 16:40:58] 新增「关于我们」品牌页、站内反馈直发、问题诊断一键上报与阅读底色色块区分度优化**：
+  - **「关于我们」页面（`#about`）与站内直发管理员**：页脚与移动端外观菜单入口升级为「关于我们」，展示随主题色实时联动的大尺寸 `QuizSprint` 矢量 Logo、共学理念介绍（`AreaSong · MIT License`）、核心能力亮点与「免责声明与使用规范」正式章节（保留注册弹窗内的轻量声明）；内置「联系管理员 / 反馈与建议」表单，学员与访客可直接在线向管理员留言。
+  - **问题诊断一键直报**：页脚「问题诊断」弹窗新增「直接上报给管理员」按钮，无需手动下载 JSON 再转发，即可将自动脱敏的诊断日志、报错轨迹与 `req_xxx` 编号一键送达后台。
+  - **阅读底色色块视觉区分优化**：将「明亮 / 雾蓝 / 暖纸 / 豆沙 / 深蓝 / 深黑」等底色缩略块升级为高辨识度渐变色卡与深浅自适应描边，解决深色模式下浅色方块发白难以区分的问题。
+  - [仅管理] **反馈与诊断收件箱及关于页自定义简介**：管理员「系统与维护」新增「用户反馈与问题诊断收件箱」卡片（支持未读统计、按状态/类型/关键字筛选、在线查看发送人身份与诊断包明细、一键下载诊断 JSON、标注处理备注及清理已处理记录），同步在「站点基础设置」新增「关于我们页自定义简介」配置项。
+- **[2026-12-03 16:35:36] [仅管理] 仓库目录结构精简与无用残留清理**：将 16 个自动化测试文件统一收纳至 `tests/`、`question-record.mjs` 归入 `lib/`、`USER_GUIDE.md` 归入 `docs/`，清理 `.DS_Store`、`.workbuddy/` 与 `.cursor/plans/` 早期草稿，并同步更新 `package.json`、CI、Docker 与忽略规则。
+- **[2026-12-03 16:21:40] 全面收口前后端展示与导出时间为统一东八区（北京时间）**：修复彩蛋图鉴点亮时间、今日运势签、深夜关怀、问题诊断导出、防外泄水印日期、我的学习 Markdown 导出文件名及热力图星期计算中的零星非东八区时间用法，全部统一收敛至 `shanghai-time` 模块，并自动纠正浏览器本地已记录的彩蛋点亮旧 UTC 时间。
+- **[2026-12-03 16:13:00] [仅管理] 全局安全、会话与分级组织权限联动深度加固**：
+  - [仅管理] 修复分级管理员可操作上级/同级组织管理员账号的纵向越权风险，并放通分级管理员在管辖考场内的 AI 主观题预判分权限；
+  - [仅管理] 修复旧登录态并发请求重复建会话竞态、首装向导补齐在线会话签发、双 Cookie 登出与全员下线隔离，以及 `Authorization: Bearer` 鉴权同步校验会话吊销状态；
+  - [仅管理] 管理后台 IP 白名单扩展覆盖题库/科目/考试/上传/解析等全部管理写接口，维护与只读模式扩展覆盖油猴兼容路由并在前台顶部展示维护提示横幅；
+  - [仅管理] 数据库热恢复补全安全策略、IP 规则、邀请码与受信任设备表并自动刷新运行时缓存与定时备份调度；冻结/改密/删号同步清理在线会话，「一键维护」自动清理过期会话、过期规则与过期 IP 缓存；修复删除组织残留邀请码班级名、单账号强制下线二次确认与自踢防护、聚合日志 CSV 导出、考场结果页水印延续、Webhook 元数据地址防 SSRF 及部署模板默认密钥安全加固。
+- **[2026-12-03 16:10:59] 焕新矢量品牌 Logo、主题色实时联动与自定义环形色轮调色板**：
+  - **全新矢量 Logo 与动态 Favicon**：全站顶栏、浏览器标签页 Favicon 与 PWA 图标升级为全新 `QuizSprint` 纯矢量图形，支持随 8 套内置主题色与任意自定义配色实时渐变联动，并同步刷新浏览器标签页图标与移动端状态栏 `theme-color`（保留左上角 Logo 7 连点彩蛋旋转交互）。
+  - **自定义环形色轮调色板**：在「外观 → 主题渐变色」新增 360° 环形色相调色板与鲜艳度微调滑块（支持桌面拖拽、触屏跟手滑动与键盘方向键微调），自动基于感知亮度派生深浅双模式高对比配色与双色渐变，刷新页面零闪烁保持个性化配色。
+- **[2026-12-03 15:57:07] 组织学情分析、排行榜加速与首页考试提醒体验升级**：
+  - [仅管理] **组织架构批量建树、成员面板与分级 API Key**：后台「组织架构」新增「+ 批量建树」多行路径（`学院/专业/年级/班级`）一键创建与节点「成员」查看弹窗；超级管理员支持签发带 `ak_org_` 前缀的散列分级 API Key，教务或院系脚本可凭借其仅读写授权组织子树范围内的成员、花名册与定向考试。
+  - [仅管理] **考试成绩单分班级分布、服务端账号分页与 E2E 验收**：考试成绩弹窗、CSV 与 Excel 报表全面补齐「所属组织/班级」列及按班筛选，考题分析新增「按班级/组织成绩分布」聚合统计；账号管理切换至服务端分页与多维检索，支持花名册导入直接使用 `学院/专业/年级/班级` 斜杠路径并校验管理范围；新增零依赖 Headless Chrome 端到端冒烟脚本（`npm run e2e`）覆盖桌面与移动端交互验收。
+  - **学情高频错题按组织筛选、排行榜预聚合与首页考试提醒**：学习统计新增「学院 → 专业 → 年级 → 班级」级联筛选全班高频易错题；学习进度表新增掌握/错题/笔记计数列加速公网排行榜查询；题库首页新增当前账号可参加的进行中/即将开始在线考试横条提醒，点击一键直达考场。
+- **[2026-12-03 15:50:10] 修复 AI 助教用户消息气泡异常留白与底部按钮对比度问题**：将 `white-space: pre-wrap` 精确限定在用户消息正文容器 `.ai-msg-text` 内，消除气泡容器误保留操作栏 HTML 换行符导致的底部大块留白；同步补齐深色用户气泡底部 `.ai-act-btn`（「删除」等操作按钮）的浅色对比度样式。
+- **[2026-12-03 15:40:32] 新增高门槛刷题彩蛋动效、隐藏探索彩蛋、合成轻音效与彩蛋图鉴**：
+  - **刷题与模拟考情绪反馈**：保持日常低频零打扰（1~9 连对、1~4 连错安静无干扰），达成连对 `10 / 25 / 50` 题、模拟考满贯全对（≥5 题 100%）、`60~62` 分擦线万岁、错题本彻底清零、连错 `5 / 10` 题温柔关怀与连错 ≥5 后绝地反杀时，触发无阻塞 Canvas 粒子（彩带/微雨/星光）、答题卡流光与印章悬浮横幅，配纯 Web Audio API 合成轻音效；进入防作弊正式在线考场时全部彩蛋自动绝对静默。
+  - **隐藏彩蛋、皮肤解锁与图鉴**：新增左上角 Logo 7 连点彩蛋、搜题中心隐藏暗号（支持考前电子木鱼、今日刷题运势签与趣味彩蛋卡）、Konami 经典秘籍（`↑↑↓↓←→←→BA`）与 F12 控制台问候；内置 12 枚「彩蛋图鉴」收集面板，输入秘籍或点亮 5 枚彩蛋后在「外观」菜单永久解锁「黑板粉笔」「终端极客」两套隐藏底色，并支持「动效+音效 / 仅动效 / 关闭」三档一键切换与系统减弱动画降级。
+- **[2026-12-03 14:47:19] [仅管理] 新增四级组织架构（学院 → 专业 → 年级 → 班级）与多对多分级管理员体系**：
+  - [仅管理] **四级组织树与历史兼容**：新增「学院 → 专业 → 年级 → 班级」四级组织管理（支持未归属学院的独立班级），启动时自动将历史纯文本班级、邀请码与定向考试平稳迁移为班级节点；「组织、用户与门禁」新增「组织架构」标签页及四级级联筛选。
+  - [仅管理] **多对多层级管理员与向下继承**：每个组织层级支持不指定、指定单人或多人担任管理员，也支持同一账号兼管多个班级或跨层级节点；上级管理员自动向下继承管辖权限，并在管辖作用域内隔离管理学员、指派下级管理员、发放大纲邀请码、发起/编辑/批改定向考试及筛选排行（全站系统设置、安全策略与公共题库编辑仍严格限定仅超级管理员可用）；删除被定向考试引用的组织时自动拦截防悬空。
+  - [仅管理] **考试、排行榜与 API 示例联动升级**：发布/编辑考试升级为多选组织树勾选（选中学院/专业/年级自动覆盖所有下级班级），学习排行榜升级为四级级联筛选，个人中心同步展示所属组织路径与担任管理员节点，后台「API 调用范例」补齐 `X-API-Key` 组织与用户绑定示例。
+- **[2026-12-03 11:38:20] 个人中心新增登录设备管理与账号安全优化**：个人中心支持查看当前在线终端、近期登录记录并一键退出其他设备，同步优化账号登录安全与系统稳定性。
+- **[2026-12-03 14:30:00] [仅管理] 管理后台上线完整 IP 防护、终端识别与全链路安全治理中心**：
+  - [仅管理] **IP 治理与终端识别**：升级多源国内 IP 归属地解析与服务端持久化缓存，细化 IPv4/IPv6 与公网/局域网私网/回环/CGNAT 识别、中文运营商归一化及「补查归属地」；支持无感识别设备形态、系统大版本、宿主浏览器与稳定设备标识，并按角色严格隔离，仅管理员后台可见。
+  - [仅管理] **黑白名单、防爆破与会话控制**：在「用户与门禁」新增「在线会话」「IP 防护与策略」「邀请码」面板，支持 IP/CIDR 黑白名单、后台 IP 白名单、防爆破自动封禁与账号锁定/解锁、单账号/单设备强制下线、同号并发限制、设备锁、多邀请码绑班、密码与限流策略及按 IP 聚合排查；支持管理口令会话追踪与升级前旧登录态无感自动补登记。
+  - [仅管理] **考场安全、水印、2FA 与告警**：在线考试支持限定 IP/CIDR 网段、仅限 PC 端参加、考场防泄密水印及交卷留痕预警；支持分场景动态防外泄水印、管理员 2FA（TOTP）、Webhook 安全告警与紧急维护/只读模式。
+- **[2026-12-03 11:02:13] 新增页脚「问题诊断 / 30 秒复现录制」并优化 AI 气泡对比度**：
+  - 页脚新增「问题诊断」入口：内置常驻轻量内存环形缓冲（自动捕获未捕获前端异常、失败或慢接口请求及路由轨迹），支持一键导出脱敏诊断日志（`.json`）或复制排查摘要，并支持「15 / 30 / 60 秒问题复现录制」模式（实时记录交互、请求与控制台报错并可随时提前结束导出）；导出前自动剔除登录态、密码、API Key 与题干正文；
+  - [仅管理] 服务端响应全量附带 `X-Request-Id` 错误编号并在内存环形缓冲中记录脱敏异常堆栈，管理员可在「系统与维护」按 `req_xxx` 编号检索定位服务端问题，兼顾排障效率与公网安全；
+  - 修复刷题页 AI 助教深色用户气泡底部「删除」按钮与时间戳文字对比度偏暗的问题。
+- **[2026-12-03 10:35:52] 全站深度优化升级（防作弊考试、艾宾浩斯待复习、流式 AI、公式排版与体验增强）**：
+  - [仅管理] **数据一致性与安全加固**：修复正式考试下发试题未剔除参考答案配图的问题；将题库学习时长拆分为独立字段防止刷题同步覆盖累计学时，并对单日刷题增量与学时上报实施上限保护；服务端未配置固定密钥时自动持久化随机密钥防止重启掉线；支持 `TRUST_CF_HEADER=0` 开关、按接口分档限流、图片魔数校验与 SHA-256 去重复用，以及恢复备份放宽至二进制流直传（最大 64MB）与本地快照一键恢复。
+  - **刷题与学习体验升级**：修复跨库错题/收藏混合练习误写状态与顺序进度污染的问题；刷题模式新增艾宾浩斯「待复习」队列（真实生效「模糊 12h 再背」与复习周期）、背题「遮罩翻卡」、多空填空多输入框与全半角容错、快捷键扩展（`F/M/R/I/1-3/Ctrl+Enter/Space`）与单题直达深链接；练习模考支持草稿持久化、交卷二次确认与考后只看错题/重考；全站支持轻量化 LaTeX 公式（`$...$`/`$$...$$`、分数/根号/上下标/希腊字母）、代码块语言角标一键复制、全局单题流式 AI 助教抽屉及 PWA 离线壳缓存；修复「我的学习」中文输入法搜索失焦与搜题页计时器重复叠加问题，新增分页、搜索历史与一键打印空白重做卷。
+  - **正式考试体验升级**：新增考试会话与云端草稿自动续考；考场新增右侧答题卡与标疑跳转、离场拦截、切回提示与末段倒计时高亮；学员考后复盘支持只看错题、查看解析评语与一键回流错题本。
+  - [仅管理] **题库治理、阅卷教务与油猴生态**：管理员阅卷台升级为「成绩单 + Excel 矩阵导出 / 按题批量阅卷 / 考题得分率分析」三标签工作台，支持单题评语与 AI 主观题预判分；题库管理新增跨库移动/复制、质量巡检筛选、一键智能去重（Dry-Run 预览保留最优副本）与 AI 批量补全缺失解析；试题编辑器新增实时 Markdown/公式预览与交互实验题可视化模板预设；批量导题新增 Word 内嵌图自动落盘、轻量文本 PDF 解析、导前查重预览与单题剔除；「用户与门禁」新增班级字段、花名册 CSV/文本建号、多选批量操作与分页，同步支持考试定向班级可见与排行榜按班级筛选；审计日志支持关键词/动作筛选与导出 CSV，快照删除补齐二次确认；油猴脚本补齐自建密钥焦点显隐、扩展 `6~9` 题型与测连拉取定向题库归档；同步升级 Nginx 反代（关闭流式缓冲、64MB 上传与 gzip）及 PM2/systemd 参考配置。
+- **[2026-12-03 09:53:55] [仅管理] 修复「系统与维护」待拉取补丁缺少时间及卡片网格错位留白问题**：待拉取补丁列表提交时间补全为精确到秒的东八区时间戳（`YYYY-MM-DD HH:mm:ss`）并防止换行错位；将「站点基础设置与公告」调整为通栏卡片，同时首行「在线更新与服务管理」与「数据库全量灾备与维护」等高对齐，消除下方大面积空白与排版错乱。
+- **[2026-12-03 09:46:44] 顶部导航精简收口至 6 项，学情与榜单能力统一收归「我的学习 ▾」**：将「学习统计」「学习排行榜」与「错题本 / 收藏夹 / 笔记」统一收拢到顶部「我的学习 ▾」下拉菜单，三个独立整页内部均保留一键互跳按钮，彻底缓解顶栏拥挤并保持各页面功能完整。
+- **[2026-12-03 09:42:42] 全站下拉选择框统一升级为应用内自定义弹层样式**：将学期筛选、题库切换、题型/章节筛选及表单选择框统一替换为与顶部导航一致的圆角悬浮菜单（支持主题色高亮与键盘 Esc 关闭），告别系统原生丑陋选单。
+- **[2026-12-03 09:38:14] 修复排行榜一键匿名及我的学习批量整理提交失败的问题**：修复在排行榜直接切换「匿名上榜」以及在「我的学习」进行批量移除或清空时偶发请求格式错误的问题，点击后即时生效。
+- **[2026-12-03 09:32:55] 修复统计折线与双轴趋势图宽屏下文字被拉伸变扁的问题**：优化双轴趋势图与考试走势折线图画布比例与等比缩放策略，保证桌面宽屏与移动端下刻度和日期文字均清晰不变形。
+- **[2026-12-03 09:26:11] 完善「我的学习」批量整理与「学习统计」目标追踪能力**：个人「学习统计」新增每日刷题与学时目标设定、单题库练习进度重置及考试走势直达答卷明细；「我的学习」新增全选/多选批量整理、Markdown 与打印讲义导出，以及全题库错题/收藏跨库混合专项练习；排行榜页新增本人一键切换匿名上榜快捷入口。
+- **[2026-12-03 09:07:22] 独立「学习排行榜」一级页面、全站菜单与统计视图彻底去重**：顶栏新增独立「排行榜」整页（`#ranking`，支持总榜 / 近 7 天 / 今日切换与综合/刷题量/有效学时/正确率/斩题数/考试均分 6 维排序，严格兼容隐身昵称与访客浏览）；彻底清理桌面端「我的学习 ▾」与头像下拉菜单的重复入口；将「学习统计」精简为互不重叠的「学习总览 / 科目与章节 / 题型与错题 / 考试走势」结构，移除冗余时长分布卡片与重复易错题列表，未登录访客仅展示公共榜单引导与高频易错题。
+- **[2026-12-03 08:54:21] 升级「同学学习排行榜」多维公开数据与排序**：排行榜在严格兼容「隐藏我的姓名」（对他人及访客匿名显示为「甲同学/乙同学」、本人与管理员可核对）的基础上，公开展示每位同学的刷题量、正确率、累计/当日有效学时（含各场景耗时提示）、活跃天数、已斩题数与正式考试场次/均分，并支持按「刷题 / 学时 / 正确率 / 考试」一键切换排序。
+- **[2026-12-03 01:16:03] 新增「我的学习」菜单、跨题库资产汇总与多维度学习统计（含分场景有效学时）**：顶栏新增「我的学习 ▾」下拉菜单（并同步到头像菜单便于移动端直达），提供跨题库的错题本、收藏夹与笔记汇总页（支持筛选、直达专项练习与在线编辑/删除笔记）；在刷题、背题、模拟/正式考试与搜题场景自动采集有效活跃学习时长、学习段次与题库投入时间（过滤挂机）；「学习统计」升级为「总览与趋势 / 科目与章节 / 题型能力 / 考试走势」四维分析（外加管理员「全班学情」视图），补齐时长分布条、180 天热力图、刷题量与正确率双轴趋势图、薄弱章节/题型诊断与历次考试成绩折线图。
+- **[2026-12-02 23:58:06] 修复在线刷题简答/实操题翻看答案后输入框被只读锁定无法继续输入的问题**：练习模式下简答题与编程实操题在翻看参考答案或自评后保持输入框可编辑并自动保存修改（仅在线模考交卷后锁定为只读）；同时修复切换侧栏/收藏等局部重绘时误触发 `blur()` 抢走作答框焦点、补齐 `readonly` 只读态视觉样式并保留未提交的简答草稿。
+- **[2026-12-01 20:19:43] [仅管理] 系统页补齐外部 API 调用范例**：管理员「系统与维护」的 API 密钥卡片改为可折叠 curl 手册，覆盖油猴搜题/探测/写入，以及题库 REST 的新增、列出、修订、删除与批量导入。
+- **[2026-12-01 10:31:52] 排行榜隐藏姓名改为甲乙丙丁**：打开「排行榜隐藏我的姓名」后，其他同学按顺序看到「甲同学」到「癸同学」；再多按「子同学」到「亥同学」，再往后为「23号同学」。榜单仍只展示前 20 名。
+- **[2026-12-01 10:00:48] 未读公告只显示更新标题**：最新更新公告里的项目更新和题目更新只保留分类、时间和标题；正文说明仍在「查看完整更新日志」中悬停或点击标题查看。
+- **[2026-12-01 09:50:55] 答对后停在原题并给出反馈**：多选、填空、排序和配对在「答对自动下一题」打开时与单选一样进入下一题，关闭时留在本题。答对或答错不再把题目区拉回表头，正确/错误标记和答案框保持在视野里。
+
+### 里程碑：项目功能体系基本完善
+- **[2026-12-01 09:26:04] 核心能力全面就位，进入稳定迭代阶段**：
+  - 学期/科目分层题库、九类题型（含交互实验题）、顺序/章节/随机/背题/错题/收藏/专项/模考八种练习模式、三栏刷题工作台与画布工作台、防作弊在线考试、搜题中心与本地 AI 助教、学习统计与排行榜，以及 6 套阅读底色 × 8 套主题色 × 字号三档的外观体系与移动端适配均已全面就位。
+  - [仅管理] 用户门禁与连续编号批量建号、高性能索引与定时热备份灾备、公网安全加固（SSRF / XSS / 限流 / 访客门禁）均已落地并经自动化回归覆盖。
+
+### 体验优化与问题修复
+- **[2026-12-01 09:08:29] 全站 UI/UX 细节美化**：修复桌面端 Toast 提示遮挡页脚版本号与免责声明按钮的问题（整体上移至页脚上方）；顶部主导航当前页签由中性灰升级为主题色高亮胶囊，页面定位更清晰；主按钮增加主题色微投影与顶部高光提升立体感；路由视图切换新增柔和淡入动效；答题卡数字格新增悬停边框反馈；空状态图标由灰色升级为主题色底纹，视觉更统一。
+
+## [1.2.0-alpha] - 2026-11-28 19:12:00
+
+### 安全加固
+- **[2026-11-27 11:30:00] [仅管理] 公网信息最小化暴露**：全面清理公网更新日志与公开接口中的底层存储及结构描述；「关闭访客浏览」模式下未登录访客不再返回题库更新动态与考场安排明细，管理密码生成状态仅对管理员可见。
+- **[2026-11-27 11:30:00] [仅管理] AI 代理与防探测加固**：AI 代理接口在请求前完成域名解析校验（拦截内网、回环及云元数据 IP，含 IPv4 映射 IPv6），并禁止自动跟随 HTTP 重定向，阻断服务端请求伪造（SSRF）。
+- **[2026-11-27 11:30:00] [仅管理] 限流与旧版兼容路由收口**：仅在受信任本机反向代理链路下采信代理转发 IP 并以最右侧真实来源为准，防止伪造请求头绕过防爆破限流；旧版油猴兼容接口全面接入访客浏览门禁、会话即时吊销校验与 `/probe` 批量查询上限限制。
+- **[2026-11-27 11:30:00] [仅管理] 首次改密服务端强制校验**：处于初始密码待改密状态的账号，后端业务接口强制拦截未完成改密前的越权读写请求。
+- **[2026-11-27 11:30:00] [仅管理] 跨站脚本与灾备安全边界增强**：净化 AI 对话历史消息角色标识防存储型脚本注入；全量备份恢复跳过潜在危险的矢量图附件并对用户上传静态图片附加沙盒安全响应头；禁止将定时备份目录配置为公开静态资源或源码目录；隐藏未预期 500 异常中的内部堆栈与路径细节。
+
+### 新增功能
+- **[2026-11-28 19:12:00] 移除独立浮窗入口，交互实验统一收口为原生题库与画布工作台（Canvas Studio）**：下线题库中心科目顶栏「交互实验台」及刷题全屏画布上的冗余「弹窗放大」浮窗按钮，交互式实操统一作为原生 `9 交互实验题` 题库在刷题/考场画布工作台中作答；同时升级进程调度画布直拼甘特图、磁盘调度刻度尺直点连线、银行家 `Work` 向量实时试算、页面置换状态徽标及内存地址流向/空闲分区条可视化。
+- **[2026-11-28 01:38:00] 画布工作台左图锁屏与 PERT 双 Tab 紧凑布局**：锁定桌面端左画布居中固定不随右栏滚出视口、右栏独立滚动，清理工作台模式下无效的侧栏折叠按钮与快捷键提示；PERT 右栏速填表收拢为「事件节点 / 活动机动」联动双 Tab 并加大虚活动标签间距。
+- **[2026-11-28 01:14:00] 交互实验题全宽画布工作台（Canvas Studio）与图上直接输入**：刷到 `9 交互实验题` 时自动切换全宽双栏点阵画布工作台（隐藏侧边栏与页脚，左图右表 + 缩放控钮），支持 PERT 图上点击节点/箭线弹出浮动输入框直接填写 E/L/TF 与回车步进、黑盒数轴直接点击落点、DFD 标记清单双向取消，并优化 PERT 节点与边标签间距防止重叠。
+- **[2026-11-28 00:28:00] 背题模式纯净卡片与更新日志精确时间点**：背题模式下自动隐藏简答/实操题冗余自评按钮栏、收敛单行头部工具栏（`参考答案 / 重点内容 + 复制/记笔记/AI`）并突出答案正文；版本与更新日志支持精确到秒的功能发布时间戳展示。
+- **[2026-11-28 00:22:00] 原生标准题型 `9 交互实验题`（刷题主卡片 + 在线考场全链路自动判分）**：将 `PERT/CPM` 工程网络图、`DFD` 数据流图排错/自由搭建、判定表化简、黑盒等价类/边界值、白盒 6 项逻辑覆盖 5 大交互引擎正式升级为一级题型（支持 JSON 规格配置）；题卡中央直接内嵌作答并支持右上角「全屏展开」，点击刷题页原生「提交核对」或在线考场「交卷」即可自动判分并计入进度、正确率与错题本；背题模式自动填入标准图形解，科目顶部独立「交互实验台」沙盒继续保留。
+- **[2026-11-27 16:05:00] 软件工程 5 合 1 交互式实验台（SE Lab Hub）**：针对软件工程核心重难点新增轻量宽屏 SVG 交互实验台（支持 `PERT/CPM` 工程网络图含教材图 9.2 原图、节点/边 Tab 速填表双向联动批改、沙盒改工期与随机出题、`DFD` 数据流图排错挑战与节点拖拽改名连线体检、判定表单元格点击编辑与化简及判定树实时对照、黑盒等价类与边界值数轴覆盖校验、白盒 6 种逻辑覆盖率与控制流图实时高亮），可在「软件工程」科目与对应考点卡片内一键打开。
+- **[仅管理] 连续编号 / 学号批量建号与首次改密门禁**：
+  - [仅管理] 管理后台「用户与门禁」支持按学号或连续编号区间（如 `20240715B0101`～`20240715B0140`、`001`～`100`、`100`～`199`，单次最多 `300` 个）批量生成账号，支持统一密码、随机 6 位密码、同用户名密码及一键导出 CSV 表格 / 复制明文回执；
+  - [仅管理] 管理员新建与批量生成的账号默认标记「待改密」，首次登录自动弹出不可跳过的改密窗口并拒绝与初始密码相同的新密码。
+- **考试时间与通知信息条**：
+  - [仅管理] 后台「站点基础设置」支持动态增删考试日程通知（考试名称、时间、时长、考场/备注）；
+  - 题库中心顶部展示单行流式「考试安排」信息条，自动提取 `YYYY-MM-DD` 计算「距考试还有 N 天 / 今天考试」倒计时徽章。
+- **题库与内容更新动态与未读公告推送**：
+  - 新建题库、新增单题、批量导题及发布考试自动写入精准到秒的更新记录；
+  - 新增按账号独立追踪的未读更新公告弹窗：仅弹窗推送当前用户尚未查阅的新增更新（例如已读前两次再上线仅展示第三次，未读用户完整展示全部未读条目），支持「我知道了（不再提示）」多端同步。
+- **[仅管理] 可配置服务器定时自动备份**：
+  - [仅管理] 后台「系统与维护」支持开关控制定时自动备份、设置间隔小时数（`1–720`）、保留份数（`1–90`）、快照格式（完整备份包或纯数据包）及自定义服务器存储路径，保存策略后调度器热重载生效。
+- **[仅管理] 后台自动更新探测与一键更新重启**：
+  - [仅管理] 服务端内置轻量自动更新探测调度器，发现远端新提交时在导航栏实时显示待更新角标；「更新并重启」在成功拉取新提交后自动触发优雅重启与前端在线重连刷新。
+- **试题图文增强与 AI 模型选择**：
+  - 支持行内及独立行试题配图在搜题、刷题与管理折叠行中的统一白底衬垫渲染及点击放大灯箱；
+  - AI 设置模态框持久化存储拉取的模型列表，支持下拉直接选中已拉取模型或切换回手动输入。
+
+### 体验优化与问题修复
+- **[2026-11-30 22:02:14] 更新公告区分项目与题目**：未读公告和版本日志里，项目更新使用蓝色面板，题目、题库和考试更新使用绿色面板。
+- **[2026-11-30 21:47:52] 未读公告同时包含项目更新**：带精确时间的功能变更会和题库动态一起出现在「最新更新公告」里，分成「项目更新」和「题库与内容」两组。没有时间戳的历史日志仍只在完整更新日志中查看。
+- **[2026-11-30 21:40:24] 个人中心与排行榜姓名隐藏**：头像菜单中的昵称、密码、成绩单、学习进度和 AI 设置收进「个人中心」。新增「排行榜隐藏我的姓名」，默认关闭；打开后其他同学只能看到「同学」，本人仍看到真名，管理后台用户列表不受影响。
+- **[2026-11-30 21:23:46] 全站时间统一为东八区（Asia/Shanghai）**：
+  - 业务时间统一按东八区（北京时间 `+08:00`）计算与展示，注册时间、交卷时间、更新公告、考试开考窗口与「今日」统计全部精准对齐北京时间。
+  - [仅管理] 登录日志、审计日志、备份文件名与历史 UTC 时间迁移统一收口东八区；Docker、PM2 与 systemd 同步设置 `TZ=Asia/Shanghai`。
+- **题库中心按科目分层与「课本重点」模块支持**：新增 `notes`（「课本重点」）题库性质；「全部科目」视图按科目分组折叠展示并支持一键「进入科目 →」；进入单个科目后自动区分「刷题题库」与「课本重点 · 老师标注知识点」两类模块，且课本重点库将「背题」置为首选操作。
+- **题库中心高密度首页重构**：改为「等宽考试安排卡片 + 左右双栏工作台」结构——左侧专注科目与模块列表，右侧固定展示当前题库进度环、核心启动按钮与 2×4 规整模式网格，消除上下割裂与重复横条（小屏自动切为工作台置顶单列与横滑卡条）。
+- **全站移动端深度适配（`390×844` 与多断点缩放）**：
+  - 修复移动端刷题页因 Flexbox 高度锁死导致的无法往下滑动与底部答案解析截断问题；
+  - 恢复标准 `16px` 清晰阅读字号不缩字，仅随视口等比例缩小按钮、输入框、图标框与留白；
+  - 新增题库练习模式横滑轨道、分类横滑轨道及刷题页阻尼跟手左右滑动切题手势；
+  - 紧凑化学习统计页 KPI 4 卡（等高双列）与趋势图、搜题筛选栏、试题管理题型横滑条及移动吸底双栏导航；
+  - 修复已作答单选题在刷题模式下再次点击其他选项无响应的问题，并补充切题自动回顶与答后解析滚入可视区。
+- **前端 SWR 内存缓存与零闪动交互**：新增 GET 接口 SWR 内存缓存、请求去重与写入自动失效机制，配合顶部 `2.5px` 渐进加载条消除路由切换延迟；消除点击选项/切换卡片时的动画回放与悬停位移闪烁。
+- **背题模式答案展示去重优化**：背题模式下填空题继续支持单行直填参考答案，简答题与实操题在未手写作答且直接查看答案时自动隐藏冗余的纯文本输入框，仅保留下方富文本渲染后的「答案与解析」卡片，避免两份重复与原始 Markdown 语法外露。
+- **更新日志紧凑浮窗交互**：更新日志弹窗改为默认收起详情正文、按版本与分类展示标题胶囊，鼠标悬停、聚焦或点击标题时浮出独立详情气泡卡片。
+- **完整使用指南文档**：新增全角色、全功能使用与部署手册 [docs/USER_GUIDE.md](./USER_GUIDE.md)，并在 `README.md` 同步建立导航入口；同步产出公网实拍图文版手册 [docs/QuizSprint_学员端完整使用指南.pdf](./QuizSprint_学员端完整使用指南.pdf) 与可编辑 [docs/QuizSprint_学员端完整使用指南.docx](./QuizSprint_学员端完整使用指南.docx)。
+
+## [1.1.0-alpha] - 2026-11-26
+
+### 新增系统级能力
+- **版本与运行状态管理**：全站贯穿应用版本号校验与静态资源无缓存机制，保障更新后客户端即时生效。
+- **[仅管理] 公网安全加固**：新增登录/注册/改密滑动窗口限流、基础安全响应头、收紧 CORS 跨域策略与结构化访问/异常日志；后端接口严格执行访客浏览门禁。
+- **[仅管理] 账号全生命周期与即时会话吊销**：支持管理员冻结/解封账号并实时踢出在线会话；支持登录 IP 归属地与设备轨迹追踪；改密、重置密码或冻结时即时吊销全部旧登录令牌。
+- **[仅管理] 高危操作审计日志**：新增管理后台安全审计追踪面板，自动留存删题库、清空试题、账号角色与进度变更、数据恢复及站点设置操作。
+- **[仅管理] 完整灾备与自动滚动备份**：新增含题目配图的全量备份包（数据与配图一并打包与还原），支持定时自动滚动备份与手动立即备份。
+- **[仅管理] 首次启动向导与站点设置**：首次启动自动引导创建管理员并初始化站点；后台支持在线定制站点名称、副标题、顶部公告栏与访客浏览门禁。
+- **PWA 与个人数据迁移**：新增应用图标与 Web App 桌面安装支持，支持学员一键导出/导入个人刷题进度与笔记 JSON。
+- **[仅管理] 运维与工程模板**：补齐环境变量模板、Nginx 反代配置、CI 流水线、优雅退出机制及油猴脚本自托管域名配置界面。
+
+## [1.0.0-alpha] - 2026-11-25
+
+### 初始发布
+- 完成 9 种全题型在线刷题、背题、三栏联动笔记/AI 助教、沉浸模式与外观主题系统。
+- 完成正式在线考场（按题型组卷/手动抽题、限时窗口、限考次数、防切屏与人工阅卷）。
+- [仅管理] 完成全模块后台治理（题库/科目/试题/用户/考试/成绩单/错题统计/在线备份恢复）与 Git 一键更新重启。

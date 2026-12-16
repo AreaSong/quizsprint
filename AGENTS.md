@@ -53,11 +53,13 @@
 - **全站统一东八区（北京时间 `UTC+08:00`）**：前后端所有业务时间、展示时间、导出文件名与日期计算统一复用 [lib/core/shanghai-time.mjs](./lib/core/shanghai-time.mjs) 与 [public/js/core/shanghai-time.js](./public/js/core/shanghai-time.js)，禁止直接用 `new Date().toISOString()`、`toLocaleDateString()`、`getHours()`/`getDay()` 等拼接或换算业务展示时间。
 
 ## 强制更新日志与使用手册规范（必做）
-1. **代码变更同步更新日志**：后续每次对项目进行功能新增、问题修复、重要优化或版本发布时，**必须同步在 [CHANGELOG.md](./CHANGELOG.md) 顶部对应版本条目中记录改动说明**（如新增题目类型、交互改进、接口或运维变更），每条新增/重要变更需附精确到秒的时间戳 `[YYYY-MM-DD HH:MM:SS]`。
+1. **双日志物理分离（用户版 vs 管理员详版）**：
+   - **[CHANGELOG.md](./CHANGELOG.md)（纯净用户版，面向全体学员与公开展示）**：**只写用户可感知的功能新增、体验优化与问题修复**；必须用简洁自然的人话表达，**严禁出现源码文件名、函数名、CSS 类名、API 路径、像素参数或后台运维细节**，同类连续微调合并为 1 条精炼说明。
+   - **[docs/CHANGELOG_ADMIN.md](./docs/CHANGELOG_ADMIN.md)（管理员与运维详版，仅管理员可见）**：完整记录管理后台功能、安全风控、多核性能、压测、工程架构与内部排障变更（纯后台条目仍保留 `[仅管理]` 标记供弹窗高亮徽标）；管理员在「版本与更新日志」弹窗内可一键切换「管理详版 / 用户版」实时预览。
+   - 每次变更均需附东八区精确到秒时间戳 `[YYYY-MM-DD HH:MM:SS]`。
 2. **功能变更同步更新使用手册（内置文档中心 + 指南）**：凡新增产品功能、交互入口、管理治理或核心行为变更，**必须按三级角色隔离同步更新内置文档中心 [docs/manual/](./docs/manual/manifest.json) 对应页面与摘要（公共功能入 `getting-started/` / `user/`，分级管理入 `admin/org-and-users.md` / `exam-governance.md`，超管功能入 `admin/security-center.md` / `system-and-ops.md` / `banks-and-import.md`，严禁把后台管理功能写进 `public` 公开文档）及 [docs/USER_GUIDE.md](./docs/USER_GUIDE.md)**。
-3. **管理员专属日志隔离（严禁泄露给普通用户）**：
-   - 凡涉及**管理后台功能、安全治理/IP/风控/审计/2FA、组织架构与分级管理员管理、批量建号/导题治理、服务端运维/定时备份/一键更新、`X-API-Key` 或服务端内部排障**的更新条目，**必须添加 `[仅管理]` 标记**（格式：`- **[YYYY-MM-DD HH:MM:SS] [仅管理] 标题**：...`，或在混合条目的管理专属子项前加 `  - [仅管理] ...`）。
-   - 系统后端（[lib/core/version.mjs](./lib/core/version.mjs) `filterChangelogForRole`）会自动对未登录访客与普通学员彻底隐藏 `[仅管理]` 条目及其子项（并自动移除过滤后的空小节），仅管理员登录后可见，切勿将后台管理变更直接暴露在普通用户更新日志或未读公告中。
+3. **管理员专属日志兜底隔离（严禁泄露给普通用户）**：
+   - 系统后端（[lib/core/version.mjs](./lib/core/version.mjs)）对普通用户与访客物理仅读取 [CHANGELOG.md](./CHANGELOG.md) 并叠加 `filterChangelogForRole` 二次过滤，对管理员读取 [docs/CHANGELOG_ADMIN.md](./docs/CHANGELOG_ADMIN.md) 并额外透出 `publicChangelog` 供预览切换。
 4. **版本号同步**：升级版本号或切换发布阶段时，**必须使用 `npm run version:bump -- <x.y.z|x.y.z-(alpha|beta|rc).N>`** 自动同步更新全站版本引用（[package.json](./package.json)、[README.md](./README.md)、[docs/USER_GUIDE.md](./docs/USER_GUIDE.md)、[CHANGELOG.md](./CHANGELOG.md)、`lib/core/version.mjs`、`public/index.html`、`public/js/features/shell/site-shell.js`、`public/js/views/system/system-view.js`、`public/js/views/account/about-view.js` 及 `changelog-render.js` / `diagnostics.js` / `docs/manual/manifest.json`，由 [scripts/check-repo.mjs](./scripts/check-repo.mjs) 强制校验一致性；版本阶段细则见 [docs/RELEASE_LIFECYCLE.md](./docs/RELEASE_LIFECYCLE.md)）。
 5. **运行期题库/题目更新动态**：管理员通过接口创建题库、录题、批量导题或发布考试时，系统会自动调用 `appendContentUpdate` 写入 `content_updates`；人工整理或导入重要题库后也可在页脚版本号弹窗内的「题库与内容更新动态」补充说明。
 

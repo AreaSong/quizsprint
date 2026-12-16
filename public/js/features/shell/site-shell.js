@@ -1,5 +1,5 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
-import { parseVersionStage, renderVersionStageBadgeHtml } from "../../core/version-stage.js";
+import { parseVersionStage } from "../../core/version-stage.js";
 import { bindModalBackdropClose, closeStaticModal, openStaticModal } from "../../ui/dialog.js";
 import { notifyPopoverOpen } from "../../ui/surfaces.js";
 import { syncUpdateRedDots } from "./update-notice.js";
@@ -153,8 +153,7 @@ export const applySiteInfo = (info, isAdmin, { preloadedUnread } = {}) => {
   if (verBtn) {
     const ver = info.version || "1.0.0-beta.1";
     const stageMeta = parseVersionStage(ver);
-    const stageBadge = renderVersionStageBadgeHtml(ver);
-    verBtn.innerHTML = `<span>v${escapeHtml(ver)}</span>${stageBadge ? ` ${stageBadge}` : ""}`;
+    verBtn.textContent = `v${ver}`;
     verBtn.title = `当前${stageMeta.stageLabel} v${ver} · 查看版本更新日志与题库动态`;
     verBtn.onclick = () => openChangelogModal(latestSiteInfo, latestIsAdmin);
   }

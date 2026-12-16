@@ -47,15 +47,19 @@ replaceAllInFile("public/js/features/shell/changelog-render.js", (s) => s.replac
 replaceAllInFile("public/js/features/shell/diagnostics.js", (s) => s.replace(`"v${prevVer}"`, `"v${nextVer}"`), { optional: true });
 replaceAllInFile("docs/manual/manifest.json", (s) => s.replace(`"version": "${prevVer}"`, `"version": "${nextVer}"`), { optional: true });
 
-const clPath = path.join(ROOT, "CHANGELOG.md");
-const clOrig = fs.readFileSync(clPath, "utf8");
 const stageMeta = parseVersionStage(nextVer);
-if (!clOrig.includes(`## [${nextVer}]`)) {
-  const now = formatShanghaiDateTime(new Date());
-  const section = `## [${nextVer}] - ${now}\n\n### ${stageMeta.stageLabel}迭代与体验优化\n- **[${now}] 待补充本版本主要更新说明**\n\n`;
-  const idx = clOrig.indexOf("## [");
-  const clNext = idx >= 0 ? `${clOrig.slice(0, idx)}${section}${clOrig.slice(idx)}` : `${clOrig}\n${section}`;
-  fs.writeFileSync(clPath, clNext, "utf8");
-}
+const now = formatShanghaiDateTime(new Date());
+const prependChangelogSection = (rel, heading, placeholder) => {
+  const abs = path.join(ROOT, rel);
+  if (!fs.existsSync(abs)) return;
+  const orig = fs.readFileSync(abs, "utf8");
+  if (orig.includes(`## [${nextVer}]`)) return;
+  const section = `## [${nextVer}] - ${now}\n\n### ${heading}\n- **[${now}] ${placeholder}**\n\n`;
+  const idx = orig.indexOf("## [");
+  const next = idx >= 0 ? `${orig.slice(0, idx)}${section}${orig.slice(idx)}` : `${orig}\n${section}`;
+  fs.writeFileSync(abs, next, "utf8");
+};
+prependChangelogSection("CHANGELOG.md", `${stageMeta.stageLabel}功能与体验更新`, "待补充面向用户的功能与体验更新说明（简洁人话，不写代码细节）");
+prependChangelogSection("docs/CHANGELOG_ADMIN.md", `${stageMeta.stageLabel}管理、运维与架构变更`, "[仅管理] 待补充管理后台、运维与技术架构更新说明");
 
-console.log(`VERSION_BUMPED: v${prevVer} -> v${nextVer}（${stageMeta.stageLabel}，已同步全站版本引用，请补充 CHANGELOG.md 条目后运行 npm run check）`);
+console.log(`VERSION_BUMPED: v${prevVer} -> v${nextVer}（${stageMeta.stageLabel}，已同步全站版本引用与双更新日志，请补充条目后运行 npm run check）`);

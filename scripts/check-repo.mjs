@@ -158,6 +158,7 @@ if (!/^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/.test(ver)) {
     ["README.md", `v${ver}`],
     ["docs/USER_GUIDE.md", `v${ver}`],
     ["CHANGELOG.md", `## [${ver}]`],
+    ["docs/CHANGELOG_ADMIN.md", `## [${ver}]`],
     ["lib/core/version.mjs", `"${ver}"`],
     ["public/index.html", `>v${ver}<`],
     ["public/js/features/shell/site-shell.js", `"${ver}"`],

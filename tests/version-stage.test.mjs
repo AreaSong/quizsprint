@@ -1,8 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { APP_VERSION, APP_VERSION_META, parseVersionStage, SEMVER_STAGE_RE } from "../lib/core/version.mjs";
+import { APP_VERSION, APP_VERSION_META, parseVersionStage, readChangelogPreview, SEMVER_STAGE_RE } from "../lib/core/version.mjs";
 import { parseVersionStage as parseFrontendStage, renderVersionStageBadgeHtml } from "../public/js/core/version-stage.js";
 import { renderModalShellHtml } from "../public/js/ui/modal-shell.js";
+
+test("dual changelog physically isolates public user notes from admin engineering notes", () => {
+  const pubLog = readChangelogPreview(process.cwd(), { isAdmin: false });
+  const adminLog = readChangelogPreview(process.cwd(), { isAdmin: true });
+  assert.match(pubLog, /1\.0\.0-beta\.1/);
+  assert.match(adminLog, /1\.0\.0-beta\.1/);
+  assert.equal(pubLog.includes("modal-shell.js"), false, "user changelog must not leak source filenames");
+  assert.equal(pubLog.includes("renderModalShellHtml"), false, "user changelog must not leak function names");
+  assert.match(adminLog, /modal-shell\.js/, "admin changelog should retain engineering details");
+});
 
 test("renderModalShellHtml emits standard size classes, close icon, and maximizable flag", () => {
   const xl = renderModalShellHtml({ title: "硬件明细", subtitle: "DEV-1", size: "xl", bodyHtml: "<p>ok</p>" });

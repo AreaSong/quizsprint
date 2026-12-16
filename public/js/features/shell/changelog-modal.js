@@ -5,26 +5,32 @@ import { markAllUpdatesRead } from "./update-notice.js";
 
 let activeModalTeardown = null;
 
-/** 零重绘双栏 Release Notes「版本与更新日志」弹窗（首屏精简日志按需自动补全完整历史） */
-export const openChangelogModal = async (info, isAdmin = false) => {
+/** 零重绘双栏 Release Notes「版本与更新日志」弹窗（首屏精简日志按需自动补全完整历史；管理员支持切换管理详版/用户版） */
+export const openChangelogModal = async (info, isAdmin = false, { audience = "admin" } = {}) => {
   const modal = document.getElementById("site-modal");
   if (!modal) return;
-  if (info?.changelogTruncated) {
+  const needFetch = Boolean(info?.changelogTruncated || (isAdmin && !info?.publicChangelog));
+  if (needFetch) {
     try {
       const full = await apiRequest("/api/site/changelog", { silent: true });
       if (full?.changelog) {
         info.changelog = full.changelog;
+        if (typeof full.publicChangelog === "string") info.publicChangelog = full.publicChangelog;
         if (Array.isArray(full.changelogAdminMarkers)) info.changelogAdminMarkers = full.changelogAdminMarkers;
         info.changelogTruncated = false;
       }
     } catch { /* 网络异常时平滑降级展示已预载的近期摘要 */ }
   }
+  const wasMaximized = Boolean(modal.querySelector(".cl-wide-modal.is-maximized"));
   activeModalTeardown?.();
   delete modal.dataset.lockDismiss;
   openStaticModal(modal);
   markAllUpdatesRead(info, getCloudUser());
 
-  const versions = parseChangelogVersions(info?.changelog || "", isAdmin ? (info?.changelogAdminMarkers || []) : []);
+  const hasAudienceToggle = Boolean(isAdmin && typeof info?.publicChangelog === "string" && info.publicChangelog.trim());
+  const activeAudience = hasAudienceToggle && audience === "public" ? "public" : "admin";
+  const rawLog = activeAudience === "public" ? info.publicChangelog : (info?.changelog || "");
+  const versions = parseChangelogVersions(rawLog, activeAudience === "admin" && isAdmin ? (info?.changelogAdminMarkers || []) : []);
   const totalItems = versions.reduce((sum, v) => sum + v.items.length, 0);
   const updates = () => (Array.isArray(info?.contentUpdates) ? info.contentUpdates : []);
   const state = {
@@ -51,7 +57,11 @@ export const openChangelogModal = async (info, isAdmin = false) => {
   activeModalTeardown = teardown;
   const closeModal = bindModalBackdropClose(modal, () => { teardown(); modal.hidden = true; });
 
-  modal.innerHTML = buildChangelogShellHtml(info, versions, totalItems, updates().length, Boolean(getGlobalSettings().autoPopupUpdates));
+  modal.innerHTML = buildChangelogShellHtml(info, versions, totalItems, updates().length, Boolean(getGlobalSettings().autoPopupUpdates), {
+    audience: activeAudience,
+    hasAudienceToggle
+  });
+  if (wasMaximized) modal.querySelector(".cl-wide-modal")?.classList.add("is-maximized");
   enhanceModalBackdrop(modal);
 
   const stageEl = modal.querySelector("#cl-stage");
@@ -173,6 +183,11 @@ export const openChangelogModal = async (info, isAdmin = false) => {
   };
 
   modal.querySelector("#cl-close")?.addEventListener("click", closeModal, { signal: modalSig });
+  modal.querySelectorAll(".js-cl-aud").forEach((btn) => btn.addEventListener("click", () => {
+    const nextAud = btn.dataset.aud === "public" ? "public" : "admin";
+    if (nextAud === activeAudience) return;
+    void openChangelogModal(info, isAdmin, { audience: nextAud });
+  }, { signal: modalSig }));
   verBtns.forEach((btn) => btn.addEventListener("click", () => {
     const vid = btn.dataset.ver || versions[0]?.id || "";
     state.view = "version";

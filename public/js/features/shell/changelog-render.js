@@ -3,6 +3,7 @@ import { shanghaiDayOfWeek, shanghaiToday } from "../../core/shanghai-time.js";
 import { parseVersionStage, renderVersionStageBadgeHtml } from "../../core/version-stage.js";
 import { renderSwitchHtml } from "../../ui/controls.js";
 import { iconSvg } from "../../ui/icons.js";
+import { renderSegmentedHtml } from "../../ui/primitives.js";
 import { formatUpdateDateTime } from "./update-notice.js";
 
 const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
@@ -294,11 +295,22 @@ const renderRailVersionItemHtml = (v, isLatest) => `
   </button>
 `;
 
-export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount, autoPopup) => {
+export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount, autoPopup, { audience = "admin", hasAudienceToggle = false } = {}) => {
   const releaseVersions = versions.filter((v) => parseVersionStage(v.id).stage !== "alpha");
   const alphaVersions = versions.filter((v) => parseVersionStage(v.id).stage === "alpha");
   const latestId = versions[0]?.id || "";
   const curVer = info?.version || "1.0.0-beta.1";
+  const audienceSegHtml = hasAudienceToggle
+    ? renderSegmentedHtml({
+      size: "sm",
+      ariaLabel: "切换更新日志视角",
+      value: audience,
+      items: [
+        { value: "admin", label: "管理详版", className: "js-cl-aud", attrs: 'data-aud="admin"' },
+        { value: "public", label: "用户版", className: "js-cl-aud", attrs: 'data-aud="public"' }
+      ]
+    })
+    : "";
   return `
   <div class="modal-card modal-shell cl-wide-modal">
     <div class="modal-head cl-modal-head">
@@ -306,6 +318,7 @@ export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount
         <h3 style="margin:0;">版本与更新日志</h3>
         <span class="qs-tag qs-tag--ok">v${escapeHtml(curVer)}</span>
         ${renderVersionStageBadgeHtml(curVer, { full: true })}
+        ${audienceSegHtml}
       </div>
       <div class="row-gap cl-modal-head-right" style="gap:8px;flex:1;justify-content:flex-end;min-width:0;">
         <div class="cl-search-wrap">
@@ -322,7 +335,6 @@ export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount
         ${alphaVersions.length ? `${releaseVersions.length ? '<div class="cl-rail-sep"></div>' : ""}
           <details class="cl-rail-archive" id="cl-rail-archive"${releaseVersions.length ? "" : " open"}>
             <summary class="cl-rail-archive-sum">
-              <span class="cl-rail-archive-chev" aria-hidden="true">${iconSvg("chevronRight", 13)}</span>
               <span>内测历史归档</span>
               <span class="cl-rail-archive-cnt">${alphaVersions.length}</span>
             </summary>
