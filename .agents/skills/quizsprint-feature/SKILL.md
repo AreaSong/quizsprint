@@ -50,7 +50,7 @@ description: 在 QuizSprint 仓库中新增产品功能、后端接口、前端�
 | 标准按钮 / 纯图标按钮 | `controls.js`: `renderBtnHtml` / `renderIconBtnHtml`（`.qs-btn` / `.qs-btn--icon`） | `variant`、`size`、`icon`、`symbol`、`title`/`tip`（图标按钮必填）、`attrs` | `tooltip.js` 自动接管 |
 | 折叠块 | `controls.js`: `renderDisclosureHtml`（`<details>` / `.qs-disclosure`） | `open`、`summaryHtml`、`className`、`attrs` | CSS 自动旋转箭头 |
 | 气泡操作菜单 | `menu.js`: `renderActionMenuHtml` + `bindActionMenus` | `align` (`left`/`right`)、`iconOnly`、`variant`、`items`、`signal` | `floating.js` 自动防溢出 |
-| 确认 / 表单弹窗 / 自定义模态遮罩 / 灯箱 | `dialog.js`: `openConfirmDialog` / `openFormDialog` / `createModalBackdrop` / `bindModalBackdropClose` / `openImageLightbox` | `danger`、`threeState`、`fields`、`maxWidth`、`className`、`onClose`、`reusable`（静态持久遮罩）、`signal`（全套支持路由切换自动关闭） | 遮罩点击、托管 `[data-modal-close]` 按钮与栈顶 `Esc` 全局收起（零监听泄露）；灯箱白名单含 `/uploads/`、待办附件与 `/api/docs/asset/` |
+| 确认 / 表单弹窗 / 标准壳层 / 模态遮罩 / 灯箱 | `dialog.js` & `modal-shell.js`: `openConfirmDialog` / `openFormDialog` / `renderModalShellHtml` / `createModalBackdrop` / `bindModalBackdropClose` / `openImageLightbox` | `size` (`sm`/`md`/`lg`/`xl`)、`maximizable`、`danger`、`threeState`、`fields`、`maxWidth`、`className`、`onClose`、`reusable`（静态持久遮罩）、`signal`（全套支持路由切换自动关闭）；**弹窗内局部刷新须复用已有 `.modal-card` 禁止整卡重写** | `enhanceModalBackdrop` 自动将纯文字关闭升为 `×` 图标键、为中大型弹窗注入全屏放大与双击顶栏全屏、打 `.is-settled` 防重播弹跳；遮罩点击、托管 `[data-modal-close]` 与栈顶 `Esc` 全局收起；灯箱白名单含 `/uploads/`、待办附件与 `/api/docs/asset/` |
 | 下拉框 / 日期时间 / 联想输入 / 校验 | 原生 `<select>`、`<input type="date|datetime-local">`、`<input list>`、`<form>` | 跳过接管分别加 `data-native-select` / `data-native-date`；局部样式通过业务类名覆写 `:where(.qs-*-trigger)` | **`native-controls.js` 全站自动接管** |
 | 即时提示 / 60ms 悬浮卡 / 搜索联想 | `title` 或 `data-qs-tip`、`hover-card.js` (`attachHoverCard`)、`search-suggest.js` (`attachSearchSuggest`) | 末尾 `(快捷键)` 自动渲染 `<kbd>`；`width`、`delayMs`、`placement`、`align`、`className`、`getItems`、`minWidth`、`signal` | `tooltip.js` 自动剥离原生 `title`；`.qs-hover-card` 单源头样式 |
 | 自定义弹出层定位与收起 | `floating.js`: `computeFloatingPos` + `bindFloatingDismiss` + `applyFloatingMotion` | `placement` (`bottom`/`top`/`left`/`right`)、`align`、`gap`、`pad`、`maxHeight`、`isSamePopover`、`onResize`、`signal` | 统一 `qs:popover-open` 互斥与方向原点 |
@@ -65,10 +65,10 @@ description: 在 QuizSprint 仓库中新增产品功能、后端接口、前端�
 - **使用手册与内置文档中心同步（必做）**：凡新增产品功能、交互入口、管理治理能力或核心行为变更，**必须按三级角色隔离同步更新**：
   - 内置三栏使用文档中心 `docs/manual/` 对应章节（学员功能写 `getting-started/` 或 `user/`，分级管理写 `admin/org-and-users.md` / `exam-governance.md`，超管功能写 `admin/banks-and-import.md` / `security-center.md` / `system-and-ops.md`，架构或核心表变更同步 `docs/ARCHITECTURE.md` / `docs/manual/architecture/`），并同步更新 `docs/manual/manifest.json` 对应页面的 `summary`；
   - 同步补充 `docs/USER_GUIDE.md` 对应小节，确保站内使用文档与仓库手册描述一致，严禁把超管/后台内部功能泄露进 `public` 公开章节。
-- 每次功能新增或问题修复**必须同步更新 `CHANGELOG.md`**：
+- 每次功能新增、体验优化或问题修复**必须按双日志物理分离规范同步更新**（详见 [docs/RELEASE_LIFECYCLE.md](../../../docs/RELEASE_LIFECYCLE.md)）：
   - 使用东八区精确到秒时间戳 `TZ=Asia/Shanghai date "+%Y-%m-%d %H:%M:%S"`；
-  - 后台管理、安全治理、组织分级、运维排障与底层架构改动**必须标注 `[仅管理]`**；
-  - **严禁在 `CHANGELOG.md` 任何位置出现 `SQLite` 字样**（安全回归测试强拦截）。
+  - **根目录 `CHANGELOG.md`（纯净用户版）**：仅当改动对普通学员/访客可感知时写入，必须用简洁自然的人话说明功能与体验变化，**严禁出现源码文件名、函数名、CSS 类名、API 路径、像素参数、后台运维细节或 `SQLite` 字样**，同类连续微调合并为 1 条；
+  - **`docs/CHANGELOG_ADMIN.md`（管理员与运维详版）**：完整记录管理后台、安全治理、性能压测、工程架构与排障细节（纯后台条目保留 `[仅管理]` 标记供弹窗高亮徽标）；纯后台/内部重构仅写此文件，不写入根目录 `CHANGELOG.md`。
 
 ## 4. 交付前强制验证闭环
 新增后端接口或核心状态逻辑时，必须在 `tests/` 补充对应回归测试，然后按序执行并全部通过：
