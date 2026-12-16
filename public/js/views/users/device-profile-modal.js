@@ -3,7 +3,7 @@ import { apiRequest, escapeHtml, getLocalAiConfig, showToast } from "../../api.j
 import { formatShanghaiDateTime, shanghaiNowParts } from "../../core/shanghai-time.js";
 import { attachSearchSuggest, createModalBackdrop, openConfirmDialog, renderSegmentedHtml } from "../../ui/index.js";
 import { buildClientAiIdentifyPrompt, previewParsedAiText } from "./device-profile-helpers.js";
-import { openDeviceProfileReportModal, syncProfileSignatureForRecord } from "./device-profile-report-modal.js";
+import { openDeviceProfileReportModal, syncProfileSignatureForRecord, toggleProfileVerifiedForRecord } from "./device-profile-report-modal.js";
 import { buildDeviceProfileSuggestItems } from "./security-search-helpers.js";
 export { syncProfileSignatureForRecord };
 
@@ -398,6 +398,7 @@ export const openDeviceProfileLibraryModal = async ({ onChanged, onPickDevice } 
       };
       openDeviceProfileReportModal(syntheticItem, {
         onCopy: () => copyAiPromptForRecord(syntheticItem),
+        onToggleVerify: (devId, next) => toggleProfileVerifiedForRecord(devId, next, { onChanged: async () => { await loadList(); await onChanged?.(); }, signal: ac.signal }),
         onEdit: () => openImportProfileModal(syntheticItem, {
           initialMode: "manual",
           onSaved: async () => { await loadList(); await onChanged?.(); }
@@ -466,6 +467,7 @@ export const openProfileReportForRecord = (item, { onChanged, signal } = {}) => 
   openDeviceProfileReportModal(item, {
     onCopy: () => copyAiPromptForRecord(item),
     onSyncSignature: () => syncProfileSignatureForRecord(item, { onChanged, signal }),
+    onToggleVerify: (devId, next) => toggleProfileVerifiedForRecord(devId, next, { onChanged, signal }),
     onEdit: () => openImportProfileModal(item, { onSaved: () => onChanged?.() }),
     onDelete: async (devId) => {
       const ok = await openConfirmDialog({ title: "删除机型档案", message: `确定删除设备 ${devId} 的机型档案吗？`, confirmText: "确认删除", danger: true });

@@ -80,6 +80,7 @@ const summarizeOneLineHw = (item = {}) => {
 };
 
 const VALID_CONF_RE = /^(高|中|低|high|medium|mid|low|确定|确信|弱|仅供参考)/i;
+const PLACEHOLDER_MODEL_RE = /^(?:具体机型|最可能的具体机型|候选机型\d*|设备名称|\.\.\.|…|TBD|TODO|N\/A)$/i;
 
 /** 实时容错预览与完整性校验批量粘贴的 AI 回复（核验数量、重复 ID、缺失 ID、非本批 ID 与枚举合法性） */
 export const previewParsedBatchAiText = (rawText = "", expectedDeviceIds = []) => {
@@ -112,11 +113,16 @@ export const previewParsedBatchAiText = (rawText = "", expectedDeviceIds = []) =
   const seen = new Set();
   const duplicateIds = [];
   let invalidCount = 0;
+  let placeholderCount = 0;
   let badConfCount = 0;
   for (const x of rawList) {
     const devId = x && typeof x === "object" ? String(x.deviceId || "").trim() : "";
     const model = x && typeof x === "object" ? String(x.primaryModel || x.model || "").trim() : "";
     if (!devId || !model) { invalidCount += 1; continue; }
+    if (PLACEHOLDER_MODEL_RE.test(model) || /最可能的具体机型|具体机型或通用设备名称/.test(model)) {
+      placeholderCount += 1;
+      continue;
+    }
     if (seen.has(devId)) { duplicateIds.push(devId); continue; }
     seen.add(devId);
     const conf = String(x.confidence || "中").trim();
@@ -138,6 +144,7 @@ export const previewParsedBatchAiText = (rawText = "", expectedDeviceIds = []) =
     totalRaw: rawList.length,
     expectedCount: expected.length,
     invalidCount,
+    placeholderCount,
     badConfCount,
     duplicateIds: [...new Set(duplicateIds)],
     missingIds,
@@ -150,6 +157,7 @@ const renderBatchValidationHtml = (parsed) => {
   if (parsed.missingIds.length) issues.push(`缺失 ${parsed.missingIds.length} 台：${parsed.missingIds.slice(0, 6).join("、")}${parsed.missingIds.length > 6 ? " 等" : ""}`);
   if (parsed.unexpectedIds.length) issues.push(`非本批勾选 ID (${parsed.unexpectedIds.length})：${parsed.unexpectedIds.slice(0, 6).join("、")}`);
   if (parsed.duplicateIds.length) issues.push(`重复 deviceId (${parsed.duplicateIds.length})：${parsed.duplicateIds.join("、")}`);
+  if (parsed.placeholderCount) issues.push(`${parsed.placeholderCount} 条疑似模板占位符（入库将被拦截）`);
   if (parsed.invalidCount) issues.push(`${parsed.invalidCount} 条缺必填字段`);
   if (parsed.badConfCount) issues.push(`${parsed.badConfCount} 条置信度非标准枚举（入库将归一化为“中”）`);
   if (!issues.length && parsed.expectedCount > 0) {
@@ -229,8 +237,9 @@ export const openBatchIdentifyModal = (allLogs = [], { onSaved } = {}) => {
           <div style="font-size:0.8rem;font-weight:600;margin-bottom:5px;">第 2 步：将外部 AI 的批量回复整段粘贴到此处，一次性建档</div>
           <textarea class="dp-textarea js-dpb-raw" placeholder='直接粘贴 AI 返回的完整文本（包含 {"schema":"quizsprint-device-profiles-batch/v1","items":[...]}）'></textarea>
           <div class="dp-preview-box js-dpb-preview" style="margin-top:8px;">
-            <span class="muted-text">粘贴批量 AI 回复后，将在此实时列出识别出的所有设备型号，确认无误后点右下角一键批量入库。</span>
+            <span class="muted-text">粘贴批量 AI 回复后，将在此自动校验数量、重复 ID、遗漏 ID 与字段合法性，确认无误后一键入库。</span>
           </div>
+          <div class="dp-similar-line js-dpb-retry-bar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;" hidden></div>
         </div>
       </div>
       <div class="modal-foot">
@@ -248,7 +257,9 @@ export const openBatchIdentifyModal = (allLogs = [], { onSaved } = {}) => {
   const sizeHintEl = modal.querySelector(".js-dpb-size-hint");
   const rawEl = modal.querySelector(".js-dpb-raw");
   const prevEl = modal.querySelector(".js-dpb-preview");
+  const retryBarEl = modal.querySelector(".js-dpb-retry-bar");
   const saveBtn = modal.querySelector(".js-dpb-save");
+  let pendingRetryIds = [];
 
   const renderPreview = () => {
     const val = rawEl.value.trim();
@@ -341,6 +352,27 @@ export const openBatchIdentifyModal = (allLogs = [], { onSaved } = {}) => {
       if (rawEl.value.trim()) renderPreview();
       return;
     }
+    if (e.target.closest(".js-dpb-retry-copy")) {
+      const missSet = new Set(pendingRetryIds);
+      const retryGroups = allGroups.filter((g) => missSet.has(g.deviceId));
+      if (!retryGroups.length) return showToast("未在当前列表找到待重试记录组", "bad");
+      if (!showLowSignal && retryGroups.some((g) => g.isLowSignal)) {
+        showLowSignal = true;
+        const lowChk = modal.querySelector(".js-dpb-low");
+        if (lowChk) lowChk.checked = true;
+        listEl.innerHTML = renderGroupRowsHtml();
+      }
+      selectedKeys.clear();
+      retryGroups.forEach((g) => selectedKeys.add(g.key));
+      modal.querySelectorAll(".js-dpb-chk").forEach((el) => { el.checked = selectedKeys.has(el.value); });
+      lastCopiedIds = retryGroups.map((g) => g.deviceId);
+      rawEl.value = "";
+      renderPreview();
+      syncCopyLabel();
+      const ok = await writeClipboardText(buildBatchAiIdentifyPrompt(retryGroups));
+      showToast(ok ? `已仅勾选漏报的 ${retryGroups.length} 组并复制重试模板` : "复制失败，请检查浏览器剪贴板权限", ok ? "ok" : "bad");
+      return;
+    }
     if (e.target.closest(".js-dpb-save")) {
       const rawText = rawEl.value.trim();
       if (!rawText) return showToast("请先粘贴外部 AI 返回的批量研判结果", "bad");
@@ -350,8 +382,21 @@ export const openBatchIdentifyModal = (allLogs = [], { onSaved } = {}) => {
           method: "POST",
           body: JSON.stringify({ rawText, source: "ai_paste", expectedDeviceIds: getActiveExpectedIds() })
         });
-        showToast(res.msg || `已批量建档 ${res.savedCount} 台设备`, (res.missingDeviceIds?.length || res.unexpectedDeviceIds?.length) ? "warn" : "ok");
+        const miss = Array.isArray(res.missingDeviceIds) ? res.missingDeviceIds : [];
+        const hasWarn = Boolean(miss.length || res.unexpectedDeviceIds?.length || res.protectedDeviceIds?.length);
+        showToast(res.msg || `已批量建档 ${res.savedCount} 台设备`, hasWarn ? "warn" : "ok");
         await onSaved?.(res);
+        if (miss.length && retryBarEl) {
+          pendingRetryIds = miss;
+          retryBarEl.hidden = false;
+          retryBarEl.innerHTML = `
+            <span>已入库 ${res.savedCount} 组，仍有 <strong>${miss.length} 组漏报</strong>（<code>${escapeHtml(miss.slice(0, 5).join(" / "))}${miss.length > 5 ? " …" : ""}</code>），可一键仅重试漏报项：</span>
+            <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-dpb-retry-copy">仅勾选漏报 (${miss.length} 组) 并复制重试模板</button>
+          `;
+          rawEl.value = "";
+          renderPreview();
+          return;
+        }
         close();
       } catch (err) {
         showToast(err.message || "批量建档失败", "bad");

@@ -33,6 +33,7 @@ const AUDIT_ACTIONS = {
   "device_profile.save": ["建档设备机型", "ok"],
   "device_profile.sync_signature": ["同步设备硬件签名", "ok"],
   "device_profile.update": ["更新设备机型档案", "warn"],
+  "device_profile.verify": ["人工确认锁定设备机型", "ok"],
   "exam.delete": ["删除考试", "danger"],
   "exam.extend_session": ["延长考生考场时间", "warn"],
   "exam.grade": ["整卷批阅评分", "normal"],

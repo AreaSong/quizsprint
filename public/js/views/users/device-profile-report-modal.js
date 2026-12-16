@@ -73,12 +73,37 @@ const renderRawHwDetailsHtml = (item = {}) => {
   });
 };
 
+const renderHistoryDisclosureHtml = (history = []) => {
+  if (!Array.isArray(history) || !history.length) return "";
+  return renderDisclosureHtml({
+    summary: `查看识别与修正历史 (${history.length})`,
+    attrs: { style: "border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface-soft);" },
+    bodyHtml: `
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">
+        ${history.map((h) => `
+          <div style="font-size:0.75rem;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--surface);">
+            <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+              <strong>${escapeHtml(h.primaryModel || "未知")}</strong>
+              <span class="qs-tag">${escapeHtml(h.confidence || "中")}</span>
+              ${h.verified ? '<span class="qs-tag qs-tag--ok">人工已确认</span>' : ""}
+              ${h.promptVersion ? `<span class="qs-tag">Prompt ${escapeHtml(h.promptVersion)}</span>` : ""}
+              <span class="muted-text">${escapeHtml(formatShanghaiDateTime(h.at) || h.at || "-")}${h.by ? ` · ${escapeHtml(h.by)}` : ""}</span>
+            </div>
+            ${h.summary ? `<div class="muted-text" style="margin-top:3px;">${escapeHtml(h.summary)}</div>` : ""}
+          </div>
+        `).join("")}
+      </div>
+    `
+  });
+};
+
 /** 打开独立结构化的设备研判报告弹窗 */
-export const openDeviceProfileReportModal = (item, { onCopy, onEdit, onDelete, onSyncSignature } = {}) => {
+export const openDeviceProfileReportModal = (item, { onCopy, onEdit, onDelete, onSyncSignature, onToggleVerify } = {}) => {
   const p = item?.deviceProfile;
   if (!p?.primaryModel) return;
   const isReuse = p.matchType === "exact_hardware";
   const canSyncSig = Boolean(!isReuse && p.needsSignatureSync && onSyncSignature);
+  const canVerify = Boolean(!isReuse && onToggleVerify);
   const recTime = formatShanghaiDateTime(p.recordedAt) || p.recordedAt || "-";
   const updTime = formatShanghaiDateTime(p.updatedAt) || p.updatedAt || recTime;
   const confTone = p.confidence === "高" ? "qs-tag--ok" : (p.confidence === "低" ? "qs-tag--warn" : "");
@@ -103,6 +128,8 @@ export const openDeviceProfileReportModal = (item, { onCopy, onEdit, onDelete, o
             ${p.brand ? `<span class="qs-tag">${escapeHtml(p.brand)}</span>` : ""}
             ${p.category ? `<span class="qs-tag">${escapeHtml(p.category)}</span>` : ""}
             <span class="qs-tag ${confTone}">置信度：${escapeHtml(p.confidence || "中")}</span>
+            ${p.verified ? `<span class="qs-tag qs-tag--ok" title="已人工确认锁定，批量/站内 AI 不会自动覆盖">人工已确认${p.verifiedBy ? ` · ${escapeHtml(p.verifiedBy)}` : ""}</span>` : ""}
+            ${p.promptVersion ? `<span class="qs-tag">Prompt ${escapeHtml(p.promptVersion)}</span>` : ""}
             <span class="qs-tag">${escapeHtml(isReuse ? `同硬件精确复用 · 源自 ${p.matchedFromDeviceId}` : (p.sourceLabel || "已建档"))}</span>
           </div>
         </div>
@@ -116,12 +143,14 @@ export const openDeviceProfileReportModal = (item, { onCopy, onEdit, onDelete, o
         ${p.summary ? `<div class="dp-note-block"><strong>综合结论：</strong>${escapeHtml(p.summary)}</div>` : ""}
         ${p.riskNote ? `<div class="dp-note-block"><span class="muted-text" style="font-weight:600;">风控与一致性说明：</span>${escapeHtml(p.riskNote)}</div>` : ""}
         ${renderCandidatesHtml(p.candidates)}
+        ${renderHistoryDisclosureHtml(p.history)}
         ${renderRawHwDetailsHtml(item)}
       </div>
       <div class="modal-foot">
         <div class="row-gap" style="justify-content:space-between;gap:8px;width:100%;flex-wrap:wrap;">
           <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
             <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dpr-copy">复制 AI 研判模板</button>
+            ${canVerify ? `<button type="button" class="qs-btn ${p.verified ? "qs-btn--ghost" : "qs-btn--secondary"} qs-btn--sm js-dpr-verify" title="${p.verified ? "解除人工确认锁定，允许后续 AI 覆写" : "标记为人工已确认，防止后续批量/站内 AI 自动覆盖"}">${p.verified ? "解除确认锁定" : "人工确认锁定"}</button>` : ""}
             <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-dpr-edit">${isReuse ? "单独覆写研判" : "更新 / 编辑档案"}</button>
             ${!isReuse ? '<button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-dpr-del">删除档案</button>' : ""}
           </div>
@@ -138,6 +167,11 @@ export const openDeviceProfileReportModal = (item, { onCopy, onEdit, onDelete, o
     if (e.target.closest(".js-dpr-copy")) { await onCopy?.(item); return; }
     if (e.target.closest(".js-dpr-sync")) {
       const ok = await onSyncSignature?.(item);
+      if (ok) close();
+      return;
+    }
+    if (e.target.closest(".js-dpr-verify")) {
+      const ok = await onToggleVerify?.(p.deviceId, !p.verified);
       if (ok) close();
       return;
     }
@@ -212,6 +246,26 @@ export const attachDeviceProfileHoverCard = (container, resolveItemByKey, { sign
       return item?.deviceProfile ? renderHoverProfileCardHtml(item) : "";
     }
   });
+
+/** 切换设备机型档案的人工确认锁定状态（人工确认后免被批量/站内 AI 自动覆盖） */
+export const toggleProfileVerifiedForRecord = async (deviceId, nextVerified, { onChanged, signal } = {}) => {
+  if (!deviceId) return false;
+  try {
+    const res = await apiRequest(`/api/admin/device-profiles/${encodeURIComponent(deviceId)}/verify`, {
+      method: "PUT",
+      body: JSON.stringify({ verified: Boolean(nextVerified) }),
+      signal
+    });
+    if (!signal?.aborted) {
+      showToast(res.msg || (nextVerified ? "已人工确认并锁定机型" : "已解除人工确认锁定"), "ok");
+      await onChanged?.();
+    }
+    return true;
+  } catch (err) {
+    if (!signal?.aborted) showToast(err.message || "更新确认状态失败", "bad");
+    return false;
+  }
+};
 
 /** 将已有设备档案平滑同步至最新完整硬件签名（保留首次记录时间与研判结论） */
 export const syncProfileSignatureForRecord = async (item, { onChanged, signal } = {}) => {
