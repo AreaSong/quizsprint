@@ -78,10 +78,19 @@ const bindOrderCard = (card, q, answers, persistDraft) => {
   });
 };
 
+const optChangeControllers = new WeakMap();
+
 /** 绑定考场全部题型事件并从草稿精确回填已选/已填答案 */
 export const bindAndRestoreExamInputs = (container, questions, answers, persistDraft) => {
+  optChangeControllers.get(container)?.abort();
+  const optAc = new AbortController();
+  optChangeControllers.set(container, optAc);
+  const cardByQid = new Map();
+  container.querySelectorAll(".er-single-box[data-qid], .er-q-card[data-qid]").forEach((el) => {
+    if (el.dataset.qid && !cardByQid.has(el.dataset.qid)) cardByQid.set(el.dataset.qid, el);
+  });
   for (const q of questions) {
-    const card = container.querySelector(`[data-qid="${CSS.escape(q.id)}"]`);
+    const card = cardByQid.get(q.id);
     if (!card) continue;
     const saved = Array.isArray(answers[q.id]) ? answers[q.id] : [];
     const t = String(q.type || "0");
@@ -109,14 +118,15 @@ export const bindAndRestoreExamInputs = (container, questions, answers, persistD
       fill.value = fill.classList.contains("er-essay") ? saved.join("\n\n") : (fill.classList.contains("er-lines") ? saved.join("\n") : saved.join(" | "));
     }
   }
-  container.querySelectorAll(".er-opt-list input[type=radio], .er-opt-list input[type=checkbox]").forEach((inp) => {
-    inp.addEventListener("change", () => {
-      const qid = inp.closest("[data-qid]")?.dataset.qid;
-      if (!qid) return;
-      answers[qid] = [...container.querySelectorAll(`[data-qid="${CSS.escape(qid)}"] .er-opt-list input:checked`)].map((i) => i.value);
-      persistDraft();
-    });
-  });
+  container.addEventListener("change", (e) => {
+    const inp = e.target?.closest?.(".er-opt-list input[type=radio], .er-opt-list input[type=checkbox]");
+    if (!inp) return;
+    const card = inp.closest(".er-single-box[data-qid], .er-q-card[data-qid], [data-qid]");
+    const qid = card?.dataset.qid;
+    if (!qid) return;
+    answers[qid] = [...card.querySelectorAll(".er-opt-list input:checked")].map((i) => i.value);
+    persistDraft();
+  }, { signal: optAc.signal });
   let fillPersistTimer = null;
   const flushFillPersist = () => {
     if (!fillPersistTimer) return;

@@ -242,4 +242,82 @@ test("逐页专属骨架屏支持列表/网格形态、侧栏折叠与专属学�
   assert.match(renderRouteSkeletonHtml("exams", { viewMode: "grid" }), /qs-sk-cards-grid/);
   assert.match(renderRouteSkeletonHtml("learning"), /qs-sk-list-row/);
   assert.doesNotMatch(renderRouteSkeletonHtml("account"), /qs-sk-kpi-4/);
+
+  // 校验 theme-boot.js 覆盖全部 17 路由专属形态（含考试列表/网格、排行、个人中心、管理表、双栏导题与消息移动端右栏隐藏）
+  const bootCode = fs.readFileSync(path.join(REPO_DIR, "public/theme-boot.js"), "utf8");
+  for (const r of ["ranking", "learning", "account", "about", "import", "system", "users", "security", "todo", "messages"]) {
+    assert.match(bootCode, new RegExp(`bootRoute === "${r}"`), `theme-boot.js 缺少 ${r} 专属骨架分支`);
+  }
+  assert.match(bootCode, /qs_exams_view_mode/);
+  assert.match(bootCode, /qs-sk-messages[\s\S]*?<section class="qs-sk-pane qs-sk-hide-md">/);
+});
+
+test("首屏启动静态依赖剥离彩蛋图鉴与日期/联想重模块，且轮询与高频只读接口补齐 ETag 304", async (t) => {
+  const { createModulePreloadScanner } = await import("../lib/core/static-cache.mjs");
+  const mods = createModulePreloadScanner(path.resolve(REPO_DIR, "public"), "js/app.js", 10, { statTtlMs: 0 }).getPreloadInfo().modules;
+  assert.ok(!mods.includes("/js/features/easter/easter-catalog.js"), "彩蛋图鉴 UI 不应留在首屏静态依赖图");
+  assert.ok(!mods.includes("/js/ui/date-picker.js"), "date-picker 应按需懒加载");
+  assert.ok(!mods.includes("/js/ui/datalist-enhance.js"), "datalist-enhance 应按需懒加载");
+
+  const { server, dataDir, store, userStore, examStore } = createMockApiServer(t);
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  t.after(() => server.close());
+  const { port } = server.address();
+
+  const adm = userStore.register({ username: "adm_et3", password: "Password123", nickname: "超管3" }).user;
+  getDb(dataDir).prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(adm.id);
+  const admCookie = buildUserCookie(createUserToken(userStore.getUserById(adm.id)), false).split(";")[0];
+
+  const { bank } = store.createBank({ name: "回归库", folder: "测试" });
+  store.upsertQuestion(bank.id, { title: "测试题1", type: "0", options: ["A", "B"], answers: ["A"] });
+  const q1 = store.loadBankQuestions(bank.id)[0];
+  const { exam } = examStore.createExam({ title: "测验1", bankId: bank.id, bankName: bank.name, durationMinutes: 30, passScore: 60 }, [q1]);
+
+  // 1. 轮询/高频接口 304 协商缓存覆盖
+  const polledEndpoints = [
+    "/api/messages/unread-count",
+    `/api/messages/thread/${adm.id}`,
+    "/api/admin/telemetry/overview",
+    "/api/user/progress",
+    "/api/user/login-history",
+    "/api/user/learning-settings",
+    `/api/exams/${exam.id}`,
+    `/api/exams/${exam.id}/analytics`
+  ];
+  for (const ep of polledEndpoints) {
+    const r200 = await reqHttp(port, ep, { Cookie: admCookie });
+    assert.equal(r200.status, 200, ep);
+    assert.ok(r200.headers.etag, `${ep} 应返回 ETag`);
+    const r304 = await reqHttp(port, ep, { Cookie: admCookie, "If-None-Match": r200.headers.etag });
+    assert.equal(r304.status, 304, `${ep} 应命中 304`);
+  }
+
+  // 2. saveBankProgress skipReload 瘦身写入路径与 getUserLearningItems 模糊/待复习题号收集修复
+  const slimOut = userStore.saveBankProgress(adm.id, bank.id, {
+    records: {},
+    wrongIds: [],
+    favoriteIds: [],
+    fuzzyIds: [q1.id],
+    srs: { [q1.id]: { level: 0, dueAt: Date.now() - 1000, status: "fuzzy" } }
+  }, null, { skipReload: true });
+  assert.equal(slimOut.ok, true);
+  assert.equal(slimOut.banks, undefined);
+
+  const { getUserLearningItems } = await import("../lib/services/stats-detail.mjs");
+  const items = getUserLearningItems(dataDir, userStore, adm.id);
+  assert.equal(items.reviewItems.length, 1, "仅在待复习/模糊队列中的题目不应被漏查");
+  assert.equal(items.reviewItems[0].questionId, q1.id);
+
+  // 3. 登录日志与 API Key 审计的 ORDER BY created_at DESC, rowid DESC 逆序直接命中升序索引，彻底消除 TEMP B-TREE 且保留同秒确定性排序
+  const db = getDb(dataDir);
+  for (const [sql, params] of [
+    ["SELECT * FROM login_logs ORDER BY created_at DESC, rowid DESC LIMIT 120", []],
+    ["SELECT * FROM login_logs WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 30", [adm.id]],
+    ["SELECT * FROM login_logs WHERE device_id = ? AND created_at >= ? ORDER BY created_at DESC, rowid DESC LIMIT 400", ["DEV-1", "2026-01-01"]],
+    ["SELECT * FROM login_logs WHERE ip = ? AND created_at >= ? ORDER BY created_at DESC, rowid DESC LIMIT 400", ["1.1.1.1", "2026-01-01"]],
+    ["SELECT * FROM api_key_audit_logs WHERE owner_user_id = ? AND key_tier = 'org' ORDER BY created_at DESC, rowid DESC LIMIT 50", [adm.id]]
+  ]) {
+    const plan = db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...params).map((r) => r.detail).join(" | ");
+    assert.doesNotMatch(plan, /USE TEMP B-TREE/, `仍触发临时排序: ${sql} -> ${plan}`);
+  }
 });

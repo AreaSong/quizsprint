@@ -153,7 +153,7 @@ export const renderExamsView = async (container, ctx) => {
 
   let exams = [];
   try {
-    const res = await apiRequest("/api/exams");
+    const res = await apiRequest("/api/exams", { signal });
     if (signal.aborted) return;
     exams = res.exams || [];
   } catch (err) {

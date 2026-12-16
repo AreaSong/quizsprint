@@ -3,6 +3,7 @@ import {
   downloadBankFileSafe,
   escapeHtml,
   fetchBankQuestionsSafe,
+  peekApiCache,
   printQuestionsDocument,
   showToast
 } from "../../api.js";
@@ -121,7 +122,15 @@ export const renderBanksView = (container, ctx) => {
   let currentActiveId = banks.some((b) => b.id === activeBankId) ? activeBankId : (banks[0]?.id || "");
   let keyword = "";
   let viewMode = storageGet(VIEW_MODE_KEY) === "grid" ? "grid" : "list";
-  let upcomingExams = [];
+  const pickUpcomingExams = (list) => {
+    const now = Date.now();
+    return (list || []).filter((ex) => {
+      const end = parseExamTimeMs(ex.endTime);
+      return !Number.isFinite(end) || end > now;
+    });
+  };
+  const cachedExamsRes = isLoggedIn ? peekApiCache("/api/exams") : null;
+  let upcomingExams = cachedExamsRes ? pickUpcomingExams(cachedExamsRes.exams) : [];
 
   const renderTickerSlot = () => {
     const slot = container.querySelector("#banks-upcoming-exams");
@@ -473,14 +482,10 @@ export const renderBanksView = (container, ctx) => {
   }, { signal });
 
   render();
-  if (isLoggedIn) {
-    apiRequest("/api/exams").then((res) => {
+  if (isLoggedIn && !cachedExamsRes) {
+    apiRequest("/api/exams", { signal }).then((res) => {
       if (signal.aborted) return;
-      const now = Date.now();
-      upcomingExams = (res.exams || []).filter((ex) => {
-        const end = parseExamTimeMs(ex.endTime);
-        return !Number.isFinite(end) || end > now;
-      });
+      upcomingExams = pickUpcomingExams(res.exams);
       if (upcomingExams.length) renderTickerSlot();
     }).catch(() => {});
   }

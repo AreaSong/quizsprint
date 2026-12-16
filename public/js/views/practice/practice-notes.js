@@ -423,36 +423,37 @@ export const createPracticeKeydown = ({ container, getContext, onPrev, onNext, o
 
 const SRS_INTERVAL_DAYS = [0.5, 1, 2, 4, 7, 15, 30];
 
-/** 按艾宾浩斯间隔重复规则更新题目下次复习时间与模糊标记 */
-export const applySrsReview = (st, qid, grade = "good") => {
+/** 批量按艾宾浩斯间隔重复规则更新一组题目（单次集合构造，消除模考交卷 O(N×M) 拷贝） */
+export const applySrsReviewBatch = (st, qids = [], grade = "again") => {
+  if (!Array.isArray(qids) || !qids.length) return;
   st.srs = st.srs || {};
   const fuzzySet = new Set(st.fuzzyIds || []);
   const wrongSet = new Set(st.wrongIds || []);
   const masterSet = new Set(st.masteredIds || []);
-  const curLevel = Number(st.srs[qid]?.level || 0);
   const now = Date.now();
-  if (grade === "master") {
-    masterSet.add(qid);
-    wrongSet.delete(qid);
-    fuzzySet.delete(qid);
-    delete st.srs[qid];
-  } else if (grade === "fuzzy") {
-    const nextLv = Math.max(0, curLevel - 1);
-    fuzzySet.add(qid);
-    st.srs[qid] = { level: nextLv, dueAt: now + 12 * 3600 * 1000, status: "fuzzy" };
-  } else if (grade === "again") {
-    wrongSet.add(qid);
-    fuzzySet.delete(qid);
-    st.srs[qid] = { level: 0, dueAt: now, status: "again" };
-  } else {
-    const nextLv = Math.min(SRS_INTERVAL_DAYS.length - 1, curLevel + 1);
-    fuzzySet.delete(qid);
-    st.srs[qid] = { level: nextLv, dueAt: now + SRS_INTERVAL_DAYS[nextLv] * 86400 * 1000, status: "good" };
+  for (const qid of qids) {
+    const curLevel = Number(st.srs[qid]?.level || 0);
+    if (grade === "master") {
+      masterSet.add(qid); wrongSet.delete(qid); fuzzySet.delete(qid); delete st.srs[qid];
+    } else if (grade === "fuzzy") {
+      fuzzySet.add(qid);
+      st.srs[qid] = { level: Math.max(0, curLevel - 1), dueAt: now + 12 * 3600 * 1000, status: "fuzzy" };
+    } else if (grade === "again") {
+      wrongSet.add(qid); fuzzySet.delete(qid);
+      st.srs[qid] = { level: 0, dueAt: now, status: "again" };
+    } else {
+      const nextLv = Math.min(SRS_INTERVAL_DAYS.length - 1, curLevel + 1);
+      fuzzySet.delete(qid);
+      st.srs[qid] = { level: nextLv, dueAt: now + SRS_INTERVAL_DAYS[nextLv] * 86400 * 1000, status: "good" };
+    }
   }
   st.fuzzyIds = [...fuzzySet];
   st.wrongIds = [...wrongSet];
   st.masteredIds = [...masterSet];
 };
+
+/** 按艾宾浩斯间隔重复规则更新题目下次复习时间与模糊标记 */
+export const applySrsReview = (st, qid, grade = "good") => applySrsReviewBatch(st, [qid], grade);
 
 /** 统计当前题库到期需复习的题目（含模糊标记与 SRS 到期题） */
 export const getDueReviewQuestions = (allQuestions, st) => {

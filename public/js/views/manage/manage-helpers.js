@@ -11,10 +11,14 @@ export const normalizeQuestionKey = (t) => String(t || "").replace(/[\s\p{P}]/gu
 
 export const computeManageMetrics = (questions) => {
   const dupMap = new Map();
+  const byId = new Map();
+  const normById = new Map();
   const keys = [];
   let noAnalysisCount = 0;
   for (const q of questions) {
+    byId.set(q.id, q);
     const norm = normalizeQuestionKey(q.title);
+    normById.set(q.id, norm);
     const k = `${q.type}\0${norm}`;
     keys.push(k);
     dupMap.set(k, (dupMap.get(k) || 0) + 1);
@@ -24,11 +28,13 @@ export const computeManageMetrics = (questions) => {
   for (const k of keys) {
     if ((dupMap.get(k) || 0) >= 2) dupCount += 1;
   }
-  return { dupMap, dupCount, noAnalysisCount };
+  return { dupMap, byId, normById, dupCount, noAnalysisCount, hayById: new Map() };
 };
 
-export const filterManageQuestions = (questions, state, dupMap) => {
+export const filterManageQuestions = (questions, state, dupMap, metrics = null) => {
   const tokens = String(state.keyword || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const normById = metrics?.normById;
+  const hayById = metrics?.hayById;
   const filtered = [];
   for (let i = 0; i < questions.length; i += 1) {
     const q = questions[i];
@@ -37,7 +43,7 @@ export const filterManageQuestions = (questions, state, dupMap) => {
     if (state.chapter && q.chapter !== state.chapter) continue;
     let normKey = "";
     if (state.dupOnly) {
-      normKey = normalizeQuestionKey(q.title);
+      normKey = normById ? (normById.get(q.id) || "") : normalizeQuestionKey(q.title);
       if ((dupMap.get(`${q.type}\0${normKey}`) || 0) < 2) continue;
     }
     if (state.quality === "no_answer") {
@@ -51,7 +57,11 @@ export const filterManageQuestions = (questions, state, dupMap) => {
     if (state.quality === "has_image" && !(q.images?.length || q.answerImages?.length || String(q.title || "").includes("/uploads/") || String(q.analysis || "").includes("/uploads/"))) continue;
     if (state.quality.startsWith("diff_") && (q.difficulty || "中等") !== state.quality.slice(5)) continue;
     if (tokens.length) {
-      const hay = `#${seq} ${q.title} ${(q.options || []).join(" ")} ${(q.answers || []).join(" ")} ${q.analysis || ""} ${q.chapter || ""}`.toLowerCase();
+      let hay = hayById?.get(q.id);
+      if (hay === undefined) {
+        hay = `#${seq} ${q.title} ${(q.options || []).join(" ")} ${(q.answers || []).join(" ")} ${q.analysis || ""} ${q.chapter || ""}`.toLowerCase();
+        hayById?.set(q.id, hay);
+      }
       if (!tokens.every((tk) => hay.includes(tk))) continue;
     }
     filtered.push({ q, seq, normKey });

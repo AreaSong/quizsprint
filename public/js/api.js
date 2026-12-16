@@ -5,7 +5,7 @@ import { apiRequest, escapeHtml, getApiSessionSignal, showToast, throwIfAborted 
 import { sessionGet, sessionRemovePrefix, sessionSet } from "./core/storage.js";
 import { openFormDialog } from "./ui/dialog.js";
 
-export { apiRequest, clearApiCache, escapeHtml, primeApiCache, setApiSessionIdentity, showToast } from "./core/http.js";
+export { apiRequest, clearApiCache, escapeHtml, peekApiCache, primeApiCache, setApiSessionIdentity, showToast } from "./core/http.js";
 export {
   aiRequest,
   clearLocalAiConfig,

@@ -1,5 +1,5 @@
 import { apiRequest, getCloudUser, getGlobalSettings, saveGlobalSettings } from "../../api.js";
-import { applyServerEggsSnapshot, clearCloudEggsOnLogout, readEggStore } from "../easter/easter-catalog.js";
+import { applyServerEggsSnapshot, clearCloudEggsOnLogout, readEggStore } from "../easter/easter-store.js";
 
 const PREF_SYNC_KEYS = [
   "theme", "accent", "customHue", "customSat", "ambient", "fontScale", "density", "eggMode",

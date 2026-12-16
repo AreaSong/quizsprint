@@ -218,7 +218,7 @@ const openChangeNickDialog = async (ctx) => {
   } catch (err) { showToast(err.message, "bad"); }
 };
 
-const hydrateDailyGoal = async (container, signal, preloadedGoal = null) => {
+const hydrateDailyGoal = async (container, signal, preloadedGoal, onGoalSaved) => {
   const descEl = container.querySelector("#acct-goal-desc");
   const enabledEl = container.querySelector("#acct-goal-enabled");
   const fieldsEl = container.querySelector("#acct-goal-fields");
@@ -250,15 +250,20 @@ const hydrateDailyGoal = async (container, signal, preloadedGoal = null) => {
       const res = await apiRequest("/api/user/daily-goal", { method: "PUT", body: JSON.stringify(payload) });
       if (signal.aborted) return;
       clearApiCache("/api/stats");
-      syncGoalUi(res.dailyGoal || payload);
+      const saved = res.dailyGoal || payload;
+      onGoalSaved?.(saved);
+      syncGoalUi(saved);
       showToast(toastMsg, "ok");
     } catch (err) {
       if (!signal.aborted) showToast(err.message, "bad");
     }
   };
   try {
-    const g = preloadedGoal || (await apiRequest("/api/user/learning-settings", { fresh: true, signal }))?.dailyGoal || {};
+    const g = preloadedGoal !== undefined
+      ? (preloadedGoal || {})
+      : ((await apiRequest("/api/user/learning-settings", { fresh: true, signal }))?.dailyGoal || {});
     if (signal.aborted) return;
+    onGoalSaved?.(g);
     qEl.value = String(g.questions || 30);
     mEl.value = String(g.minutes || 30);
     syncGoalUi(g);
@@ -279,7 +284,7 @@ const hydrateDailyGoal = async (container, signal, preloadedGoal = null) => {
   }, { signal });
 };
 
-const bindProfileTab = (container, ctx, signal, preloadedGoal = null) => {
+const bindProfileTab = (container, ctx, signal, preloadedGoal, onGoalSaved) => {
   const avatarFile = container.querySelector("#acct-avatar-file");
   const pickAvatar = () => avatarFile?.click();
   container.querySelector("#acct-avatar-pick")?.addEventListener("click", pickAvatar, { signal });
@@ -356,7 +361,7 @@ const bindProfileTab = (container, ctx, signal, preloadedGoal = null) => {
     container.querySelectorAll("[data-clear-streak]").forEach((b) => b.classList.toggle("is-active", Number(b.dataset.clearStreak) === curStreak));
   }, { signal });
 
-  return hydrateDailyGoal(container, signal, preloadedGoal);
+  return hydrateDailyGoal(container, signal, preloadedGoal, onGoalSaved);
 };
 
 export const renderAccountView = async (container, ctx = {}) => {
@@ -401,7 +406,8 @@ export const renderAccountView = async (container, ctx = {}) => {
     container.replaceChildren(paneEl, modalEl);
   };
 
-  const renderActiveTab = async (tab, preloadedGoal = null) => {
+  let cachedGoal = undefined;
+  const renderActiveTab = async (tab) => {
     tabController?.abort();
     tabController = new AbortController();
     const tabSignal = tabController.signal;
@@ -423,7 +429,7 @@ export const renderAccountView = async (container, ctx = {}) => {
       bindDataTab(container, ctx, tabSignal);
     } else {
       body.innerHTML = renderProfileTabHtml(user, ctx);
-      await bindProfileTab(paneEl, ctx, tabSignal, preloadedGoal);
+      await bindProfileTab(paneEl, ctx, tabSignal, cachedGoal, (g) => { cachedGoal = g; });
     }
   };
 
@@ -434,11 +440,12 @@ export const renderAccountView = async (container, ctx = {}) => {
     }, { signal });
   });
 
-  const preloadedGoal = activeTab === "profile"
-    ? (await apiRequest("/api/user/learning-settings", { signal }).catch(() => null))?.dailyGoal || null
-    : null;
-  if (signal.aborted) return;
-  await renderActiveTab(activeTab, preloadedGoal);
+  if (activeTab === "profile") {
+    const res = await apiRequest("/api/user/learning-settings", { signal }).catch(() => null);
+    if (signal.aborted) return;
+    if (res) cachedGoal = res.dailyGoal || {};
+  }
+  await renderActiveTab(activeTab);
   if (signal.aborted) return;
   ensureMounted();
 };

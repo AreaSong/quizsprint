@@ -18,15 +18,7 @@ import { appState, patchAppState, runBeforeLeaveGuard } from "./core/store.js";
 import { ADMIN_ROUTES, VALID_ROUTES, VIEW_LOADERS } from "./core/route-registry.js";
 import { cleanupActiveViewScope } from "./core/view-host.js";
 import { startSessionHeartbeat } from "./core/session-heartbeat.js";
-import {
-  buildRouteSkeletonParams,
-  clearBootDatasetAttrs,
-  fetchBootstrapPayload,
-  hydrateBootstrapState,
-  maybeAutoResumeActiveExam,
-  saveShellBootHint,
-  scheduleIdleTask
-} from "./core/bootstrap-client.js";
+import { buildRouteSkeletonParams, clearBootDatasetAttrs, fetchBootstrapPayload, hydrateBootstrapState, maybeAutoResumeActiveExam, saveShellBootHint, scheduleIdleTask } from "./core/bootstrap-client.js";
 
 let routeRenderSeq = 0;
 
@@ -267,7 +259,8 @@ const syncCurrentWatermark = () => syncRouteSecurityWatermark({ siteInfo: appSta
 const renderCurrentView = () => {
   syncShellMode(appState.route, appState.routeParams);
   if (appState.route === "practice") {
-    document.body.classList.toggle("immersive-mode", Boolean(getGlobalSettings().immersive));
+    const canImm = Boolean((appState.isAdmin || getCloudUser()) && appState.routeParams?.mode !== "exam" && getGlobalSettings().immersive);
+    document.body.classList.toggle("immersive-mode", canImm);
   }
   clearBootDatasetAttrs();
   syncCurrentWatermark();
@@ -310,6 +303,9 @@ const renderCurrentView = () => {
   const skParams = buildRouteSkeletonParams(targetRoute, appState.routeParams);
   appMain.querySelectorAll(":scope > .qs-sk-stage.is-leaving-overlay").forEach((n) => n.remove());
   let activeSkStage = appMain.querySelector(":scope > .qs-sk-stage:not(.is-leaving-overlay)");
+  if (activeSkStage && activeSkStage.dataset.qsSkeleton !== targetRoute) {
+    activeSkStage = mountRouteSkeleton(appMain, targetRoute, skParams);
+  }
   let showedSkeleton = Boolean(activeSkStage);
   const staleMarker = `stale-${seq}`;
   if (!showedSkeleton && appMain.firstElementChild) {
@@ -454,7 +450,7 @@ const bootstrap = async () => {
   initClientTelemetry(); initClientRum(); startSessionHeartbeat(); initSystemAndDisclaimerModals(); initGlobalModalDismiss(); initGlobalHelpers(); initNativeControlEnhancers();
   initMobileTabbar({ onSelectRoute: (route) => navigate(route) });
   initUserCloudSync();
-  initAppearanceControl(appearanceMenu); applyAppearance();
+  initAppearanceControl(appearanceMenu);
   const diagBtn = document.getElementById("app-diag-btn");
   if (diagBtn) diagBtn.onclick = openDiagnosticsLazy;
   scheduleIdleTask(() => {

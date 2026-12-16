@@ -214,7 +214,7 @@ const flushProgressQueue = async () => {
   for (const [bid, item] of entries) {
     if (currentCloudUser?.id !== ownerId) break;
     try {
-      await apiRequest("/api/user/progress", {
+      await apiRequest("/api/user/progress?slim=1", {
         method: "POST",
         silent: true,
         body: JSON.stringify({ bankId: bid, bankData: item.state, dailyDelta: item.dailyDelta })

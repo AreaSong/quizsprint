@@ -100,7 +100,7 @@ export const renderManageView = async (container, ctx) => {
       cachedQuestionsRef = questions;
     }
     const { dupMap, dupCount, noAnalysisCount } = cachedMetrics;
-    currentFiltered = filterManageQuestions(questions, state, dupMap);
+    currentFiltered = filterManageQuestions(questions, state, dupMap, cachedMetrics);
 
     const hasFilter = Boolean(state.type || state.chapter || state.quality || state.keyword.trim() || state.dupOnly);
     const totalPages = Math.max(1, Math.ceil(currentFiltered.length / state.pageSize));
@@ -315,7 +315,7 @@ export const renderManageView = async (container, ctx) => {
     const slot = detailsEl?.querySelector?.(".js-manage-detail-slot");
     if (!slot) return;
     const qid = detailsEl.dataset.qid;
-    const target = questions.find((q) => q.id === qid);
+    const target = cachedMetrics?.byId?.get(qid) || questions.find((q) => q.id === qid);
     if (!target) return;
     slot.outerHTML = renderManageDetailBodyHtml(target, state.keyword, isAdmin);
   };
@@ -385,7 +385,7 @@ export const renderManageView = async (container, ctx) => {
     e.preventDefault();
     e.stopPropagation();
     const qid = btn.closest(".manage-item")?.dataset.qid;
-    const target = questions.find((q) => q.id === qid);
+    const target = cachedMetrics?.byId?.get(qid) || questions.find((q) => q.id === qid);
     if (!target) return;
     if (btn.dataset.act === "edit") return openQuestionEditorModal(modal, { bankId: bank.id, item: target, chapters: getBankChapters(), onSaved: reloadQuestions, viewSignal: signal });
     if (btn.dataset.act === "clone") return openQuestionEditorModal(modal, { bankId: bank.id, item: null, cloneFrom: target, chapters: getBankChapters(), onSaved: reloadQuestions, viewSignal: signal });

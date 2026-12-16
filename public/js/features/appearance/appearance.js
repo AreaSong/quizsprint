@@ -9,7 +9,7 @@ import {
 import { getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
 import { renderIconBtnHtml } from "../../ui/controls.js";
 import { notifyPopoverOpen } from "../../ui/surfaces.js";
-import { getEggSnapshot, hasUnlockedHiddenSkins, hasUnlockedLegendSkin } from "../easter/easter-catalog.js";
+import { getEggSnapshot, hasUnlockedHiddenSkins, hasUnlockedLegendSkin } from "../easter/easter-store.js";
 
 export { ACCENT_OPTIONS, LEGEND_THEME_OPTIONS, SECRET_THEME_OPTIONS } from "./theme-presets.js";
 
@@ -194,7 +194,7 @@ export const applyAppearance = (animate = false, hostEl = document.getElementByI
   } else {
     clearCustomAccentVars(root);
   }
-  syncMenuHighlight(hostEl, s);
+  if (hostEl && !hostEl.hidden) syncMenuHighlight(hostEl, s);
   syncFaviconAndThemeColor(immediateFavicon);
 };
 
@@ -217,8 +217,9 @@ export const cycleTheme = () => {
   if (meta) showToast(`已切换至「${meta.label}」双色主题`);
 };
 
-export const refreshAppearanceMenu = (hostEl = document.getElementById("appearance-menu")) => {
+export const refreshAppearanceMenu = (hostEl = document.getElementById("appearance-menu"), { force = false } = {}) => {
   if (!hostEl) return;
+  if (!force && hostEl.hidden && !hostEl.children.length) return;
   hostEl.innerHTML = buildPopoverInnerHtml();
   syncMenuHighlight(hostEl, getGlobalSettings());
 };
@@ -230,7 +231,7 @@ export const closeAppearanceDrawer = (hostEl = document.getElementById("appearan
 export const openAppearanceDrawer = (hostEl = document.getElementById("appearance-menu")) => {
   if (!hostEl) return;
   notifyPopoverOpen(hostEl);
-  refreshAppearanceMenu(hostEl);
+  refreshAppearanceMenu(hostEl, { force: true });
   hostEl.hidden = false;
   hostEl.style.removeProperty("top");
   hostEl.style.removeProperty("left");
@@ -297,8 +298,8 @@ export const initAppearanceControl = (hostEl) => {
   const initSettings = getGlobalSettings();
   liveWheelState.hue = clampHue(initSettings.customHue ?? DEFAULT_CUSTOM_HUE);
   liveWheelState.sat = clampSat(initSettings.customSat ?? DEFAULT_CUSTOM_SAT);
-  refreshAppearanceMenu(hostEl);
-  applyAppearance(false, hostEl, true);
+  // 延迟渲染隐藏态外观抽屉 DOM，并异步同步 Favicon 避免启动期同步样式回流
+  applyAppearance(false, hostEl, false);
   bindAccentWheelEvents(hostEl, {
     getState: () => liveWheelState,
     onChange: (hue, sat, commit) => {

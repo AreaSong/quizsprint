@@ -5,7 +5,7 @@ import { renderRadioGroupHtml } from "../../ui/controls.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { notifyMockExamResult } from "../../features/easter/easter-eggs.js";
-import { applySrsReview } from "./practice-notes.js";
+import { applySrsReviewBatch } from "./practice-notes.js";
 import { shuffleArray } from "./practice-templates.js";
 
 const round1 = (n) => Math.round(Number(n || 0) * 10) / 10;
@@ -220,8 +220,9 @@ export const submitMockExam = async ({ bank, bankState, session, fullList, autoT
   for (const q of fullList) {
     const ans = session.answers[q.id];
     if (ans) { answeredCnt += 1; if (ans.correct) correctCnt += 1; }
-    if (!ans?.correct) { wrongSet.add(q.id); thisWrongIds.push(q.id); bankState.wrongStreaks[q.id] = 0; applySrsReview(bankState, q.id, "again"); }
+    if (!ans?.correct) { wrongSet.add(q.id); thisWrongIds.push(q.id); bankState.wrongStreaks[q.id] = 0; }
   }
+  applySrsReviewBatch(bankState, thisWrongIds, "again");
   bankState.wrongIds = [...wrongSet];
   const { score, correctCount } = calcMockExamScore(session, fullList);
   const hist = Array.isArray(bankState.mockHistory) ? bankState.mockHistory : [];

@@ -25,21 +25,37 @@ export const countDueReviewFromState = (pState, now = Date.now()) => {
   return dueIds.size;
 };
 
+const statsFrameMemo = new Map();
+let statsClearScheduled = false;
+
 export const getBankStats = (bank) => {
+  const total = Number(bank.questionCount || 0);
+  const key = `${bank.id}:${total}`;
+  const hit = statsFrameMemo.get(key);
+  if (hit) return hit;
+  const now = Date.now();
   const pState = getBankPracticeState(bank.id);
   const recValues = Object.values(pState.records || {});
-  const total = Number(bank.questionCount || 0);
   const done = Math.min(total, recValues.length);
-  const correct = recValues.filter((r) => r && r.correct === true).length;
+  let correct = 0;
+  for (let i = 0; i < recValues.length; i += 1) {
+    if (recValues[i] && recValues[i].correct === true) correct += 1;
+  }
   const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
   const accuracy = done > 0 ? Math.min(100, Math.round((correct / done) * 100)) : null;
-  const dueReview = Math.min(total, countDueReviewFromState(pState));
-  return {
+  const dueReview = Math.min(total, countDueReviewFromState(pState, now));
+  const out = {
     done, total, pct, accuracy, dueReview,
     wrong: (pState.wrongIds || []).length,
     fav: (pState.favoriteIds || []).length,
     mastered: (pState.masteredIds || []).length
   };
+  statsFrameMemo.set(key, out);
+  if (!statsClearScheduled) {
+    statsClearScheduled = true;
+    queueMicrotask(() => { statsFrameMemo.clear(); statsClearScheduled = false; });
+  }
+  return out;
 };
 
 /** 汇总所有题库的今日到期复习队列，供题库中心跨库一键复习 */

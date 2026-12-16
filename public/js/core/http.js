@@ -99,6 +99,15 @@ export const primeApiCache = (url, data, bankPassword = "") => {
   apiGetCache.set(cacheKey, { data: cloneJsonData(data), ts: Date.now() });
 };
 
+/** 同步读取未过新鲜期的 SWR 内存缓存（用于首屏零 CLS 同步初始化，不阻断过期后后台刷新） */
+export const peekApiCache = (url, bankPassword = "") => {
+  const rule = matchCacheRule(url);
+  if (!rule) return null;
+  const entry = apiGetCache.get(`${url}\0${bankPassword || ""}`);
+  if (!entry || Date.now() - entry.ts > rule[1]) return null;
+  return cloneJsonData(entry.data);
+};
+
 const resetApiSession = (invalidateCredentials = true) => {
   sessionController.abort();
   sessionController = new AbortController();

@@ -2,7 +2,7 @@ import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
 import { storageGet, storageSet } from "../../core/storage.js";
 import { mountViewScope } from "../../core/view-host.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
-import { getEggSnapshot } from "../../features/easter/easter-catalog.js";
+import { getEggSnapshot } from "../../features/easter/easter-store.js";
 import { iconSvg } from "../../ui/icons.js";
 import { mountCascadeOrgFilter } from "../../ui/org-picker.js";
 import { renderAvatarCircle } from "../../features/shell/site-shell.js";
