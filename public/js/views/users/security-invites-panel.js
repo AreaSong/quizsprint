@@ -1,10 +1,6 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime, formatShanghaiIso, shanghaiWallToIso } from "../../core/shanghai-time.js";
-import { renderIconBtnHtml } from "../../ui/controls.js";
-import { openConfirmDialog } from "../../ui/dialog.js";
-import { iconSvg } from "../../ui/icons.js";
-import { buildOrgSelectOptionsHtml, fetchOrgsTree } from "../../ui/org-picker.js";
-import { attachSearchSuggest } from "../../ui/search-suggest.js";
+import { attachSearchSuggest, buildOrgSelectOptionsHtml, fetchOrgsTree, iconSvg, openConfirmDialog, renderIconBtnHtml, renderSegmentedHtml } from "../../ui/index.js";
 import { buildInviteSuggestItems } from "./security-search-helpers.js";
 
 const isInviteActive = (inv) => Boolean(inv.enabled && !inv.expired && !inv.exhausted);
@@ -95,11 +91,10 @@ const buildRegGateCardHtml = (regPolicy) => {
           <span class="muted-text" style="font-size:0.75rem;margin-left:8px;">控制访客是否可自主注册学员账号（与下方班级多邀请码协同生效）</span>
         </div>
         <div class="row-gap" style="flex-wrap:wrap;gap:6px;">
-          <div class="qs-seg" role="radiogroup" aria-label="公网注册策略">
-            ${[["open", "开放注册"], ["invite", "凭邀请码"], ["closed", "仅管理员开号"]].map(([v, lbl]) => `
-              <button type="button" class="qs-seg-btn js-reg-mode ${mode === v ? "is-active" : ""}" data-mode="${v}">${lbl}</button>
-            `).join("")}
-          </div>
+          ${renderSegmentedHtml({
+            items: [{ value: "open", label: "开放注册" }, { value: "invite", label: "凭邀请码" }, { value: "closed", label: "仅管理员开号" }],
+            activeValue: mode, dataAttr: "mode", btnClass: "js-reg-mode", ariaLabel: "公网注册策略"
+          })}
           <span id="reg-invite-wrap" class="row-gap" style="gap:4px;" ${mode === "invite" ? "" : "hidden"}>
             <input id="reg-invite-code" value="${escapeHtml(regPolicy?.inviteCode || "")}" placeholder="通用主码（可选）" title="留空则仅凭下方班级邀请码注册" style="width:146px;height:30px;padding:0 8px;font-size:0.8125rem;">
             ${renderIconBtnHtml({ id: "reg-copy-invite", icon: "copy", iconSize: 13, title: "复制通用主码" })}

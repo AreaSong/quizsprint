@@ -5,7 +5,7 @@
  * 分区目录：
  *   1. 容器间距、面板内边距、控件高度与圆角阶梯（:root）
  *   2. 降噪表面边框、投影、公告条速率与过渡曲线
- *   3. 全站单源头 z-index 层级阶梯（--qs-z-*：menu 54 → popover-panel 960 → modal 1000 → lightbox 1200 → menu-fixed 1315 → select 1320 → picker 1325 → hover-card 1350 → suggest 1380 → tooltip 1420 → toast 1450）
+ *   3. 全站单源头 z-index 层级阶梯（--qs-z-*：menu 54 → popover-panel 960 → lock 980 → modal 1000 → lightbox 1200 → menu-fixed 1315 → select 1320 → picker 1325 → hover-card 1350 → suggest 1380 → tooltip 1420 → toast 1450 → watermark 9990/9995）
  *   4. 深色模式表面投影与三档界面密度（compact / normal / relaxed）
  *   5. 窄屏断点容器间距收缩（<= 860px）
  *
@@ -52,6 +52,7 @@
   --qs-shadow-pop: var(--shadow-lg);
   --qs-z-menu: 54;
   --qs-z-popover-panel: 960;
+  --qs-z-lock: 980;
   --qs-z-modal: 1000;
   --qs-z-lightbox: 1200;
   --qs-z-menu-fixed: 1315;
@@ -61,6 +62,8 @@
   --qs-z-suggest: 1380;
   --qs-z-tooltip: 1420;
   --qs-z-toast: 1450;
+  --qs-z-watermark: 9990;
+  --qs-z-blind-watermark: 9995;
   --qs-transition: 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 

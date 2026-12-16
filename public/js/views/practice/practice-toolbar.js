@@ -232,7 +232,7 @@ export const bindImmersiveEscape = ({ container, signal, getImmersive, onExit, o
     const aiM = container.querySelector("#ai-chat-modal");
     if (aiM && !aiM.hidden) { e.preventDefault(); onCloseAi?.(); return; }
     if (!getImmersive()) return;
-    if (document.querySelector(".modal-backdrop:not([hidden]), .modal-mask:not([hidden])")) return;
+    if (document.querySelector(".modal-backdrop:not([hidden])")) return;
     const tag = document.activeElement?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") { document.activeElement.blur(); return; }
     e.preventDefault();

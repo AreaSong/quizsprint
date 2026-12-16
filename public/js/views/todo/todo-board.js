@@ -187,7 +187,7 @@ const renderBoardColumnsHtml = (todoDoc, list, state, { q, voteCounts }) => {
               <section class="qtb-col" data-drop-status="${col.key}" data-col-key="${colKey}">
                 <div class="qtb-col-head">
                   <span class="qtb-col-title"><span class="qtp-dot is-${col.tone}"></span><strong>${col.label}</strong><span class="qtb-col-cnt">${items.length}</span></span>
-                  <button type="button" class="qtb-sort-btn js-toggle-col" data-col-key="${colKey}" data-col-empty="${items.length === 0 ? "1" : "0"}" title="折叠此列">−</button>
+                  <button type="button" class="qtb-sort-btn js-toggle-col" data-col-key="${colKey}" data-col-empty="${items.length === 0 ? "1" : "0"}" title="折叠此列" aria-label="折叠此列">−</button>
                 </div>
                 <div class="qtb-col-body">
                   ${items.length
@@ -232,7 +232,7 @@ const renderBoardColumnsHtml = (todoDoc, list, state, { q, voteCounts }) => {
                 <span class="row-gap" style="gap:5px;">
                   <button type="button" class="qtb-sort-btn js-sort-grp" data-grp="${escapeHtml(gName)}" title="按状态与优先级整理">排序</button>
                   <span class="qtb-col-cnt">${openN || items.length}</span>
-                  <button type="button" class="qtb-sort-btn js-toggle-col" data-col-key="${escapeHtml(colKey)}" data-col-empty="${items.length === 0 ? "1" : "0"}" title="折叠此列">−</button>
+                  <button type="button" class="qtb-sort-btn js-toggle-col" data-col-key="${escapeHtml(colKey)}" data-col-empty="${items.length === 0 ? "1" : "0"}" title="折叠此列" aria-label="折叠此列">−</button>
                 </span>
               </div>
               <div class="qtb-col-body">

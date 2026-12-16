@@ -125,7 +125,7 @@ export const buildFloatShellHtml = (pref, groups) => {
       <div class="qtf-search-bar">
         <div class="qtf-search-row">
           <input id="qtf-q" type="text" autocomplete="off" placeholder="筛选待办关键词…">
-          <button type="button" id="qtf-q-clear" class="cl-search-clear" title="清空" hidden>×</button>
+          <button type="button" id="qtf-q-clear" class="cl-search-clear" title="清空" aria-label="清空筛选" hidden>×</button>
         </div>
         <button type="button" id="qtf-route-only" class="qtf-ctx-chip" aria-pressed="false" title="仅显示包含当前路由标记的待办">
           <span>仅本页</span><code id="qtf-route-tag">${escapeHtml(curRoute)}</code>

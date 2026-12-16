@@ -379,7 +379,7 @@ export const createPracticeKeydown = ({ container, getContext, onPrev, onNext, o
     onCleanup?.();
     return;
   }
-  if (document.querySelector(".modal-backdrop:not([hidden]), .modal-mask:not([hidden])") || e.isComposing) return;
+  if (document.querySelector(".modal-backdrop:not([hidden])") || e.isComposing) return;
   const tag = e.target?.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) {
     if (e.key === "Enter" && (e.target.id === "fill-input" || e.target.classList?.contains("js-fill-seg"))) {

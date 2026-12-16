@@ -6,8 +6,7 @@ import {
   AUDIENCE_LABELS,
   openAnnouncementPopupModal
 } from "../../features/shell/announcement-center.js";
-import { renderCheckChipHtml } from "../../ui/controls.js";
-import { createModalBackdrop, openConfirmDialog } from "../../ui/dialog.js";
+import { createModalBackdrop, openConfirmDialog, renderCheckChipHtml, renderSegmentedHtml } from "../../ui/index.js";
 
 const PRIO_KEYS = ["urgent", "important", "warn", "info"];
 const AUD_KEYS = ["all", "logged_in", "orgs", "admin"];
@@ -120,15 +119,17 @@ const openAnnouncementEditorModal = async (existing, { onSubmit }) => {
         <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
           <div>
             <div style="font-size:0.78rem;font-weight:600;margin-bottom:4px;">通告优先级</div>
-            <div class="qs-seg sys-fpol-seg" role="group" aria-label="通告优先级">
-              ${PRIO_KEYS.map((k) => `<button type="button" class="qs-seg-btn js-ae-prio ${init.priority === k ? "is-active" : ""}" data-prio="${k}">${ANNOUNCEMENT_PRIORITIES[k].label}</button>`).join("")}
-            </div>
+            ${renderSegmentedHtml({
+              items: PRIO_KEYS.map((k) => ({ value: k, label: ANNOUNCEMENT_PRIORITIES[k].label })),
+              activeValue: init.priority, dataAttr: "prio", className: "sys-fpol-seg", btnClass: "js-ae-prio", ariaLabel: "通告优先级"
+            })}
           </div>
           <div>
             <div style="font-size:0.78rem;font-weight:600;margin-bottom:4px;">可见受众</div>
-            <div class="qs-seg sys-fpol-seg" role="group" aria-label="可见受众">
-              ${AUD_KEYS.map((k) => `<button type="button" class="qs-seg-btn js-ae-aud ${init.audience === k ? "is-active" : ""}" data-aud="${k}">${AUDIENCE_LABELS[k].replace("可见", "").replace("学员", "")}</button>`).join("")}
-            </div>
+            ${renderSegmentedHtml({
+              items: AUD_KEYS.map((k) => ({ value: k, label: AUDIENCE_LABELS[k].replace("可见", "").replace("学员", "") })),
+              activeValue: init.audience, dataAttr: "aud", className: "sys-fpol-seg", btnClass: "js-ae-aud", ariaLabel: "可见受众"
+            })}
           </div>
         </div>
         <div id="ann-prio-hint" class="muted-text" style="font-size:0.73rem;margin-top:-4px;">${ANNOUNCEMENT_PRIORITIES[init.priority].hint}</div>

@@ -95,7 +95,7 @@ const buildShellHtml = (tree) => {
         </div>
         <div class="docs-search-box">
           <input id="docs-search" type="text" autocomplete="off" placeholder="搜索文档内容… (⌘K)">
-          <button type="button" id="docs-search-clear" class="docs-search-clear" title="清空搜索" hidden>×</button>
+          <button type="button" id="docs-search-clear" class="docs-search-clear" title="清空搜索" aria-label="清空搜索" hidden>×</button>
         </div>
         <div class="docs-sidebar-scroll">
           <nav id="docs-tree" class="docs-tree">${buildTreeHtml(tree.sections)}</nav>
@@ -363,6 +363,7 @@ export const renderDocsView = async (container, ctx) => {
       searchInput?.focus();
       searchInput?.select();
     } else if (e.key === "Escape") {
+      if (document.querySelector(".modal-backdrop:not([hidden])")) return;
       if (sidebar?.classList.contains("is-open")) setDrawerOpen(false);
     }
   }, { signal });

@@ -93,8 +93,8 @@ const buildPopoverInnerHtml = () => {
               <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-set-accent="theme" title="恢复当前双色主题原配强调色">原配</button>
             </div>
             <div class="accent-dots-grid">
-              <button type="button" class="accent-dot accent-theme-dot" data-set-accent="theme" title="主题原配强调色"></button>
-              ${ACCENT_OPTIONS.map((a) => `<button type="button" class="accent-dot" data-set-accent="${a.id}" title="${a.label}" style="background:${a.grad}"></button>`).join("")}
+              <button type="button" class="accent-dot accent-theme-dot" data-set-accent="theme" title="主题原配强调色" aria-label="主题原配强调色"></button>
+              ${ACCENT_OPTIONS.map((a) => `<button type="button" class="accent-dot" data-set-accent="${a.id}" title="${a.label}" aria-label="${a.label}" style="background:${a.grad}"></button>`).join("")}
             </div>
             <div class="accent-wheel-sat-row">
               <span>鲜艳</span>

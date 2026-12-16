@@ -266,7 +266,7 @@ export const renderExamsView = async (container, ctx) => {
       catch (err) { showToast(err.message, "bad"); }
       return;
     }
-    if (act === "edit" && ex) return openEditExamModal(modal, { exam: ex, onUpdated: () => renderExamsView(container, ctx) });
+    if (act === "edit" && ex) return openEditExamModal(modal, { exam: ex, signal, onUpdated: () => renderExamsView(container, ctx) });
     if (act === "dup" && ex) {
       if (!(await openConfirmDialog({ title: "复制考试", message: `确定复制「${ex.title}」生成一场新考试吗？（含相同试题与规则，不含历史成绩）`, confirmText: "确认复制" }))) return;
       try { await apiRequest(`/api/exams/${encodeURIComponent(eid)}/duplicate`, { method: "POST" }); showToast("已复制新考试场次", "ok"); renderExamsView(container, ctx); }
@@ -321,7 +321,7 @@ export const renderExamsView = async (container, ctx) => {
     if (e.target.closest("#ex-empty-create") || e.target.closest("#ex-create-btn")) {
       if (!canCreate) return onRequireLogin();
       if (!banks.length) return showToast("请先创建题库", "bad");
-      return openCreateExamModal(modal, { banks, activeBankId, onCreated: () => renderExamsView(container, ctx) });
+      return openCreateExamModal(modal, { banks, activeBankId, signal, onCreated: () => renderExamsView(container, ctx) });
     }
     if (e.target.closest("#ex-wm-reveal-btn") && canCreate) return openWatermarkRevealDialog(modal);
     if (e.target.closest("#ex-my-subs-btn")) {

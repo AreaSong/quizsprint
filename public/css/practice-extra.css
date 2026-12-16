@@ -325,7 +325,7 @@ body.immersive-mode .options-list.is-mask-hidden .option-item.correct { backgrou
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  z-index: 52;
+  z-index: var(--qs-z-menu, 54);
   width: min(306px, calc(100vw - 24px));
   background: var(--surface);
   border: 1px solid var(--line-strong);

@@ -82,7 +82,7 @@
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
-  z-index: 48;
+  z-index: var(--qs-z-menu, 54);
   width: min(376px, calc(100vw - 28px));
   background: var(--surface);
   border: 1px solid var(--line-strong);

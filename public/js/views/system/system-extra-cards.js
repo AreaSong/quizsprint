@@ -1,7 +1,6 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
-import { renderCheckChipHtml, renderDisclosureHtml } from "../../ui/controls.js";
-import { openConfirmDialog } from "../../ui/dialog.js";
+import { openConfirmDialog, renderCheckChipHtml, renderDisclosureHtml, renderSegmentedHtml } from "../../ui/index.js";
 import { FEATURE_POLICY_ITEMS, formatFeaturePolicyVal } from "../users/org-policy-modal.js";
 import { bindAnnouncementsSection, buildAnnouncementsSectionHtml } from "./system-announcement-modal.js";
 
@@ -72,23 +71,22 @@ export const buildFeaturePolicyCardHtml = (policy = {}, orgOverrides = {}, orgNa
           if (item.type === "bool") {
             const [onLbl, offLbl] = COMPACT_SEG_LABELS[item.key] || [item.trueLabel, item.falseLabel];
             const isOn = val !== false;
-            segHtml = `
-              <div class="qs-seg sys-fpol-seg" role="group" aria-label="${escapeHtml(item.title)}">
-                <button type="button" class="qs-seg-btn js-fpol-seg ${isOn ? "is-active is-on" : ""}" data-key="${escapeHtml(item.key)}" data-val="true">${escapeHtml(onLbl)}</button>
-                <button type="button" class="qs-seg-btn js-fpol-seg ${!isOn ? "is-active is-off" : ""}" data-key="${escapeHtml(item.key)}" data-val="false">${escapeHtml(offLbl)}</button>
-              </div>
-            `;
+            segHtml = renderSegmentedHtml({
+              items: [
+                { value: "true", label: onLbl, btnClass: isOn ? "is-on" : "", attrs: { "data-key": item.key } },
+                { value: "false", label: offLbl, btnClass: !isOn ? "is-off" : "", attrs: { "data-key": item.key } }
+              ],
+              activeValue: String(isOn), dataAttr: "val", className: "sys-fpol-seg", btnClass: "js-fpol-seg", ariaLabel: item.title
+            });
           } else {
             const shortMap = COMPACT_SEG_LABELS[item.key] || {};
-            segHtml = `
-              <div class="qs-seg sys-fpol-seg" role="group" aria-label="${escapeHtml(item.title)}">
-                ${item.options.map((o) => {
-                  const active = val === o.value;
-                  const tone = active ? (o.value === "off" ? "is-off" : "is-on") : "";
-                  return `<button type="button" class="qs-seg-btn js-fpol-seg ${active ? "is-active" : ""} ${tone}" data-key="${escapeHtml(item.key)}" data-val="${escapeHtml(o.value)}" title="${escapeHtml(o.label)}">${escapeHtml(shortMap[o.value] || o.label)}</button>`;
-                }).join("")}
-              </div>
-            `;
+            segHtml = renderSegmentedHtml({
+              items: item.options.map((o) => {
+                const active = val === o.value;
+                return { value: o.value, label: shortMap[o.value] || o.label, title: o.label, btnClass: active ? (o.value === "off" ? "is-off" : "is-on") : "", attrs: { "data-key": item.key } };
+              }),
+              activeValue: val, dataAttr: "val", className: "sys-fpol-seg", btnClass: "js-fpol-seg", ariaLabel: item.title
+            });
           }
           return `
             <div class="sys-fpol-row">
@@ -193,9 +191,9 @@ const buildExamNoticeRowHtml = (item = {}) => `
     <input class="js-en-dur" value="${escapeHtml(item.duration || "")}" placeholder="时长（如：90 分钟）" maxlength="40">
     <input class="js-en-note" value="${escapeHtml(item.note || "")}" placeholder="考场/备注（可选）" maxlength="160">
     <div class="row-gap" style="gap:2px;flex:none;">
-      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-en-up" title="上移">↑</button>
-      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-en-down" title="下移">↓</button>
-      <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-del-exam-notice" title="移除">×</button>
+      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-en-up" title="上移" aria-label="上移考试安排">↑</button>
+      <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-en-down" title="下移" aria-label="下移考试安排">↓</button>
+      <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-del-exam-notice" title="移除" aria-label="移除考试安排">×</button>
     </div>
   </div>
 `;

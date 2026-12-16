@@ -1,5 +1,6 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
 import { bindModalBackdropClose } from "../../ui/dialog.js";
+import { notifyPopoverOpen } from "../../ui/surfaces.js";
 import { renderAnnouncementBar } from "./announcement-center.js";
 import { openChangelogModal as openChangelogDialog } from "./changelog-modal.js";
 import { syncTopMessageBell } from "./message-popover.js";
@@ -90,8 +91,7 @@ export const applySiteInfo = (info, isAdmin) => {
     changelogClickBound = true;
     document.addEventListener("click", (e) => {
       if (!e.target.closest(".js-open-changelog")) return;
-      const appMenu = document.getElementById("appearance-menu");
-      if (appMenu) appMenu.hidden = true;
+      notifyPopoverOpen(document.getElementById("changelog-modal"));
       openChangelogModal(latestSiteInfo, latestIsAdmin);
     });
   }

@@ -60,8 +60,8 @@ export const buildOrderQuestionHtml = ({ q, items, record, showAnswerNow, maskAn
             </div>
             ${!showAnswerNow ? `
               <div class="row-gap" style="gap:4px;">
-                <button type="button" class="btn ghost tiny js-order-up" data-idx="${idx}" ${idx === 0 ? "disabled" : ""} title="上移">↑</button>
-                <button type="button" class="btn ghost tiny js-order-down" data-idx="${idx}" ${idx === active.length - 1 ? "disabled" : ""} title="下移">↓</button>
+                <button type="button" class="btn ghost tiny js-order-up" data-idx="${idx}" ${idx === 0 ? "disabled" : ""} title="上移" aria-label="上移">↑</button>
+                <button type="button" class="btn ghost tiny js-order-down" data-idx="${idx}" ${idx === active.length - 1 ? "disabled" : ""} title="下移" aria-label="下移">↓</button>
               </div>
             ` : ""}
           </div>

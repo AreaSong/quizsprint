@@ -11,37 +11,49 @@
  * ```
  */
 import { escapeHtml } from "../api.js";
+import { buildHtmlAttrs } from "./controls.js";
 import { iconSvg } from "./icons.js";
 
 /**
  * 渲染分段切换条（Segmented Control），替代成排描边胶囊。
  *
  * @param {object} [opts] - 分段条配置
- * @param {Array<{value:string,label:string,title?:string,icon?:string,count?:number|string}>} [opts.items=[]] - 分段项
+ * @param {string} [opts.id=""] - 外层容器 `id`
+ * @param {Array<{value:string,label:string,id?:string,title?:string,icon?:string,count?:number|string,btnClass?:string,attrs?:Record<string,unknown>|string}>} [opts.items=[]] - 分段项
  * @param {string} [opts.activeValue=""] - 当前选中值
  * @param {string} [opts.dataAttr="seg-val"] - 按钮上 `data-<dataAttr>` 属性名
  * @param {string} [opts.ariaLabel="选项切换"] - 无障碍标签
  * @param {boolean} [opts.scrollable=false] - 窄屏是否允许横向滚动
  * @param {string} [opts.className=""] - 容器追加类名
+ * @param {string} [opts.btnClass=""] - 所有分段按钮统一追加类名（如 `js-xxx` 事件钩子）
+ * @param {Record<string, unknown>|string} [opts.wrapAttrs=""] - 外层容器扩展属性
  * @returns {string} HTML 字符串
  */
 export const renderSegmentedHtml = ({
+  id = "",
   items = [],
   activeValue = "",
   dataAttr = "seg-val",
   ariaLabel = "选项切换",
   scrollable = false,
-  className = ""
+  className = "",
+  btnClass = "",
+  wrapAttrs = ""
 } = {}) => {
   const cls = ["qs-seg", scrollable ? "qs-seg--scroll" : "", className].filter(Boolean).join(" ");
+  const idAttr = id ? ` id="${escapeHtml(id)}"` : "";
+  const extraWrap = buildHtmlAttrs(wrapAttrs);
   return `
-    <div class="${cls}" role="tablist" aria-label="${escapeHtml(ariaLabel)}">
+    <div${idAttr} class="${escapeHtml(cls)}" role="tablist" aria-label="${escapeHtml(ariaLabel)}"${extraWrap}>
       ${items.map((it) => {
         const active = String(it.value) === String(activeValue);
         const lbl = escapeHtml(it.label || "");
         const titleText = escapeHtml(it.title || it.label || "");
+        const bCls = ["qs-seg-btn", btnClass, it.btnClass || "", active ? "is-active" : ""].filter(Boolean).join(" ");
+        const itemId = it.id ? ` id="${escapeHtml(it.id)}"` : "";
+        const itemExtra = buildHtmlAttrs(it.attrs);
         return `
-          <button type="button" class="qs-seg-btn${active ? " is-active" : ""}" role="tab" aria-selected="${active ? "true" : "false"}" title="${titleText}" aria-label="${lbl}" data-${dataAttr}="${escapeHtml(String(it.value))}">
+          <button type="button"${itemId} class="${escapeHtml(bCls)}" role="tab" aria-selected="${active ? "true" : "false"}" title="${titleText}" aria-label="${lbl}" data-${dataAttr}="${escapeHtml(String(it.value))}"${itemExtra}>
             ${it.icon ? iconSvg(it.icon, 14) : ""}
             <span>${lbl}</span>
             ${it.count !== undefined && it.count !== null ? `<span class="qs-seg-cnt">${escapeHtml(String(it.count))}</span>` : ""}

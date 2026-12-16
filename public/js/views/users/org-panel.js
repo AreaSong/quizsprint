@@ -1,8 +1,6 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { storageGet, storageSet } from "../../core/storage.js";
-import { renderCheckboxHtml } from "../../ui/controls.js";
-import { createModalBackdrop, openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
-import { buildOrgHierarchy, ORG_TYPE_BADGE } from "../../ui/org-picker.js";
+import { buildOrgHierarchy, createModalBackdrop, openConfirmDialog, openFormDialog, ORG_TYPE_BADGE, renderCheckboxHtml, renderSegmentedHtml } from "../../ui/index.js";
 import { createOrgGraphState, mountOrgGraphView } from "./org-graph-canvas.js";
 import { openOrgBatchModal, openOrgMembersModal, openScopedKeysModal } from "./org-modals.js";
 import { openOrgPolicyModal } from "./org-policy-modal.js";
@@ -252,10 +250,10 @@ export const mountOrgPanel = async (host, { onOrgChanged } = {}) => {
     host.innerHTML = `
       <div class="sec-bar-card row-gap" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:10px;">
         <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-          <div class="qs-seg" role="tablist" aria-label="组织架构展示模式">
-            <button type="button" class="qs-seg-btn js-org-view ${displayMode === "list" ? "is-active" : ""}" data-view="list">列表</button>
-            <button type="button" class="qs-seg-btn js-org-view ${displayMode === "graph" ? "is-active" : ""}" data-view="graph">架构图</button>
-          </div>
+          ${renderSegmentedHtml({
+            items: [{ value: "list", label: "列表" }, { value: "graph", label: "架构图" }],
+            activeValue: displayMode, dataAttr: "view", btnClass: "js-org-view", ariaLabel: "组织架构展示模式"
+          })}
           <span class="qs-tag qs-tag--warn">学院 ${counts.college}</span>
           <span class="qs-tag">专业 ${counts.major}</span>
           <span class="qs-tag">年级 ${counts.grade}</span>

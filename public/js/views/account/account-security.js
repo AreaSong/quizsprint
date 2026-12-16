@@ -1,7 +1,6 @@
 import { apiRequest, escapeHtml, getFeaturePolicy, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
-import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
-import { renderQrCodeSvg } from "../../ui/qrcode-svg.js";
+import { openConfirmDialog, openFormDialog, renderQrCodeSvg, renderSegmentedHtml } from "../../ui/index.js";
 import { mountAccountApiKeysSection } from "./account-api-keys.js";
 
 const fmtShort = (ts) => (formatShanghaiDateTime(ts) || "").slice(0, 16) || "-";
@@ -82,10 +81,10 @@ export const renderSecurityTabHtml = (_user, ctx = {}) => {
           <div class="muted-text" style="font-size:0.75rem;margin-top:2px;">保留最近 30 条登录轨迹（时间、状态、来源 IP 与终端环境）</div>
         </div>
         <div id="acct-log-filter-slot" hidden>
-          <div class="qs-seg" role="tablist" aria-label="登录记录筛选">
-            <button type="button" class="qs-seg-btn is-active" data-log-filter="all">全部</button>
-            <button type="button" class="qs-seg-btn" data-log-filter="fail">仅失败</button>
-          </div>
+          ${renderSegmentedHtml({
+            items: [{ value: "all", label: "全部" }, { value: "fail", label: "仅失败" }],
+            activeValue: "all", dataAttr: "log-filter", ariaLabel: "登录记录筛选"
+          })}
         </div>
       </div>
       <div id="acct-log-slot" class="muted-text" style="font-size:0.8125rem;">正在加载登录轨迹...</div>

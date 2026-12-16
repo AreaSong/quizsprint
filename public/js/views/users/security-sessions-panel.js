@@ -1,8 +1,6 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { storageGet, storageSet } from "../../core/storage.js";
-import { renderSwitchHtml } from "../../ui/controls.js";
-import { openFormDialog } from "../../ui/dialog.js";
-import { attachSearchSuggest } from "../../ui/search-suggest.js";
+import { attachSearchSuggest, openFormDialog, renderSegmentedHtml, renderSwitchHtml } from "../../ui/index.js";
 import { buildSessionSuggestItems } from "./security-search-helpers.js";
 import { formatDetailedDeviceHtml, quickBanIpDialog, renderNetPillHtml } from "./login-logs-panel.js";
 import {
@@ -134,10 +132,10 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
   host.innerHTML = `
     <div class="ll-toolbar">
       <div class="row-gap" style="flex-wrap:wrap;gap:8px;">
-        <div class="qs-seg">
-          <button type="button" class="qs-seg-btn ${mode === "grouped" ? "is-active" : ""} js-ses-mode" data-mode="grouped">按账号聚合</button>
-          <button type="button" class="qs-seg-btn ${mode === "flat" ? "is-active" : ""} js-ses-mode" data-mode="flat">全部会话平铺</button>
-        </div>
+        ${renderSegmentedHtml({
+          items: [{ value: "grouped", label: "按账号聚合" }, { value: "flat", label: "全部会话平铺" }],
+          activeValue: mode, dataAttr: "mode", btnClass: "js-ses-mode", ariaLabel: "在线会话展示模式"
+        })}
         <div id="ses-stats" class="row-gap" style="flex-wrap:wrap;gap:5px;"></div>
       </div>
       <div class="row-gap" style="flex-wrap:wrap;gap:6px;">

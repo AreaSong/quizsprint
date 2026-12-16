@@ -267,7 +267,7 @@ export const renderContentStageHtml = (updates = [], isAdmin = false) => `
             <span class="qs-tag qs-tag--ok">${escapeHtml(u.category || "题目")}</span>
             <span class="cl-tl-hm">${escapeHtml(formatUpdateDateTime(u))}</span>
             <span class="cl-cu-txt">${escapeHtml(u.title || "")}${u.detail ? `<span class="muted-text"> · ${escapeHtml(u.detail)}</span>` : ""}</span>
-            ${isAdmin ? `<button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-del-cu" data-cu-id="${escapeHtml(u.id)}" title="删除">×</button>` : ""}
+            ${isAdmin ? `<button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-del-cu" data-cu-id="${escapeHtml(u.id)}" title="删除" aria-label="删除此条动态">×</button>` : ""}
           </div>
         `).join("")
       : '<div class="cl-empty muted-text">暂无题库与内容动态。新建题库、批量导题、录入试题与发布考试时会自动记录在这里。</div>'}
@@ -284,7 +284,7 @@ export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount
       <div class="row-gap cl-modal-head-right" style="gap:8px;flex:1;justify-content:flex-end;min-width:0;">
         <div class="cl-search-wrap">
           <input id="cl-search-q" type="text" autocomplete="off" placeholder="实时搜索全版本更新关键词…">
-          <button type="button" id="cl-search-clear" class="cl-search-clear" title="清空搜索 (Esc)" hidden>×</button>
+          <button type="button" id="cl-search-clear" class="cl-search-clear" title="清空搜索 (Esc)" aria-label="清空搜索" hidden>×</button>
         </div>
         <button type="button" id="cl-close" class="qs-btn qs-btn--ghost qs-btn--sm" data-modal-close>关闭</button>
       </div>

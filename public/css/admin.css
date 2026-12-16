@@ -274,7 +274,7 @@
 .search-filter-selects { display: flex; align-items: center; gap: 6px; flex: none; }
 .search-filter-selects select,
 .search-filter-selects .qs-select-trigger { height: 38px; padding: 0 9px; font-size: 0.8125rem; border-radius: 10px; max-width: 170px; }
-.search-hist-pop { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 45; padding: 8px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line-strong); box-shadow: var(--shadow-lg); }
+.search-hist-pop { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: var(--qs-z-menu, 54); padding: 8px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line-strong); box-shadow: var(--shadow-lg); }
 .search-hist-pop[hidden] { display: none; }
 .search-hist-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 6px 6px; font-size: 0.75rem; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); }
 .search-hist-list { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; max-height: 240px; overflow-y: auto; }

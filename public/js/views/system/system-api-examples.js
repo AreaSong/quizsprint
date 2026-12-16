@@ -1,7 +1,6 @@
 import { escapeHtml } from "../../api.js";
 import { shanghaiNowParts } from "../../core/shanghai-time.js";
-import { iconSvg } from "../../ui/icons.js";
-import { attachSearchSuggest } from "../../ui/search-suggest.js";
+import { attachSearchSuggest, iconSvg, renderSegmentedHtml } from "../../ui/index.js";
 
 const SAMPLE_Q = '{"title":"示例题目","type":"0","options":["A1","B1"],"answers":["A1"]}';
 
@@ -209,7 +208,7 @@ export const buildApiKeyCardHtml = (apiKey, origin = "", ui = {}, liveRoutes = [
           <div style="font-size:0.75rem;color:var(--muted);font-weight:600;">X-API-Key 密钥</div>
           <div class="row-gap" style="gap:6px;flex-wrap:nowrap;">
             <input id="apikey-value" type="${revealKey ? "text" : "password"}" readonly value="${escapeHtml(apiKey)}" style="flex:1;min-width:0;font-family:ui-monospace,Menlo,monospace;height:32px;font-size:0.8rem;">
-            <button type="button" id="apikey-toggle-vis" class="qs-btn qs-btn--ghost qs-btn--sm" title="${revealKey ? "隐藏明文" : "显示明文"}">${iconSvg(revealKey ? "eyeOff" : "eye", 14)}</button>
+            <button type="button" id="apikey-toggle-vis" class="qs-btn qs-btn--ghost qs-btn--sm" title="${revealKey ? "隐藏明文" : "显示明文"}" aria-label="${revealKey ? "隐藏明文" : "显示明文"}">${iconSvg(revealKey ? "eyeOff" : "eye", 14)}</button>
             <button type="button" id="apikey-copy" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("copy", 13)}<span>复制</span></button>
           </div>
           <div class="row-gap" style="justify-content:space-between;gap:6px;flex-wrap:wrap;padding-top:4px;border-top:1px dashed var(--line);">
@@ -238,17 +237,17 @@ export const buildApiKeyCardHtml = (apiKey, origin = "", ui = {}, liveRoutes = [
       <section class="panel sys-card" id="sys-api-docs-card">
         <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">
           <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-            <div class="qs-seg sys-fpol-seg" role="group" aria-label="接口目录模式">
-              <button type="button" class="qs-seg-btn js-api-mode ${mode === "curated" ? "is-active" : ""}" data-mode="curated">精选范例 (${curatedItems.length})</button>
-              <button type="button" class="qs-seg-btn js-api-mode ${mode === "all" ? "is-active" : ""}" data-mode="all">全量路由 (${liveItems.length})</button>
-            </div>
+            ${renderSegmentedHtml({
+              items: [{ value: "curated", label: `精选范例 (${curatedItems.length})` }, { value: "all", label: `全量路由 (${liveItems.length})` }],
+              activeValue: mode, dataAttr: "mode", className: "sys-fpol-seg", btnClass: "js-api-mode", ariaLabel: "接口目录模式"
+            })}
             <span class="qs-tag">显示 ${visible.length}</span>
           </div>
           <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-            <div class="qs-seg sys-fpol-seg" role="group" aria-label="代码语言">
-              <button type="button" class="qs-seg-btn js-api-lang ${lang === "curl" ? "is-active" : ""}" data-lang="curl">cURL</button>
-              <button type="button" class="qs-seg-btn js-api-lang ${lang === "fetch" ? "is-active" : ""}" data-lang="fetch">JS fetch</button>
-            </div>
+            ${renderSegmentedHtml({
+              items: [{ value: "curl", label: "cURL" }, { value: "fetch", label: "JS fetch" }],
+              activeValue: lang, dataAttr: "lang", className: "sys-fpol-seg", btnClass: "js-api-lang", ariaLabel: "代码语言"
+            })}
             <button type="button" id="api-ex-toggle-all" class="qs-btn qs-btn--ghost qs-btn--sm">${openAll ? "全部收起" : "展开全部"}</button>
             <button type="button" id="api-copy-all" class="qs-btn qs-btn--ghost qs-btn--sm" title="复制当前显示的 ${visible.length} 条接口代码与说明"${visible.length ? "" : " disabled"}>${iconSvg("copy", 13)}<span>全部复制</span></button>
             <button type="button" id="api-export-json" class="qs-btn qs-btn--ghost qs-btn--sm" title="导出全量 ${liveItems.length} 条路由与中文注释清单 JSON">导出清单</button>

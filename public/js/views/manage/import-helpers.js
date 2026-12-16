@@ -1,11 +1,6 @@
 import { buildBankOptionsHtml, escapeHtml, LETTERS, TYPE_LABELS } from "../../api.js";
 import { describeLabSpec } from "../../labs/lab-grader.js";
-import { renderCheckboxHtml } from "../../ui/controls.js";
-import { iconSvg } from "../../ui/icons.js";
-import { renderRichMarkdown } from "../../ui/markdown.js";
-import { renderActionMenuHtml } from "../../ui/menu.js";
-import { renderEmptyStateHtml } from "../../ui/primitives.js";
-import { renderPaneHtml } from "../../ui/surfaces.js";
+import { iconSvg, renderActionMenuHtml, renderCheckboxHtml, renderEmptyStateHtml, renderPaneHtml, renderRichMarkdown, renderSegmentedHtml } from "../../ui/index.js";
 import { renderStructuredAnswerHtml, toAnswerPreviewText, toSummaryPlainText } from "./search-helpers.js";
 import { renderImportPaperCardHtml } from "./import-paper-card.js";
 
@@ -138,12 +133,13 @@ export const buildImportSummaryHtml = ({ questions, errors }, dryReport, filterM
     if (drySum.skip) pills.push(pill("skip", `跳过 ${drySum.skip}`));
     if (drySum.invalid) pills.push(pill("invalid", `异常 ${drySum.invalid}`, "is-bad"));
   }
-  const viewSwitchHtml = questions.length ? `
-    <div class="qs-seg import-view-seg" role="tablist" aria-label="预览视图模式">
-      <button type="button" class="qs-seg-btn ${viewMode === "paper" ? "is-active" : ""}" data-imp-view="paper" title="所见即所得试卷卡片，支持直接点击改答案">直览</button>
-      <button type="button" class="qs-seg-btn ${viewMode === "compact" ? "is-active" : ""}" data-imp-view="compact" title="紧凑折叠列表，适合百题快速扫查">紧凑</button>
-    </div>
-  ` : "";
+  const viewSwitchHtml = questions.length ? renderSegmentedHtml({
+    items: [
+      { value: "paper", label: "直览", title: "所见即所得试卷卡片，支持直接点击改答案" },
+      { value: "compact", label: "紧凑", title: "紧凑折叠列表，适合百题快速扫查" }
+    ],
+    activeValue: viewMode, dataAttr: "imp-view", className: "import-view-seg", ariaLabel: "预览视图模式"
+  }) : "";
   const expandHtml = questions.length && viewMode === "compact"
     ? `<button type="button" id="imp-toggle-expand" class="qs-btn qs-btn--ghost qs-btn--sm manage-expand-btn">${expandedAll ? "全部收起" : "全部展开"}</button>`
     : "";

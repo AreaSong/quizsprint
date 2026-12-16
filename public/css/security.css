@@ -142,7 +142,7 @@
   pointer-events: none !important;
   user-select: none !important;
   -webkit-user-select: none !important;
-  z-index: 9990;
+  z-index: var(--qs-z-watermark, 9990);
   opacity: 0.11;
   background-repeat: repeat;
 }
@@ -152,7 +152,7 @@
   pointer-events: none !important;
   user-select: none !important;
   -webkit-user-select: none !important;
-  z-index: 9995;
+  z-index: var(--qs-z-blind-watermark, 9995);
   opacity: 1;
   background-repeat: repeat;
   background-size: 48px 48px;
@@ -197,7 +197,7 @@
 }
 .er-fs-banner[hidden] { display: none; }
 .er-fs-lock {
-  position: fixed; inset: 0; z-index: 950;
+  position: fixed; inset: 0; z-index: var(--qs-z-lock, 980);
   display: flex; align-items: center; justify-content: center; padding: 20px;
   background: color-mix(in srgb, var(--bg) 96%, transparent);
   backdrop-filter: blur(12px);

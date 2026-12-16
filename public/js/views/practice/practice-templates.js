@@ -296,7 +296,7 @@ export const buildNoteHistoryItemsHtml = (list, notesMap = {}) => {
           <div style="font-weight:600;color:var(--accent-fg);">第 ${entry.idx + 1} 题 · ${escapeHtml(entry.item.title.slice(0, 16))}</div>
           <div class="muted-text" style="margin-top:2px;">${escapeHtml(entry.note.slice(0, 36))}</div>
         </button>
-        <button type="button" class="btn ghost-danger tiny js-del-note" data-del-note="${escapeHtml(entry.item.id)}" title="删除此笔记" style="padding:0 6px;flex:none;">×</button>
+        <button type="button" class="btn ghost-danger tiny js-del-note" data-del-note="${escapeHtml(entry.item.id)}" title="删除此笔记" aria-label="删除此笔记" style="padding:0 6px;flex:none;">×</button>
       </div>
     `).join("") || '<p class="muted-text" style="margin:4px 0;font-size:0.75rem;">暂无历史笔记</p>'
   };
@@ -362,9 +362,9 @@ export const buildPracticeShellHtml = () => `
         <div id="p-q-head" class="row-gap q-head" style="justify-content:space-between;"></div>
         <div id="p-q-body" class="q-body-scroll"></div>
         <div class="aside-quick-dock" aria-label="快捷展开辅助栏">
-          <button type="button" class="aside-dock-btn js-dock-tab" data-tab="sheet" title="展开答题卡">${iconSvg("grid", 15)}</button>
-          <button type="button" class="aside-dock-btn js-dock-tab" data-tab="notes" title="展开本题笔记">${iconSvg("note", 15)}<i class="notes-tab-dot js-notes-tab-dot" hidden></i></button>
-          <button type="button" class="aside-dock-btn js-dock-tab" data-tab="ai" title="展开 AI 助教">${iconSvg("sparkles", 15)}</button>
+          <button type="button" class="aside-dock-btn js-dock-tab" data-tab="sheet" title="展开答题卡" aria-label="展开答题卡">${iconSvg("grid", 15)}</button>
+          <button type="button" class="aside-dock-btn js-dock-tab" data-tab="notes" title="展开本题笔记" aria-label="展开本题笔记">${iconSvg("note", 15)}<i class="notes-tab-dot js-notes-tab-dot" hidden></i></button>
+          <button type="button" class="aside-dock-btn js-dock-tab" data-tab="ai" title="展开 AI 助教" aria-label="展开 AI 助教">${iconSvg("sparkles", 15)}</button>
         </div>
         <div id="p-q-footer" class="row-gap practice-nav-footer">
           <button type="button" id="btn-prev" class="qs-btn qs-btn--secondary p-nav-btn" title="上一题 (←)">${iconSvg("chevronLeft", 15)}<span>上一题</span></button>

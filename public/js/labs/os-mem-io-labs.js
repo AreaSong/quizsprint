@@ -49,7 +49,7 @@ export const mountOsPagingLab = (root, opts = {}) => {
           <thead>
             <tr>
               <th>访问页</th>
-              ${refs.map((p, i) => `<th><strong style="font-size:0.9375rem;">${escapeHtml(String(p))}</strong>${i > 0 && !readOnly ? `<div><button type="button" class="btn ghost tiny js-pg-copy" data-col="${i}" style="padding:1px 6px;font-size:0.7rem;" title="复制上一列">←</button></div>` : ""}</th>`).join("")}
+              ${refs.map((p, i) => `<th><strong style="font-size:0.9375rem;">${escapeHtml(String(p))}</strong>${i > 0 && !readOnly ? `<div><button type="button" class="btn ghost tiny js-pg-copy" data-col="${i}" style="padding:1px 6px;font-size:0.7rem;" title="复制上一列" aria-label="复制上一列">←</button></div>` : ""}</th>`).join("")}
             </tr>
           </thead>
           <tbody>

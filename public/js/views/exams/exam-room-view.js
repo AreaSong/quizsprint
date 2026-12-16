@@ -411,7 +411,7 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
 
   const onKeydown = (e) => {
     if (finished || examViewMode !== "single") return;
-    if (document.querySelector(".modal-backdrop:not([hidden]), .modal-mask:not([hidden])") || e.isComposing) return;
+    if (document.querySelector(".modal-backdrop:not([hidden])") || e.isComposing) return;
     const tag = e.target?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
     if (e.key === "ArrowLeft" && currentIndex > 0) { e.preventDefault(); currentIndex -= 1; renderBody(); }

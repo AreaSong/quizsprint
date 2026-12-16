@@ -1,9 +1,7 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { decodeBlindWatermarkFromRgba } from "../../core/blind-watermark.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
-import { renderCheckChipHtml } from "../../ui/controls.js";
-import { bindModalBackdropClose } from "../../ui/dialog.js";
-import { iconSvg } from "../../ui/icons.js";
+import { bindModalBackdropClose, iconSvg, renderCheckChipHtml, renderSegmentedHtml } from "../../ui/index.js";
 
 const renderTraceResultHtml = (decoded, trace, lookupErr = "") => {
   if (!decoded) {
@@ -105,10 +103,10 @@ export const openWatermarkRevealDialog = (modalEl = document.getElementById("sit
             <button type="button" id="wm-rev-save" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>导出显影图</button>
           </div>
           <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
-            <div class="qs-seg" role="tablist">
-              <button type="button" class="qs-seg-btn is-active" data-wm-tab="decode">自动解码溯源</button>
-              <button type="button" class="qs-seg-btn" data-wm-tab="visual">高通显影预览</button>
-            </div>
+            ${renderSegmentedHtml({
+              items: [{ value: "decode", label: "自动解码溯源" }, { value: "visual", label: "高通显影预览" }],
+              activeValue: "decode", dataAttr: "wm-tab", ariaLabel: "水印分析视图"
+            })}
           </div>
         </div>
         <div id="wm-decode-panel">${renderTraceResultHtml(null, null)}</div>

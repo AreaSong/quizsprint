@@ -1,4 +1,5 @@
 import { escapeHtml } from "../../api.js";
+import { computeFloatingPos } from "../../ui/floating.js";
 import { iconSvg } from "../../ui/icons.js";
 import { ORG_TYPE_BADGE } from "../../ui/org-picker.js";
 import { countDescendants, TYPE_ACCENT } from "./org-graph-layout.js";
@@ -50,7 +51,7 @@ export const buildNodeHtml = ({ node: u, x, y, w, h }, { selectedId, ancestorIds
         <span class="org-gnode-type is-type-${escapeHtml(u.type)}">${escapeHtml(typeLabel)}</span>
         <span class="org-gnode-head-r">
           <span class="org-gnode-cnt">${escapeHtml(cntText)}</span>
-          ${u.canCreateChild ? `<button type="button" class="org-gnode-qadd" data-gqadd="${escapeHtml(u.id)}" title="快速新建下级节点">+</button>` : ""}
+          ${u.canCreateChild ? `<button type="button" class="org-gnode-qadd" data-gqadd="${escapeHtml(u.id)}" title="快速新建下级节点" aria-label="快速新建下级节点">+</button>` : ""}
         </span>
       </div>
       <div class="org-gnode-name" title="${escapeHtml(u.pathLabel || u.name)}">${escapeHtml(u.name)}</div>
@@ -59,7 +60,7 @@ export const buildNodeHtml = ({ node: u, x, y, w, h }, { selectedId, ancestorIds
         ${u.policyOverrideCount > 0 ? `<span class="qs-tag qs-tag--warn org-gnode-pol" title="已配置 ${u.policyOverrideCount} 项独立策略">策略 ${u.policyOverrideCount}</span>` : ""}
       </div>
       ${childCnt > 0 ? `
-        <button type="button" class="org-gnode-fold is-${dir}" data-gfold="${escapeHtml(u.id)}" title="${collapsed ? "展开下级节点" : "折叠下级节点"}">
+        <button type="button" class="org-gnode-fold is-${dir}" data-gfold="${escapeHtml(u.id)}" title="${collapsed ? "展开下级节点" : "折叠下级节点"}" aria-label="${collapsed ? "展开下级节点" : "折叠下级节点"}">
           ${collapsed ? `+${descCnt}` : "−"}
         </button>
       ` : ""}
@@ -116,9 +117,9 @@ export const buildStageShellHtml = (state) => `
       <button type="button" id="og-expand-all" class="qs-btn qs-btn--ghost qs-btn--sm" title="展开全部折叠节点">全展开</button>
       <button type="button" id="og-minimap-btn" class="qs-btn qs-btn--ghost qs-btn--sm ${state.showMinimap ? "is-active" : ""}" title="显示/隐藏缩略小地图">小地图</button>
       <span class="manage-batch-sep" aria-hidden="true"></span>
-      <button type="button" id="og-zoom-out" class="qs-btn qs-btn--ghost qs-btn--sm" title="缩小">−</button>
+      <button type="button" id="og-zoom-out" class="qs-btn qs-btn--ghost qs-btn--sm" title="缩小" aria-label="缩小画布">−</button>
       <span id="og-zoom-val" class="org-graph-zoom-val">100%</span>
-      <button type="button" id="og-zoom-in" class="qs-btn qs-btn--ghost qs-btn--sm" title="放大">+</button>
+      <button type="button" id="og-zoom-in" class="qs-btn qs-btn--ghost qs-btn--sm" title="放大" aria-label="放大画布">+</button>
       <button type="button" id="og-fit" class="qs-btn qs-btn--secondary qs-btn--sm" title="自适应全图居中（双击空白也可触发）">自适应</button>
       <span class="manage-batch-sep" aria-hidden="true"></span>
       <div class="org-gexport-wrap">
@@ -239,8 +240,17 @@ export const showGraphContextMenu = (menuEl, stageEl, { clientX, clientY, unit }
 
   const sRect = stageEl.getBoundingClientRect();
   const mRect = menuEl.getBoundingClientRect();
-  const left = Math.max(8, Math.min(clientX - sRect.left, sRect.width - mRect.width - 8));
-  const top = Math.max(8, Math.min(clientY - sRect.top, sRect.height - mRect.height - 8));
-  menuEl.style.left = `${Math.round(left)}px`;
-  menuEl.style.top = `${Math.round(top)}px`;
+  const pos = computeFloatingPos(
+    { left: clientX - sRect.left, top: clientY - sRect.top, width: 0, height: 0 },
+    { width: mRect.width, height: mRect.height },
+    {
+      placement: "bottom",
+      align: "start",
+      gap: 0,
+      pad: 8,
+      win: { innerWidth: sRect.width, innerHeight: sRect.height }
+    }
+  );
+  menuEl.style.left = `${pos.left}px`;
+  menuEl.style.top = `${pos.top}px`;
 };

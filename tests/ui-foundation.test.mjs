@@ -603,14 +603,19 @@ test("repo-ui-checks.mjs: 精准拦截复合选择器裸 input 与重复 range �
     fs.mkdirSync(cssDir, { recursive: true });
     const badCss = path.join(cssDir, "biz-bad.css");
     const goodCss = path.join(cssDir, "biz-good.css");
+    const tokensCss = path.join(cssDir, "ui-tokens.css");
     fs.writeFileSync(badCss, [
       ".box input { height: 32px; }",
-      ".slider::-webkit-slider-thumb { width: 14px; }"
+      ".slider::-webkit-slider-thumb { width: 14px; }",
+      ".rogue-pop { z-index: 950; }"
     ].join("\n"));
     fs.writeFileSync(goodCss, [
       '.box input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { height: 32px; }',
-      '.box input[type="search"] { height: 32px; }'
+      '.box input[type="search"] { height: 32px; }',
+      ".local-layer { z-index: 20; }",
+      ".token-layer { z-index: var(--qs-z-lock, 980); }"
     ].join("\n"));
+    fs.writeFileSync(tokensCss, ":root { --qs-z-watermark: 9990; } .tok-demo { z-index: 9990; }\n");
 
     const jsDir = path.join(tmp, "public/js/views/demo");
     const uiDir = path.join(tmp, "public/js/ui");
@@ -627,10 +632,12 @@ test("repo-ui-checks.mjs: 精准拦截复合选择器裸 input 与重复 range �
     fs.writeFileSync(controlsJs, 'export const singleSource = () => `<input type="checkbox">`;\n');
     fs.writeFileSync(dialogJs, 'export const bind = (m, fn) => { m._closeModal = fn; };\n');
 
-    const errs = checkUiConventions(tmp, [badCss, goodCss], [badJs, badModalJs, goodJs, controlsJs, dialogJs]);
+    const errs = checkUiConventions(tmp, [badCss, goodCss, tokensCss], [badJs, badModalJs, goodJs, controlsJs, dialogJs]);
     assert.ok(errs.some((e) => e.includes("[CSS_BARE_INPUT]") && e.includes("biz-bad.css")), "应拦截带容器前缀的裸 input");
     assert.ok(errs.some((e) => e.includes("[CSS_DUPLICATE_RANGE]") && e.includes("biz-bad.css")), "应拦截重复 range 滑块伪元素");
-    assert.ok(!errs.some((e) => e.includes("biz-good.css")), "已排除非文本控件或指定 type 的规则不应误报");
+    assert.ok(errs.some((e) => e.includes("[CSS_Z_TOKEN_HIGH]") && e.includes("biz-bad.css")), "应拦截业务 CSS 硬编码高 z-index 魔数");
+    assert.ok(!errs.some((e) => e.includes("biz-good.css")), "已排除非文本控件、低层级 z-index 与 var(--qs-z-*) 规则不应误报");
+    assert.ok(!errs.some((e) => e.includes("public/css/ui-tokens.css")), "单源头 ui-tokens.css 应正常豁免");
     assert.equal(errs.filter((e) => e.includes("[UI_RAW_CHECKBOX_RADIO]") && e.includes("bad-view.js")).length, 2, "应拦截业务模块手写 checkbox/radio");
     assert.equal(errs.filter((e) => e.includes("[UI_RAW_MODAL_CLOSE]") && e.includes("bad-view.js")).length, 1, "应拦截 dialog.js 之外直接赋值 _closeModal");
     assert.equal(errs.filter((e) => e.includes("[UI_UNMANAGED_MODAL]") && e.includes("bad-modal.js")).length, 1, "应拦截未接入 dialog.js 的动态 modal-backdrop 创建");
@@ -788,6 +795,23 @@ test("control-enhancer / datalist / tooltip / surfaces / floating / qrcode-svg �
     handle.dispose();
     winBus.dispatchEvent({ type: "hashchange" });
     assert.deepEqual(reasons, ["hashchange", "blur"]);
+
+    // renderSegmentedHtml 新增 id / btnClass / wrapAttrs / item.btnClass / item.attrs 覆写测试
+    const extSeg = renderSegmentedHtml({
+      id: "seg-main",
+      items: [
+        { value: "a", label: "选项A", id: "opt-a", btnClass: "is-on", attrs: { "data-key": "k1" } },
+        { value: "b", label: "选项B", btnClass: "is-off" }
+      ],
+      activeValue: "a",
+      dataAttr: "mode",
+      btnClass: "js-seg-item",
+      wrapAttrs: { "data-group": "g1" }
+    });
+    assert.match(extSeg, /id="seg-main"/);
+    assert.match(extSeg, /data-group="g1"/);
+    assert.match(extSeg, /id="opt-a" class="qs-seg-btn js-seg-item is-on is-active"/);
+    assert.match(extSeg, /data-key="k1"/);
   } finally {
     globalThis.document = origDoc;
     globalThis.window = origWin;

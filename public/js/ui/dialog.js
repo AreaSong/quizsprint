@@ -333,8 +333,35 @@ export const createModalBackdrop = ({ className = "", html = "", onClose, signal
   return { backdrop, close };
 };
 
+const handleGlobalModalClick = (e, mouseDownBackdrop) => {
+  if (mouseDownBackdrop && e.target === mouseDownBackdrop && !mouseDownBackdrop.hidden) {
+    closeBackdrop(mouseDownBackdrop);
+    return;
+  }
+  const closeBtn = e.target instanceof Element ? e.target.closest("[data-modal-close]") : null;
+  if (closeBtn) {
+    const owner = closeBtn.closest(".modal-backdrop");
+    // WHY: 仅对已注册 _closeModal 的托管遮罩执行统一关闭，避免与未绑定 _closeModal 且依赖 closeBtn.click() 兜底的旧弹窗产生递归
+    if (owner && !owner.hidden && owner.dataset?.lockDismiss !== "1" && typeof owner._closeModal === "function") {
+      owner._closeModal();
+      return;
+    }
+  }
+  const labBtn = e.target instanceof Element ? e.target.closest(".js-open-se-lab[data-lab]") : null;
+  if (labBtn) {
+    e.preventDefault();
+    import("../labs/se-lab-modal.js").then((m) => m.openSeLabModal(labBtn.dataset.lab)).catch(() => {});
+    return;
+  }
+  const img = e.target instanceof Element ? e.target.closest(LIGHTBOX_IMG_SELECTOR) : null;
+  if (img && !img.closest(".img-lightbox-stage")) {
+    e.preventDefault();
+    openImageLightbox(img.getAttribute("src"), img.alt || "");
+  }
+};
+
 /**
- * 全局初始化模态弹窗遮罩空白处点击关闭、最顶层 `Escape` 退出、交互实验快捷打开与配图灯箱委托（幂等）。
+ * 全局初始化模态弹窗遮罩空白处点击关闭、`[data-modal-close]` 托管按钮关闭、最顶层 `Escape` 退出、交互实验快捷打开与配图灯箱委托（幂等）。
  */
 export const initGlobalModalDismiss = () => {
   if (modalDismissInited) return;
@@ -349,21 +376,7 @@ export const initGlobalModalDismiss = () => {
   document.addEventListener("click", (e) => {
     const target = mouseDownBackdrop;
     mouseDownBackdrop = null;
-    if (target && e.target === target && !target.hidden) {
-      closeBackdrop(target);
-      return;
-    }
-    const labBtn = e.target instanceof Element ? e.target.closest(".js-open-se-lab[data-lab]") : null;
-    if (labBtn) {
-      e.preventDefault();
-      import("../labs/se-lab-modal.js").then((m) => m.openSeLabModal(labBtn.dataset.lab)).catch(() => {});
-      return;
-    }
-    const img = e.target instanceof Element ? e.target.closest(LIGHTBOX_IMG_SELECTOR) : null;
-    if (img && !img.closest(".img-lightbox-stage")) {
-      e.preventDefault();
-      openImageLightbox(img.getAttribute("src"), img.alt || "");
-    }
+    handleGlobalModalClick(e, target);
   });
 
   document.addEventListener("keydown", (e) => {

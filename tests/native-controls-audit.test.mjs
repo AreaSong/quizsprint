@@ -87,7 +87,9 @@ test("全仓原生控件复查收口契约：日期样式同步、datalist 阻�
   assert.match(read("public/js/views/todo/todo-table.js"), /renderCheckboxHtml\(\{[^}]*js-qtt-chk[^}]*ariaLabel:\s*`选择 #\$\{it\.num\}`/);
   assert.match(read("public/js/views/users/users-helpers.js"), /renderCheckboxHtml\(\{[^}]*js-usr-chk[^}]*ariaLabel:\s*`选择用户 /);
 
-  assert.match(read("public/css/ui-controls.css"), /\.switch-row input\[type="checkbox"\]:not\(\.qs-toggle-input\)\s*\{[^}]*display:\s*inline-block/);
+  const uiCtrlCss = read("public/css/ui-controls.css");
+  assert.match(uiCtrlCss, /\.qs-toggle-input:checked \+ \.qs-toggle-track/);
+  assert.doesNotMatch(uiCtrlCss, /\.switch-row input\[type="checkbox"\]:not\(\.qs-toggle-input\)/, "历史裸开关兼容规则应已彻底收口移除");
   const statsCss = read("public/css/stats.css");
   assert.match(statsCss, /\.stats-bank-mini\.is-clickable:focus-visible/);
   assert.match(statsCss, /\.mastery-info:focus-visible,\s*\.rk-th-btn:focus-visible/);

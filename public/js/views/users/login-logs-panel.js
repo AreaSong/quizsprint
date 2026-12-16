@@ -1,9 +1,7 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime, shanghaiNowParts } from "../../core/shanghai-time.js";
 import { storageGet, storageSet } from "../../core/storage.js";
-import { openConfirmDialog } from "../../ui/dialog.js";
-import { bindActionMenus, renderActionMenuHtml } from "../../ui/menu.js";
-import { attachSearchSuggest } from "../../ui/search-suggest.js";
+import { attachSearchSuggest, bindActionMenus, openConfirmDialog, renderActionMenuHtml, renderSegmentedHtml } from "../../ui/index.js";
 import { formatDetailedDeviceHtml, quickBanIpDialog, renderDeviceGovBadgeHtml, renderEnhancedLogExpandRowHtml, renderNetPillHtml, renderProfileBadgeHtml, renderRiskPillsHtml } from "./device-profile-helpers.js";
 export { formatDetailedDeviceHtml, quickBanIpDialog, renderNetPillHtml, renderRiskPillsHtml };
 import { openSecurityRelationModal } from "./security-relation-modal.js";
@@ -88,11 +86,10 @@ export const mountLoginLogsPanel = async (host, { signal, preset = "" } = {}) =>
   host.innerHTML = `
     <div class="ll-toolbar">
       <div class="row-gap" style="flex-wrap:wrap;gap:8px;">
-        <div class="qs-seg">
-          <button type="button" class="qs-seg-btn ${mode === "detail" ? "is-active" : ""} js-ll-mode" data-mode="detail">明细轨迹</button>
-          <button type="button" class="qs-seg-btn ${mode === "agg" ? "is-active" : ""} js-ll-mode" data-mode="agg">按 IP 聚合</button>
-          <button type="button" class="qs-seg-btn ${mode === "dev" ? "is-active" : ""} js-ll-mode" data-mode="dev">按设备聚合</button>
-        </div>
+        ${renderSegmentedHtml({
+          items: [{ value: "detail", label: "明细轨迹" }, { value: "agg", label: "按 IP 聚合" }, { value: "dev", label: "按设备聚合" }],
+          activeValue: mode, dataAttr: "mode", btnClass: "js-ll-mode", ariaLabel: "登录轨迹展示模式"
+        })}
         <div id="ll-stats" class="row-gap" style="gap:5px;flex-wrap:wrap;"></div>
       </div>
       <div class="row-gap" style="flex-wrap:wrap;gap:6px;">

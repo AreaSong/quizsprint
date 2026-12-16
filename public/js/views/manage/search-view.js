@@ -357,7 +357,7 @@ export const renderSearchView = (container, ctx) => {
     if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
     const tag = e.target?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
-    if (document.querySelector(".modal-backdrop:not([hidden]), .modal-mask:not([hidden])")) return;
+    if (document.querySelector(".modal-backdrop:not([hidden])")) return;
     e.preventDefault();
     inputEl.focus();
     inputEl.select();

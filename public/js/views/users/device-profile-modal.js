@@ -1,8 +1,7 @@
 /** 设备机型 AI 模板复制、粘贴导入/编辑弹窗、站内 AI 一键研判与机型库管理弹窗 */
 import { apiRequest, escapeHtml, getLocalAiConfig, showToast } from "../../api.js";
 import { formatShanghaiDateTime, shanghaiNowParts } from "../../core/shanghai-time.js";
-import { createModalBackdrop, openConfirmDialog } from "../../ui/dialog.js";
-import { attachSearchSuggest } from "../../ui/search-suggest.js";
+import { attachSearchSuggest, createModalBackdrop, openConfirmDialog, renderSegmentedHtml } from "../../ui/index.js";
 import { buildClientAiIdentifyPrompt, previewParsedAiText } from "./device-profile-helpers.js";
 import { openDeviceProfileReportModal, syncProfileSignatureForRecord } from "./device-profile-report-modal.js";
 import { buildDeviceProfileSuggestItems } from "./security-search-helpers.js";
@@ -116,10 +115,10 @@ export const openImportProfileModal = (item, { onSaved, initialMode = "paste" } 
       </div>
       <div class="modal-body dp-modal-body">
         <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
-          <div class="qs-seg">
-            <button type="button" class="qs-seg-btn ${tab === "paste" ? "is-active" : ""} js-dp-tab" data-tab="paste">粘贴 AI 模板导入</button>
-            <button type="button" class="qs-seg-btn ${tab === "manual" ? "is-active" : ""} js-dp-tab" data-tab="manual">手动编辑字段</button>
-          </div>
+          ${renderSegmentedHtml({
+            items: [{ value: "paste", label: "粘贴 AI 模板导入" }, { value: "manual", label: "手动编辑字段" }],
+            activeValue: tab, dataAttr: "tab", btnClass: "js-dp-tab", ariaLabel: "设备建档录入方式"
+          })}
           <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
             <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-dp-copy-tpl">复制 AI 研判模板</button>
             <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dp-run-ai">站内 AI 一键研判</button>

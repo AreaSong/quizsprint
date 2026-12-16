@@ -1,6 +1,5 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
-import { renderCheckChipHtml } from "../../ui/controls.js";
-import { createModalBackdrop } from "../../ui/dialog.js";
+import { createModalBackdrop, renderCheckChipHtml, renderSegmentedHtml } from "../../ui/index.js";
 
 /** 独立的「规划数据源设置」弹窗（支持本地模式 / 直连公网 / 直连内网、测试连通性与免重启即时生效） */
 export const openTodoRemoteConfigModal = async ({ onSaved } = {}) => {
@@ -33,11 +32,10 @@ export const openTodoRemoteConfigModal = async ({ onSaved } = {}) => {
         </div>
         <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
           <span style="font-size:0.82rem;font-weight:600;">连接模式</span>
-          <div class="qs-seg" role="tablist" aria-label="规划数据源模式">
-            <button type="button" class="qs-seg-btn js-qtr-mode" data-mode="local">本地模式</button>
-            <button type="button" class="qs-seg-btn js-qtr-mode" data-mode="public">直连公网</button>
-            <button type="button" class="qs-seg-btn js-qtr-mode" data-mode="lan">直连内网</button>
-          </div>
+          ${renderSegmentedHtml({
+            items: [{ value: "local", label: "本地模式" }, { value: "public", label: "直连公网" }, { value: "lan", label: "直连内网" }],
+            activeValue: mode, dataAttr: "mode", btnClass: "js-qtr-mode", ariaLabel: "规划数据源模式"
+          })}
         </div>
         <div id="qtr-fields" class="stack-form" style="gap:10px;">
           <label class="field-group" style="margin:0;">

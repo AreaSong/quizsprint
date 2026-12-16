@@ -71,7 +71,7 @@
 .qtp-filter-anchor { position: relative; }
 .qtp-filter-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); display: inline-block; margin-left: 4px; }
 .qtp-filter-pop {
-  position: absolute; top: calc(100% + 6px); right: 0; width: 296px; z-index: 25;
+  position: absolute; top: calc(100% + 6px); right: 0; width: 296px; z-index: var(--qs-z-menu, 54);
   padding: 12px; border-radius: 12px; border: 1px solid var(--line-strong);
   background: var(--surface); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.24);
   display: flex; flex-direction: column; gap: 11px;

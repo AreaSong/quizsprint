@@ -3,8 +3,7 @@
  */
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
-import { createModalBackdrop, openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
-import { attachSearchSuggest } from "../../ui/search-suggest.js";
+import { attachSearchSuggest, createModalBackdrop, openConfirmDialog, openFormDialog, renderSegmentedHtml } from "../../ui/index.js";
 import { renderDeviceGovBadgeHtml } from "./device-profile-helpers.js";
 import { createRelationSuggestLoader } from "./security-search-helpers.js";
 
@@ -75,11 +74,10 @@ export const openSecurityRelationModal = ({ type = "device", value = "", hours =
       </div>
       <div class="modal-body stack-form" style="max-height:78vh;overflow-y:auto;">
         <form id="srel-search-form" class="row-gap" style="gap:6px;flex-wrap:wrap;">
-          <div class="qs-seg" role="tablist">
-            <button type="button" class="qs-seg-btn ${curType === "device" ? "is-active" : ""} js-srel-type" data-t="device">按设备指纹</button>
-            <button type="button" class="qs-seg-btn ${curType === "user" ? "is-active" : ""} js-srel-type" data-t="user">按账号</button>
-            <button type="button" class="qs-seg-btn ${curType === "ip" ? "is-active" : ""} js-srel-type" data-t="ip">按 IP</button>
-          </div>
+          ${renderSegmentedHtml({
+            items: [{ value: "device", label: "按设备指纹" }, { value: "user", label: "按账号" }, { value: "ip", label: "按 IP" }],
+            activeValue: curType, dataAttr: "t", btnClass: "js-srel-type", ariaLabel: "反查维度"
+          })}
           <input id="srel-val-input" type="search" value="${escapeHtml(curVal)}" placeholder="输入设备指纹 ID / 用户名 / IP 地址…" style="flex:1;min-width:210px;height:32px;font-size:0.82rem;">
           <select id="srel-hours-sel" class="manage-select-sm">
             <option value="24" ${curHours === 24 ? "selected" : ""}>近 24 小时</option>
@@ -110,9 +108,11 @@ export const openSecurityRelationModal = ({ type = "device", value = "", hours =
           <span class="muted-text" style="font-size:0.74rem;">标为「公共机房」将免除同设备多号误报；标为「高危关注」登录即告警</span>
         </div>
         <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-          <div class="qs-seg" id="srel-gov-seg">
-            ${GOV_OPTIONS.map((o) => `<button type="button" class="qs-seg-btn ${(gov.trustLevel || "") === o.value ? "is-active" : ""} js-srel-gov-lvl" data-lvl="${o.value}">${o.label}</button>`).join("")}
-          </div>
+          ${renderSegmentedHtml({
+            id: "srel-gov-seg",
+            items: GOV_OPTIONS.map((o) => ({ value: o.value, label: o.label })),
+            activeValue: gov.trustLevel || "", dataAttr: "lvl", btnClass: "js-srel-gov-lvl", ariaLabel: "设备治理标签"
+          })}
           <input id="srel-gov-note" value="${escapeHtml(gov.adminNote || "")}" placeholder="自定义备注，如：计算机楼 302-12号机" style="flex:1;min-width:170px;height:30px;padding:0 10px;font-size:0.8rem;">
           <button type="button" id="srel-gov-save" class="qs-btn qs-btn--primary qs-btn--sm">保存标签</button>
         </div>

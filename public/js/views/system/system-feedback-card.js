@@ -1,9 +1,6 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
-import { renderDisclosureHtml } from "../../ui/controls.js";
-import { createModalBackdrop, openConfirmDialog } from "../../ui/dialog.js";
-import { renderEmptyStateHtml } from "../../ui/primitives.js";
-import { attachSearchSuggest } from "../../ui/search-suggest.js";
+import { attachSearchSuggest, createModalBackdrop, openConfirmDialog, renderDisclosureHtml, renderEmptyStateHtml, renderSegmentedHtml } from "../../ui/index.js";
 
 const KIND_META = {
   diagnostics: { label: "问题诊断", cls: "qs-tag--bad" },
@@ -92,11 +89,10 @@ export const buildFeedbackInboxCardHtml = (items = [], unreadCount = 0, filter =
           <button type="button" class="import-filter-pill is-ok js-fb-status ${st === "resolved" ? "is-active" : ""}" data-status="resolved">已处理</button>
         </div>
         <div class="row-gap" style="gap:6px;flex-wrap:wrap;flex:1;justify-content:flex-end;">
-          <div class="qs-seg sys-fpol-seg" role="group" aria-label="反馈类型">
-            <button type="button" class="qs-seg-btn js-fb-kind ${!kd ? "is-active" : ""}" data-kind="">全部</button>
-            <button type="button" class="qs-seg-btn js-fb-kind ${kd === "diagnostics" ? "is-active" : ""}" data-kind="diagnostics">诊断</button>
-            <button type="button" class="qs-seg-btn js-fb-kind ${kd === "messages" ? "is-active" : ""}" data-kind="messages">留言</button>
-          </div>
+          ${renderSegmentedHtml({
+            items: [{ value: "", label: "全部" }, { value: "diagnostics", label: "诊断" }, { value: "messages", label: "留言" }],
+            activeValue: kd || "", dataAttr: "kind", className: "sys-fpol-seg", btnClass: "js-fb-kind", ariaLabel: "反馈类型"
+          })}
           <input id="fb-filter-q" type="search" value="${escapeHtml(filter.q || "")}" placeholder="搜用户 / 内容 / req_…" style="width:185px;height:30px;font-size:0.78rem;">
           <button type="button" id="fb-search-btn" class="qs-btn qs-btn--secondary qs-btn--sm">筛选</button>
         </div>

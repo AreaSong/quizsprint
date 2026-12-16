@@ -64,7 +64,7 @@ export const buildTodoWorkspaceShellHtml = (state) => `
         <div class="qtp-head-r">
           <div class="qtp-search" id="qtp-search-wrap">
             <input id="qtp-q" type="text" autocomplete="off" placeholder="搜 #编号、标题、#标签…">
-            <button type="button" id="qtp-q-clear" class="cl-search-clear" title="清空" hidden>×</button>
+            <button type="button" id="qtp-q-clear" class="cl-search-clear" title="清空" aria-label="清空搜索" hidden>×</button>
           </div>
           <div class="qtp-filter-anchor" id="qtp-filter-anchor">
             <button type="button" id="qtp-filter-btn" class="qs-btn qs-btn--ghost qs-btn--sm" aria-expanded="false">筛选<span id="qtp-filter-dot" class="qtp-filter-dot" hidden></span></button>

@@ -9,7 +9,8 @@
  * 7. [CSS_DUPLICATE_DETAILS_MARKER] 禁止在 ui-controls.css 之外重复声明 `::-webkit-details-marker`；
  * 8. [UI_RAW_CHECKBOX_RADIO] 禁止在 public/js/ui/controls.js 之外手写 `<input type="checkbox|radio">`，强制复用单源头声明式控件；
  * 9. [UI_RAW_MODAL_CLOSE] 禁止在 public/js/ui/dialog.js 之外私写 `._closeModal =`，强制经 `createModalBackdrop`/`bindModalBackdropClose` 托管；
- * 10. [UI_UNMANAGED_MODAL] 禁止在 public/js/ui/dialog.js 之外动态创建 `.modal-backdrop` 节点而未接入 `createModalBackdrop`/`bindModalBackdropClose`。
+ * 10. [UI_UNMANAGED_MODAL] 禁止在 public/js/ui/dialog.js 之外动态创建 `.modal-backdrop` 节点而未接入 `createModalBackdrop`/`bindModalBackdropClose`；
+ * 11. [CSS_Z_TOKEN_HIGH] 禁止在 public/css/ui-tokens.css 之外硬编码 `z-index >= 500` 魔数，高优先级浮层/弹窗/遮罩/水印必须引用 `--qs-z-*` 令牌。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -206,6 +207,13 @@ export const checkUiConventions = (rootDir, cssFiles, frontendFiles = []) => {
     for (const { selector, body } of rules) {
       if (rel !== "public/css/ui-controls.css" && /input\[type=["']?(?:checkbox|radio)["']?\]/i.test(selector) && APPEARANCE_NONE_RE.test(body)) {
         errors.push(`[CSS_DUPLICATE_CHECKBOX] ${rel} redefines checkbox/radio appearance:none ("${selector}"); use ui-controls.css single source`);
+      }
+      if (rel !== "public/css/ui-tokens.css") {
+        for (const m of body.matchAll(/(?:^|[;{\s])z-index\s*:\s*(\d+)\b/gi)) {
+          if (Number(m[1]) >= 500) {
+            errors.push(`[CSS_Z_TOKEN_HIGH] ${rel} hardcodes high z-index (${m[1]}) on "${selector}"; use ui-tokens.css --qs-z-* token`);
+          }
+        }
       }
       if (BOX_VISUAL_PROP_RE.test(body)) {
         for (const item of expandSimpleSelectors(selector)) {

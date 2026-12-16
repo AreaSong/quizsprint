@@ -167,7 +167,7 @@ const collectCreateExamPayload = (modal, { isManual, selectedIds, manualScores, 
   return payload;
 };
 
-export const openCreateExamModal = async (modal, { banks, activeBankId, onCreated }) => {
+export const openCreateExamModal = async (modal, { banks, activeBankId, onCreated, signal }) => {
   modal.hidden = false;
   modal.innerHTML = renderCreateExamShell(banks, activeBankId);
 
@@ -187,7 +187,8 @@ export const openCreateExamModal = async (modal, { banks, activeBankId, onCreate
   fetchOrgsTree({ admin: true, fresh: true }).then((res) => {
     isSuperOrg = Boolean(res.isSuperAdmin);
     orgPicker = mountOrgTreeMultiPicker(modal.querySelector("#ex-orgs-picker"), res.units || [], {
-      onlyManageable: !res.isSuperAdmin
+      onlyManageable: !res.isSuperAdmin,
+      signal
     });
   });
 
@@ -256,7 +257,7 @@ export const openCreateExamModal = async (modal, { banks, activeBankId, onCreate
     recalcTotal();
   };
 
-  const closeModal = bindModalBackdropClose(modal, () => { modal.hidden = true; });
+  const closeModal = bindModalBackdropClose(modal, () => { modal.hidden = true; }, { signal });
   modal.querySelector("#ex-m-close").addEventListener("click", closeModal);
   modal.querySelector("#ex-m-cancel").addEventListener("click", closeModal);
   bankSel.addEventListener("change", loadBankPool);
@@ -351,17 +352,18 @@ const renderEditExamBody = (exam) => `
   </div>
 `;
 
-export const openEditExamModal = (modal, { exam, onUpdated }) => {
+export const openEditExamModal = (modal, { exam, onUpdated, signal }) => {
   modal.hidden = false;
   modal.innerHTML = renderEditExamBody(exam);
   let orgPicker = null;
   fetchOrgsTree({ admin: true, fresh: true }).then((res) => {
     orgPicker = mountOrgTreeMultiPicker(modal.querySelector("#ex-e-orgs-picker"), res.units || [], {
       selectedIds: exam.targetOrgIds || [],
-      onlyManageable: !res.isSuperAdmin
+      onlyManageable: !res.isSuperAdmin,
+      signal
     });
   });
-  const closeModal = bindModalBackdropClose(modal, () => { modal.hidden = true; });
+  const closeModal = bindModalBackdropClose(modal, () => { modal.hidden = true; }, { signal });
   modal.querySelector("#ex-e-close").addEventListener("click", closeModal);
   modal.querySelector("#ex-e-cancel").addEventListener("click", closeModal);
   modal.querySelector("#ex-e-form").addEventListener("submit", async (e) => {

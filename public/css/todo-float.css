@@ -45,7 +45,7 @@
 
 .qtf-win {
   position: fixed;
-  z-index: 56;
+  z-index: var(--qs-z-popover-panel, 960);
   width: min(448px, calc(100vw - 24px));
   height: min(560px, calc(100vh - 24px));
   display: flex;

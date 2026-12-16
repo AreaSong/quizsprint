@@ -13,10 +13,7 @@ import { resolveEffectiveTheme } from "../../features/appearance/appearance.js";
 import { findThemeMeta, FONT_SCALES } from "../../features/appearance/theme-presets.js";
 import { getEggSnapshot, openEasterCatalogModal } from "../../features/easter/easter-catalog.js";
 import { renderAvatarCircle } from "../../features/shell/site-shell.js";
-import { renderSwitchHtml } from "../../ui/controls.js";
-import { openFormDialog } from "../../ui/dialog.js";
-import { renderEmptyStateHtml } from "../../ui/primitives.js";
-import { renderPaneHtml } from "../../ui/surfaces.js";
+import { openFormDialog, renderEmptyStateHtml, renderPaneHtml, renderSegmentedHtml, renderSwitchHtml } from "../../ui/index.js";
 import { bindDataTab, renderDataTabHtml } from "./account-data.js";
 import { bindSecurityTab, renderSecurityTabHtml } from "./account-security.js";
 
@@ -127,9 +124,10 @@ const renderProfileTabHtml = (user, ctx) => {
           <strong>错题自动移出规则</strong>
           <span class="muted-text">在刷题或错题复习中连续答对达到指定次数后，自动移出错题本。</span>
         </div>
-        <div class="qs-seg" role="radiogroup" aria-label="错题移出阈值">
-          ${CLEAR_STREAKS.map(([n, lbl]) => `<button type="button" class="qs-seg-btn ${streak === n ? "is-active" : ""}" data-clear-streak="${n}">${lbl}</button>`).join("")}
-        </div>
+        ${renderSegmentedHtml({
+          items: CLEAR_STREAKS.map(([n, lbl]) => ({ value: String(n), label: lbl })),
+          activeValue: String(streak), dataAttr: "clear-streak", ariaLabel: "错题移出阈值"
+        })}
       </div>
     </div>
 
@@ -158,9 +156,10 @@ const renderProfileTabHtml = (user, ctx) => {
           <strong>彩蛋氛围模式</strong>
           <span class="muted-text">完整（连击音效 + 动效）/ 静默（仅保留提示无音效）/ 关闭（不触发彩蛋）。</span>
         </div>
-        <div class="qs-seg" role="radiogroup" aria-label="彩蛋氛围模式">
-          ${EGG_MODES.map(([k, lbl]) => `<button type="button" class="qs-seg-btn ${eggMode === k ? "is-active" : ""}" data-egg-mode="${k}">${lbl}</button>`).join("")}
-        </div>
+        ${renderSegmentedHtml({
+          items: EGG_MODES.map(([k, lbl]) => ({ value: k, label: lbl })),
+          activeValue: eggMode, dataAttr: "egg-mode", ariaLabel: "彩蛋氛围模式"
+        })}
       </div>
       <div class="acct-row">
         <div class="acct-row-text">
