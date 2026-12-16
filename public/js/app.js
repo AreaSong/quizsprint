@@ -11,6 +11,7 @@ import { applyContentReveal, crossFadeOutSkeleton, mountRouteSkeleton } from "./
 import { notifyPopoverOpen, scrollActiveTabsIntoView } from "./ui/surfaces.js";
 import { buildHashForRoute, initGlobalHelpers, parseHashLocation } from "./core/router-helper.js";
 import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, openChangelogModal, renderAvatarCircle } from "./features/shell/site-shell.js";
+import { initServiceUnavailableMonitor, maybeRenderMaintenanceGate } from "./features/shell/service-status-overlay.js";
 import { createAdminUpdateWatcher, initSystemAndDisclaimerModals } from "./features/shell/system-modal.js";
 import { maybeShowUnreadUpdatesModal, syncUpdateRedDots } from "./features/shell/update-notice.js";
 import { initUserCloudSync, syncUserCloudStateOnAuth } from "./features/shell/user-sync.js";
@@ -204,6 +205,7 @@ const syncShellMode = (nextRoute, params = {}) => {
 
 let hasNavigatedOnce = false;
 const preSyncRouteFromHash = () => {
+  if (document.documentElement.dataset.qsMaint === "1") return;
   const { route: r, params } = parseHashLocation(location.hash, VALID_ROUTES);
   appMain.classList.toggle("practice-full", r === "practice");
   document.querySelectorAll("[data-route]").forEach((btn) => btn.classList.toggle("active", btn.dataset.route === r));
@@ -294,6 +296,7 @@ const renderCurrentView = () => {
   cleanupActiveViewScope();
   if (adminSubbarActions) adminSubbarActions.innerHTML = "";
   const seq = ++routeRenderSeq;
+  if (maybeRenderMaintenanceGate(appMain, appState, { onAdminLogin: () => openAccountModal(true), onRecovered: async () => { await refreshAuth(true); await refreshBanks(true); renderCurrentView(); } })) return;
   if (appState.siteInfo?.siteConfig?.allowGuestBrowse === false && !ctx.isLoggedIn && appState.route !== "about" && appState.route !== "docs") {
     appMain.innerHTML = `<div class="panel empty-state"><strong style="font-size:1rem;">站点已开启仅登录访问</strong><p class="muted-text" style="margin:0;">管理员关闭了访客浏览，请先登录账号后查看题库与练习。</p><button type="button" id="guest-go-login" class="btn primary tiny">立即登录</button></div>`;
     appMain.querySelector("#guest-go-login")?.addEventListener("click", () => openAccountModal(false));
@@ -383,10 +386,7 @@ const openAiModal = () => {
 };
 const openDiagnosticsLazy = () => { void import("./features/shell/diagnostics.js").then((m) => { m.initDiagnostics(); m.openDiagnosticsModal(); }); };
 
-const closeUserDropdown = () => {
-  userDropdownOpen = false;
-  animateOutAndHide(document.getElementById("user-dropdown"), { timeoutMs: 120 });
-};
+const closeUserDropdown = () => { userDropdownOpen = false; animateOutAndHide(document.getElementById("user-dropdown"), { timeoutMs: 120 }); };
 
 document.addEventListener("click", (e) => {
   const stabBtn = e.target.closest("[data-stats-tab]");
@@ -394,11 +394,7 @@ document.addEventListener("click", (e) => {
   const ltabBtn = e.target.closest("[data-learning-tab]");
   if (ltabBtn) { closeUserDropdown(); return navigate("learning", { tab: ltabBtn.dataset.learningTab }); }
   const routeBtn = e.target.closest("[data-route]");
-  if (routeBtn) {
-    closeUserDropdown();
-    closeAppearanceDrawer(appearanceMenu);
-    navigate(routeBtn.dataset.route);
-  }
+  if (routeBtn) { closeUserDropdown(); closeAppearanceDrawer(appearanceMenu); navigate(routeBtn.dataset.route); }
   if (e.target.closest(".qs-tab-btn, .learn-top-tab, .admin-sub-btn")) scrollActiveTabsIntoView(document);
 });
 bindFloatingDismiss({
@@ -406,22 +402,18 @@ bindFloatingDismiss({
   getPopover: () => document.getElementById("user-dropdown"),
   getAnchor: () => userMenuWrap,
   onClose: closeUserDropdown,
-  scroll: false,
-  resize: false
+  scroll: false, resize: false
 });
 bindFloatingDismiss({
   isOpen: () => Boolean(appearanceMenu && !appearanceMenu.hidden && !appearanceMenu.classList.contains("is-leaving")),
   getPopover: () => appearanceMenu,
   isInside: (t) => Boolean(t instanceof Element && (t.closest("#appearance-btn") || t.closest("#btn-imm-theme"))),
   onClose: () => closeAppearanceDrawer(appearanceMenu),
-  scroll: false,
-  resize: false
+  scroll: false, resize: false
 });
 const goHomeEl = document.getElementById("go-home");
 goHomeEl.addEventListener("click", () => navigate("banks"));
-goHomeEl.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate("banks"); }
-});
+goHomeEl.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate("banks"); } });
 focusBackBtn?.addEventListener("click", () => navigate(focusBackTarget));
 document.getElementById("appearance-btn")?.addEventListener("click", (e) => {
   e.stopPropagation();
@@ -434,14 +426,9 @@ document.getElementById("appearance-btn")?.addEventListener("click", (e) => {
 const { openAccountModal } = initAuthModal({
   userModal,
   onAfterLogin: async () => {
-    await refreshAuth(true);
-    await refreshBanks(true);
+    await refreshAuth(true); await refreshBanks(true);
     showToast(appState.isAdmin ? "管理员登录成功" : "登录成功，已启用云端同步", "ok");
-    if (!(await maybeAutoResumeActiveExam(navigate))) {
-      renderCurrentView();
-      checkUnreadUpdates();
-      prefetchActiveBank();
-    }
+    if (!(await maybeAutoResumeActiveExam(navigate))) { renderCurrentView(); checkUnreadUpdates(); prefetchActiveBank(); }
   }
 });
 
@@ -450,6 +437,15 @@ const syncRouteFromHash = () => { const { route, params } = parseHashLocation(lo
 const bootstrap = async () => {
   window.addEventListener("qs-auth-session-changed", () => location.reload());
   initClientTelemetry(); initClientRum(); startSessionHeartbeat(); initSystemAndDisclaimerModals(); initGlobalModalDismiss(); initGlobalHelpers(); initNativeControlEnhancers();
+  initServiceUnavailableMonitor({
+    getState: () => appState,
+    onMaintenanceTriggered: (d) => {
+      if (!appState.siteInfo) appState.siteInfo = { securityPublic: {} };
+      appState.siteInfo.securityPublic = { ...(appState.siteInfo.securityPublic || {}), maintenance: { enabled: true, readonly: false, title: d?.title || "系统正在升级维护", message: d?.msg || "系统正在维护升级，请稍后再试", eta: d?.eta || "", startedAt: d?.startedAt || "" } };
+      applySiteInfo(appState.siteInfo, appState.isAdmin); renderCurrentView();
+    },
+    onRecovered: async ({ upgraded } = {}) => { if (upgraded && !document.body.classList.contains("focus-mode")) return location.reload(); await refreshSiteInfo(true); renderCurrentView(); }
+  });
   initMobileTabbar({ onSelectRoute: (route) => navigate(route) });
   initUserCloudSync();
   initAppearanceControl(appearanceMenu);
@@ -457,10 +453,7 @@ const bootstrap = async () => {
   if (diagBtn) diagBtn.onclick = openDiagnosticsLazy;
   scheduleIdleTask(() => {
     void import("./features/shell/diagnostics.js").then((m) => m.initDiagnostics()).catch(() => {});
-    void import("./features/easter/easter-eggs.js").then((m) => m.initEasterEggs({
-      onSkinsUnlocked: () => refreshAppearanceMenu(appearanceMenu),
-      onApplyTheme: () => applyAppearance(true, appearanceMenu)
-    })).catch(() => {});
+    void import("./features/easter/easter-eggs.js").then((m) => m.initEasterEggs({ onSkinsUnlocked: () => refreshAppearanceMenu(appearanceMenu), onApplyTheme: () => applyAppearance(true, appearanceMenu) })).catch(() => {});
   }, 300);
 
   const { route: initialRoute } = parseHashLocation(location.hash, VALID_ROUTES);
@@ -492,5 +485,6 @@ const bootstrap = async () => {
 
 bootstrap().catch((err) => {
   clearBootDatasetAttrs();
+  window.dispatchEvent(new CustomEvent("qs:service-unavailable", { detail: { status: Number(err?.status || 503), data: { msg: err?.message || "服务暂时不可用，正在自动重试连接…" } } }));
   appMain.innerHTML = `<div class="panel"><p class="muted-text">初始化失败：${escapeHtml(err.message)}</p></div>`;
 });

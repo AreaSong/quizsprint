@@ -68,6 +68,7 @@ const AUDIT_ACTIONS = {
   "security.kick_all": ["全员应急强制下线", "danger"],
   "security.policy_update": ["更新安全风控策略", "warn"],
   "security.quick_action": ["执行风控一键处置", "danger"],
+  "service.mode_change": ["切换全站服务运行状态", "danger"],
   "session.revoke": ["强制踢出在线设备", "danger"],
   "site.feature_policy": ["更新全站默认策略", "warn"],
   "site.update": ["更新站点基础设置", "warn"],
@@ -119,7 +120,7 @@ const ACTION_GROUPS = [
   { value: "session", label: "在线会话", prefixes: ["session."] },
   { value: "bank", label: "题库与试题", prefixes: ["bank.", "question.", "wrong_stats."] },
   { value: "exam", label: "考试管理", prefixes: ["exam."] },
-  { value: "system", label: "系统与灾备", prefixes: ["system.", "site.", "backup.", "db.", "apikey.", "feedback.", "content_update.", "todo.", "maintenance.", "message."] }
+  { value: "system", label: "系统与灾备", prefixes: ["system.", "site.", "service.", "backup.", "db.", "apikey.", "feedback.", "content_update.", "todo.", "maintenance.", "message."] }
 ];
 
 const describeAuditAction = (action = "") => {

@@ -1,5 +1,35 @@
 # QuizSprint 运维手册
 
+## 服务运行状态控制与反代 502/503 静态兜底
+
+1. **应用内一键控制（Node 进程在线）**：超级管理员可在「系统与维护 → 更新与灾备」顶部的「服务可用性控制（对外访问总闸）」卡片（或安全中心防护策略）一键切换三态：
+   - **正常运行**：全站正常开放；
+   - **只读保护**：学员可浏览查题，所有写接口与提交返回 `503`，适合备份与核验；
+   - **停服维护**：非超管直接进入专属升级维护页（展示自定义标题、说明、预计恢复时间与自动探测恢复，并保留管理员登录入口），全部业务与油猴接口返回 `503`，仅超管可正常操作。
+2. **反代静态兜底（Node 进程重启或彻底停机期间零 `502 Bad Gateway`）**：
+   仓库内置完全零外部依赖的单文件兜底页 `public/maintenance.html`（自适应本地深浅主题，并持续轮询 `/health?probe=1` 恢复后自动跳回）。在线上 Nginx / Caddy 反代中配置以下规则即可：
+
+   ```nginx
+   # Nginx / 宝塔 / 1Panel（置于站点 server {} 内）
+   error_page 502 503 504 /maintenance.html;
+   location = /maintenance.html {
+     root /path/to/QuizSprint/public;
+     internal;
+   }
+   ```
+
+   ```caddyfile
+   # Caddy（置于站点块内）
+   handle_errors {
+     @unavailable expression {err.status_code} in [502, 503, 504]
+     handle @unavailable {
+       root * /path/to/QuizSprint/public
+       rewrite * /maintenance.html
+       file_server
+     }
+   }
+   ```
+
 ## 备份与告警
 
 1. 在「系统与维护 → 更新与灾备」启用定时备份。需要恢复配图时选择 `.qsbak`。把需要保留的快照复制到独立、访问受限的存储，对复制件计算并核验 SHA-256。快照含账号及站点数据，按生产数据保管。

@@ -28,6 +28,18 @@
     if (s && s.reducedMotion) root.dataset.reducedMotion = "1";
     root.style.colorScheme = sch;
 
+    if (a === "custom" && s && s.customCss) {
+      const cc = s.customCss;
+      [
+        ["--accent", cc.accent], ["--accent-2", cc.accent2], ["--accent-hover", cc.accentHover],
+        ["--accent-soft", cc.accentSoft], ["--accent-fg", cc.accentFg], ["--accent-ink", "#ffffff"],
+        ["--qs-logo-start", cc.logoStart], ["--qs-logo-end", cc.logoEnd], ["--qs-logo-foreground", "#ffffff"]
+      ].forEach(([k, v]) => { if (v) root.style.setProperty(k, v); });
+    }
+
+    // 停服维护态由服务端在 <html> 直出 data-qs-maint="1"，首帧 0ms 跳过业务路由壳层与骨架屏防闪烁
+    if (root.dataset.qsMaint === "1") return;
+
     // 0ms 首帧路由与壳层状态预同步（消灭顶栏错位高亮、沉浸态顶栏闪现与管理子栏跳动）
     const rawHash = String(location.hash || "").replace(/^#/, "");
     const isExamRoom = rawHash.startsWith("exam=");
@@ -46,15 +58,6 @@
       const tier = hint.isAdmin ? "super" : "scoped";
       root.dataset.bootCanAdmin = tier;
       if (adminR[bootRoute]) root.dataset.bootAdmin = tier;
-    }
-
-    if (a === "custom" && s && s.customCss) {
-      const cc = s.customCss;
-      [
-        ["--accent", cc.accent], ["--accent-2", cc.accent2], ["--accent-hover", cc.accentHover],
-        ["--accent-soft", cc.accentSoft], ["--accent-fg", cc.accentFg], ["--accent-ink", "#ffffff"],
-        ["--qs-logo-start", cc.logoStart], ["--qs-logo-end", cc.logoEnd], ["--qs-logo-foreground", "#ffffff"]
-      ].forEach(([k, v]) => { if (v) root.style.setProperty(k, v); });
     }
 
     // 0ms 零白屏：在 HTML 解析出 #app-main 瞬间（早于 app.js 模块依赖下载）即注入贴合路由布局的轻量专属骨架

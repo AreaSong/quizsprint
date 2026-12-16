@@ -160,7 +160,11 @@ export const buildPolicyCardsHtml = (p, totpState) => {
           ${chip({ id: "sp-mt-en", label: "紧急维护模式（仅管理员可访）", checked: p.maintenance.enabled })}
           ${chip({ id: "sp-mt-ro", label: "只读保护模式", checked: p.maintenance.readonly })}
         </div>
-        <input id="sp-mt-msg" value="${escapeHtml(p.maintenance.message || "")}" placeholder="维护模式提示文案" maxlength="160">
+        <div class="row-gap" style="flex-wrap:wrap;">
+          <input id="sp-mt-title" value="${escapeHtml(p.maintenance.title || "系统正在升级维护")}" placeholder="维护页主标题" maxlength="60" style="flex:1;min-width:150px;">
+          <input id="sp-mt-eta" value="${escapeHtml(p.maintenance.eta || "")}" placeholder="预计恢复时间（可选，如 2026-12-16 22:00）" maxlength="40" style="flex:1;min-width:160px;">
+        </div>
+        <input id="sp-mt-msg" value="${escapeHtml(p.maintenance.message || "")}" placeholder="维护模式提示文案" maxlength="200">
       </section>
 
       <section class="sec-card">
@@ -242,6 +246,8 @@ export const collectPolicyPayload = (host) => ({
   maintenance: {
     enabled: host.querySelector("#sp-mt-en").checked,
     readonly: host.querySelector("#sp-mt-ro").checked,
+    title: host.querySelector("#sp-mt-title")?.value.trim() || "系统正在升级维护",
+    eta: host.querySelector("#sp-mt-eta")?.value.trim() || "",
     message: host.querySelector("#sp-mt-msg").value.trim()
   },
   webhook: {

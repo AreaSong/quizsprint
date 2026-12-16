@@ -24,7 +24,7 @@ import { startRemoteTodoSyncScheduler, tryProxyRemoteTodo } from "./lib/services
 import { resolveScopedApiKeyFromReq } from "./lib/stores/scoped-key-store.mjs";
 import { enforceRequestSecurity } from "./lib/services/security-guard.mjs";
 import { enforceActiveExamLock } from "./lib/services/exam-security.mjs";
-import { notifySecurityWebhook } from "./lib/services/security-policy.mjs";
+import { getSecurityPolicy, notifySecurityWebhook } from "./lib/services/security-policy.mjs";
 import { getSiteConfig } from "./lib/stores/site-store.mjs";
 import { createStaticFileHandler } from "./lib/core/static-server.mjs";
 import { createStore } from "./lib/stores/store.mjs";
@@ -221,6 +221,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === "GET") {
       const rel = url.pathname === "/" || url.pathname === "/admin" ? "index.html" : url.pathname.replace(/^\/+/, "");
+      req._qsMaintLock = Boolean(getSecurityPolicy(DATA_DIR).maintenance?.enabled && !isAdminRequest(req, userStore.getApiKey(), userStore));
       if (serveSafeFile(PUBLIC_DIR, rel, req, res)) return;
       serveSafeFile(PUBLIC_DIR, "index.html", req, res);
       return;

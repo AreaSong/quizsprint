@@ -210,6 +210,11 @@ const rawFetchJson = async (url, fetchOpts, silent) => {
       const err = new Error(data.msg || `请求失败 (${res.status})`);
       err.status = res.status;
       err.data = data;
+      if (typeof window !== "undefined" && (res.status === 502 || res.status === 503 || res.status === 504)) {
+        if (!silent || data.maintenance) {
+          window.dispatchEvent(new CustomEvent("qs:service-unavailable", { detail: { status: res.status, data, url } }));
+        }
+      }
       throw err;
     }
     return data;

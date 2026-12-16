@@ -331,8 +331,12 @@ export const renderAnnouncementBar = (info, { isAdmin = false } = {}) => {
   const dismissKey = viewerStorageKey(DISMISS_BAR_KEY, viewer.viewerId);
 
   const maint = info?.securityPublic?.maintenance || {};
+  if (maint.enabled && !isAdmin) {
+    if (!bar.hidden) animateOutAndHide(bar, { timeoutMs: 120, onDone: () => { if (bar.hidden) { bar.classList.remove("is-urgent", "is-important", "is-warn", "is-info"); barText.innerHTML = ""; } } });
+    return;
+  }
   const maintMsg = maint.enabled
-    ? `维护模式：${maint.message || "系统正在维护升级，请稍后再试"}${isAdmin ? "（当前为管理员视角，不受限制）" : ""}`
+    ? `停服维护中：${maint.title || "系统正在升级维护"}${maint.eta ? `（预计恢复 ${maint.eta}）` : ""} · 当前仅超管可访问`
     : (maint.readonly ? `只读保护模式：当前暂不允许修改或提交${isAdmin ? "（管理员不受限制）" : ""}` : "");
 
   const items = Array.isArray(info?.announcements) ? info.announcements : [];
@@ -343,8 +347,9 @@ export const renderAnnouncementBar = (info, { isAdmin = false } = {}) => {
     bar.classList.add(maint.enabled ? "is-urgent" : "is-warn");
     barText.innerHTML = `
       <span class="ann-bar-main">
-        <span class="ann-bar-pill">${maint.enabled ? "系统维护" : "只读保护"}</span>
+        <span class="ann-bar-pill">${maint.enabled ? "停服维护" : "只读保护"}</span>
         <span class="ann-bar-txt">${escapeHtml(maintMsg)}</span>
+        ${isAdmin ? '<button type="button" class="ann-bar-link" data-route="system">管理服务状态 →</button>' : ""}
         ${items.length ? `<button type="button" class="ann-bar-link" id="ann-bar-more">站点通告 (${items.length})</button>` : ""}
       </span>
     `;

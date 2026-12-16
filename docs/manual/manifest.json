@@ -165,7 +165,7 @@
         {
           "slug": "admin/system-and-ops",
           "title": "系统与维护：首装、通告、灾备与更新",
-          "summary": "首次部署向导、4 级通告治理、定时热备份与应急快照、反馈诊断与在线更新。",
+          "summary": "首次部署向导、服务可用性总闸与维护兜底页、4 级通告治理、定时热备份、反馈诊断与在线更新。",
           "file": "admin/system-and-ops.md",
           "role": "super_admin"
         }

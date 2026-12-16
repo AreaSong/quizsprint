@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>系统升级维护中 · QuizSprint</title>
+  <style>
+    :root {
+      --bg: #f6f8fc;
+      --card: rgba(255, 255, 255, 0.92);
+      --soft: #eef2f8;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --line: rgba(15, 23, 42, 0.1);
+      --accent: #2b5ce6;
+      --accent-soft: rgba(43, 92, 230, 0.11);
+      --warn: #d97706;
+      --warn-soft: rgba(217, 119, 6, 0.12);
+      --ok: #15803d;
+      --ok-soft: rgba(21, 128, 61, 0.12);
+      --shadow: 0 24px 60px -24px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+    html[data-scheme="paper"] {
+      --bg: #f4f1ea;
+      --card: rgba(252, 250, 245, 0.94);
+      --soft: #ebe6db;
+      --line: rgba(68, 56, 39, 0.12);
+    }
+    html[data-scheme="dark"] {
+      --bg: #0b1120;
+      --card: rgba(17, 25, 40, 0.88);
+      --soft: rgba(30, 41, 59, 0.72);
+      --ink: #f1f5f9;
+      --muted: #94a3b8;
+      --line: rgba(148, 163, 184, 0.16);
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.14);
+      --ok: #4ade80;
+      --ok-soft: rgba(74, 222, 128, 0.14);
+      --shadow: 0 28px 70px -24px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(148, 163, 184, 0.08);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background:
+        radial-gradient(640px 380px at 15% 12%, var(--accent-soft), transparent 72%),
+        radial-gradient(560px 360px at 88% 86%, var(--warn-soft), transparent 74%),
+        var(--bg);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 520px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 32px 30px 26px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
+      animation: riseIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes riseIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; }
+    .brand svg { width: 34px; height: 34px; flex: none; border-radius: 9px; }
+    .brand-name { font-size: 0.98rem; font-weight: 700; letter-spacing: -0.01em; }
+    .brand-sub { display: block; font-size: 0.72rem; color: var(--muted); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 5px 11px; border-radius: 999px;
+      font-size: 0.75rem; font-weight: 600;
+      background: var(--warn-soft); color: var(--warn);
+    }
+    .pill.is-ok { background: var(--ok-soft); color: var(--ok); }
+    .dot {
+      width: 7px; height: 7px; border-radius: 50%; background: currentColor;
+      box-shadow: 0 0 0 0 currentColor;
+      animation: pulse 1.9s ease-out infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent); }
+      70% { box-shadow: 0 0 0 8px transparent; }
+      100% { box-shadow: 0 0 0 0 transparent; }
+    }
+    h1 { margin: 0 0 10px; font-size: 1.42rem; line-height: 1.35; letter-spacing: -0.015em; }
+    .desc { margin: 0; font-size: 0.92rem; line-height: 1.7; color: var(--muted); white-space: pre-wrap; }
+    .meta-box {
+      margin-top: 18px; padding: 12px 14px; border-radius: 12px;
+      background: var(--soft); border: 1px solid var(--line);
+      display: flex; flex-direction: column; gap: 6px; font-size: 0.8125rem;
+    }
+    .meta-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .meta-k { color: var(--muted); }
+    .meta-v { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .actions {
+      margin-top: 22px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .btn {
+      appearance: none; border: 1px solid var(--line); border-radius: 10px;
+      padding: 9px 16px; font: inherit; font-size: 0.85rem; font-weight: 600;
+      cursor: pointer; background: var(--card); color: var(--ink);
+      transition: transform 120ms ease, border-color 140ms ease, background-color 140ms ease;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn:active { transform: scale(0.98); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    .btn.primary:hover { filter: brightness(1.06); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .admin-link {
+      font-size: 0.78rem; color: var(--muted); text-decoration: none;
+      padding: 6px 4px; transition: color 140ms ease;
+    }
+    .admin-link:hover { color: var(--accent); }
+    .preview-bar {
+      margin-bottom: 14px; padding: 7px 11px; border-radius: 9px;
+      background: var(--accent-soft); color: var(--accent);
+      font-size: 0.76rem; font-weight: 600; text-align: center;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .wrap, .dot { animation: none !important; }
+      .btn { transition: none !important; }
+    }
+    @media (max-width: 520px) {
+      .wrap { padding: 24px 20px 20px; border-radius: 16px; }
+      h1 { font-size: 1.24rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap" role="main" aria-live="polite">
+    <div id="preview-bar" class="preview-bar" hidden>维护页预览模式（仅展示效果，不会自动跳转）</div>
+    <div class="head">
+      <div class="brand">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" aria-hidden="true">
+          <defs>
+            <linearGradient id="m-bg" x1="0%" y1="65%" x2="100%" y2="25%">
+              <stop offset="0%" stop-color="#2b5ce6"/>
+              <stop offset="100%" stop-color="#6366f1"/>
+            </linearGradient>
+          </defs>
+          <rect width="256" height="256" rx="71" fill="url(#m-bg)"/>
+          <path fill="#ffffff" d="M202 124 C204 80 169 43.5 124.5 43.5 C80.5 43.5 44.5 79.5 44.5 124 C44.5 148.5 55.8 169.5 75 184 C76 185 77.2 184.8 79 184.3 L126 169.5 Q128 168.7 129.3 170.5 L151.7 199 Q156 203.8 160.4 198.6 L234 115.2 L159.8 158.7 Q158.1 160 156.5 158.1 L144.7 144.5 Q141.1 139.9 136 142.8 L98.6 162.8 Q97.4 163.4 96 162.5 C82.3 153.8 74.5 139.5 74.5 123 C74.5 94.9 96.9 73 124.5 73 C152.3 73 173 94.8 173 122 C173 130.7 171 137.9 167 144 Z"/>
+        </svg>
+        <div>
+          <span class="brand-name" id="m-site-name">QuizSprint</span>
+          <span class="brand-sub">服务状态通知</span>
+        </div>
+      </div>
+      <span class="pill" id="m-pill"><span class="dot" aria-hidden="true"></span><span id="m-pill-txt">系统维护中</span></span>
+    </div>
+
+    <h1 id="m-title">系统正在升级维护</h1>
+    <p class="desc" id="m-desc">服务端正在进行版本升级、配置更新或短时重启，您的账号与学习进度均已安全保存。恢复后页面将自动重新进入。</p>
+
+    <div class="meta-box">
+      <div class="meta-row" id="m-eta-row" hidden>
+        <span class="meta-k">预计恢复时间</span>
+        <span class="meta-v" id="m-eta">-</span>
+      </div>
+      <div class="meta-row">
+        <span class="meta-k">实时连接状态</span>
+        <span class="meta-v" id="m-probe">正在自动检测服务恢复状态…</span>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button type="button" id="m-retry" class="btn primary">立即检测恢复</button>
+      <a href="/#system" class="admin-link" id="m-admin-link">我是管理员 · 前往后台</a>
+    </div>
+  </main>
+
+  <script>
+    (() => {
+      // 同步用户本地浅色/护眼/深色偏好，避免重启兜底页突兀闪白
+      try {
+        const s = JSON.parse(localStorage.getItem("as_qb_v2_settings") || "null");
+        const darkT = { dark: 1, midnight: 1, "deep-emerald": 1, chalkboard: 1, terminal: 1, gilded: 1 };
+        const pref = s && s.theme;
+        const isDark = pref === "auto"
+          ? Boolean(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)
+          : (pref ? Boolean(darkT[pref]) : Boolean(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches));
+        if (isDark) document.documentElement.dataset.scheme = "dark";
+        else if (pref === "paper" || pref === "sage" || (s && s.eyeCare)) document.documentElement.dataset.scheme = "paper";
+      } catch {}
+
+      const qs = new URLSearchParams(location.search);
+      const isPreview = qs.get("preview") === "1";
+      const titleEl = document.getElementById("m-title");
+      const descEl = document.getElementById("m-desc");
+      const etaRow = document.getElementById("m-eta-row");
+      const etaEl = document.getElementById("m-eta");
+      const pillEl = document.getElementById("m-pill");
+      const pillTxt = document.getElementById("m-pill-txt");
+      const probeEl = document.getElementById("m-probe");
+      const retryBtn = document.getElementById("m-retry");
+      const siteNameEl = document.getElementById("m-site-name");
+
+      const applyText = ({ siteName, title, message, eta }) => {
+        if (siteName) siteNameEl.textContent = siteName;
+        if (title) titleEl.textContent = title;
+        if (message) descEl.textContent = message;
+        if (eta) { etaEl.textContent = eta; etaRow.hidden = false; }
+      };
+
+      if (isPreview) {
+        document.getElementById("preview-bar").hidden = false;
+        applyText({ title: qs.get("title"), message: qs.get("msg"), eta: qs.get("eta") });
+        probeEl.textContent = "预览模式 · 自动轮询已暂停";
+        retryBtn.textContent = "关闭预览";
+        retryBtn.onclick = () => { if (history.length > 1) history.back(); else location.href = "/"; };
+        return;
+      }
+
+      let attempts = 0;
+      let timer = null;
+      let checking = false;
+
+      const syncLiveMaintenanceCopy = async () => {
+        try {
+          const r = await fetch("/api/site/info", { cache: "no-store" });
+          if (!r.ok) return;
+          const d = await r.json();
+          const mt = d && d.securityPublic && d.securityPublic.maintenance;
+          applyText({
+            siteName: d && d.siteConfig && d.siteConfig.siteName,
+            title: mt && mt.title,
+            message: mt && mt.message,
+            eta: mt && mt.eta
+          });
+        } catch {}
+      };
+
+      const scheduleNext = (ms) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => { void probe(); }, ms);
+      };
+
+      const probe = async (manual = false) => {
+        if (checking) return;
+        checking = true;
+        attempts += 1;
+        retryBtn.disabled = true;
+        probeEl.textContent = manual ? "正在手动检测服务状态…" : `第 ${attempts} 次自动检测服务状态…`;
+        try {
+          const r = await fetch(`/health?probe=1&_t=${Date.now()}`, { cache: "no-store" });
+          if (r.ok) {
+            const d = await r.json().catch(() => ({}));
+            if (d && d.ok && !d.maintenance) {
+              pillEl.classList.add("is-ok");
+              pillTxt.textContent = "服务已恢复";
+              probeEl.textContent = "连接已恢复，正在为您重新进入系统…";
+              setTimeout(() => {
+                if (location.pathname.endsWith("/maintenance.html")) location.replace("/");
+                else location.reload();
+              }, 450);
+              return;
+            }
+            if (d && d.maintenance) {
+              pillTxt.textContent = "管理员维护中";
+              probeEl.textContent = "服务在线，当前处于管理员维护模式，解除后将自动进入";
+              await syncLiveMaintenanceCopy();
+              retryBtn.disabled = false;
+              scheduleNext(5000);
+              return;
+            }
+          }
+          probeEl.textContent = "服务仍在升级重启中，5 秒后自动重试…";
+        } catch {
+          probeEl.textContent = "服务重启连接中，稍后自动重试…";
+        } finally {
+          checking = false;
+          if (!pillEl.classList.contains("is-ok")) retryBtn.disabled = false;
+        }
+        scheduleNext(Math.min(8000, 3000 + Math.min(attempts, 5) * 1000));
+      };
+
+      retryBtn.addEventListener("click", () => { void probe(true); });
+      void probe(false);
+    })();
+  </script>
+</body>
+</html>

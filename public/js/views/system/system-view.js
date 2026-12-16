@@ -7,27 +7,10 @@ import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { triggerOneShotAnimation } from "../../ui/motion.js";
 import { renderPaneHtml, renderTabsHtml } from "../../ui/surfaces.js";
 import { bindApiExamples, buildApiKeyCardHtml } from "./system-api-examples.js";
-import {
-  bindFeaturePolicyCard,
-  bindSiteConfigCard,
-  buildFeaturePolicyCardHtml,
-  buildSiteConfigCardHtml
-} from "./system-extra-cards.js";
-import {
-  bindFeedbackInboxCard,
-  bindServerErrorsCard,
-  buildFeedbackInboxCardHtml,
-  buildServerErrorsCardHtml
-} from "./system-feedback-card.js";
-import {
-  bindAutoBackupCard,
-  buildAutoBackupCardHtml,
-  buildDbManualCardHtml,
-  buildUpdateCardHtml,
-  formatBytes,
-  formatLiveUptime,
-  pollUntilReady
-} from "./system-ops-cards.js";
+import { bindFeaturePolicyCard, bindSiteConfigCard, buildFeaturePolicyCardHtml, buildSiteConfigCardHtml } from "./system-extra-cards.js";
+import { bindFeedbackInboxCard, bindServerErrorsCard, buildFeedbackInboxCardHtml, buildServerErrorsCardHtml } from "./system-feedback-card.js";
+import { bindAutoBackupCard, buildAutoBackupCardHtml, buildDbManualCardHtml, buildUpdateCardHtml, formatBytes, formatLiveUptime, pollUntilReady } from "./system-ops-cards.js";
+import { bindServiceControlCard, buildServiceControlCardHtml } from "./system-service-card.js";
 
 const VALID_TABS = ["ops", "site", "feedback", "api"];
 
@@ -54,7 +37,7 @@ export const renderSystemView = async (container, ctx) => {
   let dbStats = {};
   let apiKey = "";
   let siteConfig = {};
-  let siteMaintenance = null;
+  let siteMaintenance = ctx.siteInfo?.securityPublic?.maintenance || null;
   let featurePolicy = {};
   let featureOrgOverrides = {};
   let featureOrgNames = {};
@@ -97,10 +80,11 @@ export const renderSystemView = async (container, ctx) => {
     if (!fresh && loadedTabs.has(tab)) return;
     const reqOpts = { fresh, signal };
     if (tab === "ops") {
-      const [st, db, bakRes] = await Promise.all([
+      const [st, db, bakRes, siteRes] = await Promise.all([
         apiRequest("/api/admin/system/status", reqOpts),
         apiRequest("/api/admin/db/stats", reqOpts),
-        apiRequest("/api/admin/backups", reqOpts)
+        apiRequest("/api/admin/backups", reqOpts),
+        apiRequest("/api/site/info", reqOpts).catch(() => null)
       ]);
       if (signal.aborted) return;
       statusData = st; syncUptimeAnchor(st.uptimeSeconds);
@@ -109,6 +93,7 @@ export const renderSystemView = async (container, ctx) => {
         ctx.onUpdateProbeChanged?.(st.updateProbe);
       }
       dbStats = db; backupOverview = bakRes;
+      if (siteRes?.securityPublic?.maintenance) siteMaintenance = siteRes.securityPublic.maintenance;
     } else if (tab === "site") {
       const [siteRes, fpolRes] = await Promise.all([
         apiRequest("/api/site/info", reqOpts),
@@ -228,6 +213,7 @@ export const renderSystemView = async (container, ctx) => {
     let innerHtml = "";
     if (sysTab === "ops") {
       innerHtml = `
+        ${buildServiceControlCardHtml(siteMaintenance)}
         <div class="sys-grid sys-ops-grid">
           <div class="sys-col-stack">
             ${buildUpdateCardHtml(statusData, checkResult, outputText)}
@@ -260,6 +246,11 @@ export const renderSystemView = async (container, ctx) => {
     };
 
     if (!hasSubbarSlot) bind("#sys-refresh-btn", "click", handleRefresh);
+    bindServiceControlCard(container, {
+      maintenance: siteMaintenance,
+      signal: pSig,
+      onUpdated: (nextMt) => { siteMaintenance = nextMt; renderPage(); }
+    });
     container.querySelectorAll("button[data-systab]").forEach((b) => b.addEventListener("click", async () => {
       const next = b.dataset.systab || "ops";
       if (!VALID_TABS.includes(next) || next === sysTab) return;

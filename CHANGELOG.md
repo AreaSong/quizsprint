@@ -6,6 +6,9 @@
 ## [2.0.0] - 2026-12-07 00:13:52
 
 ### 全站大重构与体验焕新
+- **[2026-12-16 21:13:10] [仅管理] 上线三层升级维护不可用页与管理员「服务可用性总闸」一键控制**：
+  - [仅管理] **管理员服务状态一键总闸**：新增 `PUT /api/admin/service-mode`（自动记录 `service.mode_change` 中文审计日志）并扩展维护策略模型（新增 `title` 主标题、`eta` 预计恢复时间与 `startedAt` 起始时间，同步至 `/health?probe=1` 轻量状态透出）；在「系统与维护 → 更新与灾备」顶部新增「服务可用性控制」卡片，支持一键切换 **正常运行 / 只读保护 / 停服维护**、快捷场景预设、东八区预计恢复时间选择、**一键预览维护页**及 Nginx/Caddy 反代 502/503 静态兜底配置复制，与安全中心实时单源头同步。
+  - **三层无缝维护与重连体验**：新增零外部依赖单文件静态兜底页 `public/maintenance.html`（自适应浅色/护眼/深色主题，自动轮询 `/health?probe=1` 并在服务恢复且退出维护后自动重进，供反代零 `502` 兜底）；新增应用内 `public/js/features/shell/service-status-overlay.js`，停服维护期间为非管理员展示精致全屏维护落地页（保留管理员登录入口与自动恢复检测），在线学员遇到升级重启 `502/503/504` 时平滑弹出自动重连遮罩且完整保留当前页面草稿。
 - **[2026-12-16 20:52:30] [仅管理] Prompt v1.0.0 最终措辞精修并正式冻结**：在 [device-prompt.mjs](./lib/services/device-prompt.mjs) 与 [device-profile-prompts.js](./public/js/views/users/device-profile-prompts.js) 开头增补总优先级原则（准确性、不虚构与合法 JSON 优先于候选数量与字数）、收紧高置信度判定（要求明确型号标识与其他核心证据一致且无重大未解释矛盾）、修正内存分档近似值双向误差表述，并统一 `riskNote` 四态前缀与技术特征/安全风险区分规范，同步补齐单测断言。
 - **[2026-12-16 20:23:43] [仅管理] 设备建档工程体系闭环升级（Prompt v1.0.0 最终 6 条规范、人工确认锁定防覆盖、识别历史版本与批量漏报一键重试）**：
   - **Prompt v1.0.0 最终 6 条规范化收口与 Schema 强校验**：在 [device-prompt.mjs](./lib/services/device-prompt.mjs) 与 [device-profile-prompts.js](./public/js/views/users/device-profile-prompts.js) 补齐第 12~17 条规则（候选匹配度三级细则、官方标准化机型命名、联网核实来源可追溯、风险四态区分、联网搜索隐私最小化与批量输出预算控制）；后端 `device-intel.mjs` 扩充常见 NVIDIA RTX 30/40 系 PCI ID 本地解码并升级 Schema 强校验（拦截模板占位符入库、归一化 `category` 枚举、剔除重复/占位候选与非标量字段）。
