@@ -247,6 +247,7 @@ const SAFE_LIGHTBOX_URL_RE = /^(?:\/(?:uploads|api\/admin\/todo\/assets|api\/doc
 export const openImageLightbox = (src, alt = "", { signal } = {}) => {
   const cleanSrc = String(src || "").trim();
   if (!cleanSrc || !SAFE_LIGHTBOX_URL_RE.test(cleanSrc) || signal?.aborted) return;
+  const isDocShot = cleanSrc.startsWith("/api/docs/asset/");
   const backdrop = document.createElement("div");
   backdrop.className = "modal-backdrop";
   backdrop.innerHTML = `
@@ -255,10 +256,10 @@ export const openImageLightbox = (src, alt = "", { signal } = {}) => {
         <h3 style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60vw;">${escapeHtml(alt || "试题配图预览")}</h3>
         <div class="row-gap" style="gap:6px;">
           <button type="button" class="btn ghost tiny js-lb-zoom">原图尺寸</button>
-          <button type="button" class="btn ghost tiny js-lb-close">关闭</button>
+          <button type="button" class="qs-modal-close js-lb-close" title="关闭 (Esc)" aria-label="关闭图片预览">${iconSvg("x", 16)}</button>
         </div>
       </div>
-      <div class="img-lightbox-stage">
+      <div class="img-lightbox-stage${isDocShot ? " is-doc-shot" : ""}">
         <img src="${escapeHtml(cleanSrc)}" alt="${escapeHtml(alt || "试题配图预览")}" decoding="async">
       </div>
     </div>

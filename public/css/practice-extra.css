@@ -136,7 +136,7 @@ body.is-resizing, body.is-resizing * { cursor: col-resize !important; user-selec
 
 .img-lightbox-card {
   width: fit-content;
-  max-width: min(94vw, 1180px);
+  max-width: min(94vw, 1360px);
   max-height: 92vh;
   display: flex;
   flex-direction: column;
@@ -151,13 +151,21 @@ body.is-resizing, body.is-resizing * { cursor: col-resize !important; user-selec
   background: #ffffff;
   border: 1px solid var(--line);
 }
+.img-lightbox-stage.is-doc-shot {
+  padding: 0;
+  background: var(--surface-soft);
+  border-color: color-mix(in srgb, var(--line-strong) 80%, transparent);
+}
 .img-lightbox-stage img {
   display: block;
-  max-width: min(88vw, 1120px);
+  max-width: min(90vw, 1320px);
   max-height: calc(92vh - 96px);
   width: auto;
   height: auto;
   cursor: zoom-in;
+}
+.img-lightbox-stage.is-doc-shot img {
+  border-radius: 9px;
 }
 .img-lightbox-stage img.is-actual {
   max-width: none;
