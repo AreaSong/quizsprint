@@ -18,6 +18,7 @@
  */
 import { escapeHtml } from "../api.js";
 import { renderCheckboxHtml, renderSwitchHtml } from "./controls.js";
+import { iconSvg } from "./icons.js";
 import { animateOutAndHide, animateOutAndRemove, cancelPendingMotion, showAnimated } from "./motion.js";
 
 const renderSelectFieldHtml = (id, f) => `
@@ -125,13 +126,15 @@ export const openConfirmDialog = ({
     const backdrop = document.createElement("div");
     backdrop.className = "modal-backdrop";
     backdrop.innerHTML = `
-      <div class="modal-card" style="max-width:420px;">
+      <div class="modal-card modal-shell" style="max-width:432px;">
         <div class="modal-head">
           <h3>${escapeHtml(title)}</h3>
-          <button type="button" class="btn ghost tiny js-dlg-dismiss">关闭</button>
+          <button type="button" class="qs-modal-close js-dlg-dismiss" title="关闭 (Esc)" aria-label="关闭弹窗">${iconSvg("x", 16)}</button>
         </div>
-        ${message ? `<p class="muted-text" style="margin:4px 0 14px;line-height:1.65;white-space:pre-wrap;">${escapeHtml(message)}</p>` : ""}
-        <div class="modal-actions">
+        <div class="modal-body">
+          ${message ? `<p class="muted-text" style="margin:0;line-height:1.68;white-space:pre-wrap;">${escapeHtml(message)}</p>` : ""}
+        </div>
+        <div class="modal-foot" style="justify-content:flex-end;">
           ${cancelText ? `<button type="button" class="btn ghost js-dlg-no">${escapeHtml(cancelText)}</button>` : ""}
           <button type="button" class="btn ${danger ? "danger" : "primary"} js-dlg-yes">${escapeHtml(confirmText)}</button>
         </div>
@@ -171,15 +174,17 @@ export const openFormDialog = ({ title = "输入信息", description = "", field
     backdrop.className = "modal-backdrop";
     const widthPx = Math.max(360, Math.min(820, Number(maxWidth) || 460));
     backdrop.innerHTML = `
-      <div class="modal-card" style="max-width:${widthPx}px;">
+      <div class="modal-card modal-shell" style="max-width:${widthPx}px;">
         <div class="modal-head">
           <h3>${escapeHtml(title)}</h3>
-          <button type="button" class="btn ghost tiny js-dlg-cancel">取消</button>
+          <button type="button" class="qs-modal-close js-dlg-cancel" title="关闭 (Esc)" aria-label="关闭弹窗">${iconSvg("x", 16)}</button>
         </div>
-        ${description ? `<p class="muted-text" style="margin:0 0 10px;">${escapeHtml(description)}</p>` : ""}
-        <form class="stack-form js-dlg-form">
-          ${fields.map(renderFieldHtml).join("")}
-          <div class="modal-actions">
+        <form class="js-dlg-form">
+          <div class="modal-body stack-form">
+            ${description ? `<p class="muted-text" style="margin:0 0 4px;line-height:1.6;">${escapeHtml(description)}</p>` : ""}
+            ${fields.map(renderFieldHtml).join("")}
+          </div>
+          <div class="modal-foot" style="justify-content:flex-end;">
             <button type="button" class="btn ghost js-dlg-cancel">取消</button>
             <button type="submit" class="btn ${danger ? "danger" : "primary"}">${escapeHtml(submitText)}</button>
           </div>

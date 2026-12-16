@@ -1,6 +1,6 @@
 import { escapeHtml } from "../../api.js";
 import { shanghaiDayOfWeek, shanghaiToday } from "../../core/shanghai-time.js";
-import { renderVersionStageBadgeHtml } from "../../core/version-stage.js";
+import { parseVersionStage, renderVersionStageBadgeHtml } from "../../core/version-stage.js";
 import { renderSwitchHtml } from "../../ui/controls.js";
 import { iconSvg } from "../../ui/icons.js";
 import { formatUpdateDateTime } from "./update-notice.js";
@@ -100,6 +100,11 @@ export const highlightHtml = (safeHtml, q) => {
 
 export const formatInlineMd = (raw, q = "") => {
   const html = escapeHtml(raw)
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, url) => (
+      /^https?:\/\//i.test(url)
+        ? `<a class="cl-inline-link" href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`
+        : `<code class="cl-inline-code">${label}</code>`
+    ))
     .replace(/`([^`]+)`/g, '<code class="cl-inline-code">$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong class="cl-sub-strong">$1</strong>');
   return highlightHtml(html, q);
@@ -193,6 +198,7 @@ export const renderTimelineStageHtml = (versions, state) => {
     `
     : `
       <strong>v${escapeHtml(activeVer?.id || "")}</strong>
+      ${renderVersionStageBadgeHtml(activeVer?.id || "", { full: true })}
       ${activeVer?.date ? `<span class="muted-text" style="font-size:0.78rem;">发布于 ${escapeHtml(activeVer.date)}</span>` : ""}
       <span class="qs-tag">${baseItems.length} 项更新</span>
     `;
@@ -275,34 +281,45 @@ export const renderContentStageHtml = (updates = [], isAdmin = false) => `
   </div>
 `;
 
-export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount, autoPopup) => `
+const renderRailVersionItemHtml = (v, isLatest) => `
+  <button type="button" class="cl-rail-item js-cl-ver" data-ver="${escapeHtml(v.id)}">
+    <span class="cl-rail-ver">
+      <span class="cl-rail-ver-name">${isLatest ? '<span class="cl-rail-live-dot" title="当前最新版本" aria-hidden="true"></span>' : ""}<strong>v${escapeHtml(v.id)}</strong></span>
+      ${renderVersionStageBadgeHtml(v.id)}
+    </span>
+    <span class="cl-rail-sub">
+      <span>${v.date ? escapeHtml(v.date.slice(5)) : ""} · ${v.items.length} 项</span>
+      <span class="cl-rail-hit js-ver-hit" hidden></span>
+    </span>
+  </button>
+`;
+
+export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount, autoPopup) => {
+  const releaseVersions = versions.filter((v) => parseVersionStage(v.id).stage !== "alpha");
+  const alphaVersions = versions.filter((v) => parseVersionStage(v.id).stage === "alpha");
+  const latestId = versions[0]?.id || "";
+  const curVer = info?.version || "1.0.0-beta.1";
+  return `
   <div class="modal-card modal-shell cl-wide-modal">
     <div class="modal-head cl-modal-head">
       <div class="row-gap" style="gap:8px;flex:none;">
         <h3 style="margin:0;">版本与更新日志</h3>
-        <span class="qs-tag qs-tag--ok">v${escapeHtml(info?.version || "1.0.0-beta.1")}</span>
-        ${renderVersionStageBadgeHtml(info?.version || "1.0.0-beta.1", { full: true })}
+        <span class="qs-tag qs-tag--ok">v${escapeHtml(curVer)}</span>
+        ${renderVersionStageBadgeHtml(curVer, { full: true })}
       </div>
       <div class="row-gap cl-modal-head-right" style="gap:8px;flex:1;justify-content:flex-end;min-width:0;">
         <div class="cl-search-wrap">
+          <span class="cl-search-icon" aria-hidden="true">${iconSvg("search", 14)}</span>
           <input id="cl-search-q" type="text" autocomplete="off" placeholder="实时搜索全版本更新关键词…">
           <button type="button" id="cl-search-clear" class="cl-search-clear" title="清空搜索 (Esc)" aria-label="清空搜索" hidden>×</button>
         </div>
-        <button type="button" id="cl-close" class="qs-btn qs-btn--ghost qs-btn--sm" data-modal-close>关闭</button>
+        <button type="button" id="cl-close" class="qs-modal-close" data-modal-close title="关闭 (Esc)" aria-label="关闭版本与更新日志">${iconSvg("x", 16)}</button>
       </div>
     </div>
     <div class="cl-split-body">
       <aside class="cl-rail" aria-label="版本与更新目录">
-        <div class="cl-rail-group">版本记录</div>
-        ${versions.map((v, i) => `
-          <button type="button" class="cl-rail-item js-cl-ver" data-ver="${escapeHtml(v.id)}">
-            <span class="cl-rail-ver"><strong>v${escapeHtml(v.id)}</strong>${renderVersionStageBadgeHtml(v.id)}${i === 0 ? '<span class="qs-tag qs-tag--ok">最新</span>' : ""}</span>
-            <span class="cl-rail-sub">
-              <span>${v.date ? escapeHtml(v.date.slice(5)) : ""} · ${v.items.length} 项</span>
-              <span class="cl-rail-hit js-ver-hit" hidden></span>
-            </span>
-          </button>
-        `).join("")}
+        ${releaseVersions.length ? `<div class="cl-rail-group">公测与发布版本</div>${releaseVersions.map((v) => renderRailVersionItemHtml(v, v.id === latestId)).join("")}` : ""}
+        ${alphaVersions.length ? `${releaseVersions.length ? '<div class="cl-rail-sep"></div>' : ""}<div class="cl-rail-group">内测历史归档</div>${alphaVersions.map((v) => renderRailVersionItemHtml(v, v.id === latestId)).join("")}` : ""}
         <div class="cl-rail-sep"></div>
         <div class="cl-rail-group">站内动态</div>
         <button type="button" class="cl-rail-item js-cl-content">
@@ -318,7 +335,8 @@ export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount
         ${renderSwitchHtml({ id: "cl-auto-pop", checked: Boolean(autoPopup), variant: "inline" })}
         <span>有新更新时自动弹出提示</span>
       </label>
-      <span class="muted-text cl-foot-kbd" style="font-size:0.74rem;">↑/↓ 切换版本 · 点击条目展开详情 · Esc 关闭</span>
+      <span class="muted-text cl-foot-kbd" style="font-size:0.74rem;"><kbd class="qs-kbd">↑</kbd><kbd class="qs-kbd">↓</kbd><span>切换版本</span><span>·</span><span>点击条目展开</span><span>·</span><kbd class="qs-kbd">Esc</kbd><span>关闭</span></span>
     </div>
   </div>
 `;
+};

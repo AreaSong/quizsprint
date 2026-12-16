@@ -212,23 +212,30 @@ table.data-table th { color: var(--muted); font-size: 0.75rem; font-weight: 600;
   position: fixed;
   inset: 0;
   z-index: var(--qs-z-modal, 1000);
-  background: rgba(15, 23, 42, 0.5);
-  backdrop-filter: blur(4px);
+  background: rgba(8, 12, 24, 0.56);
+  backdrop-filter: blur(8px) saturate(120%);
+  -webkit-backdrop-filter: blur(8px) saturate(120%);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 20px;
+}
+:root[data-color-scheme="dark"] .modal-backdrop {
+  background: rgba(2, 6, 16, 0.72);
 }
 .modal-card {
   width: 100%;
   max-width: 460px;
-  max-height: calc(100dvh - 32px);
+  max-height: calc(100dvh - 40px);
   overflow-y: auto;
   background: var(--surface);
   border-radius: 16px;
   padding: 20px;
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-lg);
+  border: 1px solid color-mix(in srgb, var(--line-strong) 84%, transparent);
+  box-shadow: 0 24px 64px -16px rgba(2, 6, 23, 0.34), 0 4px 16px -4px rgba(2, 6, 23, 0.14), inset 0 1px 0 color-mix(in srgb, #ffffff 12%, transparent);
+}
+:root[data-color-scheme="dark"] .modal-card {
+  box-shadow: 0 28px 72px -12px rgba(0, 0, 0, 0.68), 0 0 0 1px color-mix(in srgb, #ffffff 6%, transparent), inset 0 1px 0 color-mix(in srgb, #ffffff 9%, transparent);
 }
 .modal-card.modal-shell {
   display: flex;
@@ -240,7 +247,8 @@ table.data-table th { color: var(--muted); font-size: 0.75rem; font-weight: 600;
   flex: none;
   padding: 14px 20px;
   margin-bottom: 0;
-  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface-soft) 56%, var(--surface));
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 88%, transparent);
 }
 .modal-shell > form {
   flex: 1;
@@ -254,7 +262,7 @@ table.data-table th { color: var(--muted); font-size: 0.75rem; font-weight: 600;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 16px 20px;
+  padding: 18px 20px;
 }
 .modal-shell .modal-foot {
   flex: none;
@@ -263,16 +271,17 @@ table.data-table th { color: var(--muted); font-size: 0.75rem; font-weight: 600;
   justify-content: space-between;
   gap: 10px;
   padding: 12px 20px;
-  border-top: 1px solid var(--line);
-  background: var(--surface);
+  border-top: 1px solid color-mix(in srgb, var(--line) 88%, transparent);
+  background: color-mix(in srgb, var(--surface-soft) 46%, var(--surface));
 }
 .modal-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 10px;
+  gap: 12px;
+  margin-bottom: 12px;
 }
-.modal-head h3 { margin: 0; font-size: 1rem; }
+.modal-head h3 { margin: 0; font-size: 0.98rem; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
 .stack-form { display: flex; flex-direction: column; gap: 12px; }
 .stack-form label { display: flex; flex-direction: column; gap: 5px; font-size: 0.8125rem; font-weight: 600; }
 .stack-form label.switch-row { flex-direction: row; align-items: center; justify-content: space-between; font-weight: 500; }
