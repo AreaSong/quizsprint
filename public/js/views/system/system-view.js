@@ -245,7 +245,7 @@ export const renderSystemView = async (container, ctx) => {
 
     if (!hasSubbarSlot) bind("#sys-refresh-btn", "click", handleRefresh);
     bindServiceControlCard(container, { maintenance: siteMaintenance, signal: pSig, onUpdated: (nextMt) => { siteMaintenance = nextMt; renderPage(); } });
-    const metricsCtrl = bindHostMetricsCard(container, { signal: pSig, onMetricsChanged: (next) => { hostMetrics = next; } });
+    const metricsCtrl = bindHostMetricsCard(container, { initialMetrics: hostMetrics, signal: pSig, onMetricsChanged: (next) => { hostMetrics = next; } });
     bindBenchCard(container, {
       bench: benchState, metrics: hostMetrics, signal: pSig,
       onRefreshMetrics: () => metricsCtrl.refreshNow(true),

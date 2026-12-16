@@ -68,14 +68,24 @@ test("主机实时负载采样与压测容量基准：超管权限隔离、多�
   assert.equal(benchIdle.status, 200);
   assert.equal(benchIdle.payload.bench.running, false);
 
-  // 2. 初始读取主机指标快照包含整机/进程 CPU、内存、带宽与趋势数据
-  recordHttpTraffic(4096);
+  // 2. 初始读取主机指标快照包含整机/进程 CPU、内存、磁盘存储、HTTP 健康与业务/硬件解耦水位
+  recordHttpTraffic({ bytesOut: 4096, bytesIn: 512, status: 200, ms: 18, finish: false });
+  recordHttpTraffic({ bytesOut: 1024, bytesIn: 256, status: 500, ms: 95, finish: false });
   const m1 = await invokeExtraApi({ method: "GET", urlPath: "/api/admin/system/metrics", headers: { "x-api-key": adminKey }, env });
   assert.equal(m1.status, 200);
   assert.ok(m1.payload.host.cores >= 1);
   assert.ok(m1.payload.host.totalMemBytes > 0);
   assert.equal(typeof m1.payload.current.hostCpuPct, "number");
   assert.equal(typeof m1.payload.current.procCpuPct, "number");
+  assert.equal(typeof m1.payload.current.loadAvg5m, "number");
+  assert.equal(typeof m1.payload.current.procHeapPct, "number");
+  assert.equal(typeof m1.payload.current.ingressMbps, "number");
+  assert.ok(m1.payload.current.httpP95Ms >= 18);
+  assert.ok(m1.payload.current.httpErr5xxPct > 0);
+  assert.ok(m1.payload.storage.diskTotalBytes > 0);
+  assert.ok(m1.payload.storage.dbBytes > 0);
+  assert.equal(typeof m1.payload.gauges.businessPct, "number");
+  assert.equal(typeof m1.payload.gauges.hardwarePct, "number");
   assert.equal(typeof m1.payload.gauges.overallPct, "number");
   assert.equal(m1.payload.baseline.current, null);
 
@@ -179,6 +189,8 @@ test("压测统计引擎与仪表盘前端纯函数准确无误", () => {
   assert.equal(toneForPct(85), "bad");
   const svg = renderMetricsSparklineHtml([{ hostCpuPct: 12, hostMemPct: 40 }, { hostCpuPct: 35, hostMemPct: 45 }]);
   assert.match(svg, /<svg[\s\S]*is-mem[\s\S]*is-cpu/);
+  const httpSvg = renderMetricsSparklineHtml([{ rps: 20, httpP95Ms: 45 }, { rps: 120, httpP95Ms: 180 }], "http");
+  assert.match(httpSvg, /<svg[\s\S]*is-mem[\s\S]*is-cpu/);
 
   assert.equal(parseBenchProgressLine("[2/4] 环节 B0")?.progressPct, 30);
   assert.equal(parseBenchProgressLine("[4/4] 环节 B")?.progressPct, 82);

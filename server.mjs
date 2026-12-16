@@ -9,7 +9,7 @@ import {
 } from "./lib/services/auth.mjs";
 import { startAutoBackupScheduler } from "./lib/services/auto-backup.mjs";
 import { startClientTelemetryPersistence } from "./lib/services/client-rum.mjs";
-import { recordHttpTraffic, startHostMetricsSampler } from "./lib/services/host-metrics.mjs";
+import { beginHttpRequest, recordHttpTraffic, startHostMetricsSampler } from "./lib/services/host-metrics.mjs";
 import { stopWebBenchmark } from "./lib/services/bench-runner.mjs";
 import { isRestoreRecoveryRequired, recoverInterruptedRestore } from "./lib/services/db-restore.mjs";
 import { handleApiRoutes, handleLegacyRoutes } from "./lib/routes/index.mjs";
@@ -181,11 +181,27 @@ const server = http.createServer(async (req, res) => {
   const requestId = createRequestId();
   res._qsRequestId = requestId;
   res._qsAcceptEncoding = req.headers?.["accept-encoding"] || "";
+  const reqStartNs = process.hrtime.bigint();
   const bytesAtStart = req.socket?.bytesWritten || 0;
-  res.once("finish", () => {
-    const delta = Math.max(0, (req.socket?.bytesWritten || 0) - bytesAtStart);
-    recordHttpTraffic(delta || Number(res.getHeader?.("Content-Length") || 0));
-  });
+  const bytesInAtStart = req.socket?.bytesRead || 0;
+  beginHttpRequest();
+  let reqMetricDone = false;
+  const finishHttpMetric = () => {
+    if (reqMetricDone) return;
+    reqMetricDone = true;
+    const ms = Number(process.hrtime.bigint() - reqStartNs) / 1e6;
+    const outDelta = Math.max(0, (req.socket?.bytesWritten || 0) - bytesAtStart);
+    const inDelta = Math.max(0, (req.socket?.bytesRead || 0) - bytesInAtStart);
+    recordHttpTraffic({
+      bytesOut: outDelta || Number(res.getHeader?.("Content-Length") || 0),
+      bytesIn: inDelta || Number(req.headers?.["content-length"] || 0),
+      status: res.statusCode || 200,
+      ms,
+      finish: true
+    });
+  };
+  res.once("finish", finishHttpMetric);
+  res.once("close", finishHttpMetric);
   let reqPathname = "";
   try {
     let url;

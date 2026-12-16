@@ -295,7 +295,7 @@ html[data-qs-maint="1"] .app-main {
 .sys-metrics-card { margin-bottom: 12px; }
 .sys-gauge-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin: 12px 0 10px;
 }
@@ -333,6 +333,21 @@ html[data-qs-maint="1"] .app-main {
 .sys-gauge-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .sys-gauge-title { font-size: 0.82rem; color: var(--ink); }
 .sys-gauge-sub { font-size: 0.72rem; line-height: 1.35; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sys-telemetry-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 7px 11px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  font-size: 0.73rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.sys-telemetry-strip strong { color: var(--ink); font-weight: 600; margin-right: 4px; }
 .sys-spark-bar {
   display: flex;
   align-items: center;
@@ -392,6 +407,6 @@ html[data-qs-maint="1"] .app-main {
   word-break: break-word;
 }
 .sys-bench-hist-wrap { padding-top: 8px; border-top: 1px dashed var(--line); }
-@media (max-width: 1180px) { .sys-gauge-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1020px) { .sys-gauge-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 960px) { .sys-svc-grid { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .sys-gauge-grid { grid-template-columns: 1fr; } }
