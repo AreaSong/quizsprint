@@ -313,6 +313,7 @@ export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount
           <input id="cl-search-q" type="text" autocomplete="off" placeholder="实时搜索全版本更新关键词…">
           <button type="button" id="cl-search-clear" class="cl-search-clear" title="清空搜索 (Esc)" aria-label="清空搜索" hidden>×</button>
         </div>
+        <button type="button" id="cl-maximize" class="qs-modal-close cl-max-btn" title="全屏放大" aria-label="全屏放大">${iconSvg("maximize", 15)}</button>
         <button type="button" id="cl-close" class="qs-modal-close" data-modal-close title="关闭 (Esc)" aria-label="关闭版本与更新日志">${iconSvg("x", 16)}</button>
       </div>
     </div>

@@ -250,7 +250,7 @@ export const openAnnouncementCenterModal = (items = [], { activeId = "", info = 
   const { backdrop, close } = createModalBackdrop({
     className: "js-ann-center-modal",
     html: `
-    <div class="modal-card modal-shell" style="max-width:640px;">
+    <div class="modal-card modal-shell" style="max-width:780px;">
       <div class="modal-head">
         <div class="row-gap" style="gap:8px;">
           <h3 style="margin:0;">站点通告中心</h3>

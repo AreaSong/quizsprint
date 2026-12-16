@@ -229,7 +229,7 @@ export const openDiagnosticsModal = ({ recordedReport = null } = {}) => {
   const errs = report.events.filter((e) => e.kind !== "route" && e.kind !== "click" && e.kind !== "http");
   const { backdrop, close } = createModalBackdrop({
     html: `
-    <div class="modal-card modal-shell" style="max-width:600px;">
+    <div class="modal-card modal-shell" style="max-width:760px;">
       <div class="modal-head">
         <h3>${recordedReport ? `问题录制完成（${recordedReport.durationSec}s）` : "问题诊断与日志导出"}</h3>
         <button type="button" class="btn ghost tiny" data-modal-close>关闭</button>

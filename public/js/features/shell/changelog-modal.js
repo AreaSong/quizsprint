@@ -1,5 +1,6 @@
 import { apiRequest, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
 import { bindModalBackdropClose, openStaticModal } from "../../ui/dialog.js";
+import { iconSvg } from "../../ui/icons.js";
 import { buildChangelogShellHtml, matchesChangelogQuery, parseChangelogVersions, renderContentStageHtml, renderTimelineStageHtml } from "./changelog-render.js";
 import { markAllUpdatesRead } from "./update-notice.js";
 
@@ -54,7 +55,16 @@ export const openChangelogModal = async (info, isAdmin = false) => {
   modal.innerHTML = buildChangelogShellHtml(info, versions, totalItems, updates().length, Boolean(getGlobalSettings().autoPopupUpdates));
 
   const stageEl = modal.querySelector("#cl-stage");
+  const cardEl = modal.querySelector(".cl-wide-modal");
+  const maxBtn = modal.querySelector("#cl-maximize");
   const qEl = modal.querySelector("#cl-search-q");
+  maxBtn?.addEventListener("click", () => {
+    const isMax = cardEl?.classList.toggle("is-maximized");
+    maxBtn.innerHTML = iconSvg(isMax ? "minimize" : "maximize", 15);
+    const tip = isMax ? "还原窗口" : "全屏放大";
+    maxBtn.title = tip;
+    maxBtn.setAttribute("aria-label", tip);
+  }, { signal: modalSig });
   const clearBtn = modal.querySelector("#cl-search-clear");
   const verBtns = [...modal.querySelectorAll(".js-cl-ver")];
   const contentBtn = modal.querySelector(".js-cl-content");
