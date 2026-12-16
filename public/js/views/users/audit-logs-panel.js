@@ -72,6 +72,8 @@ const AUDIT_ACTIONS = {
   "session.revoke": ["强制踢出在线设备", "danger"],
   "site.feature_policy": ["更新全站默认策略", "warn"],
   "site.update": ["更新站点基础设置", "warn"],
+  "system.bench_run": ["发起本机极限压测", "warn"],
+  "system.capacity_baseline": ["校准本机压测容量基准", "ok"],
   "system.restart": ["重启后端服务", "warn"],
   "system.setup": ["初始化站点与超管", "ok"],
   "system.update": ["在线拉取代码更新", "warn"],

@@ -11,8 +11,10 @@ import { bindFeaturePolicyCard, bindSiteConfigCard, buildFeaturePolicyCardHtml, 
 import { bindFeedbackInboxCard, bindServerErrorsCard, buildFeedbackInboxCardHtml, buildServerErrorsCardHtml } from "./system-feedback-card.js";
 import { bindAutoBackupCard, buildAutoBackupCardHtml, buildDbManualCardHtml, buildUpdateCardHtml, formatBytes, formatLiveUptime, pollUntilReady } from "./system-ops-cards.js";
 import { bindServiceControlCard, buildServiceControlCardHtml } from "./system-service-card.js";
+import { bindHostMetricsCard, buildHostMetricsCardHtml } from "./system-metrics-card.js";
+import { bindBenchCard, buildBenchCardHtml } from "./system-bench-card.js";
 
-const VALID_TABS = ["ops", "site", "feedback", "api"];
+const VALID_TABS = ["service", "ops", "site", "feedback", "api"];
 
 export const renderSystemView = async (container, ctx) => {
   const { signal, onCleanup } = mountViewScope("system");
@@ -38,6 +40,8 @@ export const renderSystemView = async (container, ctx) => {
   let apiKey = "";
   let siteConfig = {};
   let siteMaintenance = ctx.siteInfo?.securityPublic?.maintenance || null;
+  let hostMetrics = null;
+  let benchState = null;
   let featurePolicy = {};
   let featureOrgOverrides = {};
   let featureOrgNames = {};
@@ -54,7 +58,7 @@ export const renderSystemView = async (container, ctx) => {
   let checkResult = null;
   let outputText = "";
   let maintainReport = "";
-  let sysTab = VALID_TABS.includes(routeParams?.tab) ? routeParams.tab : "ops";
+  let sysTab = VALID_TABS.includes(routeParams?.tab) ? routeParams.tab : "service";
 
   const syncUptimeAnchor = (uptimeSeconds) => {
     const sec = Number(uptimeSeconds);
@@ -79,13 +83,14 @@ export const renderSystemView = async (container, ctx) => {
     if (signal.aborted) return;
     if (!fresh && loadedTabs.has(tab)) return;
     const reqOpts = { fresh, signal };
-    if (tab === "ops") {
-      const [st, db, bakRes, siteRes] = await Promise.all([
-        apiRequest("/api/admin/system/status", reqOpts),
-        apiRequest("/api/admin/db/stats", reqOpts),
-        apiRequest("/api/admin/backups", reqOpts),
-        apiRequest("/api/site/info", reqOpts).catch(() => null)
-      ]);
+    if (tab === "service") {
+      const [siteRes, metRes, benchRes] = await Promise.all([apiRequest("/api/site/info", reqOpts).catch(() => null), apiRequest("/api/admin/system/metrics", reqOpts).catch(() => null), apiRequest("/api/admin/system/bench", reqOpts).catch(() => null)]);
+      if (signal.aborted) return;
+      if (siteRes?.securityPublic?.maintenance) siteMaintenance = siteRes.securityPublic.maintenance;
+      if (metRes?.current) hostMetrics = metRes;
+      if (benchRes?.bench) benchState = benchRes.bench;
+    } else if (tab === "ops") {
+      const [st, db, bakRes] = await Promise.all([apiRequest("/api/admin/system/status", reqOpts), apiRequest("/api/admin/db/stats", reqOpts), apiRequest("/api/admin/backups", reqOpts)]);
       if (signal.aborted) return;
       statusData = st; syncUptimeAnchor(st.uptimeSeconds);
       if (st.updateProbe?.checkedAt) {
@@ -93,7 +98,6 @@ export const renderSystemView = async (container, ctx) => {
         ctx.onUpdateProbeChanged?.(st.updateProbe);
       }
       dbStats = db; backupOverview = bakRes;
-      if (siteRes?.securityPublic?.maintenance) siteMaintenance = siteRes.securityPublic.maintenance;
     } else if (tab === "site") {
       const [siteRes, fpolRes] = await Promise.all([
         apiRequest("/api/site/info", reqOpts),
@@ -198,6 +202,7 @@ export const renderSystemView = async (container, ctx) => {
     const bind = (sel, ev, fn) => container.querySelector(sel)?.addEventListener(ev, fn, { signal: pSig });
 
     const tabs = [
+      { value: "service", label: "服务与监控" },
       { value: "ops", label: "更新与灾备" },
       { value: "site", label: "站点与默认策略" },
       { value: "feedback", label: "反馈与诊断", count: feedbackUnread > 0 ? feedbackUnread : null },
@@ -211,17 +216,10 @@ export const renderSystemView = async (container, ctx) => {
     `;
 
     let innerHtml = "";
-    if (sysTab === "ops") {
-      innerHtml = `
-        ${buildServiceControlCardHtml(siteMaintenance)}
-        <div class="sys-grid sys-ops-grid">
-          <div class="sys-col-stack">
-            ${buildUpdateCardHtml(statusData, checkResult, outputText)}
-            ${buildDbManualCardHtml(dbStats, maintainReport)}
-          </div>
-          ${buildAutoBackupCardHtml(backupOverview, backupUi)}
-        </div>
-      `;
+    if (sysTab === "service") {
+      innerHtml = `${buildHostMetricsCardHtml(hostMetrics)}<div class="sys-grid sys-svc-grid">${buildBenchCardHtml(benchState, hostMetrics)}${buildServiceControlCardHtml(siteMaintenance)}</div>`;
+    } else if (sysTab === "ops") {
+      innerHtml = `<div class="sys-grid sys-ops-grid"><div class="sys-col-stack">${buildUpdateCardHtml(statusData, checkResult, outputText)}${buildDbManualCardHtml(dbStats, maintainReport)}</div>${buildAutoBackupCardHtml(backupOverview, backupUi)}</div>`;
     } else if (sysTab === "site") {
       innerHtml = `<div class="sys-grid sys-site-grid">${buildSiteConfigCardHtml(siteConfig, siteMaintenance)}${buildFeaturePolicyCardHtml(featurePolicy, featureOrgOverrides, featureOrgNames)}</div>`;
     } else if (sysTab === "feedback") {
@@ -246,10 +244,12 @@ export const renderSystemView = async (container, ctx) => {
     };
 
     if (!hasSubbarSlot) bind("#sys-refresh-btn", "click", handleRefresh);
-    bindServiceControlCard(container, {
-      maintenance: siteMaintenance,
-      signal: pSig,
-      onUpdated: (nextMt) => { siteMaintenance = nextMt; renderPage(); }
+    bindServiceControlCard(container, { maintenance: siteMaintenance, signal: pSig, onUpdated: (nextMt) => { siteMaintenance = nextMt; renderPage(); } });
+    const metricsCtrl = bindHostMetricsCard(container, { signal: pSig, onMetricsChanged: (next) => { hostMetrics = next; } });
+    bindBenchCard(container, {
+      bench: benchState, metrics: hostMetrics, signal: pSig,
+      onRefreshMetrics: () => metricsCtrl.refreshNow(true),
+      onStateChanged: (nextBench, opts = {}) => { benchState = nextBench; if (opts.nextMetrics) hostMetrics = opts.nextMetrics; if (opts.rerender) renderPage(); }
     });
     container.querySelectorAll("button[data-systab]").forEach((b) => b.addEventListener("click", async () => {
       const next = b.dataset.systab || "ops";
@@ -272,7 +272,7 @@ export const renderSystemView = async (container, ctx) => {
         if (signal.aborted || seq !== tabSwitchSeq) return;
       }
       sysTab = next;
-      const h = buildHashForRoute("system", next === "ops" ? {} : { tab: next });
+      const h = buildHashForRoute("system", next === "service" ? {} : { tab: next });
       if (location.hash !== h) history.replaceState(null, "", h);
       renderPage();
       triggerOneShotAnimation(container.querySelector(".qs-pane-body"), "qs-subpanel-in", { timeoutMs: 160 });

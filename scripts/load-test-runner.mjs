@@ -1,0 +1,245 @@
+/**
+ * QuizSprint 压测核心引擎：高并发 HTTP 池、分位数统计与三大真实业务探顶场景。
+ */
+import { Agent, fetch as undiciFetch } from "undici";
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export const percentile = (sorted, p) => {
+  if (!sorted.length) return 0;
+  const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
+  return Math.round(sorted[idx] * 10) / 10;
+};
+
+export const createHttpPool = (connections = 512) =>
+  new Agent({ connections, keepAliveTimeout: 30_000, headersTimeout: 15_000, bodyTimeout: 20_000 });
+
+export const fakeIpFor = (idx) => `10.20.${Math.floor(idx / 250) % 250}.${(idx % 250) + 1}`;
+
+/** 发送单次 HTTP 请求并精确采集延迟、状态码与响应字节数 */
+export const timedRequest = async (baseUrl, { method = "GET", path: urlPath, headers = {}, body = null, dispatcher }) => {
+  const t0 = performance.now();
+  try {
+    const reqHeaders = { "accept-encoding": "br, gzip", ...headers };
+    let payload = undefined;
+    if (body !== null && body !== undefined) {
+      payload = typeof body === "string" ? body : JSON.stringify(body);
+      if (!reqHeaders["content-type"]) reqHeaders["content-type"] = "application/json";
+    }
+    const res = await undiciFetch(`${baseUrl}${urlPath}`, { method, headers: reqHeaders, body: payload, dispatcher });
+    const buf = Buffer.from(await res.arrayBuffer());
+    const wireBytes = Number(res.headers.get("content-length") || 0) || buf.length;
+    const ms = performance.now() - t0;
+    return { ok: res.ok || res.status === 304, status: res.status, ms, bytes: wireBytes, etag: res.headers.get("etag") || "", buf };
+  } catch {
+    return { ok: false, status: 0, ms: performance.now() - t0, bytes: 0, etag: "", buf: null };
+  }
+};
+
+export const summarizeStats = (samples, elapsedSec) => {
+  const latencies = samples.map((s) => s.ms).sort((a, b) => a - b);
+  let ok = 0;
+  let err5xx = 0;
+  let err429 = 0;
+  let errNet = 0;
+  let errOther = 0;
+  let hit304 = 0;
+  let totalBytes = 0;
+  for (const s of samples) {
+    totalBytes += s.bytes;
+    if (s.status === 304) { ok += 1; hit304 += 1; }
+    else if (s.ok) ok += 1;
+    else if (s.status === 429) err429 += 1;
+    else if (s.status >= 500) err5xx += 1;
+    else if (s.status === 0) errNet += 1;
+    else errOther += 1;
+  }
+  const total = samples.length;
+  const errors = total - ok;
+  const errPct = total ? Math.round((errors / total) * 1000) / 10 : 0;
+  const rps = elapsedSec > 0 ? Math.round((total / elapsedSec) * 10) / 10 : 0;
+  const mbps = elapsedSec > 0 ? Math.round(((totalBytes * 8) / (elapsedSec * 1_000_000)) * 100) / 100 : 0;
+  return {
+    total, ok, errors, errPct, err5xx, err429, errNet, errOther, hit304,
+    rps, mbps, totalBytes,
+    p50: percentile(latencies, 50),
+    p95: percentile(latencies, 95),
+    p99: percentile(latencies, 99),
+    max: latencies.length ? Math.round(latencies[latencies.length - 1] * 10) / 10 : 0
+  };
+};
+
+export const fetchServerMetrics = async (baseUrl, adminKey, dispatcher) => {
+  const r = await timedRequest(baseUrl, {
+    path: "/api/admin/system/metrics",
+    headers: { "x-api-key": adminKey },
+    dispatcher
+  });
+  if (!r.ok || !r.buf) return null;
+  try { return JSON.parse(r.buf.toString("utf8")); } catch { return null; }
+};
+
+/** 场景 B0：集中登录密码哈希尖峰（压测单核 scrypt CPU 极限） */
+export const runLoginBurstStep = async ({ baseUrl, users, count, dispatcher }) => {
+  const targets = users.slice(0, count);
+  const t0 = performance.now();
+  const samples = await Promise.all(targets.map((u, i) =>
+    timedRequest(baseUrl, {
+      method: "POST",
+      path: "/api/user/login",
+      headers: { "x-forwarded-for": fakeIpFor(i) },
+      body: { username: u.username, password: u.password },
+      dispatcher
+    })
+  ));
+  const elapsedSec = (performance.now() - t0) / 1000;
+  return { count: targets.length, elapsedSec: Math.round(elapsedSec * 100) / 100, ...summarizeStats(samples, elapsedSec) };
+};
+
+/** 场景 A：日常稳态并发刷题（带真实 Think Time：30s 心跳 + 8~14s 进度/学时 + ETag 304 拉题） */
+export const runPracticeStep = async ({ baseUrl, users, count, durationSec, bankIds, dispatcher }) => {
+  const samples = [];
+  const endAt = performance.now() + durationSec * 1000;
+  const activeUsers = users.slice(0, count);
+  const etagMap = new Map();
+
+  const worker = async (u, idx) => {
+    const ip = fakeIpFor(idx);
+    const baseHeaders = { cookie: u.cookie, "x-forwarded-for": ip };
+    let tick = idx % 7;
+    // 启动抖动分散到前 3 秒，模拟自然错峰在线而非同毫秒齐射
+    await sleep(Math.min(2800, Math.random() * durationSec * 300));
+    while (performance.now() < endAt) {
+      const bankId = bankIds[idx % bankIds.length];
+      let res;
+      const mod = tick % 6;
+      if (mod === 0) {
+        res = await timedRequest(baseUrl, {
+          method: "POST",
+          path: "/api/user/session-heartbeat",
+          headers: baseHeaders,
+          body: { mode: "practice", label: "刷题中", deltaSeconds: 10 },
+          dispatcher
+        });
+      } else if (mod === 1 || mod === 3) {
+        res = await timedRequest(baseUrl, {
+          method: "POST",
+          path: "/api/user/progress",
+          headers: baseHeaders,
+          body: { bankId, data: { idx: tick % 50, records: { [`q_${tick % 20}`]: { correct: true } } } },
+          dispatcher
+        });
+      } else if (mod === 2) {
+        res = await timedRequest(baseUrl, {
+          method: "POST",
+          path: "/api/user/study-time",
+          headers: baseHeaders,
+          body: { bankId, deltaSeconds: 12, mode: "practice" },
+          dispatcher
+        });
+      } else if (mod === 4) {
+        const prevEtag = etagMap.get(`${idx}:${bankId}`);
+        res = await timedRequest(baseUrl, {
+          method: "GET",
+          path: `/api/banks/${encodeURIComponent(bankId)}/questions`,
+          headers: { ...baseHeaders, ...(prevEtag ? { "if-none-match": prevEtag } : {}) },
+          dispatcher
+        });
+        if (res.etag) etagMap.set(`${idx}:${bankId}`, res.etag);
+      } else {
+        res = await timedRequest(baseUrl, { method: "GET", path: "/api/stats", headers: baseHeaders, dispatcher });
+      }
+      samples.push(res);
+      tick += 1;
+      // 真实刷题间隔：约 4.5~7.5 秒 1 次交互请求（等效 30s 心跳 + 10s 进度/学时 + 偶发拉题）
+      const waitMs = 4500 + Math.random() * 3000;
+      if (performance.now() + waitMs >= endAt) break;
+      await sleep(waitMs);
+    }
+  };
+
+  const t0 = performance.now();
+  await Promise.all(activeUsers.map((u, idx) => worker(u, idx)));
+  const elapsedSec = (performance.now() - t0) / 1000;
+  return { count: activeUsers.length, elapsedSec: Math.round(elapsedSec * 100) / 100, ...summarizeStats(samples, elapsedSec) };
+};
+
+/** 场景 B：集中开考 + 草稿 + 集中交卷写尖峰 */
+export const runExamBurstStep = async ({ baseUrl, users, count, examId, spreadMs = 2500, dispatcher }) => {
+  const active = users.slice(0, count);
+  const startSamples = [];
+  const draftSamples = [];
+  const submitSamples = [];
+  const sessionList = [];
+
+  const tStart0 = performance.now();
+  await Promise.all(active.map(async (u, i) => {
+    await sleep(Math.random() * spreadMs);
+    const headers = { cookie: u.cookie, "x-forwarded-for": fakeIpFor(i) };
+    const r = await timedRequest(baseUrl, {
+      method: "POST",
+      path: `/api/exams/${encodeURIComponent(examId)}/start`,
+      headers,
+      body: { studentName: u.nickname, studentNo: u.username },
+      dispatcher
+    });
+    startSamples.push(r);
+    if (r.ok && r.buf) {
+      try {
+        const d = JSON.parse(r.buf.toString("utf8"));
+        const qList = d.questionsSnapshot || d.questions || d.exam?.questions || [];
+        const answers = {};
+        for (const q of qList.slice(0, 15)) answers[q.id] = q.options?.[0] || "A";
+        sessionList.push({
+          u, i, headers,
+          sessionId: d.session?.id || "",
+          clientToken: d.session?.clientToken || "",
+          answers
+        });
+      } catch {}
+    }
+  }));
+  const startSec = (performance.now() - tStart0) / 1000;
+
+  const tDraft0 = performance.now();
+  await Promise.all(sessionList.map(async (s) => {
+    await sleep(Math.random() * Math.min(1500, spreadMs));
+    const r = await timedRequest(baseUrl, {
+      method: "PUT",
+      path: `/api/exams/${encodeURIComponent(examId)}/draft`,
+      headers: s.headers,
+      body: { sessionId: s.sessionId, clientToken: s.clientToken, answers: s.answers, tabSwitches: 0 },
+      dispatcher
+    });
+    draftSamples.push(r);
+  }));
+  const draftSec = (performance.now() - tDraft0) / 1000;
+
+  const tSub0 = performance.now();
+  await Promise.all(sessionList.map(async (s) => {
+    await sleep(Math.random() * spreadMs);
+    const r = await timedRequest(baseUrl, {
+      method: "POST",
+      path: `/api/exams/${encodeURIComponent(examId)}/submit`,
+      headers: s.headers,
+      body: {
+        sessionId: s.sessionId,
+        clientToken: s.clientToken,
+        studentName: s.u.nickname,
+        studentNo: s.u.username,
+        answers: s.answers,
+        usedSeconds: 180
+      },
+      dispatcher
+    });
+    submitSamples.push(r);
+  }));
+  const submitSec = (performance.now() - tSub0) / 1000;
+
+  return {
+    count: active.length,
+    start: summarizeStats(startSamples, startSec),
+    draft: summarizeStats(draftSamples, draftSec),
+    submit: summarizeStats(submitSamples, submitSec)
+  };
+};

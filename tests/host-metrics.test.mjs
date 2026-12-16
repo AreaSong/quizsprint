@@ -1,0 +1,161 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { closeAllDbs } from "../lib/core/db.mjs";
+import { handleApiRoutes } from "../lib/routes/index.mjs";
+import { isAdminRequest } from "../lib/services/auth.mjs";
+import {
+  deleteCapacityHistoryItem,
+  getCapacityBaseline,
+  getHostMetricsSnapshot,
+  recordHttpTraffic,
+  saveCapacityBaseline
+} from "../lib/services/host-metrics.mjs";
+import { createStore } from "../lib/stores/store.mjs";
+import { createUserStore } from "../lib/stores/user-store.mjs";
+import { parseBenchProgressLine } from "../lib/services/bench-runner.mjs";
+import { renderMetricsSparklineHtml, toneForPct } from "../public/js/views/system/system-metrics-card.js";
+import { percentile, summarizeStats } from "../scripts/load-test-runner.mjs";
+
+const invokeExtraApi = async ({ method, urlPath, headers = {}, body = null, env }) => {
+  let outStatus = 0;
+  let outPayload = null;
+  const req = { method, url: urlPath, headers, socket: { remoteAddress: "127.0.0.1" } };
+  const res = {};
+  const sendJson = (_r, status, payload) => { outStatus = status; outPayload = payload; };
+  const url = new URL(urlPath, "http://127.0.0.1");
+  const handled = await handleApiRoutes(req, res, url, {
+    dataDir: env.dir,
+    repoDir: process.cwd(),
+    uploadsDir: path.join(env.dir, "uploads"),
+    store: env.store,
+    userStore: env.userStore,
+    sendJson,
+    readBody: async () => body,
+    requireAdmin: (r, s) => {
+      if (isAdminRequest(r, env.userStore.getApiKey(), env.userStore)) return true;
+      sendJson(s, 401, { code: 401, msg: "需要管理员登录或有效 API Key" });
+      return false;
+    },
+    requireGuestBrowse: () => true,
+    audit: (action, target, detail) => env.audits.push({ action, target, detail })
+  });
+  assert.equal(handled, true);
+  return { status: outStatus, payload: outPayload };
+};
+
+test("主机实时负载采样与压测容量基准：超管权限隔离、多服务历史演进对比与回退", async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "qs-host-metrics-"));
+  const store = createStore(dir);
+  const userStore = createUserStore(dir);
+  const audits = [];
+  t.after(() => {
+    closeAllDbs();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const env = { dir, store, userStore, audits };
+  const adminKey = userStore.getApiKey();
+
+  // 1. 严格超管隔离：未登录访问 /api/admin/system/metrics 与 /bench* 返回 401
+  assert.equal((await invokeExtraApi({ method: "GET", urlPath: "/api/admin/system/metrics", env })).status, 401);
+  assert.equal((await invokeExtraApi({ method: "PUT", urlPath: "/api/admin/system/capacity-baseline", body: { maxPracticeUsers: 500 }, env })).status, 401);
+  assert.equal((await invokeExtraApi({ method: "GET", urlPath: "/api/admin/system/bench", env })).status, 401);
+  assert.equal((await invokeExtraApi({ method: "POST", urlPath: "/api/admin/system/bench/start", body: {}, env })).status, 401);
+  assert.equal((await invokeExtraApi({ method: "POST", urlPath: "/api/admin/system/bench/stop", env })).status, 401);
+  const benchIdle = await invokeExtraApi({ method: "GET", urlPath: "/api/admin/system/bench", headers: { "x-api-key": adminKey }, env });
+  assert.equal(benchIdle.status, 200);
+  assert.equal(benchIdle.payload.bench.running, false);
+
+  // 2. 初始读取主机指标快照包含整机/进程 CPU、内存、带宽与趋势数据
+  recordHttpTraffic(4096);
+  const m1 = await invokeExtraApi({ method: "GET", urlPath: "/api/admin/system/metrics", headers: { "x-api-key": adminKey }, env });
+  assert.equal(m1.status, 200);
+  assert.ok(m1.payload.host.cores >= 1);
+  assert.ok(m1.payload.host.totalMemBytes > 0);
+  assert.equal(typeof m1.payload.current.hostCpuPct, "number");
+  assert.equal(typeof m1.payload.current.procCpuPct, "number");
+  assert.equal(typeof m1.payload.gauges.overallPct, "number");
+  assert.equal(m1.payload.baseline.current, null);
+
+  // 3. 异常参数拦截（刷题与开考上限均过低）
+  const bad = await invokeExtraApi({
+    method: "PUT",
+    urlPath: "/api/admin/system/capacity-baseline",
+    headers: { "x-api-key": adminKey },
+    body: { label: "无效", maxPracticeUsers: 2, maxExamBurst: 1 },
+    env
+  });
+  assert.equal(bad.status, 400);
+
+  // 4. 连续两次保存压测基准（模拟初始单服务 -> 多部署一个服务后复测），历史按新到旧排列并留痕审计
+  const b1 = await invokeExtraApi({
+    method: "PUT",
+    urlPath: "/api/admin/system/capacity-baseline",
+    headers: { "x-api-key": adminKey },
+    body: { label: "初始单服务", maxPracticeUsers: 800, maxExamBurst: 180, maxLoginBurst: 120, bandwidthMbps: 5, bottleneck: "5Mbps 出口带宽" },
+    env
+  });
+  assert.equal(b1.status, 200);
+  assert.equal(b1.payload.baseline.current.maxPracticeUsers, 800);
+  assert.equal(audits.at(-1)?.action, "system.capacity_baseline");
+
+  const b2 = await invokeExtraApi({
+    method: "PUT",
+    urlPath: "/api/admin/system/capacity-baseline",
+    headers: { "x-api-key": adminKey },
+    body: { label: "新增博客与数据库后", maxPracticeUsers: 520, maxExamBurst: 110, maxLoginBurst: 80, bandwidthMbps: 5, bottleneck: "整机内存与单核 CPU" },
+    env
+  });
+  assert.equal(b2.status, 200);
+  assert.equal(b2.payload.baseline.history.length, 2);
+  assert.equal(b2.payload.baseline.current.label, "新增博客与数据库后");
+
+  // 5. 删除当前最新一条历史后自动回退到上一条压测基准
+  const delRes = await invokeExtraApi({
+    method: "DELETE",
+    urlPath: `/api/admin/system/capacity-baseline/${b2.payload.baseline.current.id}`,
+    headers: { "x-api-key": adminKey },
+    env
+  });
+  assert.equal(delRes.status, 200);
+  assert.equal(delRes.payload.baseline.history.length, 1);
+  assert.equal(delRes.payload.baseline.current.label, "初始单服务");
+  assert.equal(getCapacityBaseline(dir).current.maxPracticeUsers, 800);
+
+  // 6. 删除不存在的记录返回错误
+  assert.ok(deleteCapacityHistoryItem(dir, "cap_missing").error);
+  const snap = getHostMetricsSnapshot(dir);
+  assert.equal(snap.gauges.bandwidthLimitMbps, 5);
+  assert.equal(typeof snap.gauges.userCapPct, "number");
+});
+
+test("压测统计引擎与仪表盘前端纯函数准确无误", () => {
+  assert.equal(percentile([10, 20, 30, 40, 50, 60, 70, 80, 90, 100], 95), 100);
+  assert.equal(percentile([10, 20, 30, 40, 50, 60, 70, 80, 90, 100], 50), 50);
+  const s = summarizeStats([
+    { ok: true, status: 200, ms: 12, bytes: 1000 },
+    { ok: true, status: 304, ms: 5, bytes: 0 },
+    { ok: false, status: 503, ms: 80, bytes: 100 },
+    { ok: false, status: 429, ms: 3, bytes: 80 }
+  ], 2);
+  assert.equal(s.total, 4);
+  assert.equal(s.ok, 2);
+  assert.equal(s.hit304, 1);
+  assert.equal(s.err5xx, 1);
+  assert.equal(s.err429, 1);
+  assert.equal(s.errPct, 50);
+  assert.equal(s.rps, 2);
+
+  assert.equal(toneForPct(20), "ok");
+  assert.equal(toneForPct(60), "warn");
+  assert.equal(toneForPct(85), "bad");
+  const svg = renderMetricsSparklineHtml([{ hostCpuPct: 12, hostMemPct: 40 }, { hostCpuPct: 35, hostMemPct: 45 }]);
+  assert.match(svg, /<svg[\s\S]*is-mem[\s\S]*is-cpu/);
+
+  assert.equal(parseBenchProgressLine("[2/4] 环节 B0")?.progressPct, 30);
+  assert.equal(parseBenchProgressLine("[4/4] 环节 B")?.progressPct, 82);
+  const parsedJson = parseBenchProgressLine('{"label":"测试","maxPracticeUsers":900,"maxExamBurst":220}');
+  assert.equal(parsedJson?.baselineJson?.maxPracticeUsers, 900);
+});

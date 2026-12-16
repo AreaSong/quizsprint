@@ -6,6 +6,13 @@
 ## [2.0.0] - 2026-12-07 00:13:52
 
 ### 全站大重构与体验焕新
+- **[2026-12-16 22:09:37] [仅管理] 拆分「服务与监控」独立页签、上线网页端一键极限压测工作台并修复 macOS 内存可用口径**：
+  - [仅管理] **系统维护信息架构重整**：新增独立顶栏页签 **「服务与监控」**（上：主机实时负载与容量占用仪表盘；下左：网页一键极限压测工作台与最近 12 次历史对比；下右：服务可用性控制总闸），同时让 **「更新与灾备」** 恢复一屏清爽两栏布局。
+  - [仅管理] **网页端一键极限压测与单实例调度**：新增 `lib/services/bench-runner.mjs` 及超管接口 `GET /api/admin/system/bench`、`POST /api/admin/system/bench/start`、`POST /api/admin/system/bench/stop`（同步登记路由目录与审计词典 `system.bench_run`），支持直接在网页端发起隔离临时目录极限压测、实时滚动查看各档进度日志、随时中止并在完成后自动更新仪表盘满刻度。
+  - [仅管理] **修复 macOS 主机内存占用偏高假告警**：`host-metrics.mjs` 在 `darwin` 下改用异步 `vm_stat` 统计可回收页（`free + inactive + speculative + purgeable`），与 Linux `/proc/meminfo` `MemAvailable` 一致排除系统文件页缓存，消除空闲主机误报 `99%` 红色告警。
+- **[2026-12-16 21:42:37] [仅管理] 上线主机实时负载与容量占用仪表盘及零依赖极限探顶压测套件（`npm run bench`）**：
+  - [仅管理] **主机轻量采样器与容量基准历史对比**：新增 `lib/services/host-metrics.mjs` 与超管路由 `GET /api/admin/system/metrics`、`PUT /api/admin/system/capacity-baseline`、`DELETE /api/admin/system/capacity-baseline/:id`（同步登记 `route-catalog.mjs` 与中文审计动作 `system.capacity_baseline`），每 2 秒极轻采集整机 CPU（拆分 QuizSprint 单核与同机其他服务占比）、整机/进程内存、事件循环 P95 延迟、实时 RPS/出网 Mbps 与活跃在线/考场人数，保留 60 秒趋势与最近 12 次压测历史基准便于多服务主机扩容复测对比。
+  - [仅管理] **纯 SVG 实时仪表盘与内置极限探顶压测**：在「系统与维护 → 更新与灾备」顶部新增「主机实时负载与容量占用仪表盘」（4 组自适应绿/黄/红环形刻度盘 + 60 秒双折线趋势 + 3 秒静默局部刷新 + 压测 JSON 一键粘贴校准弹窗）；新增零外部依赖压测脚本 `scripts/load-test.mjs` / `scripts/load-test-runner.mjs`（`npm run bench`），支持在独立临时数据目录自动探顶集中登录峰值、日常稳态刷题极限与集中开考/草稿/交卷写尖峰，自动输出多档带宽折算结论与可直接回写仪表盘的容量基准 JSON。
 - **[2026-12-16 21:13:10] [仅管理] 上线三层升级维护不可用页与管理员「服务可用性总闸」一键控制**：
   - [仅管理] **管理员服务状态一键总闸**：新增 `PUT /api/admin/service-mode`（自动记录 `service.mode_change` 中文审计日志）并扩展维护策略模型（新增 `title` 主标题、`eta` 预计恢复时间与 `startedAt` 起始时间，同步至 `/health?probe=1` 轻量状态透出）；在「系统与维护 → 更新与灾备」顶部新增「服务可用性控制」卡片，支持一键切换 **正常运行 / 只读保护 / 停服维护**、快捷场景预设、东八区预计恢复时间选择、**一键预览维护页**及 Nginx/Caddy 反代 502/503 静态兜底配置复制，与安全中心实时单源头同步。
   - **三层无缝维护与重连体验**：新增零外部依赖单文件静态兜底页 `public/maintenance.html`（自适应浅色/护眼/深色主题，自动轮询 `/health?probe=1` 并在服务恢复且退出维护后自动重进，供反代零 `502` 兜底）；新增应用内 `public/js/features/shell/service-status-overlay.js`，停服维护期间为非管理员展示精致全屏维护落地页（保留管理员登录入口与自动恢复检测），在线学员遇到升级重启 `502/503/504` 时平滑弹出自动重连遮罩且完整保留当前页面草稿。

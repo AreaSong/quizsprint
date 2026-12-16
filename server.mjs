@@ -9,6 +9,8 @@ import {
 } from "./lib/services/auth.mjs";
 import { startAutoBackupScheduler } from "./lib/services/auto-backup.mjs";
 import { startClientTelemetryPersistence } from "./lib/services/client-rum.mjs";
+import { recordHttpTraffic, startHostMetricsSampler } from "./lib/services/host-metrics.mjs";
+import { stopWebBenchmark } from "./lib/services/bench-runner.mjs";
 import { isRestoreRecoveryRequired, recoverInterruptedRestore } from "./lib/services/db-restore.mjs";
 import { handleApiRoutes, handleLegacyRoutes } from "./lib/routes/index.mjs";
 import { buildJsonTemplatePayload } from "./lib/services/doc-templates.mjs";
@@ -179,6 +181,11 @@ const server = http.createServer(async (req, res) => {
   const requestId = createRequestId();
   res._qsRequestId = requestId;
   res._qsAcceptEncoding = req.headers?.["accept-encoding"] || "";
+  const bytesAtStart = req.socket?.bytesWritten || 0;
+  res.once("finish", () => {
+    const delta = Math.max(0, (req.socket?.bytesWritten || 0) - bytesAtStart);
+    recordHttpTraffic(delta || Number(res.getHeader?.("Content-Length") || 0));
+  });
   let reqPathname = "";
   try {
     let url;
@@ -253,11 +260,14 @@ const stopAutoBackup = startAutoBackupScheduler(DATA_DIR, UPLOADS_DIR);
 const stopUpdateProbe = startUpdateProbeScheduler(__dirname);
 const stopRemoteTodoSync = startRemoteTodoSyncScheduler(DATA_DIR, __dirname);
 const stopTelemetryPersist = startClientTelemetryPersistence(DATA_DIR);
+const stopHostMetrics = startHostMetricsSampler();
 registerGracefulShutdown(server, () => {
   stopAutoBackup();
   stopUpdateProbe();
   stopRemoteTodoSync();
   stopTelemetryPersist();
+  stopHostMetrics();
+  stopWebBenchmark();
   closeAllDbs();
 });
 

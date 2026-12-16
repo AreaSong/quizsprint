@@ -12,6 +12,7 @@
     "test": "NODE_ENV=test TZ=Asia/Shanghai node --test tests/*.test.mjs",
     "check": "node scripts/check-repo.mjs",
     "e2e": "node scripts/e2e-smoke.mjs",
+    "bench": "TZ=Asia/Shanghai node scripts/load-test.mjs",
     "seed:demo": "node scripts/seed-demo.mjs",
     "seed:full": "TZ=Asia/Shanghai node scripts/seed-full.mjs",
     "version:bump": "node scripts/bump-version.mjs",

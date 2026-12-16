@@ -290,3 +290,108 @@ html[data-qs-maint="1"] .app-main {
 @media (prefers-reduced-motion: reduce) {
   .qs-maint-dot, .qs-maint-card, .qs-reconn-card { animation: none !important; }
 }
+
+/* 主机实时负载与容量占用仪表盘 */
+.sys-metrics-card { margin-bottom: 12px; }
+.sys-gauge-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 10px;
+}
+.sys-gauge-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  min-width: 0;
+}
+.sys-gauge-ring { position: relative; width: 68px; height: 68px; flex: none; display: grid; place-items: center; }
+.sys-gauge-ring svg { width: 68px; height: 68px; transform: rotate(-90deg); }
+.sys-gauge-track { fill: none; stroke: color-mix(in srgb, var(--ink) 10%, transparent); stroke-width: 7; }
+.sys-gauge-arc {
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 7;
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--qs-dur-slow) var(--ease-smooth), stroke var(--qs-dur-base) ease;
+}
+.sys-gauge-item.is-warn .sys-gauge-arc { stroke: var(--warn); }
+.sys-gauge-item.is-bad .sys-gauge-arc { stroke: var(--bad); }
+.sys-gauge-val {
+  position: absolute;
+  font-size: 0.86rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.sys-gauge-item.is-warn .sys-gauge-val { color: var(--warn); }
+.sys-gauge-item.is-bad .sys-gauge-val { color: var(--bad); }
+.sys-gauge-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sys-gauge-title { font-size: 0.82rem; color: var(--ink); }
+.sys-gauge-sub { font-size: 0.72rem; line-height: 1.35; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sys-spark-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 11px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.sys-spark-legend { display: inline-flex; align-items: center; gap: 10px; font-size: 0.73rem; color: var(--muted); flex-wrap: wrap; }
+.sys-spark-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+.sys-spark-dot.is-cpu { background: var(--accent); }
+.sys-spark-dot.is-mem { background: var(--warn); }
+.sys-spark-svg { width: 220px; max-width: 100%; height: 32px; display: block; }
+.sys-spark-line { fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sys-spark-line.is-cpu { stroke: var(--accent); }
+.sys-spark-line.is-mem { stroke: var(--warn); opacity: 0.78; }
+.sys-bench-cmd {
+  font-size: 0.74rem;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  word-break: break-all;
+}
+.sys-cap-hist { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.sys-cap-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.sys-cap-row.is-cur { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
+.sys-cap-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 0.8rem; }
+.sys-svc-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); align-items: start; }
+.sys-svc-grid .sys-svc-card { margin-bottom: 0; }
+.sys-bench-live { padding: 10px 12px; border-radius: 10px; background: var(--surface-soft); border: 1px solid var(--line); }
+.sys-bench-log {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  max-height: 190px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  font-size: 0.72rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.sys-bench-hist-wrap { padding-top: 8px; border-top: 1px dashed var(--line); }
+@media (max-width: 1180px) { .sys-gauge-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 960px) { .sys-svc-grid { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .sys-gauge-grid { grid-template-columns: 1fr; } }
