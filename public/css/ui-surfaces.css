@@ -108,7 +108,7 @@
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color var(--qs-transition), color var(--qs-transition);
+  transition: background-color var(--qs-transition), color var(--qs-transition), box-shadow var(--qs-transition), transform var(--qs-dur-instant, 90ms) var(--ease-smooth, ease);
 }
 .qs-tab-btn:hover { color: var(--ink); }
 .qs-tab-btn.is-active,

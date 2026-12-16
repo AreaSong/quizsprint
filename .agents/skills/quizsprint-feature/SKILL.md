@@ -53,10 +53,11 @@ description: 在 QuizSprint 仓库中新增产品功能、后端接口、前端�
 | 确认 / 表单弹窗 / 自定义模态遮罩 / 灯箱 | `dialog.js`: `openConfirmDialog` / `openFormDialog` / `createModalBackdrop` / `bindModalBackdropClose` / `openImageLightbox` | `danger`、`threeState`、`fields`、`maxWidth`、`className`、`onClose`、`reusable`（静态持久遮罩）、`signal`（全套支持路由切换自动关闭） | 遮罩点击、托管 `[data-modal-close]` 按钮与栈顶 `Esc` 全局收起（零监听泄露）；灯箱白名单含 `/uploads/`、待办附件与 `/api/docs/asset/` |
 | 下拉框 / 日期时间 / 联想输入 / 校验 | 原生 `<select>`、`<input type="date|datetime-local">`、`<input list>`、`<form>` | 跳过接管分别加 `data-native-select` / `data-native-date`；局部样式通过业务类名覆写 `:where(.qs-*-trigger)` | **`native-controls.js` 全站自动接管** |
 | 即时提示 / 60ms 悬浮卡 / 搜索联想 | `title` 或 `data-qs-tip`、`hover-card.js` (`attachHoverCard`)、`search-suggest.js` (`attachSearchSuggest`) | 末尾 `(快捷键)` 自动渲染 `<kbd>`；`width`、`delayMs`、`placement`、`align`、`className`、`getItems`、`minWidth`、`signal` | `tooltip.js` 自动剥离原生 `title`；`.qs-hover-card` 单源头样式 |
-| 自定义弹出层定位与收起 | `floating.js`: `computeFloatingPos` + `bindFloatingDismiss` | `placement` (`bottom`/`top`/`left`/`right`)、`align`、`gap`、`pad`、`maxHeight`、`isSamePopover`、`onResize`、`signal` | 统一 `qs:popover-open` 互斥 |
+| 自定义弹出层定位与收起 | `floating.js`: `computeFloatingPos` + `bindFloatingDismiss` + `applyFloatingMotion` | `placement` (`bottom`/`top`/`left`/`right`)、`align`、`gap`、`pad`、`maxHeight`、`isSamePopover`、`onResize`、`signal` | 统一 `qs:popover-open` 互斥与方向原点 |
+| 全站微动效与竞态安全进退场 | `motion.js`: `showAnimated` / `animateOutAndHide` / `animateOutAndRemove` / `triggerOneShotAnimation` / `applyFloatingMotion`（`ui-tokens.css` + `motion.css`） | `leavingClass`、`timeoutMs`、`clearClasses`、`distance`、`onDone`；静态弹窗可直接用 `dialog.js` `openStaticModal` / `closeStaticModal` | 仅动 GPU 合成层、可随时打断、无障碍降级同步完成；`initTabMotionEnhancer` 经 `native-controls.js` 自动挂载 |
 | 新增原生控件接管器 | `control-enhancer.js`: `createControlObserver` + `syncTriggerCommon` + `bindNativeProxyEvents` + `createTriggerCleanup` | `match`、`enhance`、`attributeFilter`、`styleKeys`、`canOpen`、`onFormReset` | 经 `native-controls.js` 挂载 |
 
-4. **交付前 UI 专项自检**：确认无新增浏览器原生控件残留、无业务代码手写 `<input type="checkbox|radio">`、纯图标/纯符号按钮均带中文 `title`/`tip`、自定义弹窗均走 `createModalBackdrop`/`bindModalBackdropClose` 托管、浮层与表单控件均复用上述单源头模块而非重复造轮子。
+4. **交付前 UI 专项自检**：确认无新增浏览器原生控件残留、无业务代码手写 `<input type="checkbox|radio">`、纯图标/纯符号按钮均带中文 `title`/`tip`、自定义弹窗均走 `createModalBackdrop`/`bindModalBackdropClose` 托管、浮层与表单控件均复用上述单源头模块而非重复造轮子；新增微动效仅引用 `--qs-dur-*` / `--ease-*` 令牌与 `motion.js` 原语（只动合成层、不阻塞快捷键、完整降级 `prefers-reduced-motion`）。
 5. **E2E 关键 DOM 契约**：修改题库中心、个人中心、学习统计、组织与会话管理页面时，保留 `docs/ARCHITECTURE.md` 中列出的 E2E 核心选择器。
 
 ## 3. 结构上限、使用手册与更新日志

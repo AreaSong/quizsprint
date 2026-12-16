@@ -94,8 +94,9 @@ public/js/app.js 启动
       ├── nice-select.js        ──┐
       ├── date-picker.js        ──┼── 复用 control-enhancer.js（样式/无障碍同步、原型劫持、MutationObserver）
       ├── datalist-enhance.js   ──┘     + floating.js（visualViewport 防溢出定位、自动翻转、统一收起/互斥）
-      ├── tooltip.js            ──── 复用 floating.js（剥离原生 title、自动回填 aria-label、禁用态坐标命中）
-      └── form-validation.js    ──── 捕获 invalid、中文提示、自动展开 <details> 与触发器聚焦红框
+      ├── tooltip.js            ──── 复用 floating.js + motion.js（剥离原生 title、自动回填 aria-label、禁用态坐标命中与方向淡入淡出）
+      ├── form-validation.js    ──── 捕获 invalid、中文提示、自动展开 <details> 与触发器聚焦红框轻抖
+      └── motion.js             ──── 挂载 initTabMotionEnhancer（零 DOM 污染的 GPU 页签滑移指示）与全站竞态安全进退场原语
 
 业务视图按需调用（零重复手写，支持经 `public/js/ui/index.js` 统一聚合导入）：
   ├── surfaces.js   (qs-pane / qs-tabs / notifyPopoverOpen / onOtherPopoverOpen)
@@ -107,7 +108,8 @@ public/js/app.js 启动
 
 | 层级 | 模块 / 样式文件 | 核心职责 | 可覆写 / 扩展约定 |
 |---|---|---|---|
-| 浮层定位原语 | `public/js/ui/floating.js` | `getViewportRect`、`computeFloatingPos`、`bindFloatingDismiss` | `placement`/`align`/`gap`/`pad`/`maxHeight`/`flipRequireFit`/`isSamePopover`/`onResize`/`onScroll`/`signal` |
+| 浮层定位原语 | `public/js/ui/floating.js` | `getViewportRect`、`computeFloatingPos`、`bindFloatingDismiss`、`applyFloatingMotion` | `placement`/`align`/`gap`/`pad`/`maxHeight`/`flipRequireFit`/`isSamePopover`/`onResize`/`onScroll`/`signal` |
+| 微动效原语 | `public/js/ui/motion.js` + `public/css/motion.css` | `prefersReducedMotion`、`resolveFloatingMotionVars`、`applyFloatingMotion`、`cancelPendingMotion`、`showAnimated`、`animateOutAndHide`、`animateOutAndRemove`、`triggerOneShotAnimation`、`initTabMotionEnhancer` | 时长令牌 `--qs-dur-instant(90ms)/fast(140ms)/base(200ms)/slow(280ms)` 与缓动 `--ease-smooth/out-expo/soft/spring`；严格仅动 GPU 合成层、不阻塞高频快捷键、自动降级 `prefers-reduced-motion: reduce` |
 | 控件接管底座 | `public/js/ui/control-enhancer.js` | `syncTriggerCommon`、`hideNativeControl`、`ensureTriggerMounted`、`bindNativeProxyEvents`、`createTriggerCleanup`、`patchPrototypeProperty`、`createControlObserver` | `match`/`enhance`/`attributeFilter`/`styleKeys`/`canOpen`/`onMutations`/`onFormReset` |
 | 声明式控件原语 | `public/js/ui/controls.js` | `renderSwitchHtml`、`renderCheckboxHtml`、`renderCheckChipHtml`、`renderRadioGroupHtml`、`renderBtnHtml`、`renderIconBtnHtml`、`renderDisclosureHtml`、`buildHtmlAttrs` | `variant`/`size`/`className`/`inputClass`/`attrs`/`wrapAttrs`/`renderLabel`；图标按钮强校验 `title`/`tip` |
 | 容器与展示原语 | `surfaces.js`、`primitives.js`、`skeleton.js`、`menu.js`、`dialog.js`、`ticker.js`、`icons.js`（及全量聚合出口 `index.js`） | 三段面板、页签、分段条、数据条、逐页专属骨架屏与平滑衔接、气泡菜单、模态确认/表单弹窗、`createModalBackdrop`/`bindModalBackdropClose`、`openImageLightbox`、跑马灯、SVG 图标（`index.js` 同步聚合导出 Markdown/QR/日期/联想/校验纯函数） | 通过 `className`、`variant`、`size`、`items`、`onClose`、`signal` 按需覆写 |

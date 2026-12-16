@@ -10,7 +10,8 @@
  * - 业务页面按标准 HTML 编写 `<input list="my-list"><datalist id="my-list">...</datalist>` 即可自动接管。
  */
 import { createControlObserver } from "./control-enhancer.js";
-import { bindFloatingDismiss, computeFloatingPos, getViewportRect } from "./floating.js";
+import { applyFloatingMotion, bindFloatingDismiss, computeFloatingPos, getViewportRect } from "./floating.js";
+import { animateOutAndRemove } from "./motion.js";
 import { notifyPopoverOpen } from "./surfaces.js";
 
 /**
@@ -52,8 +53,8 @@ const closeMenu = () => {
   menuPointerActive = false;
   if (!activeState) return;
   const { inp, menu } = activeState;
-  menu.remove();
   activeState = null;
+  animateOutAndRemove(menu, { timeoutMs: 120 });
   if (inp?.isConnected) inp.setAttribute("aria-expanded", "false");
 };
 
@@ -85,6 +86,7 @@ const positionMenu = (inp, menu) => {
   menu.style.maxHeight = `${pos.maxHeight}px`;
   menu.style.top = `${pos.top}px`;
   menu.style.left = `${pos.left}px`;
+  applyFloatingMotion(menu, pos, { align: "start" });
 };
 
 const appendHighlightedText = (parent, text, query) => {

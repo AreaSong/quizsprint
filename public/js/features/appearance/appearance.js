@@ -8,6 +8,7 @@ import {
 } from "./theme-presets.js";
 import { getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
 import { renderIconBtnHtml } from "../../ui/controls.js";
+import { animateOutAndHide, showAnimated } from "../../ui/motion.js";
 import { notifyPopoverOpen } from "../../ui/surfaces.js";
 import { getEggSnapshot, hasUnlockedHiddenSkins, hasUnlockedLegendSkin } from "../easter/easter-store.js";
 
@@ -225,14 +226,14 @@ export const refreshAppearanceMenu = (hostEl = document.getElementById("appearan
 };
 
 export const closeAppearanceDrawer = (hostEl = document.getElementById("appearance-menu")) => {
-  if (hostEl) hostEl.hidden = true;
+  if (hostEl) animateOutAndHide(hostEl, { timeoutMs: 120 });
 };
 
 export const openAppearanceDrawer = (hostEl = document.getElementById("appearance-menu")) => {
   if (!hostEl) return;
   notifyPopoverOpen(hostEl);
   refreshAppearanceMenu(hostEl, { force: true });
-  hostEl.hidden = false;
+  showAnimated(hostEl);
   hostEl.style.removeProperty("top");
   hostEl.style.removeProperty("left");
   hostEl.style.removeProperty("right");

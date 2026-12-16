@@ -1,5 +1,5 @@
 import { escapeHtml, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
-import { bindModalBackdropClose } from "../../ui/dialog.js";
+import { bindModalBackdropClose, openStaticModal } from "../../ui/dialog.js";
 import { formatShanghaiDateTime, shanghaiToday } from "../../core/shanghai-time.js";
 import {
   COLLECTOR_EGG_ID,
@@ -171,7 +171,7 @@ export const openEasterCatalogModal = () => {
   const skinNote = snap.legendSkinUnlocked
     ? "已集齐全部彩蛋并解锁全套隐藏皮肤（含「鎏金典藏」）"
     : (snap.skinsUnlocked ? "已解锁「黑板粉笔」「终端极客」，集齐全部再解锁「鎏金典藏」" : `集齐 ${SKIN_UNLOCK_THRESHOLD} 枚或输入秘籍可解锁隐藏皮肤`);
-  modal.hidden = false;
+  openStaticModal(modal);
   modal.innerHTML = `
     <div class="modal-card modal-shell" style="max-width:700px;">
       <div class="modal-head">

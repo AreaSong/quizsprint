@@ -20,7 +20,8 @@ import {
   patchPrototypeProperty,
   syncTriggerCommon
 } from "./control-enhancer.js";
-import { bindFloatingDismiss, computeFloatingPos, getViewportRect } from "./floating.js";
+import { applyFloatingMotion, bindFloatingDismiss, computeFloatingPos, getViewportRect } from "./floating.js";
+import { animateOutAndRemove } from "./motion.js";
 import { notifyPopoverOpen } from "./surfaces.js";
 
 const CHEVRON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;opacity:.62;"><polyline points="6 9 12 15 18 9"></polyline></svg>';
@@ -55,8 +56,8 @@ const syncTrigger = (sel) => {
 const closeMenu = ({ restoreFocus = false } = {}) => {
   if (!activeState) return;
   const { menu, sel, btn } = activeState;
-  menu.remove();
   activeState = null;
+  animateOutAndRemove(menu, { timeoutMs: 120 });
   if (sel.isConnected) syncTrigger(sel);
   btn?.setAttribute("aria-expanded", "false");
   if (restoreFocus && btn?.isConnected) btn.focus();
@@ -82,7 +83,7 @@ const positionMenu = (btn, menu) => {
   menu.style.maxHeight = `${pos.maxHeight}px`;
   menu.style.top = `${pos.top}px`;
   menu.style.left = `${pos.left}px`;
-  menu.style.transformOrigin = pos.transformOrigin;
+  applyFloatingMotion(menu, pos, { align: "start" });
 };
 
 const syncActiveOption = () => {

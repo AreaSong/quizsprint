@@ -212,7 +212,7 @@
   line-height: 1;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color var(--qs-transition), border-color var(--qs-transition), color var(--qs-transition), opacity var(--qs-transition);
+  transition: background-color var(--qs-transition), border-color var(--qs-transition), color var(--qs-transition), opacity var(--qs-transition), box-shadow var(--qs-transition), transform var(--qs-dur-instant, 90ms) var(--ease-smooth, ease);
 }
 .qs-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .qs-btn--sm { height: var(--qs-h-sm); padding: 0 9px; font-size: 0.7813rem; border-radius: 7px; }
@@ -259,7 +259,7 @@
   cursor: pointer;
   white-space: nowrap;
   outline: none;
-  transition: background-color var(--qs-transition), color var(--qs-transition);
+  transition: background-color var(--qs-transition), color var(--qs-transition), box-shadow var(--qs-transition), transform var(--qs-dur-instant, 90ms) var(--ease-smooth, ease);
 }
 .qs-seg-btn:hover { color: var(--ink); }
 .qs-seg-btn:focus-visible { box-shadow: inset 0 0 0 1.5px var(--accent); }
@@ -455,7 +455,7 @@
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
-  transition: width 0.22s ease;
+  transition: width var(--qs-dur-slow, 280ms) var(--ease-smooth, ease);
 }
 
 /* 响应式：大中屏自然收束（.qs-tooltip 气泡样式已单源头收敛至 ui-popovers.css） */

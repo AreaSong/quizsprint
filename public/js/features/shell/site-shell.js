@@ -1,5 +1,5 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
-import { bindModalBackdropClose } from "../../ui/dialog.js";
+import { bindModalBackdropClose, closeStaticModal, openStaticModal } from "../../ui/dialog.js";
 import { notifyPopoverOpen } from "../../ui/surfaces.js";
 import { syncUpdateRedDots } from "./update-notice.js";
 
@@ -178,7 +178,7 @@ export const maybeOpenSetupWizard = (info, onCompleted) => {
   if (!info?.needsSetup) return;
   const modal = document.getElementById("site-modal");
   if (!modal) return;
-  modal.hidden = false;
+  openStaticModal(modal);
   modal.innerHTML = `
     <div class="modal-card modal-shell" style="max-width:460px;">
       <div class="modal-head">
@@ -213,7 +213,7 @@ export const maybeOpenSetupWizard = (info, onCompleted) => {
           password: modal.querySelector("#st-admin-pass").value
         })
       });
-      modal.hidden = true;
+      closeSetup();
       showToast("系统初始化完成，已自动登录管理员", "ok");
       await onCompleted?.();
     } catch (err) {
@@ -283,10 +283,10 @@ export const ensureForceChangePasswordModal = (user, { onChanged, onLogout } = {
   if (!modal || !user?.mustChangePassword) return false;
   if (!modal.hidden && modal.querySelector("#fcp-form")) return true;
   modal.dataset.lockDismiss = "1";
-  modal.hidden = false;
+  openStaticModal(modal);
   modal.innerHTML = buildForceChangePwdHtml(user);
 
-  const cleanup = () => { delete modal.dataset.lockDismiss; modal.hidden = true; modal.innerHTML = ""; };
+  const cleanup = () => { delete modal.dataset.lockDismiss; closeStaticModal(modal, () => { modal.innerHTML = ""; }); };
   modal.querySelector("#fcp-logout").addEventListener("click", async () => { cleanup(); await onLogout?.(); });
   modal.querySelector("#fcp-form").addEventListener("submit", async (e) => {
     e.preventDefault();

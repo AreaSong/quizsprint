@@ -1,4 +1,5 @@
 import { LETTERS, saveBankPracticeState, showToast } from "../../api.js";
+import { closeStaticModal, openStaticModal } from "../../ui/dialog.js";
 import { notifyPracticeAnswer, resetPracticeEggStreak } from "../../features/easter/easter-eggs.js";
 import { buildNoteHistoryItemsHtml } from "./practice-templates.js";
 
@@ -100,11 +101,11 @@ export const createNotesController = ({ container, bankId, bankState, resolveSto
       });
     });
     const modal = container.querySelector("#notes-modal");
-    container.querySelectorAll(".js-open-notes-modal").forEach((b) => bindOnce(b, (el) => el.addEventListener("click", () => { if (modal) modal.hidden = false; })));
-    bindOnce(container.querySelector("#notes-modal-close"), (el) => el.addEventListener("click", () => { flush(); if (modal) modal.hidden = true; }));
+    container.querySelectorAll(".js-open-notes-modal").forEach((b) => bindOnce(b, (el) => el.addEventListener("click", () => openStaticModal(modal))));
+    bindOnce(container.querySelector("#notes-modal-close"), (el) => el.addEventListener("click", () => { flush(); closeStaticModal(modal); }));
     bindOnce(container.querySelector("#btn-jump-note"), (el) => el.addEventListener("click", () => {
       if (window.innerWidth <= 960 || document.body.classList.contains("immersive-mode")) {
-        if (modal) { modal.hidden = false; container.querySelector("#modal-note-input")?.focus(); }
+        if (modal) { openStaticModal(modal); container.querySelector("#modal-note-input")?.focus(); }
         return;
       }
       currentOnOpenDesktop?.();
@@ -117,7 +118,7 @@ export const createNotesController = ({ container, bankId, bankState, resolveSto
         const btn = e.target.closest("button[data-jump]");
         if (!btn) return;
         flush();
-        if (modal) modal.hidden = true;
+        closeStaticModal(modal);
         onJump?.(Number(btn.dataset.jump));
       }));
     });
@@ -379,7 +380,7 @@ export const createPracticeKeydown = ({ container, getContext, onPrev, onNext, o
     onCleanup?.();
     return;
   }
-  if (document.querySelector(".modal-backdrop:not([hidden])") || e.isComposing) return;
+  if (document.querySelector(".modal-backdrop:not([hidden]):not(.modal-closing)") || e.isComposing) return;
   const tag = e.target?.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) {
     if (e.key === "Enter" && (e.target.id === "fill-input" || e.target.classList?.contains("js-fill-seg"))) {

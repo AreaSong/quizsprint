@@ -1,5 +1,5 @@
 import { apiRequest, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
-import { bindModalBackdropClose } from "../../ui/dialog.js";
+import { bindModalBackdropClose, openStaticModal } from "../../ui/dialog.js";
 import { buildChangelogShellHtml, matchesChangelogQuery, parseChangelogVersions, renderContentStageHtml, renderTimelineStageHtml } from "./changelog-render.js";
 import { markAllUpdatesRead } from "./update-notice.js";
 
@@ -21,7 +21,7 @@ export const openChangelogModal = async (info, isAdmin = false) => {
   }
   activeModalTeardown?.();
   delete modal.dataset.lockDismiss;
-  modal.hidden = false;
+  openStaticModal(modal);
   markAllUpdatesRead(info, getCloudUser());
 
   const versions = parseChangelogVersions(info?.changelog || "", isAdmin ? (info?.changelogAdminMarkers || []) : []);

@@ -25,7 +25,10 @@
  * });
  * ```
  */
+import { applyFloatingMotion, resolveFloatingMotionVars } from "./motion.js";
 import { onOtherPopoverOpen } from "./surfaces.js";
+
+export { applyFloatingMotion, resolveFloatingMotionVars };
 
 /**
  * 读取当前可视视口尺寸（优先 `visualViewport`，兼容移动端软键盘弹出缩高场景）。

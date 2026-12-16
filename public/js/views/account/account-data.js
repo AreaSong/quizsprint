@@ -13,7 +13,7 @@ import { sessionRemovePrefix } from "../../core/storage.js";
 import { applyAppearance } from "../../features/appearance/appearance.js";
 import { exportMyProgressJson, triggerImportMyProgress } from "../../features/shell/site-shell.js";
 import { renderSwitchHtml } from "../../ui/controls.js";
-import { bindModalBackdropClose, openConfirmDialog } from "../../ui/dialog.js";
+import { bindModalBackdropClose, openConfirmDialog, openStaticModal } from "../../ui/dialog.js";
 
 const SHORTCUT_ITEMS = [
   ["← / →", "切换上一题 / 下一题"],
@@ -48,7 +48,7 @@ const openShortcutsModal = (modalEl, signal) => {
       </div>
     </div>
   `;
-  modalEl.hidden = false;
+  openStaticModal(modalEl);
   const close = bindModalBackdropClose(modalEl, () => { mc.abort(); modalEl.hidden = true; modalEl.innerHTML = ""; }, { signal });
   modalEl.querySelector(".js-close-kbd")?.addEventListener("click", close, { signal: mc.signal });
 };
@@ -77,7 +77,7 @@ const openResetBankModal = async (modalEl, banks, ctx, signal) => {
       </div>
     </div>
   `;
-  modalEl.hidden = false;
+  openStaticModal(modalEl);
   const close = bindModalBackdropClose(modalEl, () => { mc.abort(); modalEl.hidden = true; modalEl.innerHTML = ""; }, { signal });
   modalEl.querySelectorAll(".js-close-rb").forEach((b) => b.addEventListener("click", close, { signal: mc.signal }));
   modalEl.querySelector("#acct-rb-submit")?.addEventListener("click", async () => {

@@ -9,6 +9,8 @@
  *   - 完整尊重 `prefers-reduced-motion: reduce` 与路由竞态中断校验。
  */
 
+import { prefersReducedMotion } from "./motion.js";
+
 const sk = (w, h, extra = "") =>
   `<span class="qs-sk${extra ? ` ${extra}` : ""}" style="width:${w};height:${h};" aria-hidden="true"></span>`;
 
@@ -363,9 +365,6 @@ export const renderRouteSkeletonHtml = (route = "banks", params = {}) => {
   }
   return `<div class="qs-sk-stage" data-qs-skeleton="${key}" role="status" aria-busy="true" aria-label="正在加载页面内容">${inner}</div>`;
 };
-
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
 
 /** 生成文档正文切换时的局部文章骨架（避免出现生硬的纯文本“正在加载文档…”） */
 export const renderDocsArticleSkeletonHtml = () => `

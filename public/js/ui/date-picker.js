@@ -31,7 +31,8 @@ import {
   pad2,
   parseDateValue
 } from "./date-picker-utils.js";
-import { bindFloatingDismiss, computeFloatingPos, getViewportRect } from "./floating.js";
+import { applyFloatingMotion, bindFloatingDismiss, computeFloatingPos, getViewportRect } from "./floating.js";
+import { animateOutAndRemove } from "./motion.js";
 import { notifyPopoverOpen } from "./surfaces.js";
 
 export { buildCalendarCells, clampDateTimeToBounds, formatDateDisplay, formatDateValue, parseDateValue };
@@ -102,6 +103,7 @@ const positionPop = (btn, pop) => {
   });
   pop.style.top = `${pos.top}px`;
   pop.style.left = `${pos.left}px`;
+  applyFloatingMotion(pop, pos, { align: "start" });
 };
 
 const closePicker = ({ restoreFocus = false, cancel = false } = {}) => {
@@ -109,8 +111,8 @@ const closePicker = ({ restoreFocus = false, cancel = false } = {}) => {
   const { pop, inp, btn, isDt, timeDirty, flushTime } = activeState;
   // WHY: 修改时分后点击外部关闭应自动落盘未提交的时分；仅按 Esc 取消时丢弃草稿
   if (!cancel && isDt && timeDirty && inp.isConnected && !inp.disabled && !inp.readOnly) flushTime?.();
-  pop.remove();
   activeState = null;
+  animateOutAndRemove(pop, { timeoutMs: 120 });
   if (inp.isConnected) syncTrigger(inp);
   btn?.setAttribute("aria-expanded", "false");
   if (restoreFocus && btn?.isConnected) btn.focus();

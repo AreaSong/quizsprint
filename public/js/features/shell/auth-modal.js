@@ -3,6 +3,7 @@
  */
 import { apiRequest, showToast } from "../../api.js";
 import { appState } from "../../core/store.js";
+import { closeStaticModal, openStaticModal } from "../../ui/dialog.js";
 
 export const initAuthModal = ({
   userModal,
@@ -40,11 +41,11 @@ export const initAuthModal = ({
     document.getElementById("u-invite").value = "";
     const totpWrap = document.getElementById("u-totp-wrap");
     if (totpWrap) { totpWrap.hidden = true; document.getElementById("u-totp").value = ""; }
-    userModal.hidden = false;
+    openStaticModal(userModal);
     document.getElementById("u-name").focus();
   };
 
-  document.getElementById("user-close")?.addEventListener("click", () => { userModal.hidden = true; });
+  document.getElementById("user-close")?.addEventListener("click", () => closeStaticModal(userModal));
   document.getElementById("u-toggle-mode")?.addEventListener("click", () => {
     userRegisterMode = !userRegisterMode;
     if (userRegisterMode) requireAdminPrompt = false;
@@ -89,7 +90,7 @@ export const initAuthModal = ({
           }
         }
       }
-      userModal.hidden = true;
+      closeStaticModal(userModal);
       await onAfterLogin();
     } catch (err) {
       showToast(err.message, "bad");

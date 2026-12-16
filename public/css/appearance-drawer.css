@@ -49,14 +49,9 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: qsPopDrop 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 :root[data-color-scheme="dark"] .appearance-popover {
   box-shadow: 0 20px 52px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 255, 255, 0.06);
-}
-@keyframes qsPopDrop {
-  from { opacity: 0; transform: translateY(-6px) scale(0.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .app-pop-head {

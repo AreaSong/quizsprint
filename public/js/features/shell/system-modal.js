@@ -1,5 +1,6 @@
 import { apiRequest, showToast } from "../../api.js";
 import { sessionGet, sessionRemove, sessionSet } from "../../core/storage.js";
+import { closeStaticModal, openStaticModal } from "../../ui/dialog.js";
 
 const NOTIFIED_HASH_KEY = "qs_notified_update_hash";
 const POLL_INTERVAL_MS = 120_000;
@@ -11,11 +12,11 @@ export const initSystemAndDisclaimerModals = () => {
   document.addEventListener("click", (e) => {
     if (e.target.closest(".js-open-disclaimer")) {
       e.preventDefault();
-      disclaimerModal.hidden = false;
+      openStaticModal(disclaimerModal);
     }
   });
-  document.getElementById("disclaimer-close")?.addEventListener("click", () => { disclaimerModal.hidden = true; });
-  document.getElementById("disclaimer-ok")?.addEventListener("click", () => { disclaimerModal.hidden = true; });
+  document.getElementById("disclaimer-close")?.addEventListener("click", () => closeStaticModal(disclaimerModal));
+  document.getElementById("disclaimer-ok")?.addEventListener("click", () => closeStaticModal(disclaimerModal));
 };
 
 const syncNavBadge = (btn, count) => {

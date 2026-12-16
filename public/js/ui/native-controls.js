@@ -13,6 +13,7 @@
  * ```
  */
 import { initGlobalFormValidation } from "./form-validation.js";
+import { initTabMotionEnhancer } from "./motion.js";
 import { initNiceSelects } from "./nice-select.js";
 import { initGlobalTooltips } from "./tooltip.js";
 
@@ -61,6 +62,7 @@ export const initNativeControlEnhancers = () => {
   initNiceSelects();
   initGlobalTooltips();
   initGlobalFormValidation();
+  initTabMotionEnhancer();
   if (typeof document === "undefined" || !document.body) return;
   scanLazyTriggers(document.body);
   if ((!dateReady || !datalistReady) && !lazyObserver && typeof MutationObserver === "function") {

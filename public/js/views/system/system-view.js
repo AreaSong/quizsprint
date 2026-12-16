@@ -4,6 +4,7 @@ import { mountViewScope } from "../../core/view-host.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
+import { triggerOneShotAnimation } from "../../ui/motion.js";
 import { renderPaneHtml, renderTabsHtml } from "../../ui/surfaces.js";
 import { bindApiExamples, buildApiKeyCardHtml } from "./system-api-examples.js";
 import {
@@ -283,6 +284,7 @@ export const renderSystemView = async (container, ctx) => {
       const h = buildHashForRoute("system", next === "ops" ? {} : { tab: next });
       if (location.hash !== h) history.replaceState(null, "", h);
       renderPage();
+      triggerOneShotAnimation(container.querySelector(".qs-pane-body"), "qs-subpanel-in", { timeoutMs: 160 });
     }, { signal: pSig }));
 
     bind("#sys-check-btn", "click", async (e) => {

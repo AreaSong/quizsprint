@@ -36,14 +36,15 @@
   background: var(--surface);
   cursor: pointer;
   vertical-align: middle;
-  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--qs-dur-fast, 140ms) var(--ease-smooth, ease), background-color var(--qs-dur-fast, 140ms) var(--ease-smooth, ease), box-shadow var(--qs-dur-fast, 140ms) var(--ease-smooth, ease), transform var(--qs-dur-instant, 90ms) var(--ease-smooth, ease);
 }
+:where(input[type="checkbox"]:not(.qs-toggle-input):active:not(:disabled)) { transform: scale(0.92); }
 :where(input[type="checkbox"]:not(.qs-toggle-input):hover:not(:disabled)) { border-color: var(--accent); }
 :where(input[type="checkbox"]:not(.qs-toggle-input):focus) { outline: none; box-shadow: none; }
 :where(input[type="checkbox"]:not(.qs-toggle-input):focus-visible) { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 :where(input[type="checkbox"]:not(.qs-toggle-input):checked),
 :where(input[type="checkbox"]:not(.qs-toggle-input):indeterminate) { background: var(--accent); border-color: var(--accent); }
-:where(input[type="checkbox"]:not(.qs-toggle-input):checked)::after {
+:where(input[type="checkbox"]:not(.qs-toggle-input))::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -52,18 +53,23 @@
   height: 8.5px;
   border: solid var(--accent-ink, #ffffff);
   border-width: 0 2px 2px 0;
-  transform: translate(-50%, -58%) rotate(42deg);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -58%) rotate(42deg) scale(0.45);
+  transition: transform var(--qs-dur-fast, 140ms) var(--ease-spring, ease), opacity var(--qs-dur-instant, 90ms) var(--ease-soft, ease);
+}
+:where(input[type="checkbox"]:not(.qs-toggle-input):checked)::after {
+  opacity: 1;
+  transform: translate(-50%, -58%) rotate(42deg) scale(1);
 }
 :where(input[type="checkbox"]:not(.qs-toggle-input):indeterminate)::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 50%;
   width: 8px;
   height: 2px;
+  border: 0;
   border-radius: 1px;
   background: var(--accent-ink, #ffffff);
-  transform: translate(-50%, -50%);
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
 }
 :where(input[type="checkbox"]:not(.qs-toggle-input):disabled) { opacity: 0.45; cursor: not-allowed; }
 .qs-chk--sm { --qs-check-size: 15px; border-radius: 4px; }
@@ -122,7 +128,7 @@ label.sec-check-chip, .sec-check-chip {
   height: 100%;
   border-radius: 999px;
   background: var(--line-strong);
-  transition: background-color 0.16s ease, box-shadow 0.15s ease;
+  transition: background-color var(--qs-dur-fast, 140ms) var(--ease-smooth, ease), box-shadow var(--qs-dur-fast, 140ms) var(--ease-smooth, ease);
   position: relative;
 }
 .qs-toggle-track::after {
@@ -135,7 +141,7 @@ label.sec-check-chip, .sec-check-chip {
   border-radius: 50%;
   background: #ffffff;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
-  transition: transform 0.16s ease;
+  transition: transform var(--qs-dur-base, 200ms) var(--ease-spring, ease);
 }
 .qs-toggle--sm .qs-toggle-track::after { width: 14px; height: 14px; }
 .qs-toggle-input:checked + .qs-toggle-track { background: var(--accent); }
@@ -200,13 +206,14 @@ label.switch-row { cursor: pointer; user-select: none; }
   background: var(--surface);
   cursor: pointer;
   vertical-align: middle;
-  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color var(--qs-dur-fast, 140ms) var(--ease-smooth, ease), background-color var(--qs-dur-fast, 140ms) var(--ease-smooth, ease), box-shadow var(--qs-dur-fast, 140ms) var(--ease-smooth, ease), transform var(--qs-dur-instant, 90ms) var(--ease-smooth, ease);
 }
+:where(input[type="radio"]):active:not(:disabled) { transform: scale(0.92); }
 :where(input[type="radio"]):hover:not(:disabled) { border-color: var(--accent); }
 :where(input[type="radio"]):focus { outline: none; box-shadow: none; }
 :where(input[type="radio"]):focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 :where(input[type="radio"]):checked { border-color: var(--accent); background: var(--accent); }
-:where(input[type="radio"]):checked::after {
+:where(input[type="radio"])::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -215,7 +222,15 @@ label.switch-row { cursor: pointer; user-select: none; }
   height: 6px;
   border-radius: 50%;
   background: var(--accent-ink, #ffffff);
-  transform: translate(-50%, -50%);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0);
+  transition: transform var(--qs-dur-fast, 140ms) var(--ease-spring, ease), opacity var(--qs-dur-instant, 90ms) var(--ease-soft, ease);
+}
+:where(input[type="radio"]):checked::after {
+  position: absolute;
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
 }
 :where(input[type="radio"]):disabled { opacity: 0.45; cursor: not-allowed; }
 
@@ -312,7 +327,7 @@ details > summary::marker { content: ""; display: none; }
 :where(details:not(.q-table-details) > summary:not(.cl-tl-sum):not(.qti-more-sum):not(.search-summary):not(.docs-nav-group-head))::before {
   content: ""; width: 6px; height: 6px; flex: none;
   border-right: 1.7px solid currentColor; border-bottom: 1.7px solid currentColor;
-  opacity: 0.68; transform: rotate(-45deg); transition: transform 0.16s ease;
+  opacity: 0.68; transform: rotate(-45deg); transition: transform var(--qs-dur-fast, 140ms) var(--ease-smooth, ease), opacity var(--qs-dur-fast, 140ms) var(--ease-soft, ease);
 }
 :where(details[open]:not(.q-table-details) > summary:not(.cl-tl-sum):not(.qti-more-sum):not(.search-summary):not(.docs-nav-group-head))::before {
   transform: rotate(45deg);

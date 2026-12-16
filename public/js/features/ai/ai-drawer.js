@@ -1,6 +1,6 @@
 import { escapeHtml, showToast } from "../../api.js";
 import { aiStreamRequest } from "../../api-ext.js";
-import { bindModalBackdropClose } from "../../ui/dialog.js";
+import { bindModalBackdropClose, openStaticModal } from "../../ui/dialog.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
 
 let drawerEl = null;
@@ -155,7 +155,7 @@ export const openQuestionAiDrawer = (question, { autoPrompt = "" } = {}) => {
     <div style="font-weight:600;margin-bottom:4px;">${escapeHtml(String(drawerQuestion.title).slice(0, 140))}</div>
     ${drawerQuestion.answers?.length ? `<div class="muted-text" style="font-size:.78rem;">参考答案：${escapeHtml(drawerQuestion.answers.join(" | ").slice(0, 120))}</div>` : ""}
   `;
-  el.hidden = false;
+  openStaticModal(el);
   syncBusy(false);
   renderLog();
   if (autoPrompt) sendPrompt(autoPrompt);

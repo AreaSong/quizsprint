@@ -2,6 +2,7 @@ import { aiRequest, apiRequest, downloadBankFileSafe, escapeHtml, fetchBankQuest
 import { mountViewScope } from "../../core/view-host.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { bindActionMenus } from "../../ui/menu.js";
+import { animateOutAndHide, showAnimated } from "../../ui/motion.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
 import { buildManageShellHtml, buildManageSubbarActionsHtml, buildQuestionListHtml, computeManageMetrics, filterManageQuestions, renderManageDetailBodyHtml } from "./manage-helpers.js";
@@ -82,7 +83,10 @@ export const renderManageView = async (container, ctx) => {
       chkAll.indeterminate = selOnPage > 0 && selOnPage < currentPageItems.length;
     }
     const showBatch = Boolean(isAdmin && state.selectedIds.size > 0);
-    if (batchBar) batchBar.hidden = !showBatch;
+    if (batchBar) {
+      if (showBatch) showAnimated(batchBar);
+      else animateOutAndHide(batchBar, { timeoutMs: 120 });
+    }
     footEl?.classList.toggle("has-batch", showBatch);
     const selCntEl = container.querySelector("#m-sel-cnt");
     if (selCntEl) selCntEl.textContent = String(state.selectedIds.size);

@@ -1,6 +1,7 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
-import { bindFloatingDismiss, computeFloatingPos, getViewportRect } from "../../ui/floating.js";
+import { applyFloatingMotion, bindFloatingDismiss, computeFloatingPos, getViewportRect } from "../../ui/floating.js";
+import { animateOutAndRemove } from "../../ui/motion.js";
 import { notifyPopoverOpen } from "../../ui/surfaces.js";
 import { ANNOUNCEMENT_PRIORITIES } from "./announcement-center.js";
 
@@ -21,8 +22,9 @@ const fmtTime = (ts) => (formatShanghaiDateTime(ts) || String(ts || "")).slice(5
 
 const closePanel = () => {
   if (!panelEl) return;
-  panelEl.remove();
+  const target = panelEl;
   panelEl = null;
+  animateOutAndRemove(target, { timeoutMs: 120 });
   document.getElementById("top-msg-btn")?.setAttribute("aria-expanded", "false");
 };
 
@@ -134,6 +136,7 @@ const positionPanel = (anchorBtn) => {
   panelEl.style.top = `${pos.top}px`;
   panelEl.style.left = `${pos.left}px`;
   panelEl.style.maxHeight = `${pos.maxHeight}px`;
+  applyFloatingMotion(panelEl, pos, { align: "end" });
 };
 
 const openPanel = (anchorBtn) => {

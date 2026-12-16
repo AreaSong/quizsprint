@@ -4,6 +4,7 @@ import { mountViewScope } from "../../core/view-host.js";
 import { createModalBackdrop, openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { bindActionMenus } from "../../ui/menu.js";
+import { animateOutAndHide, showAnimated } from "../../ui/motion.js";
 import { buildOrgSelectOptions, mountCascadeOrgFilter } from "../../ui/org-picker.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { attachSearchSuggest } from "../../ui/search-suggest.js";
@@ -159,7 +160,8 @@ export const renderUsersView = async (container, ctx) => {
     checkAllEl.checked = currentPageIds.length > 0 && selOnPage === currentPageIds.length;
     checkAllEl.indeterminate = selOnPage > 0 && selOnPage < currentPageIds.length;
     const showBatch = selectedIds.size > 0;
-    batchBarEl.hidden = !showBatch;
+    if (showBatch) showAnimated(batchBarEl);
+    else animateOutAndHide(batchBarEl, { timeoutMs: 120 });
     footEl?.classList.toggle("has-batch", showBatch);
     selCountEl.innerHTML = `已选 <strong>${selectedIds.size}</strong> 人`;
   };

@@ -1,8 +1,10 @@
 import { buildBankOptionsHtml, escapeHtml, showToast, TYPE_LABELS } from "../../api.js";
 import { renderSwitchHtml } from "../../ui/controls.js";
+import { closeStaticModal } from "../../ui/dialog.js";
 import { bindFloatingDismiss } from "../../ui/floating.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderActionMenuHtml } from "../../ui/menu.js";
+import { animateOutAndHide, showAnimated, triggerOneShotAnimation } from "../../ui/motion.js";
 import { notifyPopoverOpen } from "../../ui/surfaces.js";
 
 const PRACTICE_MODES = [
@@ -154,7 +156,10 @@ export const syncPracticeBarProgress = (container, { current = 0, total = 0, ok 
 export const setPracticeSettingsPopOpen = (container, open) => {
   const pop = container.querySelector("#p-settings-pop");
   const btn = container.querySelector("#btn-p-settings");
-  if (pop) pop.hidden = !open;
+  if (pop) {
+    if (open) showAnimated(pop);
+    else animateOutAndHide(pop, { timeoutMs: 120 });
+  }
   if (btn) { btn.setAttribute("aria-expanded", open ? "true" : "false"); btn.classList.toggle("is-active", Boolean(open)); }
 };
 
@@ -226,11 +231,11 @@ export const bindImmersiveEscape = ({ container, signal, getImmersive, onExit, o
     const appMenu = document.getElementById("appearance-menu");
     if (appMenu && !appMenu.hidden) return;
     const notesM = container.querySelector("#notes-modal");
-    if (notesM && !notesM.hidden) { e.preventDefault(); onFlushNotes?.(); notesM.hidden = true; return; }
+    if (notesM && !notesM.hidden && !notesM.classList?.contains?.("modal-closing")) { e.preventDefault(); onFlushNotes?.(); closeStaticModal(notesM); return; }
     const sheetM = container.querySelector("#sheet-modal");
-    if (sheetM && !sheetM.hidden) { e.preventDefault(); sheetM.hidden = true; return; }
+    if (sheetM && !sheetM.hidden && !sheetM.classList?.contains?.("modal-closing")) { e.preventDefault(); closeStaticModal(sheetM); return; }
     const aiM = container.querySelector("#ai-chat-modal");
-    if (aiM && !aiM.hidden) { e.preventDefault(); onCloseAi?.(); return; }
+    if (aiM && !aiM.hidden && !aiM.classList?.contains?.("modal-closing")) { e.preventDefault(); onCloseAi?.(); return; }
     if (!getImmersive()) return;
     if (document.querySelector(".modal-backdrop:not([hidden])")) return;
     const tag = document.activeElement?.tagName;
@@ -243,7 +248,7 @@ export const bindImmersiveEscape = ({ container, signal, getImmersive, onExit, o
 export const bindPracticeSettingsDismiss = (container, signal) => {
   const getPop = () => container.querySelector("#p-settings-pop");
   bindFloatingDismiss({
-    isOpen: () => Boolean(getPop() && !getPop().hidden),
+    isOpen: () => Boolean(getPop() && !getPop().hidden && !getPop().classList?.contains?.("is-leaving")),
     getPopover: getPop,
     isInside: (t) => Boolean(t instanceof Element && (t.closest(".p-settings-wrap") || t.closest(".qs-select-menu"))),
     onClose: () => closePracticeSettingsPop(container),
@@ -267,7 +272,7 @@ export const bindPracticeBarEvents = (container, handlers, { keepSettingsOpen = 
   if (pop && setBtn) {
     setBtn.addEventListener("click", (e) => {
       e.stopPropagation();
-      const willOpen = pop.hidden;
+      const willOpen = pop.hidden || pop.classList.contains("is-leaving");
       if (willOpen) notifyPopoverOpen(pop, setBtn);
       setPracticeSettingsPopOpen(container, willOpen);
     });
@@ -295,3 +300,23 @@ export const computeModeBarKey = ({ bankId, mode, typeFilter, chapterFilter, due
   settings.asideCollapsed, settings.immersive,
   Boolean(examSession), Boolean(examSession?.submitted), chapterProg
 ].join("|");
+
+const Q_ENTER_CLASSES = ["is-q-enter-next", "is-q-enter-prev", "is-q-enter-fade"];
+
+/** 触发刷题切题方向微动效（连按自动打断旧动画，绝不排队阻塞） */
+export const animatePracticeQuestionEnter = (el, dir = 0) => {
+  const cls = dir > 0 ? "is-q-enter-next" : (dir < 0 ? "is-q-enter-prev" : "is-q-enter-fade");
+  triggerOneShotAnimation(el, cls, { timeoutMs: 150, clearClasses: Q_ENTER_CLASSES });
+};
+
+/** 触发收藏/斩题按钮图标弹簧轻弹反馈与辅助栏切换淡入 */
+export const popPracticeActionIcon = (container, selector) => {
+  requestAnimationFrame(() => {
+    const btn = container?.querySelector?.(selector);
+    if (btn) triggerOneShotAnimation(btn, "is-spring-pop", { timeoutMs: 260 });
+  });
+};
+
+export const animateAsideTabPanel = (bodyEl) => {
+  triggerOneShotAnimation(bodyEl, "qs-subpanel-in", { timeoutMs: 160 });
+};

@@ -11,7 +11,7 @@
  * attachHoverCard(tbody, { selector: ".js-cell-tip", renderHtml: (el) => `<strong>...</strong>`, width: 300, signal });
  * ```
  */
-import { bindFloatingDismiss, computeFloatingPos, getViewportRect } from "./floating.js";
+import { applyFloatingMotion, bindFloatingDismiss, computeFloatingPos, getViewportRect } from "./floating.js";
 
 const positionHoverCard = (card, el, { width, placement, align }) => {
   const { width: vw } = getViewportRect();
@@ -27,6 +27,7 @@ const positionHoverCard = (card, el, { width, placement, align }) => {
   });
   card.style.left = `${pos.left}px`;
   card.style.top = `${pos.top}px`;
+  applyFloatingMotion(card, pos, { align, distance: 5 });
 };
 
 const bindHoverCardEvents = (container, { selector, triggerShow, hide, isOpen, card, signal }) => {

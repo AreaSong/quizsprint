@@ -10,6 +10,7 @@ import { openConfirmDialog } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
 import { bindActionMenus, renderActionMenuHtml } from "../../ui/menu.js";
+import { triggerOneShotAnimation } from "../../ui/motion.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
 import {
@@ -280,6 +281,7 @@ export const renderLearningView = async (container, ctx = {}) => {
         selectedKeys.clear();
         syncLearningUrlTab("learning", activeTab);
         renderDynamicSlots();
+        triggerOneShotAnimation(container.querySelector(".qs-pane-body"), "qs-subpanel-in", { timeoutMs: 160 });
       }
     }, { signal });
     container.querySelector("#learn-bank-filter")?.addEventListener("change", (e) => { bankFilter = e.target.value; selectedKeys.clear(); renderDynamicSlots(); }, { signal });

@@ -35,6 +35,8 @@
 .qs-select-trigger:hover:not(:disabled),
 .qs-date-trigger:hover:not(:disabled) { border-color: var(--line-strong); }
 .qs-select-trigger.is-open, .qs-select-trigger:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.qs-select-trigger > svg { transition: transform var(--qs-dur-fast, 140ms) var(--ease-smooth, ease); }
+.qs-select-trigger.is-open > svg { transform: rotate(180deg); }
 .qs-date-trigger.is-open, .qs-date-trigger:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .qs-select-trigger:disabled,
 .qs-date-trigger:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -133,10 +135,13 @@
   max-width: calc(100vw - 24px); padding: 11px 13px; pointer-events: none;
   background: var(--surface); border: 1px solid var(--line-strong, var(--line));
   border-radius: var(--qs-r-pop, 12px); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
-  opacity: 0; transform: translateY(4px); visibility: hidden;
-  transition: opacity 110ms ease, transform 110ms ease;
+  opacity: 0; transform: translate3d(var(--qs-pop-x, 0px), var(--qs-pop-y, -5px), 0) scale(0.97); visibility: hidden;
+  transition: opacity 110ms var(--ease-soft, ease), transform 110ms var(--ease-soft, ease), visibility 0s linear 110ms;
 }
-.qs-hover-card.is-visible { opacity: 1; transform: translateY(0); visibility: visible; }
+.qs-hover-card.is-visible {
+  opacity: 1; transform: translate3d(0, 0, 0) scale(1); visibility: visible;
+  transition: opacity var(--qs-dur-fast, 140ms) var(--ease-smooth, ease), transform var(--qs-dur-fast, 140ms) var(--ease-smooth, ease), visibility 0s linear 0s;
+}
 
 /* 6. 全站单源头即时悬浮提示气泡（替代浏览器原生延迟 title） */
 .qs-tooltip {
@@ -147,8 +152,8 @@
   font-size: 0.7188rem; font-weight: 600; line-height: 1.35;
   width: max-content; white-space: normal; word-break: break-word;
   box-shadow: 0 6px 20px rgba(15, 23, 42, 0.24);
-  opacity: 0; transform: translateY(-2px);
-  transition: opacity 0.12s ease, transform 0.12s ease;
+  opacity: 0; transform: translate3d(0, var(--qs-pop-y, -4px), 0) scale(0.96);
+  transition: opacity var(--qs-dur-instant, 90ms) var(--ease-smooth, ease), transform var(--qs-dur-instant, 90ms) var(--ease-smooth, ease);
 }
 :root[data-color-scheme="dark"] .qs-tooltip {
   background: color-mix(in srgb, var(--surface) 96%, #fff);
@@ -156,8 +161,8 @@
   border: 1px solid var(--line-strong);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
 }
-.qs-tooltip.is-top { transform: translateY(2px); }
-.qs-tooltip.is-visible { opacity: 1; transform: translateY(0); }
+.qs-tooltip.is-top { --qs-pop-y: 4px; }
+.qs-tooltip.is-visible { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 .qs-tooltip kbd {
   display: inline-block; padding: 0 4px; border-radius: 4px;
   font-family: ui-monospace, Menlo, monospace; font-size: 0.6563rem; font-weight: 700; line-height: 1.4;

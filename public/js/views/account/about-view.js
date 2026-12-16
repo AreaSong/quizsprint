@@ -3,7 +3,7 @@ import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { mountViewScope } from "../../core/view-host.js";
 import { openDiagnosticsModal } from "../../features/shell/diagnostics.js";
 import { openChangelogModal } from "../../features/shell/site-shell.js";
-import { bindModalBackdropClose } from "../../ui/dialog.js";
+import { bindModalBackdropClose, openStaticModal } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderSegmentedHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
@@ -196,7 +196,7 @@ const openFeedbackModal = (modalEl, { user, isAdmin, guestBlocked, ctx, viewSign
       `}
     </div>
   `;
-  modalEl.hidden = false;
+  openStaticModal(modalEl);
 
   const close = bindModalBackdropClose(modalEl, () => { mc.abort(); modalEl.hidden = true; modalEl.innerHTML = ""; }, { signal: viewSignal });
   modalEl.querySelectorAll(".js-close-fb").forEach((b) => b.addEventListener("click", close, { signal: sig }));

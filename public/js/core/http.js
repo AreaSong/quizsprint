@@ -4,6 +4,7 @@
 import { getClientMetaHeaderValue } from "./client-telemetry.js";
 import { recordApiTimingSample } from "./client-rum.js";
 import { sessionGet, sessionSet } from "./storage.js";
+import { animateOutAndRemove } from "../ui/motion.js";
 
 export const escapeHtml = (value) => String(value ?? "")
   .replaceAll("&", "&amp;")
@@ -19,8 +20,7 @@ export const showToast = (msg, kind = "") => {
   el.className = `toast ${kind}`.trim();
   el.textContent = msg;
   container.appendChild(el);
-  setTimeout(() => el.classList.add("toast-out"), 2400);
-  setTimeout(() => el.remove(), 2640);
+  setTimeout(() => animateOutAndRemove(el, { leavingClass: "toast-out", timeoutMs: 180 }), 2400);
 };
 
 const getCacheRules = [

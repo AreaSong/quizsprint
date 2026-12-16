@@ -41,18 +41,31 @@ export {
 
 export {
   bindModalBackdropClose,
+  closeStaticModal,
   createModalBackdrop,
   initGlobalModalDismiss,
   openConfirmDialog,
   openFormDialog,
-  openImageLightbox
+  openImageLightbox,
+  openStaticModal
 } from "./dialog.js";
 
 export {
+  applyFloatingMotion,
   bindFloatingDismiss,
   computeFloatingPos,
-  getViewportRect
+  getViewportRect,
+  resolveFloatingMotionVars
 } from "./floating.js";
+export {
+  animateOutAndHide,
+  animateOutAndRemove,
+  cancelPendingMotion,
+  initTabMotionEnhancer,
+  prefersReducedMotion,
+  showAnimated,
+  triggerOneShotAnimation
+} from "./motion.js";
 
 export {
   expandAncestorDetails,

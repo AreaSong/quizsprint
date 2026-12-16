@@ -18,6 +18,7 @@
  */
 import { escapeHtml } from "../api.js";
 import { renderCheckboxHtml, renderSwitchHtml } from "./controls.js";
+import { animateOutAndHide, animateOutAndRemove, cancelPendingMotion, showAnimated } from "./motion.js";
 
 const renderSelectFieldHtml = (id, f) => `
   <label><span>${escapeHtml(f.label)}</span>
@@ -84,10 +85,18 @@ const renderFieldHtml = (f) => {
 const closeAnimatedBackdrop = (backdrop, done) => {
   if (backdrop._isClosing) return;
   backdrop._isClosing = true;
-  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  if (reduced) { backdrop.remove(); done(); return; }
-  backdrop.classList.add("modal-closing");
-  setTimeout(() => { backdrop.remove(); done(); }, 150);
+  animateOutAndRemove(backdrop, { leavingClass: "modal-closing", timeoutMs: 150, onDone: done });
+};
+
+/** 打开静态持久 `.modal-backdrop` 弹窗（自动取消尚未结束的退场状态，避免快开关闪烁） */
+export const openStaticModal = (backdrop) => {
+  if (!backdrop) return;
+  showAnimated(backdrop, { leavingClass: "modal-closing" });
+};
+
+/** 播放统一退场动效后隐藏静态持久 `.modal-backdrop` 弹窗（无障碍降级时同步隐藏） */
+export const closeStaticModal = (backdrop, onDone) => {
+  animateOutAndHide(backdrop, { leavingClass: "modal-closing", timeoutMs: 150, onDone });
 };
 
 /**
@@ -134,7 +143,7 @@ export const openConfirmDialog = ({
       settled = true;
       closeAnimatedBackdrop(backdrop, () => resolve(val));
     };
-    const dismiss = bindModalBackdropClose(backdrop, () => finish(threeState ? null : false), { signal });
+    const dismiss = bindModalBackdropClose(backdrop, () => finish(threeState ? null : false), { signal, animated: false });
     if (signal?.aborted) return;
     document.body.appendChild(backdrop);
     backdrop.querySelector(".js-dlg-dismiss").addEventListener("click", dismiss);
@@ -184,7 +193,7 @@ export const openFormDialog = ({ title = "输入信息", description = "", field
       settled = true;
       closeAnimatedBackdrop(backdrop, () => resolve(val));
     };
-    const cancel = bindModalBackdropClose(backdrop, () => close(null), { signal });
+    const cancel = bindModalBackdropClose(backdrop, () => close(null), { signal, animated: false });
     if (signal?.aborted) return;
     document.body.appendChild(backdrop);
 
@@ -239,7 +248,7 @@ export const openImageLightbox = (src, alt = "", { signal } = {}) => {
       </div>
     </div>
   `;
-  const close = bindModalBackdropClose(backdrop, () => closeAnimatedBackdrop(backdrop, () => {}), { signal });
+  const close = bindModalBackdropClose(backdrop, () => closeAnimatedBackdrop(backdrop, () => {}), { signal, animated: false });
   document.body.appendChild(backdrop);
   const img = backdrop.querySelector("img");
   const zoomBtn = backdrop.querySelector(".js-lb-zoom");
@@ -263,7 +272,7 @@ const closeBackdrop = (backdrop) => {
     closeBtn.click();
     return;
   }
-  backdrop.hidden = true;
+  closeStaticModal(backdrop);
 };
 
 /**
@@ -277,13 +286,23 @@ const closeBackdrop = (backdrop) => {
  * @param {boolean} [opts.reusable=false] - 为 `true` 时支持静态持久遮罩反复显隐（仅在 `signal` 中止时解绑 `_closeModal`）
  * @returns {() => void} 关闭函数
  */
-export const bindModalBackdropClose = (backdrop, onClose, { signal, reusable = false } = {}) => {
+export const bindModalBackdropClose = (backdrop, onClose, { signal, reusable = false, animated = true } = {}) => {
+  if (backdrop) cancelPendingMotion(backdrop);
+  const runClose = (immediate = false) => {
+    if (!immediate && animated && backdrop?.classList?.contains?.("modal-closing")) return;
+    if (!animated || immediate || !backdrop || backdrop.hidden) {
+      if (backdrop) cancelPendingMotion(backdrop);
+      onClose?.();
+      return;
+    }
+    animateOutAndHide(backdrop, { leavingClass: "modal-closing", timeoutMs: 150, onDone: () => onClose?.() });
+  };
   if (reusable) {
-    const close = () => { onClose?.(); };
+    const close = () => { runClose(false); };
     const dispose = () => {
       if (backdrop && backdrop._closeModal === close) delete backdrop._closeModal;
       // WHY: 仅在遮罩当前处于打开态时回调 onClose，避免已隐藏的静态遮罩在视图卸载时误触发关闭副作用
-      if (!backdrop?.hidden) onClose?.();
+      if (!backdrop?.hidden) runClose(true);
     };
     if (backdrop) backdrop._closeModal = close;
     if (signal) {
@@ -293,18 +312,20 @@ export const bindModalBackdropClose = (backdrop, onClose, { signal, reusable = f
     return close;
   }
   let closed = false;
-  const close = () => {
+  const finish = (immediate) => {
     if (closed) return;
     closed = true;
     // WHY: 主动关闭弹窗时立即解绑外部视图 signal，避免反复开关弹窗在视图级 signal 上累积闭包引用
-    signal?.removeEventListener?.("abort", close);
+    signal?.removeEventListener?.("abort", onAbort);
     if (backdrop && backdrop._closeModal === close) delete backdrop._closeModal;
-    onClose?.();
+    runClose(immediate);
   };
+  const close = () => finish(false);
+  const onAbort = () => finish(true);
   if (backdrop) backdrop._closeModal = close;
   if (signal) {
-    if (signal.aborted) close();
-    else signal.addEventListener("abort", close, { once: true });
+    if (signal.aborted) onAbort();
+    else signal.addEventListener("abort", onAbort, { once: true });
   }
   return close;
 };
@@ -327,14 +348,13 @@ export const createModalBackdrop = ({ className = "", html = "", onClose, signal
     document.body.appendChild(backdrop);
   }
   const close = bindModalBackdropClose(backdrop, () => {
-    backdrop.remove();
-    onClose?.();
-  }, { signal });
+    closeAnimatedBackdrop(backdrop, () => onClose?.());
+  }, { signal, animated: false });
   return { backdrop, close };
 };
 
 const handleGlobalModalClick = (e, mouseDownBackdrop) => {
-  if (mouseDownBackdrop && e.target === mouseDownBackdrop && !mouseDownBackdrop.hidden) {
+  if (mouseDownBackdrop && e.target === mouseDownBackdrop && !mouseDownBackdrop.hidden && !mouseDownBackdrop.classList?.contains?.("modal-closing")) {
     closeBackdrop(mouseDownBackdrop);
     return;
   }
@@ -342,7 +362,7 @@ const handleGlobalModalClick = (e, mouseDownBackdrop) => {
   if (closeBtn) {
     const owner = closeBtn.closest(".modal-backdrop");
     // WHY: 仅对已注册 _closeModal 的托管遮罩执行统一关闭，避免与未绑定 _closeModal 且依赖 closeBtn.click() 兜底的旧弹窗产生递归
-    if (owner && !owner.hidden && owner.dataset?.lockDismiss !== "1" && typeof owner._closeModal === "function") {
+    if (owner && !owner.hidden && !owner.classList?.contains?.("modal-closing") && owner.dataset?.lockDismiss !== "1" && typeof owner._closeModal === "function") {
       owner._closeModal();
       return;
     }
@@ -370,7 +390,7 @@ export const initGlobalModalDismiss = () => {
 
   document.addEventListener("mousedown", (e) => {
     const t = e.target;
-    mouseDownBackdrop = t instanceof Element && t.classList.contains("modal-backdrop") && !t.hidden ? t : null;
+    mouseDownBackdrop = t instanceof Element && t.classList.contains("modal-backdrop") && !t.hidden && !t.classList.contains("modal-closing") ? t : null;
   });
 
   document.addEventListener("click", (e) => {
@@ -381,7 +401,7 @@ export const initGlobalModalDismiss = () => {
 
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || e.isComposing) return;
-    const openModals = [...document.querySelectorAll(".modal-backdrop")].filter((el) => !el.hidden);
+    const openModals = [...document.querySelectorAll(".modal-backdrop")].filter((el) => !el.hidden && !el.classList?.contains?.("modal-closing"));
     if (!openModals.length) return;
     e.preventDefault();
     e.stopImmediatePropagation();

@@ -1,6 +1,6 @@
 import { apiRequest, escapeHtml, getGlobalSettings } from "../../api.js";
 import { storageGetJson, storageSetJson } from "../../core/storage.js";
-import { bindModalBackdropClose } from "../../ui/dialog.js";
+import { bindModalBackdropClose, openStaticModal } from "../../ui/dialog.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { mergeUnreadUpdates } from "./project-updates.js";
 
@@ -153,12 +153,12 @@ export const maybeShowUnreadUpdatesModal = (siteInfo, user, { onOpenChangelog } 
   if (!canShowUpdatesFor(siteInfo, user)) return false;
   if (!getGlobalSettings().autoPopupUpdates) return false;
   const modal = document.getElementById("site-modal");
-  if (!modal || !modal.hidden) return false;
+  if (!modal || (!modal.hidden && !modal.classList.contains("modal-closing"))) return false;
   const unread = getUnreadUpdates(siteInfo, user);
   if (!unread.length) return false;
   const project = unread.filter((item) => item.kind === "project");
   const content = unread.filter((item) => item.kind !== "project");
-  modal.hidden = false;
+  openStaticModal(modal);
   modal.innerHTML = renderUnreadModal(unread, project, content);
   bindUnreadModal(modal, siteInfo, user, unread.map((item) => item.id), onOpenChangelog);
   return true;

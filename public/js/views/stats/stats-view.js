@@ -2,6 +2,7 @@ import { apiRequest, escapeHtml, getCloudUser, getLocalDailyStats, replaceLocalB
 import { mountViewScope } from "../../core/view-host.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
+import { triggerOneShotAnimation } from "../../ui/motion.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
 import { hydrateLearningRailCounts, renderLearningTopHeadHtml, syncLearningUrlTab } from "./learning-hub-bar.js";
 import { openMySubmissionsModal } from "../exams/exam-submissions-modal.js";
@@ -166,6 +167,7 @@ export const renderStatsView = async (container, ctx = {}) => {
     activeTab = nextTab;
     syncLearningUrlTab("stats", activeTab === "overview" ? "" : activeTab);
     renderPage();
+    triggerOneShotAnimation(container.querySelector(".qs-pane-body"), "qs-subpanel-in", { timeoutMs: 160 });
   };
 
   const renderPage = (preserveScroll = false) => {

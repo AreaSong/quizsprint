@@ -16,7 +16,7 @@
  * ```
  */
 import { escapeHtml } from "../api.js";
-import { bindFloatingDismiss, computeFloatingPos, getViewportRect } from "./floating.js";
+import { applyFloatingMotion, bindFloatingDismiss, computeFloatingPos, getViewportRect } from "./floating.js";
 import { notifyPopoverOpen } from "./surfaces.js";
 
 const CAT_ICONS = {
@@ -209,6 +209,7 @@ const positionSuggestPop = ({ anchor, pop, minWidth, onClose }) => {
   pop.style.width = `${Math.round(width)}px`;
   pop.style.left = `${pos.left}px`;
   pop.style.top = `${pos.top}px`;
+  applyFloatingMotion(pop, pos, { align: "start" });
 };
 
 const renderSuggestPopDom = ({ input, pop, loading, visibleItems, activeIdx, emptyTitle, emptyText }) => {

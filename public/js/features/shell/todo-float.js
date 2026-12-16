@@ -1,5 +1,6 @@
 import { escapeHtml, showToast } from "../../api.js";
 import { openFormDialog } from "../../ui/dialog.js";
+import { animateOutAndRemove } from "../../ui/motion.js";
 import { bindTodoStageActions, copyTextSafe, readCurrentPageContext, runTodoMutation, uploadTodoScreenshotFile } from "./todo-actions.js";
 import { applyFloatGeometry, bindFloatDrag, bindFloatResize, buildFloatShellHtml, loadFloatPref, saveFloatPref } from "./todo-float-layout.js";
 import { parseTodoDocument, renderTodoStageHtml } from "./todo-render.js";
@@ -299,9 +300,9 @@ export const toggleTodoFloat = (info, { forceOpen = false } = {}) => {
   const close = () => {
     stageAc.abort();
     ac.abort();
-    el.remove();
     document.getElementById("top-todo-btn")?.classList.toggle("active", currentRouteTag() === "#todo");
     if (activeFloat?.el === el) activeFloat = null;
+    animateOutAndRemove(el, { timeoutMs: 140 });
   };
   el.querySelector("#qtf-close-btn").addEventListener("click", close, { signal: sig });
   el.querySelector("#qtf-full-btn").addEventListener("click", () => {

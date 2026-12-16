@@ -11,7 +11,8 @@
  * - 常规按钮直接写 `title="收藏 (F)"` 或 `data-qs-tip="收藏 (F)"`，`initGlobalTooltips()` 会自动剥离原生 `title`
  *   并为纯图标/纯符号按钮回填 `aria-label`。
  */
-import { bindFloatingDismiss, computeFloatingPos } from "./floating.js";
+import { applyFloatingMotion, bindFloatingDismiss, computeFloatingPos } from "./floating.js";
+import { animateOutAndHide, showAnimated } from "./motion.js";
 
 const EXPLICIT_TIP_SEL = "[data-qs-tip], [title]:not([title=\"\"])";
 const RICH_HOVER_SKIP_SEL = ".kbd-help-wrap, [data-dp-tip-key], [data-tip-key], [data-hm-tip]";
@@ -108,8 +109,12 @@ export const readTooltipText = (el) => {
 const hideTooltip = () => {
   activeTarget = null;
   if (!tipEl) return;
-  tipEl.classList.remove("is-visible", "is-top");
-  tipEl.hidden = true;
+  tipEl.classList.remove("is-visible");
+  animateOutAndHide(tipEl, {
+    leavingClass: "is-leaving",
+    timeoutMs: 100,
+    onDone: () => tipEl?.classList?.remove?.("is-top")
+  });
 };
 
 const showTooltip = (target) => {
@@ -128,12 +133,16 @@ const showTooltip = (target) => {
     el.appendChild(kbdEl);
   }
   activeTarget = target;
+  showAnimated(el);
   el.classList.remove("is-visible", "is-top");
-  el.hidden = false;
   const pos = computeTooltipPos(target.getBoundingClientRect(), el.getBoundingClientRect());
   el.style.top = `${pos.top}px`;
   el.style.left = `${pos.left}px`;
   el.classList.toggle("is-top", pos.placeTop);
+  applyFloatingMotion(el, {
+    placement: pos.placeTop ? "top" : "bottom",
+    transformOrigin: `${pos.placeTop ? "bottom" : "top"} center`
+  }, { align: "center", distance: 4 });
   requestAnimationFrame(() => {
     if (activeTarget === target && !el.hidden) el.classList.add("is-visible");
   });
@@ -290,7 +299,7 @@ export const initGlobalTooltips = () => {
   document.addEventListener("keydown", hideTooltip, { capture: true, passive: true });
   window.addEventListener("qs:route-changed", hideTooltip);
   bindFloatingDismiss({
-    isOpen: () => Boolean(activeTarget || (tipEl && !tipEl.hidden)),
+    isOpen: () => Boolean(activeTarget || (tipEl && !tipEl.hidden && !tipEl.classList?.contains?.("is-leaving"))),
     getPopover: () => tipEl,
     onClose: hideTooltip,
     pointerOutside: false,

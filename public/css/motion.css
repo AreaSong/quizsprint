@@ -1,10 +1,12 @@
-/* QuizSprint 全局动效、渐变光影、平滑微交互与主题过渡 */
-:root {
-  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-soft: cubic-bezier(0.4, 0, 0.2, 1);
-  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
-}
+/* ==========================================================================
+ * QuizSprint 全站单源头微交互与动效体系（Motion System）
+ *
+ * 设计约束：
+ *   1. 时长与曲线统一引用 ui-tokens.css 单源头令牌（--qs-dur-instant/fast/base/slow 与 --ease-*）；
+ *   2. 高频交互仅动画 GPU 合成层属性（transform / opacity），严禁对 width/height/top/left/margin/padding 做高频动画；
+ *   3. 绝不阻塞高频快捷键操作；所有退场与单次动效可被新触发立即打断；
+ *   4. 全局尊重 @media (prefers-reduced-motion: reduce) 无障碍降级。
+ * ========================================================================== */
 
 /* 键盘可访问焦点环 & 高频控件防误选 */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -12,7 +14,7 @@
 input:not([type="file"]):not([type="color"]):focus-visible,
 textarea:focus-visible,
 select:focus-visible { outline: none; }
-.btn, .mode-pill, .subject-pill, .top-nav-btn, .admin-sub-btn, .aside-tab-btn, .mode-tile {
+.btn, .qs-btn, .mode-pill, .subject-pill, .top-nav-btn, .admin-sub-btn, .aside-tab-btn, .mode-tile, .qs-tab-btn, .qs-seg-btn {
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -31,92 +33,229 @@ select:focus-visible { outline: none; }
   transform-origin: left center;
   transform: scaleX(0);
   background: linear-gradient(90deg, var(--accent), var(--accent-2, var(--accent)));
-  transition: transform 0.35s var(--ease-smooth), opacity 0.2s ease;
+  transition: transform 0.35s var(--ease-smooth), opacity var(--qs-dur-base) var(--ease-soft);
 }
 .top-load-bar.is-loading {
   visibility: visible;
   opacity: 1;
   transform: scaleX(0.72);
-  transition: transform 2.4s cubic-bezier(0.12, 0.8, 0.25, 1), opacity 0.14s ease;
+  transition: transform 2.4s cubic-bezier(0.12, 0.8, 0.25, 1), opacity var(--qs-dur-fast) var(--ease-soft);
 }
 .top-load-bar.is-done {
   visibility: visible;
   opacity: 0;
   transform: scaleX(1);
-  transition: transform 0.16s ease, opacity 0.22s ease 0.08s;
+  transition: transform var(--qs-dur-fast) var(--ease-soft), opacity var(--qs-dur-base) var(--ease-soft) 80ms;
 }
 
-/* 核心关键帧 */
+/* 核心关键帧（仅合成层 transform / opacity） */
 @keyframes viewFadeIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes routeSoftFade {
+  from { opacity: 0.48; }
+  to { opacity: 1; }
 }
 @keyframes cardFadeIn {
-  from { opacity: 0; transform: translateY(8px) scale(0.99); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.99); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 @keyframes maskFadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes maskFadeOut { from { opacity: 1; } to { opacity: 0; } }
 @keyframes modalPopIn {
-  from { opacity: 0; transform: translateY(12px) scale(0.96); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.965); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 @keyframes modalPopOut {
-  from { opacity: 1; transform: translateY(0) scale(1); }
-  to { opacity: 0; transform: translateY(6px) scale(0.97); }
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.97); }
 }
-@keyframes menuDropIn {
-  from { opacity: 0; transform: translateY(-4px) scale(0.96); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+@keyframes qsPopIn {
+  from { opacity: 0; transform: translate3d(var(--qs-pop-x, 0px), var(--qs-pop-y, -4px), 0) scale(0.96); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes qsPopOut {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(var(--qs-pop-x, 0px), var(--qs-pop-y, -4px), 0) scale(0.96); }
+}
+@keyframes qsPanelFloatIn {
+  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.975); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes qsPanelFloatOut {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.975); }
 }
 @keyframes detailReveal {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translate3d(0, -4px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 @keyframes toastIn {
-  from { opacity: 0; transform: translateY(10px) scale(0.96); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.96); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 @keyframes toastOut {
-  to { opacity: 0; transform: translateY(8px) scale(0.96); }
+  to { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.96); }
 }
 @keyframes optOkPop {
   0% { transform: scale(0.992); }
-  55% { transform: scale(1.005); }
+  55% { transform: scale(1.006); }
   100% { transform: scale(1); }
 }
 @keyframes optWrongShake {
-  0%, 100% { transform: translateX(0); }
-  25% { transform: translateX(-4px); }
-  55% { transform: translateX(4px); }
-  80% { transform: translateX(-2px); }
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(-3.5px, 0, 0); }
+  55% { transform: translate3d(3.5px, 0, 0); }
+  80% { transform: translate3d(-1.5px, 0, 0); }
+}
+@keyframes qsInvalidNudge {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(-3px, 0, 0); }
+  60% { transform: translate3d(3px, 0, 0); }
+  85% { transform: translate3d(-1.5px, 0, 0); }
+}
+@keyframes qEnterNext {
+  from { opacity: 0.22; transform: translate3d(12px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes qEnterPrev {
+  from { opacity: 0.22; transform: translate3d(-12px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes qEnterFade {
+  from { opacity: 0.3; transform: translate3d(0, 4px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes qsSpringPop {
+  0% { transform: scale(1); }
+  42% { transform: scale(1.24); }
+  74% { transform: scale(0.93); }
+  100% { transform: scale(1); }
+}
+@keyframes qsBatchIn {
+  from { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.97); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes qsBatchOut {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, 5px, 0) scale(0.97); }
+}
+@keyframes qsEmptyIn {
+  from { opacity: 0; transform: translate3d(0, 4px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes qsTabGlide {
+  from { transform: translate3d(var(--qs-ind-dx, 0px), 0, 0) scaleX(var(--qs-ind-sx, 1)); }
+  to { transform: translate3d(0, 0, 0) scaleX(1); }
 }
 @keyframes barGrowY {
   from { transform: scaleY(0); opacity: 0.4; }
   to { transform: scaleY(1); opacity: 1; }
 }
 @keyframes immSlideDown {
-  from { opacity: 0; transform: translateY(-6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translate3d(0, -6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
-/* 弹窗进出 / 菜单 / Toast / 折叠展开 */
-.modal-backdrop:not([hidden]) { animation: maskFadeIn 180ms var(--ease-soft); }
-.modal-backdrop:not([hidden]) > .modal-card { animation: modalPopIn 240ms var(--ease-smooth); }
-.modal-backdrop.modal-closing { animation: maskFadeOut 150ms ease forwards; pointer-events: none; }
-.modal-backdrop.modal-closing > .modal-card { animation: modalPopOut 150ms ease forwards; }
-.dropdown-menu:not([hidden]) { transform-origin: top right; animation: menuDropIn 160ms var(--ease-smooth); }
-.clean-menu:not([hidden]) { transform-origin: top left; }
-.toast { animation: toastIn 240ms var(--ease-spring); }
-.toast.toast-out { animation: toastOut 210ms ease forwards; pointer-events: none; }
-.search-item[open] .search-detail-body,
-.sheet-settings[open] > div { animation: detailReveal 220ms var(--ease-smooth); }
+/* 1. 全站模态框统一入场 & 退场 */
+.modal-backdrop:not([hidden]) { animation: maskFadeIn var(--qs-dur-fast) var(--ease-soft); }
+.modal-backdrop:not([hidden]) > .modal-card { animation: modalPopIn var(--qs-dur-base) var(--ease-smooth); }
+.modal-backdrop.modal-closing { animation: maskFadeOut var(--qs-dur-fast) var(--ease-soft) forwards; pointer-events: none; }
+.modal-backdrop.modal-closing > .modal-card { animation: modalPopOut var(--qs-dur-fast) var(--ease-soft) forwards; }
 
-/* 柔和渐变进度条、柱状图与主题按钮光影 */
+/* 2. 全站浮层家族统一方向感知入场 & 退场（一处收口全站生效） */
+.qs-select-menu,
+.qs-date-pop,
+.qs-dl-menu,
+.qs-menu-pop:not([hidden]),
+.dropdown-menu:not([hidden]),
+.p-settings-pop:not([hidden]),
+.appearance-popover:not([hidden]),
+#qs-msg-popover {
+  animation: qsPopIn var(--qs-dur-fast) var(--ease-smooth);
+}
+.dropdown-menu:not([hidden]),
+.p-settings-pop:not([hidden]),
+.appearance-popover:not([hidden]) {
+  --qs-pop-y: -5px;
+  transform-origin: top right;
+}
+.clean-menu:not([hidden]) { transform-origin: top left; }
+.qs-select-menu.is-leaving,
+.qs-date-pop.is-leaving,
+.qs-dl-menu.is-leaving,
+.qs-menu-pop.is-leaving,
+.dropdown-menu.is-leaving,
+.p-settings-pop.is-leaving,
+.appearance-popover.is-leaving,
+#qs-msg-popover.is-leaving {
+  animation: qsPopOut 110ms var(--ease-soft) forwards;
+  pointer-events: none;
+}
+
+/* 非模态浮动窗（超管规划浮窗）进出 */
+.qtf-win { animation: qsPanelFloatIn var(--qs-dur-base) var(--ease-out-expo); }
+.qtf-win.is-leaving { animation: qsPanelFloatOut var(--qs-dur-fast) var(--ease-soft) forwards; pointer-events: none; }
+
+/* Toast 轻提示 */
+.toast { animation: toastIn var(--qs-dur-base) var(--ease-spring); }
+.toast.toast-out { animation: toastOut var(--qs-dur-fast) var(--ease-soft) forwards; pointer-events: none; }
+
+/* 3. 折叠块、页签滑移指示与轻量路由衔接 */
+details[open] > :not(summary) { animation: detailReveal var(--qs-dur-fast) var(--ease-smooth); }
+.qs-route-soft-in { animation: routeSoftFade var(--qs-dur-fast) var(--ease-smooth) both; }
+.qs-subpanel-in,
+.users-tab-pane:not([hidden]) { animation: viewFadeIn var(--qs-dur-fast) var(--ease-smooth); }
+
+.qs-tabs,
+.qs-seg,
+.aside-tabs,
+.learning-hub-bar {
+  position: relative;
+  isolation: isolate;
+}
+.qs-tabs.is-tab-sliding::before,
+.qs-seg.is-tab-sliding::before,
+.aside-tabs.is-tab-sliding::before,
+.learning-hub-bar.is-tab-sliding::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: var(--qs-ind-x, 0px);
+  width: var(--qs-ind-w, 0px);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  pointer-events: none;
+  z-index: 0;
+  transform-origin: left center;
+  animation: qsTabGlide var(--qs-dur-base) var(--ease-smooth) forwards;
+}
+.qs-seg.is-tab-sliding::before { top: 2px; bottom: 2px; }
+.learning-hub-bar.is-tab-sliding::before { top: 4px; bottom: 4px; border-radius: 8px; }
+.qs-tabs > *,
+.qs-seg > *,
+.aside-tabs > *,
+.learning-hub-bar > * {
+  position: relative;
+  z-index: 1;
+}
+.qs-tabs.is-tab-sliding > .qs-tab-btn.is-active,
+.qs-tabs.is-tab-sliding > .qs-tab-btn.active,
+.qs-seg.is-tab-sliding > .qs-seg-btn.is-active:not(.is-on):not(.is-off),
+.aside-tabs.is-tab-sliding > .aside-tab-btn.active,
+.learning-hub-bar.is-tab-sliding > .learning-hub-pill.is-active {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 4. 柔和渐变进度条、柱状图与主题按钮光影 */
 .progress-bar > span, .q-progress-track > span, .imm-progress-fill, .rank-track > span {
   background: linear-gradient(90deg, var(--accent), var(--accent-2, var(--accent)));
   box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 28%, transparent);
-  transition: width 0.42s var(--ease-smooth);
+  transition: width var(--qs-dur-slow) var(--ease-smooth);
 }
 .chart-bar.has-val {
   background: linear-gradient(180deg, var(--accent-2, var(--accent)), var(--accent));
@@ -129,65 +268,130 @@ select:focus-visible { outline: none; }
   background-image: radial-gradient(ellipse at top right, color-mix(in srgb, var(--accent) 8%, color-mix(in srgb, var(--accent-2, var(--accent)) 5%, transparent)), transparent 64%);
 }
 
-/* 路由视图直接落盘展示（避免全屏 transform+opacity 合成层在移动端/平板浏览器触发白屏闪烁或半屏撕裂） */
-
-/* 高频控件平滑渐变过渡 & 三栏折叠缓动 */
+/* 5. 高频控件平滑过渡、统一按压反馈与三栏折叠缓动 */
 .btn, .top-nav-btn, .admin-sub-btn, .mode-pill, .subject-pill, .aside-tab-btn,
 .view-seg-btn, .sheet-cell, .note-history-item, .dropdown-item, .search-summary, .bank-row {
-  transition: background-color 0.22s var(--ease-smooth), border-color 0.22s var(--ease-smooth),
-    color 0.22s var(--ease-smooth), box-shadow 0.22s var(--ease-smooth), transform 0.2s var(--ease-smooth);
+  transition: background-color var(--qs-dur-fast) var(--ease-smooth), border-color var(--qs-dur-fast) var(--ease-smooth),
+    color var(--qs-dur-fast) var(--ease-smooth), box-shadow var(--qs-dur-fast) var(--ease-smooth), transform var(--qs-dur-fast) var(--ease-smooth);
 }
-.sheet-cell.current { transition: border-color 0.22s var(--ease-smooth), box-shadow 0.24s var(--ease-smooth); }
-.practice-layout { transition: grid-template-columns 0.26s var(--ease-smooth); }
+.qs-btn:active:not(:disabled),
+.btn:active:not(:disabled),
+.duo-chip:active,
+.eval-pill:active,
+.aside-dock-btn:active,
+.topbar-admin-btn:active,
+.appearance-trigger:active,
+.topbar-todo-btn:active,
+.qs-tab-btn:active,
+.qs-seg-btn:active,
+.aside-tab-btn:active,
+.learning-hub-pill:active,
+.qs-date-day:active:not(:disabled),
+.qs-date-act:active:not(:disabled) {
+  transform: scale(0.975);
+}
+.sheet-cell.current { transition: border-color var(--qs-dur-base) var(--ease-smooth), box-shadow var(--qs-dur-base) var(--ease-smooth); }
+.practice-layout { transition: grid-template-columns var(--qs-dur-slow) var(--ease-smooth); }
 body.is-resizing .practice-layout { transition: none; }
 
-/* 刷题签名交互（仅新回答瞬时反馈、AI气泡、沉浸滑入） */
+/* 6. 在线刷题签名微交互（切题方向入场、选项反馈、收藏/斩题弹簧、沉浸栏衔接） */
 .q-body-scroll { padding: 2px 6px 6px 4px; }
-.ai-msg { animation: viewFadeIn 190ms var(--ease-smooth); }
-.q-body-scroll.is-just-answered .answer-box { animation: viewFadeIn 180ms var(--ease-smooth); }
-.option-item { transition: border-color 0.18s var(--ease-smooth), background-color 0.18s var(--ease-smooth), transform 0.16s var(--ease-smooth), box-shadow 0.18s var(--ease-smooth); }
+.q-body-scroll.is-q-enter-next { animation: qEnterNext var(--qs-dur-fast) var(--ease-out-expo); }
+.q-body-scroll.is-q-enter-prev { animation: qEnterPrev var(--qs-dur-fast) var(--ease-out-expo); }
+.q-body-scroll.is-q-enter-fade { animation: qEnterFade var(--qs-dur-fast) var(--ease-out-expo); }
+.ai-msg { animation: viewFadeIn var(--qs-dur-base) var(--ease-smooth); }
+.q-body-scroll.is-just-answered .answer-box { animation: viewFadeIn var(--qs-dur-base) var(--ease-smooth); }
+body.immersive-mode .immersive-bar { animation: immSlideDown var(--qs-dur-base) var(--ease-smooth); }
+.option-item {
+  transition: border-color var(--qs-dur-fast) var(--ease-smooth), background-color var(--qs-dur-fast) var(--ease-smooth),
+    transform var(--qs-dur-fast) var(--ease-smooth), box-shadow var(--qs-dur-fast) var(--ease-smooth);
+}
+.option-item .opt-key {
+  transition: border-color var(--qs-dur-fast) var(--ease-smooth), background-color var(--qs-dur-fast) var(--ease-smooth),
+    color var(--qs-dur-fast) var(--ease-smooth), transform var(--qs-dur-fast) var(--ease-spring);
+}
+.option-item.selected .opt-key { transform: scale(1.06); }
 .option-item:focus-visible { outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 32%, transparent); }
 .option-item.correct:focus-visible { outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--ok) 32%, transparent); }
 .option-item.wrong:focus-visible { outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--bad) 32%, transparent); }
 .option-item:active:not(:disabled) { transform: scale(0.99); }
-.q-body-scroll.is-just-answered .option-item.correct { animation: optOkPop 240ms var(--ease-smooth); }
-.q-body-scroll.is-just-answered .option-item.wrong { animation: optWrongShake 240ms ease; }
+.q-body-scroll.is-just-answered .option-item.correct { animation: optOkPop var(--qs-dur-base) var(--ease-smooth); }
+.q-body-scroll.is-just-answered .option-item.wrong { animation: optWrongShake 220ms var(--ease-soft); }
+.is-spring-pop svg,
+svg.is-spring-pop { animation: qsSpringPop 260ms var(--ease-spring); }
 
-/* 卡片、趋势条交互过渡（不强制整片透明闪入；悬停位移动效仅限桌面鼠标） */
-.mode-tile, .bank-card, .kpi-card.is-clickable {
-  transition: transform 0.22s var(--ease-smooth), border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.22s var(--ease-smooth);
+/* 7. 批量操作底栏、空状态与表单校验轻抖反馈 */
+.manage-foot-batch:not([hidden]),
+.batch-bar:not([hidden]),
+.qtt-bulk-bar:not([hidden]) {
+  animation: qsBatchIn var(--qs-dur-fast) var(--ease-smooth);
 }
-.mode-tile:active { transform: scale(0.985); }
-.mode-tile-icon { transition: background-color 0.2s ease, color 0.2s ease, transform 0.2s var(--ease-smooth); }
-.chart-bar.has-val { transition: height 0.24s var(--ease-smooth), opacity 0.14s ease; }
+.manage-foot-batch.is-leaving,
+.batch-bar.is-leaving,
+.qtt-bulk-bar.is-leaving {
+  animation: qsBatchOut 110ms var(--ease-soft) forwards;
+  pointer-events: none;
+}
+.empty-state { animation: qsEmptyIn var(--qs-dur-base) var(--ease-smooth); }
+.is-invalid { animation: qsInvalidNudge 220ms var(--ease-soft); }
+
+/* 8. 卡片、趋势条交互过渡（悬停位移动效仅限桌面精确指针，防止触屏粘滞） */
+.mode-tile, .bank-card, .exam-card, .kpi-card.is-clickable {
+  transition: transform var(--qs-dur-base) var(--ease-smooth), border-color var(--qs-dur-fast) var(--ease-soft),
+    background-color var(--qs-dur-fast) var(--ease-soft), box-shadow var(--qs-dur-base) var(--ease-smooth);
+}
+.mode-tile:active, .bank-card:active { transform: scale(0.988); }
+.mode-tile-icon { transition: background-color var(--qs-dur-fast) var(--ease-soft), color var(--qs-dur-fast) var(--ease-soft), transform var(--qs-dur-fast) var(--ease-spring); }
+.chart-bar.has-val { transition: height var(--qs-dur-base) var(--ease-smooth), opacity var(--qs-dur-fast) var(--ease-soft); }
 
 @media (hover: hover) and (pointer: fine) {
-  .btn.primary:hover:not(:disabled) {
+  .btn.primary:hover:not(:disabled),
+  .qs-btn--primary:hover:not(:disabled) {
     transform: translateY(-1px);
     box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 26%, transparent);
   }
-  .option-item:hover:not(:disabled):not(.correct):not(.wrong) { transform: translateX(2px); }
-  .order-item:hover, .match-chip:hover { transform: translateY(-1px); box-shadow: var(--shadow-sm); }
-  .mode-tile:hover, .bank-card:hover, .kpi-card.is-clickable:hover {
-    transform: translateY(-2px);
+  .option-item:hover:not(:disabled):not(.correct):not(.wrong) { transform: translate3d(2px, 0, 0); }
+  .order-item:hover, .match-chip:hover { transform: translate3d(0, -1px, 0); box-shadow: var(--shadow-sm); }
+  .mode-tile:hover, .bank-card:hover, .exam-card:hover, .kpi-card.is-clickable:hover {
+    transform: translate3d(0, -2px, 0);
     box-shadow: var(--shadow-md);
   }
   .mode-tile:hover .mode-tile-icon { background: var(--accent-soft); color: var(--accent-fg); transform: scale(1.06); }
 }
 
-/* 主动切换外观主题时平滑渐变底色与卡片色 */
+/* 9. 主动切换外观主题时平滑渐变底色与卡片色 */
 html.theme-switching, html.theme-switching body, html.theme-switching .panel,
 html.theme-switching .app-topbar, html.theme-switching .app-footer, html.theme-switching .question-box, html.theme-switching .bank-workbench,
 html.theme-switching .bank-card, html.theme-switching .mode-tile, html.theme-switching .practice-aside,
-html.theme-switching .practice-notes, html.theme-switching .btn, html.theme-switching .kpi-card,
-html.theme-switching .modal-card {
-  transition: background-color 0.32s ease, color 0.32s ease, border-color 0.32s ease, box-shadow 0.32s ease;
+html.theme-switching .practice-notes, html.theme-switching .btn, html.theme-switching .qs-btn, html.theme-switching .kpi-card,
+html.theme-switching .modal-card, html.theme-switching .qs-pane {
+  transition: background-color 0.28s var(--ease-soft), color 0.28s var(--ease-soft), border-color 0.28s var(--ease-soft), box-shadow 0.28s var(--ease-soft);
 }
 
+/* 10. 无障碍降级（系统 prefers-reduced-motion 或根级精简动效标记） */
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --qs-dur-instant: 0.01ms;
+    --qs-dur-fast: 0.01ms;
+    --qs-dur-base: 0.01ms;
+    --qs-dur-slow: 0.01ms;
+  }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+html[data-reduced-motion="1"] {
+  --qs-dur-instant: 0.01ms;
+  --qs-dur-fast: 0.01ms;
+  --qs-dur-base: 0.01ms;
+  --qs-dur-slow: 0.01ms;
+}
+html[data-reduced-motion="1"] *,
+html[data-reduced-motion="1"] *::before,
+html[data-reduced-motion="1"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
 }

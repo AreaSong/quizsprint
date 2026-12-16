@@ -5,6 +5,7 @@ import { initClientTelemetry, syncRouteSecurityWatermark } from "./core/client-t
 import { initClientRum } from "./core/client-rum.js";
 import { initGlobalModalDismiss } from "./ui/dialog.js";
 import { bindFloatingDismiss } from "./ui/floating.js";
+import { animateOutAndHide, showAnimated, triggerOneShotAnimation } from "./ui/motion.js";
 import { initNativeControlEnhancers } from "./ui/native-controls.js";
 import { applyContentReveal, crossFadeOutSkeleton, mountRouteSkeleton } from "./ui/skeleton.js";
 import { notifyPopoverOpen, scrollActiveTabsIntoView } from "./ui/surfaces.js";
@@ -94,8 +95,8 @@ const renderUserMenu = () => {
   const setUserDropdown = (open) => {
     userDropdownOpen = Boolean(open);
     const dd = document.getElementById("user-dropdown");
-    if (userDropdownOpen) notifyPopoverOpen(dd, document.getElementById("user-avatar-btn"));
-    if (dd) dd.hidden = !userDropdownOpen;
+    if (userDropdownOpen) { notifyPopoverOpen(dd, document.getElementById("user-avatar-btn")); showAnimated(dd); }
+    else animateOutAndHide(dd, { timeoutMs: 120 });
   };
 
   userMenuWrap.querySelector("#user-avatar-btn").addEventListener("click", (e) => {
@@ -285,7 +286,7 @@ const renderCurrentView = () => {
     onRequireLogin: () => openAccountModal(true),
     onRequireUserLogin: () => openAccountModal(false),
     onOpenAi: openAiModal,
-    onToggleTheme: () => { if (!appearanceMenu) return cycleTheme(); if (appearanceMenu.hidden) openAppearanceDrawer(appearanceMenu); else closeAppearanceDrawer(appearanceMenu); },
+    onToggleTheme: () => { if (!appearanceMenu) return cycleTheme(); if (appearanceMenu.hidden || appearanceMenu.classList.contains("is-leaving")) openAppearanceDrawer(appearanceMenu); else closeAppearanceDrawer(appearanceMenu); },
     adminSubbarActions,
     onUpdateProbeChanged: (probe) => updateWatcher.setProbe(probe)
   };
@@ -338,6 +339,8 @@ const renderCurrentView = () => {
         if (showedSkeleton && !appMain.querySelector(":scope > .qs-sk-stage:not(.is-leaving-overlay)")) {
           if (activeSkStage) crossFadeOutSkeleton(appMain, activeSkStage);
           else applyContentReveal(appMain);
+        } else if (!showedSkeleton && appMain.firstElementChild) {
+          triggerOneShotAnimation(appMain.firstElementChild, "qs-route-soft-in", { timeoutMs: 150 });
         }
       });
     })
@@ -382,8 +385,7 @@ const openDiagnosticsLazy = () => { void import("./features/shell/diagnostics.js
 
 const closeUserDropdown = () => {
   userDropdownOpen = false;
-  const dd = document.getElementById("user-dropdown");
-  if (dd) dd.hidden = true;
+  animateOutAndHide(document.getElementById("user-dropdown"), { timeoutMs: 120 });
 };
 
 document.addEventListener("click", (e) => {
@@ -408,7 +410,7 @@ bindFloatingDismiss({
   resize: false
 });
 bindFloatingDismiss({
-  isOpen: () => Boolean(appearanceMenu && !appearanceMenu.hidden),
+  isOpen: () => Boolean(appearanceMenu && !appearanceMenu.hidden && !appearanceMenu.classList.contains("is-leaving")),
   getPopover: () => appearanceMenu,
   isInside: (t) => Boolean(t instanceof Element && (t.closest("#appearance-btn") || t.closest("#btn-imm-theme"))),
   onClose: () => closeAppearanceDrawer(appearanceMenu),
@@ -425,7 +427,7 @@ document.getElementById("appearance-btn")?.addEventListener("click", (e) => {
   e.stopPropagation();
   closeUserDropdown();
   if (!appearanceMenu) return;
-  if (appearanceMenu.hidden) openAppearanceDrawer(appearanceMenu);
+  if (appearanceMenu.hidden || appearanceMenu.classList.contains("is-leaving")) openAppearanceDrawer(appearanceMenu);
   else closeAppearanceDrawer(appearanceMenu);
 });
 

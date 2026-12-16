@@ -6,6 +6,7 @@ import {
   saveLocalAiConfig,
   showToast
 } from "../../api.js";
+import { closeStaticModal, openStaticModal } from "../../ui/dialog.js";
 
 /** 初始化本地 AI 模型配置弹窗（支持拉取后直接下拉列表选取与手动输入切换） */
 export const initAiConfigModal = ({ aiModal, onUpdated } = {}) => {
@@ -46,10 +47,10 @@ export const initAiConfigModal = ({ aiModal, onUpdated } = {}) => {
     aiModelInput.value = curModel;
     const list = Array.isArray(cfg.models) ? cfg.models : [];
     syncModelPicker(list, curModel, list.length > 0 && curModel && !list.includes(curModel));
-    aiModal.hidden = false;
+    openStaticModal(aiModal);
   };
 
-  document.getElementById("ai-close")?.addEventListener("click", () => { aiModal.hidden = true; });
+  document.getElementById("ai-close")?.addEventListener("click", () => closeStaticModal(aiModal));
   document.getElementById("ai-clear-btn")?.addEventListener("click", () => {
     clearLocalAiConfig();
     openAiModal();
@@ -90,7 +91,7 @@ export const initAiConfigModal = ({ aiModal, onUpdated } = {}) => {
       models: cachedModels
     });
     onUpdated?.();
-    aiModal.hidden = true;
+    closeStaticModal(aiModal);
     showToast("本地 AI 配置已保存（仅当前浏览器可用）", "ok");
   });
 

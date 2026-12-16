@@ -14,8 +14,9 @@
  * ```
  */
 import { escapeHtml } from "../api.js";
-import { bindFloatingDismiss, computeFloatingPos, getViewportRect } from "./floating.js";
+import { applyFloatingMotion, bindFloatingDismiss, computeFloatingPos, getViewportRect } from "./floating.js";
 import { iconSvg } from "./icons.js";
+import { animateOutAndHide, showAnimated } from "./motion.js";
 import { notifyPopoverOpen } from "./surfaces.js";
 
 const buildItemHtml = (item) => {
@@ -93,14 +94,19 @@ const resetMenuPosition = (pop) => {
   pop.style.right = "";
   pop.style.maxHeight = "";
   pop.style.transform = "";
+  pop.style.transformOrigin = "";
   pop.style.zIndex = "";
+  pop.style.removeProperty?.("--qs-pop-x");
+  pop.style.removeProperty?.("--qs-pop-y");
 };
 
 const closeAllMenusIn = (root) => {
   root.querySelectorAll(".qs-menu-wrap").forEach((wrap) => {
     const pop = wrap.querySelector(".qs-menu-pop");
     const trig = wrap.querySelector(".js-qs-menu-trigger");
-    if (pop) { pop.hidden = true; resetMenuPosition(pop); }
+    if (pop && !pop.hidden && !pop.classList?.contains?.("is-leaving")) {
+      animateOutAndHide(pop, { timeoutMs: 120, onDone: () => resetMenuPosition(pop) });
+    }
     if (trig) trig.setAttribute("aria-expanded", "false");
   });
 };
@@ -142,6 +148,7 @@ export const positionMenuToViewport = (pop, trig, win = window) => {
   pop.style.maxHeight = `${pos.maxHeight}px`;
   pop.style.top = `${pos.top}px`;
   pop.style.left = `${pos.left}px`;
+  applyFloatingMotion(pop, pos, { align: alignRight ? "end" : "start" });
 };
 
 /**
@@ -157,7 +164,7 @@ export const positionMenuToViewport = (pop, trig, win = window) => {
 export const bindActionMenus = (root, { signal, onSelect } = {}) => {
   if (!root) return { closeAll: () => {} };
   const closeAll = () => closeAllMenusIn(root);
-  const getOpenPop = () => root.querySelector(".qs-menu-pop:not([hidden])");
+  const getOpenPop = () => root.querySelector(".qs-menu-pop:not([hidden]):not(.is-leaving)");
 
   root.addEventListener("click", (e) => {
     const trig = e.target.closest(".js-qs-menu-trigger");
@@ -166,11 +173,11 @@ export const bindActionMenus = (root, { signal, onSelect } = {}) => {
       const wrap = trig.closest(".qs-menu-wrap");
       const pop = wrap?.querySelector(".qs-menu-pop");
       if (!pop) return;
-      const willOpen = pop.hidden;
+      const willOpen = pop.hidden || pop.classList?.contains?.("is-leaving");
       closeAll();
       if (willOpen) {
         notifyPopoverOpen(pop, trig);
-        pop.hidden = false;
+        showAnimated(pop);
         trig.setAttribute("aria-expanded", "true");
         positionMenuToViewport(pop, trig);
       }

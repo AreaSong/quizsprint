@@ -4,7 +4,7 @@ import { storageGet, storageSet } from "../../core/storage.js";
 import { clearBeforeLeaveGuard, setBeforeLeaveGuard } from "../../core/store.js";
 import { mountViewScope } from "../../core/view-host.js";
 import { closeActiveStudioModal } from "../../labs/se-lab-modal.js";
-import { bindModalBackdropClose, openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+import { bindModalBackdropClose, openConfirmDialog, openFormDialog, openStaticModal } from "../../ui/dialog.js";
 import { startStudyTracker } from "../../features/shell/study-tracker.js";
 import { createExamBehaviorTracker } from "./exam-behavior-telemetry.js";
 import { bindAndRestoreExamInputs } from "./exam-room-inputs.js";
@@ -411,7 +411,7 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
 
   const onKeydown = (e) => {
     if (finished || examViewMode !== "single") return;
-    if (document.querySelector(".modal-backdrop:not([hidden])") || e.isComposing) return;
+    if (document.querySelector(".modal-backdrop:not([hidden]):not(.modal-closing)") || e.isComposing) return;
     const tag = e.target?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
     if (e.key === "ArrowLeft" && currentIndex > 0) { e.preventDefault(); currentIndex -= 1; renderBody(); }
@@ -478,7 +478,7 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
   });
   const sheetModal = container.querySelector("#er-sheet-modal");
   const closeSheetModal = bindModalBackdropClose(sheetModal, () => { if (sheetModal) sheetModal.hidden = true; }, { signal, reusable: true });
-  container.querySelector("#er-open-sheet-btn")?.addEventListener("click", () => { syncSheetStatus(); if (sheetModal) sheetModal.hidden = false; });
+  container.querySelector("#er-open-sheet-btn")?.addEventListener("click", () => { syncSheetStatus(); openStaticModal(sheetModal); });
   container.querySelector("#er-sheet-close")?.addEventListener("click", closeSheetModal);
   sheetModal?.addEventListener("click", (e) => {
     const jumpBtn = e.target.closest(".js-er-jump");
