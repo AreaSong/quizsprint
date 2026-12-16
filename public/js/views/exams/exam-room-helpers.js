@@ -136,7 +136,7 @@ export const buildSingleQuestionHtml = (q, idx, total, scoreVal, isFlagged, save
     </div>
     <div class="q-body-scroll">
       <div class="q-title md-content">${renderRichMarkdown(q.title)}</div>
-      ${(q.images || []).length ? `<div class="row-gap" style="margin-bottom:12px;">${q.images.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="试题配图" style="max-width:100%;max-height:280px;">`).join("")}</div>` : ""}
+      ${(q.images || []).length ? `<div class="row-gap" style="margin-bottom:12px;">${q.images.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="试题配图" decoding="async" style="max-width:100%;max-height:280px;">`).join("")}</div>` : ""}
       ${renderExamQuestionInputHtml(q, savedList)}
     </div>
     <div class="row-gap practice-nav-footer">
@@ -165,7 +165,7 @@ export const buildFullPaperHtml = (exam, questions, answers, flagged, fallbackSc
                 <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-er-flag ${flagged.has(q.id) ? "is-flagged" : ""}" data-qid="${escapeHtml(q.id)}" title="${flagged.has(q.id) ? "取消标疑" : "标记存疑，交卷前方便复查"}">${iconSvg("star", 13)}<span>${flagged.has(q.id) ? "已标疑" : "标疑"}</span></button>
               </div>
               <div class="q-title md-content er-q-title">${renderRichMarkdown(q.title)}</div>
-              ${(q.images || []).length ? `<div class="row-gap" style="margin:8px 0;">${q.images.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="试题配图" style="max-width:100%;max-height:260px;">`).join("")}</div>` : ""}
+              ${(q.images || []).length ? `<div class="row-gap" style="margin:8px 0;">${q.images.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="试题配图" loading="lazy" decoding="async" style="max-width:100%;max-height:260px;">`).join("")}</div>` : ""}
               ${renderExamQuestionInputHtml(q, answers[q.id] || [])}
             </article>
           `).join("")}
@@ -314,7 +314,7 @@ export const renderSubmitResultView = (container, exam, sub, fallbackScore, onBa
                     ${d.answerHidden ? "" : `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-er-ai" data-idx="${i}">${iconSvg("sparkles", 13)}<span>问 AI</span></button>`}
                   </div>
                 </div>
-                ${(d.images || []).length ? `<div class="row-gap" style="margin:8px 0;">${d.images.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="试题配图" style="max-width:220px;max-height:140px;">`).join("")}</div>` : ""}
+                ${(d.images || []).length ? `<div class="row-gap" style="margin:8px 0;">${d.images.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="试题配图" loading="lazy" decoding="async" style="max-width:220px;max-height:140px;">`).join("")}</div>` : ""}
                 <div class="er-review-ans">
                   <div><span class="muted-text">你的答案：</span>${escapeHtml(String(d.type) === "9" ? (d.selected?.length ? `已提交交互实验作答（得分率 ${Math.round(Number(d.ratio || 0) * 100)}%）` : "未答") : ((d.selected || []).join(" | ") || "未答"))}</div>
                   ${d.answerHidden ? '<div class="muted-text">管理员设置交卷后暂不公开参考答案</div>' : `<div><span class="muted-text">参考答案：</span><strong style="color:var(--ok);">${escapeHtml((d.expected || []).join(" | "))}</strong></div>`}

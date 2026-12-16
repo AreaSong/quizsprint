@@ -43,6 +43,7 @@ description: 在 QuizSprint 仓库中新增产品功能、后端接口、前端�
 |---|---|---|---|
 | 通高三段面板 / 二级页签 | `surfaces.js`: `renderPaneHtml` / `renderTabsHtml`（`.qs-pane` / `.qs-tabs`） | `headClass`、`bodyClass`、`dataAttr`、`btnClass` | — |
 | 分段切换 / 数据条 / 空状态 | `primitives.js`: `renderSegmentedHtml` / `renderStatStripHtml` / `renderEmptyStateHtml` | `id`、`scrollable`、`dataAttr`、`btnClass`、`wrapAttrs`、`item.btnClass`/`item.attrs`、`tone`、`actionHtml` | — |
+| 逐页专属骨架屏与平滑衔接 | `skeleton.js`: `renderRouteSkeletonHtml` / `mountRouteSkeleton` / `mountWithSkeletonTransition` / `applyContentReveal`（`ui-skeleton.css`） | `route`、`params`（含 `immersive` / `examId`）、`delayMs`（默认 60ms 防闪烁）、`minShowMs`、`isStale` | 全站路由切换自动接管 |
 | 滑动开关（行内 / 设置行 / 胶囊） | `controls.js`: `renderSwitchHtml`（`.qs-toggle` / `.switch-row` / `.qs-switch-chip`） | `variant` (`inline`/`row`/`chip`)、`size` (`sm`/`md`)、`desc`、`inputClass`、`attrs`、`wrapAttrs`、`renderLabel` | CSS 单源头 |
 | 复选框 / 勾选筛选胶囊 | `controls.js`: `renderCheckboxHtml` / `renderCheckChipHtml`（`.qs-check` / `.qs-check-chip`） | `bare`、`size` (`sm`/`md`)、`--qs-check-size`、`inputClass`、`title`、`attrs`、`wrapAttrs`、`renderLabel` | CSS 单源头 |
 | 单选组 | `controls.js`: `renderRadioGroupHtml`（`.qs-radio-group`） | `variant` (`list`/`chip`/`seg`)、`size`、`itemClass`、`wrapAttrs`、`renderLabel` | CSS 单源头 |

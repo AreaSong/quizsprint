@@ -404,7 +404,7 @@ export const renderPracticeView = async (container, ctx) => {
         notesCtrl.setQid(q.id);
       }
     } else {
-      const sheetKey = [mode, list.length, sheetVersion, (bankState.wrongIds || []).length, (bankState.favoriteIds || []).length, (bankState.masteredIds || []).length, Boolean(examSession), Boolean(examSession?.submitted), examSession && !examSession.submitted ? currentIndex : ""].join("|");
+      const sheetKey = [mode, list.length, sheetVersion, (bankState.wrongIds || []).length, (bankState.favoriteIds || []).length, (bankState.masteredIds || []).length, Boolean(examSession), Boolean(examSession?.submitted)].join("|");
       if (wasMounted && lastRenderedAsideTab === "sheet" && sheetKey === lastSheetKey) {
         bodyEl.querySelectorAll(".sheet-cell.current").forEach((c) => c.classList.remove("current"));
         const curCell = bodyEl.querySelector(`.sheet-cell[data-jump="${currentIndex}"]`);

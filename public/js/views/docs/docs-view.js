@@ -5,6 +5,7 @@ import { mountViewScope } from "../../core/view-host.js";
 import { renderDisclosureHtml } from "../../ui/controls.js";
 import { openImageLightbox } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
+import { renderRouteSkeletonHtml } from "../../ui/skeleton.js";
 import { highlightDocsTerm, renderDocsMarkdown, searchDocsIndex } from "./docs-markdown.js";
 
 const ROLE_BADGE_MAP = Object.freeze({
@@ -119,11 +120,13 @@ const buildShellHtml = (tree) => {
 /** 内置三栏交互式使用文档中心（#docs） */
 export const renderDocsView = async (container, ctx) => {
   const { signal, onCleanup } = mountViewScope("docs");
-  container.innerHTML = '<div class="qs-pane"><div class="qs-pane-body"><div class="empty-state muted-text">正在加载使用文档目录…</div></div></div>';
+  if (!container.querySelector(':scope > .qs-sk-stage[data-qs-skeleton="docs"]')) {
+    container.innerHTML = renderRouteSkeletonHtml("docs");
+  }
 
   let tree;
   try {
-    tree = await apiRequest("/api/docs/tree", { fresh: true, signal });
+    tree = await apiRequest("/api/docs/tree", { signal });
   } catch (err) {
     if (signal.aborted) return;
     container.innerHTML = `<div class="qs-pane"><div class="qs-pane-body"><div class="empty-state"><strong>文档目录加载失败</strong><p class="muted-text" style="margin:0;">${escapeHtml(err?.message || "请稍后重试")}</p></div></div></div>`;

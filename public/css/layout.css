@@ -359,6 +359,7 @@ body.focus-mode .announcement-bar, body.immersive-mode .announcement-bar, body.e
   font-weight: 600;
   cursor: pointer;
   text-align: center;
+  contain: layout style paint;
 }
 .sheet-cell:hover:not(.current):not(.ok):not(.bad) { border-color: var(--line-strong); background: var(--surface-soft); }
 .sheet-cell.current { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }

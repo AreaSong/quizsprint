@@ -189,7 +189,7 @@ export const buildAnswerPanelHtml = ({ q, opts = [], record, showAnswerNow, bank
   const ansImgsHtml = (q.answerImages || []).length ? `
     <div class="answer-img-wrap">
       <div class="muted-text" style="font-size:0.75rem;font-weight:600;margin-bottom:6px;">参考答案配图（流程图 / 运行结果）</div>
-      <div class="row-gap">${q.answerImages.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="参考答案配图" style="max-width:100%;max-height:300px;">`).join("")}</div>
+      <div class="row-gap">${q.answerImages.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="参考答案配图" loading="lazy" decoding="async" style="max-width:100%;max-height:300px;">`).join("")}</div>
     </div>
   ` : "";
   const hasExtraInfo = Boolean(analysisText) || Boolean(ansImgsHtml);
@@ -234,8 +234,13 @@ export const buildAnswerPanelHtml = ({ q, opts = [], record, showAnswerNow, bank
 };
 
 export const buildSheetInnerHtml = ({ list, currentIndex, activeRecords, examSession, settings, mode, bankState, includeSettings = false }) => {
-  const correctCount = list.filter((item) => activeRecords[item.id]?.correct === true).length;
-  const wrongCount = list.filter((item) => activeRecords[item.id]?.correct === false).length;
+  let correctCount = 0;
+  let wrongCount = 0;
+  for (let i = 0; i < list.length; i += 1) {
+    const rec = activeRecords[list[i].id];
+    if (rec?.correct === true) correctCount += 1;
+    else if (rec?.correct === false) wrongCount += 1;
+  }
   const doneCount = correctCount + wrongCount;
   const rate = doneCount ? Math.round((correctCount / doneCount) * 100) : 0;
   const wrongLen = !examSession ? (bankState?.wrongIds || []).length : 0;
@@ -424,7 +429,7 @@ export const buildQuestionHeadHtml = ({
 
 export const buildQuestionBodyHtml = ({ q, opts, record, multiDraft, showAnswerNow, bankState, examSession, orderItems, matchState, reciteMode = false, reciteMask = false, showAnalysis = true, bankCategory = "", essayDraft = "" }) => `
   <div class="q-title md-content">${renderRichMarkdown(q.title)}</div>
-  ${(q.images || []).length ? `<div class="row-gap" style="margin-bottom:12px;">${q.images.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="试题配图" style="max-width:100%;max-height:300px;">`).join("")}</div>` : ""}
+  ${(q.images || []).length ? `<div class="row-gap" style="margin-bottom:12px;">${q.images.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="试题配图" decoding="async" style="max-width:100%;max-height:300px;">`).join("")}</div>` : ""}
   ${buildInteractionHtml({ q, opts, record, multiDraft, showAnswerNow, examSession, orderItems, matchState, essayDraft, reciteMode, reciteMask })}
   ${buildAnswerPanelHtml({ q, opts, record, showAnswerNow, bankState, examSession, reciteMode, reciteMask, showAnalysis, bankCategory })}
 `;

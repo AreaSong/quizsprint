@@ -105,9 +105,9 @@ export const renderImportPaperCardHtml = ({ q, idx, dry }, canJumpSource = false
         </div>
       </div>
       <div class="import-paper-stem md-content">${renderRichMarkdown(String(q.title || ""))}</div>
-      ${(q.images || []).length ? `<div class="row-gap" style="flex-wrap:wrap;margin-top:8px;">${q.images.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="题干配图" style="max-width:220px;max-height:140px;">`).join("")}</div>` : ""}
+      ${(q.images || []).length ? `<div class="row-gap" style="flex-wrap:wrap;margin-top:8px;">${q.images.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="题干配图" loading="lazy" decoding="async" style="max-width:220px;max-height:140px;">`).join("")}</div>` : ""}
       ${renderPaperOptionsHtml(q, idx, ansList)}
-      ${(q.answerImages || []).length ? `<div class="row-gap" style="flex-wrap:wrap;margin-top:8px;">${q.answerImages.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="参考答案配图" style="max-width:220px;max-height:140px;border-color:var(--ok);">`).join("")}</div>` : ""}
+      ${(q.answerImages || []).length ? `<div class="row-gap" style="flex-wrap:wrap;margin-top:8px;">${q.answerImages.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="参考答案配图" loading="lazy" decoding="async" style="max-width:220px;max-height:140px;border-color:var(--ok);">`).join("")}</div>` : ""}
       <div class="import-paper-ana">
         <span class="import-paper-ana-lbl">解析：</span>
         ${q.analysis ? `<div class="md-content import-paper-ana-body">${renderRichMarkdown(q.analysis)}</div>` : '<span class="muted-text">暂无解析</span>'}

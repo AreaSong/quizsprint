@@ -13,21 +13,21 @@
 - **运行环境**：Node.js `^22.13.0 || >=24.0.0`（使用内置 `node:sqlite`，零构建工具链，前端为原生 ES Modules SPA）。
 - **后端分层（`server.mjs` + `lib/`）**：
   - [server.mjs](./server.mjs)：纯启动、HTTP 安全管道、静态资源与优雅退出装配入口。
-  - `lib/core/`：基础设施底座（`db.mjs`、`router.mjs`、`route-guards.mjs`、`http-guard.mjs`、`static-server.mjs`、`shanghai-time.mjs`、`fs-utils.mjs`、`version.mjs`、`error-tracker.mjs`、`load-env.mjs`）。
+  - `lib/core/`：基础设施底座（`db.mjs`、`router.mjs`、`route-guards.mjs`、`http-guard.mjs`、`http-etag.mjs`、`static-server.mjs`、`static-cache.mjs`、`shanghai-time.mjs`、`fs-utils.mjs`、`version.mjs`、`error-tracker.mjs`、`load-env.mjs`）。
   - `lib/routes/`：全部声明式 HTTP 路由模块，统一通过 [lib/routes/index.mjs](./lib/routes/index.mjs) 挂载。
   - `lib/stores/`：数据 Schema 与持久化存储层（`store.mjs`、`user-store.mjs`、`exam-store.mjs`、`org-store.mjs`、`site-store.mjs`、`session-store.mjs`、`feedback-store.mjs` 等）。
   - `lib/services/`：认证、安全风控、AI、文档解析、学情统计与灾备运维服务。
 - **前端分层（`public/js/` + `public/css/`）**：
   - 入口与聚合门面：[public/index.html](./public/index.html)、[public/js/app.js](./public/js/app.js)、[public/js/api.js](./public/js/api.js)。
-  - `public/js/core/`：运行内核（`http.js`、`storage.js`、`store.js`、`view-host.js`、`route-registry.js`、`progress-sync.js`、`shanghai-time.js`、`router-helper.js`、`client-telemetry.js`、`client-rum.js`、`client-hardware.js`、`blind-watermark.js`、`session-heartbeat.js`）。
+  - `public/js/core/`：运行内核（`http.js`、`storage.js`、`store.js`、`bootstrap-client.js`、`view-host.js`、`route-registry.js`、`progress-sync.js`、`shanghai-time.js`、`router-helper.js`、`client-telemetry.js`、`client-rum.js`、`client-hardware.js`、`blind-watermark.js`、`session-heartbeat.js`）。
   - `public/js/ui/`：全站单源头公共 UI 组件与底座（可通过聚合出口 [index.js](./public/js/ui/index.js) 按需导入，也支持子模块直引）：
     - 浮层与接管底座：[floating.js](./public/js/ui/floating.js)（视口定位/翻转与统一收起）、[control-enhancer.js](./public/js/ui/control-enhancer.js)（原生控件接管公共底座）、[native-controls.js](./public/js/ui/native-controls.js)（启动统一挂载入口）；
-    - 容器与声明式控件原语：[surfaces.js](./public/js/ui/surfaces.js)（`qs-pane` / `qs-tabs` / 浮层互斥）、[primitives.js](./public/js/ui/primitives.js)（`qs-seg` / `qs-stat-strip` / 空状态）、[controls.js](./public/js/ui/controls.js)（开关/复选框/筛选胶囊/单选组/按钮/图标按钮/折叠块）、[menu.js](./public/js/ui/menu.js)、[dialog.js](./public/js/ui/dialog.js)（含 `createModalBackdrop` / `bindModalBackdropClose` / `openImageLightbox` 统一遮罩、灯箱与 `Esc` 收起）、[ticker.js](./public/js/ui/ticker.js)、[icons.js](./public/js/ui/icons.js)；
+    - 容器与声明式控件原语：[surfaces.js](./public/js/ui/surfaces.js)（`qs-pane` / `qs-tabs` / 浮层互斥）、[primitives.js](./public/js/ui/primitives.js)（`qs-seg` / `qs-stat-strip` / 空状态）、[skeleton.js](./public/js/ui/skeleton.js)（全站 17 路由逐页专属骨架屏与 `mountWithSkeletonTransition` 平滑衔接）、[controls.js](./public/js/ui/controls.js)（开关/复选框/筛选胶囊/单选组/按钮/图标按钮/折叠块）、[menu.js](./public/js/ui/menu.js)、[dialog.js](./public/js/ui/dialog.js)（含 `createModalBackdrop` / `bindModalBackdropClose` / `openImageLightbox` 统一遮罩、灯箱与 `Esc` 收起）、[ticker.js](./public/js/ui/ticker.js)、[icons.js](./public/js/ui/icons.js)；
     - 增强交互与工具组件：[tooltip.js](./public/js/ui/tooltip.js)、[nice-select.js](./public/js/ui/nice-select.js)、[date-picker.js](./public/js/ui/date-picker.js)（纯算法 [date-picker-utils.js](./public/js/ui/date-picker-utils.js)）、[datalist-enhance.js](./public/js/ui/datalist-enhance.js)、[search-suggest.js](./public/js/ui/search-suggest.js)、[hover-card.js](./public/js/ui/hover-card.js)、[form-validation.js](./public/js/ui/form-validation.js)、[markdown.js](./public/js/ui/markdown.js)、[org-picker.js](./public/js/ui/org-picker.js)、[qrcode-svg.js](./public/js/ui/qrcode-svg.js)。
   - `public/js/features/`：横切独立功能（`ai/`、`appearance/`、`easter/`、`shell/`）。
   - `public/js/labs/`：交互实验题求解与渲染引擎。
   - `public/js/views/`：按业务领域拆分的懒加载页面模块（`banks/`、`practice/`、`exams/`、`stats/`、`manage/`、`users/`、`system/`、`account/`、`docs/`、`todo/`、`messages/`）。
-  - 样式底座（严格层叠顺序，由 [scripts/repo-ui-checks.mjs](./scripts/repo-ui-checks.mjs) 强校验）：[main.css](./public/css/main.css) → [ui-tokens.css](./public/css/ui-tokens.css) → [ui-kit.css](./public/css/ui-kit.css) → [ui-surfaces.css](./public/css/ui-surfaces.css) → [ui-controls.css](./public/css/ui-controls.css) → [ui-popovers.css](./public/css/ui-popovers.css) → [search-suggest.css](./public/css/search-suggest.css) → 业务样式 → [themes.css](./public/css/themes.css) → [mobile.css](./public/css/mobile.css) → [mobile-views.css](./public/css/mobile-views.css)。
+  - 样式底座（严格层叠顺序，由 [scripts/repo-ui-checks.mjs](./scripts/repo-ui-checks.mjs) 强校验）：[main.css](./public/css/main.css) → [ui-tokens.css](./public/css/ui-tokens.css) → [ui-kit.css](./public/css/ui-kit.css) → [ui-surfaces.css](./public/css/ui-surfaces.css) → [ui-controls.css](./public/css/ui-controls.css) → [ui-popovers.css](./public/css/ui-popovers.css) → [ui-skeleton.css](./public/css/ui-skeleton.css) → [search-suggest.css](./public/css/search-suggest.css) → 业务样式 → [themes.css](./public/css/themes.css) → [mobile.css](./public/css/mobile.css) → [mobile-views.css](./public/css/mobile-views.css)。
 
 ## 新增功能开发蓝图（必循）
 1. **新增后端功能**：

@@ -71,8 +71,20 @@ export const initUserCloudSync = () => {
   });
 };
 
-/** 登录或初始化鉴权完成后执行一次云端偏好与彩蛋并集同步 */
-export const syncUserCloudStateOnAuth = async (user, { onAppearanceChanged, onEggsSynced } = {}) => {
+const hasUnsyncedLocalEggs = (local, remote) => {
+  if (!local || typeof local !== "object") return false;
+  const rUnl = remote?.unlocked && typeof remote.unlocked === "object" ? remote.unlocked : {};
+  const lUnl = local.unlocked && typeof local.unlocked === "object" ? local.unlocked : {};
+  for (const k of Object.keys(lUnl)) {
+    if (!rUnl[k]) return true;
+  }
+  const rSkins = new Set(Array.isArray(remote?.skinsUnlocked) ? remote.skinsUnlocked : []);
+  if (Array.isArray(local.skinsUnlocked) && local.skinsUnlocked.some((s) => !rSkins.has(s))) return true;
+  return Number(local.muyuCount || 0) > Number(remote?.muyuCount || 0);
+};
+
+/** 登录或初始化鉴权完成后执行一次云端偏好与彩蛋并集同步（支持复用 /api/bootstrap 预载彩蛋，零额外阻塞） */
+export const syncUserCloudStateOnAuth = async (user, { onAppearanceChanged, onEggsSynced, preloadedEggs = undefined } = {}) => {
   if (!user) {
     if (lastSyncedUserId) clearCloudEggsOnLogout();
     lastSyncedUserId = "";
@@ -86,30 +98,53 @@ export const syncUserCloudStateOnAuth = async (user, { onAppearanceChanged, onEg
   // 1. 先同步彩蛋（决定隐藏/传奇皮肤是否已解锁）
   const localEggs = readEggStore();
   const canMergeLocal = !localEggs.ownerUserId || localEggs.ownerUserId === user.id;
-  try {
-    const res = canMergeLocal
-      ? await apiRequest("/api/user/eggs/sync", {
-          method: "POST",
-          silent: true,
-          body: JSON.stringify({
-            unlocked: localEggs.unlocked,
-            muyuCount: localEggs.muyuCount,
-            skinsUnlocked: localEggs.skinsUnlocked,
-            lastNightNotice: localEggs.lastNightNotice
-          })
+  if (preloadedEggs !== undefined && preloadedEggs !== null) {
+    const needsMergePush = canMergeLocal && hasUnsyncedLocalEggs(localEggs, preloadedEggs);
+    applyServerEggsSnapshot(preloadedEggs, user.id);
+    if (needsMergePush) {
+      // 将本地增量在后台合并上报，不阻塞首屏渲染
+      void apiRequest("/api/user/eggs/sync", {
+        method: "POST",
+        silent: true,
+        body: JSON.stringify({
+          unlocked: localEggs.unlocked,
+          muyuCount: localEggs.muyuCount,
+          skinsUnlocked: localEggs.skinsUnlocked,
+          lastNightNotice: localEggs.lastNightNotice
         })
-      : await apiRequest("/api/user/eggs", { fresh: true, silent: true });
-    if (res?.eggs) applyServerEggsSnapshot(res.eggs, user.id);
-  } catch { /* ignore */ }
+      }).then((res) => {
+        if (res?.eggs) {
+          applyServerEggsSnapshot(res.eggs, user.id);
+          onEggsSynced?.();
+        }
+      }).catch(() => {});
+    }
+  } else {
+    try {
+      const res = canMergeLocal
+        ? await apiRequest("/api/user/eggs/sync", {
+            method: "POST",
+            silent: true,
+            body: JSON.stringify({
+              unlocked: localEggs.unlocked,
+              muyuCount: localEggs.muyuCount,
+              skinsUnlocked: localEggs.skinsUnlocked,
+              lastNightNotice: localEggs.lastNightNotice
+            })
+          })
+        : await apiRequest("/api/user/eggs", { fresh: true, silent: true });
+      if (res?.eggs) applyServerEggsSnapshot(res.eggs, user.id);
+    } catch { /* ignore */ }
+  }
   onEggsSynced?.();
 
-  // 2. 再同步外观与个人偏好设置
+  // 2. 再同步外观与个人偏好设置（远端为空时异步回写，不阻塞首屏）
   const remotePrefs = user.preferences && typeof user.preferences === "object" ? user.preferences : {};
   if (Object.keys(remotePrefs).length > 0) {
     const merged = { ...getGlobalSettings(), ...remotePrefs };
     saveGlobalSettings(merged, { skipCloud: true });
     onAppearanceChanged?.();
   } else {
-    await pushPreferencesToCloud(getGlobalSettings());
+    void pushPreferencesToCloud(getGlobalSettings());
   }
 };

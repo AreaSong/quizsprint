@@ -4,7 +4,7 @@
 
 ## 1. 运行时与零构建架构
 - **后端**：Node.js `^22.13.0 || >=24.0.0` 原生 HTTP 服务 + 内置 `node:sqlite`（WAL 模式 + 并发 PRAGMA 调优，文档和表格解析使用 `mammoth` / `xlsx`，应用出站请求使用 `undici` 绑定已验证的连接地址）。
-- **前端**：原生 ES Modules 单页应用（零打包），17 个视图经由 `public/js/core/route-registry.js` 的 `VIEW_LOADERS` 按需动态 `import()`；静态资源由 `lib/core/static-server.mjs` 提供弱 `ETag` + `Cache-Control: no-cache` + `304 Not Modified` 协商缓存。
+- **前端**：原生 ES Modules 单页应用（零打包），17 个视图经由 `public/js/core/route-registry.js` 的 `VIEW_LOADERS` 按需动态 `import()`；首屏经 `theme-boot.js` 0ms 壳层预同步 + `GET /api/bootstrap` 单次聚合启动 + `public/js/ui/skeleton.js` 逐页专属骨架屏平滑衔接；静态资源由 `lib/core/static-server.mjs` + `lib/core/static-cache.mjs` 提供 LRU 内存压缩缓存、核心模块 `<link rel="modulepreload">` 自动注入与弱 `ETag` + `304 Not Modified` 协商缓存。
 - **时间基准**：前后端统一东八区 `UTC+08:00`（`lib/core/shanghai-time.mjs` / `public/js/core/shanghai-time.js`）。
 
 ## 2. 后端请求管道与分层（`server.mjs` + `lib/`）
@@ -42,10 +42,10 @@ AI 和安全 Webhook 共用 `lib/services/outbound-http.mjs` 执行地址校验�
 ### 四层目录职责
 | 目录 | 职责 | 典型模块 |
 |---|---|---|
-| `lib/core/` | 基础设施底座（其中 `route-guards.mjs` 为路由鉴权适配薄层） | `db.mjs`, `db-legacy-migrate.mjs`, `router.mjs`, `route-guards.mjs`, `http-guard.mjs`, `static-server.mjs`, `shanghai-time.mjs`, `version.mjs`, `error-tracker.mjs`, `fs-utils.mjs`, `load-env.mjs` |
+| `lib/core/` | 基础设施底座（其中 `route-guards.mjs` 为路由鉴权适配薄层） | `db.mjs`, `db-legacy-migrate.mjs`, `router.mjs`, `route-guards.mjs`, `http-guard.mjs`, `http-etag.mjs`, `static-server.mjs`, `static-cache.mjs`, `shanghai-time.mjs`, `version.mjs`, `error-tracker.mjs`, `fs-utils.mjs`, `load-env.mjs` |
 | `lib/routes/` | 全部声明式 HTTP 路由（须与 `route-catalog.mjs` 1:1 双射） | `index.mjs`, `route-catalog.mjs`, `core-routes.mjs`, `extra-routes.mjs`, `stats-routes.mjs`, `exam-routes.mjs`, `ai-exam-routes.mjs`, `org-routes.mjs`, `security-routes.mjs`, `device-profile-routes.mjs`, `telemetry-routes.mjs`, `site-routes.mjs`, `todo-routes.mjs`, `message-routes.mjs`, `docs-routes.mjs`, `admin-crud-routes.mjs`, `legacy-routes.mjs` |
 | `lib/stores/` | 数据持久化、Schema 与事务封装 | `store.mjs`, `store-ops.mjs`, `question-record.mjs`, `user-store.mjs`, `user-batch.mjs`, `user-eggs.mjs`, `exam-store.mjs`, `org-store.mjs`, `org-schema.mjs`, `site-store.mjs`, `todo-store.mjs`, `todo-markdown.mjs`, `todo-meta-store.mjs`, `todo-assets.mjs`, `session-store.mjs`, `security-schema.mjs`, `device-profile-store.mjs`, `scoped-key-store.mjs`, `feedback-store.mjs`, `learning-crud.mjs`, `message-store.mjs` |
-| `lib/services/` | 认证、权限计算、安全风控、AI、文档解析与运维（解析/判分复用同构引擎 `public/exam-parse.js`） | `auth.mjs`, `org-auth.mjs`, `security-guard.mjs`, `security-policy.mjs`, `security-ops.mjs`, `exam-security.mjs`, `exam-analytics.mjs`, `stats-detail.mjs`, `ai.mjs`, `todo-extras.mjs`, `doc-import.mjs`, `ip-intel.mjs`, `device-telemetry.mjs`, `device-intel.mjs`, `client-rum.mjs`, `client-rum-diagnose.mjs`, `totp.mjs`, `audit.mjs`, `login-log.mjs`, `auto-backup.mjs`, `db-restore.mjs`, `system-updater.mjs` |
+| `lib/services/` | 认证、权限计算、安全风控、AI、文档解析与运维（解析/判分复用同构引擎 `public/exam-parse.js`） | `auth.mjs`, `bootstrap.mjs`, `org-auth.mjs`, `security-guard.mjs`, `security-policy.mjs`, `security-ops.mjs`, `exam-security.mjs`, `exam-analytics.mjs`, `stats-detail.mjs`, `ai.mjs`, `todo-extras.mjs`, `doc-import.mjs`, `ip-intel.mjs`, `device-telemetry.mjs`, `device-intel.mjs`, `client-rum.mjs`, `client-rum-diagnose.mjs`, `totp.mjs`, `audit.mjs`, `login-log.mjs`, `auto-backup.mjs`, `db-restore.mjs`, `system-updater.mjs` |
 
 ## 3. 核心数据表清单与级联清理不变量
 - **题库与内容**：`subjects`、`banks`、`questions`（支持 0~9 共 10 种题型，含实操答案图分离与交互实验脱敏）。
@@ -75,7 +75,8 @@ AI 和安全 Webhook 共用 `lib/services/outbound-http.mjs` 执行地址校验�
 ## 5. 前端运行内核与分层（`public/js/` + `public/css/`）
 - **核心入口**：`public/js/app.js`（Hash 路由 + 动态 `import()` 懒加载 + `routeRenderSeq` 竞态防抖）、`public/js/api.js`（薄门面 re-export）。
 - **内核层 `public/js/core/`**：
-  - `http.js`（`apiRequest`、会话范围内的 SWR 分级内存缓存、顶栏加载条、`showToast`、`escapeHtml`）。账号或管理范围切换后取消旧读取，凭据变更通知同源标签页刷新。离线缓存仅保存静态资源，会话保护的附件响应禁止缓存。
+  - `http.js`（`apiRequest`、`primeApiCache`、会话范围内的 SWR 分级内存缓存、顶栏加载条、`showToast`、`escapeHtml`）。账号或管理范围切换后取消旧读取，凭据变更通知同源标签页刷新。离线缓存仅保存静态资源，会话保护的附件响应禁止缓存。
+  - `bootstrap-client.js`（单次 `/api/bootstrap` 聚合启动协调、SWR 预热与 `as_qb_v2_shell_hint` 壳层预同步）
   - `progress-sync.js`（云端会话、全局设置、本地 AI 配置、刷题进度防抖云同步队列）
   - `storage.js`（全站唯一允许触碰 `localStorage` / `sessionStorage` 的安全封装层）
   - `store.js`（全局状态与正式离场路由守卫 `setBeforeLeaveGuard`）
@@ -83,7 +84,7 @@ AI 和安全 Webhook 共用 `lib/services/outbound-http.mjs` 执行地址校验�
   - `view-host.js`（`mountViewScope`：切换路由自动 `AbortController.abort()` 并执行 `onCleanup`）
   - `client-rum.js` / `client-telemetry.js` / `client-hardware.js` / `blind-watermark.js` / `session-heartbeat.js`（静默异常与性能 RUM 上报、设备硬件特征、明暗防泄密水印与会话心跳）
 - **组件层 `public/js/ui/`**：由浮层/接管原语、声明式控件原语与全局自动接管器三层构成（详见下方 5.1 节）。
-- **样式层叠顺序**（由 `scripts/repo-ui-checks.mjs` 的 `[UI_CSS_LOAD_ORDER]` 强校验）：`main.css` → `ui-tokens.css` → `ui-kit.css` → `ui-surfaces.css` → `ui-controls.css` → `ui-popovers.css` → `search-suggest.css` → `layout.css` / `views.css` / 业务模块样式（`subjects.css` / `practice-extra.css` / `se-lab.css` / `admin.css` / `system.css` / `appearance-drawer.css` / `motion.css` / `stats.css` / `security.css` / `device-profiles.css` / `security-ops.css` / `org-graph.css` / `easter.css` / `about.css` / `docs.css` / `todo-float.css` / `todo-workspace.css`）→ `themes.css`（18 套双色主题 + 360° 环形色轮）→ `mobile.css` → `mobile-views.css`（始终位于层叠最末以保证窄屏覆写生效）。
+- **样式层叠顺序**（由 `scripts/repo-ui-checks.mjs` 的 `[UI_CSS_LOAD_ORDER]` 强校验）：`main.css` → `ui-tokens.css` → `ui-kit.css` → `ui-surfaces.css` → `ui-controls.css` → `ui-popovers.css` → `ui-skeleton.css` → `search-suggest.css` → `layout.css` / `views.css` / 业务模块样式（`subjects.css` / `practice-extra.css` / `se-lab.css` / `admin.css` / `system.css` / `appearance-drawer.css` / `motion.css` / `stats.css` / `security.css` / `device-profiles.css` / `security-ops.css` / `org-graph.css` / `easter.css` / `about.css` / `docs.css` / `todo-float.css` / `todo-workspace.css`）→ `themes.css`（18 套双色主题 + 360° 环形色轮）→ `mobile.css` → `mobile-views.css`（始终位于层叠最末以保证窄屏覆写生效）。
 
 ### 5.1 前端单源头 UI 控件底座与接管机制
 
@@ -109,7 +110,7 @@ public/js/app.js 启动
 | 浮层定位原语 | `public/js/ui/floating.js` | `getViewportRect`、`computeFloatingPos`、`bindFloatingDismiss` | `placement`/`align`/`gap`/`pad`/`maxHeight`/`flipRequireFit`/`isSamePopover`/`onResize`/`onScroll`/`signal` |
 | 控件接管底座 | `public/js/ui/control-enhancer.js` | `syncTriggerCommon`、`hideNativeControl`、`ensureTriggerMounted`、`bindNativeProxyEvents`、`createTriggerCleanup`、`patchPrototypeProperty`、`createControlObserver` | `match`/`enhance`/`attributeFilter`/`styleKeys`/`canOpen`/`onMutations`/`onFormReset` |
 | 声明式控件原语 | `public/js/ui/controls.js` | `renderSwitchHtml`、`renderCheckboxHtml`、`renderCheckChipHtml`、`renderRadioGroupHtml`、`renderBtnHtml`、`renderIconBtnHtml`、`renderDisclosureHtml`、`buildHtmlAttrs` | `variant`/`size`/`className`/`inputClass`/`attrs`/`wrapAttrs`/`renderLabel`；图标按钮强校验 `title`/`tip` |
-| 容器与展示原语 | `surfaces.js`、`primitives.js`、`menu.js`、`dialog.js`、`ticker.js`、`icons.js`（及全量聚合出口 `index.js`） | 三段面板、页签、分段条、数据条、气泡菜单、模态确认/表单弹窗、`createModalBackdrop`/`bindModalBackdropClose`、`openImageLightbox`、跑马灯、SVG 图标（`index.js` 同步聚合导出 Markdown/QR/日期/联想/校验纯函数） | 通过 `className`、`variant`、`size`、`items`、`onClose`、`signal` 按需覆写 |
+| 容器与展示原语 | `surfaces.js`、`primitives.js`、`skeleton.js`、`menu.js`、`dialog.js`、`ticker.js`、`icons.js`（及全量聚合出口 `index.js`） | 三段面板、页签、分段条、数据条、逐页专属骨架屏与平滑衔接、气泡菜单、模态确认/表单弹窗、`createModalBackdrop`/`bindModalBackdropClose`、`openImageLightbox`、跑马灯、SVG 图标（`index.js` 同步聚合导出 Markdown/QR/日期/联想/校验纯函数） | 通过 `className`、`variant`、`size`、`items`、`onClose`、`signal` 按需覆写 |
 | 全局自动接管器 | `native-controls.js` 挂载 `nice-select.js`、`date-picker.js`（纯算法拆至 `date-picker-utils.js`）、`datalist-enhance.js`、`tooltip.js`、`form-validation.js` | 自动消除浏览器原生 select/date/datalist/title/校验气泡差异，保持原生 DOM 与事件 100% 兼容 | `data-native-select` / `data-native-date` 跳过接管；`data-qs-tip` 自定义提示 |
 | 静态防退化门禁 | `scripts/repo-ui-checks.mjs`（接入 `npm run check`，11 道零误报护栏） | 自动拦截 `accent-color`、业务 CSS 重复 `appearance: none` 复选/单选、重复 `range` 轨道/滑块伪元素（`[CSS_DUPLICATE_RANGE]`）、重复 `::-webkit-details-marker`、未排除非文本控件的裸 `input`（含带容器前缀的 `.foo input`）、样式表层叠顺序错乱或遗漏 `ui-*.css` 引入、缺失 `title`/`data-qs-tip` 的 `.qs-btn--icon` 按钮、`controls.js` 之外手写 `<input type="checkbox\|radio">`（`[UI_RAW_CHECKBOX_RADIO]`）、`dialog.js` 之外私写 `._closeModal =`（`[UI_RAW_MODAL_CLOSE]`）、动态创建未托管 `.modal-backdrop`（`[UI_UNMANAGED_MODAL]`），以及 `ui-tokens.css` 之外硬编码 `z-index >= 500` 魔数（`[CSS_Z_TOKEN_HIGH]`） | `controls.js` / `menu.js` / `dialog.js` / `ui-tokens.css` 单源头模块分别豁免对应规则，其余前端视图与实验模块零豁免强制校验 |
 | 交互增强组件 | `hover-card.js`（样式收口至 `.qs-hover-card`）、`search-suggest.js`（含触屏指针防 `blur` 抢关保护）、`org-picker.js`（多选树重复挂载自动防重监听）、`markdown.js`、`qrcode-svg.js` | 60ms 悬浮详情卡（支持 `placement`/`align`/`className` 覆写）、Spotlight 联想搜索、四级组织筛选树、安全 Markdown/数学公式、二维码 SVG | 均支持 `signal` 随视图销毁自动清理 |

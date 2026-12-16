@@ -163,7 +163,7 @@ export const bindTodoComposerAndShortcuts = ({
 
   const renderPendingShots = () => {
     attachListEl.hidden = pendingShots.length === 0;
-    attachListEl.innerHTML = pendingShots.map((s, idx) => `<span class="qtf-attach-item"><img class="cl-todo-thumb" src="${escapeHtml(s.url)}" alt="截图 ${idx + 1}"><button type="button" class="qtf-attach-rm js-rm-shot" data-idx="${idx}" title="移除截图" aria-label="移除截图">×</button></span>`).join("");
+    attachListEl.innerHTML = pendingShots.map((s, idx) => `<span class="qtf-attach-item"><img class="cl-todo-thumb" src="${escapeHtml(s.url)}" alt="截图 ${idx + 1}" loading="lazy" decoding="async"><button type="button" class="qtf-attach-rm js-rm-shot" data-idx="${idx}" title="移除截图" aria-label="移除截图">×</button></span>`).join("");
   };
 
   attachListEl.addEventListener("click", (e) => {

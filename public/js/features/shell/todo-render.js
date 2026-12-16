@@ -212,7 +212,7 @@ export const renderTodoDetailHtml = (raw, q = "") => {
     if (before) parts.push(`<span>${formatInlineMd(before, q)}</span>`);
     const alt = String(m[1] || "待办截图").trim() || "待办截图";
     const url = `/api/admin/todo/assets/${encodeURIComponent(m[2])}`;
-    parts.push(`<span class="cl-todo-thumb-wrap"><img class="cl-todo-thumb" src="${url}" alt="${escapeHtml(alt)}" title="点击放大查看截图" loading="lazy"></span>`);
+    parts.push(`<span class="cl-todo-thumb-wrap"><img class="cl-todo-thumb" src="${url}" alt="${escapeHtml(alt)}" title="点击放大查看截图" loading="lazy" decoding="async"></span>`);
     lastIdx = start + m[0].length;
   }
   const tail = src.slice(lastIdx).trim();

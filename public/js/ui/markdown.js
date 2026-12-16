@@ -53,6 +53,44 @@ export const prettifyMath = (expr) => {
   return out.trim();
 };
 
+const RICH_MD_CACHE_LIMIT = 300;
+const INLINE_MD_CACHE_LIMIT = 500;
+const RICH_MD_MAX_CHARS = 32768;
+const INLINE_MD_MAX_CHARS = 4096;
+const richMdCache = new Map();
+const inlineMdCache = new Map();
+let mdCacheStats = { richHits: 0, richMisses: 0, inlineHits: 0, inlineMisses: 0 };
+
+const lruGet = (cache, key) => {
+  if (!cache.has(key)) return undefined;
+  const val = cache.get(key);
+  cache.delete(key);
+  cache.set(key, val);
+  return val;
+};
+
+const lruSet = (cache, key, val, limit) => {
+  if (cache.has(key)) cache.delete(key);
+  cache.set(key, val);
+  while (cache.size > limit) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) break;
+    cache.delete(oldest);
+  }
+};
+
+export const clearMarkdownCache = () => {
+  richMdCache.clear();
+  inlineMdCache.clear();
+  mdCacheStats = { richHits: 0, richMisses: 0, inlineHits: 0, inlineMisses: 0 };
+};
+
+export const getMarkdownCacheStats = () => ({
+  ...mdCacheStats,
+  richSize: richMdCache.size,
+  inlineSize: inlineMdCache.size
+});
+
 const UPLOAD_IMG_LINE_RE = /^!\[([^\]]*)\]\((\/uploads\/[a-zA-Z0-9._-]+)\)$/;
 const UPLOAD_IMG_INLINE_RE = /!\[([^\]]*)\]\((\/uploads\/[a-zA-Z0-9._-]+)\)/g;
 const LAB_BTN_LINE_RE = /^::lab\[(pert|dfd|decision|blackbox|whitebox|os_sched|os_banker|os_paging|os_disk|os_mem)\|([^\]]+)\]$/;
@@ -62,7 +100,7 @@ const formatInlineMd = (text) => {
   const tokens = [];
   const stash = (html) => { const i = tokens.length; tokens.push(html); return `@@INL_${i}@@`; };
   let out = text
-    .replace(UPLOAD_IMG_INLINE_RE, (_m, alt, src) => stash(`<img class="q-img md-img-inline" src="${src}" alt="${alt}" loading="lazy">`))
+    .replace(UPLOAD_IMG_INLINE_RE, (_m, alt, src) => stash(`<img class="q-img md-img-inline" src="${src}" alt="${alt}" loading="lazy" decoding="async">`))
     .replace(LAB_BTN_INLINE_RE, (_m, tab, label) => stash(`<button type="button" class="btn soft-active tiny js-open-se-lab" data-lab="${tab}">🧪 ${label}</button>`))
     .replace(/`([^`]+)`/g, (_m, code) => stash(`<code>${code}</code>`))
     .replace(/\\\((.+?)\\\)/g, (_m, expr) => stash(`<span class="md-math-inline">${prettifyMath(expr)}</span>`))
@@ -77,7 +115,18 @@ const formatInlineMd = (text) => {
  * @param {string} rawText - 原始纯文本
  * @returns {string} 转义并格式化的行内安全 HTML
  */
-export const renderInlineMarkdown = (rawText) => formatInlineMd(escapeHtml(String(rawText || "")));
+export const renderInlineMarkdown = (rawText) => {
+  const src = String(rawText || "");
+  if (src.length <= INLINE_MD_MAX_CHARS) {
+    const cached = lruGet(inlineMdCache, src);
+    if (cached !== undefined) { mdCacheStats.inlineHits += 1; return cached; }
+    mdCacheStats.inlineMisses += 1;
+    const html = formatInlineMd(escapeHtml(src));
+    lruSet(inlineMdCache, src, html, INLINE_MD_CACHE_LIMIT);
+    return html;
+  }
+  return formatInlineMd(escapeHtml(src));
+};
 
 /**
  * 将题干中的内联图片与实验按钮标记替换为简洁占位符，供列表单行摘要展示。
@@ -122,7 +171,7 @@ const extractMarkdownBlocks = (safe) => {
     .split("\n")
     .map((line) => {
       const m = line.trim().match(UPLOAD_IMG_LINE_RE);
-      if (m) return pushBlock(`<div class="md-img-wrap"><img class="q-img" src="${m[2]}" alt="${m[1]}" loading="lazy"></div>`);
+      if (m) return pushBlock(`<div class="md-img-wrap"><img class="q-img" src="${m[2]}" alt="${m[1]}" loading="lazy" decoding="async"></div>`);
       const labM = line.trim().match(LAB_BTN_LINE_RE);
       return labM ? pushBlock(`<div class="md-lab-wrap"><button type="button" class="btn soft-active tiny js-open-se-lab" data-lab="${labM[1]}">🧪 ${labM[2]}</button></div>`) : line;
     })
@@ -137,7 +186,13 @@ const extractMarkdownBlocks = (safe) => {
  * @returns {string} 块级安全 HTML 字符串
  */
 export const renderRichMarkdown = (rawText) => {
-  const { blocks, lines } = extractMarkdownBlocks(escapeHtml(String(rawText || "")));
+  const src = String(rawText || "");
+  if (src.length <= RICH_MD_MAX_CHARS) {
+    const cached = lruGet(richMdCache, src);
+    if (cached !== undefined) { mdCacheStats.richHits += 1; return cached; }
+    mdCacheStats.richMisses += 1;
+  }
+  const { blocks, lines } = extractMarkdownBlocks(escapeHtml(src));
   const out = [];
   let listTag = "";
   let tableRows = [];
@@ -173,5 +228,7 @@ export const renderRichMarkdown = (rawText) => {
   }
   flushList();
   flushTable();
-  return out.join("") || "<p></p>";
+  const html = out.join("") || "<p></p>";
+  if (src.length <= RICH_MD_MAX_CHARS) lruSet(richMdCache, src, html, RICH_MD_CACHE_LIMIT);
+  return html;
 };

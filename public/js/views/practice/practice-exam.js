@@ -245,10 +245,12 @@ export const submitMockExam = async ({ bank, bankState, session, fullList, autoT
 export const bindPracticeSheetScope = ({ scope, container, bank, bankState, settings, getMode, getList, onJump, onResetProgress, onListCleared, onSettingsChanged, onStrategyChanged }) => {
   if (!scope) return;
   const sheetModal = container.querySelector("#sheet-modal");
-  scope.querySelectorAll("button[data-jump]").forEach((b) => b.addEventListener("click", () => {
-    onJump(Number(b.dataset.jump));
+  scope.querySelector(".sheet-grid")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-jump]");
+    if (!btn) return;
+    onJump(Number(btn.dataset.jump));
     if (sheetModal) sheetModal.hidden = true;
-  }));
+  });
   scope.querySelector(".js-reset-progress")?.addEventListener("click", async () => {
     if (!(await openConfirmDialog({ title: "清空刷题记录", message: "确定清空本题库的刷题记录吗？清空后错题与已做统计需重新积累。", confirmText: "确认清空", danger: true }))) return;
     onResetProgress();

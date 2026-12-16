@@ -64,6 +64,8 @@ export {
 export { attachHoverCard } from "./hover-card.js";
 export { iconSvg } from "./icons.js";
 export {
+  clearMarkdownCache,
+  getMarkdownCacheStats,
   prettifyMath,
   renderInlineMarkdown,
   renderRichMarkdown,
@@ -88,6 +90,13 @@ export {
 } from "./primitives.js";
 export { buildQrMatrix, renderQrCodeSvg } from "./qrcode-svg.js";
 export { attachSearchSuggest, highlightMatch, scoreAndFilterItems } from "./search-suggest.js";
+export {
+  applyContentReveal,
+  mountRouteSkeleton,
+  mountWithSkeletonTransition,
+  renderRouteSkeletonHtml,
+  SKELETON_ROUTES
+} from "./skeleton.js";
 export {
   notifyPopoverOpen,
   onOtherPopoverOpen,

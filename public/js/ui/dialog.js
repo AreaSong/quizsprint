@@ -235,7 +235,7 @@ export const openImageLightbox = (src, alt = "", { signal } = {}) => {
         </div>
       </div>
       <div class="img-lightbox-stage">
-        <img src="${escapeHtml(cleanSrc)}" alt="${escapeHtml(alt || "试题配图预览")}">
+        <img src="${escapeHtml(cleanSrc)}" alt="${escapeHtml(alt || "试题配图预览")}" decoding="async">
       </div>
     </div>
   `;

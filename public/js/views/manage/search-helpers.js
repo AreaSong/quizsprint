@@ -141,12 +141,12 @@ export const renderSearchItemHtml = (item, q, idx, { isAdmin, isLoggedIn, autoOp
       </summary>
       <div class="search-detail-body">
         ${hasRichTitle ? `<div class="md-content search-full-title">${renderRichMarkdown(rawTitle)}</div>` : ""}
-        ${(item.images || []).length ? `<div class="row-gap" style="flex-wrap:wrap;">${item.images.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="试题配图" style="max-width:220px;max-height:140px;">`).join("")}</div>` : ""}
+        ${(item.images || []).length ? `<div class="row-gap" style="flex-wrap:wrap;">${item.images.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="试题配图" loading="lazy" decoding="async" style="max-width:220px;max-height:140px;">`).join("")}</div>` : ""}
         ${optsHtml ? `<div class="search-opts-wrap">${optsHtml}</div>` : ""}
         ${inlineAns
           ? `<div class="search-plain-row"><strong class="search-plain-lbl">参考答案：</strong><span>${highlightText(ansText, q)}</span></div>`
           : `<div class="search-plain-block"><strong class="search-plain-lbl">参考答案：</strong>${renderStructuredAnswerHtml(item, ansList, q)}</div>`}
-        ${(item.answerImages || []).length ? `<div class="row-gap" style="flex-wrap:wrap;">${item.answerImages.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="参考答案配图" style="max-width:260px;max-height:180px;">`).join("")}</div>` : ""}
+        ${(item.answerImages || []).length ? `<div class="row-gap" style="flex-wrap:wrap;">${item.answerImages.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="参考答案配图" loading="lazy" decoding="async" style="max-width:260px;max-height:180px;">`).join("")}</div>` : ""}
         ${item.analysis ? `<div class="search-plain-ana"><span class="search-ana-lbl">解析：</span><div class="md-content">${renderRichMarkdown(item.analysis)}</div></div>` : ""}
         <div class="search-item-foot">
           <div class="row-gap" style="gap:6px;flex-wrap:wrap;">

@@ -1,15 +1,16 @@
 import { initAiConfigModal } from "./features/ai/ai-modal.js";
-import { apiRequest, escapeHtml, fetchBankQuestionsSafe, getCloudUser, getFeaturePolicy, getLocalAiConfig, setApiSessionIdentity, setCloudSession, showToast } from "./api.js";
+import { initAuthModal } from "./features/shell/auth-modal.js";
+import { apiRequest, escapeHtml, fetchBankQuestionsSafe, getCloudUser, getFeaturePolicy, getGlobalSettings, getLocalAiConfig, setApiSessionIdentity, setCloudSession, showToast } from "./api.js";
 import { applyAppearance, closeAppearanceDrawer, cycleTheme, initAppearanceControl, openAppearanceDrawer, refreshAppearanceMenu } from "./features/appearance/appearance.js";
 import { openEasterCatalogModal } from "./features/easter/easter-catalog.js";
-import { openDiagnosticsModal } from "./features/shell/diagnostics.js";
+import { initDiagnostics, openDiagnosticsModal } from "./features/shell/diagnostics.js";
 import { initClientTelemetry, syncRouteSecurityWatermark } from "./core/client-telemetry.js";
 import { initClientRum } from "./core/client-rum.js";
 import { initGlobalModalDismiss } from "./ui/dialog.js";
-import { initDiagnostics } from "./features/shell/diagnostics.js";
 import { initEasterEggs } from "./features/easter/easter-eggs.js";
 import { bindFloatingDismiss } from "./ui/floating.js";
 import { initNativeControlEnhancers } from "./ui/native-controls.js";
+import { applyContentReveal, mountRouteSkeleton } from "./ui/skeleton.js";
 import { notifyPopoverOpen, scrollActiveTabsIntoView } from "./ui/surfaces.js";
 import { buildHashForRoute, initGlobalHelpers, parseHashLocation } from "./core/router-helper.js";
 import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, openChangelogModal, renderAvatarCircle } from "./features/shell/site-shell.js";
@@ -21,6 +22,13 @@ import { appState, patchAppState, runBeforeLeaveGuard } from "./core/store.js";
 import { ADMIN_ROUTES, VALID_ROUTES, VIEW_LOADERS } from "./core/route-registry.js";
 import { cleanupActiveViewScope } from "./core/view-host.js";
 import { startSessionHeartbeat } from "./core/session-heartbeat.js";
+import {
+  clearBootDatasetAttrs,
+  fetchBootstrapPayload,
+  hydrateBootstrapState,
+  isBootPracticeImmersive,
+  saveShellBootHint
+} from "./core/bootstrap-client.js";
 
 let routeRenderSeq = 0;
 
@@ -36,8 +44,6 @@ const userMenuWrap = document.getElementById("user-menu-wrap");
 const userModal = document.getElementById("user-modal");
 const aiModal = document.getElementById("ai-modal");
 
-let userRegisterMode = false;
-let requireAdminPrompt = false;
 let userDropdownOpen = false;
 let focusBackTarget = "banks";
 const updateWatcher = createAdminUpdateWatcher();
@@ -177,20 +183,12 @@ const refreshAuth = async (reloadSite = false) => {
     appState.siteInfo = siteInfo;
     applySiteInfo(siteInfo, appState.isAdmin);
   }
+  saveShellBootHint({
+    loggedIn: Boolean(appState.isAdmin || userRes.user),
+    canAccessAdmin: appState.canAccessAdmin
+  });
   renderUserMenu();
   updateWatcher.sync(appState.isAdmin);
-};
-
-const openAccountModal = (requireAdmin = false) => {
-  userRegisterMode = false;
-  requireAdminPrompt = requireAdmin;
-  syncUserModalMode();
-  document.getElementById("u-pass").value = "";
-  document.getElementById("u-invite").value = "";
-  const totpWrap = document.getElementById("u-totp-wrap");
-  if (totpWrap) { totpWrap.hidden = true; document.getElementById("u-totp").value = ""; }
-  userModal.hidden = false;
-  document.getElementById("u-name").focus();
 };
 
 const setFocusMode = (enabled, label = "", backRoute = "banks") => {
@@ -214,9 +212,15 @@ const syncShellMode = (nextRoute, params = {}) => {
 
 let hasNavigatedOnce = false;
 const preSyncRouteFromHash = () => {
-  const { route: r } = parseHashLocation(location.hash, VALID_ROUTES);
+  const { route: r, params } = parseHashLocation(location.hash, VALID_ROUTES);
   appMain.classList.toggle("practice-full", r === "practice");
   document.querySelectorAll("[data-route]").forEach((btn) => btn.classList.toggle("active", btn.dataset.route === r));
+  const inLearningHub = ["learning", "stats", "ranking"].includes(r);
+  document.getElementById("learning-nav-btn")?.classList.toggle("active", inLearningHub);
+  document.getElementById("mobile-learning-tab")?.classList.toggle("active", inLearningHub);
+  if (!appMain.children.length) {
+    mountRouteSkeleton(appMain, r, { ...params, immersive: isBootPracticeImmersive(r) });
+  }
 };
 preSyncRouteFromHash();
 
@@ -299,15 +303,47 @@ const renderCurrentView = () => {
     return;
   }
 
-  const loader = VIEW_LOADERS[appState.route] || VIEW_LOADERS.banks;
+  const targetRoute = appState.route;
+  const skParams = {
+    ...appState.routeParams,
+    immersive: targetRoute === "practice" && Boolean(getGlobalSettings().immersive)
+  };
+  let showedSkeleton = Boolean(appMain.querySelector(":scope > .qs-sk-stage"));
+  const staleMarker = `stale-${seq}`;
+  if (!showedSkeleton && appMain.firstElementChild) {
+    appMain.firstElementChild.dataset.qsStaleSeq = staleMarker;
+  }
+  const canShowDelayedSkeleton = () => {
+    if (seq !== routeRenderSeq) return false;
+    if (!appMain.firstElementChild) return true;
+    return appMain.firstElementChild.dataset.qsStaleSeq === staleMarker;
+  };
+  let skTimer = showedSkeleton ? null : setTimeout(() => {
+    skTimer = null;
+    if (!canShowDelayedSkeleton()) return;
+    showedSkeleton = true;
+    mountRouteSkeleton(appMain, targetRoute, skParams);
+  }, 60);
+  const clearSkTimer = () => { if (skTimer) { clearTimeout(skTimer); skTimer = null; } };
+
+  const loader = VIEW_LOADERS[targetRoute] || VIEW_LOADERS.banks;
   loader()
     .then((renderFn) => {
-      if (seq !== routeRenderSeq) return;
-      return Promise.resolve(renderFn(appMain, ctx)).finally(() => {
-        if (seq === routeRenderSeq) scrollActiveTabsIntoView(document);
+      if (seq !== routeRenderSeq) { clearSkTimer(); return; }
+      const ret = renderFn(appMain, ctx);
+      const paintedSync = !canShowDelayedSkeleton() && !appMain.querySelector(":scope > .qs-sk-stage");
+      if (paintedSync) clearSkTimer();
+      return Promise.resolve(ret).finally(() => {
+        clearSkTimer();
+        if (seq !== routeRenderSeq) return;
+        scrollActiveTabsIntoView(document);
+        if (showedSkeleton && !appMain.querySelector(":scope > .qs-sk-stage")) {
+          applyContentReveal(appMain);
+        }
       });
     })
     .catch((err) => {
+      clearSkTimer();
       if (seq !== routeRenderSeq) return;
       appMain.innerHTML = `<div class="qs-pane"><div class="qs-pane-body"><div class="empty-state"><strong>页面模块加载失败</strong><p class="muted-text" style="margin:0;">${escapeHtml(err?.message || "请检查网络后刷新重试")}</p></div></div></div>`;
     });
@@ -337,27 +373,6 @@ const doLogout = async () => {
 
 const { openAiModal } = initAiConfigModal({ aiModal, onUpdated: renderUserMenu });
 
-const syncUserModalMode = () => {
-  const regMode = appState.registrationMode || "open";
-  if (regMode === "closed") userRegisterMode = false;
-  document.getElementById("user-modal-title").textContent = userRegisterMode
-    ? "注册学员账号"
-    : (requireAdminPrompt ? "管理员账号登录" : "账号登录");
-  document.getElementById("user-modal-desc").textContent = requireAdminPrompt && !userRegisterMode
-    ? "当前操作需要管理员权限，请使用管理员账号（如 admin）登录。"
-    : "访客仅支持查看题库与搜题；登录后可刷题、考试与云端同步，管理员账号自动解锁建库、导题与发考权限。";
-  document.getElementById("u-nick-wrap").hidden = !userRegisterMode;
-  const needInvite = userRegisterMode && regMode === "invite";
-  document.getElementById("u-invite-wrap").hidden = !needInvite;
-  document.getElementById("u-invite").required = needInvite;
-  document.getElementById("u-reg-closed-tip").hidden = regMode !== "closed";
-  document.getElementById("u-toggle-mode").hidden = regMode === "closed";
-  const regDisc = document.getElementById("u-reg-disclaimer");
-  if (regDisc) regDisc.hidden = !userRegisterMode;
-  document.getElementById("u-submit-btn").textContent = userRegisterMode ? "注册并登录" : "登录";
-  document.getElementById("u-toggle-mode").textContent = userRegisterMode ? "已有账号？去登录" : "没有账号？去注册";
-};
-
 const closeUserDropdown = () => {
   userDropdownOpen = false;
   const dd = document.getElementById("user-dropdown");
@@ -366,15 +381,9 @@ const closeUserDropdown = () => {
 
 document.addEventListener("click", (e) => {
   const stabBtn = e.target.closest("[data-stats-tab]");
-  if (stabBtn) {
-    closeUserDropdown();
-    return navigate("stats", { tab: stabBtn.dataset.statsTab });
-  }
+  if (stabBtn) { closeUserDropdown(); return navigate("stats", { tab: stabBtn.dataset.statsTab }); }
   const ltabBtn = e.target.closest("[data-learning-tab]");
-  if (ltabBtn) {
-    closeUserDropdown();
-    return navigate("learning", { tab: ltabBtn.dataset.learningTab });
-  }
+  if (ltabBtn) { closeUserDropdown(); return navigate("learning", { tab: ltabBtn.dataset.learningTab }); }
   const routeBtn = e.target.closest("[data-route]");
   if (routeBtn) {
     closeUserDropdown();
@@ -413,12 +422,6 @@ document.getElementById("appearance-btn")?.addEventListener("click", (e) => {
   else closeAppearanceDrawer(appearanceMenu);
 });
 
-document.getElementById("user-close").addEventListener("click", () => { userModal.hidden = true; });
-document.getElementById("u-toggle-mode").addEventListener("click", () => {
-  userRegisterMode = !userRegisterMode;
-  if (userRegisterMode) requireAdminPrompt = false;
-  syncUserModalMode();
-});
 const maybeAutoResumeActiveExam = async () => {
   try {
     const res = await apiRequest("/api/exams/active-session", { fresh: true, silent: true });
@@ -434,40 +437,18 @@ const maybeAutoResumeActiveExam = async () => {
   return false;
 };
 
-document.getElementById("user-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const submitBtn = document.getElementById("u-submit-btn");
-  if (submitBtn?.disabled) return;
-  if (submitBtn) submitBtn.disabled = true;
-  const username = document.getElementById("u-name").value.trim();
-  const password = document.getElementById("u-pass").value;
-  try {
-    if (userRegisterMode) {
-      await apiRequest("/api/user/register", {
-        method: "POST",
-        body: JSON.stringify({ username, password, nickname: document.getElementById("u-nick").value.trim(), inviteCode: document.getElementById("u-invite").value.trim() })
-      });
-    } else {
-      const totpCode = document.getElementById("u-totp")?.value.trim() || "";
-      try {
-        await apiRequest("/api/user/login", { method: "POST", body: JSON.stringify({ username, password, ...(totpCode ? { totpCode } : {}) }) });
-      } catch (loginErr) {
-        if (loginErr.data?.needTotp) { document.getElementById("u-totp-wrap").hidden = false; document.getElementById("u-totp")?.focus(); throw loginErr; }
-        if (loginErr.status === 401 && username.toLowerCase() === "admin") await apiRequest("/api/auth/login", { method: "POST", body: JSON.stringify({ password }) });
-        else throw loginErr;
-      }
-    }
+const { openAccountModal } = initAuthModal({
+  userModal,
+  onAfterLogin: async () => {
     await refreshAuth(true);
     await refreshBanks(true);
-    userModal.hidden = true;
     showToast(appState.isAdmin ? "管理员登录成功" : "登录成功，已启用云端同步", "ok");
     if (!(await maybeAutoResumeActiveExam())) {
       renderCurrentView();
       checkUnreadUpdates();
       prefetchActiveBank();
     }
-  } catch (err) { showToast(err.message, "bad"); }
-  finally { if (submitBtn) submitBtn.disabled = false; }
+  }
 });
 
 const syncRouteFromHash = () => { const { route, params } = parseHashLocation(location.hash, VALID_ROUTES); navigate(route, params, { fromHash: true }); };
@@ -479,12 +460,26 @@ const bootstrap = async () => {
   initUserCloudSync();
   initAppearanceControl(appearanceMenu); applyAppearance();
   initEasterEggs({ onSkinsUnlocked: () => refreshAppearanceMenu(appearanceMenu), onApplyTheme: () => applyAppearance(true, appearanceMenu) });
+
   const { route: initialRoute } = parseHashLocation(location.hash, VALID_ROUTES);
+  // 首屏视图模块按需加载与 /api/bootstrap 单次聚合请求完全并行，彻底消除 4 级串行启动瀑布
   const preloadView = (VIEW_LOADERS[initialRoute] || VIEW_LOADERS.banks)().catch(() => {});
-  await refreshAuth(true);
-  const banksTask = refreshBanks();
-  if (["banks", "practice", "search", "learning", "stats", "manage", "import", "exams"].includes(initialRoute)) await banksTask;
-  await preloadView;
+  const bootTask = fetchBootstrapPayload(async () => {
+    await refreshAuth(true);
+    await refreshBanks();
+  });
+  const [{ usedBootstrap, boot }] = await Promise.all([bootTask, preloadView]);
+  if (usedBootstrap && boot) {
+    await hydrateBootstrapState(boot, {
+      appState,
+      syncBankSelection,
+      renderUserMenu,
+      updateWatcher,
+      onAppearanceChanged: () => applyAppearance(false, appearanceMenu),
+      onEggsSynced: () => refreshAppearanceMenu(appearanceMenu)
+    });
+  }
+  clearBootDatasetAttrs();
   window.addEventListener("qs-site-info-refresh", async () => { await refreshSiteInfo(true); syncCurrentWatermark(); });
   window.addEventListener("hashchange", syncRouteFromHash);
   if (hasNavigatedOnce) renderCurrentView();
@@ -494,4 +489,7 @@ const bootstrap = async () => {
   checkUnreadUpdates();
 };
 
-bootstrap().catch((err) => { appMain.innerHTML = `<div class="panel"><p class="muted-text">初始化失败：${escapeHtml(err.message)}</p></div>`; });
+bootstrap().catch((err) => {
+  clearBootDatasetAttrs();
+  appMain.innerHTML = `<div class="panel"><p class="muted-text">初始化失败：${escapeHtml(err.message)}</p></div>`;
+});

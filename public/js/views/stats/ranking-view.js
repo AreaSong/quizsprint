@@ -159,7 +159,7 @@ export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = f
                 <td data-label="排名">${rankBadge}</td>
                 <td data-label="同学">
                   <div class="row-gap" style="gap:7px;">
-                    ${renderAvatarCircle({ nickname: name, avatar: masked ? "" : u.avatar }, { size: 22, fallbackName: name })}
+                    ${renderAvatarCircle({ nickname: name, avatar: masked ? "" : u.avatar }, { size: 22, fallbackName: name, lazy: true })}
                     <strong>${escapeHtml(name)}</strong>
                     ${showUsername ? `<span class="muted-text" style="font-size:0.75rem;font-variant-numeric:tabular-nums;">(${escapeHtml(u.username)})</span>` : ""}
                     ${!masked ? renderCollectorBadgeHtml(u.collectorBadge) : ""}
@@ -191,7 +191,7 @@ export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = f
 
 /** 渲染全班公共视角「排行榜」页面（支持「学习排行 ⇄ 全班易错榜」双视图） */
 export const renderRankingView = async (container, ctx = {}) => {
-  const { signal } = mountViewScope("ranking");
+  const { signal, onCleanup } = mountViewScope("ranking");
   const user = getCloudUser();
   const isSuper = Boolean(ctx.isAdmin || user?.userRole === "admin");
   const isAdmin = Boolean(isSuper || ctx.isOrgManager);
@@ -424,9 +424,15 @@ export const renderRankingView = async (container, ctx = {}) => {
     await fetchBoard();
     if (!signal.aborted) updateBodyOnly();
   }, { signal }));
+  let rankSearchTimer = null;
+  onCleanup(() => { if (rankSearchTimer) clearTimeout(rankSearchTimer); });
   container.querySelector("#rank-search-input")?.addEventListener("input", (e) => {
     searchQuery = e.target.value;
-    updateBodyOnly();
+    if (rankSearchTimer) clearTimeout(rankSearchTimer);
+    rankSearchTimer = setTimeout(() => {
+      rankSearchTimer = null;
+      if (!signal.aborted) updateBodyOnly();
+    }, 120);
   }, { signal });
   container.querySelector("#rank-reveal-btn")?.addEventListener("click", () => {
     revealNames = !revealNames;

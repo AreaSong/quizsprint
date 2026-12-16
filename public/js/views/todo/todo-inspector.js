@@ -288,7 +288,7 @@ export const mountTodoInspector = ({
   const renderShots = () => {
     shotCntEl.textContent = String(shots.length);
     shotGridEl.innerHTML = shots.length
-      ? shots.map((s, idx) => `<div class="qti-shot-card"><img class="cl-todo-thumb" src="${escapeHtml(s.url)}" alt="${escapeHtml(s.alt || "截图")}" title="点击全屏放大"><button type="button" class="qtf-attach-rm js-qti-rm-shot" data-idx="${idx}" title="移除截图" aria-label="移除截图">×</button></div>`).join("")
+      ? shots.map((s, idx) => `<div class="qti-shot-card"><img class="cl-todo-thumb" src="${escapeHtml(s.url)}" alt="${escapeHtml(s.alt || "截图")}" title="点击全屏放大" loading="lazy" decoding="async"><button type="button" class="qtf-attach-rm js-qti-rm-shot" data-idx="${idx}" title="移除截图" aria-label="移除截图">×</button></div>`).join("")
       : '<div class="qti-shot-empty muted-text">暂无截图，可按 Ctrl/Cmd+V 直接粘贴或点「+ 贴图」</div>';
   };
   shotGridEl.addEventListener("click", (e) => {

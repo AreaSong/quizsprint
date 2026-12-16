@@ -31,6 +31,8 @@ const getCacheRules = [
   [/^\/api\/stats$/, 20000, 180000],
   [/^\/api\/user\/submissions$/, 30000, 300000],
   [/^\/api\/site\/info$/, 20000, 180000],
+  [/^\/api\/docs\/tree$/, 60000, 300000],
+  [/^\/api\/docs\/page(\?.*)?$/, 60000, 300000],
   [/^\/api\/admin\/(users|registration|backups|system\/status|db\/stats)$/, 20000, 180000],
   [/^\/api\/admin\/audit-logs(\?.*)?$/, 20000, 180000],
   [/^\/api\/admin\/login-logs(\?.*)?$/, 15000, 120000],
@@ -81,6 +83,13 @@ export const clearApiCache = (prefix = "") => {
       if (key.startsWith(prefix)) entries.delete(key);
     }
   }
+};
+
+/** 预热指定只读 GET 接口的 SWR 内存缓存（由首屏聚合接口 /api/bootstrap 注入，避免重复拉取） */
+export const primeApiCache = (url, data, bankPassword = "") => {
+  if (!matchCacheRule(url) || data === undefined) return;
+  const cacheKey = `${url}\0${bankPassword || ""}`;
+  apiGetCache.set(cacheKey, { data: cloneJsonData(data), ts: Date.now() });
 };
 
 const resetApiSession = (invalidateCredentials = true) => {

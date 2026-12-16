@@ -6,6 +6,11 @@
 ## [2.0.0] - 2026-12-07 00:13:52
 
 ### 全站大重构与体验焕新
+- **[2026-12-16 14:41:38] 全站零白屏逐页专属骨架屏、首屏极速加载与流畅交互升级**：
+  - **0ms 首帧壳层同步与 17 路由专属骨架屏**：刷新页面或慢速切换路由时不再出现空白空壳、顶栏导航错位高亮或沉浸刷题模式顶栏闪现；为题库中心、在线刷题（含沉浸态）、在线考试（含考场双栏）、搜题中心、学习统计、排行榜、个人中心、使用文档与移动端等全部页面定制了高度贴合真实布局的专属骨架屏，全面适配 18 套浅色/护眼/深色主题与 `prefers-reduced-motion` 无障碍降级。
+  - **平滑衔接与极速防闪烁**：骨架屏就绪后以柔和淡出与轻量上浮淡入平滑过渡至真实页面；命中本地缓存极速返回（`< 60ms`）时不强行闪现骨架，兼顾快慢网络体验。
+  - **刷题与大题库流畅度提升**：优化长题库答题卡切换与事件响应、增加公式/富文本渲染有界缓存、排行榜搜索防抖及全站非首屏配图异步懒加载，大题库翻页与长列表滚动更轻快。
+  - [仅管理] **前后端全链路性能重构（聚合启动 + 静态内存压缩缓存 + 协商缓存 + 热点索引）**：新增首屏聚合接口 `GET /api/bootstrap`（同步纳入强改密、维护模式白名单与活跃考场防作弊锁隔离，并登记至 `route-catalog.mjs`），与首屏视图按需加载并行执行以消除 4 级串行启动瀑布；`static-server.mjs` 新增按 `(path, mtimeMs, size, encoding)` 自动失效的静态文本 LRU 内存压缩缓存与核心启动模块 `<link rel="modulepreload">` 自动注入；为题库/试题、学科、站点信息与文档中心等高频只读接口补齐按权限角色严格隔离的弱 `ETag` + `If-None-Match` 304 协商缓存（带 `private, no-cache` 与 `Vary`）；为高频查询大表补齐 7 项缺失复合索引以消除全表扫描与临时排序，同步补充 `tests/perf-skeleton-bootstrap.test.mjs` 与 `tests/markdown.test.mjs` 回归单测。
 - **[2026-12-16 14:16:17] [仅管理] 前端 UI 单源头体系终极规范沉淀、全站层级令牌收口、分段原语全量迁移与增强器运行时单测补盲**：
   - **全站 `z-index` 层级阶梯终极收敛与历史死样式清理**：在 `public/css/ui-tokens.css` 补齐 `--qs-z-lock(980)`（置于 `popover-panel(960)` 与 `modal(1000)` 之间，确保考场锁屏彻底覆盖顶栏/待办/消息浮窗且不遮挡确认弹窗）、`--qs-z-watermark(9990)` 与 `--qs-z-blind-watermark(9995)` 令牌，并将全站 9 处业务浮层/下拉/锁屏/水印硬编码层级（`appearance-drawer.css`、`todo-float.css`、`security.css`、`main.css`、`mobile.css`、`admin.css`、`subjects.css`、`practice-extra.css`、`todo-workspace.css`）统一收口至 `--qs-z-*`；清理 `ui-controls.css` 47 行已退役的历史裸 `.switch-row input` 兼容样式与 `appearance-drawer.css` 死样式 `.cl-auto-pop-toggle`。
   - **模态全局委托、局部浮层收口与分段原语全量落地**：升级 `public/js/ui/dialog.js` 的 `initGlobalModalDismiss` 统一委托托管遮罩内的 `[data-modal-close]` 按钮关闭（带防递归与 `lockDismiss` 保护），为 `exam-modals.js` 补全 `signal` 自动收尾并清理全仓 4 处已废弃 `.modal-mask` 选择器；将组织架构图右键菜单（`org-graph-overlays.js`）定位迁入 `computeFloatingPos`、文档移动端抽屉 `Esc` 增加弹窗共存保护、`site-shell.js` 打开更新日志改用 `notifyPopoverOpen` 互斥；增强 `primitives.js` 的 `renderSegmentedHtml` 支持 `id`/`btnClass`/`wrapAttrs`/`item.attrs` 覆写并将全仓 15 个业务视图手写 `.qs-seg` 统一迁入单源头原语（同步采用 `public/js/ui/index.js` 聚合导入），同时补齐 12 个模块 23 处纯符号/图标按钮的静态 `aria-label` 无障碍标签。

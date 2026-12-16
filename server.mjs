@@ -137,7 +137,7 @@ const requireGuestAllowed = (req, res) => {
   return false;
 };
 
-const FORCE_PWD_ALLOW = new Set(["/health", "/api/auth/me", "/api/site/info", "/api/user/me", "/api/user/login", "/api/user/register", "/api/user/password", "/api/user/logout", "/api/auth/logout", "/api/telemetry/beacon"]);
+const FORCE_PWD_ALLOW = new Set(["/health", "/api/bootstrap", "/api/auth/me", "/api/site/info", "/api/user/me", "/api/user/login", "/api/user/register", "/api/user/password", "/api/user/logout", "/api/auth/logout", "/api/telemetry/beacon"]);
 const isProtectedByForcePwd = (p) => p.startsWith("/api/") || p.startsWith("/uploads/") || ["/banks", "/questions", "/questions/import", "/export", "/export.json", "/search", "/probe"].includes(p);
 
 const createAuditLogger = (req) => (action, target = "", detail = "") => {
