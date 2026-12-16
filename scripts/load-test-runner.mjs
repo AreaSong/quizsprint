@@ -11,8 +11,18 @@ export const percentile = (sorted, p) => {
   return Math.round(sorted[idx] * 10) / 10;
 };
 
-export const createHttpPool = (connections = 512) =>
-  new Agent({ connections, keepAliveTimeout: 30_000, headersTimeout: 15_000, bodyTimeout: 20_000 });
+export const createHttpPool = (connections = 2048) =>
+  new Agent({
+    connections,
+    keepAliveTimeout: 30_000,
+    connectTimeout: 5_000,
+    headersTimeout: 10_000,
+    bodyTimeout: 12_000
+  });
+
+const pickBaseUrl = (baseUrl, idx) => (Array.isArray(baseUrl) ? baseUrl[idx % baseUrl.length] : baseUrl);
+const pickExamId = (examId, idx) => (Array.isArray(examId) ? examId[idx % examId.length] : examId);
+const compactSample = (s) => ({ ok: s.ok, status: s.status, ms: s.ms, bytes: s.bytes });
 
 export const fakeIpFor = (idx) => `10.20.${Math.floor(idx / 250) % 250}.${(idx % 250) + 1}`;
 
@@ -79,42 +89,29 @@ export const fetchServerMetrics = async (baseUrl, adminKey, dispatcher) => {
   try { return JSON.parse(r.buf.toString("utf8")); } catch { return null; }
 };
 
-/** 场景 B0：集中登录密码哈希尖峰（压测单核 scrypt CPU 极限） */
-export const runLoginBurstStep = async ({ baseUrl, users, count, dispatcher }) => {
-  const targets = users.slice(0, count);
-  const t0 = performance.now();
-  const samples = await Promise.all(targets.map((u, i) =>
-    timedRequest(baseUrl, {
-      method: "POST",
-      path: "/api/user/login",
-      headers: { "x-forwarded-for": fakeIpFor(i) },
-      body: { username: u.username, password: u.password },
-      dispatcher
-    })
-  ));
-  const elapsedSec = (performance.now() - t0) / 1000;
-  return { count: targets.length, elapsedSec: Math.round(elapsedSec * 100) / 100, ...summarizeStats(samples, elapsedSec) };
-};
-
-/** 场景 A：日常稳态并发刷题（带真实 Think Time：30s 心跳 + 8~14s 进度/学时 + ETag 304 拉题） */
-export const runPracticeStep = async ({ baseUrl, users, count, durationSec, bankIds, dispatcher }) => {
+/** 场景 A：日常稳态并发刷题（不限人数，账号池安全循环复用，支持单实例与多核集群轮询） */
+export const runPracticeStep = async ({
+  baseUrl, users, count, durationSec, bankIds, dispatcher, idxOffset = 0, returnRaw = false
+}) => {
   const samples = [];
   const endAt = performance.now() + durationSec * 1000;
-  const activeUsers = users.slice(0, count);
   const etagMap = new Map();
 
-  const worker = async (u, idx) => {
+  const worker = async (localIdx) => {
+    const idx = localIdx + idxOffset;
+    const targetUrl = pickBaseUrl(baseUrl, idx);
+    const u = users[idx % users.length];
     const ip = fakeIpFor(idx);
     const baseHeaders = { cookie: u.cookie, "x-forwarded-for": ip };
     let tick = idx % 7;
-    // 启动抖动分散到前 3 秒，模拟自然错峰在线而非同毫秒齐射
-    await sleep(Math.min(2800, Math.random() * durationSec * 300));
+    // 按稳态思考周期均匀分散首包到达时间，避免全部并发在首 1.5s 形成虚假脉冲尖峰
+    await sleep(Math.random() * Math.min(durationSec * 920, 5800));
     while (performance.now() < endAt) {
       const bankId = bankIds[idx % bankIds.length];
       let res;
       const mod = tick % 6;
       if (mod === 0) {
-        res = await timedRequest(baseUrl, {
+        res = await timedRequest(targetUrl, {
           method: "POST",
           path: "/api/user/session-heartbeat",
           headers: baseHeaders,
@@ -122,7 +119,7 @@ export const runPracticeStep = async ({ baseUrl, users, count, durationSec, bank
           dispatcher
         });
       } else if (mod === 1 || mod === 3) {
-        res = await timedRequest(baseUrl, {
+        res = await timedRequest(targetUrl, {
           method: "POST",
           path: "/api/user/progress",
           headers: baseHeaders,
@@ -130,7 +127,7 @@ export const runPracticeStep = async ({ baseUrl, users, count, durationSec, bank
           dispatcher
         });
       } else if (mod === 2) {
-        res = await timedRequest(baseUrl, {
+        res = await timedRequest(targetUrl, {
           method: "POST",
           path: "/api/user/study-time",
           headers: baseHeaders,
@@ -139,7 +136,7 @@ export const runPracticeStep = async ({ baseUrl, users, count, durationSec, bank
         });
       } else if (mod === 4) {
         const prevEtag = etagMap.get(`${idx}:${bankId}`);
-        res = await timedRequest(baseUrl, {
+        res = await timedRequest(targetUrl, {
           method: "GET",
           path: `/api/banks/${encodeURIComponent(bankId)}/questions`,
           headers: { ...baseHeaders, ...(prevEtag ? { "if-none-match": prevEtag } : {}) },
@@ -147,11 +144,10 @@ export const runPracticeStep = async ({ baseUrl, users, count, durationSec, bank
         });
         if (res.etag) etagMap.set(`${idx}:${bankId}`, res.etag);
       } else {
-        res = await timedRequest(baseUrl, { method: "GET", path: "/api/stats", headers: baseHeaders, dispatcher });
+        res = await timedRequest(targetUrl, { method: "GET", path: "/api/stats", headers: baseHeaders, dispatcher });
       }
-      samples.push(res);
+      samples.push(compactSample(res));
       tick += 1;
-      // 真实刷题间隔：约 4.5~7.5 秒 1 次交互请求（等效 30s 心跳 + 10s 进度/学时 + 偶发拉题）
       const waitMs = 4500 + Math.random() * 3000;
       if (performance.now() + waitMs >= endAt) break;
       await sleep(waitMs);
@@ -159,13 +155,36 @@ export const runPracticeStep = async ({ baseUrl, users, count, durationSec, bank
   };
 
   const t0 = performance.now();
-  await Promise.all(activeUsers.map((u, idx) => worker(u, idx)));
+  await Promise.all(Array.from({ length: count }, (_, idx) => worker(idx)));
   const elapsedSec = (performance.now() - t0) / 1000;
-  return { count: activeUsers.length, elapsedSec: Math.round(elapsedSec * 100) / 100, ...summarizeStats(samples, elapsedSec) };
+  if (returnRaw) return { count, elapsedSec, rawSamples: samples };
+  return { count, elapsedSec: Math.round(elapsedSec * 100) / 100, ...summarizeStats(samples, elapsedSec) };
 };
 
-/** 场景 B：集中开考 + 草稿 + 集中交卷写尖峰 */
-export const runExamBurstStep = async ({ baseUrl, users, count, examId, spreadMs = 2500, dispatcher }) => {
+/** 场景 B0：集中登录密码哈希尖峰（支持任意突发并发与多核集群轮询） */
+export const runLoginBurstStep = async ({ baseUrl, users, count, dispatcher, idxOffset = 0, returnRaw = false }) => {
+  const t0 = performance.now();
+  const samples = await Promise.all(Array.from({ length: count }, async (_, localIdx) => {
+    const i = localIdx + idxOffset;
+    const u = users[i % users.length];
+    const r = await timedRequest(pickBaseUrl(baseUrl, i), {
+      method: "POST",
+      path: "/api/user/login",
+      headers: { "x-forwarded-for": fakeIpFor(i) },
+      body: { username: u.username, password: u.password },
+      dispatcher
+    });
+    return compactSample(r);
+  }));
+  const elapsedSec = (performance.now() - t0) / 1000;
+  if (returnRaw) return { count, elapsedSec, rawSamples: samples };
+  return { count, elapsedSec: Math.round(elapsedSec * 100) / 100, ...summarizeStats(samples, elapsedSec) };
+};
+
+/** 场景 B：集中开考 + 草稿 + 集中交卷写尖峰（支持多核集群每实例独立考场） */
+export const runExamBurstStep = async ({
+  baseUrl, users, count, examId, spreadMs = 2500, dispatcher, idxOffset = 0, returnRaw = false
+}) => {
   const active = users.slice(0, count);
   const startSamples = [];
   const draftSamples = [];
@@ -173,17 +192,20 @@ export const runExamBurstStep = async ({ baseUrl, users, count, examId, spreadMs
   const sessionList = [];
 
   const tStart0 = performance.now();
-  await Promise.all(active.map(async (u, i) => {
+  await Promise.all(active.map(async (u, localIdx) => {
+    const i = localIdx + idxOffset;
+    const targetUrl = pickBaseUrl(baseUrl, i);
+    const targetExamId = pickExamId(examId, i);
     await sleep(Math.random() * spreadMs);
     const headers = { cookie: u.cookie, "x-forwarded-for": fakeIpFor(i) };
-    const r = await timedRequest(baseUrl, {
+    const r = await timedRequest(targetUrl, {
       method: "POST",
-      path: `/api/exams/${encodeURIComponent(examId)}/start`,
+      path: `/api/exams/${encodeURIComponent(targetExamId)}/start`,
       headers,
       body: { studentName: u.nickname, studentNo: u.username },
       dispatcher
     });
-    startSamples.push(r);
+    startSamples.push(compactSample(r));
     if (r.ok && r.buf) {
       try {
         const d = JSON.parse(r.buf.toString("utf8"));
@@ -191,7 +213,7 @@ export const runExamBurstStep = async ({ baseUrl, users, count, examId, spreadMs
         const answers = {};
         for (const q of qList.slice(0, 15)) answers[q.id] = q.options?.[0] || "A";
         sessionList.push({
-          u, i, headers,
+          u, i, targetUrl, targetExamId, headers,
           sessionId: d.session?.id || "",
           clientToken: d.session?.clientToken || "",
           answers
@@ -204,23 +226,23 @@ export const runExamBurstStep = async ({ baseUrl, users, count, examId, spreadMs
   const tDraft0 = performance.now();
   await Promise.all(sessionList.map(async (s) => {
     await sleep(Math.random() * Math.min(1500, spreadMs));
-    const r = await timedRequest(baseUrl, {
+    const r = await timedRequest(s.targetUrl, {
       method: "PUT",
-      path: `/api/exams/${encodeURIComponent(examId)}/draft`,
+      path: `/api/exams/${encodeURIComponent(s.targetExamId)}/draft`,
       headers: s.headers,
       body: { sessionId: s.sessionId, clientToken: s.clientToken, answers: s.answers, tabSwitches: 0 },
       dispatcher
     });
-    draftSamples.push(r);
+    draftSamples.push(compactSample(r));
   }));
   const draftSec = (performance.now() - tDraft0) / 1000;
 
   const tSub0 = performance.now();
   await Promise.all(sessionList.map(async (s) => {
     await sleep(Math.random() * spreadMs);
-    const r = await timedRequest(baseUrl, {
+    const r = await timedRequest(s.targetUrl, {
       method: "POST",
-      path: `/api/exams/${encodeURIComponent(examId)}/submit`,
+      path: `/api/exams/${encodeURIComponent(s.targetExamId)}/submit`,
       headers: s.headers,
       body: {
         sessionId: s.sessionId,
@@ -232,10 +254,11 @@ export const runExamBurstStep = async ({ baseUrl, users, count, examId, spreadMs
       },
       dispatcher
     });
-    submitSamples.push(r);
+    submitSamples.push(compactSample(r));
   }));
   const submitSec = (performance.now() - tSub0) / 1000;
 
+  if (returnRaw) return { startSamples, draftSamples, submitSamples, startSec, draftSec, submitSec };
   return {
     count: active.length,
     start: summarizeStats(startSamples, startSec),

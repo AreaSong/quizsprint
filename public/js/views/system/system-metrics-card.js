@@ -61,11 +61,13 @@ const buildMetricsInnerHtml = (m) => {
   const g = m.gauges || {};
   const host = m.host || {};
   const base = m.baseline?.current || null;
+  const pCeil = base?.crashPracticeUsers > base?.maxPracticeUsers ? ` / 崩盘 ${base.crashPracticeUsers}` : (base?.breakPracticeUsers > base?.maxPracticeUsers ? ` / 拥堵 ${base.breakPracticeUsers}` : "");
+  const eCeil = base?.crashExamBurst > base?.maxExamBurst ? ` / 崩盘 ${base.crashExamBurst}` : (base?.breakExamBurst > base?.maxExamBurst ? ` / 拥堵 ${base.breakExamBurst}` : "");
   const capSub1 = base?.maxPracticeUsers
-    ? `在线 ${occ.activeUsers || 0} / 极限 ${base.maxPracticeUsers} 人`
+    ? `在线 ${occ.activeUsers || 0} · 流畅 ${base.maxPracticeUsers}${pCeil} 人`
     : `当前在线 ${occ.activeUsers || 0} 人（未压测校准）`;
   const capSub2 = base?.maxExamBurst
-    ? `考场 ${occ.activeExams || 0} / 集中开考极限 ${base.maxExamBurst} 人`
+    ? `考场 ${occ.activeExams || 0} · 流畅 ${base.maxExamBurst}${eCeil} 人`
     : `考场进行中 ${occ.activeExams || 0} 人 · ${occ.activeSessions || 0} 会话`;
 
   const levelLbl = g.level === "bad" ? "高负载警戒" : (g.level === "warn" ? "中等负载" : "余量充裕");

@@ -94,11 +94,37 @@ test("主机实时负载采样与压测容量基准：超管权限隔离、多�
     method: "PUT",
     urlPath: "/api/admin/system/capacity-baseline",
     headers: { "x-api-key": adminKey },
-    body: { label: "初始单服务", maxPracticeUsers: 800, maxExamBurst: 180, maxLoginBurst: 120, bandwidthMbps: 5, bottleneck: "5Mbps 出口带宽" },
+    body: {
+      label: "初始单服务",
+      multiCore: true,
+      maxPracticeUsers: 800,
+      breakPracticeUsers: 1200,
+      crashPracticeUsers: 2400,
+      maxExamBurst: 180,
+      breakExamBurst: 260,
+      crashExamBurst: 520,
+      maxLoginBurst: 120,
+      breakLoginBurst: 180,
+      crashLoginBurst: 480,
+      peakRps: 640.5,
+      peakProcCpu: 98.2,
+      peakHostCpu: 96.4,
+      peakLagMs: 342.4,
+      bandwidthMbps: 5,
+      bottleneck: "5Mbps 出口带宽"
+    },
     env
   });
   assert.equal(b1.status, 200);
+  assert.equal(b1.payload.baseline.current.multiCore, true);
   assert.equal(b1.payload.baseline.current.maxPracticeUsers, 800);
+  assert.equal(b1.payload.baseline.current.breakPracticeUsers, 1200);
+  assert.equal(b1.payload.baseline.current.crashPracticeUsers, 2400);
+  assert.equal(b1.payload.baseline.current.breakExamBurst, 260);
+  assert.equal(b1.payload.baseline.current.crashExamBurst, 520);
+  assert.equal(b1.payload.baseline.current.peakProcCpu, 98.2);
+  assert.equal(b1.payload.baseline.current.peakHostCpu, 96.4);
+  assert.equal(b1.payload.baseline.current.peakLagMs, 342.4);
   assert.equal(audits.at(-1)?.action, "system.capacity_baseline");
 
   const b2 = await invokeExtraApi({
@@ -156,6 +182,8 @@ test("压测统计引擎与仪表盘前端纯函数准确无误", () => {
 
   assert.equal(parseBenchProgressLine("[2/4] 环节 B0")?.progressPct, 30);
   assert.equal(parseBenchProgressLine("[4/4] 环节 B")?.progressPct, 82);
-  const parsedJson = parseBenchProgressLine('{"label":"测试","maxPracticeUsers":900,"maxExamBurst":220}');
+  assert.equal(parseBenchProgressLine("==================== 极限探顶压测总结 ====================")?.progressPct, 96);
+  const parsedJson = parseBenchProgressLine('{"label":"测试","maxPracticeUsers":900,"breakPracticeUsers":1400,"maxExamBurst":220}');
   assert.equal(parsedJson?.baselineJson?.maxPracticeUsers, 900);
+  assert.equal(parsedJson?.baselineJson?.breakPracticeUsers, 1400);
 });

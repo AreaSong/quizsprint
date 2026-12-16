@@ -1,5 +1,6 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
+import { renderSwitchHtml } from "../../ui/controls.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderSegmentedHtml } from "../../ui/primitives.js";
@@ -30,18 +31,35 @@ const buildLiveBoxHtml = (bench) => {
   `;
 };
 
+const fmtTier = (safe, brk, crash) => {
+  const nums = [safe || 0];
+  if (brk && brk > nums[nums.length - 1]) nums.push(brk);
+  if (crash && crash > nums[nums.length - 1]) nums.push(crash);
+  return nums.length === 1 && !nums[0] ? "-" : nums.join("→");
+};
+
 const buildHistoryListHtml = (history = []) => {
   if (!history.length) {
-    return '<div class="muted-text" style="font-size:0.76rem;">暂无压测记录。每当本机新增其他服务后，点上方「一键开始极限压测」即可自动测出新极限并在此留存对比。</div>';
+    return '<div class="muted-text" style="font-size:0.76rem;">暂无压测记录。每当本机新增其他服务后，点上方「一键开始极限压测」即可压出「流畅 → 拥堵 → 崩盘」三段真实刻度并留存对比。</div>';
   }
   return `
     <div class="sys-cap-hist">
-      ${history.map((item, idx) => `
+      ${history.map((item, idx) => {
+        const peakBits = [];
+        if (item.peakRps) peakBits.push(`${item.peakRps} RPS`);
+        if (item.peakHostCpu) peakBits.push(`整机CPU ${item.peakHostCpu}%`);
+        if (item.peakProcCpu) peakBits.push(`单核 ${item.peakProcCpu}%`);
+        if (item.peakLagMs) peakBits.push(`Lag ${item.peakLagMs}ms`);
+        return `
         <div class="sys-cap-row ${idx === 0 ? "is-cur" : ""}">
           <div class="sys-cap-row-main">
-            <strong>${escapeHtml(item.label)}${idx === 0 ? ' <span class="qs-tag qs-tag--ok">当前满刻度</span>' : ""}</strong>
+            <strong>
+              ${escapeHtml(item.label)}
+              ${item.multiCore ? ' <span class="qs-tag qs-tag--warn">多核满载</span>' : ""}
+              ${idx === 0 ? ' <span class="qs-tag qs-tag--ok">当前满刻度</span>' : ""}
+            </strong>
             <span class="muted-text" style="font-size:0.74rem;">
-              刷题极限 ${item.maxPracticeUsers} 人 · 集中开考 ${item.maxExamBurst} 人 · 登录峰值 ${item.maxLoginBurst || "-"} 人 · 带宽 ${item.bandwidthMbps}M
+              刷题 ${fmtTier(item.maxPracticeUsers, item.breakPracticeUsers, item.crashPracticeUsers)} 人 · 开考 ${fmtTier(item.maxExamBurst, item.breakExamBurst, item.crashExamBurst)} 人 · 登录 ${fmtTier(item.maxLoginBurst, item.breakLoginBurst, item.crashLoginBurst)} 人${peakBits.length ? ` · 峰值 ${peakBits.join(" / ")}` : ""}
             </span>
             <span class="muted-text" style="font-size:0.71rem;">
               ${escapeHtml(formatShanghaiDateTime(item.measuredAt) || item.measuredAt)}${item.bottleneck ? ` · ${escapeHtml(item.bottleneck)}` : ""}
@@ -49,7 +67,8 @@ const buildHistoryListHtml = (history = []) => {
           </div>
           <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-del-cap-hist" data-id="${escapeHtml(item.id)}" title="删除此条压测记录" aria-label="删除此条压测记录">×</button>
         </div>
-      `).join("")}
+      `;
+      }).join("")}
     </div>
   `;
 };
@@ -67,7 +86,7 @@ export const buildBenchCardHtml = (bench = null, metrics = null) => {
       <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
         <div>
           <h3 style="margin:0;font-size:0.95rem;">本机极限压测工作台</h3>
-          <span class="muted-text" style="font-size:0.76rem;">隔离临时库自动探顶（零污染线上数据），跑完自动更新上方仪表盘满刻度</span>
+          <span class="muted-text" style="font-size:0.76rem;">隔离临时库直压崩盘死线（流畅 → 拥堵 → 崩盘），支持可选多核集群把整机 CPU 压至满载</span>
         </div>
         <div id="sys-bench-tag-slot">${buildStatusTagHtml(bench)}</div>
       </div>
@@ -83,6 +102,15 @@ export const buildBenchCardHtml = (bench = null, metrics = null) => {
             <input id="sys-bench-bw" type="number" min="1" max="10000" step="0.5" value="${escapeHtml(bwVal)}" ${running ? "disabled" : ""}>
           </label>
         </div>
+        ${renderSwitchHtml({
+          id: "sys-bench-multicore",
+          label: "多核满载极限（整机多核烤机压测）",
+          desc: "默认测单进程 QuizSprint 崩盘死线；开启后自动拉起多核集群实例 + 多线程并发发压，把整机多核 CPU 压到近 100% 测物理上限",
+          checked: Boolean(bench?.multiCore),
+          disabled: running,
+          variant: "row",
+          size: "sm"
+        })}
         <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
           ${renderSegmentedHtml({
             id: "sys-bench-mode-seg",
@@ -90,8 +118,8 @@ export const buildBenchCardHtml = (bench = null, metrics = null) => {
             ariaLabel: "压测强度",
             activeValue: modeVal,
             items: [
-              { value: "quick", label: "快速摸底 (~45s)" },
-              { value: "full", label: "完整探顶 (~90s)" }
+              { value: "quick", label: "快速压崩 (5s/档)" },
+              { value: "full", label: "深度压崩 (8s/档)" }
             ]
           })}
           <div class="row-gap" style="gap:6px;">
@@ -219,18 +247,22 @@ export const bindBenchCard = (container, { bench, metrics, onStateChanged, onRef
   card.querySelector("#sys-bench-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (curBench.running) return;
-    const label = card.querySelector("#sys-bench-label")?.value.trim() || "本机极限压测";
+    const multiCore = Boolean(card.querySelector("#sys-bench-multicore")?.checked);
+    const label = card.querySelector("#sys-bench-label")?.value.trim() || (multiCore ? "多核满载极限压测" : "本机真崩盘压测");
     const bandwidth = Number(card.querySelector("#sys-bench-bw")?.value || 5);
     const ok = await openConfirmDialog({
-      title: "确认启动本机极限压测",
-      message: `将在临时隔离目录启动独立实例执行${benchMode === "full" ? "完整探顶（约 90 秒）" : "快速摸底（约 45 秒）"}，不会污染线上数据库；压测期间会短暂吃满主机 CPU，建议在无正式考试的空闲时段执行。确定开始吗？`,
-      confirmText: "立即开始压测"
+      title: multiCore ? "确认启动「多核满载」烤机压测" : "确认启动「真崩盘死线」极限压测",
+      message: multiCore
+        ? `将在隔离临时目录拉起多实例集群 + 多线程并发发压（${benchMode === "full" ? "每档 8 秒" : "每档 5 秒"}），直接把整机全部 CPU 核心拉至近 100% 直到压崩（超时/报错 ≥ 10% 或 P95 ≥ 10 秒）。压测期间整机会明显高负载，不会污染线上数据且随时可中止。确定开始吗？`
+        : `将在隔离临时目录启动独立实例执行${benchMode === "full" ? "深度压崩（每档 8 秒）" : "快速压崩（每档 5 秒）"}，不会在变慢时就停止，而是持续加压直到压出「流畅 → 拥堵 → 崩盘死线」（超时/失败 ≥ 10% 或 P95 ≥ 10 秒）。不会污染线上数据。确定开始吗？`,
+      confirmText: multiCore ? "开始多核满载压测" : "开始真崩盘压测",
+      danger: multiCore
     });
     if (!ok || signal?.aborted) return;
     try {
       const res = await apiRequest("/api/admin/system/bench/start", {
         method: "POST",
-        body: JSON.stringify({ label, bandwidth, quick: benchMode !== "full" }),
+        body: JSON.stringify({ label, bandwidth, quick: benchMode !== "full", multiCore }),
         signal
       });
       if (signal?.aborted) return;
