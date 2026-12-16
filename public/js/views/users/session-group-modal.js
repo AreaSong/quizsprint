@@ -143,8 +143,7 @@ export const openSessionGroupModal = ({ group, keyword = "", getAllSessions, rel
     const canKickAll = Boolean(!g.hasCurrent && g.userId && g.userId !== "__admin_password__");
     const canViewHistory = Boolean(g.userId && g.userId !== "__admin_password__");
     const kickLabel = canKickAll ? `全部下线 (${g.sessions.length})` : `下线其他端 (${otherCount})`;
-    backdrop.innerHTML = `
-      <div class="modal-card modal-shell" style="max-width:860px;">
+    const innerHtml = `
         <div class="modal-head">
           <div>
             <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
@@ -172,8 +171,14 @@ export const openSessionGroupModal = ({ group, keyword = "", getAllSessions, rel
             </table>
           </div>
         </div>
-      </div>
     `;
+    const card = backdrop.querySelector(":scope > .modal-card");
+    if (card) {
+      card.innerHTML = innerHtml;
+      delete card.dataset.qsModalEnhanced;
+    } else {
+      backdrop.innerHTML = `<div class="modal-card modal-shell modal-size-lg">${innerHtml}</div>`;
+    }
     bindModalEvents();
   };
 

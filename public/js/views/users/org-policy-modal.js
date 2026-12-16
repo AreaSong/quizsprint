@@ -128,27 +128,42 @@ export const openOrgPolicyModal = async (unit, { onSaved } = {}) => {
   }).join("");
 
   const renderBody = () => {
-    backdrop.innerHTML = `
-      <div class="modal-card modal-shell" style="max-width:660px;">
-        <div class="modal-head">
-          <h3>${iconSvg("settings", 16)} 组织功能权限策略 · ${escapeHtml(unit.name)}</h3>
-          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-close>关闭</button>
+    const card = backdrop.querySelector(":scope > .modal-card");
+    const innerHtml = `
+      <div class="modal-head">
+        <h3>${iconSvg("settings", 16)} 组织功能权限策略 · ${escapeHtml(unit.name)}</h3>
+        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-close>关闭</button>
+      </div>
+      <div class="modal-body stack-form" style="gap:10px;">
+        <div class="muted-text" style="font-size:0.7813rem;line-height:1.5;">
+          当前节点：<strong>${escapeHtml(unit.pathLabel || unit.name)}</strong>。独立覆写项将自动向下继承至全部子专业/年级/班级；超级管理员始终不受限制。
         </div>
-        <div class="modal-body stack-form" style="gap:10px;">
-          <div class="muted-text" style="font-size:0.7813rem;line-height:1.5;">
-            当前节点：<strong>${escapeHtml(unit.pathLabel || unit.name)}</strong>。独立覆写项将自动向下继承至全部子专业/年级/班级；超级管理员始终不受限制。
-          </div>
-          <div class="org-pol-list">${renderRows()}</div>
-        </div>
-        <div class="modal-foot">
-          <button type="button" id="op-reset" class="qs-btn qs-btn--ghost qs-btn--sm">全部恢复继承</button>
-          <div class="row-gap" style="gap:6px;">
-            <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-close>取消</button>
-            <button type="button" id="op-save" class="qs-btn qs-btn--primary qs-btn--sm">保存组织策略</button>
-          </div>
+        <div class="org-pol-list">${renderRows()}</div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" id="op-reset" class="qs-btn qs-btn--ghost qs-btn--sm">全部恢复继承</button>
+        <div class="row-gap" style="gap:6px;">
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-close>取消</button>
+          <button type="button" id="op-save" class="qs-btn qs-btn--primary qs-btn--sm">保存组织策略</button>
         </div>
       </div>
     `;
+    if (card) {
+      card.style.maxWidth = "660px";
+      card.innerHTML = innerHtml;
+      delete card.dataset.qsModalEnhanced;
+    } else {
+      backdrop.innerHTML = `<div class="modal-card modal-shell" style="max-width:660px;">${innerHtml}</div>`;
+    }
+
+    const syncHintFor = (item) => {
+      const hint = computeEffectiveHint(item);
+      const tag = backdrop.querySelector(`[data-pol-hint="${item.key}"]`);
+      if (tag) {
+        tag.textContent = `${hint.overridden ? "独立覆写" : "继承"}：${hint.text}`;
+        tag.classList.toggle("qs-tag--warn", hint.overridden);
+      }
+    };
 
     backdrop.querySelectorAll("[data-pol-key]").forEach((sel) => sel.addEventListener("change", () => {
       const item = FEATURE_POLICY_ITEMS.find((x) => x.key === sel.dataset.polKey);
@@ -156,17 +171,16 @@ export const openOrgPolicyModal = async (unit, { onSaved } = {}) => {
       const val = parseSelectValue(item, sel.value);
       if (val === null) delete draft[item.key];
       else draft[item.key] = val;
-      const hint = computeEffectiveHint(item);
-      const tag = backdrop.querySelector(`[data-pol-hint="${item.key}"]`);
-      if (tag) {
-        tag.textContent = `${hint.overridden ? "独立覆写" : "继承"}：${hint.text}`;
-        tag.classList.toggle("qs-tag--warn", hint.overridden);
-      }
+      syncHintFor(item);
     }, { signal }));
 
     backdrop.querySelector("#op-reset")?.addEventListener("click", () => {
-      for (const item of FEATURE_POLICY_ITEMS) delete draft[item.key];
-      renderBody();
+      for (const item of FEATURE_POLICY_ITEMS) {
+        delete draft[item.key];
+        const sel = backdrop.querySelector(`[data-pol-key="${item.key}"]`);
+        if (sel) sel.value = "__inherit__";
+        syncHintFor(item);
+      }
     }, { signal });
 
     backdrop.querySelector("#op-save")?.addEventListener("click", async () => {

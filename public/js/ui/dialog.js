@@ -95,6 +95,11 @@ const closeAnimatedBackdrop = (backdrop, done) => {
 /** 打开静态持久 `.modal-backdrop` 弹窗（自动取消尚未结束的退场状态，并在微任务后统一增强壳层） */
 export const openStaticModal = (backdrop) => {
   if (!backdrop) return;
+  const wasHidden = Boolean(backdrop.hidden);
+  if (wasHidden) {
+    backdrop.classList.remove("is-settled");
+    delete backdrop.dataset.qsSettledBound;
+  }
   showAnimated(backdrop, { leavingClass: "modal-closing" });
   enhanceModalBackdrop(backdrop);
   queueMicrotask(() => enhanceModalBackdrop(backdrop));

@@ -1,6 +1,6 @@
 import { apiRequest, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
 import { bindModalBackdropClose, enhanceModalBackdrop, openStaticModal } from "../../ui/dialog.js";
-import { buildChangelogShellHtml, matchesChangelogQuery, parseChangelogVersions, renderContentStageHtml, renderTimelineStageHtml } from "./changelog-render.js";
+import { buildChangelogShellHtml, matchesChangelogQuery, parseChangelogVersions, renderChangelogRailHtml, renderContentStageHtml, renderTimelineStageHtml } from "./changelog-render.js";
 import { markAllUpdatesRead } from "./update-notice.js";
 
 let activeModalTeardown = null;
@@ -28,10 +28,13 @@ export const openChangelogModal = async (info, isAdmin = false, { audience = "ad
   markAllUpdatesRead(info, getCloudUser());
 
   const hasAudienceToggle = Boolean(isAdmin && typeof info?.publicChangelog === "string" && info.publicChangelog.trim());
-  const activeAudience = hasAudienceToggle && audience === "public" ? "public" : "admin";
-  const rawLog = activeAudience === "public" ? info.publicChangelog : (info?.changelog || "");
-  const versions = parseChangelogVersions(rawLog, activeAudience === "admin" && isAdmin ? (info?.changelogAdminMarkers || []) : []);
-  const totalItems = versions.reduce((sum, v) => sum + v.items.length, 0);
+  let activeAudience = hasAudienceToggle && audience === "public" ? "public" : "admin";
+  const buildVersionsFor = (aud) => {
+    const rawLog = aud === "public" ? info.publicChangelog : (info?.changelog || "");
+    return parseChangelogVersions(rawLog, aud === "admin" && isAdmin ? (info?.changelogAdminMarkers || []) : []);
+  };
+  let versions = buildVersionsFor(activeAudience);
+  const calcTotalItems = () => versions.reduce((sum, v) => sum + v.items.length, 0);
   const updates = () => (Array.isArray(info?.contentUpdates) ? info.contentUpdates : []);
   const state = {
     view: "version",
@@ -57,21 +60,18 @@ export const openChangelogModal = async (info, isAdmin = false, { audience = "ad
   activeModalTeardown = teardown;
   const closeModal = bindModalBackdropClose(modal, () => { teardown(); modal.hidden = true; });
 
-  modal.innerHTML = buildChangelogShellHtml(info, versions, totalItems, updates().length, Boolean(getGlobalSettings().autoPopupUpdates), {
+  modal.innerHTML = buildChangelogShellHtml(info, versions, calcTotalItems(), updates().length, Boolean(getGlobalSettings().autoPopupUpdates), {
     audience: activeAudience,
     hasAudienceToggle
   });
   if (wasMaximized) modal.querySelector(".cl-wide-modal")?.classList.add("is-maximized");
   enhanceModalBackdrop(modal);
 
+  const railEl = modal.querySelector("#cl-rail");
   const stageEl = modal.querySelector("#cl-stage");
   const qEl = modal.querySelector("#cl-search-q");
   const clearBtn = modal.querySelector("#cl-search-clear");
-  const archiveEl = modal.querySelector("#cl-rail-archive");
-  const verBtns = [...modal.querySelectorAll(".js-cl-ver")];
-  const contentBtn = modal.querySelector(".js-cl-content");
-  const cuCntEl = modal.querySelector(".js-cu-cnt");
-  const railOrder = [
+  const getRailOrder = () => [
     ...versions.map((v) => ({ view: "version", id: v.id })),
     { view: "content", id: "__content__" }
   ];
@@ -80,6 +80,10 @@ export const openChangelogModal = async (info, isAdmin = false, { audience = "ad
     const ql = String(state.q || "").trim().toLowerCase();
     const isSearching = Boolean(ql);
     if (clearBtn) clearBtn.hidden = !isSearching;
+    const archiveEl = railEl?.querySelector("#cl-rail-archive");
+    const verBtns = railEl ? [...railEl.querySelectorAll(".js-cl-ver")] : [];
+    const contentBtn = railEl?.querySelector(".js-cl-content");
+    const cuCntEl = railEl?.querySelector(".js-cu-cnt");
     let archiveNeedsOpen = false;
     verBtns.forEach((btn) => {
       const vid = btn.dataset.ver || "";
@@ -183,31 +187,54 @@ export const openChangelogModal = async (info, isAdmin = false, { audience = "ad
   };
 
   modal.querySelector("#cl-close")?.addEventListener("click", closeModal, { signal: modalSig });
-  modal.querySelectorAll(".js-cl-aud").forEach((btn) => btn.addEventListener("click", () => {
+  const audBtns = [...modal.querySelectorAll(".js-cl-aud")];
+  audBtns.forEach((btn) => btn.addEventListener("click", () => {
     const nextAud = btn.dataset.aud === "public" ? "public" : "admin";
     if (nextAud === activeAudience) return;
-    void openChangelogModal(info, isAdmin, { audience: nextAud });
-  }, { signal: modalSig }));
-  verBtns.forEach((btn) => btn.addEventListener("click", () => {
-    const vid = btn.dataset.ver || versions[0]?.id || "";
-    state.view = "version";
+    activeAudience = nextAud;
+    audBtns.forEach((b) => {
+      const on = (b.dataset.aud || "") === activeAudience;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    const wasArchiveOpen = Boolean(railEl?.querySelector("#cl-rail-archive")?.open);
+    versions = buildVersionsFor(activeAudience);
+    if (!versions.some((v) => v.id === state.activeVerId)) state.activeVerId = versions[0]?.id || "";
+    if (state.searchVerId && !versions.some((v) => v.id === state.searchVerId)) state.searchVerId = "";
     state.cat = "all";
-    if (state.q) {
-      state.searchVerId = state.searchVerId === vid ? "" : vid;
-    } else {
-      if (state.activeVerId === vid && stageEl.childElementCount > 0) return;
-      state.activeVerId = vid;
-      state.expandAll = false;
+    state.expandAll = false;
+    if (railEl) {
+      railEl.innerHTML = renderChangelogRailHtml(versions, calcTotalItems(), updates().length);
+      const nextArchive = railEl.querySelector("#cl-rail-archive");
+      if (nextArchive && wasArchiveOpen) nextArchive.open = true;
     }
     syncRail();
     renderStage(true);
   }, { signal: modalSig }));
 
-  contentBtn?.addEventListener("click", () => {
-    if (state.view === "content") return;
-    state.view = "content";
-    syncRail();
-    renderStage(true);
+  railEl?.addEventListener("click", (e) => {
+    const verBtn = e.target.closest(".js-cl-ver");
+    if (verBtn) {
+      const vid = verBtn.dataset.ver || versions[0]?.id || "";
+      state.view = "version";
+      state.cat = "all";
+      if (state.q) {
+        state.searchVerId = state.searchVerId === vid ? "" : vid;
+      } else {
+        if (state.activeVerId === vid && stageEl.childElementCount > 0) return;
+        state.activeVerId = vid;
+        state.expandAll = false;
+      }
+      syncRail();
+      renderStage(true);
+      return;
+    }
+    if (e.target.closest(".js-cl-content")) {
+      if (state.view === "content") return;
+      state.view = "content";
+      syncRail();
+      renderStage(true);
+    }
   }, { signal: modalSig });
 
   qEl?.addEventListener("compositionstart", () => { composing = true; }, { signal: modalSig });
@@ -240,6 +267,7 @@ export const openChangelogModal = async (info, isAdmin = false, { audience = "ad
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
     e.preventDefault();
+    const railOrder = getRailOrder();
     const curIdx = railOrder.findIndex((r) => (r.view === "version" ? state.view === "version" && state.activeVerId === r.id : state.view === r.view));
     const nextIdx = (curIdx + (e.key === "ArrowDown" ? 1 : -1) + railOrder.length) % railOrder.length;
     const target = railOrder[nextIdx];

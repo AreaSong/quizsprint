@@ -2,7 +2,17 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { APP_VERSION, APP_VERSION_META, parseVersionStage, readChangelogPreview, SEMVER_STAGE_RE } from "../lib/core/version.mjs";
 import { parseVersionStage as parseFrontendStage, renderVersionStageBadgeHtml } from "../public/js/core/version-stage.js";
+import { buildChangelogShellHtml } from "../public/js/features/shell/changelog-render.js";
 import { renderModalShellHtml } from "../public/js/ui/modal-shell.js";
+
+test("buildChangelogShellHtml renders working admin/user audience segmented toggle", () => {
+  const html = buildChangelogShellHtml({ version: "1.0.0-beta.1" }, [], 0, 0, false, {
+    audience: "public",
+    hasAudienceToggle: true
+  });
+  assert.match(html, /class="qs-seg-btn js-cl-aud"[^>]*data-aud="admin"/);
+  assert.match(html, /class="qs-seg-btn js-cl-aud is-active"[^>]*data-aud="public"/);
+});
 
 test("dual changelog physically isolates public user notes from admin engineering notes", () => {
   const pubLog = readChangelogPreview(process.cwd(), { isAdmin: false });

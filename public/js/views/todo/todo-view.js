@@ -207,36 +207,60 @@ export const renderTodoView = async (container, ctx) => {
     renderInspector();
   };
 
+  let renderedSubMode = "";
+  const syncSegActive = (el, attr, val) => {
+    el.querySelectorAll(`[data-${attr}]`).forEach((b) => {
+      const on = (b.getAttribute(`data-${attr}`) || "") === val;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+  };
+
   const syncModeControls = () => {
     const isTools = state.mode === "tools";
     container.querySelector("#qtp-search-wrap").hidden = isTools;
     container.querySelector("#qtp-filter-anchor").hidden = isTools;
-    modeSlot.innerHTML = renderSegmentedHtml({
-      items: [
-        { value: "board", label: "看板" },
-        { value: "list", label: "清单" },
-        { value: "tools", label: "工具" }
-      ],
-      activeValue: state.mode,
-      dataAttr: "todo-mode",
-      ariaLabel: "规划视图切换"
-    });
-    subModeSlot.hidden = isTools;
-    if (state.mode === "board") {
-      subModeSlot.innerHTML = renderSegmentedHtml({
-        items: [{ value: "status", label: "状态" }, { value: "module", label: "分组" }],
-        activeValue: state.boardBy,
-        dataAttr: "todo-boardby",
-        ariaLabel: "看板分列维度"
-      });
-    } else if (state.mode === "list") {
-      subModeSlot.innerHTML = renderSegmentedHtml({
-        items: [{ value: "group", label: "分组" }, { value: "milestone", label: "版本" }, { value: "priority", label: "表格" }],
-        activeValue: state.listBy,
-        dataAttr: "todo-listby",
-        ariaLabel: "清单组织方式"
+    if (!modeSlot.querySelector(".qs-seg")) {
+      modeSlot.innerHTML = renderSegmentedHtml({
+        items: [
+          { value: "board", label: "看板" },
+          { value: "list", label: "清单" },
+          { value: "tools", label: "工具" }
+        ],
+        activeValue: state.mode,
+        dataAttr: "todo-mode",
+        ariaLabel: "规划视图切换"
       });
     } else {
+      syncSegActive(modeSlot, "todo-mode", state.mode);
+    }
+    subModeSlot.hidden = isTools;
+    if (state.mode === "board") {
+      if (renderedSubMode !== "board") {
+        renderedSubMode = "board";
+        subModeSlot.innerHTML = renderSegmentedHtml({
+          items: [{ value: "status", label: "状态" }, { value: "module", label: "分组" }],
+          activeValue: state.boardBy,
+          dataAttr: "todo-boardby",
+          ariaLabel: "看板分列维度"
+        });
+      } else {
+        syncSegActive(subModeSlot, "todo-boardby", state.boardBy);
+      }
+    } else if (state.mode === "list") {
+      if (renderedSubMode !== "list") {
+        renderedSubMode = "list";
+        subModeSlot.innerHTML = renderSegmentedHtml({
+          items: [{ value: "group", label: "分组" }, { value: "milestone", label: "版本" }, { value: "priority", label: "表格" }],
+          activeValue: state.listBy,
+          dataAttr: "todo-listby",
+          ariaLabel: "清单组织方式"
+        });
+      } else {
+        syncSegActive(subModeSlot, "todo-listby", state.listBy);
+      }
+    } else {
+      renderedSubMode = "";
       subModeSlot.innerHTML = "";
     }
   };

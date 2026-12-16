@@ -158,9 +158,9 @@ select:focus-visible { outline: none; }
   to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
 
-/* 1. 全站模态框统一入场 & 退场 */
-.modal-backdrop:not([hidden]) { animation: maskFadeIn var(--qs-dur-fast) var(--ease-soft); }
-.modal-backdrop:not([hidden]) > .modal-card { animation: modalPopIn var(--qs-dur-base) var(--ease-smooth); }
+/* 1. 全站模态框统一入场 & 退场（已稳定态 is-settled 禁止内部局部刷新误重播弹入动效） */
+.modal-backdrop:not([hidden]):not(.is-settled) { animation: maskFadeIn var(--qs-dur-fast) var(--ease-soft); }
+.modal-backdrop:not([hidden]):not(.is-settled) > .modal-card { animation: modalPopIn var(--qs-dur-base) var(--ease-smooth); }
 .modal-backdrop.modal-closing { animation: maskFadeOut var(--qs-dur-fast) var(--ease-soft) forwards; pointer-events: none; }
 .modal-backdrop.modal-closing > .modal-card { animation: modalPopOut var(--qs-dur-fast) var(--ease-soft) forwards; }
 

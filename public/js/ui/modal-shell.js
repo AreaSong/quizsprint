@@ -58,9 +58,17 @@ const upgradeCloseButton = (head) => {
   return target;
 };
 
-/** 对已挂载的 `.modal-backdrop` 执行幂等底座增强：统一图标关闭键 + 中大型弹窗自动全屏切换 */
+/** 对已挂载的 `.modal-backdrop` 执行幂等底座增强：统一图标关闭键 + 中大型弹窗自动全屏切换 + 入场稳定态标记 */
 export const enhanceModalBackdrop = (backdrop) => {
   if (!backdrop || typeof backdrop.querySelector !== "function") return;
+  if (!backdrop.dataset?.qsSettledBound) {
+    backdrop.dataset.qsSettledBound = "1";
+    const markSettled = () => { if (!backdrop.hidden) backdrop.classList.add("is-settled"); };
+    backdrop.addEventListener("animationend", (e) => {
+      if (e.target instanceof Element && e.target.classList.contains("modal-card")) markSettled();
+    });
+    setTimeout(markSettled, 260);
+  }
   if (backdrop.dataset?.lockDismiss === "1") return;
   const card = backdrop.querySelector(".modal-card");
   if (!card || card.dataset?.qsModalEnhanced === "1") return;

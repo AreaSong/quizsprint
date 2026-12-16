@@ -295,19 +295,41 @@ const renderRailVersionItemHtml = (v, isLatest) => `
   </button>
 `;
 
-export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount, autoPopup, { audience = "admin", hasAudienceToggle = false } = {}) => {
+export const renderChangelogRailHtml = (versions, totalItems, updatesCount) => {
   const releaseVersions = versions.filter((v) => parseVersionStage(v.id).stage !== "alpha");
   const alphaVersions = versions.filter((v) => parseVersionStage(v.id).stage === "alpha");
   const latestId = versions[0]?.id || "";
+  return `
+    ${releaseVersions.length ? `<div class="cl-rail-group">公测与发布版本</div>${releaseVersions.map((v) => renderRailVersionItemHtml(v, v.id === latestId)).join("")}` : ""}
+    ${alphaVersions.length ? `${releaseVersions.length ? '<div class="cl-rail-sep"></div>' : ""}
+      <details class="cl-rail-archive" id="cl-rail-archive"${releaseVersions.length ? "" : " open"}>
+        <summary class="cl-rail-archive-sum">
+          <span>内测历史归档</span>
+          <span class="cl-rail-archive-cnt">${alphaVersions.length}</span>
+        </summary>
+        <div class="cl-rail-archive-list">${alphaVersions.map((v) => renderRailVersionItemHtml(v, v.id === latestId)).join("")}</div>
+      </details>` : ""}
+    <div class="cl-rail-sep"></div>
+    <div class="cl-rail-group">站内动态</div>
+    <button type="button" class="cl-rail-item js-cl-content">
+      <span class="cl-rail-ver"><strong>题库与内容动态</strong><span class="qs-tag js-cu-cnt ${updatesCount ? "qs-tag--ok" : ""}">${updatesCount}</span></span>
+      <span class="cl-rail-sub"><span>新题库、导题与考试</span></span>
+    </button>
+    <div class="cl-rail-foot">共 ${versions.length} 个版本 · ${totalItems} 项记录</div>
+  `;
+};
+
+export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount, autoPopup, { audience = "admin", hasAudienceToggle = false } = {}) => {
   const curVer = info?.version || "1.0.0-beta.1";
   const audienceSegHtml = hasAudienceToggle
     ? renderSegmentedHtml({
-      size: "sm",
       ariaLabel: "切换更新日志视角",
-      value: audience,
+      activeValue: audience,
+      btnClass: "js-cl-aud",
+      dataAttr: "aud",
       items: [
-        { value: "admin", label: "管理详版", className: "js-cl-aud", attrs: 'data-aud="admin"' },
-        { value: "public", label: "用户版", className: "js-cl-aud", attrs: 'data-aud="public"' }
+        { value: "admin", label: "管理详版" },
+        { value: "public", label: "用户版" }
       ]
     })
     : "";
@@ -330,23 +352,8 @@ export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount
       </div>
     </div>
     <div class="cl-split-body">
-      <aside class="cl-rail" aria-label="版本与更新目录">
-        ${releaseVersions.length ? `<div class="cl-rail-group">公测与发布版本</div>${releaseVersions.map((v) => renderRailVersionItemHtml(v, v.id === latestId)).join("")}` : ""}
-        ${alphaVersions.length ? `${releaseVersions.length ? '<div class="cl-rail-sep"></div>' : ""}
-          <details class="cl-rail-archive" id="cl-rail-archive"${releaseVersions.length ? "" : " open"}>
-            <summary class="cl-rail-archive-sum">
-              <span>内测历史归档</span>
-              <span class="cl-rail-archive-cnt">${alphaVersions.length}</span>
-            </summary>
-            <div class="cl-rail-archive-list">${alphaVersions.map((v) => renderRailVersionItemHtml(v, v.id === latestId)).join("")}</div>
-          </details>` : ""}
-        <div class="cl-rail-sep"></div>
-        <div class="cl-rail-group">站内动态</div>
-        <button type="button" class="cl-rail-item js-cl-content">
-          <span class="cl-rail-ver"><strong>题库与内容动态</strong><span class="qs-tag js-cu-cnt ${updatesCount ? "qs-tag--ok" : ""}">${updatesCount}</span></span>
-          <span class="cl-rail-sub"><span>新题库、导题与考试</span></span>
-        </button>
-        <div class="cl-rail-foot">共 ${versions.length} 个版本 · ${totalItems} 项记录</div>
+      <aside class="cl-rail" id="cl-rail" aria-label="版本与更新目录">
+        ${renderChangelogRailHtml(versions, totalItems, updatesCount)}
       </aside>
       <main class="cl-stage" id="cl-stage"></main>
     </div>

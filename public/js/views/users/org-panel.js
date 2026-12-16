@@ -247,10 +247,44 @@ export const mountOrgPanel = async (host, { onOrgChanged, signal, preloadedUnits
     }
   };
 
-  const render = () => {
+  const renderContent = () => {
     cleanupGraph?.();
     cleanupGraph = null;
     const { ordered } = buildOrgHierarchy(units);
+    const contentSlot = host.querySelector("#org-content-slot");
+    if (!contentSlot) return;
+    contentSlot.innerHTML = displayMode === "graph"
+      ? '<div id="org-graph-host" class="org-graph-host"></div>'
+      : `<div class="admin-table-wrap view-scroll" style="flex:1;min-height:0;">
+          <table class="data-table mobile-card-table" style="margin-top:0;">
+            <thead><tr><th>组织层级</th><th>完整路径</th><th>人数</th><th>管理员</th><th>操作</th></tr></thead>
+            <tbody id="org-tbody">${renderOrgRowsHtml(ordered)}</tbody>
+          </table>
+        </div>`;
+    if (displayMode === "graph") {
+      cleanupGraph = mountOrgGraphView(contentSlot.querySelector("#org-graph-host"), {
+        units,
+        isSuperAdmin,
+        state: graphState,
+        onAction: runNodeAction,
+        onCreateCollege: () => createNode({ title: "新建学院", type: "college" })
+      });
+      return;
+    }
+    contentSlot.querySelector("#org-tbody")?.addEventListener("click", (e) => {
+      const oid = e.target.closest("tr")?.dataset.oid;
+      const unit = units.find((x) => x.id === oid);
+      if (!unit) return;
+      if (e.target.closest(".js-org-members")) return runNodeAction("members", unit);
+      if (e.target.closest(".js-org-policy")) return runNodeAction("policy", unit);
+      if (e.target.closest(".js-org-add-child")) return runNodeAction("add_child", unit);
+      if (e.target.closest(".js-org-mgr")) return runNodeAction("mgr", unit);
+      if (e.target.closest(".js-org-edit")) return runNodeAction("edit", unit);
+      if (e.target.closest(".js-org-del")) return runNodeAction("del", unit);
+    });
+  };
+
+  const render = () => {
     const counts = { college: 0, major: 0, grade: 0, class: 0 };
     for (const u of units) counts[u.type] = (counts[u.type] || 0) + 1;
     host.innerHTML = `
@@ -274,14 +308,7 @@ export const mountOrgPanel = async (host, { onOrgChanged, signal, preloadedUnits
           ` : ""}
         </div>
       </div>
-      ${displayMode === "graph"
-        ? '<div id="org-graph-host" class="org-graph-host"></div>'
-        : `<div class="admin-table-wrap view-scroll" style="flex:1;min-height:0;">
-            <table class="data-table mobile-card-table" style="margin-top:0;">
-              <thead><tr><th>组织层级</th><th>完整路径</th><th>人数</th><th>管理员</th><th>操作</th></tr></thead>
-              <tbody id="org-tbody">${renderOrgRowsHtml(ordered)}</tbody>
-            </table>
-          </div>`}
+      <div id="org-content-slot" style="flex:1;min-height:0;display:flex;flex-direction:column;"></div>
     `;
 
     host.querySelectorAll(".js-org-view").forEach((btn) => btn.addEventListener("click", () => {
@@ -289,36 +316,19 @@ export const mountOrgPanel = async (host, { onOrgChanged, signal, preloadedUnits
       if (next === displayMode) return;
       displayMode = next;
       storageSet("qs_org_view_mode", displayMode);
-      render();
+      host.querySelectorAll(".js-org-view").forEach((b) => {
+        const on = (b.dataset.view || "") === displayMode;
+        b.classList.toggle("is-active", on);
+        b.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      renderContent();
     }));
 
     host.querySelector("#org-add-college")?.addEventListener("click", () => createNode({ title: "新建学院", type: "college" }));
     host.querySelector("#org-add-root-class")?.addEventListener("click", () => createNode({ title: "新建独立班级（暂不归属学院）", type: "class" }));
     host.querySelector("#org-batch-btn")?.addEventListener("click", () => openOrgBatchModal({ units, isSuperAdmin, onCreated: async () => { await reload(); await onOrgChanged?.(); } }));
     host.querySelector("#org-scoped-keys-btn")?.addEventListener("click", () => openScopedKeysModal(units));
-
-    if (displayMode === "graph") {
-      cleanupGraph = mountOrgGraphView(host.querySelector("#org-graph-host"), {
-        units,
-        isSuperAdmin,
-        state: graphState,
-        onAction: runNodeAction,
-        onCreateCollege: () => createNode({ title: "新建学院", type: "college" })
-      });
-      return;
-    }
-
-    host.querySelector("#org-tbody")?.addEventListener("click", (e) => {
-      const oid = e.target.closest("tr")?.dataset.oid;
-      const unit = units.find((x) => x.id === oid);
-      if (!unit) return;
-      if (e.target.closest(".js-org-members")) return runNodeAction("members", unit);
-      if (e.target.closest(".js-org-policy")) return runNodeAction("policy", unit);
-      if (e.target.closest(".js-org-add-child")) return runNodeAction("add_child", unit);
-      if (e.target.closest(".js-org-mgr")) return runNodeAction("mgr", unit);
-      if (e.target.closest(".js-org-edit")) return runNodeAction("edit", unit);
-      if (e.target.closest(".js-org-del")) return runNodeAction("del", unit);
-    });
+    renderContent();
   };
 
   try { await reload({ usePreloaded: true }); }

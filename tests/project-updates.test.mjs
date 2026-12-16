@@ -37,7 +37,10 @@ test("未读公告同时保留项目更新和题库动态，并跳过已读", ()
 test("当前更新日志里的项目更新能被识别", () => {
   const changelog = fs.readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
   const titles = listProjectUpdates(changelog).map((item) => item.title);
-  assert.ok(titles.includes("个人中心与排行榜姓名隐藏"));
-  assert.ok(titles.includes("全站时间统一为东八区（Asia/Shanghai）"));
+  assert.ok(titles.some((t) => t.includes("正式开启公测阶段")));
+  assert.ok(titles.some((t) => t.includes("全站弹窗视觉焕新")));
   assert.equal(titles.includes("连续编号 / 学号批量建号与首次改密门禁"), false);
+  const adminChangelog = fs.readFileSync(new URL("../docs/CHANGELOG_ADMIN.md", import.meta.url), "utf8");
+  const adminTitles = listProjectUpdates(adminChangelog).map((item) => item.title);
+  assert.ok(adminTitles.includes("个人中心与排行榜姓名隐藏"));
 });

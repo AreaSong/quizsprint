@@ -132,8 +132,7 @@ export const downloadAccountsCsv = (accounts, filenamePrefix = "quizsprint-users
 export const renderAccountsReceiptModal = (backdrop, res, close, title = "批量生成完成") => {
   const accounts = res.accounts || [];
   const previewRows = accounts.slice(0, 60);
-  backdrop.innerHTML = `
-    <div class="modal-card modal-shell" style="max-width:640px;">
+  const innerHtml = `
       <div class="modal-head">
         <h3>${escapeHtml(title)}</h3>
         <button type="button" class="btn ghost tiny" id="bu-res-close">关闭</button>
@@ -162,8 +161,15 @@ export const renderAccountsReceiptModal = (backdrop, res, close, title = "批量
           <button type="button" id="bu-done-btn" class="btn ghost tiny">完成</button>
         </div>
       </div>
-    </div>
   `;
+  const existingCard = backdrop.querySelector(":scope > .modal-card");
+  if (existingCard) {
+    existingCard.style.maxWidth = "640px";
+    existingCard.innerHTML = innerHtml;
+    delete existingCard.dataset.qsModalEnhanced;
+  } else {
+    backdrop.innerHTML = `<div class="modal-card modal-shell" style="max-width:640px;">${innerHtml}</div>`;
+  }
   backdrop.querySelector("#bu-res-close").addEventListener("click", close);
   backdrop.querySelector("#bu-done-btn").addEventListener("click", close);
   backdrop.querySelector("#bu-export-csv")?.addEventListener("click", () => {

@@ -1,5 +1,5 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
-import { createModalBackdrop, openConfirmDialog } from "../../ui/dialog.js";
+import { createModalBackdrop, enhanceModalBackdrop, openConfirmDialog } from "../../ui/dialog.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { formatDetailedDeviceHtml, quickBanIpDialog, renderNetPillHtml, renderRiskPillsHtml } from "./login-logs-panel.js";
 import { openProfileReportForRecord } from "./device-profile-modal.js";
@@ -13,22 +13,37 @@ export const openUserHistoryModal = async (user, { onChanged } = {}) => {
   let allRecords = [];
   attachDeviceProfileHoverCard(backdrop, (key) => allRecords.find((x) => x.id === key || x.deviceId === key), { signal: ac.signal });
 
+  const mountCard = (innerHtml) => {
+    let card = backdrop.querySelector(":scope > .modal-card");
+    if (!card) {
+      backdrop.innerHTML = `<div class="modal-card modal-shell modal-size-lg">${innerHtml}</div>`;
+      card = backdrop.querySelector(":scope > .modal-card");
+    } else {
+      card.innerHTML = innerHtml;
+      delete card.dataset.qsModalEnhanced;
+    }
+    enhanceModalBackdrop(backdrop);
+    return card;
+  };
+
   const loadAndDraw = async () => {
-    backdrop.innerHTML = `<div class="modal-card modal-shell" style="max-width:780px;"><div class="modal-head"><h3>账号安全轨迹：${escapeHtml(user.username)}</h3><button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-uh-close">关闭</button></div><div class="modal-body muted-text">加载中...</div></div>`;
-    backdrop.querySelector(".js-uh-close").addEventListener("click", close);
+    if (!backdrop.querySelector(":scope > .modal-card")) {
+      mountCard(`<div class="modal-head"><h3>账号安全轨迹：${escapeHtml(user.username)}</h3><button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-uh-close" data-modal-close>关闭</button></div><div class="modal-body muted-text">加载中...</div>`);
+      backdrop.querySelector(".js-uh-close")?.addEventListener("click", close);
+    }
     let data;
     try {
       data = await apiRequest(`/api/admin/users/${encodeURIComponent(user.id)}/login-history`, { fresh: true });
     } catch (err) {
-      backdrop.querySelector(".modal-body").textContent = err.message;
+      const body = backdrop.querySelector(".modal-body");
+      if (body) body.textContent = err.message;
       return;
     }
     const { logs = [], devices = [], sessions = [] } = data;
     allRecords = [...sessions, ...logs];
     const me = getCloudUser();
     const isMe = Boolean(me && (me.id === user.id || me.username === user.username));
-    backdrop.innerHTML = `
-      <div class="modal-card modal-shell" style="max-width:820px;">
+    mountCard(`
         <div class="modal-head">
           <div>
             <h3 style="margin:0;">账号安全画像 · ${escapeHtml(user.nickname || user.username)} (<code>${escapeHtml(user.username)}</code>)</h3>
@@ -111,9 +126,8 @@ export const openUserHistoryModal = async (user, { onChanged } = {}) => {
             </div>
           </section>
         </div>
-      </div>
-    `;
-    backdrop.querySelector(".js-uh-close").addEventListener("click", close);
+    `);
+    backdrop.querySelector(".js-uh-close")?.addEventListener("click", close);
     backdrop.querySelector(".js-uh-kick-user").addEventListener("click", async () => {
       if (isMe) return;
       const ok = await openConfirmDialog({ title: "强制全部下线", message: `确定强制踢出「${user.username}」的全部在线设备吗？`, confirmText: "确认下线", danger: true });
