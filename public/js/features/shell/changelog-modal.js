@@ -5,10 +5,20 @@ import { markAllUpdatesRead } from "./update-notice.js";
 
 let activeModalTeardown = null;
 
-/** 零重绘双栏 Release Notes「版本与更新日志」弹窗 */
-export const openChangelogModal = (info, isAdmin = false) => {
+/** 零重绘双栏 Release Notes「版本与更新日志」弹窗（首屏精简日志按需自动补全完整历史） */
+export const openChangelogModal = async (info, isAdmin = false) => {
   const modal = document.getElementById("site-modal");
   if (!modal) return;
+  if (info?.changelogTruncated) {
+    try {
+      const full = await apiRequest("/api/site/changelog", { silent: true });
+      if (full?.changelog) {
+        info.changelog = full.changelog;
+        if (Array.isArray(full.changelogAdminMarkers)) info.changelogAdminMarkers = full.changelogAdminMarkers;
+        info.changelogTruncated = false;
+      }
+    } catch { /* 网络异常时平滑降级展示已预载的近期摘要 */ }
+  }
   activeModalTeardown?.();
   delete modal.dataset.lockDismiss;
   modal.hidden = false;

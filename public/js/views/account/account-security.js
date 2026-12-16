@@ -356,7 +356,9 @@ export const bindSecurityTab = (container, _user, _ctx, signal) => {
     renderLogs();
   }, { signal }));
 
-  loadSecurityData();
-  bindUser2fa(container, signal);
-  mountAccountApiKeysSection(container, signal);
+  return Promise.all([
+    loadSecurityData(),
+    bindUser2fa(container, signal),
+    mountAccountApiKeysSection(container, signal)
+  ]);
 };

@@ -444,16 +444,28 @@ export const renderBanksView = (container, ctx) => {
     }
     const selectEl = e.target.closest("[data-select-bank]");
     if (selectEl) {
-      currentActiveId = selectEl.dataset.selectBank;
+      const nextId = selectEl.dataset.selectBank;
+      if (nextId === currentActiveId) return;
+      currentActiveId = nextId;
       onSelectBank(currentActiveId);
       closeAll();
       const wbSlot = container.querySelector("#banks-workbench-slot");
       const listWrap = container.querySelector("#banks-scroll-body");
       if (wbSlot && listWrap) {
-        const prevTop = listWrap.scrollTop;
         wbSlot.innerHTML = renderWorkbenchHtml(banks.find((b) => b.id === currentActiveId) || null, isAdmin);
-        renderListArea();
-        listWrap.scrollTop = prevTop;
+        listWrap.querySelectorAll("[data-bank-id]").forEach((el) => {
+          const hit = el.dataset.bankId === currentActiveId;
+          const btn = el.querySelector('button[data-action="practice"]');
+          if (el.classList.contains("bank-card")) {
+            el.classList.toggle("selected", hit);
+            btn?.classList.toggle("qs-btn--primary", hit);
+            btn?.classList.toggle("qs-btn--secondary", !hit);
+          } else {
+            el.classList.toggle("is-selected", hit);
+            btn?.classList.toggle("qs-btn--soft", hit);
+            btn?.classList.toggle("qs-btn--ghost", !hit);
+          }
+        });
         return;
       }
       render();

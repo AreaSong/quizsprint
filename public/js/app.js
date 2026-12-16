@@ -19,10 +19,10 @@ import { ADMIN_ROUTES, VALID_ROUTES, VIEW_LOADERS } from "./core/route-registry.
 import { cleanupActiveViewScope } from "./core/view-host.js";
 import { startSessionHeartbeat } from "./core/session-heartbeat.js";
 import {
+  buildRouteSkeletonParams,
   clearBootDatasetAttrs,
   fetchBootstrapPayload,
   hydrateBootstrapState,
-  isBootPracticeImmersive,
   maybeAutoResumeActiveExam,
   saveShellBootHint,
   scheduleIdleTask
@@ -218,7 +218,7 @@ const preSyncRouteFromHash = () => {
   document.getElementById("learning-nav-btn")?.classList.toggle("active", inLearningHub);
   document.getElementById("mobile-learning-tab")?.classList.toggle("active", inLearningHub);
   if (!appMain.children.length) {
-    mountRouteSkeleton(appMain, r, { ...params, immersive: isBootPracticeImmersive(r) });
+    mountRouteSkeleton(appMain, r, buildRouteSkeletonParams(r, params, { isBoot: true }));
   }
 };
 preSyncRouteFromHash();
@@ -307,7 +307,7 @@ const renderCurrentView = () => {
   }
 
   const targetRoute = appState.route;
-  const skParams = { ...appState.routeParams, immersive: targetRoute === "practice" && Boolean(getGlobalSettings().immersive) };
+  const skParams = buildRouteSkeletonParams(targetRoute, appState.routeParams);
   appMain.querySelectorAll(":scope > .qs-sk-stage.is-leaving-overlay").forEach((n) => n.remove());
   let activeSkStage = appMain.querySelector(":scope > .qs-sk-stage:not(.is-leaving-overlay)");
   let showedSkeleton = Boolean(activeSkStage);

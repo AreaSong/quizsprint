@@ -184,7 +184,7 @@ export const renderSearchView = async (container, ctx) => {
 
   const fetchSearch = (qVal) => {
     const params = new URLSearchParams({ q: qVal, bankId: bankEl.value, type: typeEl.value, page: String(page), pageSize: String(pageSize) });
-    return apiRequest(`/api/search?${params.toString()}`);
+    return apiRequest(`/api/search?${params.toString()}`, { signal });
   };
 
   const runSearch = async ({ resetPage = false, recordHistory = false, prefetched = null } = {}) => {

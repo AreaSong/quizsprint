@@ -7,7 +7,7 @@
  *   彻底消除旧版 4 级串行瀑布（6~8 次请求 → 1 次请求）；异常时自动降级到原分接口。
  */
 import { apiRequest, getGlobalSettings, primeApiCache, setApiSessionIdentity, setCloudSession, showToast } from "../api.js";
-import { storageSet } from "./storage.js";
+import { storageGet, storageSet } from "./storage.js";
 import { applySiteInfo } from "../features/shell/site-shell.js";
 import { syncUserCloudStateOnAuth } from "../features/shell/user-sync.js";
 
@@ -51,6 +51,19 @@ export const isBootPracticeImmersive = (route) => {
   if (route !== "practice") return false;
   if (typeof document !== "undefined" && document.documentElement.dataset.bootImmersive === "1") return true;
   return Boolean(getGlobalSettings().immersive);
+};
+
+/** 结合当前用户偏好构造路由专属骨架参数（视图列表/网格模式、刷题沉浸态与侧栏折叠态） */
+export const buildRouteSkeletonParams = (route, params = {}, { isBoot = false } = {}) => {
+  const s = getGlobalSettings();
+  const base = { ...params };
+  if (route === "banks") base.viewMode = storageGet("qs_banks_view_mode") === "grid" ? "grid" : "list";
+  else if (route === "exams") base.viewMode = storageGet("qs_exams_view_mode") === "grid" ? "grid" : "list";
+  else if (route === "practice") {
+    base.immersive = isBoot ? isBootPracticeImmersive(route) : Boolean(s.immersive && params?.mode !== "exam");
+    base.asideCollapsed = Boolean(s.asideCollapsed);
+  }
+  return base;
 };
 
 /** 将 `/api/bootstrap` 聚合响应灌入前端全局状态与 SWR 缓存 */

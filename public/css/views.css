@@ -433,6 +433,17 @@ body.immersive-mode .kbd-help-wrap:hover .kbd-help-trigger { opacity: 1; }
 .er-review-item:last-child { border-bottom: 0; }
 .er-review-ans { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 0.8438rem; }
 
+.qs-messages-grid {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+@media (max-width: 960px) {
+  .qs-messages-grid { grid-template-columns: 1fr; height: auto; }
+}
+
 @media (max-width: 720px) {
   .ex-list-row { flex-direction: column; align-items: stretch; gap: 10px; }
   .ex-row-actions { justify-content: flex-end; }

@@ -14,12 +14,8 @@ const sk = (w, h, extra = "") =>
 
 const repeat = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join("");
 
-const renderBanksSkeleton = () => `
+const renderBanksSkeleton = ({ viewMode = "list" } = {}) => `
   <div class="qs-sk-col" style="flex:1;min-height:0;gap:12px;">
-    <div class="qs-sk-card qs-sk-row qs-sk-row--between" style="padding:10px 14px;">
-      <div class="qs-sk-row" style="flex:1;">${sk("64px", "22px", "qs-sk--pill")}${sk("48%", "15px")}</div>
-      ${sk("78px", "26px", "qs-sk--pill")}
-    </div>
     <div class="qs-sk-banks-duo">
       <section class="qs-sk-pane">
         <div class="qs-sk-pane-head">
@@ -28,62 +24,64 @@ const renderBanksSkeleton = () => `
         </div>
         <div class="qs-sk-pane-body">
           <div class="qs-sk-row qs-sk-row--wrap">${repeat(5, (i) => sk(`${62 + (i % 3) * 18}px`, "28px", "qs-sk--pill"))}</div>
-          <div class="qs-sk-banks-grid">
-            ${repeat(6, () => `
-              <div class="qs-sk-bank-card">
-                <div class="qs-sk-row qs-sk-row--between">${sk("36px", "36px")}${sk("52px", "20px", "qs-sk--pill")}</div>
-                ${sk("76%", "17px")}
-                ${sk("54%", "13px")}
-                ${sk("100%", "6px", "qs-sk--pill")}
-              </div>
-            `)}
-          </div>
+          ${viewMode === "grid" ? `
+            <div class="qs-sk-banks-grid">
+              ${repeat(6, () => `
+                <div class="qs-sk-bank-card">
+                  <div class="qs-sk-row qs-sk-row--between">${sk("36px", "36px")}${sk("52px", "20px", "qs-sk--pill")}</div>
+                  ${sk("76%", "17px")}${sk("54%", "13px")}${sk("100%", "6px", "qs-sk--pill")}
+                </div>
+              `)}
+            </div>
+          ` : `
+            <div class="qs-sk-col" style="gap:8px;">
+              ${repeat(6, (i) => `
+                <div class="qs-sk-list-row">
+                  <div class="qs-sk-row" style="flex:1;">${sk("32px", "32px")}<div class="qs-sk-col" style="flex:1;gap:5px;">${sk(`${46 + (i % 3) * 12}%`, "15px")}${sk("34%", "12px")}</div></div>
+                  ${sk("88px", "6px", "qs-sk--pill qs-sk-hide-sm")}${sk("68px", "26px", "qs-sk--pill")}
+                </div>
+              `)}
+            </div>
+          `}
         </div>
       </section>
       <aside class="qs-sk-pane qs-sk-hide-md">
         <div class="qs-sk-pane-head">${sk("120px", "18px")}${sk("56px", "22px", "qs-sk--pill")}</div>
         <div class="qs-sk-pane-body">
-          <div class="qs-sk-col" style="gap:8px;">${sk("72%", "20px")}${sk("46%", "13px")}${sk("100%", "8px", "qs-sk--pill")}</div>
-          <div class="qs-sk-mode-grid">
-            ${repeat(4, () => `<div class="qs-sk-card qs-sk-col" style="padding:12px;gap:8px;">${sk("28px", "28px")}${sk("70%", "14px")}${sk("52%", "11px")}</div>`)}
+          <div class="qs-sk-col" style="gap:8px;">${sk("74%", "20px")}${sk("48%", "13px")}${sk("100%", "8px", "qs-sk--pill")}</div>
+          <div class="qs-sk-row">${sk("50%", "36px")}${sk("50%", "36px")}</div>
+          <div class="qs-sk-col" style="gap:8px;">
+            ${repeat(4, () => `<div class="qs-sk-list-row" style="padding:10px 12px;">${sk("24px", "24px")}${sk("62%", "14px")}</div>`)}
           </div>
-          ${sk("100%", "38px")}
         </div>
       </aside>
     </div>
   </div>
 `;
 
-const renderPracticeSkeleton = ({ immersive = false } = {}) => `
+const renderQboxSk = (pillW = "76px", footBtnW = "92px", hasMidPill = true, flex1 = false) => `
+  <section class="qs-sk-qbox"${flex1 ? ' style="flex:1;"' : ""}>
+    <div class="qs-sk-qbox-inner">
+      <div class="qs-sk-row qs-sk-row--between">${sk(pillW, "22px", "qs-sk--pill")}<div class="qs-sk-row">${sk("58px", "26px")}${sk("58px", "26px")}</div></div>
+      <div class="qs-sk-col" style="gap:9px;">${sk("92%", "20px")}${sk("70%", "20px")}</div>
+      <div class="qs-sk-col" style="gap:10px;">
+        ${repeat(4, (i) => `<div class="qs-sk-opt-item">${sk("24px", "24px", "qs-sk--circle")}${sk(`${70 - i * 6}%`, "15px")}</div>`)}
+      </div>
+      <div class="qs-sk-row qs-sk-row--between" style="margin-top:auto;padding-top:12px;">${sk(footBtnW, "34px")}${hasMidPill ? sk("88px", "22px", "qs-sk--pill") : ""}${sk(footBtnW, "34px")}</div>
+    </div>
+  </section>
+`;
+
+const renderPracticeSkeleton = ({ immersive = false, asideCollapsed = false } = {}) => `
   <div class="qs-sk-practice${immersive ? " qs-sk-practice--imm" : ""}">
     <div class="qs-sk-practice-bar">
       <div class="qs-sk-row">${sk("120px", "28px")}${sk("86px", "28px", "qs-sk--pill qs-sk-hide-sm")}</div>
       <div class="qs-sk-row">${sk("148px", "8px", "qs-sk--pill")}${sk("46px", "14px")}</div>
       <div class="qs-sk-row qs-sk-hide-sm" style="justify-content:flex-end;">${sk("72px", "28px")}${sk("72px", "28px")}</div>
     </div>
-    ${immersive ? `
-      <section class="qs-sk-qbox" style="flex:1;">
-        <div class="qs-sk-qbox-inner">
-          <div class="qs-sk-row qs-sk-row--between">${sk("78px", "22px", "qs-sk--pill")}<div class="qs-sk-row">${sk("60px", "26px")}${sk("60px", "26px")}</div></div>
-          <div class="qs-sk-col" style="gap:9px;margin:6px 0 8px;">${sk("92%", "20px")}${sk("74%", "20px")}</div>
-          <div class="qs-sk-col" style="gap:10px;">
-            ${repeat(4, (i) => `<div class="qs-sk-opt-item">${sk("24px", "24px", "qs-sk--circle")}${sk(`${68 - i * 6}%`, "16px")}</div>`)}
-          </div>
-          <div class="qs-sk-row qs-sk-row--between" style="margin-top:auto;padding-top:14px;">${sk("96px", "36px")}${sk("110px", "24px", "qs-sk--pill")}${sk("96px", "36px")}</div>
-        </div>
-      </section>
-    ` : `
+    ${immersive || asideCollapsed ? renderQboxSk("78px", "96px", true, true) : `
       <div class="qs-sk-practice-layout">
-        <section class="qs-sk-qbox">
-          <div class="qs-sk-qbox-inner">
-            <div class="qs-sk-row qs-sk-row--between">${sk("76px", "22px", "qs-sk--pill")}<div class="qs-sk-row">${sk("58px", "26px")}${sk("58px", "26px")}</div></div>
-            <div class="qs-sk-col" style="gap:9px;margin:4px 0 6px;">${sk("94%", "19px")}${sk("70%", "19px")}</div>
-            <div class="qs-sk-col" style="gap:10px;">
-              ${repeat(4, (i) => `<div class="qs-sk-opt-item">${sk("24px", "24px", "qs-sk--circle")}${sk(`${72 - i * 7}%`, "15px")}</div>`)}
-            </div>
-            <div class="qs-sk-row qs-sk-row--between" style="margin-top:auto;padding-top:12px;">${sk("92px", "34px")}${sk("84px", "22px", "qs-sk--pill")}${sk("92px", "34px")}</div>
-          </div>
-        </section>
+        ${renderQboxSk("76px", "92px", true, false)}
         <aside class="qs-sk-pane qs-sk-hide-md">
           <div class="qs-sk-pane-head">${sk("100%", "30px")}</div>
           <div class="qs-sk-pane-body">
@@ -96,23 +94,14 @@ const renderPracticeSkeleton = ({ immersive = false } = {}) => `
   </div>
 `;
 
-const renderExamsSkeleton = ({ examId = "" } = {}) => examId ? `
+const renderExamsSkeleton = ({ examId = "", viewMode = "list" } = {}) => examId ? `
   <div class="qs-sk-exam-room">
-    <section class="qs-sk-qbox">
-      <div class="qs-sk-qbox-inner">
-        <div class="qs-sk-row qs-sk-row--between">${sk("92px", "24px", "qs-sk--pill")}${sk("76px", "22px")}</div>
-        <div class="qs-sk-col" style="gap:9px;">${sk("90%", "20px")}${sk("66%", "20px")}</div>
-        <div class="qs-sk-col" style="gap:10px;">
-          ${repeat(4, (i) => `<div class="qs-sk-opt-item">${sk("24px", "24px", "qs-sk--circle")}${sk(`${70 - i * 6}%`, "15px")}</div>`)}
-        </div>
-        <div class="qs-sk-row qs-sk-row--between" style="margin-top:auto;padding-top:12px;">${sk("88px", "34px")}${sk("88px", "34px")}</div>
-      </div>
-    </section>
+    ${renderQboxSk("92px", "88px", false, false)}
     <aside class="qs-sk-pane qs-sk-hide-md">
       <div class="qs-sk-pane-head">${sk("96px", "18px")}${sk("72px", "26px", "qs-sk--pill")}</div>
       <div class="qs-sk-pane-body">
         ${sk("100%", "44px")}
-        <div class="qs-sk-sheet-grid">${repeat(24, () => sk("100%", "32px"))}</div>
+        <div class="qs-sk-sheet-grid qs-sk-sheet-grid--5">${repeat(20, () => sk("100%", "32px"))}</div>
         <div style="margin-top:auto;">${sk("100%", "38px")}</div>
       </div>
     </aside>
@@ -124,16 +113,11 @@ const renderExamsSkeleton = ({ examId = "" } = {}) => examId ? `
       <div class="qs-sk-row qs-sk-hide-sm">${sk("92px", "30px")}${sk("92px", "30px")}</div>
     </div>
     <div class="qs-sk-pane-body">
-      <div class="qs-sk-cards-grid">
-        ${repeat(6, () => `
-          <div class="qs-sk-card qs-sk-col" style="gap:10px;">
-            <div class="qs-sk-row qs-sk-row--between">${sk("66px", "22px", "qs-sk--pill")}${sk("58px", "16px")}</div>
-            ${sk("78%", "18px")}
-            <div class="qs-sk-row">${sk("64px", "13px")}${sk("64px", "13px")}${sk("72px", "13px")}</div>
-            <div class="qs-sk-row qs-sk-row--between" style="padding-top:6px;">${sk("42%", "13px")}${sk("84px", "30px")}</div>
-          </div>
-        `)}
-      </div>
+      ${viewMode === "grid" ? `
+        <div class="qs-sk-cards-grid">${repeat(6, () => `<div class="qs-sk-card qs-sk-col" style="gap:10px;"><div class="qs-sk-row qs-sk-row--between">${sk("66px", "22px", "qs-sk--pill")}${sk("58px", "16px")}</div>${sk("78%", "18px")}<div class="qs-sk-row">${sk("64px", "13px")}${sk("64px", "13px")}${sk("72px", "13px")}</div><div class="qs-sk-row qs-sk-row--between" style="padding-top:6px;">${sk("42%", "13px")}${sk("84px", "30px")}</div></div>`)}</div>
+      ` : `
+        <div class="qs-sk-col" style="gap:10px;">${repeat(5, (i) => `<div class="qs-sk-list-row"><div class="qs-sk-row" style="flex:1;">${sk("64px", "22px", "qs-sk--pill")}<div class="qs-sk-col" style="flex:1;gap:5px;">${sk(`${52 + (i % 3) * 12}%`, "16px")}${sk("38%", "12px")}</div></div>${sk("86px", "30px")}</div>`)}</div>
+      `}
     </div>
   </section>
 `;
@@ -202,10 +186,29 @@ const renderRankingSkeleton = () => `
   </section>
 `;
 
+const renderLearningSkeleton = () => `
+  <section class="qs-sk-pane">
+    <div class="qs-sk-pane-head">
+      <div class="qs-sk-row">${repeat(5, () => sk("72px", "28px"))}</div>
+      ${sk("96px", "28px", "qs-sk-hide-sm")}
+    </div>
+    <div class="qs-sk-pane-body" style="gap:10px;">
+      <div class="qs-sk-row qs-sk-row--wrap">${sk("210px", "32px")}${sk("140px", "32px")}${sk("110px", "32px", "qs-sk-hide-sm")}</div>
+      ${repeat(6, (i) => `
+        <div class="qs-sk-list-row">
+          <div class="qs-sk-row" style="flex:1;">${sk("54px", "22px", "qs-sk--pill")}${sk(`${62 + (i % 3) * 10}%`, "16px")}</div>
+          ${sk("72px", "22px", "qs-sk--pill qs-sk-hide-sm")}
+        </div>
+      `)}
+    </div>
+  </section>
+`;
+
 const renderAccountSkeleton = () => `
   <section class="qs-sk-pane">
     <div class="qs-sk-pane-head">
       <div class="qs-sk-row">${sk("84px", "30px")}${sk("84px", "30px")}${sk("84px", "30px")}</div>
+      ${sk("112px", "14px", "qs-sk-hide-sm")}
     </div>
     <div class="qs-sk-pane-body">
       <div class="qs-sk-account-wrap">
@@ -214,14 +217,11 @@ const renderAccountSkeleton = () => `
             ${sk("56px", "56px", "qs-sk--circle")}
             <div class="qs-sk-col" style="gap:7px;">${sk("136px", "19px")}${sk("180px", "13px")}</div>
           </div>
-          ${sk("88px", "32px", "qs-sk-hide-sm")}
-        </div>
-        <div class="qs-sk-kpi-4" style="grid-template-columns:repeat(3,minmax(0,1fr));">
-          ${repeat(3, () => `<div class="qs-sk-card qs-sk-col" style="gap:6px;">${sk("58%", "12px")}${sk("48%", "24px")}</div>`)}
+          <div class="qs-sk-row qs-sk-hide-sm">${sk("78px", "30px")}${sk("78px", "30px")}</div>
         </div>
         <div class="qs-sk-card qs-sk-col" style="gap:14px;">
-          ${sk("112px", "16px")}
-          ${repeat(4, () => `<div class="qs-sk-row qs-sk-row--between"><div class="qs-sk-col" style="flex:1;gap:5px;">${sk("36%", "14px")}${sk("62%", "12px")}</div>${sk("64px", "28px", "qs-sk--pill")}</div>`)}
+          ${sk("132px", "15px")}
+          ${repeat(5, () => `<div class="qs-sk-row qs-sk-row--between"><div class="qs-sk-col" style="flex:1;gap:5px;">${sk("34%", "14px")}${sk("60%", "12px")}</div>${sk("64px", "28px", "qs-sk--pill")}</div>`)}
         </div>
       </div>
     </div>
@@ -342,11 +342,11 @@ export const renderRouteSkeletonHtml = (route = "banks", params = {}) => {
   const key = String(route || "banks");
   let inner;
   switch (key) {
-    case "banks": inner = renderBanksSkeleton(); break;
-    case "practice": inner = renderPracticeSkeleton({ immersive: Boolean(params.immersive) }); break;
-    case "exams": inner = renderExamsSkeleton({ examId: params.examId || "" }); break;
-    case "search":
-    case "learning": inner = renderListHubSkeleton(6); break;
+    case "banks": inner = renderBanksSkeleton({ viewMode: params.viewMode || "list" }); break;
+    case "practice": inner = renderPracticeSkeleton({ immersive: Boolean(params.immersive), asideCollapsed: Boolean(params.asideCollapsed) }); break;
+    case "exams": inner = renderExamsSkeleton({ examId: params.examId || "", viewMode: params.viewMode || "list" }); break;
+    case "search": inner = renderListHubSkeleton(6); break;
+    case "learning": inner = renderLearningSkeleton(); break;
     case "stats": inner = renderStatsSkeleton(); break;
     case "ranking": inner = renderRankingSkeleton(); break;
     case "account": inner = renderAccountSkeleton(); break;
@@ -413,14 +413,27 @@ export const crossFadeOutSkeleton = (container, prevStage) => {
   if (prefersReducedMotion()) return;
   applyContentReveal(container);
   if (!prevStage || !(prevStage instanceof HTMLElement) || prevStage.isConnected) return;
+  const cs = typeof getComputedStyle === "function" ? getComputedStyle(container) : null;
+  if (cs) {
+    prevStage.style.top = cs.paddingTop;
+    prevStage.style.right = cs.paddingRight;
+    prevStage.style.bottom = cs.paddingBottom;
+    prevStage.style.left = cs.paddingLeft;
+  }
   prevStage.classList.add("is-leaving-overlay");
   prevStage.setAttribute("aria-hidden", "true");
   container.appendChild(prevStage);
   void prevStage.offsetWidth;
   prevStage.classList.add("is-leaving");
-  const removeStage = () => { if (prevStage.parentNode === container) prevStage.remove(); };
-  prevStage.addEventListener("transitionend", removeStage, { once: true });
-  setTimeout(removeStage, 180);
+  const removeStage = (e) => {
+    if (e && e.target !== prevStage) return;
+    if (prevStage.parentNode === container) prevStage.remove();
+  };
+  prevStage.addEventListener("transitionend", removeStage);
+  setTimeout(() => {
+    prevStage.removeEventListener("transitionend", removeStage);
+    if (prevStage.parentNode === container) prevStage.remove();
+  }, 190);
 };
 
 /**

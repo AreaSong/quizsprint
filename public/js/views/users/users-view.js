@@ -93,31 +93,45 @@ export const renderUsersView = async (container, ctx) => {
     if (pRes) regPolicy = { mode: pRes.mode || "open", inviteCode: pRes.inviteCode || "" };
   };
 
-  try { await loadUsers(); }
-  catch (err) {
+  const loadMetaOnly = async () => {
+    const [oRes, pRes] = await Promise.all([
+      apiRequest("/api/admin/orgs", { signal }).catch(() => ({ units: [] })),
+      isAdmin ? apiRequest("/api/admin/registration", { signal }).catch(() => ({ mode: "open", inviteCode: "" })) : Promise.resolve(null)
+    ]);
+    if (signal.aborted) return;
+    if (oRes) orgUnits = oRes.units || [];
+    if (pRes) regPolicy = { mode: pRes.mode || "open", inviteCode: pRes.inviteCode || "" };
+  };
+
+  let accountsLoaded = activeTab === "accounts";
+  try {
+    if (accountsLoaded) await loadUsers();
+    else await loadMetaOnly();
+  } catch (err) {
     if (!signal.aborted) container.innerHTML = renderPaneHtml({ bodyHtml: `<p class="muted-text">${escapeHtml(err.message)}</p>` });
     return;
   }
   if (signal.aborted) return;
 
   const hasSubbarSlot = Boolean(adminSubbarActions);
-  container.innerHTML = buildUsersShellHtml(regPolicy, isAdmin, activeTab, hasSubbarSlot);
+  const stage = document.createElement("div");
+  stage.innerHTML = buildUsersShellHtml(regPolicy, isAdmin, activeTab, hasSubbarSlot);
   if (hasSubbarSlot) {
     adminSubbarActions.innerHTML = buildUsersSubbarActionsHtml();
     onCleanup(() => { adminSubbarActions.innerHTML = ""; });
   }
-  const actionHost = hasSubbarSlot ? adminSubbarActions : container;
+  const actionHost = hasSubbarSlot ? adminSubbarActions : stage;
 
-  const statsEl = container.querySelector("#usr-stats");
-  const tbodyEl = container.querySelector("#usr-tbody");
-  const orgFilterEl = container.querySelector("#usr-org-filter");
-  const batchBarEl = container.querySelector("#usr-batch-bar");
-  const selCountEl = container.querySelector("#usr-sel-count");
-  const checkAllEl = container.querySelector("#usr-check-all");
-  const pagerEl = container.querySelector("#usr-pager");
-  const footEl = container.querySelector("#usr-foot");
-  const kwInput = container.querySelector("#usr-kw");
-  const regChipWrap = container.querySelector("#usr-reg-chip-wrap");
+  const statsEl = stage.querySelector("#usr-stats");
+  const tbodyEl = stage.querySelector("#usr-tbody");
+  const orgFilterEl = stage.querySelector("#usr-org-filter");
+  const batchBarEl = stage.querySelector("#usr-batch-bar");
+  const selCountEl = stage.querySelector("#usr-sel-count");
+  const checkAllEl = stage.querySelector("#usr-check-all");
+  const pagerEl = stage.querySelector("#usr-pager");
+  const footEl = stage.querySelector("#usr-foot");
+  const kwInput = stage.querySelector("#usr-kw");
+  const regChipWrap = stage.querySelector("#usr-reg-chip-wrap");
 
   let currentPageIds = [];
   let kwTimer = null;
@@ -174,29 +188,36 @@ export const renderUsersView = async (container, ctx) => {
   };
 
   const tabPanes = {
-    accounts: container.querySelector("#usr-tab-accounts"),
-    orgs: container.querySelector("#usr-tab-orgs"),
-    invites: container.querySelector("#usr-tab-invites")
+    accounts: stage.querySelector("#usr-tab-accounts"),
+    orgs: stage.querySelector("#usr-tab-orgs"),
+    invites: stage.querySelector("#usr-tab-invites")
   };
   let subTabAc = null;
   onCleanup(() => { subTabAc?.abort(); subTabAc = null; });
 
   const tabMount = {
-    orgs: (el) => mountOrgPanel(el, { onOrgChanged: async () => { await loadUsers(); if (!signal.aborted) { syncOrgFilterMount(); renderListPart(); } } }),
-    invites: (el, tabSignal) => mountSecurityInvitesPanel(el, {
+    orgs: (el, tabSignal, preloadedOrgs = null) => mountOrgPanel(el, {
+      signal: tabSignal,
+      preloadedUnits: preloadedOrgs,
+      isSuperAdmin: isAdmin,
+      onOrgChanged: async () => { await loadUsers(); if (!signal.aborted) { accountsLoaded = true; syncOrgFilterMount(); renderListPart(); } }
+    }),
+    invites: (el, tabSignal, preloadedOrgs = null) => mountSecurityInvitesPanel(el, {
       isSuperAdmin: isAdmin,
       regPolicy,
+      preloadedUnits: preloadedOrgs,
       onRegPolicyChanged: (nextPol) => { regPolicy = nextPol; syncRegChip(); },
       signal: tabSignal
     })
   };
 
-  const switchTab = (next, updateHash = true) => {
+  const switchTab = async (next, updateHash = true) => {
     if (!validTabs.includes(next)) return;
     subTabAc?.abort();
     subTabAc = new AbortController();
     activeTab = next;
-    container.querySelectorAll(".js-usr-tab").forEach((b) => {
+    const scopeRoot = stage.isConnected ? stage : container;
+    scopeRoot.querySelectorAll(".js-usr-tab").forEach((b) => {
       const on = b.dataset.tab === next;
       b.classList.toggle("is-active", on);
       b.classList.toggle("active", on);
@@ -208,22 +229,27 @@ export const renderUsersView = async (container, ctx) => {
       const h = buildHashForRoute("users", next === "accounts" ? {} : { tab: next });
       if (location.hash !== h) history.replaceState(null, "", h);
     }
-    if (tabMount[next]) tabMount[next](tabPanes[next], subTabAc.signal);
+    if (next === "accounts" && !accountsLoaded) {
+      await loadUsers({ withMeta: false }).catch(() => {});
+      if (!signal.aborted) { accountsLoaded = true; renderListPart(); }
+      return;
+    }
+    if (tabMount[next]) await tabMount[next](tabPanes[next], subTabAc.signal);
   };
 
-  container.querySelectorAll(".js-usr-tab").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab), { signal }));
-  regChipWrap?.addEventListener("click", (e) => { if (e.target.closest("#usr-reg-chip")) switchTab("invites"); }, { signal });
+  stage.querySelectorAll(".js-usr-tab").forEach((btn) => btn.addEventListener("click", () => { void switchTab(btn.dataset.tab); }, { signal }));
+  regChipWrap?.addEventListener("click", (e) => { if (e.target.closest("#usr-reg-chip")) void switchTab("invites"); }, { signal });
 
   pagerEl.addEventListener("click", (e) => {
     if (e.target.closest("#usr-pg-prev") && state.page > 1) { state.page -= 1; reloadList(); }
     if (e.target.closest("#usr-pg-next") && state.page < totalPages) { state.page += 1; reloadList(); }
   }, { signal });
-  container.querySelector("#usr-refresh-btn")?.addEventListener("click", async () => {
+  stage.querySelector("#usr-refresh-btn")?.addEventListener("click", async () => {
     await loadUsers();
-    if (!signal.aborted) { syncOrgFilterMount(); syncRegChip(); renderListPart(); showToast("账号列表已刷新", "ok"); }
+    if (!signal.aborted) { accountsLoaded = true; syncOrgFilterMount(); syncRegChip(); renderListPart(); showToast("账号列表已刷新", "ok"); }
   }, { signal });
-  container.querySelector("#usr-role-filter")?.addEventListener("change", (e) => { state.role = e.target.value; state.page = 1; reloadList(); }, { signal });
-  container.querySelector("#usr-page-size")?.addEventListener("change", (e) => { state.pageSize = Number(e.target.value || 30); state.page = 1; reloadList(); }, { signal });
+  stage.querySelector("#usr-role-filter")?.addEventListener("change", (e) => { state.role = e.target.value; state.page = 1; reloadList(); }, { signal });
+  stage.querySelector("#usr-page-size")?.addEventListener("change", (e) => { state.pageSize = Number(e.target.value || 30); state.page = 1; reloadList(); }, { signal });
   const buildUserSuggestItems = () => {
     const out = [];
     for (const u of users) {
@@ -283,7 +309,7 @@ export const renderUsersView = async (container, ctx) => {
     for (const id of currentPageIds) { if (checkAllEl.checked) selectedIds.add(id); else selectedIds.delete(id); }
     syncBatchBar(true);
   }, { signal });
-  container.querySelector("#usr-sel-clear")?.addEventListener("click", () => { selectedIds.clear(); syncBatchBar(true); }, { signal });
+  stage.querySelector("#usr-sel-clear")?.addEventListener("click", () => { selectedIds.clear(); syncBatchBar(true); }, { signal });
   tbodyEl.addEventListener("change", (e) => {
     const chk = e.target.closest(".js-usr-chk");
     if (!chk) return;
@@ -450,10 +476,12 @@ export const renderUsersView = async (container, ctx) => {
     if (e.target.closest(".js-usr-unlock")) return runUserAction(uid, "unlock");
   }, { signal });
 
-  renderListPart();
+  if (accountsLoaded) renderListPart();
   if (footEl) footEl.hidden = activeTab !== "accounts";
   if (activeTab !== "accounts" && tabMount[activeTab]) {
     subTabAc = new AbortController();
-    tabMount[activeTab](tabPanes[activeTab], subTabAc.signal);
+    await tabMount[activeTab](tabPanes[activeTab], subTabAc.signal, orgUnits);
+    if (signal.aborted) return;
   }
+  container.replaceChildren(...stage.children);
 };

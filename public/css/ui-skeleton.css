@@ -6,14 +6,31 @@
 /* 0ms 首帧壳层预同步（在 app.js 接管前消除顶栏错位、沉浸态闪现与子栏高度跳动） */
 html[data-boot-immersive="1"] .app-topbar,
 html[data-boot-immersive="1"] #admin-subbar,
+html[data-boot-immersive="1"] #site-announcement-bar,
 html[data-boot-immersive="1"] .app-footer,
 html[data-boot-immersive="1"] .mobile-tabbar,
 html[data-boot-focus="1"] .top-nav,
 html[data-boot-focus="1"] #go-home,
 html[data-boot-focus="1"] #admin-subbar,
+html[data-boot-focus="1"] #site-announcement-bar,
 html[data-boot-focus="1"] .app-footer,
 html[data-boot-focus="1"] .mobile-tabbar {
   display: none !important;
+}
+html[data-boot-immersive="1"] .app-main {
+  padding: 0;
+  max-width: none;
+  width: 100%;
+}
+html[data-boot-logged-in="1"] #top-msg-btn[hidden],
+html[data-boot-can-admin="super"] #top-todo-btn[hidden] {
+  display: inline-flex !important;
+}
+html[data-boot-route] #user-menu-wrap:empty {
+  width: 96px;
+  height: 30px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 7%, var(--surface-soft));
 }
 html[data-boot-focus="1"] .topbar-inner {
   display: flex;
@@ -92,9 +109,9 @@ html[data-boot-learning="1"] #mobile-learning-tab {
 .qs-sk-stage.is-leaving { opacity: 0; }
 .qs-sk-stage.is-leaving-overlay {
   position: absolute;
-  inset: var(--qs-page-py, 14px) var(--qs-page-px, 24px);
+  inset: 0;
   width: auto;
-  z-index: 2;
+  z-index: 12;
   opacity: 1;
   transition: opacity 140ms var(--ease-smooth, cubic-bezier(0.22, 1, 0.36, 1));
   pointer-events: none;
@@ -269,9 +286,14 @@ html[data-boot-learning="1"] #mobile-learning-tab {
 }
 .qs-sk-practice--imm .qs-sk-qbox-inner { max-width: 900px; }
 .qs-sk-practice--imm .qs-sk-practice-bar {
-  max-width: 900px;
   width: 100%;
-  margin: 0 auto;
+  border-radius: 0;
+  border-left: 0;
+  border-right: 0;
+  border-top: 0;
+}
+.qs-sk-sheet-grid--5 {
+  grid-template-columns: repeat(5, 1fr);
 }
 .qs-sk-opt-item {
   display: flex;
@@ -297,7 +319,7 @@ html[data-boot-learning="1"] #mobile-learning-tab {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr) 268px;
   gap: 14px;
 }
 
@@ -373,8 +395,6 @@ html[data-boot-learning="1"] #mobile-learning-tab {
 }
 .qs-sk-account-wrap {
   width: 100%;
-  max-width: 820px;
-  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -382,12 +402,13 @@ html[data-boot-learning="1"] #mobile-learning-tab {
 
 /* 移动端与中屏自适应单列（不溢出、不挤压、页脚自然沉底） */
 @media (max-width: 1120px) {
-  .qs-sk-banks-duo { grid-template-columns: minmax(0, 1fr) 304px; }
+  .qs-sk-banks-duo { grid-template-columns: minmax(0, 1fr) 312px; }
   .qs-sk-docs { grid-template-columns: 220px minmax(0, 1fr); }
   .qs-sk-docs-toc { display: none; }
 }
 @media (max-width: 960px) {
-  .qs-sk-stage { min-height: 0; }
+  .qs-sk-stage { min-height: 0; flex: none; height: auto; }
+  .qs-sk-stage > .qs-sk-pane { flex: none; height: auto; overflow: visible; }
   .qs-sk-banks-duo,
   .qs-sk-practice-layout,
   .qs-sk-exam-room,
@@ -408,6 +429,7 @@ html[data-boot-learning="1"] #mobile-learning-tab {
   .qs-sk-hide-sm { display: none !important; }
 }
 @media (max-width: 640px) {
+  html[data-boot-can-admin] .appearance-trigger > span:last-child { display: none; }
   .qs-sk-banks-grid,
   .qs-sk-cards-grid { grid-template-columns: 1fr; }
 }

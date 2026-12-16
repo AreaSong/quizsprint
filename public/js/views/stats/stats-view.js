@@ -317,10 +317,13 @@ export const renderStatsView = async (container, ctx = {}) => {
     });
 
     const hmTip = container.querySelector("#hm-day-tip");
-    container.querySelectorAll(".hm-cell[data-hm-tip]").forEach((c) => {
-      c.addEventListener("mouseenter", () => { if (hmTip) hmTip.textContent = c.dataset.hmTip; }, { signal });
-      c.addEventListener("click", () => { if (hmTip) hmTip.textContent = c.dataset.hmTip; }, { signal });
-    });
+    const hmWrap = container.querySelector(".hm-grid") || container;
+    const syncHmTip = (e) => {
+      const cell = e.target.closest?.(".hm-cell[data-hm-tip]");
+      if (cell && hmTip) hmTip.textContent = cell.dataset.hmTip;
+    };
+    hmWrap.addEventListener("pointerover", syncHmTip, { signal });
+    hmWrap.addEventListener("click", syncHmTip, { signal });
 
     bindGoalAndResetEvents();
     bindTrendEvents(slice);

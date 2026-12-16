@@ -4,7 +4,7 @@ import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { bindActionMenus } from "../../ui/menu.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
-import { buildManageShellHtml, buildManageSubbarActionsHtml, buildQuestionListHtml, computeManageMetrics, filterManageQuestions } from "./manage-helpers.js";
+import { buildManageShellHtml, buildManageSubbarActionsHtml, buildQuestionListHtml, computeManageMetrics, filterManageQuestions, renderManageDetailBodyHtml } from "./manage-helpers.js";
 import { openBankQualityModal } from "./manage-quality-modal.js";
 import { openQuestionEditorModal } from "./question-editor-modal.js";
 
@@ -311,7 +311,26 @@ export const renderManageView = async (container, ctx) => {
     if (kwInput) kwInput.value = "";
     renderListPart();
   }, { signal });
-  expandBtn?.addEventListener("click", () => { state.expandedAll = !state.expandedAll; renderListPart(); }, { signal });
+  const hydrateManageDetail = (detailsEl) => {
+    const slot = detailsEl?.querySelector?.(".js-manage-detail-slot");
+    if (!slot) return;
+    const qid = detailsEl.dataset.qid;
+    const target = questions.find((q) => q.id === qid);
+    if (!target) return;
+    slot.outerHTML = renderManageDetailBodyHtml(target, state.keyword, isAdmin);
+  };
+  listEl?.addEventListener("toggle", (e) => {
+    const detailsEl = e.target;
+    if (detailsEl?.matches?.("details.manage-item") && detailsEl.open) hydrateManageDetail(detailsEl);
+  }, { capture: true, signal });
+  expandBtn?.addEventListener("click", () => {
+    state.expandedAll = !state.expandedAll;
+    listEl?.querySelectorAll("details.manage-item").forEach((d) => {
+      if (state.expandedAll) hydrateManageDetail(d);
+      d.open = state.expandedAll;
+    });
+    expandBtn.textContent = state.expandedAll ? "全部收起" : "全部展开";
+  }, { signal });
   container.querySelector("#btn-sel-all-filtered")?.addEventListener("click", () => {
     currentFiltered.forEach(({ q }) => state.selectedIds.add(q.id));
     showToast(`已选中全部匹配结果（${currentFiltered.length} 题）`, "ok");

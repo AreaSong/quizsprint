@@ -333,7 +333,7 @@ export const renderMessagesView = async (container, ctx) => {
   if (signal.aborted) return;
 
   container.innerHTML = `
-    <div class="view-frame" style="display:grid;grid-template-columns:260px 1fr;gap:12px;height:100%;min-height:0;">
+    <div class="view-frame qs-messages-grid">
       ${renderPaneHtml({
         headHtml: `<strong style="font-size:0.9rem;">消息中心</strong>${canAdminSend ? '<button type="button" id="msg-admin-send" class="qs-btn qs-btn--primary qs-btn--sm">发通知</button>' : ""}`,
         bodyId: "msg-side-list",

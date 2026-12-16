@@ -35,6 +35,7 @@ const getCacheRules = [
   [/^\/api\/user\/learning-items$/, 20000, 180000],
   [/^\/api\/user\/submissions$/, 30000, 300000],
   [/^\/api\/site\/info$/, 20000, 180000],
+  [/^\/api\/site\/changelog$/, 60000, 300000],
   [/^\/api\/docs\/tree(\?.*)?$/, 60000, 300000],
   [/^\/api\/docs\/page(\?.*)?$/, 60000, 300000],
   [/^\/api\/admin\/(users|registration|backups|system\/status|db\/stats|routes)$/, 20000, 180000],

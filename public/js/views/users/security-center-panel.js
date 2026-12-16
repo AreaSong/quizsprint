@@ -285,8 +285,11 @@ export const mountSecurityCenterPanel = async (host, { signal, onNavigate, prese
     ruleFilter = btn.dataset.rf;
     renderRules();
   }, { signal });
-  iprKw?.addEventListener("input", renderRules, { signal });
-  iprKw?.addEventListener("keydown", (e) => { if (e.key === "Escape" && iprKw.value) { e.preventDefault(); iprKw.value = ""; iprSuggest?.syncClear(); renderRules(); } }, { signal });
+  let iprKwTimer = null;
+  let evKwTimer = null;
+  if (signal) signal.addEventListener("abort", () => { clearTimeout(iprKwTimer); clearTimeout(evKwTimer); }, { once: true });
+  iprKw?.addEventListener("input", () => { clearTimeout(iprKwTimer); iprKwTimer = setTimeout(renderRules, 140); }, { signal });
+  iprKw?.addEventListener("keydown", (e) => { if (e.key === "Escape" && iprKw.value) { e.preventDefault(); clearTimeout(iprKwTimer); iprKw.value = ""; iprSuggest?.syncClear(); renderRules(); } }, { signal });
 
   host.querySelector("#sec-ipr-form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -387,8 +390,8 @@ export const mountSecurityCenterPanel = async (host, { signal, onNavigate, prese
     evSeverity = btn.dataset.ef;
     renderEventsLocal();
   }, { signal });
-  evKw?.addEventListener("input", renderEventsLocal, { signal });
-  evKw?.addEventListener("keydown", (e) => { if (e.key === "Escape" && evKw.value) { e.preventDefault(); evKw.value = ""; renderEventsLocal(); } }, { signal });
+  evKw?.addEventListener("input", () => { clearTimeout(evKwTimer); evKwTimer = setTimeout(renderEventsLocal, 140); }, { signal });
+  evKw?.addEventListener("keydown", (e) => { if (e.key === "Escape" && evKw.value) { e.preventDefault(); clearTimeout(evKwTimer); evKw.value = ""; renderEventsLocal(); } }, { signal });
   host.querySelector("#sp-pane-policy")?.addEventListener("click", (e) => {
     const goBtn = e.target.closest(".js-sec-base-go");
     if (goBtn?.dataset.navRoute) onNavigate?.(goBtn.dataset.navRoute);

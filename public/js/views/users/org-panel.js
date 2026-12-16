@@ -25,78 +25,80 @@ const openManagersModal = async (unit, candidates, onSaved) => {
   for (const m of (unit.managers || [])) {
     if (!merged.some((c) => c.id === m.id)) merged.push(m);
   }
-  let kw = "";
 
-  const renderBody = () => {
-    const q = kw.trim().toLowerCase();
-    const visible = merged.filter((u) => !q || `${u.username} ${u.nickname} ${u.groupName || ""}`.toLowerCase().includes(q));
-    backdrop.innerHTML = `
-      <div class="modal-card modal-shell" style="max-width:520px;">
-        <div class="modal-head">
-          <h3>指派管理员 · ${escapeHtml(unit.name)}</h3>
-          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" id="om-close">取消</button>
+  backdrop.innerHTML = `
+    <div class="modal-card modal-shell" style="max-width:520px;">
+      <div class="modal-head">
+        <h3>指派管理员 · ${escapeHtml(unit.name)}</h3>
+        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" id="om-close">取消</button>
+      </div>
+      <div class="modal-body stack-form">
+        <div class="muted-text" style="font-size:0.78rem;">路径：${escapeHtml(unit.pathLabel || unit.name)}（可不选、单选或多选；允许一人兼管多个组织）</div>
+        <div class="row-gap">
+          <input id="om-kw" type="search" placeholder="搜索用户名、昵称或班级..." style="flex:1;">
+          <span class="qs-tag qs-tag--ok">已选 <span id="om-cnt">${selected.size}</span> 人</span>
         </div>
-        <div class="modal-body stack-form">
-          <div class="muted-text" style="font-size:0.78rem;">路径：${escapeHtml(unit.pathLabel || unit.name)}（可不选、单选或多选；允许一人兼管多个组织）</div>
-          <div class="row-gap">
-            <input id="om-kw" type="search" value="${escapeHtml(kw)}" placeholder="搜索用户名、昵称或班级..." style="flex:1;">
-            <span class="qs-tag qs-tag--ok">已选 <span id="om-cnt">${selected.size}</span> 人</span>
-          </div>
-          <div id="om-list" class="org-picker-box" style="max-height:280px;">
-            ${visible.length ? visible.map((u) => `
-              <label class="org-picker-item">
-                ${renderCheckboxHtml({ bare: true, inputClass: "manage-chk js-om-chk", value: u.id, checked: selected.has(u.id) })}
-                <strong>${escapeHtml(u.nickname || u.username)}</strong>
-                <code>${escapeHtml(u.username)}</code>
-                ${u.groupName ? `<span class="qs-tag">${escapeHtml(u.groupName)}</span>` : ""}
-                ${u.role === "admin" ? '<span class="qs-tag qs-tag--warn">超管</span>' : ""}
-              </label>
-            `).join("") : '<div class="muted-text" style="padding:10px;">无匹配账号</div>'}
-          </div>
-        </div>
-        <div class="modal-foot">
-          <button type="button" id="om-clear" class="qs-btn qs-btn--ghost qs-btn--sm">清空（不指定）</button>
-          <div class="row-gap" style="gap:6px;">
-            <button type="button" id="om-cancel" class="qs-btn qs-btn--ghost qs-btn--sm">取消</button>
-            <button type="button" id="om-save" class="qs-btn qs-btn--primary qs-btn--sm">保存指派</button>
-          </div>
+        <div id="om-list" class="org-picker-box" style="max-height:280px;"></div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" id="om-clear" class="qs-btn qs-btn--ghost qs-btn--sm">清空（不指定）</button>
+        <div class="row-gap" style="gap:6px;">
+          <button type="button" id="om-cancel" class="qs-btn qs-btn--ghost qs-btn--sm">取消</button>
+          <button type="button" id="om-save" class="qs-btn qs-btn--primary qs-btn--sm">保存指派</button>
         </div>
       </div>
-    `;
-    backdrop.querySelector("#om-close").addEventListener("click", close);
-    backdrop.querySelector("#om-cancel").addEventListener("click", close);
-    backdrop.querySelector("#om-kw").addEventListener("input", (e) => {
-      kw = e.target.value;
-      const pos = e.target.selectionStart || kw.length;
-      renderBody();
-      const inp = backdrop.querySelector("#om-kw");
-      if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
-    });
-    backdrop.querySelectorAll(".js-om-chk").forEach((chk) => chk.addEventListener("change", () => {
-      if (chk.checked) selected.add(chk.value);
-      else selected.delete(chk.value);
-      const cntEl = backdrop.querySelector("#om-cnt");
-      if (cntEl) cntEl.textContent = String(selected.size);
-    }));
-    backdrop.querySelector("#om-clear").addEventListener("click", () => {
-      selected.clear();
-      backdrop.querySelectorAll(".js-om-chk").forEach((c) => { c.checked = false; });
-      const cntEl = backdrop.querySelector("#om-cnt");
-      if (cntEl) cntEl.textContent = "0";
-    });
-    backdrop.querySelector("#om-save").addEventListener("click", async () => {
-      try {
-        await apiRequest(`/api/admin/orgs/${encodeURIComponent(unit.id)}/managers`, {
-          method: "PUT",
-          body: JSON.stringify({ userIds: [...selected] })
-        });
-        close();
-        showToast("管理员指派已保存", "ok");
-        await onSaved?.();
-      } catch (err) { showToast(err.message, "bad"); }
-    });
+    </div>
+  `;
+
+  const listEl = backdrop.querySelector("#om-list");
+  const cntEl = backdrop.querySelector("#om-cnt");
+  const kwEl = backdrop.querySelector("#om-kw");
+  let kwTimer = null;
+
+  const renderList = () => {
+    const q = String(kwEl?.value || "").trim().toLowerCase();
+    const visible = merged.filter((u) => !q || `${u.username} ${u.nickname} ${u.groupName || ""}`.toLowerCase().includes(q));
+    listEl.innerHTML = visible.length ? visible.map((u) => `
+      <label class="org-picker-item">
+        ${renderCheckboxHtml({ bare: true, inputClass: "manage-chk js-om-chk", value: u.id, checked: selected.has(u.id) })}
+        <strong>${escapeHtml(u.nickname || u.username)}</strong>
+        <code>${escapeHtml(u.username)}</code>
+        ${u.groupName ? `<span class="qs-tag">${escapeHtml(u.groupName)}</span>` : ""}
+        ${u.role === "admin" ? '<span class="qs-tag qs-tag--warn">超管</span>' : ""}
+      </label>
+    `).join("") : '<div class="muted-text" style="padding:10px;">无匹配账号</div>';
   };
-  renderBody();
+
+  backdrop.querySelector("#om-close").addEventListener("click", close);
+  backdrop.querySelector("#om-cancel").addEventListener("click", close);
+  kwEl.addEventListener("input", () => {
+    clearTimeout(kwTimer);
+    kwTimer = setTimeout(renderList, 140);
+  });
+  listEl.addEventListener("change", (e) => {
+    const chk = e.target.closest(".js-om-chk");
+    if (!chk) return;
+    if (chk.checked) selected.add(chk.value);
+    else selected.delete(chk.value);
+    if (cntEl) cntEl.textContent = String(selected.size);
+  });
+  backdrop.querySelector("#om-clear").addEventListener("click", () => {
+    selected.clear();
+    listEl.querySelectorAll(".js-om-chk").forEach((c) => { c.checked = false; });
+    if (cntEl) cntEl.textContent = "0";
+  });
+  backdrop.querySelector("#om-save").addEventListener("click", async () => {
+    try {
+      await apiRequest(`/api/admin/orgs/${encodeURIComponent(unit.id)}/managers`, {
+        method: "PUT",
+        body: JSON.stringify({ userIds: [...selected] })
+      });
+      close();
+      showToast("管理员指派已保存", "ok");
+      await onSaved?.();
+    } catch (err) { showToast(err.message, "bad"); }
+  });
+  renderList();
 };
 
 const renderOrgRowsHtml = (ordered) => {
@@ -140,24 +142,28 @@ const renderOrgRowsHtml = (ordered) => {
 };
 
 /** 挂载「组织架构（学院 → 专业 → 年级 → 班级 + 多级管理员 + 无限画布架构图）」面板 */
-export const mountOrgPanel = async (host, { onOrgChanged } = {}) => {
+export const mountOrgPanel = async (host, { onOrgChanged, signal, preloadedUnits = null, isSuperAdmin: preloadedSuper = false } = {}) => {
   if (!host) return;
-  let units = [];
-  let isSuperAdmin = false;
+  let units = Array.isArray(preloadedUnits) ? preloadedUnits : [];
+  let isSuperAdmin = Boolean(preloadedSuper);
   let candidates = [];
   let displayMode = (typeof window !== "undefined" && window.innerWidth <= 860)
     ? "list"
     : (storageGet("qs_org_view_mode") === "graph" ? "graph" : "list");
   const graphState = createOrgGraphState();
   let cleanupGraph = null;
+  if (signal) signal.addEventListener("abort", () => { cleanupGraph?.(); cleanupGraph = null; }, { once: true });
 
-  const reload = async () => {
+  const reload = async ({ usePreloaded = false } = {}) => {
     const [orgRes, candRes] = await Promise.all([
-      apiRequest("/api/admin/orgs", { fresh: true }),
-      apiRequest("/api/admin/orgs/candidates", { fresh: true }).catch(() => ({ users: [] }))
+      usePreloaded && Array.isArray(preloadedUnits)
+        ? Promise.resolve({ units: preloadedUnits, isSuperAdmin: preloadedSuper })
+        : apiRequest("/api/admin/orgs", { fresh: true, signal }),
+      apiRequest("/api/admin/orgs/candidates", { fresh: true, signal }).catch(() => ({ users: [] }))
     ]);
+    if (signal?.aborted) return;
     units = orgRes.units || [];
-    isSuperAdmin = Boolean(orgRes.isSuperAdmin);
+    isSuperAdmin = Boolean(orgRes.isSuperAdmin ?? isSuperAdmin);
     candidates = candRes.users || [];
     render();
   };
@@ -315,6 +321,6 @@ export const mountOrgPanel = async (host, { onOrgChanged } = {}) => {
     });
   };
 
-  try { await reload(); }
-  catch (err) { host.innerHTML = `<p class="muted-text">${escapeHtml(err.message)}</p>`; }
+  try { await reload({ usePreloaded: true }); }
+  catch (err) { if (!signal?.aborted) host.innerHTML = `<p class="muted-text">${escapeHtml(err.message)}</p>`; }
 };

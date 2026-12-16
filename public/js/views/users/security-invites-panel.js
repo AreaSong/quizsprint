@@ -123,18 +123,18 @@ const buildShareText = (inv) => {
 };
 
 /** 挂载管理后台「注册门禁与多邀请码」面板（含门禁联动提示、快捷有效期、发群话术、用量条与筛选） */
-export const mountSecurityInvitesPanel = async (host, { isSuperAdmin = false, regPolicy = null, onRegPolicyChanged, signal } = {}) => {
+export const mountSecurityInvitesPanel = async (host, { isSuperAdmin = false, regPolicy = null, preloadedUnits = null, onRegPolicyChanged, signal } = {}) => {
   if (!host) return;
-  const orgRes = await fetchOrgsTree({ admin: true, fresh: true });
+  const [orgRes, fetchedReg] = await Promise.all([
+    Array.isArray(preloadedUnits)
+      ? Promise.resolve({ units: preloadedUnits, isSuperAdmin })
+      : fetchOrgsTree({ admin: true, fresh: true }),
+    (isSuperAdmin && !regPolicy) ? apiRequest("/api/admin/registration", { signal }).catch(() => null) : Promise.resolve(null)
+  ]);
   if (signal?.aborted) return;
   const orgUnits = orgRes.units || [];
   const isSuper = Boolean(isSuperAdmin || orgRes.isSuperAdmin);
-  let curRegPolicy = regPolicy || { mode: "open", inviteCode: "" };
-  if (isSuper && !regPolicy) {
-    const fetched = await apiRequest("/api/admin/registration", { signal }).catch(() => null);
-    if (signal?.aborted) return;
-    if (fetched) curRegPolicy = { mode: fetched.mode || "open", inviteCode: fetched.inviteCode || "" };
-  }
+  let curRegPolicy = regPolicy || (fetchedReg ? { mode: fetchedReg.mode || "open", inviteCode: fetchedReg.inviteCode || "" } : { mode: "open", inviteCode: "" });
   let selectedMode = curRegPolicy.mode || "open";
   let allInvites = [];
   let filterStatus = "all"; // all | active | inactive

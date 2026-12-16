@@ -117,12 +117,30 @@ export const bindAndRestoreExamInputs = (container, questions, answers, persistD
       persistDraft();
     });
   });
+  let fillPersistTimer = null;
+  const flushFillPersist = () => {
+    if (!fillPersistTimer) return;
+    clearTimeout(fillPersistTimer);
+    fillPersistTimer = null;
+    window.removeEventListener("pagehide", flushFillPersist);
+    persistDraft();
+  };
+  const scheduleFillPersist = () => {
+    clearTimeout(fillPersistTimer);
+    window.addEventListener("pagehide", flushFillPersist, { once: true });
+    fillPersistTimer = setTimeout(() => {
+      fillPersistTimer = null;
+      window.removeEventListener("pagehide", flushFillPersist);
+      persistDraft();
+    }, 180);
+  };
   container.querySelectorAll(".er-fill").forEach((inp) => {
     inp.addEventListener("input", () => {
       const qid = inp.closest("[data-qid]").dataset.qid;
       if (inp.classList.contains("er-essay")) answers[qid] = inp.value.trim() ? [inp.value.trim()] : [];
       else answers[qid] = inp.value.split(inp.classList.contains("er-lines") ? /\r?\n/ : "|").map((s) => s.trim()).filter(Boolean);
-      persistDraft();
+      scheduleFillPersist();
     });
+    inp.addEventListener("blur", flushFillPersist);
   });
 };

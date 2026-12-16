@@ -218,7 +218,7 @@ const openChangeNickDialog = async (ctx) => {
   } catch (err) { showToast(err.message, "bad"); }
 };
 
-const hydrateDailyGoal = async (container, signal) => {
+const hydrateDailyGoal = async (container, signal, preloadedGoal = null) => {
   const descEl = container.querySelector("#acct-goal-desc");
   const enabledEl = container.querySelector("#acct-goal-enabled");
   const fieldsEl = container.querySelector("#acct-goal-fields");
@@ -257,9 +257,8 @@ const hydrateDailyGoal = async (container, signal) => {
     }
   };
   try {
-    const res = await apiRequest("/api/user/learning-settings", { fresh: true });
+    const g = preloadedGoal || (await apiRequest("/api/user/learning-settings", { fresh: true, signal }))?.dailyGoal || {};
     if (signal.aborted) return;
-    const g = res.dailyGoal || {};
     qEl.value = String(g.questions || 30);
     mEl.value = String(g.minutes || 30);
     syncGoalUi(g);
@@ -280,7 +279,7 @@ const hydrateDailyGoal = async (container, signal) => {
   }, { signal });
 };
 
-const bindProfileTab = (container, ctx, signal) => {
+const bindProfileTab = (container, ctx, signal, preloadedGoal = null) => {
   const avatarFile = container.querySelector("#acct-avatar-file");
   const pickAvatar = () => avatarFile?.click();
   container.querySelector("#acct-avatar-pick")?.addEventListener("click", pickAvatar, { signal });
@@ -357,10 +356,10 @@ const bindProfileTab = (container, ctx, signal) => {
     container.querySelectorAll("[data-clear-streak]").forEach((b) => b.classList.toggle("is-active", Number(b.dataset.clearStreak) === curStreak));
   }, { signal });
 
-  hydrateDailyGoal(container, signal);
+  return hydrateDailyGoal(container, signal, preloadedGoal);
 };
 
-export const renderAccountView = (container, ctx = {}) => {
+export const renderAccountView = async (container, ctx = {}) => {
   const { signal, onCleanup } = mountViewScope("account");
   const user = getCloudUser();
   if (!user) {
@@ -373,6 +372,8 @@ export const renderAccountView = (container, ctx = {}) => {
   let tabController = null;
   onCleanup(() => tabController?.abort());
 
+  // 离屏构建壳层并等待首屏当前页签数据就绪，避免同步销毁路由骨架后出现“正在读取...”二阶段跳动
+  const stage = document.createElement("div");
   const headHtml = `
     <div class="acct-top-tabs" role="tablist" aria-label="个人中心导航">
       ${ACCT_TABS.map((t) => `<button type="button" class="learn-top-tab ${t.id === activeTab ? "is-active" : ""}" data-acct-tab="${t.id}" role="tab" aria-selected="${t.id === activeTab}">${t.label}</button>`).join("")}
@@ -380,7 +381,7 @@ export const renderAccountView = (container, ctx = {}) => {
     <span class="muted-text" style="font-size:0.75rem;">${escapeHtml(user.nickname || user.username)} · 云端同步</span>
   `;
 
-  container.innerHTML = `
+  stage.innerHTML = `
     ${renderPaneHtml({
       headClass: "learn-top-head",
       headHtml,
@@ -391,37 +392,53 @@ export const renderAccountView = (container, ctx = {}) => {
     <div id="acct-modal" class="modal-backdrop" hidden></div>
   `;
 
-  const renderActiveTab = (tab) => {
+  const paneEl = stage.firstElementChild;
+  const modalEl = stage.querySelector("#acct-modal");
+  let mounted = false;
+  const ensureMounted = () => {
+    if (mounted) return;
+    mounted = true;
+    container.replaceChildren(paneEl, modalEl);
+  };
+
+  const renderActiveTab = async (tab, preloadedGoal = null) => {
     tabController?.abort();
     tabController = new AbortController();
     const tabSignal = tabController.signal;
     activeTab = tab;
     syncAccountUrlTab(tab);
-    container.querySelectorAll("[data-acct-tab]").forEach((btn) => {
+    paneEl.querySelectorAll("[data-acct-tab]").forEach((btn) => {
       const on = btn.dataset.acctTab === tab;
       btn.classList.toggle("is-active", on);
       btn.setAttribute("aria-selected", String(on));
     });
-    const body = container.querySelector("#acct-tab-body");
+    const body = paneEl.querySelector("#acct-tab-body");
     if (!body) return;
     if (tab === "security") {
       body.innerHTML = renderSecurityTabHtml(user, ctx);
-      bindSecurityTab(container, user, ctx, tabSignal);
+      await bindSecurityTab(paneEl, user, ctx, tabSignal);
     } else if (tab === "data") {
+      ensureMounted();
       body.innerHTML = renderDataTabHtml(ctx);
       bindDataTab(container, ctx, tabSignal);
     } else {
       body.innerHTML = renderProfileTabHtml(user, ctx);
-      bindProfileTab(container, ctx, tabSignal);
+      await bindProfileTab(paneEl, ctx, tabSignal, preloadedGoal);
     }
   };
 
-  container.querySelectorAll("[data-acct-tab]").forEach((btn) => {
+  paneEl.querySelectorAll("[data-acct-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const next = btn.dataset.acctTab;
-      if (next && next !== activeTab) renderActiveTab(next);
+      if (next && next !== activeTab) void renderActiveTab(next);
     }, { signal });
   });
 
-  renderActiveTab(activeTab);
+  const preloadedGoal = activeTab === "profile"
+    ? (await apiRequest("/api/user/learning-settings", { signal }).catch(() => null))?.dailyGoal || null
+    : null;
+  if (signal.aborted) return;
+  await renderActiveTab(activeTab, preloadedGoal);
+  if (signal.aborted) return;
+  ensureMounted();
 };

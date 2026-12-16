@@ -106,7 +106,7 @@ const buildShellHtml = (tree) => {
       </aside>
       <main class="docs-main" id="docs-main">
         <div class="docs-article-scroll" id="docs-article-scroll">
-          <div class="docs-loading muted-text">正在加载文档…</div>
+          ${renderDocsArticleSkeletonHtml()}
         </div>
       </main>
       <aside class="docs-toc-rail" aria-label="本页大纲">

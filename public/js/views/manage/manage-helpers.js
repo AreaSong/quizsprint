@@ -11,15 +11,18 @@ export const normalizeQuestionKey = (t) => String(t || "").replace(/[\s\p{P}]/gu
 
 export const computeManageMetrics = (questions) => {
   const dupMap = new Map();
+  const keys = [];
   let noAnalysisCount = 0;
   for (const q of questions) {
-    const k = `${q.type}\0${normalizeQuestionKey(q.title)}`;
+    const norm = normalizeQuestionKey(q.title);
+    const k = `${q.type}\0${norm}`;
+    keys.push(k);
     dupMap.set(k, (dupMap.get(k) || 0) + 1);
     if (!String(q.analysis || "").trim()) noAnalysisCount += 1;
   }
   let dupCount = 0;
-  for (const q of questions) {
-    if ((dupMap.get(`${q.type}\0${normalizeQuestionKey(q.title)}`) || 0) >= 2) dupCount += 1;
+  for (const k of keys) {
+    if ((dupMap.get(k) || 0) >= 2) dupCount += 1;
   }
   return { dupMap, dupCount, noAnalysisCount };
 };
@@ -32,7 +35,11 @@ export const filterManageQuestions = (questions, state, dupMap) => {
     const seq = i + 1;
     if (state.type && String(q.type) !== state.type) continue;
     if (state.chapter && q.chapter !== state.chapter) continue;
-    if (state.dupOnly && (dupMap.get(`${q.type}\0${normalizeQuestionKey(q.title)}`) || 0) < 2) continue;
+    let normKey = "";
+    if (state.dupOnly) {
+      normKey = normalizeQuestionKey(q.title);
+      if ((dupMap.get(`${q.type}\0${normKey}`) || 0) < 2) continue;
+    }
     if (state.quality === "no_answer") {
       const hasLab = String(q.type) === "9" && q.labSpec && typeof q.labSpec === "object" && Object.keys(q.labSpec).length > 0;
       const hasAns = (q.answers || []).some((a) => String(a ?? "").trim().length > 0);
@@ -47,9 +54,9 @@ export const filterManageQuestions = (questions, state, dupMap) => {
       const hay = `#${seq} ${q.title} ${(q.options || []).join(" ")} ${(q.answers || []).join(" ")} ${q.analysis || ""} ${q.chapter || ""}`.toLowerCase();
       if (!tokens.every((tk) => hay.includes(tk))) continue;
     }
-    filtered.push({ q, seq });
+    filtered.push({ q, seq, normKey });
   }
-  if (state.dupOnly) filtered.sort((a, b) => normalizeQuestionKey(a.q.title).localeCompare(normalizeQuestionKey(b.q.title)));
+  if (state.dupOnly) filtered.sort((a, b) => a.normKey.localeCompare(b.normKey));
   return filtered;
 };
 
@@ -157,7 +164,7 @@ export const buildManageShellHtml = (bank, banks, isAdmin, useSubbarSlot = true)
   `;
 };
 
-const renderManageDetailBodyHtml = (q, kw, isAdmin) => {
+export const renderManageDetailBodyHtml = (q, kw, isAdmin) => {
   const t = String(q.type);
   const ansList = (q.answers || []).map((a) => String(a).trim()).filter(Boolean);
   const ansSet = new Set(ansList);
@@ -260,7 +267,7 @@ export const buildQuestionListHtml = (pageEntries, selectedIds, isAdmin, keyword
             <span class="search-chevron">${iconSvg("chevronRight", 14)}</span>
           </div>
         </summary>
-        ${renderManageDetailBodyHtml(q, keyword, isAdmin)}
+        ${expandedAll ? renderManageDetailBodyHtml(q, keyword, isAdmin) : '<div class="js-manage-detail-slot"></div>'}
       </details>
     `;
   }).join("");
