@@ -59,16 +59,16 @@ export const renderPracticeView = async (container, ctx) => {
   const stopTimer = () => { if (examTimer) clearInterval(examTimer); examTimer = null; };
   const clearKeydown = () => { if (keydownHandler) window.removeEventListener("keydown", keydownHandler); keydownHandler = null; };
   const activeRecordsMap = () => (examSession ? examSession.answers : (mode === "wrong" || mode === "hotWrong" || mode === "crossMix" || mode === "review" ? drillRecords : bankState.records));
-  const computeBodyKey = (q, rec, showAns, isJust = false) => {
+  const computeBodyKey = (q, rec, showAns) => {
     const { st } = resolveQStore(q);
-    return [q.id, listVersion, showAns, Boolean(settings.reciteMode), Boolean(settings.reciteMask), settings.showAnalysis !== false, !examSession && (st.wrongIds || []).includes(q.id), !examSession && (st.fuzzyIds || []).includes(q.id), settings.shuffleOptions, shuffleEpoch, Boolean(examSession), Boolean(examSession?.submitted), Boolean(rec), rec?.correct, (rec?.selected || []).join("\0"), isJust].join("|");
+    return [q.id, listVersion, showAns, Boolean(settings.reciteMode), Boolean(settings.reciteMask), settings.showAnalysis !== false, !examSession && (st.wrongIds || []).includes(q.id), !examSession && (st.fuzzyIds || []).includes(q.id), settings.shuffleOptions, shuffleEpoch, Boolean(examSession), Boolean(examSession?.submitted), Boolean(rec), rec?.correct, (rec?.selected || []).join("\0")].join("|");
   };
   const resolveStoreByQid = (qid) => resolveQStore(listById.get(qid) || list[currentIndex]);
   const notesCtrl = createNotesController({ container, bankId: bank.id, bankState, resolveStoreByQid, getList: () => list, onJump: (idx) => { essayCtrl.flush(); currentIndex = idx; multiDraft.clear(); renderMain(); } });
   const essayCtrl = createEssayController({
     container, bankId: bank.id, bankState, resolveQStore,
     getActiveRecord: (qid) => (examSession ? null : activeRecordsMap()[qid] || null),
-    onSynced: (q) => { if (lastRenderedQid !== q.id) return; const rec = activeRecordsMap()[q.id]; lastBodyKey = computeBodyKey(q, rec, (!examSession && settings.reciteMode) || (examSession ? examSession.submitted : Boolean(rec)), false); }
+    onSynced: (q) => { if (lastRenderedQid !== q.id) return; const rec = activeRecordsMap()[q.id]; lastBodyKey = computeBodyKey(q, rec, (!examSession && settings.reciteMode) || (examSession ? examSession.submitted : Boolean(rec))); }
   });
   const flushOrderIndex = () => { if (orderSaveTimer) { clearTimeout(orderSaveTimer); orderSaveTimer = null; saveBankPracticeState(bank.id, bankState); } };
   const flushPendingNote = () => { notesCtrl.flush(); essayCtrl.flush(); };
@@ -436,10 +436,10 @@ export const renderPracticeView = async (container, ctx) => {
     const headKey = [q.id, currentIndex, list.length, streakBadge, isFav, isMastered, scoreVal, inWrong, canRedo, canCopyAns, canAi].join("|");
     syncQuestionHead(container.querySelector("#p-q-head"), headKey, buildQuestionHeadHtml({ q, currentIndex, total: list.length, examSession, scoreVal, streakBadge, isFav, isMastered, inWrong, canRedo, canCopyAns, canAi }));
     const isJustAns = justAnsweredQid === q.id; justAnsweredQid = null;
-    const bodyKey = computeBodyKey(q, rec, showAnswerNow, isJustAns);
-    if (!forceBody && wasMounted && bodyKey === lastBodyKey) return false;
-    lastBodyKey = bodyKey;
+    const bodyKey = computeBodyKey(q, rec, showAnswerNow);
     const qBodyEl = container.querySelector("#p-q-body");
+    if (!forceBody && wasMounted && bodyKey === lastBodyKey) { qBodyEl?.classList.toggle("is-just-answered", isJustAns); return false; }
+    lastBodyKey = bodyKey;
     if (document.activeElement instanceof HTMLElement && qBodyEl.contains(document.activeElement)) document.activeElement.blur();
     qBodyEl.classList.toggle("is-just-answered", isJustAns);
     qBodyEl.innerHTML = buildQuestionBodyHtml({ q, opts, record: rec, multiDraft, showAnswerNow, bankState: st, examSession, reciteMode: settings.reciteMode, reciteMask: Boolean(settings.reciteMask), showAnalysis: settings.showAnalysis !== false, bankCategory: bank.category, orderItems: isOrderType(q) ? getOrderItems(q) : [], matchState: isMatchType(q) ? getMatchState(q) : null, essayDraft: essayCtrl.getDraft(q.id) });

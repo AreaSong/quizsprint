@@ -3,6 +3,7 @@ import { aiRequest, apiRequest, escapeHtml, LETTERS, showToast } from "../../api
 import { mountViewScope } from "../../core/view-host.js";
 import { bindModalBackdropClose, openFormDialog, openStaticModal } from "../../ui/dialog.js";
 import { bindActionMenus } from "../../ui/menu.js";
+import { animateOutAndHide, showAnimated } from "../../ui/motion.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
 import {
@@ -95,13 +96,12 @@ export const renderImportView = (container, ctx) => {
   const syncSourceBar = () => {
     if (!sourceBar) return;
     if (sourceMode !== "external" || !sourceMeta) {
-      sourceBar.hidden = true;
-      sourceBar.innerHTML = "";
+      animateOutAndHide(sourceBar, { timeoutMs: 120, onDone: () => { if (sourceBar.hidden) sourceBar.innerHTML = ""; } });
       return;
     }
     const extra = sourceMeta.images ? ` · 含 ${sourceMeta.images} 张配图` : "";
     const warnHint = sourceMeta.label.includes("微调") ? ' <span class="muted-text">（修改左侧原文将重新解析）</span>' : "";
-    sourceBar.hidden = false;
+    showAnimated(sourceBar);
     sourceBar.innerHTML = `
       <span class="import-source-text">当前预览来源：<strong>${escapeHtml(sourceMeta.label)}</strong>（${parsed.questions.length} 题${extra}）${warnHint}</span>
       <button type="button" id="imp-exit-external" class="qs-btn qs-btn--ghost qs-btn--sm">切回左侧原文</button>
@@ -117,7 +117,10 @@ export const renderImportView = (container, ctx) => {
     }
   };
 
-  const hideResultBar = () => { if (resultBar) { resultBar.hidden = true; resultBar.innerHTML = ""; } };
+  const hideResultBar = () => {
+    if (!resultBar) return;
+    animateOutAndHide(resultBar, { timeoutMs: 120, onDone: () => { if (resultBar.hidden) resultBar.innerHTML = ""; } });
+  };
 
   const renderPreview = (overrideResult = null, { keepDry = false, meta = undefined, preserveScroll = false } = {}) => {
     if (parseDebounceTimer) { clearTimeout(parseDebounceTimer); parseDebounceTimer = null; }
@@ -451,7 +454,7 @@ export const renderImportView = (container, ctx) => {
       onSelectBank?.(bankEl.value);
       dryReport = null;
       if (resultBar) {
-        resultBar.hidden = false;
+        showAnimated(resultBar);
         resultBar.innerHTML = `
           <span class="import-result-text">✓ ${escapeHtml(res.msg || "导入完成")}</span>
           <div class="row-gap" style="gap:6px;flex:none;">

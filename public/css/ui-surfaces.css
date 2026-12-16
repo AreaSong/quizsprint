@@ -255,8 +255,8 @@ table.data-table tbody tr:last-child td { border-bottom: 0; }
 .cl-rail { border-right: 1px solid var(--line); background: color-mix(in srgb, var(--surface-soft) 52%, var(--surface)); padding: 12px 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
 .cl-rail-group { font-size: 0.7rem; font-weight: 700; color: var(--muted); padding: 4px 8px 2px; letter-spacing: 0.02em; }
 .cl-rail-sep { height: 1px; background: var(--line); margin: 8px 6px; }
-.cl-rail-item { appearance: none; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 8px; padding: 8px 10px 8px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; color: var(--ink); position: relative; transition: background-color 0.14s ease, opacity 0.14s ease; }
-.cl-rail-item::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 99px; background: transparent; transition: background-color 0.14s ease; }
+.cl-rail-item { appearance: none; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 8px; padding: 8px 10px 8px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; color: var(--ink); position: relative; transition: background-color var(--qs-transition), opacity var(--qs-transition); }
+.cl-rail-item::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 99px; background: transparent; transition: background-color var(--qs-transition); }
 .cl-rail-item:hover { background: color-mix(in srgb, var(--surface-soft) 90%, transparent); }
 .cl-rail-item.is-active { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .cl-rail-item.is-active::before { background: var(--accent); }
@@ -271,7 +271,7 @@ table.data-table tbody tr:last-child td { border-bottom: 0; }
 .cl-stage-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; flex: none; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .cl-stage-head strong { font-size: 1.02rem; color: var(--ink); }
 .cl-cat-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: none; }
-.cl-cat-chip { appearance: none; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-soft); color: var(--muted); font: inherit; font-size: 0.74rem; font-weight: 600; cursor: pointer; transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease; }
+.cl-cat-chip { appearance: none; display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-soft); color: var(--muted); font: inherit; font-size: 0.74rem; font-weight: 600; cursor: pointer; transition: background-color var(--qs-transition), border-color var(--qs-transition), color var(--qs-transition); }
 .cl-cat-chip:hover { color: var(--ink); border-color: var(--line-strong); }
 .cl-cat-chip.is-active { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent-fg); }
 .cl-cat-chip.is-feat.is-active { background: color-mix(in srgb, var(--ok) 14%, transparent); border-color: color-mix(in srgb, var(--ok) 45%, transparent); color: var(--ok); }
@@ -288,7 +288,7 @@ table.data-table tbody tr:last-child td { border-bottom: 0; }
 .cl-day-sec { display: flex; flex-direction: column; gap: 6px; }
 .cl-day-label { font-size: 0.76rem; font-weight: 700; color: var(--accent-fg); padding-left: 2px; }
 .cl-tl-track { position: relative; margin-left: 6px; padding-left: 16px; border-left: 1.5px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
-.cl-tl-item { position: relative; border-radius: 9px; transition: background-color 0.14s ease; }
+.cl-tl-item { position: relative; border-radius: 9px; transition: background-color var(--qs-transition); }
 .cl-tl-item[open] { background: color-mix(in srgb, var(--surface-soft) 72%, transparent); }
 .cl-tl-sum { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; cursor: pointer; border-radius: 9px; }
 .cl-tl-sum:hover { background: color-mix(in srgb, var(--surface-soft) 85%, transparent); }
@@ -310,7 +310,7 @@ table.data-table tbody tr:last-child td { border-bottom: 0; }
 .cl-cat-pill.is-fix { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, transparent); background: color-mix(in srgb, var(--bad) 10%, transparent); }
 .cl-tl-hm { font-size: 0.74rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cl-tl-cnt { font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
-.cl-acc-chev { flex: none; color: var(--muted); display: inline-flex; margin-top: 3px; transition: transform 0.16s ease; }
+.cl-acc-chev { flex: none; color: var(--muted); display: inline-flex; margin-top: 3px; transition: transform var(--qs-transition); }
 .cl-tl-item[open] > .cl-tl-sum .cl-acc-chev { transform: rotate(90deg); color: var(--accent-fg); }
 .cl-tl-body { padding: 2px 12px 12px 12px; }
 .cl-tl-ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 0.825rem; line-height: 1.68; color: var(--muted); }
@@ -336,14 +336,14 @@ table.data-table tbody tr:last-child td { border-bottom: 0; }
 .cl-todo-item[open] { background: color-mix(in srgb, var(--surface-soft) 92%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 32%, var(--line)); }
 .cl-todo-item.is-done { opacity: 0.76; }
 .cl-todo-item.is-done .cl-tl-title { text-decoration: line-through; color: var(--muted); font-weight: 500; }
-.cl-todo-box { appearance: none; padding: 0; flex: none; width: 18px; height: 18px; margin-top: 2px; border-radius: 5px; border: 1.5px solid var(--line-strong); background: var(--surface); display: inline-flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 700; color: #fff; cursor: pointer; transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.12s ease; }
+.cl-todo-box { appearance: none; padding: 0; flex: none; width: 18px; height: 18px; margin-top: 2px; border-radius: 5px; border: 1.5px solid var(--line-strong); background: var(--surface); display: inline-flex; align-items: center; justify-content: center; font-size: 0.72rem; font-weight: 700; color: #fff; cursor: pointer; transition: border-color var(--qs-transition), background-color var(--qs-transition), transform var(--qs-dur-instant, 90ms) var(--ease-smooth, ease); }
 .cl-todo-box:hover { border-color: var(--accent); transform: scale(1.06); }
 .cl-todo-box.is-done { border-color: var(--ok); background: var(--ok); }
-.cl-todo-ops { display: inline-flex; align-items: center; gap: 4px; margin-left: 2px; opacity: 0; pointer-events: none; transition: opacity 0.14s ease; }
+.cl-todo-ops { display: inline-flex; align-items: center; gap: 4px; margin-left: 2px; opacity: 0; pointer-events: none; transition: opacity var(--qs-transition); }
 .cl-todo-item:hover .cl-todo-ops, .cl-todo-item:focus-within .cl-todo-ops, .cl-todo-item[open] .cl-todo-ops { opacity: 1; pointer-events: auto; }
 @media (hover: none), (max-width: 720px) { .cl-todo-ops { opacity: 1; pointer-events: auto; } }
 .cl-todo-img-tag { padding: 1px 6px; border-radius: 999px; font-size: 0.68rem; font-weight: 600; color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent); background: color-mix(in srgb, var(--ok) 10%, transparent); }
-.cl-todo-op-btn { appearance: none; border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 6px; height: 22px; padding: 0 6px; font: inherit; font-size: 0.7rem; font-weight: 600; cursor: pointer; line-height: 1; transition: color 0.14s ease, border-color 0.14s ease, background-color 0.14s ease; }
+.cl-todo-op-btn { appearance: none; border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 6px; height: 22px; padding: 0 6px; font: inherit; font-size: 0.7rem; font-weight: 600; cursor: pointer; line-height: 1; transition: color var(--qs-transition), border-color var(--qs-transition), background-color var(--qs-transition); }
 .cl-todo-op-btn:hover { color: var(--ink); border-color: var(--line-strong); background: var(--surface-soft); }
 .cl-todo-op-btn.is-bad:hover { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: color-mix(in srgb, var(--bad) 10%, transparent); }
 .cl-todo-pri { padding: 1px 6px; border-radius: 999px; font-size: 0.68rem; font-weight: 600; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }

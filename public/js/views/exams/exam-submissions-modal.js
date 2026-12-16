@@ -37,14 +37,24 @@ const formatDetailAnswer = (d) => {
     : (list.join(" | ") || "未作答");
 };
 
+const mountModalCard = (modal, maxWidth, innerHtml) => {
+  let card = modal.querySelector(":scope > .modal-card.modal-shell");
+  if (!card) {
+    modal.innerHTML = `<div class="modal-card modal-shell" style="max-width:${maxWidth}px;"></div>`;
+    card = modal.firstElementChild;
+  } else {
+    card.style.maxWidth = `${maxWidth}px`;
+  }
+  card.innerHTML = innerHtml;
+};
+
 const renderGradeDetail = (modal, { exam, sub, subs, onBack, onSaved, onOpenSub }) => {
   let onlySubj = sub.details.some((d) => d.type === "4" || d.type === "6" || d.needManual);
   const draw = () => {
     const items = onlySubj ? sub.details.filter((d) => d.type === "4" || d.type === "6" || d.needManual) : sub.details;
     const curIdx = subs.findIndex((x) => x.id === sub.id);
     const nextSub = curIdx >= 0 && curIdx + 1 < subs.length ? subs[curIdx + 1] : null;
-    modal.innerHTML = `
-      <div class="modal-card modal-shell" style="max-width:780px;">
+    mountModalCard(modal, 780, `
         <div class="modal-head">
           <h3>阅卷：${escapeHtml(sub.studentName)}（当前 ${sub.score} 分）</h3>
           <div class="row-gap">
@@ -80,8 +90,7 @@ const renderGradeDetail = (modal, { exam, sub, subs, onBack, onSaved, onOpenSub 
               <button type="submit" class="btn primary">保存阅卷</button>
             </div>
           </div>
-        </form>
-      </div>`;
+        </form>`);
     modal.querySelector("#gr-only-subj")?.addEventListener("change", (e) => { onlySubj = e.target.checked; draw(); });
     modal.querySelector("#gr-back").addEventListener("click", onBack);
     modal.querySelectorAll(".js-quick-sc").forEach((b) => b.addEventListener("click", () => {
@@ -235,7 +244,7 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated, signal }) =
   const renderModal = () => {
     subSuggestAc?.abort();
     subSuggestAc = new AbortController();
-    openStaticModal(modal);
+    if (modal.hidden || modal.classList.contains("modal-closing")) openStaticModal(modal);
     const orgNames = [...new Set(subs.map((s) => s.orgPath || s.groupName || "未分配"))];
     const riskSubsCount = subs.filter((s) => (s.riskFlags || []).length > 0).length;
     const filteredSubs = subs.filter((s) => {
@@ -248,8 +257,7 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated, signal }) =
       if (filterKw && !`${s.studentName} ${s.studentNo} ${orgLabel} ${(s.riskFlags || []).join(" ")}`.toLowerCase().includes(filterKw.toLowerCase())) return false;
       return true;
     }).sort((a, b) => (filterStatus === "risk" ? ((b.riskFlags?.length || 0) - (a.riskFlags?.length || 0)) : 0));
-    modal.innerHTML = `
-      <div class="modal-card modal-shell" style="max-width:920px;">
+    mountModalCard(modal, 920, `
         <div class="modal-head">
           <h3>${escapeHtml(exam.title || "")} · 成绩与阅卷 (${subs.length})</h3>
           <div class="row-gap">
@@ -306,8 +314,7 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated, signal }) =
               </table>
             </div>
           `)}
-        </div>
-      </div>`;
+        </div>`);
 
     modal.querySelector("#sub-close").addEventListener("click", closeModal);
     modal.querySelector("#sub-csv").addEventListener("click", () => exportSubmissionsCsv(exam.title || "考试", filteredSubs));
@@ -401,8 +408,7 @@ const renderMySubmissionDetail = (modal, sub, onBack) => {
   const draw = () => {
     const list = onlyWrong ? (sub.details || []).filter((d) => !d.correct) : (sub.details || []);
     const wrongCnt = (sub.details || []).filter((d) => !d.correct).length;
-    modal.innerHTML = `
-      <div class="modal-card modal-shell" style="max-width:760px;">
+    mountModalCard(modal, 760, `
         <div class="modal-head">
           <h3>${escapeHtml(sub.examTitle)} · 得分 ${sub.score}/${sub.totalScore}</h3>
           <div class="row-gap">
@@ -428,8 +434,7 @@ const renderMySubmissionDetail = (modal, sub, onBack) => {
               ${d.comment ? `<div class="badge warn" style="margin-top:6px;">教师评语：${escapeHtml(d.comment)}</div>` : ""}
             </div>
           `).join("") || '<p class="muted-text">没有错题！</p>'}
-        </div>
-      </div>`;
+        </div>`);
     modal.querySelector("#my-sub-back").addEventListener("click", onBack);
     modal.querySelector("#my-sub-only-wrong")?.addEventListener("click", () => { onlyWrong = !onlyWrong; draw(); });
     modal.querySelector("#my-sub-sync-wrong")?.addEventListener("click", async () => {
@@ -453,9 +458,8 @@ export const openMySubmissionsModal = async (modal, targetSubmissionId = "") => 
   const subs = res.submissions || [];
   const closeModal = bindModalBackdropClose(modal, () => { modal.hidden = true; });
   const renderMyList = () => {
-    openStaticModal(modal);
-    modal.innerHTML = `
-      <div class="modal-card modal-shell" style="max-width:720px;">
+    if (modal.hidden || modal.classList.contains("modal-closing")) openStaticModal(modal);
+    mountModalCard(modal, 720, `
         <div class="modal-head"><h3>我的考试成绩单 (${subs.length})</h3><button id="my-sub-close" type="button" class="btn ghost tiny" data-modal-close>关闭</button></div>
         <div class="modal-body">
           <div class="table-wrap">
@@ -474,8 +478,7 @@ export const openMySubmissionsModal = async (modal, targetSubmissionId = "") => 
               </tbody>
             </table>
           </div>
-        </div>
-      </div>`;
+        </div>`);
     modal.querySelector("#my-sub-close").addEventListener("click", closeModal);
     modal.querySelectorAll(".js-my-detail").forEach((b) => b.addEventListener("click", () => {
       const sub = subs.find((x) => x.id === b.dataset.sid);

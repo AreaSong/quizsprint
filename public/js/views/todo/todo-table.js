@@ -4,6 +4,7 @@ import { copyTextSafe } from "../../features/shell/todo-actions.js";
 import { extractTodoShots, TODO_LABEL_MAP, TODO_STATUS_MAP } from "../../features/shell/todo-render.js";
 import { renderCheckboxHtml } from "../../ui/controls.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+import { animateOutAndHide, showAnimated } from "../../ui/motion.js";
 
 const PRI_ORDER = { p0: 0, p1: 1, p2: 2, "": 3 };
 const STATUS_ORDER = { doing: 0, review: 1, todo: 2, backlog: 3, done: 4 };
@@ -25,10 +26,9 @@ const renderLabelPills = (labels) => (labels || []).slice(0, 3).map((l) => {
   return `<span class="qtb-lbl is-${m.tone}">${escapeHtml(m.label)}</span>`;
 }).join("");
 
-const renderBulkBarHtml = (selCount) => (selCount > 0
-  ? `
-    <div class="qtt-bulk-bar" id="qtt-bulk-bar">
-      <strong>已选 ${selCount} 项</strong>
+const renderBulkBarHtml = (selCount) => `
+    <div class="qtt-bulk-bar" id="qtt-bulk-bar"${selCount > 0 ? "" : " hidden"}>
+      <strong id="qtt-bulk-cnt">已选 ${selCount} 项</strong>
       <div class="qtt-bulk-grp">
         <button type="button" class="qtf-icon-btn js-bulk-st" data-st="todo">待办</button>
         <button type="button" class="qtf-icon-btn js-bulk-st" data-st="doing">进行中</button>
@@ -45,8 +45,7 @@ const renderBulkBarHtml = (selCount) => (selCount > 0
       <button type="button" id="qtt-bulk-del" class="qs-btn qs-btn--danger-ghost qs-btn--sm">删除</button>
       <button type="button" id="qtt-bulk-clear" class="qtf-icon-btn" style="margin-left:auto;">取消选择</button>
     </div>
-  `
-  : "");
+  `;
 
 const renderListRowHtml = (it, { q, selectedId, selSet, voteCounts, showGroup = false, showMs = true }) => {
   const st = TODO_STATUS_MAP[it.status] || TODO_STATUS_MAP.todo;
@@ -210,9 +209,34 @@ export const bindUnifiedListEvents = ({ scrollEl, todoDoc, state, signal, onRere
     onRerender?.();
   }, { signal }));
 
+  const allChecks = [...scrollEl.querySelectorAll(".js-qtt-chk")];
+  const bulkBar = scrollEl.querySelector("#qtt-bulk-bar");
+  const bulkCntEl = scrollEl.querySelector("#qtt-bulk-cnt");
   const qttAll = scrollEl.querySelector("#qtt-all");
+
+  const syncSelectionUi = () => {
+    let selCount = 0;
+    for (const c of allChecks) {
+      const checked = selSet.has(c.dataset.id);
+      if (c.checked !== checked) c.checked = checked;
+      if (checked) selCount += 1;
+      c.closest(".qtp-row, .qtt-tr")?.classList.toggle("is-checked", checked);
+    }
+    if (qttAll) {
+      qttAll.checked = allChecks.length > 0 && selCount === allChecks.length;
+      qttAll.indeterminate = selCount > 0 && selCount < allChecks.length;
+    }
+    if (bulkCntEl) bulkCntEl.textContent = `已选 ${selCount} 项`;
+    if (bulkBar) {
+      if (selCount > 0) {
+        if (bulkBar.hidden || bulkBar.classList.contains("is-leaving")) showAnimated(bulkBar);
+      } else {
+        animateOutAndHide(bulkBar, { timeoutMs: 120 });
+      }
+    }
+  };
+
   if (qttAll) {
-    const allChecks = [...scrollEl.querySelectorAll(".js-qtt-chk")];
     const selCount = allChecks.filter((c) => selSet.has(c.dataset.id)).length;
     qttAll.indeterminate = selCount > 0 && selCount < allChecks.length;
     qttAll.addEventListener("change", (e) => {
@@ -221,16 +245,16 @@ export const bindUnifiedListEvents = ({ scrollEl, todoDoc, state, signal, onRere
         if (chk) selSet.add(c.dataset.id);
         else selSet.delete(c.dataset.id);
       });
-      onRerender?.();
+      syncSelectionUi();
     }, { signal });
   }
 
-  scrollEl.querySelectorAll(".js-qtt-chk").forEach((chk) => {
+  allChecks.forEach((chk) => {
     chk.addEventListener("click", (e) => e.stopPropagation(), { signal });
     chk.addEventListener("change", () => {
       if (chk.checked) selSet.add(chk.dataset.id);
       else selSet.delete(chk.dataset.id);
-      onRerender?.();
+      syncSelectionUi();
     }, { signal });
   });
 
@@ -262,7 +286,7 @@ export const bindUnifiedListEvents = ({ scrollEl, todoDoc, state, signal, onRere
 
   scrollEl.querySelector("#qtt-bulk-clear")?.addEventListener("click", () => {
     selSet.clear();
-    onRerender?.();
+    syncSelectionUi();
   }, { signal });
 
   scrollEl.querySelector("#qtt-bulk-del")?.addEventListener("click", async () => {

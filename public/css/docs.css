@@ -150,7 +150,7 @@
   flex-direction: column;
   gap: 3px;
   color: var(--ink);
-  transition: border-color 0.14s ease, background-color 0.14s ease;
+  transition: border-color var(--qs-transition), background-color var(--qs-transition);
 }
 .docs-hit-item:hover { border-color: var(--accent); background: var(--surface-soft); }
 .docs-hit-sec { font-size: 0.68rem; color: var(--accent-fg); font-weight: 600; }
@@ -207,7 +207,7 @@
   border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
   text-decoration: none;
   vertical-align: baseline;
-  transition: background-color 0.14s ease, border-color 0.14s ease;
+  transition: background-color var(--qs-transition), border-color var(--qs-transition);
 }
 .docs-jump-pill:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); border-color: var(--accent); }
 .docs-jump-arrow { font-size: 0.76rem; opacity: 0.85; }
@@ -291,7 +291,7 @@ html:not([data-color-scheme="dark"]) .docs-shot-frame[data-shot-ready="dark"] .i
   flex-direction: column;
   gap: 3px;
   color: var(--ink);
-  transition: border-color 0.14s ease, background-color 0.14s ease;
+  transition: border-color var(--qs-transition), background-color var(--qs-transition);
 }
 .docs-pager-card.is-next { text-align: right; align-items: flex-end; }
 .docs-pager-card:hover { border-color: var(--accent); background: var(--surface); }

@@ -189,7 +189,7 @@ textarea {
   height: 100%;
   background: var(--accent);
   border-radius: 999px;
-  transition: width 0.25s ease;
+  transition: width var(--qs-dur-slow, 280ms) var(--ease-smooth, ease);
 }
 
 .table-wrap { overflow-x: auto; }

@@ -1,6 +1,6 @@
 import { escapeHtml } from "../../api.js";
 import { applyFloatingMotion, computeFloatingPos } from "../../ui/floating.js";
-import { showAnimated } from "../../ui/motion.js";
+import { animateOutAndHide, showAnimated } from "../../ui/motion.js";
 import { iconSvg } from "../../ui/icons.js";
 import { ORG_TYPE_BADGE } from "../../ui/org-picker.js";
 import { countDescendants, TYPE_ACCENT } from "./org-graph-layout.js";
@@ -220,7 +220,7 @@ export const showGraphContextMenu = (menuEl, stageEl, { clientX, clientY, unit }
   ].filter(Boolean);
 
   if (!items.length) {
-    menuEl.hidden = true;
+    animateOutAndHide(menuEl, { timeoutMs: 120 });
     return;
   }
 

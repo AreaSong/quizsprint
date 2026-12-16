@@ -113,10 +113,10 @@ export const showAnimated = (el, { leavingClass = "is-leaving", enterClass = "",
   if (enterClass) triggerOneShotAnimation(el, enterClass, { timeoutMs });
 };
 
-const runAnimatedExit = (el, { leavingClass = "is-leaving", timeoutMs = 150, finishAction, onDone, win }) => {
+const runAnimatedExit = (el, { kind = "hide", leavingClass = "is-leaving", timeoutMs = 150, finishAction, onDone, win }) => {
   if (!el || typeof el !== "object") { onDone?.(); return false; }
   const existing = pendingLeaveMap.get(el);
-  if (existing && existing.leavingClass === leavingClass) {
+  if (existing && existing.leavingClass === leavingClass && existing.kind === kind) {
     if (typeof onDone === "function") existing.addDone(onDone);
     return true;
   }
@@ -155,7 +155,7 @@ const runAnimatedExit = (el, { leavingClass = "is-leaving", timeoutMs = 150, fin
     el.classList?.remove?.(leavingClass);
   };
   const onEnd = (e) => { if (!e?.target || e.target === el) complete(); };
-  const entry = { leavingClass, cancel, addDone: (cb) => doneCallbacks.push(cb) };
+  const entry = { kind, leavingClass, cancel, addDone: (cb) => doneCallbacks.push(cb) };
 
   pendingLeaveMap.set(el, entry);
   el.classList?.add?.(leavingClass);
@@ -182,6 +182,7 @@ export const animateOutAndHide = (el, { leavingClass = "is-leaving", timeoutMs =
     return false;
   }
   return runAnimatedExit(el, {
+    kind: "hide",
     leavingClass,
     timeoutMs,
     win,
@@ -199,6 +200,7 @@ export const animateOutAndHide = (el, { leavingClass = "is-leaving", timeoutMs =
  */
 export const animateOutAndRemove = (el, { leavingClass = "is-leaving", timeoutMs = 150, onDone, win } = {}) =>
   runAnimatedExit(el, {
+    kind: "remove",
     leavingClass,
     timeoutMs,
     win,
@@ -225,8 +227,9 @@ export const triggerOneShotAnimation = (el, className, { timeoutMs = 240, clearC
   if (className) el.classList?.remove?.(className);
   if (!className || prefersReducedMotion(win)) return false;
 
-  // WHY: 连续快速按键切题或连点收藏时，通过强制读取布局宽度重启动画并即时覆盖旧动画，绝不排队阻塞
-  void el.offsetWidth;
+  // WHY: 连续快速按键切题或连点收藏时，通过强制读取几何矩形重启动画并即时覆盖旧动画（兼容 HTMLElement 与 SVGElement），绝不排队阻塞
+  if (typeof el.getBoundingClientRect === "function") el.getBoundingClientRect();
+  else void el.offsetWidth;
   el.classList?.add?.(className);
 
   let done = false;
@@ -249,23 +252,70 @@ export const triggerOneShotAnimation = (el, className, { timeoutMs = 240, clearC
   return true;
 };
 
-const TAB_BAR_SEL = ".qs-tabs, .qs-seg, .aside-tabs, .learning-hub-bar, .acct-top-tabs, .seg-row";
-const TAB_BTN_SEL = ".qs-tab-btn, .qs-seg-btn, .aside-tab-btn, .learning-hub-pill, .learn-top-tab, .theme-seg-btn";
-const ACTIVE_BTN_SEL = ".qs-tab-btn.is-active, .qs-tab-btn.active, .qs-seg-btn.is-active, .aside-tab-btn.active, .learning-hub-pill.is-active, .learn-top-tab.is-active, .theme-seg-btn.active";
+const TAB_BAR_SEL = ".qs-tabs, .qs-seg, .aside-tabs, .learning-hub-bar, .acct-top-tabs, .learn-top-tabs, .banks-cat-tabs, .seg-row, .stats-micro-tabs, .view-seg";
+const TAB_BTN_SEL = ".qs-tab-btn, .qs-seg-btn, .aside-tab-btn, .learning-hub-pill, .learn-top-tab, .banks-cat-tab, .theme-seg-btn, .stats-micro-btn, .view-seg-btn";
+const ACTIVE_BTN_SEL = ".qs-tab-btn.is-active, .qs-tab-btn.active, .qs-seg-btn.is-active, .aside-tab-btn.active, .learning-hub-pill.is-active, .learn-top-tab.is-active, .banks-cat-tab.is-active, .theme-seg-btn.active, .stats-micro-btn.is-active, .view-seg-btn.active";
+const REMOUNT_BAR_CLASSES = ["qs-tabs", "qs-seg", "aside-tabs", "learning-hub-bar", "acct-top-tabs", "learn-top-tabs", "banks-cat-tabs", "seg-row", "stats-micro-tabs", "view-seg"];
 
-const slideTabIndicator = (bar, prevLeft, prevWidth, nextBtn) => {
+/**
+ * 计算页签/分段指示条在条内坐标系中的目标位置与 GPU 滑移增量（纯函数，免疫点击后水平滚动偏移）。
+ *
+ * @param {number} prevOffsetX - 切换前激活项相对页签条内容左缘的偏移（px）
+ * @param {number} prevWidth - 切换前激活项宽度（px）
+ * @param {number} nextOffsetX - 切换后激活项相对页签条内容左缘的偏移（px）
+ * @param {number} nextWidth - 切换后激活项宽度（px）
+ * @returns {{ x: number, width: number, dx: number, scaleX: number } | null}
+ */
+export const resolveTabSlideMetrics = (prevOffsetX, prevWidth, nextOffsetX, nextWidth) => {
+  const fromX = Math.round(Number(prevOffsetX) || 0);
+  const toX = Math.round(Number(nextOffsetX) || 0);
+  const pw = Number(prevWidth) || 0;
+  const nw = Number(nextWidth) || 0;
+  if (pw <= 0 || nw <= 0) return null;
+  if (Math.abs(toX - fromX) < 3 && Math.abs(nw - pw) < 3) return null;
+  return {
+    x: toX,
+    width: Math.round(nw),
+    dx: fromX - toX,
+    scaleX: Math.max(0.35, Math.min(2.8, pw / Math.max(1, nw)))
+  };
+};
+
+const findLiveTabBar = (bar, { barId, aria, barClass, scope }) => {
+  if (bar?.isConnected) return bar;
+  if (barId) return document.getElementById(barId);
+  const root = scope?.isConnected ? scope : (document.getElementById("app-main") || document);
+  if (aria) {
+    const sel = barClass ? `.${barClass}[aria-label="${CSS.escape(aria)}"]` : `[aria-label="${CSS.escape(aria)}"]`;
+    const byAria = root.querySelectorAll(sel);
+    if (byAria.length === 1) return byAria[0];
+  }
+  if (barClass) {
+    const byCls = root.querySelectorAll(`.${barClass}`);
+    if (byCls.length === 1) return byCls[0];
+  }
+  return null;
+};
+
+const slideTabIndicator = (bar, prevOffsetX, prevWidth, nextBtn) => {
   if (!bar || !nextBtn || typeof bar.getBoundingClientRect !== "function") return;
+  if (nextBtn.classList?.contains?.("is-on") || nextBtn.classList?.contains?.("is-off")) return;
   const barRect = bar.getBoundingClientRect();
   const nextRect = nextBtn.getBoundingClientRect();
   if (!barRect.width || !nextRect.width) return;
-  const fromX = Math.round(prevLeft - barRect.left + (bar.scrollLeft || 0));
-  const toX = Math.round(nextRect.left - barRect.left + (bar.scrollLeft || 0));
-  if (Math.abs(toX - fromX) < 3 && Math.abs(nextRect.width - prevWidth) < 3) return;
-  const scaleFrom = prevWidth / Math.max(1, nextRect.width);
-  bar.style.setProperty("--qs-ind-x", `${toX}px`);
-  bar.style.setProperty("--qs-ind-w", `${Math.round(nextRect.width)}px`);
-  bar.style.setProperty("--qs-ind-dx", `${fromX - toX}px`);
-  bar.style.setProperty("--qs-ind-sx", String(Math.max(0.35, Math.min(2.8, scaleFrom))));
+  const inset = bar.classList?.contains?.("banks-cat-tabs") ? 10 : 0;
+  const nextOffsetX = nextRect.left - barRect.left - (bar.clientLeft || 0) + (bar.scrollLeft || 0) + inset;
+  const metrics = resolveTabSlideMetrics(
+    prevOffsetX + inset,
+    Math.max(12, prevWidth - inset * 2),
+    nextOffsetX,
+    Math.max(12, nextRect.width - inset * 2)
+  );
+  if (!metrics) return;
+  bar.style.setProperty("--qs-ind-x", `${metrics.x}px`);
+  bar.style.setProperty("--qs-ind-w", `${metrics.width}px`);
+  bar.style.setProperty("--qs-ind-dx", `${metrics.dx}px`);
+  bar.style.setProperty("--qs-ind-sx", String(metrics.scaleX));
   triggerOneShotAnimation(bar, "is-tab-sliding", { timeoutMs: 210 });
 };
 
@@ -284,18 +334,23 @@ export const initTabMotionEnhancer = () => {
     if (!bar) return;
     const prevActive = bar.querySelector(ACTIVE_BTN_SEL);
     if (!prevActive || prevActive === target) return;
+    const barRect = bar.getBoundingClientRect();
     const prevRect = prevActive.getBoundingClientRect();
-    if (!prevRect.width) return;
-    const barId = bar.id || "";
-    const aria = bar.getAttribute("aria-label") || "";
+    if (!barRect.width || !prevRect.width) return;
+    // WHY: 在点击当下即换算为条内 padding-box 坐标并锁定所属容器作用域，避免滚条偏移或模态弹窗内重绘串匹配底层页签
+    const prevOffsetX = prevRect.left - barRect.left - (bar.clientLeft || 0) + (bar.scrollLeft || 0);
+    const meta = {
+      barId: bar.id || "",
+      aria: bar.getAttribute("aria-label") || "",
+      barClass: REMOUNT_BAR_CLASSES.find((c) => bar.classList.contains(c)) || "",
+      scope: bar.closest(".modal-backdrop, .qtf-win, #app-main")
+    };
     requestAnimationFrame(() => {
-      const liveBar = bar.isConnected
-        ? bar
-        : (barId ? document.getElementById(barId) : (aria ? document.querySelector(`[aria-label="${CSS.escape(aria)}"]`) : null));
+      const liveBar = findLiveTabBar(bar, meta);
       if (!liveBar) return;
       const nextActive = liveBar.querySelector(ACTIVE_BTN_SEL);
       if (nextActive && nextActive !== prevActive) {
-        slideTabIndicator(liveBar, prevRect.left, prevRect.width, nextActive);
+        slideTabIndicator(liveBar, prevOffsetX, prevRect.width, nextActive);
       }
     });
   }, true);

@@ -38,7 +38,7 @@
   cursor: pointer;
   white-space: nowrap;
   outline: none;
-  transition: color 0.14s ease, border-color 0.14s ease;
+  transition: color var(--qs-transition);
 }
 .learn-top-tab:hover { color: var(--ink); }
 .learn-top-tab:focus-visible { color: var(--accent-fg); box-shadow: inset 0 0 0 2px var(--accent-soft); border-radius: 6px; }
@@ -393,14 +393,14 @@
 .mastery-info:focus-visible,
 .rk-th-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
 .mastery-info-text { flex: 1; min-width: 0; }
-.mastery-chevron { flex: none; margin-top: 3px; color: var(--muted); display: inline-flex; transition: transform 0.16s ease; }
+.mastery-chevron { flex: none; margin-top: 3px; color: var(--muted); display: inline-flex; transition: transform var(--qs-transition); }
 .mastery-chevron.is-open { transform: rotate(90deg); color: var(--accent-fg); }
 .mastery-meter { flex: none; width: 210px; display: flex; flex-direction: column; gap: 5px; }
 .mastery-actions { display: flex; align-items: center; gap: 6px; flex: none; flex-wrap: wrap; }
 .mastery-toggle-btn { min-width: 74px; justify-content: center; }
 .progress-track { height: 7px; border-radius: 999px; background: var(--surface-soft); overflow: hidden; border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); }
 .progress-track.is-thin { height: 5px; border: 0; }
-.progress-fill { height: 100%; border-radius: 999px; background: var(--accent); transition: width 0.25s ease; }
+.progress-fill { height: 100%; border-radius: 999px; background: var(--accent); transition: width var(--qs-dur-slow, 280ms) var(--ease-smooth, ease); }
 .progress-fill.ok { background: var(--ok); }
 .progress-fill.warn { background: var(--warn); }
 .progress-fill.bad { background: var(--bad); }

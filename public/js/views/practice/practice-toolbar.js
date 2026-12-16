@@ -231,13 +231,21 @@ export const bindImmersiveEscape = ({ container, signal, getImmersive, onExit, o
     const appMenu = document.getElementById("appearance-menu");
     if (appMenu && !appMenu.hidden && !appMenu.classList?.contains?.("is-leaving")) return;
     const notesM = container.querySelector("#notes-modal");
-    if (notesM && !notesM.hidden && !notesM.classList?.contains?.("modal-closing")) { e.preventDefault(); onFlushNotes?.(); closeStaticModal(notesM); return; }
     const sheetM = container.querySelector("#sheet-modal");
-    if (sheetM && !sheetM.hidden && !sheetM.classList?.contains?.("modal-closing")) { e.preventDefault(); closeStaticModal(sheetM); return; }
     const aiM = container.querySelector("#ai-chat-modal");
-    if (aiM && !aiM.hidden && !aiM.classList?.contains?.("modal-closing")) { e.preventDefault(); onCloseAi?.(); return; }
+    const isModalOpen = (el) => Boolean(el && !el.hidden && !el.classList?.contains?.("modal-closing"));
+    const topModal = typeof document.querySelectorAll === "function"
+      ? [...document.querySelectorAll(".modal-backdrop")].filter(isModalOpen).at(-1) || null
+      : [notesM, sheetM, aiM].find(isModalOpen) || null;
+    if (topModal) {
+      if (topModal === notesM) { e.preventDefault?.(); e.stopImmediatePropagation?.(); onFlushNotes?.(); closeStaticModal(notesM); return; }
+      if (topModal === sheetM) { e.preventDefault?.(); e.stopImmediatePropagation?.(); closeStaticModal(sheetM); return; }
+      if (topModal === aiM) { e.preventDefault?.(); e.stopImmediatePropagation?.(); onCloseAi?.(); return; }
+      // WHY: 顶层叠有确认弹窗或图片灯箱时交由 dialog.js 栈顶 Esc 处理器关闭，禁止穿透误关底层弹窗或退出沉浸模式
+      return;
+    }
     if (!getImmersive()) return;
-    if (document.querySelector(".modal-backdrop:not([hidden]):not(.modal-closing)")) return;
+    if (document.querySelector?.(".modal-backdrop:not([hidden]):not(.modal-closing)")) return;
     const tag = document.activeElement?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") { document.activeElement.blur(); return; }
     e.preventDefault();
@@ -313,7 +321,8 @@ export const animatePracticeQuestionEnter = (el, dir = 0) => {
 export const popPracticeActionIcon = (container, selector) => {
   requestAnimationFrame(() => {
     const btn = container?.querySelector?.(selector);
-    if (btn) triggerOneShotAnimation(btn, "is-spring-pop", { timeoutMs: 260 });
+    const target = btn?.querySelector?.("svg") || btn;
+    if (target) triggerOneShotAnimation(target, "is-spring-pop", { timeoutMs: 260 });
   });
 };
 

@@ -25,7 +25,7 @@
   border-radius: 9px;
   background: var(--surface);
   border: 1px solid var(--line-strong, var(--line));
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  transition: border-color var(--qs-transition), box-shadow var(--qs-transition), background-color var(--qs-transition);
   box-sizing: border-box;
   vertical-align: middle;
 }
@@ -46,7 +46,7 @@
   justify-content: center;
   color: var(--muted);
   pointer-events: none;
-  transition: color 0.15s ease;
+  transition: color var(--qs-transition);
 }
 
 .qs-sbox:focus-within .qs-sbox-ico {
@@ -128,7 +128,7 @@
   cursor: pointer;
   font-size: 13px;
   line-height: 1;
-  transition: background-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+  transition: background-color var(--qs-transition), color var(--qs-transition), transform var(--qs-dur-instant, 90ms) var(--ease-smooth, ease);
 }
 
 .qs-sbox-clear[hidden] {
@@ -166,7 +166,7 @@
   overflow: hidden;
   opacity: 0;
   transform: translate3d(var(--qs-pop-x, 0px), var(--qs-pop-y, -4px), 0) scale(0.975);
-  transition: opacity 110ms var(--ease-soft, ease), transform 110ms var(--ease-soft, ease), visibility 0s linear 110ms;
+  transition: opacity var(--qs-dur-instant, 90ms) var(--ease-soft, ease), transform var(--qs-dur-instant, 90ms) var(--ease-soft, ease), visibility 0s linear var(--qs-dur-instant, 90ms);
   pointer-events: none;
   visibility: hidden;
 }
@@ -243,7 +243,7 @@
   color: var(--ink);
   text-align: left;
   cursor: pointer;
-  transition: background-color 0.08s ease;
+  transition: background-color var(--qs-dur-instant, 90ms) var(--ease-smooth, ease);
   font: inherit;
 }
 
@@ -388,7 +388,7 @@
   font-size: 0.72rem;
   color: var(--accent-fg, var(--accent));
   opacity: 0;
-  transition: opacity 0.1s ease;
+  transition: opacity var(--qs-dur-instant, 90ms) var(--ease-smooth, ease);
 }
 
 .qs-sbox-item.is-active .qs-sbox-enter {

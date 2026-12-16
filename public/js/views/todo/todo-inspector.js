@@ -4,6 +4,7 @@ import { TODO_LABEL_META, TODO_STATUS_META } from "../../features/shell/todo-ren
 import { renderCheckboxHtml, renderDisclosureHtml, renderSwitchHtml } from "../../ui/controls.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
+import { animateOutAndHide, showAnimated } from "../../ui/motion.js";
 
 const ASSET_RE = /!\[([^\]]*)\]\(todo-asset:(todo_[a-f0-9]{12,32}\.(?:png|jpe?g|webp|gif))\)/gi;
 const PRI_OPTS = [
@@ -67,11 +68,11 @@ export const mountTodoInspector = ({
   onDeletedWithUndo
 }) => {
   if (!item) {
-    hostEl.hidden = true;
-    hostEl.innerHTML = "";
+    animateOutAndHide(hostEl, { timeoutMs: 140, onDone: () => { if (hostEl.hidden) hostEl.innerHTML = ""; } });
     return;
   }
-  hostEl.hidden = false;
+  const wasHidden = hostEl.hidden || hostEl.classList.contains("is-leaving");
+  showAnimated(hostEl, wasHidden ? { enterClass: "is-panel-enter", timeoutMs: 210 } : {});
 
   const parsed = splitDetailsAndShots(item.details);
   const shots = [...parsed.shots];

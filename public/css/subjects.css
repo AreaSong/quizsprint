@@ -267,7 +267,7 @@
   height: 100%;
   border-radius: inherit;
   background: linear-gradient(90deg, var(--accent), var(--accent-2, var(--accent)));
-  transition: width 0.25s ease;
+  transition: width var(--qs-dur-slow, 280ms) var(--ease-smooth, ease);
 }
 
 /* 去框通透科目分节与高亮选中行 */

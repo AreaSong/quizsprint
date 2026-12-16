@@ -3,6 +3,7 @@ import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { sessionGet, sessionSet, storageGetJson, storageRemove, storageSetJson } from "../../core/storage.js";
 import { createModalBackdrop } from "../../ui/dialog.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
+import { animateOutAndHide, showAnimated } from "../../ui/motion.js";
 
 export const ANNOUNCEMENT_PRIORITIES = Object.freeze({
   urgent: { key: "urgent", label: "紧急", pillCls: "qs-tag--bad", barCls: "is-urgent", hint: "警示红 · 顶栏常驻不可关闭 · 首次访问强弹窗" },
@@ -180,10 +181,14 @@ const renderAudiencePill = (item) => {
   return `<span class="qs-tag">${escapeHtml(AUDIENCE_LABELS[item.audience] || item.audience)}</span>`;
 };
 
+let closeActiveAnnPopup = null;
+let closeActiveAnnCenter = null;
+
 /** 弹出单条重要/紧急通告强提醒弹窗（同时复用于后台「预览弹窗」） */
 export const openAnnouncementPopupModal = (item, { isPreview = false, totalCount = 1, onAck, onOpenAll } = {}) => {
   if (!item) return;
-  document.querySelector(".js-ann-popup-modal")?.remove();
+  if (closeActiveAnnPopup) closeActiveAnnPopup();
+  else document.querySelector(".js-ann-popup-modal")?.remove();
   const meta = getMeta(item.priority);
   const timeText = item.updatedAt ? formatShanghaiDateTime(item.updatedAt).slice(0, 16) : "";
   const ac = new AbortController();
@@ -216,10 +221,12 @@ export const openAnnouncementPopupModal = (item, { isPreview = false, totalCount
     </div>
   `,
     onClose: () => {
+      if (closeActiveAnnPopup === close) closeActiveAnnPopup = null;
       ac.abort();
       if (!isPreview) onAck?.(item);
     }
   });
+  closeActiveAnnPopup = close;
   backdrop.querySelectorAll("[data-ann-close]").forEach((b) => b.addEventListener("click", close, { signal: ac.signal }));
   backdrop.querySelector("#ann-pop-ack")?.addEventListener("click", close, { signal: ac.signal });
   backdrop.querySelector("#ann-pop-cta")?.addEventListener("click", () => {
@@ -237,7 +244,8 @@ export const openAnnouncementPopupModal = (item, { isPreview = false, totalCount
 export const openAnnouncementCenterModal = (items = [], { activeId = "", info = null, viewerId = getCloudUser()?.id || "" } = {}) => {
   if (!items.length) return;
   markPopupsSeen(items.filter((x) => x.popup || x.priority === "urgent"), { info, viewerId });
-  document.querySelector(".js-ann-center-modal")?.remove();
+  if (closeActiveAnnCenter) closeActiveAnnCenter();
+  else document.querySelector(".js-ann-center-modal")?.remove();
   const ac = new AbortController();
   const { backdrop, close } = createModalBackdrop({
     className: "js-ann-center-modal",
@@ -280,8 +288,12 @@ export const openAnnouncementCenterModal = (items = [], { activeId = "", info = 
       </div>
     </div>
   `,
-    onClose: () => ac.abort()
+    onClose: () => {
+      if (closeActiveAnnCenter === close) closeActiveAnnCenter = null;
+      ac.abort();
+    }
   });
+  closeActiveAnnCenter = close;
   backdrop.querySelectorAll("[data-ann-close]").forEach((b) => b.addEventListener("click", close, { signal: ac.signal }));
   backdrop.querySelectorAll(".js-ann-go").forEach((b) => b.addEventListener("click", () => {
     const r = b.dataset.route;
@@ -324,9 +336,10 @@ export const renderAnnouncementBar = (info, { isAdmin = false } = {}) => {
     : (maint.readonly ? `只读保护模式：当前暂不允许修改或提交${isAdmin ? "（管理员不受限制）" : ""}` : "");
 
   const items = Array.isArray(info?.announcements) ? info.announcements : [];
-  bar.classList.remove("is-urgent", "is-important", "is-warn", "is-info");
+  const clearToneClasses = () => bar.classList.remove("is-urgent", "is-important", "is-warn", "is-info");
 
   if (maintMsg) {
+    clearToneClasses();
     bar.classList.add(maint.enabled ? "is-urgent" : "is-warn");
     barText.innerHTML = `
       <span class="ann-bar-main">
@@ -335,7 +348,7 @@ export const renderAnnouncementBar = (info, { isAdmin = false } = {}) => {
         ${items.length ? `<button type="button" class="ann-bar-link" id="ann-bar-more">站点通告 (${items.length})</button>` : ""}
       </span>
     `;
-    bar.hidden = false;
+    showAnimated(bar);
     if (barClose) barClose.hidden = true;
     barText.querySelector("#ann-bar-more")?.addEventListener("click", () => openAnnouncementCenterModal(items, viewer));
     return;
@@ -344,8 +357,12 @@ export const renderAnnouncementBar = (info, { isAdmin = false } = {}) => {
   const unreadItems = items.filter((x) => !isPopupSeen(x, viewer));
   const top = unreadItems[0] || null;
   if (!top) {
-    barText.innerHTML = "";
-    bar.hidden = true;
+    if (bar.hidden) {
+      clearToneClasses();
+      barText.innerHTML = "";
+    } else {
+      animateOutAndHide(bar, { timeoutMs: 120, onDone: () => { if (bar.hidden) { clearToneClasses(); barText.innerHTML = ""; } } });
+    }
     return;
   }
 
@@ -354,6 +371,7 @@ export const renderAnnouncementBar = (info, { isAdmin = false } = {}) => {
   const dismissed = sessionGet(dismissKey) === token;
   const hasDetail = Boolean(top.content || top.actionRoute);
 
+  clearToneClasses();
   bar.classList.add(meta.barCls);
   barText.innerHTML = `
     <span class="ann-bar-main">
@@ -365,7 +383,8 @@ export const renderAnnouncementBar = (info, { isAdmin = false } = {}) => {
       ${unreadItems.length > 1 ? `<button type="button" class="ann-bar-link" id="ann-bar-more">未读 ${unreadItems.length} 条</button>` : (items.length > 1 ? `<button type="button" class="ann-bar-link" id="ann-bar-more">全部 ${items.length} 条</button>` : "")}
     </span>
   `;
-  bar.hidden = dismissed;
+  if (dismissed) animateOutAndHide(bar, { timeoutMs: 120 });
+  else showAnimated(bar);
   if (barClose) {
     barClose.hidden = false;
     barClose.onclick = () => {

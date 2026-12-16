@@ -52,7 +52,7 @@ export const bindStudioZoom = (container, initialPct = 100) => {
 
 /** 打开全宽双栏画布工作台弹窗（共用于独立实验台沙盒与题卡弹窗放大） */
 export const openStudioCanvasModal = ({ title, tag, tabs = null, initialTab = "", mountFn = null, mountOpts = {}, summaryBanner = "", closeLabel = "关闭", closePrimary = false, onCloseSync = null }) => {
-  activeBackdrop?.remove();
+  closeActiveStudioModal();
   let currentTab = tabs ? (tabs.some((t) => t.id === initialTab) ? initialTab : tabs[0].id) : "";
   let ctrl = null;
   const { backdrop, close } = createModalBackdrop({

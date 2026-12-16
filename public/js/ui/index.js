@@ -63,6 +63,7 @@ export {
   cancelPendingMotion,
   initTabMotionEnhancer,
   prefersReducedMotion,
+  resolveTabSlideMetrics,
   showAnimated,
   triggerOneShotAnimation
 } from "./motion.js";

@@ -196,7 +196,7 @@ export const renderTodoView = async (container, ctx) => {
       onWorkspacePayload: applyWorkspacePayload,
       onDeletedWithUndo: showUndoBar
     });
-    if (inspResizerEl) inspResizerEl.hidden = inspHostEl.hidden;
+    if (inspResizerEl) inspResizerEl.hidden = !item;
   };
 
   const selectItem = (id) => {

@@ -255,7 +255,7 @@ export const renderSearchView = async (container, ctx) => {
     if (!q) return showToast("请先输入题目", "bad");
     pushSearchHistory(q);
     renderHistory();
-    aiBox.hidden = false;
+    showAnimated(aiBox);
     aiBox.innerHTML = `<div class="ai-thinking"><span class="ai-spinner" aria-hidden="true"></span><span>AI 正在分析并生成解答</span><span class="ai-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>`;
     try {
       const res = await aiRequest("/api/ai/solve", { query: q });
@@ -274,7 +274,7 @@ export const renderSearchView = async (container, ctx) => {
       `;
       aiBox.querySelector("#search-ai-retry")?.addEventListener("click", runAiSolve, { signal });
       aiBox.querySelector("#search-ai-copy")?.addEventListener("click", () => navigator.clipboard?.writeText(answerText).then(() => showToast("已复制解答", "ok")).catch(() => {}), { signal });
-      aiBox.querySelector("#search-ai-hide")?.addEventListener("click", () => { aiBox.hidden = true; }, { signal });
+      aiBox.querySelector("#search-ai-hide")?.addEventListener("click", () => { animateOutAndHide(aiBox, { timeoutMs: 120 }); }, { signal });
     } catch (err) {
       if (signal.aborted) return;
       aiBox.innerHTML = `<span style="color:var(--bad);">${escapeHtml(err.message)}</span>`;

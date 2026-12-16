@@ -12,6 +12,7 @@ import { sanitizeUserPreferences } from "../lib/stores/user-eggs.mjs";
 import { extractSyncablePrefs } from "../public/js/features/shell/user-sync.js";
 import { bindModalBackdropClose } from "../public/js/ui/dialog.js";
 import * as uiIndex from "../public/js/ui/index.js";
+import { bindImmersiveEscape, popPracticeActionIcon } from "../public/js/views/practice/practice-toolbar.js";
 import {
   animateOutAndHide,
   animateOutAndRemove,
@@ -19,6 +20,7 @@ import {
   cancelPendingMotion,
   prefersReducedMotion,
   resolveFloatingMotionVars,
+  resolveTabSlideMetrics,
   showAnimated,
   triggerOneShotAnimation
 } from "../public/js/ui/motion.js";
@@ -211,6 +213,13 @@ test("motion.js: 连续快速开关时 showAnimated / cancelPendingMotion 立即
   cancelPendingMotion(rmEl);
   await new Promise((r) => setTimeout(r, 85));
   assert.equal(rmEl.removed, false);
+
+  // 同类名 hide 退场中升级为 remove，必须可靠执行移除而非被误去重吞掉
+  const upgradeEl = createMockElement();
+  animateOutAndHide(upgradeEl, { timeoutMs: 80, win: normalWin });
+  animateOutAndRemove(upgradeEl, { timeoutMs: 80, win: normalWin });
+  upgradeEl.dispatch("animationend", { target: upgradeEl });
+  assert.equal(upgradeEl.removed, true);
 });
 
 test("motion.js: triggerOneShotAnimation 支持高频连按即时打断旧方向类并在结束后清理", () => {
@@ -263,9 +272,25 @@ test("dialog.js + ui/index.js: bindModalBackdropClose 自动走退场动效且�
     globalThis.window = origWin;
   }
 
-  for (const fn of ["animateOutAndHide", "animateOutAndRemove", "applyFloatingMotion", "cancelPendingMotion", "prefersReducedMotion", "resolveFloatingMotionVars", "showAnimated", "triggerOneShotAnimation", "openStaticModal", "closeStaticModal"]) {
+  for (const fn of ["animateOutAndHide", "animateOutAndRemove", "applyFloatingMotion", "cancelPendingMotion", "prefersReducedMotion", "resolveFloatingMotionVars", "resolveTabSlideMetrics", "showAnimated", "triggerOneShotAnimation", "openStaticModal", "closeStaticModal"]) {
     assert.equal(typeof uiIndex[fn], "function", `ui/index.js 应聚合导出 ${fn}`);
   }
+});
+
+test("motion.js: resolveTabSlideMetrics 精确计算条内滑移坐标、宽度缩放与微小位移防抖", () => {
+  assert.deepEqual(resolveTabSlideMetrics(12, 80, 112, 100), {
+    x: 112,
+    width: 100,
+    dx: -100,
+    scaleX: 0.8
+  });
+  // 同位置微小差异不触发抖动滑移
+  assert.equal(resolveTabSlideMetrics(20, 80, 21, 81), null);
+  // 极端宽度比应被安全钳制在 [0.35, 2.8]
+  assert.equal(resolveTabSlideMetrics(0, 400, 100, 50).scaleX, 2.8);
+  assert.equal(resolveTabSlideMetrics(0, 20, 100, 200).scaleX, 0.35);
+  // 非法或 0 宽度返回 null
+  assert.equal(resolveTabSlideMetrics(0, 0, 50, 80), null);
 });
 
 test("单源头动效令牌与无障碍降级 CSS 静态契约完整", () => {
@@ -273,12 +298,87 @@ test("单源头动效令牌与无障碍降级 CSS 静态契约完整", () => {
   const motionCss = fs.readFileSync(path.join(ROOT, "public/css/motion.css"), "utf8");
   const skeletonCss = fs.readFileSync(path.join(ROOT, "public/css/ui-skeleton.css"), "utf8");
   const kitCss = fs.readFileSync(path.join(ROOT, "public/css/ui-kit.css"), "utf8");
+  const practiceExtraCss = fs.readFileSync(path.join(ROOT, "public/css/practice-extra.css"), "utf8");
+  const practiceViewJs = fs.readFileSync(path.join(ROOT, "public/js/views/practice/practice-view.js"), "utf8");
+  const examSubsJs = fs.readFileSync(path.join(ROOT, "public/js/views/exams/exam-submissions-modal.js"), "utf8");
   for (const token of ["--qs-dur-instant:", "--qs-dur-fast:", "--qs-dur-base:", "--qs-dur-slow:", "--ease-smooth:", "--ease-out-expo:", "--ease-soft:", "--ease-spring:"]) {
     assert.ok(tokensCss.includes(token), `ui-tokens.css 应定义动效令牌 ${token}`);
   }
-  for (const kf of ["@keyframes qsPopIn", "@keyframes qsPopOut", "@keyframes qsTabGlide", "@keyframes qEnterNext", "@keyframes qEnterPrev", "@keyframes qsSpringPop", "@media (prefers-reduced-motion: reduce)", 'html[data-reduced-motion="1"]', ".sub-picker-pop", ".search-hist-pop", ".qtp-filter-pop", ".org-gctx-menu", ".docs-drawer-backdrop"]) {
+  for (const kf of ["@keyframes qsPopIn", "@keyframes qsPopOut", "@keyframes qsTabGlide", "@keyframes qsSideSlideIn", "@keyframes qsSideSlideOut", "@keyframes qEnterNext", "@keyframes qEnterPrev", "@keyframes qsSpringPop", "@media (prefers-reduced-motion: reduce)", 'html[data-reduced-motion="1"]', ".sub-picker-pop", ".search-hist-pop", ".qtp-filter-pop", ".org-gctx-menu", ".docs-drawer-backdrop", ".er-fs-lock", ".qtp-composer", ".search-ai-card", ".sys-exam-picker", ".import-source-bar", ".import-result-bar", ".announcement-bar.is-leaving", ".qti-host.is-panel-enter", ".learn-top-tabs", ".banks-cat-tabs", ".stats-micro-tabs", ".view-seg", "#sp-pane-policy"]) {
     assert.ok(motionCss.includes(kf), `motion.css 应包含 ${kf}`);
   }
   assert.ok(skeletonCss.includes('html[data-reduced-motion="1"]'), "ui-skeleton.css 应联动精简动效开关关闭扫光");
   assert.ok(kitCss.includes('html[data-reduced-motion="1"]'), "ui-kit.css 应联动精简动效开关暂停公告跑马灯");
+  assert.equal(practiceExtraCss.includes("transition: all"), false, "practice-extra.css 不得使用 transition: all");
+  assert.equal(practiceExtraCss.includes("transition: height"), false, "practice-extra.css 分隔条不得对 height 做布局过渡，应改用 GPU transform");
+  assert.equal(practiceViewJs.includes("computeBodyKey(q, rec, showAnswerNow, isJustAns)"), false, "computeBodyKey 不得拼接一次性 isJust 导致作答后交互重建 DOM");
+  assert.ok(examSubsJs.includes("mountModalCard("), "exam-submissions-modal.js 应原地复用 .modal-card 避免筛选重播弹窗入场动画");
+});
+
+test("practice-toolbar.js: bindImmersiveEscape 遵守弹窗栈顶顺序不误关底层答题卡，popPracticeActionIcon 直接驱动 SVG 弹簧", async () => {
+  const origDoc = globalThis.document;
+  const origWin = globalThis.window;
+  const origRaf = globalThis.requestAnimationFrame;
+  const docListeners = new Map();
+  const sheetModal = createMockElement({ hidden: false });
+  const topConfirm = createMockElement({ hidden: false });
+  const svgIcon = createMockElement({ hidden: false });
+  const favBtn = createMockElement({ hidden: false });
+  favBtn.querySelector = (sel) => (sel === "svg" ? svgIcon : null);
+  const container = {
+    querySelector: (sel) => {
+      if (sel === "#sheet-modal") return sheetModal;
+      if (sel === ".js-fav-btn") return favBtn;
+      return null;
+    }
+  };
+  let modalsList = [sheetModal, topConfirm];
+  globalThis.window = normalWin;
+  globalThis.requestAnimationFrame = (cb) => { cb(); return 1; };
+  globalThis.document = {
+    documentElement: { dataset: {} },
+    fullscreenElement: null,
+    getElementById: () => null,
+    querySelectorAll: (sel) => (sel === ".modal-backdrop" ? modalsList : []),
+    addEventListener: (type, fn) => {
+      if (!docListeners.has(type)) docListeners.set(type, new Set());
+      docListeners.get(type).add(fn);
+    },
+    removeEventListener: (type, fn) => docListeners.get(type)?.delete(fn)
+  };
+  const ac = new AbortController();
+  let exited = 0;
+  try {
+    bindImmersiveEscape({ container, signal: ac.signal, getImmersive: () => true, onExit: () => { exited += 1; } });
+    const fireEsc = () => {
+      const ev = { key: "Escape", prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopImmediatePropagation() { this.stopped = true; } };
+      for (const fn of [...(docListeners.get("keydown") || [])]) fn(ev);
+      return ev;
+    };
+    // 1. 顶层叠有确认弹窗时，Esc 不得穿透误关底层 #sheet-modal 或退出沉浸态
+    const ev1 = fireEsc();
+    assert.equal(ev1.stopped, false);
+    assert.equal(sheetModal.classList.contains("modal-closing"), false);
+    assert.equal(exited, 0);
+
+    // 2. 顶层确认为 #sheet-modal 本身时，Esc 关闭 #sheet-modal 并阻断传播
+    modalsList = [sheetModal];
+    const ev2 = fireEsc();
+    assert.equal(ev2.prevented, true);
+    assert.equal(ev2.stopped, true);
+    assert.equal(sheetModal.classList.contains("modal-closing"), true);
+    assert.equal(exited, 0);
+
+    // 3. popPracticeActionIcon 应直接作用于内部 SVG，animationend 触发即清理类名
+    popPracticeActionIcon(container, ".js-fav-btn");
+    assert.equal(svgIcon.classList.contains("is-spring-pop"), true);
+    assert.equal(favBtn.classList.contains("is-spring-pop"), false);
+    svgIcon.dispatch("animationend", { target: svgIcon });
+    assert.equal(svgIcon.classList.contains("is-spring-pop"), false);
+  } finally {
+    ac.abort();
+    globalThis.document = origDoc;
+    globalThis.window = origWin;
+    globalThis.requestAnimationFrame = origRaf;
+  }
 });

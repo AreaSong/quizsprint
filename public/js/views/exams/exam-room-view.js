@@ -4,7 +4,8 @@ import { storageGet, storageSet } from "../../core/storage.js";
 import { clearBeforeLeaveGuard, setBeforeLeaveGuard } from "../../core/store.js";
 import { mountViewScope } from "../../core/view-host.js";
 import { closeActiveStudioModal } from "../../labs/se-lab-modal.js";
-import { bindModalBackdropClose, openConfirmDialog, openFormDialog, openStaticModal } from "../../ui/dialog.js";
+import { bindModalBackdropClose, closeStaticModal, openConfirmDialog, openFormDialog, openStaticModal } from "../../ui/dialog.js";
+import { animateOutAndHide, showAnimated, triggerOneShotAnimation } from "../../ui/motion.js";
 import { startStudyTracker } from "../../features/shell/study-tracker.js";
 import { createExamBehaviorTracker } from "./exam-behavior-telemetry.js";
 import { bindAndRestoreExamInputs } from "./exam-room-inputs.js";
@@ -136,10 +137,8 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
   const fallbackScore = questions.length ? Math.round(((exam.totalScore || 100) / questions.length) * 10) / 10 : 0;
   let tabSwitches = Number(restoredDraft?.tabSwitches || 0);
   let pendingTabWarn = false;
-  let finished = false;
-  let kicked = false;
-  let examViewMode = "single";
-  let currentIndex = 0;
+  let finished = false; let kicked = false;
+  let examViewMode = "single"; let currentIndex = 0; let navDir = 0;
   const startTime = Number(restoredDraft?.startTime || Date.now());
   const endAt = Number(restoredDraft?.endAt || (startTime + exam.durationMinutes * 60000));
   const calcRemainSec = () => Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
@@ -183,15 +182,15 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
     cleanupSession({ keepWatermark: false });
     clearExamDraft(exam.id);
     const fsLock = container.querySelector("#er-fs-lock");
-    if (fsLock) fsLock.hidden = true;
+    if (fsLock) animateOutAndHide(fsLock, { timeoutMs: 140 });
     const sheetM = container.querySelector("#er-sheet-modal");
-    if (sheetM) sheetM.hidden = true;
+    if (sheetM) closeStaticModal(sheetM);
     const descEl = container.querySelector("#er-kicked-desc");
     if (descEl) descEl.textContent = formatKickedMessage(data);
     const recBtn = container.querySelector("#er-kicked-reclaim");
     if (recBtn) recBtn.hidden = Boolean(data.submitted);
     const kickEl = container.querySelector("#er-kicked-lock");
-    if (kickEl) kickEl.hidden = false;
+    if (kickEl) showAnimated(kickEl);
     showToast(data.msg || "您的账号已在其他设备接入本场考试，当前考场已下线", "bad");
   };
 
@@ -361,7 +360,7 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
       }
     }
     const lockEl = container.querySelector("#er-fs-lock");
-    if (lockEl) lockEl.hidden = !strictFs || fs || finished;
+    if (lockEl) { if (!strictFs || fs || finished) animateOutAndHide(lockEl, { timeoutMs: 140 }); else showAnimated(lockEl); }
     const canFs = Boolean(document.fullscreenEnabled || document.webkitFullscreenEnabled);
     const banner = container.querySelector("#er-fs-banner");
     if (banner) banner.hidden = !canFs || strictFs || fs || finished;
@@ -384,9 +383,10 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
       const scoreVal = exam.questionScores?.[q.id] ?? fallbackScore;
       bodySlot.className = "er-body-slot is-single";
       bodySlot.innerHTML = buildSingleQuestionHtml(q, currentIndex, questions.length, scoreVal, flagged.has(q.id), answers[q.id] || []);
+      if (navDir) { triggerOneShotAnimation(bodySlot.querySelector(".er-single-box") || bodySlot, navDir > 0 ? "is-q-enter-next" : "is-q-enter-prev", { timeoutMs: 150, clearClasses: ["is-q-enter-next", "is-q-enter-prev"] }); navDir = 0; }
       bindAndRestoreExamInputs(bodySlot, [q], answers, persistDraft);
-      bodySlot.querySelector("#er-prev-btn")?.addEventListener("click", () => { if (currentIndex > 0) { currentIndex -= 1; renderBody(); } });
-      bodySlot.querySelector("#er-next-btn")?.addEventListener("click", () => { if (currentIndex < questions.length - 1) { currentIndex += 1; renderBody(); } });
+      bodySlot.querySelector("#er-prev-btn")?.addEventListener("click", () => { if (currentIndex > 0) { navDir = -1; currentIndex -= 1; renderBody(); } });
+      bodySlot.querySelector("#er-next-btn")?.addEventListener("click", () => { if (currentIndex < questions.length - 1) { navDir = 1; currentIndex += 1; renderBody(); } });
     } else {
       bodySlot.className = "er-body-slot is-paper";
       bodySlot.innerHTML = buildFullPaperHtml(exam, questions, answers, flagged, fallbackScore, formatClock(calcRemainSec()));
@@ -414,8 +414,8 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
     if (document.querySelector(".modal-backdrop:not([hidden]):not(.modal-closing)") || e.isComposing) return;
     const tag = e.target?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
-    if (e.key === "ArrowLeft" && currentIndex > 0) { e.preventDefault(); currentIndex -= 1; renderBody(); }
-    else if (e.key === "ArrowRight" && currentIndex < questions.length - 1) { e.preventDefault(); currentIndex += 1; renderBody(); }
+    if (e.key === "ArrowLeft" && currentIndex > 0) { e.preventDefault(); navDir = -1; currentIndex -= 1; renderBody(); }
+    else if (e.key === "ArrowRight" && currentIndex < questions.length - 1) { e.preventDefault(); navDir = 1; currentIndex += 1; renderBody(); }
   };
 
   document.addEventListener("visibilitychange", onVis, signal ? { signal } : undefined);

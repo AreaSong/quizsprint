@@ -1,6 +1,6 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
-import { openConfirmDialog, renderCheckChipHtml, renderDisclosureHtml, renderSegmentedHtml } from "../../ui/index.js";
+import { animateOutAndHide, openConfirmDialog, renderCheckChipHtml, renderDisclosureHtml, renderSegmentedHtml, showAnimated } from "../../ui/index.js";
 import { FEATURE_POLICY_ITEMS, formatFeaturePolicyVal } from "../users/org-policy-modal.js";
 import { bindAnnouncementsSection, buildAnnouncementsSectionHtml } from "./system-announcement-modal.js";
 
@@ -326,8 +326,8 @@ export const bindSiteConfigCard = (container, onUpdated, { announcements = [], o
 
   form.querySelector("#site-import-exams")?.addEventListener("click", async () => {
     if (!pickerEl) return;
-    if (!pickerEl.hidden) { pickerEl.hidden = true; return; }
-    pickerEl.hidden = false;
+    if (!pickerEl.hidden && !pickerEl.classList.contains("is-leaving")) { animateOutAndHide(pickerEl, { timeoutMs: 120 }); return; }
+    showAnimated(pickerEl);
     pickerEl.innerHTML = '<div class="muted-text" style="font-size:0.75rem;">正在加载在线考试列表...</div>';
     try {
       const res = await apiRequest("/api/exams", { fresh: true, signal });
@@ -356,7 +356,7 @@ export const bindSiteConfigCard = (container, onUpdated, { announcements = [], o
           }).join("")}
         </div>
       `;
-      pickerEl.querySelector(".js-picker-close")?.addEventListener("click", () => { pickerEl.hidden = true; }, { signal });
+      pickerEl.querySelector(".js-picker-close")?.addEventListener("click", () => { animateOutAndHide(pickerEl, { timeoutMs: 120 }); }, { signal });
       pickerEl.querySelectorAll(".js-pick-exam").forEach((b) => b.addEventListener("click", () => {
         const ex = exams[Number(b.dataset.idx)];
         if (!ex || !listEl) return;

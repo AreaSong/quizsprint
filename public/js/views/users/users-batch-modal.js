@@ -1,6 +1,7 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { renderCheckChipHtml } from "../../ui/controls.js";
 import { createModalBackdrop } from "../../ui/dialog.js";
+import { triggerOneShotAnimation } from "../../ui/motion.js";
 import { buildOrgSelectOptionsHtml, fetchOrgsTree } from "../../ui/org-picker.js";
 
 const NAME_RE = /^[a-zA-Z0-9_\u4e00-\u9fa5]{2,24}$/;
@@ -205,8 +206,11 @@ const bindBatchModalEvents = (backdrop, close, onCreated) => {
       b.classList.toggle("primary", b === btn);
       b.classList.toggle("ghost", b !== btn);
     });
-    backdrop.querySelector("#bu-pane-seq").hidden = activeTab !== "seq";
-    backdrop.querySelector("#bu-pane-roster").hidden = activeTab !== "roster";
+    const seqPane = backdrop.querySelector("#bu-pane-seq");
+    const rosterPane = backdrop.querySelector("#bu-pane-roster");
+    seqPane.hidden = activeTab !== "seq";
+    rosterPane.hidden = activeTab !== "roster";
+    triggerOneShotAnimation(activeTab === "seq" ? seqPane : rosterPane, "qs-subpanel-in", { timeoutMs: 160 });
   }));
   backdrop.querySelector("#bu-csv-file")?.addEventListener("change", async (e) => {
     const f = e.target.files?.[0]; e.target.value = "";

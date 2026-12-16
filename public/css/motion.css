@@ -57,10 +57,6 @@ select:focus-visible { outline: none; }
   from { opacity: 0.48; }
   to { opacity: 1; }
 }
-@keyframes cardFadeIn {
-  from { opacity: 0; transform: translate3d(0, 8px, 0) scale(0.99); }
-  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
-}
 @keyframes maskFadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes maskFadeOut { from { opacity: 1; } to { opacity: 0; } }
 @keyframes modalPopIn {
@@ -149,9 +145,13 @@ select:focus-visible { outline: none; }
   from { transform: translate3d(var(--qs-ind-dx, 0px), 0, 0) scaleX(var(--qs-ind-sx, 1)); }
   to { transform: translate3d(0, 0, 0) scaleX(1); }
 }
-@keyframes barGrowY {
-  from { transform: scaleY(0); opacity: 0.4; }
-  to { transform: scaleY(1); opacity: 1; }
+@keyframes qsSideSlideIn {
+  from { opacity: 0; transform: translate3d(16px, 0, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes qsSideSlideOut {
+  from { opacity: 1; transform: translate3d(0, 0, 0); }
+  to { opacity: 0; transform: translate3d(14px, 0, 0); }
 }
 @keyframes immSlideDown {
   from { opacity: 0; transform: translate3d(0, -6px, 0); }
@@ -218,10 +218,26 @@ select:focus-visible { outline: none; }
   animation: qsPopOut 110ms var(--ease-soft) forwards;
   pointer-events: none;
 }
-.docs-drawer-backdrop:not([hidden]) { animation: maskFadeIn var(--qs-dur-fast) var(--ease-soft); }
-.docs-drawer-backdrop.is-leaving { animation: maskFadeOut var(--qs-dur-fast) var(--ease-soft) forwards; pointer-events: none; }
-.qtp-undo-bar:not([hidden]) { animation: detailReveal var(--qs-dur-fast) var(--ease-smooth); }
-.qtp-undo-bar.is-leaving { animation: qsPopOut 110ms var(--ease-soft) forwards; pointer-events: none; }
+.docs-drawer-backdrop:not([hidden]),
+.er-fs-lock:not([hidden]) { animation: maskFadeIn var(--qs-dur-fast) var(--ease-soft); }
+.docs-drawer-backdrop.is-leaving,
+.er-fs-lock.is-leaving { animation: maskFadeOut var(--qs-dur-fast) var(--ease-soft) forwards; pointer-events: none; }
+.er-fs-lock:not([hidden]) > .er-fs-lock-card { animation: modalPopIn var(--qs-dur-base) var(--ease-smooth); }
+.qtp-undo-bar:not([hidden]),
+.qtp-composer:not([hidden]),
+.search-ai-card:not([hidden]),
+.sys-exam-picker:not([hidden]),
+.import-source-bar:not([hidden]),
+.import-result-bar:not([hidden]) { animation: detailReveal var(--qs-dur-fast) var(--ease-smooth); }
+.qtp-undo-bar.is-leaving,
+.qtp-composer.is-leaving,
+.search-ai-card.is-leaving,
+.sys-exam-picker.is-leaving,
+.import-source-bar.is-leaving,
+.import-result-bar.is-leaving,
+.announcement-bar.is-leaving { animation: qsPopOut 110ms var(--ease-soft) forwards; pointer-events: none; }
+.qti-host.is-panel-enter { animation: qsSideSlideIn var(--qs-dur-base) var(--ease-out-expo); }
+.qti-host.is-leaving { animation: qsSideSlideOut var(--qs-dur-fast) var(--ease-soft) forwards; pointer-events: none; }
 
 /* 非模态浮动窗（超管规划浮窗）进出 */
 .qtf-win { animation: qsPanelFloatIn var(--qs-dur-base) var(--ease-out-expo); }
@@ -235,14 +251,19 @@ select:focus-visible { outline: none; }
 details[open] > :not(summary) { animation: detailReveal var(--qs-dur-fast) var(--ease-smooth); }
 .qs-route-soft-in { animation: routeSoftFade var(--qs-dur-fast) var(--ease-smooth) both; }
 .qs-subpanel-in,
-.users-tab-pane:not([hidden]) { animation: viewFadeIn var(--qs-dur-fast) var(--ease-smooth); }
+.users-tab-pane:not([hidden]),
+#sp-pane-policy:not([hidden]) { animation: viewFadeIn var(--qs-dur-fast) var(--ease-smooth); }
 
 .qs-tabs,
 .qs-seg,
 .aside-tabs,
 .learning-hub-bar,
 .acct-top-tabs,
-.seg-row {
+.learn-top-tabs,
+.banks-cat-tabs,
+.seg-row,
+.stats-micro-tabs,
+.view-seg {
   position: relative;
   isolation: isolate;
 }
@@ -251,7 +272,11 @@ details[open] > :not(summary) { animation: detailReveal var(--qs-dur-fast) var(-
 .aside-tabs.is-tab-sliding::before,
 .learning-hub-bar.is-tab-sliding::before,
 .acct-top-tabs.is-tab-sliding::before,
-.seg-row.is-tab-sliding::before {
+.learn-top-tabs.is-tab-sliding::before,
+.banks-cat-tabs.is-tab-sliding::before,
+.seg-row.is-tab-sliding::before,
+.stats-micro-tabs.is-tab-sliding::before,
+.view-seg.is-tab-sliding::before {
   content: "";
   position: absolute;
   top: 3px;
@@ -266,14 +291,31 @@ details[open] > :not(summary) { animation: detailReveal var(--qs-dur-fast) var(-
   transform-origin: left center;
   animation: qsTabGlide var(--qs-dur-base) var(--ease-smooth) forwards;
 }
-.qs-seg.is-tab-sliding::before { top: 2px; bottom: 2px; }
+.qs-seg.is-tab-sliding::before,
+.stats-micro-tabs.is-tab-sliding::before { top: 2px; bottom: 2px; }
+.stats-micro-tabs.is-tab-sliding::before { border-radius: 4px; }
 .learning-hub-bar.is-tab-sliding::before { top: 4px; bottom: 4px; border-radius: 8px; }
+.acct-top-tabs.is-tab-sliding::before,
+.learn-top-tabs.is-tab-sliding::before,
+.banks-cat-tabs.is-tab-sliding::before {
+  top: auto;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: none;
+  z-index: 2;
+}
 .qs-tabs > *,
 .qs-seg > *,
 .aside-tabs > *,
 .learning-hub-bar > *,
 .acct-top-tabs > *,
-.seg-row > * {
+.learn-top-tabs > *,
+.banks-cat-tabs > *,
+.seg-row > *,
+.stats-micro-tabs > *,
+.view-seg > * {
   position: relative;
   z-index: 1;
 }
@@ -282,11 +324,17 @@ details[open] > :not(summary) { animation: detailReveal var(--qs-dur-fast) var(-
 .qs-seg.is-tab-sliding > .qs-seg-btn.is-active:not(.is-on):not(.is-off),
 .aside-tabs.is-tab-sliding > .aside-tab-btn.active,
 .learning-hub-bar.is-tab-sliding > .learning-hub-pill.is-active,
-.acct-top-tabs.is-tab-sliding > .learn-top-tab.is-active,
-.seg-row.is-tab-sliding > .theme-seg-btn.active {
+.seg-row.is-tab-sliding > .theme-seg-btn.active,
+.stats-micro-tabs.is-tab-sliding > .stats-micro-btn.is-active,
+.view-seg.is-tab-sliding > .view-seg-btn.active {
   background: transparent;
   box-shadow: none;
 }
+.acct-top-tabs.is-tab-sliding > .learn-top-tab.is-active,
+.learn-top-tabs.is-tab-sliding > .learn-top-tab.is-active {
+  border-bottom-color: transparent;
+}
+.banks-cat-tabs.is-tab-sliding > .banks-cat-tab.is-active::after { opacity: 0; }
 
 /* 4. 柔和渐变进度条、柱状图与主题按钮光影 */
 .progress-bar > span, .q-progress-track > span, .imm-progress-fill, .rank-track > span {
@@ -323,6 +371,10 @@ details[open] > :not(summary) { animation: detailReveal var(--qs-dur-fast) var(-
 .qs-seg-btn:active,
 .aside-tab-btn:active,
 .learning-hub-pill:active,
+.banks-cat-tab:active,
+.stats-micro-btn:active,
+.view-seg-btn:active,
+.qti-seg-btn:active,
 .qs-date-day:active:not(:disabled),
 .qs-date-act:active:not(:disabled) {
   transform: scale(0.975);
@@ -331,11 +383,11 @@ details[open] > :not(summary) { animation: detailReveal var(--qs-dur-fast) var(-
 .practice-layout { transition: grid-template-columns var(--qs-dur-slow) var(--ease-smooth); }
 body.is-resizing .practice-layout { transition: none; }
 
-/* 6. 在线刷题签名微交互（切题方向入场、选项反馈、收藏/斩题弹簧、沉浸栏衔接） */
+/* 6. 在线刷题与考场签名微交互（切题方向入场、选项反馈、收藏/斩题弹簧、沉浸栏衔接） */
 .q-body-scroll { padding: 2px 6px 6px 4px; }
-.q-body-scroll.is-q-enter-next { animation: qEnterNext var(--qs-dur-fast) var(--ease-out-expo); }
-.q-body-scroll.is-q-enter-prev { animation: qEnterPrev var(--qs-dur-fast) var(--ease-out-expo); }
-.q-body-scroll.is-q-enter-fade { animation: qEnterFade var(--qs-dur-fast) var(--ease-out-expo); }
+.is-q-enter-next { animation: qEnterNext var(--qs-dur-fast) var(--ease-out-expo); }
+.is-q-enter-prev { animation: qEnterPrev var(--qs-dur-fast) var(--ease-out-expo); }
+.is-q-enter-fade { animation: qEnterFade var(--qs-dur-fast) var(--ease-out-expo); }
 .ai-msg { animation: viewFadeIn var(--qs-dur-base) var(--ease-smooth); }
 .q-body-scroll.is-just-answered .answer-box { animation: viewFadeIn var(--qs-dur-base) var(--ease-smooth); }
 body.immersive-mode .immersive-bar { animation: immSlideDown var(--qs-dur-base) var(--ease-smooth); }

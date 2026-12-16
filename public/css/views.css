@@ -260,7 +260,7 @@ body.immersive-mode .immersive-bar:focus-within .imm-bar-right { opacity: 1; }
 .imm-progress-fill {
   height: 100%;
   background: var(--accent);
-  transition: width .24s ease;
+  transition: width var(--qs-dur-slow, 280ms) var(--ease-smooth, ease);
 }
 body.immersive-mode .practice-shell .question-box {
   background: transparent;

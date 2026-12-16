@@ -1,6 +1,7 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { storageGetJson, storageSetJson } from "../../core/storage.js";
 import { uploadTodoScreenshotFile } from "../../features/shell/todo-actions.js";
+import { animateOutAndHide, showAnimated } from "../../ui/motion.js";
 import { TODO_LABEL_META } from "../../features/shell/todo-render.js";
 import { filterWorkspaceItems } from "./todo-board.js";
 
@@ -142,14 +143,14 @@ export const bindTodoComposerAndShortcuts = ({
   let submitting = false;
 
   const openComposer = () => {
-    composerEl.hidden = false;
+    showAnimated(composerEl);
     if (state.group) groupInput.value = state.group;
     titleEl.focus();
   };
-  const closeComposer = () => { composerEl.hidden = true; };
+  const closeComposer = () => { animateOutAndHide(composerEl, { timeoutMs: 120 }); };
 
   container.querySelector("#qtp-new-btn")?.addEventListener("click", () => {
-    if (composerEl.hidden) openComposer();
+    if (composerEl.hidden || composerEl.classList.contains("is-leaving")) openComposer();
     else closeComposer();
   }, { signal });
   container.querySelector("#qtp-comp-close")?.addEventListener("click", closeComposer, { signal });
@@ -178,7 +179,7 @@ export const bindTodoComposerAndShortcuts = ({
     if (!imgs.length || uploading) return;
     const remain = MAX_PENDING_SHOTS - pendingShots.length;
     if (remain <= 0) return showToast(`单条待办最多附带 ${MAX_PENDING_SHOTS} 张截图`, "bad");
-    composerEl.hidden = false;
+    showAnimated(composerEl);
     uploading = true;
     try {
       for (const f of imgs.slice(0, remain)) {
