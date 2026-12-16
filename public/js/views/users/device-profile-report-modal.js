@@ -8,10 +8,10 @@ import { computePhysicalDisplayLocal, formatBatteryText, formatTouchText } from 
 
 const renderSpecsGridHtml = (specs = {}) => {
   const entries = [
-    ["推断处理器 (CPU)", specs.cpu],
-    ["推断图形核心 (GPU)", specs.gpu],
-    ["屏幕与显示解读", specs.display],
-    ["内存配置解读", specs.memory]
+    ["处理器 (CPU)", specs.cpu],
+    ["当前图形核心 (GPU)", specs.gpu],
+    ["当前显示模式", specs.display],
+    ["内存容量解读", specs.memory]
   ].filter(([, val]) => String(val || "").trim());
   if (!entries.length) return "";
   return `
@@ -185,7 +185,7 @@ const renderHoverProfileCardHtml = (item) => {
       </div>
       <div style="padding:7px 9px;border-radius:8px;background:var(--surface-2,var(--surface-soft));border:1px solid var(--line);min-width:0;">
         <div class="muted-text" style="font-size:0.68rem;margin-bottom:2px;">研判候选</div>
-        <div style="font-size:0.79rem;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;">${candsCnt > 1 ? `共 ${candsCnt} 款` : "单一结论"}</div>
+        <div style="font-size:0.79rem;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;">${candsCnt > 1 ? `共 ${candsCnt} 款` : (candsCnt === 1 ? "1 款候选" : "未锁定候选")}</div>
         <div style="font-size:0.68rem;margin-top:2px;color:var(--accent);white-space:nowrap;">点击徽标看完整报告</div>
       </div>
     </div>

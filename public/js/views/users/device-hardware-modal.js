@@ -72,10 +72,10 @@ const buildInspectorSections = (item = {}) => {
       ["来源域 (Referer)", fmtVal(m.refererHost)]
     ]),
     renderSectionCardHtml("2. 屏幕、窗口几何与输入能力", [
-      ["逻辑 / 缩放 / 物理", m.screen ? escapeHtml(`${m.screen} @${m.dpr || 1}x (${disp.scalePct || 100}%) → ${phys || "-"}${ratio ? ` · ${ratio}` : ""}`) : fmtVal("")],
-      ["刷新率 / 色深 / 色域", fmtVal([m.refreshHz ? `${m.refreshHz}Hz` : "", m.colorDepth ? `${m.colorDepth}bit` : "", m.colorGamut ? m.colorGamut.toUpperCase() : "", m.hdr ? "HDR" : ""].filter(Boolean).join(" · "))],
+      ["逻辑 / DPR / 推算显示像素", m.screen ? escapeHtml(`${m.screen} @DPR ${m.dpr || 1} (${disp.scalePct || 100}%) → ${phys || "-"}${ratio ? ` · ${ratio}` : ""}`) : fmtVal("")],
+      ["估算刷新率 / 色深 / 色域", fmtVal([m.refreshHz ? `${m.refreshHz}Hz` : "", m.colorDepth ? `${m.colorDepth}bit` : "", m.colorGamut ? m.colorGamut.toUpperCase() : "", m.hdr ? "HDR" : ""].filter(Boolean).join(" · "))],
       ["可用显示区 / 方向", fmtVal([m.availScreen, m.orientation].filter(Boolean).join(" · "))],
-      ["外接多屏 / 副屏位置", fmtVal([m.isExtended === true ? "检测到多屏" : (m.isExtended === false ? "单屏" : ""), secScreenHint].filter(Boolean).join(" · "))],
+      ["扩展多屏状态 / 副屏位置", fmtVal([m.isExtended === true ? "检测到扩展多屏" : (m.isExtended === false ? "未检测到扩展多屏" : ""), secScreenHint].filter(Boolean).join(" · "))],
       ["视口 / 外框 / 坐标", fmtVal([m.viewport ? `视口 ${m.viewport}` : "", m.outerWindow ? `外框 ${m.outerWindow}` : "", m.winPos ? `坐标 ${m.winPos}` : ""].filter(Boolean).join(" · "))],
       ["显示模式 / 偏好", fmtVal([m.displayMode || "browser", m.colorScheme, m.prefersContrast ? `对比度:${m.prefersContrast}` : "", m.reducedMotion ? "减少动效" : ""].filter(Boolean).join(" · "))],
       ["触控与指针输入", escapeHtml(formatTouchText(m))],
@@ -83,7 +83,7 @@ const buildInspectorSections = (item = {}) => {
     ]),
     renderSectionCardHtml("3. CPU、内存、存储配额与电源", [
       ["CPU 逻辑线程 / 架构", fmtVal([m.cores ? `${m.cores} 线程` : "", m.arch ? `${m.arch}${m.bitness ? `/${m.bitness}bit` : ""}` : "", m.wow64 ? "WoW64" : ""].filter(Boolean).join(" · "))],
-      ["内存 / JS 堆上限", fmtVal([m.memory ? `报告 ${m.memory}GB` : "", m.jsHeapLimitMb ? `JS堆 ${m.jsHeapLimitMb}MB` : ""].filter(Boolean).join(" · "))],
+      ["内存档位 / JS 堆上限", fmtVal([m.memory ? `报告档位 ${m.memory}GB` : "", m.jsHeapLimitMb ? `JS堆 ${m.jsHeapLimitMb}MB` : ""].filter(Boolean).join(" · "))],
       ["存储配额 / 无痕倾向", fmtVal(m.storageQuotaGb ? `${m.storageQuotaGb} GB${m.incognitoHint ? "（高度疑似无痕/隐私窗口）" : ""}` : "")],
       ["电池与电源形态", escapeHtml(formatBatteryText(m.battery))],
       ["Client Hints 系统", fmtVal([m.platform, m.platformVersion, m.browserFull].filter(Boolean).join(" · "))],
@@ -92,14 +92,14 @@ const buildInspectorSections = (item = {}) => {
     renderSectionCardHtml("4. 图形能力（WebGL / WebGPU）", [
       ["WebGL 厂商", fmtVal(m.gpuVendor)],
       ["PCI ID / 本地解码", fmtVal([d.gpuPciId ? `0x${d.gpuPciId}` : "", d.gpuLabel].filter(Boolean).join(" · "))],
-      ["WebGL 完整渲染器", m.gpu ? `<code style="word-break:break-all;">${escapeHtml(m.gpu)}</code>` : fmtVal(""), true],
+      ["WebGL 当前渲染器", m.gpu ? `<code style="word-break:break-all;">${escapeHtml(m.gpu)}</code>` : fmtVal(""), true],
       ["WebGPU 适配器", fmtVal(m.webgpu), true],
       ["WebGL2 / 纹理上限", fmtVal([m.webgl2 === true ? "WebGL2" : (m.webgl2 === false ? "仅WebGL1" : ""), m.gpuMaxTex ? `MaxTex ${m.gpuMaxTex}` : "", m.gpuMaxRb ? `MaxRB ${m.gpuMaxRb}` : ""].filter(Boolean).join(" · "))],
       ["视口 / 纹理单元 / GLSL", fmtVal([m.gpuMaxVp ? `MaxVP ${m.gpuMaxVp}` : "", m.gpuTexUnits ? `TexUnits ${m.gpuTexUnits}` : "", m.gpuGlsl].filter(Boolean).join(" · "))]
     ]),
     renderSectionCardHtml("5. 音视频、跨平台防伪与系统环境", [
       ["音频通道 / 采样率", fmtVal([m.audioChannels ? `${m.audioChannels} 声道` : "", m.audioSampleRate ? `${m.audioSampleRate} Hz` : ""].filter(Boolean).join(" · "))],
-      ["媒体硬解支持", fmtVal(Array.isArray(m.codecs) && m.codecs.length ? m.codecs.join(" / ") : "")],
+      ["浏览器报告硬解能力", fmtVal(Array.isArray(m.codecs) && m.codecs.length ? m.codecs.join(" / ") : "")],
       ["系统内置默认字体", fmtVal(Array.isArray(m.osFonts) && m.osFonts.length ? m.osFonts.join("、") : "")],
       ["系统离线语音家族", fmtVal(m.voiceFamily)],
       ["时区 / 偏移 / 语言", fmtVal([m.timezone, typeof m.tzOffset === "number" ? `UTC${m.tzOffset <= 0 ? "+" : "-"}${Math.abs(m.tzOffset / 60)}` : "", Array.isArray(m.languages) ? m.languages.join(", ") : m.lang].filter(Boolean).join(" · "))],

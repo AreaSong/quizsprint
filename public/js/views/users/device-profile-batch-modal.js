@@ -2,9 +2,9 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { renderCheckChipHtml, renderCheckboxHtml } from "../../ui/controls.js";
 import { createModalBackdrop } from "../../ui/dialog.js";
-import { computePhysicalDisplayLocal, formatBatteryText, formatTouchText } from "./device-profile-helpers.js";
+import { buildBatchAiIdentifyPrompt, computePhysicalDisplayLocal } from "./device-profile-prompts.js";
 
-const BATCH_SCHEMA = "quizsprint-device-profiles-batch/v1";
+export { buildBatchAiIdentifyPrompt };
 
 const writeClipboardText = async (text) => {
   if (navigator.clipboard?.writeText) {
@@ -78,62 +78,6 @@ const summarizeOneLineHw = (item = {}) => {
     d.gpuPciId ? `PCI:${d.gpuPciId}` : (d.gpuLabel || "")
   ].filter(Boolean).join(" · ") || "基础特征有限";
 };
-
-const formatDeviceBlockForBatch = (g, idx) => {
-  const l = g.sample;
-  const m = l.clientMeta || {};
-  const d = l.hardwareDecoded || {};
-  const disp = computePhysicalDisplayLocal(m.screen, m.dpr);
-  const phys = d.physicalScreen || disp.physical;
-  const ratio = d.aspectRatio || disp.ratio;
-  const lines = [
-    `### 设备 ${idx + 1}：deviceId=${l.deviceId}（覆盖 ${g.logCount} 条记录 / ${g.deviceCount} 个ID）`,
-    `- 系统与浏览器：${[l.osDetail, l.browserDetail].filter(Boolean).join(" · ") || l.device || "未知"} | CH: platform=${m.platform || "-"} ver=${m.platformVersion || "-"} arch=${m.arch || "-"} model=${m.model || "-"}`,
-    `- 屏幕与窗口：逻辑 ${disp.logical || "-"} @${disp.dpr || "-"}x → 物理 ${phys || "-"} (${ratio || "-"}) | 刷新率 ${m.refreshHz ? `${m.refreshHz}Hz` : "未采"} | 色域 ${m.colorGamut || "-"} | HDR=${m.hdr ? "是" : "-"} | 触控 ${formatTouchText(m)} | 视口 ${m.viewport || "-"} 坐标 ${m.winPos || "-"} 外接屏=${m.isExtended === true ? "是" : (m.isExtended === false ? "否" : "-")}`,
-    `- 硬件与存储：${m.cores || "-"}核 / 报告${m.memory || "-"}GB${m.jsHeapLimitMb ? ` / JS堆${m.jsHeapLimitMb}MB` : ""}${m.storageQuotaGb ? ` / 配额${m.storageQuotaGb}GB${m.incognitoHint ? "(疑似无痕)" : ""}` : ""} | GPU: ${m.gpu || "未采"}${d.gpuPciId ? ` (PCI:${d.gpuPciId})` : ""}${m.gpuMaxTex ? ` [Tex:${m.gpuMaxTex}/RB:${m.gpuMaxRb || "-"}/TU:${m.gpuTexUnits || "-"}]` : ""}${m.webgpu ? ` | WebGPU: ${m.webgpu}` : ""}`,
-    `- 音视频与防伪：硬解 ${(m.codecs || []).join(",") || "-"} | 音频 ${m.audioChannels || "-"}ch/${m.audioSampleRate ? `${m.audioSampleRate}Hz` : "-"} | 电源 ${m.battery ? formatBatteryText(m.battery) : "-"} | OS字体 ${(m.osFonts || []).join(",") || "-"} | 语音 ${m.voiceFamily || "-"} | HTTP ${m.httpVersion || "-"} ${m.secFetch || ""}`,
-    `- 原始 UA：${l.userAgent || "-"}`
-  ];
-  return lines.join("\n");
-};
-
-/** 生成脱敏的批量多设备 AI 研判提示词（要求精炼字段 + 全部候选机型 + 标准 JSON 数组） */
-export const buildBatchAiIdentifyPrompt = (groups = []) => [
-  `你是一位精通电脑、手机、平板硬件规格与浏览器指纹分析的专家。下面共有 ${groups.length} 台脱敏后的未建档终端硬件特征，请逐一联网或结合规格库分析：`,
-  "1. 为每台设备给出最可能的主推断机型，以及**全部符合条件的候选机型与 1 句核心差异**（如同模具不同年份款/显卡/刷新率差异）；若缺少 GPU 与物理分辨率导致无法细分型号，请诚实将 confidence 设为“低”并用简洁形态命名（如 iPad），不要编造年份；",
-  "2. specs.cpu / gpu / display / memory 请保持**精炼短参数**（每项 12~30 字，直接写硬件名不要反复加“候选/推断”前缀），summary 与 riskNote 简洁明确；",
-  "3. 务必保留每台设备对应的原始 `deviceId`，并在回复**最后**严格按下方 JSON 模板输出一个 ```json``` 代码块，便于系统一次性批量建档。",
-  "",
-  ...groups.map((g, i) => formatDeviceBlockForBatch(g, i)),
-  "",
-  "【请严格在回复末尾输出以下批量 JSON 代码块（仅输出合法 JSON，勿加注释）】",
-  "```json",
-  JSON.stringify({
-    schema: BATCH_SCHEMA,
-    items: [
-      {
-        deviceId: groups[0]?.deviceId || "DEV-XXXXXX",
-        primaryModel: "最可能的具体机型名称",
-        brand: "品牌名",
-        category: "笔记本电脑 / 台式机 / 手机 / 平板 / 虚拟机",
-        confidence: "高 或 中 或 低",
-        candidates: [
-          { model: "候选机型1", match: "高", note: "一句话核心吻合点" },
-          { model: "候选机型2", match: "中", note: "一句话主要差异（年份/显卡/刷新率/触控）" }
-        ],
-        specs: {
-          cpu: "精炼 CPU 型号/系列（15~35字）",
-          gpu: "精炼 GPU 型号与代际（15~35字）",
-          display: "物理分辨率 · 比例 · 刷新率 · 触控（15~35字）",
-          memory: "内存容量解读（15~25字）"
-        },
-        riskNote: "是否存在虚拟机、自动化或 UA 矛盾（简洁说明）",
-        summary: "一句话总结设备画像与区分缺口"
-      }
-    ]
-  }, null, 2),
-  "```"
-].join("\n");
 
 /** 实时容错预览批量粘贴的 AI 回复 */
 export const previewParsedBatchAiText = (rawText = "") => {

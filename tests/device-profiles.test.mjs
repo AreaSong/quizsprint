@@ -26,6 +26,11 @@ import {
 } from "../lib/stores/device-profile-store.mjs";
 import { createUserSession, enrichSessionClientMeta, listActiveSessions } from "../lib/stores/session-store.mjs";
 import { createUserStore } from "../lib/stores/user-store.mjs";
+import { classifyVoiceFamily } from "../public/js/core/client-hardware.js";
+import {
+  buildBatchAiIdentifyPrompt,
+  buildClientAiIdentifyPrompt
+} from "../public/js/views/users/device-profile-prompts.js";
 
 const encodeMeta = (obj) => Buffer.from(JSON.stringify(obj), "utf8").toString("base64");
 
@@ -584,4 +589,180 @@ test("设备机型路由仅允许超管访问并支持整段粘贴导入", async
   assert.ok(markers.length > 0);
   assert.equal(computeHardwareHashes({}).hardwareHash, "");
   assert.deepEqual(detectHardwareAnomalies({}), []);
+});
+
+test("设备研判提示词证据分级与非误导语义、站内 AI 全字段透传及语音家族防误判回归", async (t) => {
+  const { dir, userStore } = setup(t);
+  const apiKey = userStore.getApiKey();
+
+  // 1. 语音家族逐条分类：Windows Edge 在线自然语音 Microsoft Florian 绝不误判为 Apple 的 Flo
+  const edgeVoices = [
+    { name: "Microsoft Xiaoxiao Online (Natural) - Chinese (Mainland)", voiceURI: "Microsoft Xiaoxiao Online (Natural)" },
+    { name: "Microsoft FlorianMultilingual Online (Natural) - German (Germany)", voiceURI: "Microsoft FlorianMultilingual Online" },
+    { name: "Microsoft Samantha Online", voiceURI: "Microsoft Samantha Online" }
+  ];
+  assert.equal(classifyVoiceFamily(edgeVoices), "Windows (3)");
+  assert.equal(classifyVoiceFamily([
+    { name: "Tingting", voiceURI: "com.apple.voice.compact.zh-CN.Tingting" },
+    { name: "Flo (English (US))", voiceURI: "com.apple.eloquence.en-US.Flo" }
+  ]), "Apple (2)");
+  assert.equal(classifyVoiceFamily([
+    { name: "Google 普通话（中国大陆）", voiceURI: "Google 普通话（中国大陆）" }
+  ]), "Google (1)");
+
+  // 2. 后端 promptOnly 透传全部 5 分组字段（含 osFonts / voiceFamily / storageQuotaGb / jsHeapLimitMb / gpuMaxRb / httpVersion / secFetch）
+  const rtxReq = makeReq({
+    ua: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+    headers: {
+      "accept-encoding": "gzip, deflate, br, zstd",
+      "sec-fetch-site": "same-origin",
+      "sec-fetch-mode": "cors",
+      "sec-fetch-dest": "empty"
+    },
+    meta: {
+      deviceId: "DEV-RTX4060",
+      platform: "Windows",
+      platformVersion: "19.0.0",
+      arch: "x86",
+      bitness: "64",
+      formFactors: ["Desktop"],
+      screen: "1920x1080",
+      availScreen: "1920x1080",
+      viewport: "950x961",
+      outerWindow: "974x1087",
+      winPos: "601,87",
+      dpr: 1,
+      isExtended: false,
+      refreshHz: 240,
+      colorGamut: "srgb",
+      touchPoints: 0,
+      cores: 12,
+      memory: 16,
+      jsHeapLimitMb: 4192,
+      storageQuotaGb: 10,
+      gpu: "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      gpuMaxTex: 16384,
+      gpuMaxRb: 16384,
+      gpuMaxVp: "32767x32767",
+      gpuTexUnits: 32,
+      webgpu: "nvidia · lovelace",
+      codecs: ["av1-hw", "hevc-hw"],
+      audioChannels: 2,
+      audioSampleRate: 48000,
+      osFonts: ["Segoe UI", "Microsoft YaHei"],
+      voiceFamily: "Windows (324)",
+      battery: { charging: true, level: 98, desktopLike: false },
+      timezone: "Asia/Shanghai",
+      languages: ["zh-CN", "en-US"]
+    }
+  });
+  rtxReq.httpVersion = "1.1";
+  const ev = recordLoginEvent(dir, rtxReq, { userId: "u_rtx", username: "rtx_u", status: "success" });
+
+  let status = 0;
+  let payload = null;
+  await handleDeviceProfileRoutes(
+    { method: "POST", headers: { "x-api-key": apiKey }, socket: { remoteAddress: "127.0.0.1" } },
+    {},
+    new URL("http://127.0.0.1/api/admin/device-profiles/identify"),
+    {
+      dataDir: dir,
+      userStore,
+      readBody: async () => ({ deviceId: "DEV-RTX4060", logId: ev.id, promptOnly: true }),
+      sendJson: (_r, s, p) => { status = s; payload = p; },
+      requireAdmin: (r) => isAdminRequest(r, apiKey, userStore),
+      audit: () => {},
+      pickLocalAiConfig: () => ({})
+    }
+  );
+  assert.equal(status, 200);
+  const p = payload.prompt;
+  assert.ok(p.includes("证据分级"));
+  assert.ok(p.includes("外接显示器"));
+  assert.ok(p.includes("整机型号识别置信度"));
+  assert.ok(p.includes("浏览器硬件特征签名"));
+  assert.ok(p.includes("推算当前显示像素 1920×1080"));
+  assert.ok(p.includes("系统缩放与页面缩放未独立验证"));
+  assert.ok(p.includes("扩展多屏状态：未检测到"));
+  assert.ok(p.includes("估算刷新率 240Hz"));
+  assert.ok(p.includes("当前报告触控点数为 0"));
+  assert.ok(p.includes("浏览器报告内存档位 16GB"));
+  assert.ok(p.includes("WebGL 当前渲染器"));
+  assert.ok(p.includes("浏览器报告的硬件解码能力"));
+  assert.ok(p.includes("JS堆上限 4192MB"));
+  assert.ok(p.includes("存储配额 10GB"));
+  assert.ok(p.includes("MaxRB=16384"));
+  assert.ok(p.includes("48000Hz"));
+  assert.ok(p.includes("Segoe UI, Microsoft YaHei"));
+  assert.ok(p.includes("Windows (324)"));
+  assert.ok(p.includes("HTTP/1.1"));
+  assert.ok(p.includes("Fetch=same-origin/cors/empty"));
+
+  // 3. 前端单条与批量提示词模板与后端语义一致，且支持空候选数组 [] 入库
+  const latestLog = listLoginLogs(dir, { userId: "u_rtx", limit: 1 })[0];
+  const clientPrompt = buildClientAiIdentifyPrompt(latestLog);
+  assert.ok(clientPrompt.includes("推算当前显示像素 1920×1080"));
+  assert.ok(clientPrompt.includes("扩展多屏状态：未检测到"));
+  assert.ok(clientPrompt.includes("估算刷新率 240Hz"));
+  assert.ok(clientPrompt.includes("浏览器报告内存档位 16GB"));
+  assert.ok(clientPrompt.includes("WebGL 当前渲染器"));
+
+  const batchPrompt = buildBatchAiIdentifyPrompt([{
+    key: latestLog.hardwareHash,
+    sample: latestLog,
+    deviceId: latestLog.deviceId,
+    hardwareHash: latestLog.hardwareHash,
+    logCount: 1,
+    deviceCount: 1
+  }]);
+  assert.ok(batchPrompt.includes("quizsprint-device-profiles-batch/v1"));
+  assert.ok(batchPrompt.includes("证据分级"));
+  assert.ok(batchPrompt.includes("推算当前显示像素 1920×1080"));
+  assert.ok(batchPrompt.includes("估算刷新率 240Hz"));
+
+  // 4. 空候选数组与低置信度通用名档案：允许正常入库，但既不自动复用也不污染其他设备近似参考
+  const emptyCandParsed = parseAiDeviceProfilePayload(JSON.stringify({
+    schema: "quizsprint-device-profile/v1",
+    deviceId: "DEV-RTX4060",
+    primaryModel: "RTX 4060 游戏笔记本",
+    brand: "未知",
+    category: "笔记本电脑",
+    confidence: "低",
+    candidates: [],
+    specs: {
+      cpu: "12 线程移动处理器",
+      gpu: "RTX 4060 Laptop 8GB",
+      display: "当前 1080P 240Hz sRGB",
+      memory: "16GB 报告档位"
+    },
+    riskNote: "未发现明显异常；无法排除外接显示器或缩放偏差",
+    summary: "RTX 4060 游戏本，缺 CPU 型号与屏幕 EDID"
+  }));
+  assert.equal(emptyCandParsed.error, undefined);
+  assert.deepEqual(emptyCandParsed.data.candidates, []);
+  upsertDeviceProfile(dir, {
+    ...emptyCandParsed.data,
+    hardwareHash: ev.telemetry.hardwareHash,
+    similarHash: ev.telemetry.similarHash,
+    source: "ai_paste",
+    recordedBy: "admin"
+  });
+  const peerRtx = makeReq({
+    meta: {
+      deviceId: "DEV-RTX4060-B",
+      platform: "Windows",
+      arch: "x86",
+      screen: "1920x1080",
+      dpr: 1,
+      refreshHz: 144,
+      touchPoints: 0,
+      cores: 12,
+      memory: 16,
+      gpu: "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11)"
+    }
+  });
+  recordLoginEvent(dir, peerRtx, { userId: "u_rtx_b", username: "rtx_b", status: "success" });
+  const peerLog = listLoginLogs(dir, { userId: "u_rtx_b", limit: 1 })[0];
+  assert.equal(peerLog.deviceProfile, null);
+  assert.equal(peerLog.similarProfile, null);
 });

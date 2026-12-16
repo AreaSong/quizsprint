@@ -1,0 +1,204 @@
+/** 前端单条与批量 AI 设备研判提示词单源头生成（证据分级、外设/采样偏差约束、v1 标准 JSON 输出） */
+export const DEVICE_PROFILE_SCHEMA = "quizsprint-device-profile/v1";
+export const DEVICE_PROFILE_BATCH_SCHEMA = "quizsprint-device-profiles-batch/v1";
+
+const KNOWN_RATIOS = [
+  [16, 9, "16:9"], [16, 10, "16:10"], [3, 2, "3:2"], [4, 3, "4:3"],
+  [21, 9, "21:9"], [32, 9, "32:9"], [19.5, 9, "19.5:9"], [20, 9, "20:9"],
+  [19, 9, "19:9"], [18, 9, "18:9"]
+];
+
+export const computePhysicalDisplayLocal = (screen = "", dpr = 1) => {
+  const m = String(screen || "").match(/^(\d{2,5})x(\d{2,5})$/i);
+  if (!m) return { logical: "", dpr: 0, scalePct: 0, physical: "", ratio: "" };
+  const lw = Number(m[1]);
+  const lh = Number(m[2]);
+  const scale = Number(dpr) > 0 ? Math.round(Number(dpr) * 100) / 100 : 1;
+  const pw = Math.round(lw * scale);
+  const ph = Math.round(lh * scale);
+  const hi = Math.max(pw, ph);
+  const lo = Math.min(pw, ph);
+  let ratio = "";
+  if (lo > 0) {
+    const val = hi / lo;
+    const hit = KNOWN_RATIOS.find(([rw, rh]) => Math.abs(val - rw / rh) <= 0.035);
+    ratio = hit ? (pw >= ph ? hit[2] : hit[2].split(":").reverse().join(":")) : `${val.toFixed(2)}:1`;
+  }
+  return { logical: `${lw}×${lh}`, dpr: scale, scalePct: Math.round(scale * 100), physical: `${pw}×${ph}`, ratio };
+};
+
+const fmtYesNo = (v, yes = "支持", no = "不支持") => (v === null || v === undefined ? "未采集" : (v ? yes : no));
+
+const fmtExtendedDisplay = (v) => {
+  if (v === null || v === undefined) return "未采集";
+  return v ? "检测到扩展多屏" : "未检测到";
+};
+
+export const formatBatteryText = (bat) => {
+  if (!bat || typeof bat !== "object") return "未采集 / 浏览器未暴露";
+  if (bat.desktopLike) return `恒定满电充电中 (${bat.level}% · 疑似台式机/长期插电，亦可能是 UPS 或模拟电池)`;
+  return `${bat.charging ? "充电中" : "电池供电"} · 电量 ${bat.level}%`;
+};
+
+export const formatTouchText = (m = {}) => {
+  if (typeof m.touchPoints !== "number") return "未采集（历史记录）";
+  const base = m.touchPoints > 0 ? `当前报告 ${m.touchPoints} 点触控` : "当前报告触控点数为 0";
+  const ptr = m.anyPointer ? ` / ${m.anyPointer}` : (m.pointer ? ` / ${m.pointer}` : "");
+  return `${base}${ptr}`;
+};
+
+const SHARED_IDENTIFY_PRINCIPLES = [
+  "## 一、识别原则",
+  "1. 区分浏览器实际观测值、硬件规格推断值与整机型号推断值，不得将浏览器报告的参数直接等同于设备原厂硬件配置。",
+  "2. 证据分级：优先依据强证据（WebGL 渲染器型号、PCI ID、CPU 架构、系统平台、明确设备型号标识）做核心硬件匹配；结合中等证据（CPU 线程数、内存档位、电池状态、触控能力、WebGPU 架构）辅助筛选；将屏幕分辨率、估算刷新率、缩放、色域、窗口尺寸、音频、字体、语言、时区视为可变弱证据。",
+  "3. 必须考虑以下非原厂配置及检测偏差：",
+  "   - 外接显示器、合盖仅用外接单屏、屏幕更换、非原生分辨率、页面/系统缩放及刷新率采样误差；",
+  "   - 外接显卡（eGPU）、混合显卡/独显直连、GPU 直通、软件渲染、远程桌面及云计算环境；",
+  "   - 内存升级、CPU 核心禁用、线程限制、虚拟机资源分配及浏览器隐私保护（注：Chromium 147+ 桌面端已支持报告至 16GB/32GB 内存档位）；",
+  "   - UA 修改、浏览器指纹伪装、设备模拟及自动化工具。",
+  "4. 屏幕分辨率、刷新率、色域、触控、内存等可变参数不得作为排除整机型号的唯一依据。扩展多屏状态未检测到不代表没有外接显示器，formFactors=Desktop 不代表一定是台式机，webdriver=false 不代表一定不存在自动化。",
+  "5. 按正常使用场景优先推断；没有明确证据时，不得将外接显卡、虚拟化或指纹伪造认定为事实，也不得过度放大低概率情况。",
+  "",
+  "## 二、机型匹配与置信度规则",
+  "1. 给出证据支持下最可能的设备型号、品牌与设备形态，并尽量列出可核实的合理候选机型（优先原厂配置吻合机型，其次列出核心硬件吻合、需用外接屏或升级解释差异的机型）。",
+  "2. 不得虚构机型、年份或不存在的 CPU/GPU 组合；每条候选说明控制在 1 句话内（指出吻合依据与关键差异）；无法穷举时说明覆盖范围，没有可靠候选时 candidates 可为空数组。",
+  "3. confidence 表示【整机型号识别置信度】而非单项 GPU 置信度：",
+  "   - 高：存在明确型号标识，或多项独立高区分度证据可靠锁定具体机型；",
+  "   - 中：核心硬件高度吻合且候选范围较小，但仍存在年份/配置/同模具差异；",
+  "   - 低：仅能确定设备形态、硬件系列或存在大量相似机型，无法可靠锁定品牌及具体型号。",
+  "4. 证据不足时使用简洁通用名称（如“iPad”“Windows 笔记本”“RTX 4060 游戏笔记本”），品牌不明确填“未知”，不要强行绑定型号或年份。"
+];
+
+/** 生成与后端一致的脱敏单设备 AI 研判提示词（可直接粘贴发给 ChatGPT / Gemini / Claude） */
+export const buildClientAiIdentifyPrompt = (item = {}) => {
+  const m = item.clientMeta || {};
+  const d = item.hardwareDecoded || {};
+  const disp = computePhysicalDisplayLocal(m.screen, m.dpr);
+  const phys = d.physicalScreen || disp.physical;
+  const ratio = d.aspectRatio || disp.ratio;
+  const dprText = disp.dpr ? `DPR ${disp.dpr}（系统缩放与页面缩放未独立验证）` : "DPR 未采集";
+  const touchText = typeof m.touchPoints === "number"
+    ? (m.touchPoints > 0 ? `当前报告 ${m.touchPoints} 点触控` : "当前报告触控点数为 0")
+    : "未采集（历史记录）";
+  const langs = Array.isArray(m.languages) && m.languages.length ? m.languages.join(", ") : (m.lang || "未采集");
+  const codecs = Array.isArray(m.codecs) && m.codecs.length ? m.codecs.join(", ") : "未采集";
+  const formFactors = Array.isArray(m.formFactors) && m.formFactors.length ? m.formFactors.join(", ") : "-";
+  const osFonts = Array.isArray(m.osFonts) && m.osFonts.length ? m.osFonts.join(", ") : "未采集";
+  const anomalies = Array.isArray(d.anomalies) && d.anomalies.length ? d.anomalies.join("、") : "无";
+
+  return [
+    "你是一位精通电脑、手机、平板、硬件规格数据库与浏览器指纹分析的专家。请根据以下脱敏后的浏览器终端硬件特征，联网或结合可靠硬件规格库进行综合分析。",
+    "",
+    ...SHARED_IDENTIFY_PRINCIPLES,
+    "",
+    "## 三、输出要求",
+    "1. 先用简洁中文给出识别结论、候选机型及关键不确定因素。",
+    "2. specs.cpu / gpu / display / memory 保持精炼短参数（各约 12~30 字，直接写硬件名，勿加无意义推断前缀）：gpu 写当前检测到的图形渲染器（不默认内置），display 写当前观测显示模式（不默认内置/原生），memory 写浏览器报告容量档位及必要说明。",
+    "3. riskNote 简洁说明真实异常、矛盾及必要的外设/虚拟化可能性，区分“已发现异常”与“无法排除”；summary 用一句话概括设备画像及进一步识别所缺关键证据。",
+    "4. 在回复【最后】严格输出下方 JSON 代码块（字段名、类型与 schema 不可更改，勿加注释或尾随逗号，便于系统一键导入建档）。",
+    "",
+    "【终端脱敏硬件特征】",
+    `- 设备指纹 ID：${item.deviceId || "未知"}`,
+    `- 浏览器硬件特征签名：${item.hardwareHash || d.hardwareHash || "未生成"}`,
+    `- 系统与浏览器：${[item.osDetail, item.browserDetail].filter(Boolean).join(" · ") || item.device || "未知"}`,
+    `- Client Hints：platform=${m.platform || "-"} / ver=${m.platformVersion || "-"} / arch=${m.arch || "-"} ${m.bitness ? `${m.bitness}bit` : ""} / model=${m.model || "-"} / formFactors=${formFactors}`,
+    `- 屏幕分辨率：逻辑 ${disp.logical || "未采集"} @ ${dprText} → 推算当前显示像素 ${phys || "未采集"}（比例 ${ratio || "-"}）`,
+    `- 窗口与多屏：可用区 ${m.availScreen || "-"} / 视口 ${m.viewport || "-"} / 窗口 ${m.outerWindow || "-"} / 坐标 ${m.winPos || "-"} / 色深 ${m.colorDepth ? `${m.colorDepth}bit` : "-"} / 扩展多屏状态：${fmtExtendedDisplay(m.isExtended)}`,
+    `- 屏幕素质：估算刷新率 ${m.refreshHz ? `${m.refreshHz}Hz` : "未采集"} / 色域 ${m.colorGamut || "未采集"} / HDR：${m.hdr ? "支持" : "未检测到"}${m.displayMode ? ` / 模式 ${m.displayMode}` : ""}`,
+    `- 触控与输入：${touchText} / pointer=${m.pointer || "-"} / any-pointer=${m.anyPointer || "-"} / hover=${m.hover || "-"}`,
+    `- CPU、内存与存储：${m.cores ? `${m.cores} 逻辑线程` : "未采集"} / 浏览器报告内存档位 ${m.memory ? `${m.memory}GB` : "未采集"}${m.jsHeapLimitMb ? ` / JS堆上限 ${m.jsHeapLimitMb}MB` : ""}${m.storageQuotaGb ? ` / 存储配额 ${m.storageQuotaGb}GB${m.incognitoHint ? "(疑似无痕模式)" : ""}` : ""}`,
+    `- WebGL 当前渲染器：${m.gpu || "未采集"}${d.gpuPciId ? `（PCI ID: ${d.gpuPciId}）` : ""}${d.gpuLabel ? ` / 初步解码：${d.gpuLabel}` : ""}`,
+    `- WebGPU 与图形上限：${m.webgpu || "未采集"} / WebGL2=${fmtYesNo(m.webgl2)} / MaxTex=${m.gpuMaxTex || "-"} / MaxRB=${m.gpuMaxRb || "-"} / MaxVP=${m.gpuMaxVp || "-"} / TexUnits=${m.gpuTexUnits || "-"}`,
+    `- 编解码与音频：浏览器报告的硬件解码能力 ${codecs} / 音频 ${m.audioChannels || "-"}声道 ${m.audioSampleRate ? `${m.audioSampleRate}Hz` : ""}`,
+    `- 系统默认字体与语音家族：OS字体 ${osFonts} / 系统语音 ${m.voiceFamily || "未采集"}${m.hostApp ? ` / 宿主 ${m.hostApp}` : ""}`,
+    `- 电池与电源形态：${formatBatteryText(m.battery)}`,
+    `- 时区、语言与 HTTP 特征：${m.timezone || "未采集"} / ${langs}${m.httpVersion ? ` / HTTP/${m.httpVersion}` : ""}${m.acceptEncoding ? ` / Enc=${m.acceptEncoding}` : ""}${m.secFetch ? ` / Fetch=${m.secFetch}` : ""}`,
+    `- 自动化/异常检测：webdriver=${m.webdriver ? "true" : "false"} / 系统标记：${anomalies}`,
+    `- 原始 UA：${item.userAgent || "未采集"}`,
+    "",
+    "【请严格在回复末尾输出以下 JSON 代码块（仅输出合法 JSON，勿加注释）】",
+    "```json",
+    JSON.stringify({
+      schema: DEVICE_PROFILE_SCHEMA,
+      deviceId: item.deviceId || "",
+      primaryModel: "具体机型或通用设备名称（如 华为 MateBook 14s 2023 或 RTX 4060 游戏笔记本）",
+      brand: "品牌名或未知（如 华为 / 苹果 / 联想 / 未知）",
+      category: "笔记本电脑 / 台式机 / 手机 / 平板 / 虚拟机 / 其他",
+      confidence: "高 或 中 或 低（表示整机型号置信度）",
+      candidates: [
+        { model: "候选机型1", match: "高 或 中 或 低", note: "核心硬件吻合依据及关键差异（1句话）" }
+      ],
+      specs: {
+        cpu: "CPU 型号、系列或线程数（12~30字）",
+        gpu: "当前检测到的 GPU 型号与代际（12~30字）",
+        display: "当前观测显示分辨率、比例、估算刷新率、色域及触控",
+        memory: "浏览器报告内存档位及必要说明"
+      },
+      riskNote: "已发现异常、矛盾及非原厂/外设/虚拟化可能性（区分已发现与无法排除）",
+      summary: "一句话总结设备画像及进一步识别所缺关键证据"
+    }, null, 2),
+    "```"
+  ].join("\n");
+};
+
+const formatDeviceBlockForBatch = (g, idx) => {
+  const l = g.sample;
+  const m = l.clientMeta || {};
+  const d = l.hardwareDecoded || {};
+  const disp = computePhysicalDisplayLocal(m.screen, m.dpr);
+  const phys = d.physicalScreen || disp.physical;
+  const ratio = d.aspectRatio || disp.ratio;
+  const dprStr = disp.dpr ? `DPR ${disp.dpr}` : "-";
+  const formFactors = Array.isArray(m.formFactors) && m.formFactors.length ? m.formFactors.join(",") : "-";
+  const lines = [
+    `### 设备 ${idx + 1}：deviceId=${l.deviceId}（浏览器硬件特征签名 ${l.hardwareHash || d.hardwareHash || "未生成"} · 覆盖 ${g.logCount} 条记录 / ${g.deviceCount} 个ID）`,
+    `- 系统与浏览器：${[l.osDetail, l.browserDetail].filter(Boolean).join(" · ") || l.device || "未知"} | CH: platform=${m.platform || "-"} ver=${m.platformVersion || "-"} arch=${m.arch || "-"} model=${m.model || "-"} formFactors=${formFactors}`,
+    `- 显示与输入：逻辑 ${disp.logical || "-"} @${dprStr} → 推算当前显示像素 ${phys || "-"} (${ratio || "-"}) | 估算刷新率 ${m.refreshHz ? `${m.refreshHz}Hz` : "未采"} | 色域 ${m.colorGamut || "-"} | HDR=${m.hdr ? "是" : "-"} | ${formatTouchText(m)} | 视口 ${m.viewport || "-"} 坐标 ${m.winPos || "-"} 扩展多屏状态=${fmtExtendedDisplay(m.isExtended)}`,
+    `- 硬件与存储：${m.cores || "-"}线程 / 报告内存档位 ${m.memory ? `${m.memory}GB` : "-"}${m.jsHeapLimitMb ? ` / JS堆${m.jsHeapLimitMb}MB` : ""}${m.storageQuotaGb ? ` / 配额${m.storageQuotaGb}GB${m.incognitoHint ? "(疑似无痕)" : ""}` : ""} | WebGL当前渲染器: ${m.gpu || "未采"}${d.gpuPciId ? ` (PCI:${d.gpuPciId})` : ""}${m.gpuMaxTex ? ` [Tex:${m.gpuMaxTex}/RB:${m.gpuMaxRb || "-"}/TU:${m.gpuTexUnits || "-"}]` : ""}${m.webgpu ? ` | WebGPU: ${m.webgpu}` : ""}`,
+    `- 音视频与防伪：报告硬解 ${(m.codecs || []).join(",") || "-"} | 音频 ${m.audioChannels || "-"}ch/${m.audioSampleRate ? `${m.audioSampleRate}Hz` : "-"} | 电源 ${m.battery ? formatBatteryText(m.battery) : "-"} | OS字体 ${(m.osFonts || []).join(",") || "-"} | 语音 ${m.voiceFamily || "-"} | HTTP ${m.httpVersion || "-"} ${m.secFetch || ""}`,
+    `- 原始 UA：${l.userAgent || "-"}`
+  ];
+  return lines.join("\n");
+};
+
+/** 生成脱敏的批量多设备 AI 研判提示词（与单条识别原则、证据分级、字段语义严格对齐） */
+export const buildBatchAiIdentifyPrompt = (groups = []) => [
+  `你是一位精通电脑、手机、平板、硬件规格数据库与浏览器指纹分析的专家。下面共有 ${groups.length} 台脱敏后的未建档终端硬件特征，请逐一联网或结合可靠规格库进行综合分析。`,
+  "",
+  ...SHARED_IDENTIFY_PRINCIPLES,
+  "",
+  "## 三、批量输出要求",
+  "1. 逐台给出简洁识别结论与关键不确定因素，并务必保留每台设备对应的原始 `deviceId`。",
+  "2. specs.cpu / gpu / display / memory 保持精炼短参数（各约 12~30 字，gpu 为当前渲染器、display 为当前观测显示模式、memory 为报告档位与必要说明）。",
+  "3. riskNote 区分“已发现异常”与“无法排除”的外设/虚拟化可能；没有可靠候选时 candidates 可为空数组。",
+  "4. 在回复【最后】严格按下方批量 JSON 模板输出一个 ```json``` 代码块（字段名、类型与 schema 不可更改，勿加注释或尾随逗号）。",
+  "",
+  ...groups.map((g, i) => formatDeviceBlockForBatch(g, i)),
+  "",
+  "【请严格在回复末尾输出以下批量 JSON 代码块（仅输出合法 JSON，勿加注释）】",
+  "```json",
+  JSON.stringify({
+    schema: DEVICE_PROFILE_BATCH_SCHEMA,
+    items: [
+      {
+        deviceId: groups[0]?.deviceId || "DEV-XXXXXX",
+        primaryModel: "具体机型或通用设备名称",
+        brand: "品牌名或未知",
+        category: "笔记本电脑 / 台式机 / 手机 / 平板 / 虚拟机 / 其他",
+        confidence: "高 或 中 或 低（整机型号置信度）",
+        candidates: [
+          { model: "候选机型1", match: "高 或 中 或 低", note: "核心硬件吻合依据及关键差异（1句话）" }
+        ],
+        specs: {
+          cpu: "CPU 型号、系列或线程数（12~30字）",
+          gpu: "当前检测到的 GPU 型号与代际（12~30字）",
+          display: "当前观测显示分辨率、比例、估算刷新率、色域及触控",
+          memory: "浏览器报告内存档位及必要说明"
+        },
+        riskNote: "已发现异常、矛盾及非原厂/外设/虚拟化可能性",
+        summary: "一句话总结设备画像及进一步识别所缺关键证据"
+      }
+    ]
+  }, null, 2),
+  "```"
+].join("\n");

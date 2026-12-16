@@ -72,15 +72,17 @@ const renderPreviewSummaryHtml = (rawText) => {
   }
   const d = parsed.data;
   const cands = (d.candidates || []).slice(0, 6);
+  const conf = d.confidence || "中";
+  const confTone = conf === "高" ? "qs-tag--ok" : (conf === "低" ? "qs-tag--warn" : "");
   return `
     <div class="row-gap" style="gap:6px;flex-wrap:wrap;margin-bottom:4px;">
       <strong>${escapeHtml(d.primaryModel)}</strong>
       ${d.brand ? `<span class="qs-tag">${escapeHtml(d.brand)}</span>` : ""}
       ${d.category ? `<span class="qs-tag">${escapeHtml(d.category)}</span>` : ""}
-      <span class="qs-tag qs-tag--ok">置信度：${escapeHtml(d.confidence || "中")}</span>
+      <span class="qs-tag ${confTone}">整机置信度：${escapeHtml(conf)}</span>
     </div>
     ${d.summary ? `<div>${escapeHtml(d.summary)}</div>` : ""}
-    ${cands.length ? `<div class="muted-text" style="margin-top:4px;">候选机型 (${cands.length})：${escapeHtml(cands.map((c) => c.model || c).join(" / "))}</div>` : ""}
+    ${cands.length ? `<div class="muted-text" style="margin-top:4px;">候选机型 (${d.candidates.length})：${escapeHtml(cands.map((c) => c.model || c).join(" / "))}${d.candidates.length > 6 ? " …" : ""}</div>` : '<div class="muted-text" style="margin-top:4px;">候选机型：未锁定具体候选（可按通用画像入库）</div>'}
   `;
 };
 

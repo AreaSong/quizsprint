@@ -358,28 +358,37 @@ export const probeStorageQuota = async () => {
   }
 };
 
+/** 按单条语音对象归类系统语音家族（避免将 Microsoft Florian 等 Edge 在线语音误匹配为 Apple 的 Flo） */
+export const classifyVoiceFamily = (voices = []) => {
+  if (!Array.isArray(voices) || !voices.length) return "";
+  const fams = new Set();
+  for (const v of voices) {
+    const name = String(v?.name || "").trim();
+    const uri = String(v?.voiceURI || "").trim();
+    const combined = `${name} ${uri}`;
+    if (/\bMicrosoft\b/i.test(combined)) { fams.add("Windows"); continue; }
+    if (/\bGoogle\b|\bAndroid\b/i.test(combined)) { fams.add("Google"); continue; }
+    if (/espeak|RHVoice|Speech Dispatcher/i.test(combined)) { fams.add("Linux"); continue; }
+    if (/com\.apple\./i.test(uri) || /^(?:Tingting|Sinji|Meijia|Samantha|Eddy|Flo|Reed|Sandy|Shelley|Grandma|Grandpa|Rocko|Karen|Moira|Tessa|Rishi|Daniel)(?:\s|$|\()/i.test(name)) {
+      fams.add("Apple");
+    }
+  }
+  const ordered = ["Windows", "Apple", "Google", "Linux"].filter((f) => fams.has(f));
+  return `${ordered.length ? ordered.join("/") : "Other"} (${voices.length})`;
+};
+
 /** 零弹窗归类系统内置离线语音家族（仅提取 OS 家族与数量，用于防 UA 伪造） */
 export const probeVoiceFamily = () => new Promise((resolve) => {
   try {
     const synth = window.speechSynthesis;
     if (!synth || typeof synth.getVoices !== "function") return resolve("");
-    const classify = (voices) => {
-      if (!Array.isArray(voices) || !voices.length) return "";
-      const names = voices.map((v) => `${v?.name || ""} ${v?.voiceURI || ""}`).join(" ");
-      const fams = [];
-      if (/Microsoft\s/i.test(names)) fams.push("Windows");
-      if (/com\.apple\.|Tingting|Sinji|Meijia|Samantha|Eddy|Flo/i.test(names)) fams.push("Apple");
-      if (/Google\s|Android/i.test(names)) fams.push("Google");
-      if (/espeak|RHVoice|Speech Dispatcher/i.test(names)) fams.push("Linux");
-      return `${fams.length ? fams.join("/") : "Other"} (${voices.length})`;
-    };
-    const immediate = classify(synth.getVoices());
+    const immediate = classifyVoiceFamily(synth.getVoices());
     if (immediate) return resolve(immediate);
     let done = false;
     const finish = () => {
       if (done) return;
       done = true;
-      resolve(classify(synth.getVoices()));
+      resolve(classifyVoiceFamily(synth.getVoices()));
     };
     synth.addEventListener?.("voiceschanged", finish, { once: true });
     setTimeout(finish, 400);
