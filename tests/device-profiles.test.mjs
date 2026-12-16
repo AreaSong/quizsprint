@@ -946,10 +946,12 @@ test("P0/P1/P2 回归：4位小数 DPR 精度、三态布尔区分、双渲染�
 
   // 6. 最终 6 条规范化规则（12~17）、NVIDIA PCI ID 本地解码、占位符拦截、识别历史与人工确认防覆盖保护
   for (const txt of [backPrompt, frontPrompt, frontBatch]) {
+    assert.ok(txt.includes("总原则：当识别准确性、候选覆盖范围"));
+    assert.ok(txt.includes("存在可靠且与其他核心证据一致的明确型号标识"));
     assert.ok(txt.includes("12. 候选匹配度分为高"));
     assert.ok(txt.includes("13. 采用厂商官方名称或统一的标准化机型名称"));
     assert.ok(txt.includes("14. 对实际联网核实的关键规格"));
-    assert.ok(txt.includes("15. riskNote 必须区分未发现明显异常"));
+    assert.ok(txt.includes("未发现明显异常：… / 数据不足：…"));
     assert.ok(txt.includes("16. 联网核实规格时，仅使用必要的通用硬件参数"));
     assert.ok(txt.includes("17. 批量分析时优先保证识别质量及完整合法的 JSON 输出"));
   }

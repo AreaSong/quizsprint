@@ -6,6 +6,7 @@
 ## [2.0.0] - 2026-12-07 00:13:52
 
 ### 全站大重构与体验焕新
+- **[2026-12-16 20:52:30] [仅管理] Prompt v1.0.0 最终措辞精修并正式冻结**：在 [device-prompt.mjs](./lib/services/device-prompt.mjs) 与 [device-profile-prompts.js](./public/js/views/users/device-profile-prompts.js) 开头增补总优先级原则（准确性、不虚构与合法 JSON 优先于候选数量与字数）、收紧高置信度判定（要求明确型号标识与其他核心证据一致且无重大未解释矛盾）、修正内存分档近似值双向误差表述，并统一 `riskNote` 四态前缀与技术特征/安全风险区分规范，同步补齐单测断言。
 - **[2026-12-16 20:23:43] [仅管理] 设备建档工程体系闭环升级（Prompt v1.0.0 最终 6 条规范、人工确认锁定防覆盖、识别历史版本与批量漏报一键重试）**：
   - **Prompt v1.0.0 最终 6 条规范化收口与 Schema 强校验**：在 [device-prompt.mjs](./lib/services/device-prompt.mjs) 与 [device-profile-prompts.js](./public/js/views/users/device-profile-prompts.js) 补齐第 12~17 条规则（候选匹配度三级细则、官方标准化机型命名、联网核实来源可追溯、风险四态区分、联网搜索隐私最小化与批量输出预算控制）；后端 `device-intel.mjs` 扩充常见 NVIDIA RTX 30/40 系 PCI ID 本地解码并升级 Schema 强校验（拦截模板占位符入库、归一化 `category` 枚举、剔除重复/占位候选与非标量字段）。
   - **识别历史版本留痕、人工确认锁定与批量漏报局部重试**：为 `device_profiles` 表幂等增量扩展 `verified` / `verified_by` / `verified_at` / `prompt_version` / `history_json` 字段，新增超管路由 `PUT /api/admin/device-profiles/:deviceId/verify`（同步登记 `route-catalog.mjs` 与 `audit-logs-panel.js` 审计中文词典 `device_profile.verify`）；每次更新机型前自动留存最近 12 次历史快照，在完整研判报告弹窗展示「人工已确认」「Prompt 版本」「查看识别与修正历史」及一键锁定/解锁操作；已人工确认机型在批量/站内 AI 研判时自动跳过防误覆盖（返回 `protectedDeviceIds`）；批量建档工作台在 AI 漏报部分记录组时保留工作台并提供一键「仅勾选漏报 N 组并复制重试模板」局部重试，同步补全 `tests/device-profiles.test.mjs` 全链路回归测试。
