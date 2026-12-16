@@ -29,8 +29,9 @@ const getFreePort = () => new Promise((resolve, reject) => {
   srv.on("error", reject);
 });
 
-const spawnOneServer = async (dataDir, port) => {
-  const child = spawn(process.execPath, ["server.mjs"], {
+const spawnOneServer = async (dataDir, port, { multiCore = false, workers = 1 } = {}) => {
+  const entry = multiCore ? "cluster.mjs" : "server.mjs";
+  const child = spawn(process.execPath, [entry], {
     cwd: process.cwd(),
     env: {
       ...process.env,
@@ -39,12 +40,13 @@ const spawnOneServer = async (dataDir, port) => {
       DATA_DIR: dataDir,
       TRUST_PROXY: "1",
       AUTO_UPDATE_CHECK_MINUTES: "0",
+      WORKERS: multiCore ? String(workers) : "1",
       TZ: "Asia/Shanghai"
     },
     stdio: ["ignore", "pipe", "pipe"]
   });
   let ready = false;
-  for (let i = 0; i < 80; i += 1) {
+  for (let i = 0; i < 100; i += 1) {
     try {
       const r = await undiciFetch(`http://127.0.0.1:${port}/health?probe=1`);
       if (r.ok) { ready = true; break; }
@@ -58,29 +60,17 @@ const spawnOneServer = async (dataDir, port) => {
   return child;
 };
 
-/** 克隆已初始化的临时库目录并并行拉起多核 QuizSprint 实例集群 */
-export const spawnIsolatedCluster = async (seedDir, count = 1) => {
-  const n = Math.max(1, Math.min(12, Math.floor(count)));
-  const dataDirs = [seedDir];
-  const srcDb = path.join(seedDir, "question-bank.db");
-  for (let i = 1; i < n; i += 1) {
-    const cloneDir = `${seedDir}_node${i}`;
-    fs.mkdirSync(cloneDir, { recursive: true });
-    fs.copyFileSync(srcDb, path.join(cloneDir, "question-bank.db"));
-    dataDirs.push(cloneDir);
-  }
-  const ports = await Promise.all(dataDirs.map(() => getFreePort()));
-  const children = await Promise.all(dataDirs.map((dir, i) => spawnOneServer(dir, ports[i])));
-  const baseUrls = ports.map((p) => `http://127.0.0.1:${p}`);
+/** 启动与生产一致的隔离压测服务（多核模式直接拉起单端口 node:cluster 多核集群，单核模式拉起单进程 server.mjs） */
+export const spawnIsolatedCluster = async (seedDir, { multiCore = true, workers = 4 } = {}) => {
+  const port = await getFreePort();
+  const child = await spawnOneServer(seedDir, port, { multiCore, workers });
+  const baseUrl = `http://127.0.0.1:${port}`;
   return {
-    dataDirs,
-    children,
-    baseUrls,
+    dataDirs: [seedDir],
+    children: [child],
+    baseUrls: [baseUrl],
     cleanup: () => {
-      for (const c of children) { try { c.kill("SIGTERM"); } catch {} }
-      for (let i = 1; i < dataDirs.length; i += 1) {
-        try { fs.rmSync(dataDirs[i], { recursive: true, force: true }); } catch {}
-      }
+      try { child.kill("SIGTERM"); } catch {}
     }
   };
 };

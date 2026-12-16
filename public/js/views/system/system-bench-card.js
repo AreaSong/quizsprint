@@ -4,7 +4,7 @@ import { renderSwitchHtml } from "../../ui/controls.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderSegmentedHtml } from "../../ui/primitives.js";
-import { buildBenchVisualHtml } from "./system-bench-visual.js";
+import { buildBenchVisualHtml, openBenchDetailModal } from "./system-bench-visual.js";
 import { openCalibrateModal } from "./system-metrics-card.js";
 
 const buildStatusTagHtml = (bench) => {
@@ -48,18 +48,19 @@ const buildHistoryListHtml = (history = [], currentId = "") => {
         return `
         <div class="sys-cap-row ${isCur ? "is-cur" : ""}">
           <div class="sys-cap-line1">
-            <div class="sys-cap-title">
+            <div class="sys-cap-title js-view-cap-hist" data-id="${escapeHtml(item.id)}" role="button" tabindex="0" title="点击查看该次压测完整可视化曲线与逐档报告">
               <strong>${escapeHtml(item.label)}</strong>
               ${item.multiCore ? '<span class="qs-tag qs-tag--warn">多核</span>' : ""}
               ${isCur ? '<span class="qs-tag qs-tag--ok">当前</span>' : ""}
               ${renderDeltaBadge(item.maxPracticeUsers, prev?.maxPracticeUsers)}
             </div>
-            <div class="sys-cap-nums" title="格式：流畅上限 / 崩盘死线">
+            <div class="sys-cap-nums" title="格式：绝对流畅 / 绝对红线">
               <span>刷题 <b>${fmtPair(item.maxPracticeUsers, item.crashPracticeUsers, item.breakPracticeUsers)}</b></span>
               <span>开考 <b>${fmtPair(item.maxExamBurst, item.crashExamBurst, item.breakExamBurst)}</b></span>
               <span>登录 <b>${fmtPair(item.maxLoginBurst, item.crashLoginBurst, item.breakLoginBurst)}</b></span>
             </div>
             <div class="sys-cap-acts">
+              <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-view-cap-hist" data-id="${escapeHtml(item.id)}" title="${item.hasDetails ? `查看完整可视化报告（含 ${item.stepCount || 0} 档爬坡曲线）` : "查看该次压测详情摘要"}">详情</button>
               ${!isCur ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-use-cap-hist" data-id="${escapeHtml(item.id)}" title="设为当前仪表盘满刻度">启用</button>` : ""}
               <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-del-cap-hist" data-id="${escapeHtml(item.id)}" title="删除此条压测记录" aria-label="删除此条压测记录">×</button>
             </div>
@@ -106,9 +107,9 @@ export const buildBenchCardHtml = (bench = null, metrics = null) => {
         </div>
         ${renderSwitchHtml({
           id: "sys-bench-multicore",
-          label: "多核满载极限（整机多核烤机压测）",
-          desc: "默认测单进程 QuizSprint 崩盘死线；开启后自动拉起多核集群实例 + 多线程并发发压，把整机多核 CPU 压到近 100% 测物理上限",
-          checked: Boolean(bench?.multiCore),
+          label: "多核集群压测（与生产多核启动一致）",
+          desc: "默认拉起真实多核集群（node:cluster 共享单端口）吃满主机多核算力；关闭后仅启动 1 核进程用于单核基线对比",
+          checked: bench?.multiCore !== false,
           disabled: running,
           variant: "row",
           size: "sm"
@@ -182,7 +183,25 @@ export const bindBenchCard = (container, { bench, metrics, onStateChanged, onRef
     }
   };
 
+  const openHistoryDetail = async (id) => {
+    if (!id) return;
+    try {
+      const res = await apiRequest(`/api/admin/system/capacity-baseline/${encodeURIComponent(id)}`, { fresh: true, signal });
+      if (signal?.aborted || !res?.item) return;
+      openBenchDetailModal({ item: res.item, signal });
+    } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
+  };
+
   const bindHistoryActions = () => {
+    card.querySelectorAll(".js-view-cap-hist").forEach((el) => {
+      el.addEventListener("click", () => { void openHistoryDetail(el.dataset.id); }, { signal });
+      if (el.tagName !== "BUTTON") {
+        el.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); void openHistoryDetail(el.dataset.id); }
+        }, { signal });
+      }
+    });
+
     card.querySelectorAll(".js-use-cap-hist").forEach((b) => b.addEventListener("click", async () => {
       try {
         await apiRequest(`/api/admin/system/capacity-baseline/${encodeURIComponent(b.dataset.id)}/activate`, { method: "POST", signal });

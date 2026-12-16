@@ -257,16 +257,16 @@ test("安全加固回归2：跨组织补考IDOR、API Key权限放大/吊销、�
     const { user: lockStu } = userStore.register({ username: "lock_stu", password: "Pass123" });
     const fakeHeaderMeta = Buffer.from(JSON.stringify({ deviceId: "DEV-SPOOF1" })).toString("base64");
     const login1Res = makeRes();
-    handleUserLoginWithSecurity(tmpDir, { headers: { "x-client-meta": fakeHeaderMeta, "user-agent": "Chrome/131" }, socket: { remoteAddress: "127.0.0.1" } }, login1Res, { username: "lock_stu", password: "Pass123" }, { userStore, sendJson });
+    await handleUserLoginWithSecurity(tmpDir, { headers: { "x-client-meta": fakeHeaderMeta, "user-agent": "Chrome/131" }, socket: { remoteAddress: "127.0.0.1" } }, login1Res, { username: "lock_stu", password: "Pass123" }, { userStore, sendJson });
     assert.equal(login1Res.status, 200);
     const setCookies = Array.isArray(login1Res.headers["Set-Cookie"]) ? login1Res.headers["Set-Cookie"] : [login1Res.headers["Set-Cookie"]];
     const issuedDevCookie = setCookies.find((c) => String(c).startsWith("qs_dev_bind="))?.split(";")[0] || "";
     assert.ok(issuedDevCookie.startsWith("qs_dev_bind="));
     const login2Res = makeRes();
-    handleUserLoginWithSecurity(tmpDir, { headers: { cookie: issuedDevCookie, "user-agent": "Chrome/131" }, socket: { remoteAddress: "127.0.0.1" } }, login2Res, { username: "lock_stu", password: "Pass123" }, { userStore, sendJson });
+    await handleUserLoginWithSecurity(tmpDir, { headers: { cookie: issuedDevCookie, "user-agent": "Chrome/131" }, socket: { remoteAddress: "127.0.0.1" } }, login2Res, { username: "lock_stu", password: "Pass123" }, { userStore, sendJson });
     assert.equal(login2Res.status, 200);
     const spoofRes = makeRes();
-    handleUserLoginWithSecurity(tmpDir, { headers: { "x-client-meta": fakeHeaderMeta, "user-agent": "Chrome/131" }, socket: { remoteAddress: "127.0.0.1" } }, spoofRes, { username: "lock_stu", password: "Pass123" }, { userStore, sendJson });
+    await handleUserLoginWithSecurity(tmpDir, { headers: { "x-client-meta": fakeHeaderMeta, "user-agent": "Chrome/131" }, socket: { remoteAddress: "127.0.0.1" } }, spoofRes, { username: "lock_stu", password: "Pass123" }, { userStore, sendJson });
     assert.equal(spoofRes.status, 403);
 
     const dfdGrade = gradeInteractiveLab({ kind: "dfd", challengeId: "order_audit" }, { foundIds: ["toString", "valueOf", "constructor"] });

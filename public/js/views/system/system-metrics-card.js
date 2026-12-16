@@ -89,6 +89,7 @@ const buildMetricsInnerHtml = (m, trendMode = "sys") => {
       <div class="row-gap" style="gap:8px;flex-wrap:wrap;min-width:0;">
         <h3 style="margin:0;font-size:0.9rem;">主机监控驾驶舱</h3>
         <span class="sys-live-pill"><i></i>LIVE 3s</span>
+        ${(host.clusterWorkers || 1) > 1 ? `<span class="qs-tag qs-tag--ok">${host.clusterWorkers} 核集群并行</span>` : ""}
         <span class="muted-text" style="font-size:0.73rem;">
           ${escapeHtml(`${host.cores || 1}C · ${fmtGb(host.totalMemBytes)} · 运行 ${fmtUptime(host.uptimeSeconds)}`)}${base ? ` · 基准「${escapeHtml(base.label)}」` : ""}
         </span>
@@ -115,7 +116,7 @@ const buildMetricsInnerHtml = (m, trendMode = "sys") => {
         value: `${Math.round(cur.hostCpuPct || 0)}`,
         unit: "%",
         pct: cur.hostCpuPct,
-        sub1: `单核 ${cur.procCpuPct}%`,
+        sub1: (host.clusterWorkers || 1) > 1 ? `集群 ${cur.procCpuPct}%` : `单核 ${cur.procCpuPct}%`,
         sub2: `其他 ${cur.otherCpuPct}%`
       })}
       ${renderCompactKpiHtml({

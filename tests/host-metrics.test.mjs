@@ -74,7 +74,16 @@ test("主机实时负载采样与压测容量基准：超管权限隔离、多�
   const m1 = await invokeExtraApi({ method: "GET", urlPath: "/api/admin/system/metrics", headers: { "x-api-key": adminKey }, env });
   assert.equal(m1.status, 200);
   assert.ok(m1.payload.host.cores >= 1);
+  assert.ok(m1.payload.host.clusterWorkers >= 1);
   assert.ok(m1.payload.host.totalMemBytes > 0);
+
+  // 2.5. 验证异步多核密码注册与登录鉴权（不阻塞主事件循环）
+  const asyncReg = await userStore.registerAsync({ username: "async_stu", password: "Pass1234", nickname: "异步学员" });
+  assert.equal(asyncReg.user.username, "async_stu");
+  const asyncAuthOk = await userStore.authenticateAsync({ username: "async_stu", password: "Pass1234" });
+  assert.equal(asyncAuthOk.user.id, asyncReg.user.id);
+  const asyncAuthBad = await userStore.authenticateAsync({ username: "async_stu", password: "WrongPwd" });
+  assert.ok(asyncAuthBad.error);
   assert.equal(typeof m1.payload.current.hostCpuPct, "number");
   assert.equal(typeof m1.payload.current.procCpuPct, "number");
   assert.ok(Array.isArray(m1.payload.current.corePcts));
@@ -126,7 +135,12 @@ test("主机实时负载采样与压测容量基准：超管权限隔离、多�
       peakHostCpu: 96.4,
       peakLagMs: 342.4,
       bandwidthMbps: 5,
-      bottleneck: "5Mbps 出口带宽"
+      bottleneck: "5Mbps 出口带宽",
+      steps: [
+        { phase: "login", users: 80, rps: 180, errPct: 0, p95: 420, hostCpu: 60, procCpu: 220, memPct: 72, lagMs: 12, verdict: "pass", label: "PASS", refine: "" },
+        { phase: "practice", users: 1600, rps: 320, errPct: 0, p95: 18, hostCpu: 45, procCpu: 160, memPct: 73, lagMs: 22, verdict: "pass", label: "PASS", refine: "流畅精测" }
+      ],
+      logs: ["[1/4] 准备底盘", "  在线 1600 人 | PASS"]
     },
     env
   });
@@ -140,7 +154,25 @@ test("主机实时负载采样与压测容量基准：超管权限隔离、多�
   assert.equal(b1.payload.baseline.current.peakProcCpu, 98.2);
   assert.equal(b1.payload.baseline.current.peakHostCpu, 96.4);
   assert.equal(b1.payload.baseline.current.peakLagMs, 342.4);
+  // 列表/轮询接口自动剥离大体积 steps/logs，仅留轻量计数
+  assert.equal(b1.payload.baseline.current.steps, undefined);
+  assert.equal(b1.payload.baseline.current.stepCount, 2);
+  assert.equal(b1.payload.baseline.current.hasDetails, true);
   assert.equal(audits.at(-1)?.action, "system.capacity_baseline");
+
+  // 按需读取单条历史记录完整逐档曲线与日志详情（未登录拦截 401，超管放行 200）
+  const detailUnauth = await invokeExtraApi({ method: "GET", urlPath: `/api/admin/system/capacity-baseline/${b1.payload.baseline.current.id}`, env });
+  assert.equal(detailUnauth.status, 401);
+  const detailRes = await invokeExtraApi({
+    method: "GET",
+    urlPath: `/api/admin/system/capacity-baseline/${b1.payload.baseline.current.id}`,
+    headers: { "x-api-key": adminKey },
+    env
+  });
+  assert.equal(detailRes.status, 200);
+  assert.equal(detailRes.payload.item.steps.length, 2);
+  assert.equal(detailRes.payload.item.steps[1].refine, "流畅精测");
+  assert.equal(detailRes.payload.item.logs.length, 2);
 
   const b2 = await invokeExtraApi({
     method: "PUT",
@@ -234,6 +266,9 @@ test("压测统计引擎与仪表盘前端纯函数准确无误", () => {
   assert.equal(stepExam?.errPct, 12.5);
   assert.equal(stepExam?.verdict, "crash");
   assert.equal(stepExam?.refine, "红线精测");
+  const stepRecheck = parseBenchStepLine("  登录    328 人 | 耗时  7.1s | RPS   46.2 | 错误 14.0% | P95  6900ms | 绝对红线 [复核红线] | 整机CPU 85.2% | 集群CPU 520% (最热核 95%) | 内存 76% (420MB) | Lag 35ms");
+  assert.equal(stepRecheck?.refine, "红线复核");
+  assert.equal(stepRecheck?.procCpu, 520);
   const parsedJson = parseBenchProgressLine('{"label":"测试","maxPracticeUsers":900,"breakPracticeUsers":1400,"maxExamBurst":220}');
   assert.equal(parsedJson?.baselineJson?.maxPracticeUsers, 900);
   assert.equal(parsedJson?.baselineJson?.breakPracticeUsers, 1400);

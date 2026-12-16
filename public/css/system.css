@@ -464,6 +464,11 @@ html[data-qs-maint="1"] .app-main {
 .sys-cap-row.is-cur { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); background: color-mix(in srgb, var(--ok) 4%, var(--surface-soft)); }
 .sys-cap-line1 { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .sys-cap-title { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.sys-cap-title.js-view-cap-hist { cursor: pointer; }
+.sys-cap-title.js-view-cap-hist:hover strong { color: var(--accent); }
+.sys-bdet-meta { display: flex; flex-wrap: wrap; gap: 4px 6px; font-size: 0.72rem; font-variant-numeric: tabular-nums; }
+.sys-bdet-bn { margin-top: 8px; padding: 6px 9px; border-radius: 8px; font-size: 0.73rem; background: color-mix(in srgb, var(--bad) 8%, var(--surface-soft)); border: 1px solid color-mix(in srgb, var(--bad) 24%, var(--line)); }
+.sys-bdet-empty { margin-top: 10px; padding: 12px; border-radius: 8px; font-size: 0.74rem; background: var(--surface-soft); border: 1px dashed var(--line); }
 .sys-cap-nums { display: inline-flex; align-items: center; gap: 10px; font-size: 0.71rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .sys-cap-nums b { color: var(--ink); font-weight: 600; }
 .sys-cap-nums em { font-style: normal; font-weight: 500; color: var(--muted); }

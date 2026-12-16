@@ -14,6 +14,7 @@ import { stopWebBenchmark } from "./lib/services/bench-runner.mjs";
 import { isRestoreRecoveryRequired, recoverInterruptedRestore } from "./lib/services/db-restore.mjs";
 import { handleApiRoutes, handleLegacyRoutes } from "./lib/routes/index.mjs";
 import { buildJsonTemplatePayload } from "./lib/services/doc-templates.mjs";
+import { isClusterWorker, requestClusterRestart } from "./lib/core/cluster-ipc.mjs";
 import { closeAllDbs, getDb } from "./lib/core/db.mjs";
 import { createRequestId, recordServerError } from "./lib/core/error-tracker.mjs";
 import { compressBufferIfWorth, mergeVaryHeader } from "./lib/core/http-compress.mjs";
@@ -156,6 +157,10 @@ const createAuditLogger = (req) => (action, target = "", detail = "") => {
 };
 
 const scheduleGracefulRestart = () => {
+  if (isClusterWorker()) {
+    setTimeout(() => { requestClusterRestart(); }, 250);
+    return;
+  }
   setTimeout(() => {
     let exited = false;
     const finish = () => { if (exited) return; exited = true; try { closeAllDbs(); } catch { /* ignore */ } process.exit(0); };
@@ -272,9 +277,10 @@ server.keepAliveTimeout = 65_000;
 server.headersTimeout = 66_000;
 server.requestTimeout = 180_000;
 
-const stopAutoBackup = startAutoBackupScheduler(DATA_DIR, UPLOADS_DIR);
-const stopUpdateProbe = startUpdateProbeScheduler(__dirname);
-const stopRemoteTodoSync = startRemoteTodoSyncScheduler(DATA_DIR, __dirname);
+const workerMode = isClusterWorker();
+const stopAutoBackup = workerMode ? () => {} : startAutoBackupScheduler(DATA_DIR, UPLOADS_DIR);
+const stopUpdateProbe = workerMode ? () => {} : startUpdateProbeScheduler(__dirname);
+const stopRemoteTodoSync = workerMode ? () => {} : startRemoteTodoSyncScheduler(DATA_DIR, __dirname);
 const stopTelemetryPersist = startClientTelemetryPersistence(DATA_DIR);
 const stopHostMetrics = startHostMetricsSampler();
 registerGracefulShutdown(server, () => {
@@ -288,6 +294,7 @@ registerGracefulShutdown(server, () => {
 });
 
 server.listen(PORT, HOST, () => {
+  if (workerMode) return;
   console.log(`QuizSprint v${APP_VERSION} 已启动：http://${HOST}:${PORT}`);
   console.log(`数据目录：${DATA_DIR}`);
   if (isUsingGeneratedPassword()) {

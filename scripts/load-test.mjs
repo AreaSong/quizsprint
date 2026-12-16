@@ -29,16 +29,17 @@ const parseArgs = (argv) => {
     allowRemote: false,
     saveUrl: "",
     saveKey: "",
-    label: "本机精准极限压测",
+    label: "本机多核精准压测",
     bandwidth: 5,
     duration: 8,
     quick: false,
-    multiCore: false
+    multiCore: true
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--quick") { out.quick = true; out.duration = 5; }
     else if (a === "--multi-core") out.multiCore = true;
+    else if (a === "--single-core") out.multiCore = false;
     else if (a === "--allow-remote") out.allowRemote = true;
     else if (a === "--url" && argv[i + 1]) out.url = String(argv[++i]).replace(/\/+$/, "");
     else if (a === "--admin-key" && argv[i + 1]) out.adminKey = String(argv[++i]);
@@ -133,7 +134,9 @@ const createExamsAcrossCluster = async (baseUrls, adminKey, bankId, idx, dispatc
 const fmtMetricsTag = (m) => {
   if (!m?.current) return "指标采集超时（服务已假死）";
   const c = m.current;
-  return `整机CPU ${c.hostCpuPct}% | 单核 ${c.procCpuPct}% | 内存 ${c.hostMemPct}% (${Math.round(c.procRssBytes / 1048576)}MB) | Lag ${c.eventLoopLagP95Ms}ms`;
+  const w = m.host?.clusterWorkers || 1;
+  const procTag = w > 1 ? `集群CPU ${c.procCpuPct}% (最热核 ${c.maxWorkerCpuPct ?? c.procCpuPct}%)` : `单核 ${c.procCpuPct}%`;
+  return `整机CPU ${c.hostCpuPct}% | ${procTag} | 内存 ${c.hostMemPct}% (${Math.round(c.procRssBytes / 1048576)}MB) | Lag ${c.eventLoopLagP95Ms}ms`;
 };
 
 const checkCongestion = ({ errPct, p95, p95Limit, met, multiCore }) => {
@@ -226,14 +229,21 @@ const runPrecisionPhase = async ({
     const cleanN = Math.max(1, Math.round(n));
     tested.add(cleanN);
     const out = await runAt(cleanN, tagNote);
-    if (out.verdict !== "pass") await sleep(1200); // 高压/崩盘后短冷却，避免残留队列污染下一轮二分样本
+    // 崩盘后等待 3s 让操作系统回收短连接队列与端口，普通拥堵短冷却 1.2s
+    if (out.verdict === "crash") await sleep(3000);
+    else if (out.verdict !== "pass") await sleep(1200);
     return out;
   };
 
-  // 阶段 1：指数倍增快速锁定「流畅边界」与「绝对红线」粗区间
+  // 阶段 1：指数倍增快速锁定「流畅边界」与「绝对红线」粗区间（首次触红线自动复核一次防瞬时抖动误判）
   let n = startN;
   for (let round = 0; round < 14 && n <= maxN; round += 1) {
-    const out = await evalN(n);
+    let out = await evalN(n);
+    if (out.verdict === "crash") {
+      // 抗抖动复核：避免偶发后台抖动把尚可承受的档位提前锁死为红线
+      const recheck = await evalN(n, "[复核红线]");
+      out = recheck;
+    }
     if (out.verdict === "pass") {
       smoothLo = n;
       crashLo = n;
@@ -269,7 +279,8 @@ const runPrecisionPhase = async ({
         hi = mid;
         smoothHi = Math.min(smoothHi, mid);
         if (out.verdict === "crash") {
-          if (!crashHi || mid < crashHi) {
+          // 严守单调不变量：仅当 mid > 已确认未崩盘的 crashLo 时才收紧 crashHi，避免残留端口抖动倒挂
+          if (mid > crashLo && (!crashHi || mid < crashHi)) {
             crashHi = mid;
             crashReason = out.crashReasons.join(" / ");
           }
@@ -301,12 +312,10 @@ const runPrecisionPhase = async ({
     }
   }
 
-  return {
-    smooth: smoothLo || startN,
-    warnMax: Math.max(smoothLo || startN, crashLo || smoothHi || startN),
-    crash: crashHi || crashLo || smoothHi || startN,
-    crashReason
-  };
+  const smooth = smoothLo || startN;
+  const warnMax = Math.max(smooth, crashLo || smoothHi || startN);
+  const crash = Math.max(warnMax, crashHi || warnMax);
+  return { smooth, warnMax, crash, crashReason };
 };
 
 const main = async () => {
@@ -316,8 +325,8 @@ const main = async () => {
   if (isRemote && !opts.adminKey) { console.error("错误：远程压测模式必须提供 --admin-key。"); process.exit(2); }
 
   const cores = Math.max(1, os.cpus()?.length || 1);
-  const serverCount = !isRemote && opts.multiCore ? Math.max(2, Math.min(Math.round(cores * 0.6), 8)) : 1;
-  const clientWorkers = opts.multiCore ? Math.max(2, Math.min(Math.max(2, cores - serverCount), 5)) : Math.min(2, cores);
+  const serverWorkers = !isRemote && opts.multiCore ? Math.max(2, Math.min(cores, 8)) : 1;
+  const clientWorkers = opts.multiCore ? Math.max(2, Math.min(Math.max(2, Math.ceil(cores / 2)), 6)) : Math.min(2, cores);
   const relTol = opts.quick ? 0.08 : 0.04;
   const maxSmoothRefine = opts.quick ? 3 : 4;
   const maxCrashRefine = opts.quick ? 2 : 4;
@@ -341,16 +350,16 @@ const main = async () => {
     if (!isRemote) {
       tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "qs-bench-"));
       const modeDesc = opts.multiCore
-        ? `多核满载集群精准探顶（${serverCount} 实例 × ${clientWorkers} 发压线程 · 精度 ±${Math.round(relTol * 100)}%）`
-        : `单服务三段精准探顶（绝对流畅 / 轻微卡顿 / 绝对红线 · 精度 ±${Math.round(relTol * 100)}%）`;
+        ? `真实多核集群精准探顶（单端口 ${serverWorkers} Worker × ${clientWorkers} 发压线程 · 精度 ±${Math.round(relTol * 100)}%）`
+        : `单核进程精准探顶（1 Worker · 精度 ±${Math.round(relTol * 100)}%）`;
       console.log(`\n[1/4] 正在临时隔离目录构建压测底盘 · ${modeDesc} ...`);
       const seeded = seedIsolatedLocalData(tmpDir, 1000);
       adminKey = seeded.adminKey;
       bankIds = seeded.bankIds;
       users = seeded.users;
-      cluster = await spawnIsolatedCluster(tmpDir, serverCount);
+      cluster = await spawnIsolatedCluster(tmpDir, { multiCore: opts.multiCore, workers: serverWorkers });
       baseUrls = cluster.baseUrls;
-      console.log(`      隔离实例已就绪：${baseUrls.length} 节点（${baseUrls[0]}${baseUrls.length > 1 ? " 等" : ""}，零污染正式 data/）`);
+      console.log(`      隔离实例已就绪：${baseUrls[0]}（${serverWorkers} 核 Worker，零污染正式 data/）`);
     } else {
       console.log(`\n[1/4] 正在连接远程隔离压测实例：${opts.url} ...`);
       const bRes = await timedRequest(opts.url, { path: "/api/banks", headers: { "x-api-key": adminKey }, dispatcher });
@@ -450,7 +459,7 @@ const main = async () => {
 
     const finalMet = await fetchClusterPeakMetrics(baseUrls, adminKey, dispatcher);
     const hostSummary = finalMet?.host
-      ? `${finalMet.host.cores}C · ${(finalMet.host.totalMemBytes / (1024 ** 3)).toFixed(1)}G · ${finalMet.host.platform}${opts.multiCore ? ` (${serverCount}实例多核)` : ""}`
+      ? `${finalMet.host.cores}C · ${(finalMet.host.totalMemBytes / (1024 ** 3)).toFixed(1)}G · ${finalMet.host.platform}${opts.multiCore ? ` (${serverWorkers}核集群)` : " (单核)"}`
       : `${cores}C · ${(os.totalmem() / (1024 ** 3)).toFixed(1)}G`;
     const bwCap = mbpsPer100Users > 0 ? Math.floor((opts.bandwidth * 0.85 / mbpsPer100Users) * 100) : 0;
     const reasons = [
@@ -484,7 +493,7 @@ const main = async () => {
     };
 
     console.log("\n==================== 极限探顶压测总结 ====================");
-    console.log(`压测模式         : ${opts.multiCore ? `多核满载精准探顶（${serverCount} 实例 × ${clientWorkers} 线程）` : "单服务三段精准探顶"}（收敛误差 ±${Math.round(relTol * 100)}%）`);
+    console.log(`压测模式         : ${opts.multiCore ? `真实多核集群（${serverWorkers} Worker × ${clientWorkers} 线程）` : "单核进程基准"}（收敛误差 ±${Math.round(relTol * 100)}%）`);
     console.log(`主机规格         : ${hostSummary}`);
     console.log(`日常刷题三段区间 : 绝对流畅 ≤${pracRes.smooth} 人 | 轻微卡顿 ${pracRes.smooth}~${pracRes.warnMax} 人 | 绝对红线 ≥${pracRes.crash} 人`);
     console.log(`集中开考三段区间 : 绝对流畅 ≤${examRes.smooth} 人 | 轻微卡顿 ${examRes.smooth}~${examRes.warnMax} 人 | 绝对红线 ≥${examRes.crash} 人`);
