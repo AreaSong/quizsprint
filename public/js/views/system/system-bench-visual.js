@@ -7,7 +7,7 @@
  */
 import { escapeHtml } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
-import { createModalBackdrop } from "../../ui/dialog.js";
+import { createModalBackdrop, enhanceModalBackdrop, renderModalShellHtml } from "../../ui/dialog.js";
 
 const PHASES = [
   { idx: 1, key: "init", label: "底盘" },
@@ -204,19 +204,13 @@ export const openBenchDetailModal = ({ item, signal } = {}) => {
     `;
   };
 
-  backdrop.innerHTML = `
-    <div class="modal-card modal-shell" style="max-width:760px;">
-      <div class="modal-head">
-        <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
-          <h3 style="margin:0;">${escapeHtml(item.label || "历史压测详情")}</h3>
-          ${item.multiCore ? '<span class="qs-tag qs-tag--warn">多核集群</span>' : '<span class="qs-tag">单核</span>'}
-          ${steps.length ? `<span class="qs-tag qs-tag--ok">${steps.length} 档曲线</span>` : ""}
-        </div>
-        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-modal-close>关闭</button>
-      </div>
-      <div class="modal-body" id="sys-bdet-body">${renderBody()}</div>
-    </div>
-  `;
+  backdrop.innerHTML = renderModalShellHtml({
+    title: item.label || "历史压测详情",
+    badgesHtml: `${item.multiCore ? '<span class="qs-tag qs-tag--warn">多核集群</span>' : '<span class="qs-tag">单核</span>'}${steps.length ? `<span class="qs-tag qs-tag--ok">${steps.length} 档曲线</span>` : ""}`,
+    size: "xl",
+    bodyHtml: `<div id="sys-bdet-body">${renderBody()}</div>`
+  });
+  enhanceModalBackdrop(backdrop);
 
   backdrop.addEventListener("click", (e) => {
     const pbtn = e.target.closest("button[data-bphase]");

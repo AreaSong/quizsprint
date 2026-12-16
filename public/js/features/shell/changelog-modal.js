@@ -1,6 +1,5 @@
 import { apiRequest, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
-import { bindModalBackdropClose, openStaticModal } from "../../ui/dialog.js";
-import { iconSvg } from "../../ui/icons.js";
+import { bindModalBackdropClose, enhanceModalBackdrop, openStaticModal } from "../../ui/dialog.js";
 import { buildChangelogShellHtml, matchesChangelogQuery, parseChangelogVersions, renderContentStageHtml, renderTimelineStageHtml } from "./changelog-render.js";
 import { markAllUpdatesRead } from "./update-notice.js";
 
@@ -53,19 +52,12 @@ export const openChangelogModal = async (info, isAdmin = false) => {
   const closeModal = bindModalBackdropClose(modal, () => { teardown(); modal.hidden = true; });
 
   modal.innerHTML = buildChangelogShellHtml(info, versions, totalItems, updates().length, Boolean(getGlobalSettings().autoPopupUpdates));
+  enhanceModalBackdrop(modal);
 
   const stageEl = modal.querySelector("#cl-stage");
-  const cardEl = modal.querySelector(".cl-wide-modal");
-  const maxBtn = modal.querySelector("#cl-maximize");
   const qEl = modal.querySelector("#cl-search-q");
-  maxBtn?.addEventListener("click", () => {
-    const isMax = cardEl?.classList.toggle("is-maximized");
-    maxBtn.innerHTML = iconSvg(isMax ? "minimize" : "maximize", 15);
-    const tip = isMax ? "还原窗口" : "全屏放大";
-    maxBtn.title = tip;
-    maxBtn.setAttribute("aria-label", tip);
-  }, { signal: modalSig });
   const clearBtn = modal.querySelector("#cl-search-clear");
+  const archiveEl = modal.querySelector("#cl-rail-archive");
   const verBtns = [...modal.querySelectorAll(".js-cl-ver")];
   const contentBtn = modal.querySelector(".js-cl-content");
   const cuCntEl = modal.querySelector(".js-cu-cnt");
@@ -78,21 +70,26 @@ export const openChangelogModal = async (info, isAdmin = false) => {
     const ql = String(state.q || "").trim().toLowerCase();
     const isSearching = Boolean(ql);
     if (clearBtn) clearBtn.hidden = !isSearching;
+    let archiveNeedsOpen = false;
     verBtns.forEach((btn) => {
       const vid = btn.dataset.ver || "";
       const ver = versions.find((v) => v.id === vid);
       const hitEl = btn.querySelector(".js-ver-hit");
       const active = state.view === "version" && (isSearching ? state.searchVerId === vid : state.activeVerId === vid);
       btn.classList.toggle("is-active", active);
+      const inArchive = Boolean(archiveEl && archiveEl.contains(btn));
+      if (inArchive && active) archiveNeedsOpen = true;
       if (isSearching && ver) {
         const hits = ver.items.filter((it) => matchesChangelogQuery(it, ql)).length;
         btn.classList.toggle("is-dimmed", hits === 0);
+        if (inArchive && hits > 0) archiveNeedsOpen = true;
         if (hitEl) { hitEl.hidden = false; hitEl.textContent = hits > 0 ? `${hits} 命中` : "0"; }
       } else {
         btn.classList.remove("is-dimmed");
         if (hitEl) hitEl.hidden = true;
       }
     });
+    if (archiveEl && archiveNeedsOpen) archiveEl.open = true;
     contentBtn?.classList.toggle("is-active", state.view === "content");
     if (cuCntEl) {
       const len = updates().length;

@@ -2,6 +2,18 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { APP_VERSION, APP_VERSION_META, parseVersionStage, SEMVER_STAGE_RE } from "../lib/core/version.mjs";
 import { parseVersionStage as parseFrontendStage, renderVersionStageBadgeHtml } from "../public/js/core/version-stage.js";
+import { renderModalShellHtml } from "../public/js/ui/modal-shell.js";
+
+test("renderModalShellHtml emits standard size classes, close icon, and maximizable flag", () => {
+  const xl = renderModalShellHtml({ title: "硬件明细", subtitle: "DEV-1", size: "xl", bodyHtml: "<p>ok</p>" });
+  assert.match(xl, /modal-card modal-shell modal-size-xl/);
+  assert.match(xl, /data-modal-maximizable="1"/);
+  assert.match(xl, /qs-modal-close/);
+  assert.match(xl, /DEV-1/);
+  const sm = renderModalShellHtml({ title: "小确认", size: "sm", bodyHtml: "<p>ok</p>" });
+  assert.match(sm, /modal-size-sm/);
+  assert.match(sm, /data-modal-maximizable="0"/);
+});
 
 test("SEMVER_STAGE_RE accepts stable and staged prerelease versions", () => {
   for (const ok of ["1.0.0", "1.0.0-alpha.1", "1.0.0-beta.1", "2.1.3-rc.2"]) {

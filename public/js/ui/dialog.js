@@ -19,7 +19,10 @@
 import { escapeHtml } from "../api.js";
 import { renderCheckboxHtml, renderSwitchHtml } from "./controls.js";
 import { iconSvg } from "./icons.js";
+import { enhanceModalBackdrop, renderModalShellHtml } from "./modal-shell.js";
 import { animateOutAndHide, animateOutAndRemove, cancelPendingMotion, showAnimated } from "./motion.js";
+
+export { enhanceModalBackdrop, renderModalShellHtml };
 
 const renderSelectFieldHtml = (id, f) => `
   <label><span>${escapeHtml(f.label)}</span>
@@ -89,10 +92,12 @@ const closeAnimatedBackdrop = (backdrop, done) => {
   animateOutAndRemove(backdrop, { leavingClass: "modal-closing", timeoutMs: 150, onDone: done });
 };
 
-/** 打开静态持久 `.modal-backdrop` 弹窗（自动取消尚未结束的退场状态，避免快开关闪烁） */
+/** 打开静态持久 `.modal-backdrop` 弹窗（自动取消尚未结束的退场状态，并在微任务后统一增强壳层） */
 export const openStaticModal = (backdrop) => {
   if (!backdrop) return;
   showAnimated(backdrop, { leavingClass: "modal-closing" });
+  enhanceModalBackdrop(backdrop);
+  queueMicrotask(() => enhanceModalBackdrop(backdrop));
 };
 
 /** 播放统一退场动效后隐藏静态持久 `.modal-backdrop` 弹窗（无障碍降级时同步隐藏） */
@@ -352,6 +357,8 @@ export const createModalBackdrop = ({ className = "", html = "", onClose, signal
   if (!signal?.aborted && typeof document !== "undefined" && document.body) {
     document.body.appendChild(backdrop);
   }
+  enhanceModalBackdrop(backdrop);
+  queueMicrotask(() => enhanceModalBackdrop(backdrop));
   const close = bindModalBackdropClose(backdrop, () => {
     closeAnimatedBackdrop(backdrop, () => onClose?.());
   }, { signal, animated: false });
@@ -403,6 +410,22 @@ export const initGlobalModalDismiss = () => {
     mouseDownBackdrop = null;
     handleGlobalModalClick(e, target);
   });
+
+  if (typeof MutationObserver !== "undefined" && document.body) {
+    const mo = new MutationObserver((records) => {
+      for (const rec of records) {
+        const el = rec.target instanceof Element ? rec.target : null;
+        const owner = el?.closest?.(".modal-backdrop");
+        if (owner && !owner.hidden) enhanceModalBackdrop(owner);
+        for (const node of rec.addedNodes) {
+          if (!(node instanceof Element)) continue;
+          if (node.classList.contains("modal-backdrop")) enhanceModalBackdrop(node);
+          else if (node.classList.contains("modal-card")) enhanceModalBackdrop(node.closest(".modal-backdrop"));
+        }
+      }
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+  }
 
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || e.isComposing) return;

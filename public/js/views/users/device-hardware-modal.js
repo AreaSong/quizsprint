@@ -1,7 +1,7 @@
 /** 全量 5 分组硬件与 HTTP 采样明细透视弹窗（支持任意历史记录查看与本机实时自检） */
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
-import { createModalBackdrop } from "../../ui/dialog.js";
+import { createModalBackdrop, renderModalShellHtml } from "../../ui/dialog.js";
 import { computePhysicalDisplayLocal, formatBatteryText, formatClientNetGrade, formatTouchText, renderNetPillHtml } from "./device-profile-helpers.js";
 
 const copyText = async (text) => {
@@ -120,29 +120,24 @@ export const openHardwareInspectorModal = (item = {}, { title = "", isSelfProbe 
 
   const ac = new AbortController();
   const { backdrop: modal, close } = createModalBackdrop({
-    html: `
-    <div class="modal-card modal-shell dp-modal-card" role="dialog" aria-modal="true" aria-label="完整硬件采样明细">
-      <div class="modal-head">
-        <div>
-          <h3 style="margin:0;font-size:1rem;">${escapeHtml(headTitle)}</h3>
-          <div class="muted-text" style="font-size:0.75rem;margin-top:2px;">${escapeHtml(subText)}</div>
+    html: renderModalShellHtml({
+      title: headTitle,
+      subtitle: subText,
+      size: "xl",
+      cardClass: "dp-modal-card",
+      bodyClass: "dp-modal-body dp-hw-grid",
+      ariaLabel: "完整硬件采样明细",
+      bodyHtml: buildInspectorSections(item),
+      footHtml: `
+        <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dph-json">复制原始 JSON</button>
+          ${onCopy ? '<button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-dph-copy">复制 AI 研判模板</button>' : ""}
+          ${onImport ? '<button type="button" class="qs-btn qs-btn--primary qs-btn--sm js-dph-import">粘贴导入机型</button>' : ""}
+          ${onAi ? '<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dph-ai">站内 AI 研判</button>' : ""}
         </div>
-        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dph-close" data-modal-close>关闭</button>
-      </div>
-      <div class="modal-body dp-modal-body">${buildInspectorSections(item)}</div>
-      <div class="modal-foot">
-        <div class="row-gap" style="justify-content:space-between;gap:8px;width:100%;flex-wrap:wrap;">
-          <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-            <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dph-json">复制原始 JSON</button>
-            ${onCopy ? '<button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-dph-copy">复制 AI 研判模板</button>' : ""}
-            ${onImport ? '<button type="button" class="qs-btn qs-btn--primary qs-btn--sm js-dph-import">粘贴导入机型</button>' : ""}
-            ${onAi ? '<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dph-ai">站内 AI 研判</button>' : ""}
-          </div>
-          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-dph-close">关闭</button>
-        </div>
-      </div>
-    </div>
-  `,
+        <span class="muted-text cl-foot-kbd" style="font-size:0.73rem;">双击顶栏可全屏 · <kbd class="qs-kbd">Esc</kbd> 关闭</span>
+      `
+    }),
     onClose: () => ac.abort()
   });
 

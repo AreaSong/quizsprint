@@ -43,11 +43,13 @@ export {
   bindModalBackdropClose,
   closeStaticModal,
   createModalBackdrop,
+  enhanceModalBackdrop,
   initGlobalModalDismiss,
   openConfirmDialog,
   openFormDialog,
   openImageLightbox,
-  openStaticModal
+  openStaticModal,
+  renderModalShellHtml
 } from "./dialog.js";
 
 export {

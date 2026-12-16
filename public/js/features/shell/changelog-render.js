@@ -313,14 +313,21 @@ export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount
           <input id="cl-search-q" type="text" autocomplete="off" placeholder="实时搜索全版本更新关键词…">
           <button type="button" id="cl-search-clear" class="cl-search-clear" title="清空搜索 (Esc)" aria-label="清空搜索" hidden>×</button>
         </div>
-        <button type="button" id="cl-maximize" class="qs-modal-close cl-max-btn" title="全屏放大" aria-label="全屏放大">${iconSvg("maximize", 15)}</button>
         <button type="button" id="cl-close" class="qs-modal-close" data-modal-close title="关闭 (Esc)" aria-label="关闭版本与更新日志">${iconSvg("x", 16)}</button>
       </div>
     </div>
     <div class="cl-split-body">
       <aside class="cl-rail" aria-label="版本与更新目录">
         ${releaseVersions.length ? `<div class="cl-rail-group">公测与发布版本</div>${releaseVersions.map((v) => renderRailVersionItemHtml(v, v.id === latestId)).join("")}` : ""}
-        ${alphaVersions.length ? `${releaseVersions.length ? '<div class="cl-rail-sep"></div>' : ""}<div class="cl-rail-group">内测历史归档</div>${alphaVersions.map((v) => renderRailVersionItemHtml(v, v.id === latestId)).join("")}` : ""}
+        ${alphaVersions.length ? `${releaseVersions.length ? '<div class="cl-rail-sep"></div>' : ""}
+          <details class="cl-rail-archive" id="cl-rail-archive"${releaseVersions.length ? "" : " open"}>
+            <summary class="cl-rail-archive-sum">
+              <span class="cl-rail-archive-chev" aria-hidden="true">${iconSvg("chevronRight", 13)}</span>
+              <span>内测历史归档</span>
+              <span class="cl-rail-archive-cnt">${alphaVersions.length}</span>
+            </summary>
+            <div class="cl-rail-archive-list">${alphaVersions.map((v) => renderRailVersionItemHtml(v, v.id === latestId)).join("")}</div>
+          </details>` : ""}
         <div class="cl-rail-sep"></div>
         <div class="cl-rail-group">站内动态</div>
         <button type="button" class="cl-rail-item js-cl-content">
