@@ -1,5 +1,6 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
+import { renderVersionStageBadgeHtml } from "../../core/version-stage.js";
 import { mountViewScope } from "../../core/view-host.js";
 import { openDiagnosticsModal } from "../../features/shell/diagnostics.js";
 import { openChangelogModal } from "../../features/shell/site-shell.js";
@@ -260,7 +261,7 @@ export const renderAboutView = (container, ctx) => {
   const cfg = info.siteConfig || {};
   const name = cfg.siteName || "QuizSprint";
   const sub = cfg.subtitle || "Question Bank";
-  const version = info.version || "2.0.0";
+  const version = info.version || "1.0.0-beta.1";
   const introText = String(cfg.aboutIntro || "").trim() || DEFAULT_ABOUT_INTRO;
   const user = getCloudUser();
   const guestBlocked = cfg.allowGuestBrowse === false && !user && !ctx.isAdmin;
@@ -291,6 +292,7 @@ export const renderAboutView = (container, ctx) => {
           <h1 class="about-hero-title">
             <span>${escapeHtml(name)}</span>
             <span class="qs-tag qs-tag--accent">v${escapeHtml(version)}</span>
+            ${renderVersionStageBadgeHtml(version, { full: true })}
             <span class="qs-tag">由 AreaSong 设计与维护</span>
           </h1>
           <div class="about-hero-sub">${escapeHtml(sub)} · 保留所有权利（All Rights Reserved） · 仅限内部学习交流</div>

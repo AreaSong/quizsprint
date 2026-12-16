@@ -151,8 +151,8 @@ if (!pkg.engines?.node || pkg.engines.node !== lockedRoot?.engines?.node) {
   errors.push("[NODE_ENGINE] package.json and package-lock.json must declare the same Node.js range");
 }
 const ver = String(pkg.version || "").trim();
-if (!/^\d+\.\d+\.\d+$/.test(ver)) {
-  errors.push(`[VERSION] package.json version "${ver}" is not valid SemVer x.y.z`);
+if (!/^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/.test(ver)) {
+  errors.push(`[VERSION] package.json version "${ver}" is not valid SemVer (x.y.z or x.y.z-(alpha|beta|rc).N)`);
 } else {
   const versionFiles = [
     ["README.md", `v${ver}`],

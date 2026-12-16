@@ -1,5 +1,6 @@
 import { escapeHtml } from "../../api.js";
 import { shanghaiDayOfWeek, shanghaiToday } from "../../core/shanghai-time.js";
+import { renderVersionStageBadgeHtml } from "../../core/version-stage.js";
 import { renderSwitchHtml } from "../../ui/controls.js";
 import { iconSvg } from "../../ui/icons.js";
 import { formatUpdateDateTime } from "./update-notice.js";
@@ -279,7 +280,8 @@ export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount
     <div class="modal-head cl-modal-head">
       <div class="row-gap" style="gap:8px;flex:none;">
         <h3 style="margin:0;">版本与更新日志</h3>
-        <span class="qs-tag qs-tag--ok">v${escapeHtml(info?.version || "2.0.0")}</span>
+        <span class="qs-tag qs-tag--ok">v${escapeHtml(info?.version || "1.0.0-beta.1")}</span>
+        ${renderVersionStageBadgeHtml(info?.version || "1.0.0-beta.1", { full: true })}
       </div>
       <div class="row-gap cl-modal-head-right" style="gap:8px;flex:1;justify-content:flex-end;min-width:0;">
         <div class="cl-search-wrap">
@@ -294,7 +296,7 @@ export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount
         <div class="cl-rail-group">版本记录</div>
         ${versions.map((v, i) => `
           <button type="button" class="cl-rail-item js-cl-ver" data-ver="${escapeHtml(v.id)}">
-            <span class="cl-rail-ver"><strong>v${escapeHtml(v.id)}</strong>${i === 0 ? '<span class="qs-tag qs-tag--ok">最新</span>' : ""}</span>
+            <span class="cl-rail-ver"><strong>v${escapeHtml(v.id)}</strong>${renderVersionStageBadgeHtml(v.id)}${i === 0 ? '<span class="qs-tag qs-tag--ok">最新</span>' : ""}</span>
             <span class="cl-rail-sub">
               <span>${v.date ? escapeHtml(v.date.slice(5)) : ""} · ${v.items.length} 项</span>
               <span class="cl-rail-hit js-ver-hit" hidden></span>

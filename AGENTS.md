@@ -4,6 +4,7 @@
 - **项目待办清单（单源头）**：[TODO.md](./TODO.md)（仓库开发与维护未完成事项，同步展示于顶栏超管「规划」浮窗与独立全页 `#todo`，仅超管可见）。
 - **系统架构与数据模型速查**：[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)（24 张表、级联清理不变量、权限矩阵与 E2E DOM 契约）。
 - **灾备与运维验证**：[docs/OPERATIONS.md](./docs/OPERATIONS.md)（备份告警、恢复核验、回滚与隔离演练）。
+- **版本阶段与发布规范**：[docs/RELEASE_LIFECYCLE.md](./docs/RELEASE_LIFECYCLE.md)（`alpha` 内测 → `beta` 公测 → `rc` 候选 → `stable` 正式四阶段定义、晋级门槛与历史内测归档）。
 - **项目级专属技能（`.agents/skills/`）**：
   - 功能迭代 / 页面改造：[.agents/skills/quizsprint-feature/SKILL.md](./.agents/skills/quizsprint-feature/SKILL.md)
   - 版本升级 / 发布校验：[.agents/skills/quizsprint-release/SKILL.md](./.agents/skills/quizsprint-release/SKILL.md)
@@ -57,7 +58,7 @@
 3. **管理员专属日志隔离（严禁泄露给普通用户）**：
    - 凡涉及**管理后台功能、安全治理/IP/风控/审计/2FA、组织架构与分级管理员管理、批量建号/导题治理、服务端运维/定时备份/一键更新、`X-API-Key` 或服务端内部排障**的更新条目，**必须添加 `[仅管理]` 标记**（格式：`- **[YYYY-MM-DD HH:MM:SS] [仅管理] 标题**：...`，或在混合条目的管理专属子项前加 `  - [仅管理] ...`）。
    - 系统后端（[lib/core/version.mjs](./lib/core/version.mjs) `filterChangelogForRole`）会自动对未登录访客与普通学员彻底隐藏 `[仅管理]` 条目及其子项（并自动移除过滤后的空小节），仅管理员登录后可见，切勿将后台管理变更直接暴露在普通用户更新日志或未读公告中。
-4. **版本号同步**：升级版本号时，**必须使用 `npm run version:bump -- <x.y.z>`** 自动同步更新全站 9 处文件：[package.json](./package.json)、[README.md](./README.md)、[docs/USER_GUIDE.md](./docs/USER_GUIDE.md)、[CHANGELOG.md](./CHANGELOG.md) 以及 `lib/core/version.mjs`、`public/index.html`、`public/js/features/shell/site-shell.js`、`public/js/views/system/system-view.js`、`public/js/views/account/about-view.js`（由 [scripts/check-repo.mjs](./scripts/check-repo.mjs) 强制校验一致性）。
+4. **版本号同步**：升级版本号或切换发布阶段时，**必须使用 `npm run version:bump -- <x.y.z|x.y.z-(alpha|beta|rc).N>`** 自动同步更新全站版本引用（[package.json](./package.json)、[README.md](./README.md)、[docs/USER_GUIDE.md](./docs/USER_GUIDE.md)、[CHANGELOG.md](./CHANGELOG.md)、`lib/core/version.mjs`、`public/index.html`、`public/js/features/shell/site-shell.js`、`public/js/views/system/system-view.js`、`public/js/views/account/about-view.js` 及 `changelog-render.js` / `diagnostics.js` / `docs/manual/manifest.json`，由 [scripts/check-repo.mjs](./scripts/check-repo.mjs) 强制校验一致性；版本阶段细则见 [docs/RELEASE_LIFECYCLE.md](./docs/RELEASE_LIFECYCLE.md)）。
 5. **运行期题库/题目更新动态**：管理员通过接口创建题库、录题、批量导题或发布考试时，系统会自动调用 `appendContentUpdate` 写入 `content_updates`；人工整理或导入重要题库后也可在页脚版本号弹窗内的「题库与内容更新动态」补充说明。
 
 ## 改动后强制验证命令与本地提交钩子

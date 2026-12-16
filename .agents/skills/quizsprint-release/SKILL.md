@@ -6,13 +6,13 @@ description: 在 QuizSprint 升级版本号、整理发布更新日志、同步�
 # QuizSprint 版本升级与发布规范
 
 ## 1. 升级版本号（禁止手工漏改）
-使用仓库自带的一键脚本同步更新全部 9 处版本号（`package.json`、`README.md`、`docs/USER_GUIDE.md`、`CHANGELOG.md`、`lib/core/version.mjs`、`public/index.html`、`public/js/features/shell/site-shell.js`、`public/js/views/system/system-view.js`、`public/js/views/account/about-view.js`）：
+QuizSprint 采用四阶段发布生命周期（`alpha` 内测 → `beta` 公测 → `rc` 候选 → `stable` 正式，详见 [docs/RELEASE_LIFECYCLE.md](../../../docs/RELEASE_LIFECYCLE.md)）。使用仓库自带的一键脚本同步更新全部版本号引用（`package.json`、`README.md`、`docs/USER_GUIDE.md`、`CHANGELOG.md`、`lib/core/version.mjs`、`public/index.html`、`public/js/features/shell/site-shell.js`、`public/js/views/system/system-view.js`、`public/js/views/account/about-view.js` 及配套文档清单）：
 
 ```bash
-npm run version:bump -- <新版本号，例如 1.4.1>
+npm run version:bump -- <新版本号，例如 1.0.0-beta.2 | 1.0.0-rc.1 | 1.0.0>
 ```
 
-> 脚本会自动校验语义化版本号格式，用东八区当前时间在 `CHANGELOG.md` 顶部插入新版本区块，并同步全部回退版本号。
+> 脚本会自动校验语义化阶段版本号格式（`x.y.z` 或 `x.y.z-(alpha|beta|rc).N`），用东八区当前时间在 `CHANGELOG.md` 顶部插入新版本区块，并同步全部回退版本号。
 
 ## 2. 审查 `CHANGELOG.md` 合规性
 1. 每条变更带东八区时间戳 `[YYYY-MM-DD HH:MM:SS]`。

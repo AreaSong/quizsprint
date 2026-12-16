@@ -2,11 +2,12 @@
   <img src="./public/logo.svg" alt="QuizSprint Logo" width="56" height="56">
 </p>
 
-# QuizSprint `v2.0.0`
+# QuizSprint `v1.0.0-beta.1`
 
 轻量、自托管的在线刷题、背题与防作弊组卷考试学习平台（支持个人自用、班级共享刷题、桌面与移动端手势交互，并原生兼容本地与公网油猴脚本搜题归档）。
 
 > 📘 **新手与全功能手册**：完整操作说明、全题型规则、AI 助教配置、批量学号建号与部署指南请查看 **[QuizSprint 完整使用指南 (docs/USER_GUIDE.md)](./docs/USER_GUIDE.md)**。
+> 🏷️ **版本阶段与发布规范**：内测（`alpha`）→ 公测（`beta`）→ 候选（`rc`）→ 正式（`stable`）的四阶段定义、晋级门槛与历史内测归档请查看 **[版本阶段与发布生命周期规范 (docs/RELEASE_LIFECYCLE.md)](./docs/RELEASE_LIFECYCLE.md)**。
 
 ## 核心特性
 
@@ -22,7 +23,7 @@
 - **AI 助教与智能模型拉取**：每位用户可配置 OpenAI 兼容 API Key，拉取并选择模型，用于 AI 解析、追问、搜题与出题。使用时，QuizSprint 服务端代理会接收密钥和请求内容。
 - **单文件持久化、定时灾备与更新动态**：
   - 基于 Node.js 内置持久化存储，支持一键下载/恢复 **`.qsbak` 全量备份包（含核心数据与上传图片）**，并在后台自定义定时自动备份周期、保留份数、快照格式与服务器存储路径；
-  - 新建题库、录题、批量导题与发布考试会自动写入精确到秒的**「题库与内容更新动态」**；未读公告同时推送带时间戳的项目更新和题库动态。点击页脚版本号（`v2.0.0`）即可查看标题胶囊浮出日志。
+  - 新建题库、录题、批量导题与发布考试会自动写入精确到秒的**「题库与内容更新动态」**；未读公告同时推送带时间戳的项目更新和题库动态。点击页脚版本号（`v1.0.0-beta.1`）即可查看标题胶囊浮出日志。
 - **公网生产防护**：登录/注册/改密滑动窗口限流、基础安全响应头、高危操作审计日志、登录 IP/设备轨迹追踪、账号冻结即时踢下线、优雅关机 WAL 刷盘；提供 `.env.example`、`deploy/nginx.conf` 与 GitHub Actions CI。
 - **油猴脚本无缝联动**：配套油猴脚本位于 `userscript/AreaSong.user.js`，面板可直接填写公网自托管域名与 `X-API-Key`，原生支持 `POST /search`、`POST /probe` 与 `POST /questions`。
 
@@ -34,7 +35,7 @@
 ├── lib/                     # 四层后端架构：core/（底座）· routes/（声明式路由）· stores/（存储）· services/（业务服务）
 ├── public/                  # 零构建原生 ES Modules SPA（core/ · ui/ · features/ · labs/ · views/<业务域>）
 ├── tests/                   # 自动化回归测试用例（npm test）
-├── docs/                    # 完整使用指南（USER_GUIDE.md）与系统架构速查地图（ARCHITECTURE.md）
+├── docs/                    # 完整使用指南（USER_GUIDE.md）· 版本发布规范（RELEASE_LIFECYCLE.md）· 系统架构速查地图（ARCHITECTURE.md）
 ├── scripts/                 # 质量门禁 (check-repo) · 一键发版 (bump-version) · Hook 安装 · 演示初始化 · E2E 冒烟
 ├── .agents/skills/          # 项目专属 AI 协作技能（功能开发与版本发布闭环）
 ├── .githooks/               # 仓库受控 pre-commit 提交门禁（npm run hooks:install）

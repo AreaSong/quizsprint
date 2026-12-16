@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "1.0.0-beta.1",
   "assets": {
     "banks-center": "public",
     "changelog-modal": "public",
@@ -45,7 +45,7 @@
         {
           "slug": "getting-started/intro",
           "title": "平台简介与功能总览",
-          "summary": "了解 QuizSprint v2.0.0 五大核心模块、顶部通告中心、更新日志弹窗与角色体系。",
+          "summary": "了解 QuizSprint 五大核心模块、顶部通告中心、更新日志弹窗、版本阶段与角色体系。",
           "file": "getting-started/intro.md",
           "role": "public"
         },

@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { APP_VERSION, APP_VERSION_META, parseVersionStage, SEMVER_STAGE_RE } from "../lib/core/version.mjs";
+import { parseVersionStage as parseFrontendStage, renderVersionStageBadgeHtml } from "../public/js/core/version-stage.js";
+
+test("SEMVER_STAGE_RE accepts stable and staged prerelease versions", () => {
+  for (const ok of ["1.0.0", "1.0.0-alpha.1", "1.0.0-beta.1", "2.1.3-rc.2"]) {
+    assert.equal(SEMVER_STAGE_RE.test(ok), true, `should accept ${ok}`);
+  }
+  for (const bad of ["1.0", "1.0.0-beta", "1.0.0-dev.1", "v1.0.0", "1.0.0-beta.x"]) {
+    assert.equal(SEMVER_STAGE_RE.test(bad), false, `should reject ${bad}`);
+  }
+});
+
+test("backend and frontend parseVersionStage stay consistent across stages", () => {
+  const cases = [
+    ["1.0.0-beta.1", "beta", "公测版", "公测", true],
+    ["2.0.0-alpha", "alpha", "内测版", "内测", true],
+    ["1.0.0-rc.1", "rc", "候选版", "候选", true],
+    ["1.0.0", "stable", "正式版", "正式", false]
+  ];
+  for (const [ver, stage, stageLabel, shortLabel, isPrerelease] of cases) {
+    const be = parseVersionStage(ver);
+    const fe = parseFrontendStage(ver);
+    assert.equal(be.stage, stage);
+    assert.equal(be.stageLabel, stageLabel);
+    assert.equal(be.shortLabel, shortLabel);
+    assert.equal(be.isPrerelease, isPrerelease);
+    assert.equal(fe.stage, be.stage);
+    assert.equal(fe.stageLabel, be.stageLabel);
+    assert.equal(fe.shortLabel, be.shortLabel);
+    assert.equal(fe.isPrerelease, be.isPrerelease);
+  }
+  assert.equal(APP_VERSION_META.version, APP_VERSION);
+  assert.match(renderVersionStageBadgeHtml("1.0.0-beta.1"), /公测/);
+  assert.match(renderVersionStageBadgeHtml("2.0.0-alpha"), /内测/);
+  assert.equal(renderVersionStageBadgeHtml("1.0.0"), "");
+  assert.match(renderVersionStageBadgeHtml("1.0.0", { showStable: true }), /正式/);
+});

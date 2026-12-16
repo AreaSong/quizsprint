@@ -1,6 +1,7 @@
 import { apiRequest, clearApiCache, escapeHtml, showToast } from "../../api.js";
 import { buildHashForRoute } from "../../core/router-helper.js";
 import { mountViewScope } from "../../core/view-host.js";
+import { renderVersionStageBadgeHtml } from "../../core/version-stage.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
@@ -149,19 +150,26 @@ export const renderSystemView = async (container, ctx) => {
   if (signal.aborted) return;
 
   const hasSubbarSlot = Boolean(adminSubbarActions);
-  const buildSubbarHtml = () => `
-    <span id="sys-sub-ver" class="qs-tag qs-tag--ok">v${escapeHtml(statusData.appVersion || "2.0.0")}</span>
-    <span id="sys-sub-up" class="sys-live-uptime" title="服务端进程实时运行时长">
-      <span class="sys-live-dot" aria-hidden="true"></span>
-      <span id="sys-sub-up-text">运行 ${escapeHtml(formatLiveUptime(currentUptimeSeconds()))}</span>
-    </span>
-    <button type="button" id="sys-refresh-btn" class="qs-btn qs-btn--secondary qs-btn--sm">${iconSvg("rotate", 14)}<span>刷新状态</span></button>
-  `;
+  const buildSubbarHtml = () => {
+    const ver = statusData.appVersion || "1.0.0-beta.1";
+    return `
+      <span id="sys-sub-ver" class="qs-tag qs-tag--ok">v${escapeHtml(ver)}</span>
+      <span id="sys-sub-stage">${renderVersionStageBadgeHtml(ver)}</span>
+      <span id="sys-sub-up" class="sys-live-uptime" title="服务端进程实时运行时长">
+        <span class="sys-live-dot" aria-hidden="true"></span>
+        <span id="sys-sub-up-text">运行 ${escapeHtml(formatLiveUptime(currentUptimeSeconds()))}</span>
+      </span>
+      <button type="button" id="sys-refresh-btn" class="qs-btn qs-btn--secondary qs-btn--sm">${iconSvg("rotate", 14)}<span>刷新状态</span></button>
+    `;
+  };
 
   const syncSubbarMeta = () => {
     const vEl = document.querySelector("#sys-sub-ver");
+    const stEl = document.querySelector("#sys-sub-stage");
     const uEl = document.querySelector("#sys-sub-up-text");
-    if (vEl) vEl.textContent = `v${statusData.appVersion || "2.0.0"}`;
+    const ver = statusData.appVersion || "1.0.0-beta.1";
+    if (vEl) vEl.textContent = `v${ver}`;
+    if (stEl) stEl.innerHTML = renderVersionStageBadgeHtml(ver);
     if (uEl) uEl.textContent = `运行 ${formatLiveUptime(currentUptimeSeconds())}`;
   };
 
