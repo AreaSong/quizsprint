@@ -51,13 +51,14 @@ const buildHistoryListHtml = (history = [], currentId = "") => {
             <div class="sys-cap-title js-view-cap-hist" data-id="${escapeHtml(item.id)}" role="button" tabindex="0" title="点击查看该次压测完整可视化曲线与逐档报告">
               <strong>${escapeHtml(item.label)}</strong>
               ${item.multiCore ? '<span class="qs-tag qs-tag--warn">多核</span>' : ""}
+              ${item.precision === "ultra" ? '<span class="qs-tag qs-tag--accent">极致±1.5%</span>' : ""}
+              ${item.suite === "mixed" ? '<span class="qs-tag">仅综合</span>' : ""}
               ${isCur ? '<span class="qs-tag qs-tag--ok">当前</span>' : ""}
               ${renderDeltaBadge(item.maxPracticeUsers, prev?.maxPracticeUsers)}
             </div>
             <div class="sys-cap-nums" title="格式：绝对流畅 / 绝对红线">
-              <span>刷题 <b>${fmtPair(item.maxPracticeUsers, item.crashPracticeUsers, item.breakPracticeUsers)}</b></span>
-              <span>开考 <b>${fmtPair(item.maxExamBurst, item.crashExamBurst, item.breakExamBurst)}</b></span>
-              <span>登录 <b>${fmtPair(item.maxLoginBurst, item.crashLoginBurst, item.breakLoginBurst)}</b></span>
+              ${item.maxMixedUsers ? `<span>综合 <b>${fmtPair(item.maxMixedUsers, item.crashMixedUsers, item.breakMixedUsers)}</b></span>` : ""}
+              ${item.suite !== "mixed" ? `<span>刷题 <b>${fmtPair(item.maxPracticeUsers, item.crashPracticeUsers, item.breakPracticeUsers)}</b></span><span>开考 <b>${fmtPair(item.maxExamBurst, item.crashExamBurst, item.breakExamBurst)}</b></span><span>登录 <b>${fmtPair(item.maxLoginBurst, item.crashLoginBurst, item.breakLoginBurst)}</b></span>` : ""}
             </div>
             <div class="sys-cap-acts">
               <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-view-cap-hist" data-id="${escapeHtml(item.id)}" title="${item.hasDetails ? `查看完整可视化报告（含 ${item.stepCount || 0} 档爬坡曲线）` : "查看该次压测详情摘要"}">详情</button>
@@ -82,7 +83,8 @@ export const buildBenchCardHtml = (bench = null, metrics = null) => {
   const hist = Array.isArray(metrics?.baseline?.history) ? metrics.baseline.history : [];
   const running = Boolean(bench?.running);
   const bwVal = bench?.running ? bench.bandwidth : (curBase?.bandwidthMbps || 5);
-  const modeVal = bench?.quick === false ? "full" : "quick";
+  const precVal = ["quick", "deep", "ultra"].includes(bench?.precision) ? bench.precision : (bench?.quick === false ? "deep" : "quick");
+  const suiteVal = bench?.suite === "mixed" ? "mixed" : "full";
 
   return `
     <section class="panel sys-card" id="sys-bench-card">
@@ -115,16 +117,29 @@ export const buildBenchCardHtml = (bench = null, metrics = null) => {
           size: "sm"
         })}
         <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
-          ${renderSegmentedHtml({
-            id: "sys-bench-mode-seg",
-            dataAttr: "bmode",
-            ariaLabel: "压测强度",
-            activeValue: modeVal,
-            items: [
-              { value: "quick", label: "精准探顶 (±8%)" },
-              { value: "full", label: "深度精测 (±4%)" }
-            ]
-          })}
+          <div class="row-gap" style="flex-wrap:wrap;gap:6px;">
+            ${renderSegmentedHtml({
+              id: "sys-bench-mode-seg",
+              dataAttr: "bmode",
+              ariaLabel: "压测精度档位",
+              activeValue: precVal,
+              items: [
+                { value: "quick", label: "精准探顶 (±8%)" },
+                { value: "deep", label: "深度精测 (±4%)" },
+                { value: "ultra", label: "极致精测 (±1.5%)", title: "双边界极致二分收敛 + 15 秒稳态持续复核" }
+              ]
+            })}
+            ${renderSegmentedHtml({
+              id: "sys-bench-suite-seg",
+              dataAttr: "bsuite",
+              ariaLabel: "压测场景范围",
+              activeValue: suiteVal,
+              items: [
+                { value: "full", label: "全套含综合", title: "依次压测 登录 / 刷题 / 开考 / 综合混合并发" },
+                { value: "mixed", label: "仅综合混合", title: "直接压测 60%刷题 + 25%考场 + 10%登录 + 5%搜题 真实混合高峰" }
+              ]
+            })}
+          </div>
           <div class="row-gap" style="gap:6px;">
             <button type="button" id="sys-bench-manual" class="qs-btn qs-btn--ghost qs-btn--sm" ${running ? "disabled" : ""}>${iconSvg("sliders", 14)}<span>手动校准</span></button>
             ${running
@@ -153,24 +168,30 @@ export const bindBenchCard = (container, { bench, metrics, onStateChanged, onRef
   if (!card) return;
   let curBench = bench || { running: false, status: "idle", logs: [] };
   let curMetrics = metrics;
-  let benchMode = curBench.quick === false ? "full" : "quick";
+  let benchPrecision = ["quick", "deep", "ultra"].includes(curBench.precision) ? curBench.precision : (curBench.quick === false ? "deep" : "quick");
+  let benchSuite = curBench.suite === "mixed" ? "mixed" : "full";
   let selectedPhase = "";
   let pollTimer = null;
 
   const stopPoll = () => { if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; } };
   signal?.addEventListener("abort", stopPoll, { once: true });
 
-  const syncModeSeg = () => {
-    card.querySelectorAll("button[data-bmode]").forEach((b) => {
-      const on = b.dataset.bmode === benchMode;
+  const syncSeg = (attr, val) => {
+    card.querySelectorAll(`button[data-${attr}]`).forEach((b) => {
+      const on = b.getAttribute(`data-${attr}`) === val;
       b.classList.toggle("is-active", on);
-      b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.setAttribute("aria-selected", on ? "true" : "false");
     });
   };
   card.querySelectorAll("button[data-bmode]").forEach((b) => b.addEventListener("click", () => {
     if (curBench.running) return;
-    benchMode = b.dataset.bmode === "full" ? "full" : "quick";
-    syncModeSeg();
+    benchPrecision = ["quick", "deep", "ultra"].includes(b.dataset.bmode) ? b.dataset.bmode : "quick";
+    syncSeg("bmode", benchPrecision);
+  }, { signal }));
+  card.querySelectorAll("button[data-bsuite]").forEach((b) => b.addEventListener("click", () => {
+    if (curBench.running) return;
+    benchSuite = b.dataset.bsuite === "mixed" ? "mixed" : "full";
+    syncSeg("bsuite", benchSuite);
   }, { signal }));
 
   const repaintHistory = (nextM) => {
@@ -291,21 +312,23 @@ export const bindBenchCard = (container, { bench, metrics, onStateChanged, onRef
     e.preventDefault();
     if (curBench.running) return;
     const multiCore = Boolean(card.querySelector("#sys-bench-multicore")?.checked);
-    const label = card.querySelector("#sys-bench-label")?.value.trim() || (multiCore ? "多核满载极限压测" : "本机真崩盘压测");
+    const precName = benchPrecision === "ultra" ? "极致精测（±1.5% + 15s稳态复核，约 10~15 分钟）"
+      : (benchPrecision === "deep" ? "深度精测（±4% 精度，约 4~7 分钟）" : "精准探顶（±8% 精度，约 2~3 分钟）");
+    const suiteName = benchSuite === "mixed" ? "仅综合混合并发（60%刷题 + 25%考场 + 10%登录 + 5%搜题）" : "全套四场景（登录 / 刷题 / 开考 / 综合混合并发）";
+    const defaultLabel = `${multiCore ? "多核集群" : "单核基准"}${benchSuite === "mixed" ? "综合" : ""}${benchPrecision === "ultra" ? "极致精测" : (benchPrecision === "deep" ? "深度精测" : "精准探顶")}`;
+    const label = card.querySelector("#sys-bench-label")?.value.trim() || defaultLabel;
     const bandwidth = Number(card.querySelector("#sys-bench-bw")?.value || 5);
     const ok = await openConfirmDialog({
-      title: multiCore ? "确认启动「多核满载」精准压测" : "确认启动「三段精准极限」压测",
-      message: multiCore
-        ? `将在隔离临时目录拉起多实例集群执行${benchMode === "full" ? "深度精测（±4% 精度，约 4~6 分钟）" : "精准探顶（±8% 精度，约 3 分钟）"}，指数定界并自动二分精测每项「绝对流畅 / 轻微卡顿 / 绝对红线」。不会污染线上数据且随时可中止。确定开始吗？`
-        : `将在隔离临时目录执行${benchMode === "full" ? "深度精测（±4% 精度，约 4~6 分钟）" : "精准探顶（±8% 精度，约 3 分钟）"}，先指数定界再自动二分收敛，精准测出每个场景的「绝对流畅 / 轻微卡顿 / 绝对红线」。不会污染线上数据且随时可中止。确定开始吗？`,
-      confirmText: multiCore ? "开始多核精准压测" : "开始精准极限压测",
+      title: multiCore ? "确认启动「多核集群」极限压测" : "确认启动「单核基准」极限压测",
+      message: `将在隔离临时目录执行【${suiteName}】· ${precName}，自动测出「绝对流畅 / 轻微卡顿 / 绝对红线」三段区间。不会污染线上数据且随时可中止。确定开始吗？`,
+      confirmText: "开始压测",
       danger: multiCore
     });
     if (!ok || signal?.aborted) return;
     try {
       const res = await apiRequest("/api/admin/system/bench/start", {
         method: "POST",
-        body: JSON.stringify({ label, bandwidth, quick: benchMode !== "full", multiCore }),
+        body: JSON.stringify({ label, bandwidth, quick: benchPrecision === "quick", precision: benchPrecision, suite: benchSuite, multiCore }),
         signal
       });
       if (signal?.aborted) return;

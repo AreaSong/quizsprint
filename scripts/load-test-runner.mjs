@@ -161,6 +161,91 @@ export const runPracticeStep = async ({
   return { count, elapsedSec: Math.round(elapsedSec * 100) / 100, ...summarizeStats(samples, elapsedSec) };
 };
 
+/** 场景 C：真实高峰综合混合并发（60% 刷题 + 25% 考场答题/交卷 + 10% 登录首屏 + 5% 搜题统计） */
+export const runMixedStep = async ({
+  baseUrl, users, count, durationSec, bankIds, examIds, dispatcher, idxOffset = 0, returnRaw = false
+}) => {
+  const samples = [];
+  const endAt = performance.now() + durationSec * 1000;
+  const pickExamId = (idx) => (Array.isArray(examIds) ? examIds[idx % examIds.length] : examIds);
+
+  const worker = async (localIdx) => {
+    const idx = localIdx + idxOffset;
+    const targetUrl = pickBaseUrl(baseUrl, idx);
+    const u = users[idx % users.length];
+    const ip = fakeIpFor(idx);
+    const baseHeaders = { cookie: u.cookie, "x-forwarded-for": ip };
+    const slot = idx % 20;
+    await sleep(Math.random() * Math.min(durationSec * 850, 5000));
+    let tick = idx % 5;
+
+    while (performance.now() < endAt) {
+      if (slot < 12) {
+        // 60% 日常刷题（进度写 + 心跳 + 题库拉取）
+        const bankId = bankIds[idx % bankIds.length];
+        const mod = tick % 3;
+        const res = mod === 0
+          ? await timedRequest(targetUrl, {
+            method: "POST", path: "/api/user/progress?slim=1", headers: baseHeaders,
+            body: { bankId, data: { idx: tick % 40, records: { [`q_${tick % 15}`]: { correct: true } } } }, dispatcher
+          })
+          : (mod === 1
+            ? await timedRequest(targetUrl, {
+              method: "POST", path: "/api/user/session-heartbeat", headers: baseHeaders,
+              body: { mode: "practice", label: "综合刷题", deltaSeconds: 8 }, dispatcher
+            })
+            : await timedRequest(targetUrl, { method: "GET", path: `/api/banks/${encodeURIComponent(bankId)}/questions`, headers: baseHeaders, dispatcher }));
+        samples.push(compactSample(res));
+      } else if (slot < 17) {
+        // 25% 考场答题/存草稿/交卷写尖峰
+        const examId = pickExamId(idx);
+        const startRes = await timedRequest(targetUrl, { method: "POST", path: `/api/exams/${encodeURIComponent(examId)}/start`, headers: baseHeaders, body: {}, dispatcher });
+        samples.push(compactSample(startRes));
+        if (performance.now() < endAt) {
+          const draftRes = await timedRequest(targetUrl, {
+            method: "PUT", path: `/api/exams/${encodeURIComponent(examId)}/draft`, headers: baseHeaders,
+            body: { answers: { q1: ["A"], q2: ["B"] }, blurCount: 0 }, dispatcher
+          });
+          samples.push(compactSample(draftRes));
+        }
+        if (performance.now() < endAt && tick % 2 === 0) {
+          const subRes = await timedRequest(targetUrl, {
+            method: "POST", path: `/api/exams/${encodeURIComponent(examId)}/submit`, headers: baseHeaders,
+            body: { answers: { q1: ["A"], q2: ["B"] }, blurCount: 0 }, dispatcher
+          });
+          samples.push(compactSample(subRes));
+        }
+      } else if (slot < 19) {
+        // 10% 集中登录密码哈希 + 首屏聚合
+        const loginRes = await timedRequest(targetUrl, {
+          method: "POST", path: "/api/user/login", headers: { "x-forwarded-for": ip },
+          body: { username: u.username, password: u.password }, dispatcher
+        });
+        samples.push(compactSample(loginRes));
+        if (performance.now() < endAt) {
+          const bootRes = await timedRequest(targetUrl, { method: "GET", path: "/api/bootstrap", headers: baseHeaders, dispatcher });
+          samples.push(compactSample(bootRes));
+        }
+      } else {
+        // 5% 全站搜题与统计只读检索
+        const pathUrl = tick % 2 === 0 ? "/api/search?q=%E7%B3%BB%E7%BB%9F" : "/api/stats";
+        const res = await timedRequest(targetUrl, { method: "GET", path: pathUrl, headers: baseHeaders, dispatcher });
+        samples.push(compactSample(res));
+      }
+      tick += 1;
+      const waitMs = 3800 + Math.random() * 2600;
+      if (performance.now() + waitMs >= endAt) break;
+      await sleep(waitMs);
+    }
+  };
+
+  const t0 = performance.now();
+  await Promise.all(Array.from({ length: count }, (_, idx) => worker(idx)));
+  const elapsedSec = (performance.now() - t0) / 1000;
+  if (returnRaw) return { count, elapsedSec, rawSamples: samples };
+  return { count, elapsedSec: Math.round(elapsedSec * 100) / 100, ...summarizeStats(samples, elapsedSec) };
+};
+
 /** 场景 B0：集中登录密码哈希尖峰（支持任意突发并发与多核集群轮询） */
 export const runLoginBurstStep = async ({ baseUrl, users, count, dispatcher, idxOffset = 0, returnRaw = false }) => {
   const t0 = performance.now();

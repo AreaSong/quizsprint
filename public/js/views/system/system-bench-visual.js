@@ -9,23 +9,29 @@ import { escapeHtml } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { createModalBackdrop, enhanceModalBackdrop, renderModalShellHtml } from "../../ui/dialog.js";
 
-const PHASES = [
+const FULL_PHASES = [
   { idx: 1, key: "init", label: "底盘" },
   { idx: 2, key: "login", label: "登录" },
   { idx: 3, key: "practice", label: "刷题" },
-  { idx: 4, key: "exam", label: "开考" }
+  { idx: 4, key: "exam", label: "开考" },
+  { idx: 5, key: "mixed", label: "综合" }
+];
+const MIXED_PHASES = [
+  { idx: 1, key: "init", label: "底盘" },
+  { idx: 5, key: "mixed", label: "综合混合" }
 ];
 
-const PHASE_NAMES = { login: "登录", practice: "刷题", exam: "开考" };
+const PHASE_NAMES = { login: "登录", practice: "刷题", exam: "开考", mixed: "综合" };
 const fmtMs = (ms) => (ms >= 1000 ? `${(ms / 1000).toFixed(2)}s` : `${Math.round(ms)}ms`);
 
 const renderStepperHtml = (bench) => {
-  const curIdx = bench.status === "done" ? 5 : Number(bench.phaseIdx || 1);
+  const list = bench.suite === "mixed" ? MIXED_PHASES : FULL_PHASES;
+  const curIdx = bench.status === "done" ? 6 : Number(bench.phaseIdx || 1);
   return `
     <div class="sys-bviz-steps" aria-label="压测阶段进度">
-      ${PHASES.map((p) => {
+      ${list.map((p, i) => {
         const cls = curIdx > p.idx ? "is-done" : (curIdx === p.idx && bench.running ? "is-now" : "");
-        return `<span class="sys-bviz-step ${cls}"><i>${curIdx > p.idx ? "✓" : p.idx}</i>${p.label}</span>`;
+        return `<span class="sys-bviz-step ${cls}"><i>${curIdx > p.idx ? "✓" : (i + 1)}</i>${p.label}</span>`;
       }).join("")}
     </div>
   `;
@@ -34,10 +40,12 @@ const renderStepperHtml = (bench) => {
 const renderThreeBandSummaryHtml = (res) => {
   if (!res) return "";
   const cards = [
-    { name: "日常刷题", s: res.maxPracticeUsers, w: res.breakPracticeUsers, c: res.crashPracticeUsers },
-    { name: "集中开考", s: res.maxExamBurst, w: res.breakExamBurst, c: res.crashExamBurst },
-    { name: "集中登录", s: res.maxLoginBurst, w: res.breakLoginBurst, c: res.crashLoginBurst }
+    ...(res.maxMixedUsers ? [{ name: "综合混合并发", s: res.maxMixedUsers, w: res.breakMixedUsers, c: res.crashMixedUsers }] : []),
+    ...(res.suite !== "mixed" && res.maxPracticeUsers ? [{ name: "日常刷题", s: res.maxPracticeUsers, w: res.breakPracticeUsers, c: res.crashPracticeUsers }] : []),
+    ...(res.suite !== "mixed" && res.maxExamBurst ? [{ name: "集中开考", s: res.maxExamBurst, w: res.breakExamBurst, c: res.crashExamBurst }] : []),
+    ...(res.suite !== "mixed" && res.maxLoginBurst ? [{ name: "集中登录", s: res.maxLoginBurst, w: res.breakLoginBurst, c: res.crashLoginBurst }] : [])
   ];
+  if (!cards.length) return "";
   return `
     <div class="sys-bviz-bands">
       ${cards.map((k) => `
@@ -54,7 +62,7 @@ const renderThreeBandSummaryHtml = (res) => {
 
 const renderRampBarsHtml = (steps = [], selectedPhase = "") => {
   if (!steps.length) return { html: "", activePhase: "" };
-  const presentPhases = ["login", "practice", "exam"].filter((p) => steps.some((s) => s.phase === p));
+  const presentPhases = ["login", "practice", "exam", "mixed"].filter((p) => steps.some((s) => s.phase === p));
   const activePhase = presentPhases.includes(selectedPhase) ? selectedPhase : steps[steps.length - 1].phase;
   const sorted = steps
     .filter((s) => s.phase === activePhase)
@@ -167,7 +175,7 @@ export const openBenchDetailModal = ({ item, signal } = {}) => {
   const { backdrop } = createModalBackdrop({ className: "sys-bdet-modal", signal });
   const steps = Array.isArray(item.steps) ? item.steps : [];
   const logs = Array.isArray(item.logs) ? item.logs : [];
-  let selectedPhase = steps.some((s) => s.phase === "practice") ? "practice" : (steps[0]?.phase || "");
+  let selectedPhase = steps.some((s) => s.phase === "mixed") ? "mixed" : (steps.some((s) => s.phase === "practice") ? "practice" : (steps[0]?.phase || ""));
   let filterByPhase = false;
 
   const renderBody = () => {
@@ -204,9 +212,11 @@ export const openBenchDetailModal = ({ item, signal } = {}) => {
     `;
   };
 
+  const precTag = item.precision === "ultra" ? '<span class="qs-tag qs-tag--accent">极致 ±1.5%</span>'
+    : (item.precision === "deep" ? '<span class="qs-tag">深度 ±4%</span>' : "");
   backdrop.innerHTML = renderModalShellHtml({
     title: item.label || "历史压测详情",
-    badgesHtml: `${item.multiCore ? '<span class="qs-tag qs-tag--warn">多核集群</span>' : '<span class="qs-tag">单核</span>'}${steps.length ? `<span class="qs-tag qs-tag--ok">${steps.length} 档曲线</span>` : ""}`,
+    badgesHtml: `${item.multiCore ? '<span class="qs-tag qs-tag--warn">多核集群</span>' : '<span class="qs-tag">单核</span>'}${precTag}${item.suite === "mixed" ? '<span class="qs-tag">仅综合混合</span>' : ""}${steps.length ? `<span class="qs-tag qs-tag--ok">${steps.length} 档曲线</span>` : ""}`,
     size: "xl",
     bodyHtml: `<div id="sys-bdet-body">${renderBody()}</div>`
   });

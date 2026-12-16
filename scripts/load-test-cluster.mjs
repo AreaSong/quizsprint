@@ -16,6 +16,7 @@ import {
   createHttpPool,
   runExamBurstStep,
   runLoginBurstStep,
+  runMixedStep,
   runPracticeStep,
   summarizeStats
 } from "./load-test-runner.mjs";
@@ -101,6 +102,7 @@ export const runDistributedStep = async ({
   if (workers <= 1) {
     if (mode === "login") return runLoginBurstStep({ baseUrl: baseUrls, users, count, dispatcher });
     if (mode === "practice") return runPracticeStep({ baseUrl: baseUrls, users, count, durationSec, bankIds, dispatcher });
+    if (mode === "mixed") return runMixedStep({ baseUrl: baseUrls, users, count, durationSec, bankIds, examIds, dispatcher });
     return runExamBurstStep({ baseUrl: baseUrls, users, count, examId: examIds, dispatcher });
   }
 
@@ -158,6 +160,12 @@ if (!isMainThread && parentPort && workerData) {
         const res = await runPracticeStep({
           baseUrl: d.baseUrls, users: d.users, count: d.count, idxOffset: d.idxOffset,
           durationSec: d.durationSec, bankIds: d.bankIds, dispatcher: pool, returnRaw: true
+        });
+        parentPort.postMessage({ samples: res.rawSamples });
+      } else if (d.mode === "mixed") {
+        const res = await runMixedStep({
+          baseUrl: d.baseUrls, users: d.users, count: d.count, idxOffset: d.idxOffset,
+          durationSec: d.durationSec, bankIds: d.bankIds, examIds: d.examIds, dispatcher: pool, returnRaw: true
         });
         parentPort.postMessage({ samples: res.rawSamples });
       } else {

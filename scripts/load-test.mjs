@@ -33,12 +33,24 @@ const parseArgs = (argv) => {
     bandwidth: 5,
     duration: 8,
     quick: false,
+    precision: "deep", // quick (±8%) | deep (±4%) | ultra (±1.5% + 15s 稳态复核)
+    suite: "full", // full (登录+刷题+开考+综合) | mixed (仅综合混合并发)
     multiCore: true
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
-    if (a === "--quick") { out.quick = true; out.duration = 5; }
-    else if (a === "--multi-core") out.multiCore = true;
+    if (a === "--quick") { out.quick = true; out.precision = "quick"; out.duration = 5; }
+    else if (a === "--precision" && argv[i + 1]) {
+      const p = String(argv[++i]).trim().toLowerCase();
+      if (p === "quick" || p === "deep" || p === "ultra") {
+        out.precision = p;
+        out.quick = p === "quick";
+        out.duration = p === "quick" ? 5 : (p === "ultra" ? 12 : 8);
+      }
+    } else if (a === "--suite" && argv[i + 1]) {
+      const s = String(argv[++i]).trim().toLowerCase();
+      if (s === "full" || s === "mixed") out.suite = s;
+    } else if (a === "--multi-core") out.multiCore = true;
     else if (a === "--single-core") out.multiCore = false;
     else if (a === "--allow-remote") out.allowRemote = true;
     else if (a === "--url" && argv[i + 1]) out.url = String(argv[++i]).replace(/\/+$/, "");
@@ -214,9 +226,9 @@ const samplePeakDuring = async (taskPromise, baseUrls, adminKey, dispatcher, int
   return { result, met: endMet ? peakMet : null };
 };
 
-/** 通用三阶段精准探顶：1) 指数快探定界 -> 2) 二分精测绝对流畅上限 -> 3) 二分精测绝对红线 */
+/** 通用三阶段精准探顶：1) 指数快探定界 -> 2) 二分精测绝对流畅上限 -> 3) 二分精测绝对红线 -> 4) 可选极致稳态保持复核 */
 const runPrecisionPhase = async ({
-  startN, maxN, minGap, relTol, maxSmoothRefine, maxCrashRefine, p95Limit, multiCore, runAt
+  startN, maxN, minGap, relTol, maxSmoothRefine, maxCrashRefine, steadySec = 0, p95Limit, multiCore, runAt
 }) => {
   let smoothLo = 0;
   let smoothHi = 0;
@@ -225,10 +237,10 @@ const runPrecisionPhase = async ({
   let crashReason = "";
   const tested = new Set();
 
-  const evalN = async (n, tagNote = "") => {
+  const evalN = async (n, tagNote = "", overrideDurSec = 0) => {
     const cleanN = Math.max(1, Math.round(n));
     tested.add(cleanN);
-    const out = await runAt(cleanN, tagNote);
+    const out = await runAt(cleanN, tagNote, overrideDurSec);
     // 崩盘后等待 3s 让操作系统回收短连接队列与端口，普通拥堵短冷却 1.2s
     if (out.verdict === "crash") await sleep(3000);
     else if (out.verdict !== "pass") await sleep(1200);
@@ -312,6 +324,21 @@ const runPrecisionPhase = async ({
     }
   }
 
+  // 阶段 4（极致精测）：对最终流畅上限做 steadySec 秒稳态持续复核，未达标则下调 5% 再核验
+  if (steadySec > 0 && smoothLo > 0) {
+    let candidate = smoothLo;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await sleep(1500);
+      const out = await evalN(candidate, "[稳态复核]", steadySec);
+      if (out.verdict === "pass") {
+        smoothLo = candidate;
+        break;
+      }
+      candidate = Math.max(1, Math.floor(candidate * 0.95));
+      smoothLo = candidate;
+    }
+  }
+
   const smooth = smoothLo || startN;
   const warnMax = Math.max(smooth, crashLo || smoothHi || startN);
   const crash = Math.max(warnMax, crashHi || warnMax);
@@ -327,9 +354,14 @@ const main = async () => {
   const cores = Math.max(1, os.cpus()?.length || 1);
   const serverWorkers = !isRemote && opts.multiCore ? Math.max(2, Math.min(cores, 8)) : 1;
   const clientWorkers = opts.multiCore ? Math.max(2, Math.min(Math.max(2, Math.ceil(cores / 2)), 6)) : Math.min(2, cores);
-  const relTol = opts.quick ? 0.08 : 0.04;
-  const maxSmoothRefine = opts.quick ? 3 : 4;
-  const maxCrashRefine = opts.quick ? 2 : 4;
+  const isUltra = opts.precision === "ultra";
+  const isQuick = opts.precision === "quick";
+  const relTol = isQuick ? 0.08 : (isUltra ? 0.015 : 0.04);
+  const maxSmoothRefine = isQuick ? 3 : (isUltra ? 8 : 4);
+  const maxCrashRefine = isQuick ? 2 : (isUltra ? 6 : 4);
+  const steadySec = isUltra ? 15 : 0;
+  const tolPctText = isUltra ? "1.5" : String(Math.round(relTol * 100));
+  const totalSteps = opts.suite === "mixed" ? 2 : 5;
 
   let tmpDir = "";
   let cluster = null;
@@ -350,9 +382,9 @@ const main = async () => {
     if (!isRemote) {
       tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "qs-bench-"));
       const modeDesc = opts.multiCore
-        ? `真实多核集群精准探顶（单端口 ${serverWorkers} Worker × ${clientWorkers} 发压线程 · 精度 ±${Math.round(relTol * 100)}%）`
-        : `单核进程精准探顶（1 Worker · 精度 ±${Math.round(relTol * 100)}%）`;
-      console.log(`\n[1/4] 正在临时隔离目录构建压测底盘 · ${modeDesc} ...`);
+        ? `真实多核集群精准探顶（单端口 ${serverWorkers} Worker × ${clientWorkers} 发压线程 · 精度 ±${tolPctText}%${isUltra ? " + 15s稳态复核" : ""}）`
+        : `单核进程精准探顶（1 Worker · 精度 ±${tolPctText}%${isUltra ? " + 15s稳态复核" : ""}）`;
+      console.log(`\n[1/${totalSteps}] 正在临时隔离目录构建压测底盘 · ${modeDesc} ...`);
       const seeded = seedIsolatedLocalData(tmpDir, 1000);
       adminKey = seeded.adminKey;
       bankIds = seeded.bankIds;
@@ -402,57 +434,87 @@ const main = async () => {
       return { verdict, label, crashReasons };
     };
 
-    console.log("\n[2/4] 环节 B0 · 集中登录密码哈希（指数定界 + 双边界二分精测）");
-    const loginRes = await runPrecisionPhase({
-      startN: opts.multiCore ? 80 : 20, maxN: 20000, minGap: 10, relTol, maxSmoothRefine, maxCrashRefine,
-      p95Limit: 1500, multiCore: opts.multiCore,
-      runAt: async (n, note) => {
-        const { result: r, met } = await samplePeakDuring(
-          runDistributedStep({ mode: "login", baseUrls, users, count: n, workerCount: clientWorkers, dispatcher }),
-          baseUrls, adminKey, dispatcher, 1200
-        );
-        trackPeak(met, r.rps, r.mbps);
-        const cls = classify(r.errPct, r.p95, 1500, met);
-        console.log(`  登录 ${String(n).padStart(6)} 人 | 耗时 ${String(r.elapsedSec).padStart(5)}s | RPS ${String(r.rps).padStart(6)} | 错误 ${String(r.errPct).padStart(4)}% | P95 ${String(r.p95).padStart(7)}ms | ${cls.label}${note ? ` ${note}` : ""} | ${fmtMetricsTag(met)}`);
-        return cls;
-      }
-    });
+    const emptyPhase = { smooth: 0, warnMax: 0, crash: 0, crashReason: "" };
+    let loginRes = emptyPhase;
+    let pracRes = emptyPhase;
+    let examRes = emptyPhase;
+    let examSeq = 0;
 
-    console.log(`\n[3/4] 环节 A · 日常稳态并发刷题（每档 ${opts.duration}s，指数定界 + 双边界二分精测）`);
-    const pracRes = await runPrecisionPhase({
-      startN: opts.multiCore ? 1600 : 400, maxN: 160000, minGap: 100, relTol, maxSmoothRefine, maxCrashRefine,
-      p95Limit: 800, multiCore: opts.multiCore,
-      runAt: async (n, note) => {
+    if (opts.suite === "full") {
+      console.log(`\n[2/${totalSteps}] 环节 B0 · 集中登录密码哈希（指数定界 + 双边界二分精测）`);
+      loginRes = await runPrecisionPhase({
+        startN: opts.multiCore ? 80 : 20, maxN: 20000, minGap: isUltra ? 2 : 10, relTol, maxSmoothRefine, maxCrashRefine,
+        steadySec: 0, p95Limit: 1500, multiCore: opts.multiCore,
+        runAt: async (n, note) => {
+          const { result: r, met } = await samplePeakDuring(
+            runDistributedStep({ mode: "login", baseUrls, users, count: n, workerCount: clientWorkers, dispatcher }),
+            baseUrls, adminKey, dispatcher, 1200
+          );
+          trackPeak(met, r.rps, r.mbps);
+          const cls = classify(r.errPct, r.p95, 1500, met);
+          console.log(`  登录 ${String(n).padStart(6)} 人 | 耗时 ${String(r.elapsedSec).padStart(5)}s | RPS ${String(r.rps).padStart(6)} | 错误 ${String(r.errPct).padStart(4)}% | P95 ${String(r.p95).padStart(7)}ms | ${cls.label}${note ? ` ${note}` : ""} | ${fmtMetricsTag(met)}`);
+          return cls;
+        }
+      });
+
+      console.log(`\n[3/${totalSteps}] 环节 A · 日常稳态并发刷题（每档 ${opts.duration}s，指数定界 + 双边界二分精测）`);
+      pracRes = await runPrecisionPhase({
+        startN: opts.multiCore ? 1600 : 400, maxN: 160000, minGap: isUltra ? 20 : 100, relTol, maxSmoothRefine, maxCrashRefine,
+        steadySec, p95Limit: 800, multiCore: opts.multiCore,
+        runAt: async (n, note, durOverride) => {
+          const runDur = durOverride || opts.duration;
+          const { result: r, met } = await samplePeakDuring(
+            runDistributedStep({ mode: "practice", baseUrls, users, count: n, durationSec: runDur, bankIds, workerCount: clientWorkers, dispatcher }),
+            baseUrls, adminKey, dispatcher
+          );
+          trackPeak(met, r.rps, r.mbps);
+          const cls = classify(r.errPct, r.p95, 800, met);
+          if (r.mbps > 0 && cls.verdict === "pass") mbpsPer100Users = (r.mbps / n) * 100;
+          console.log(`  在线 ${String(n).padStart(6)} 人 | RPS ${String(r.rps).padStart(7)} | 错误 ${String(r.errPct).padStart(4)}% | P50 ${String(r.p50).padStart(6)}ms | P95 ${String(r.p95).padStart(7)}ms | 出网 ${String(r.mbps).padStart(5)}Mbps | ${cls.label}${note ? ` ${note}` : ""} | ${fmtMetricsTag(met)}`);
+          return cls;
+        }
+      });
+
+      console.log(`\n[4/${totalSteps}] 环节 B · 集中开考 / 草稿 / 集中交卷（指数定界 + 双边界二分精测）`);
+      examRes = await runPrecisionPhase({
+        startN: opts.multiCore ? 300 : 120, maxN: isRemote ? users.length : 40000, minGap: isUltra ? 10 : 50, relTol, maxSmoothRefine, maxCrashRefine,
+        steadySec: 0, p95Limit: 1200, multiCore: opts.multiCore,
+        runAt: async (n, note) => {
+          if (!isRemote && users.length < n) appendLocalUsersToDirs(cluster.dataDirs, users, n);
+          examSeq += 1;
+          const examIds = await createExamsAcrossCluster(baseUrls, adminKey, bankIds[0], examSeq, dispatcher);
+          const { result: r, met } = await samplePeakDuring(
+            runDistributedStep({ mode: "exam", baseUrls, users, count: n, examIds, workerCount: clientWorkers, dispatcher }),
+            baseUrls, adminKey, dispatcher, 1500
+          );
+          trackPeak(met, Math.max(r.start.rps, r.submit.rps), Math.max(r.start.mbps, r.submit.mbps));
+          const maxErr = Math.max(r.start.errPct, r.draft.errPct, r.submit.errPct);
+          const maxP95 = Math.max(r.start.p95, r.draft.p95, r.submit.p95);
+          const cls = classify(maxErr, maxP95, 1200, met);
+          console.log(`  考生 ${String(n).padStart(6)} 人 | 开考P95 ${String(r.start.p95).padStart(7)}ms | 草稿P95 ${String(r.draft.p95).padStart(7)}ms | 交卷P95 ${String(r.submit.p95).padStart(7)}ms | 错误 ${String(maxErr).padStart(4)}% | ${cls.label}${note ? ` ${note}` : ""} | ${fmtMetricsTag(met)}`);
+          return cls;
+        }
+      });
+    }
+
+    const mixedStepIdx = opts.suite === "mixed" ? 2 : 5;
+    console.log(`\n[${mixedStepIdx}/${totalSteps}] 环节 C · 综合混合并发（60% 刷题 + 25% 考场 + 10% 登录 + 5% 搜题，每档 ${opts.duration}s）`);
+    const mixedRes = await runPrecisionPhase({
+      startN: opts.multiCore ? 400 : 120, maxN: isRemote ? users.length : 60000, minGap: isUltra ? 10 : 40, relTol, maxSmoothRefine, maxCrashRefine,
+      steadySec, p95Limit: 1000, multiCore: opts.multiCore,
+      runAt: async (n, note, durOverride) => {
+        if (!isRemote && users.length < Math.min(n, 4000)) appendLocalUsersToDirs(cluster.dataDirs, users, Math.min(n, 4000));
+        examSeq += 1;
+        const examIds = await createExamsAcrossCluster(baseUrls, adminKey, bankIds[0], examSeq, dispatcher);
+        const runDur = durOverride || opts.duration;
         const { result: r, met } = await samplePeakDuring(
-          runDistributedStep({ mode: "practice", baseUrls, users, count: n, durationSec: opts.duration, bankIds, workerCount: clientWorkers, dispatcher }),
+          runDistributedStep({ mode: "mixed", baseUrls, users, count: n, durationSec: runDur, bankIds, examIds, workerCount: clientWorkers, dispatcher }),
           baseUrls, adminKey, dispatcher
         );
         trackPeak(met, r.rps, r.mbps);
-        const cls = classify(r.errPct, r.p95, 800, met);
-        if (r.mbps > 0 && cls.verdict === "pass") mbpsPer100Users = (r.mbps / n) * 100;
-        console.log(`  在线 ${String(n).padStart(6)} 人 | RPS ${String(r.rps).padStart(7)} | 错误 ${String(r.errPct).padStart(4)}% | P50 ${String(r.p50).padStart(6)}ms | P95 ${String(r.p95).padStart(7)}ms | 出网 ${String(r.mbps).padStart(5)}Mbps | ${cls.label}${note ? ` ${note}` : ""} | ${fmtMetricsTag(met)}`);
-        return cls;
-      }
-    });
-
-    console.log("\n[4/4] 环节 B · 集中开考 / 草稿 / 集中交卷（指数定界 + 双边界二分精测）");
-    let examSeq = 0;
-    const examRes = await runPrecisionPhase({
-      startN: opts.multiCore ? 300 : 120, maxN: isRemote ? users.length : 40000, minGap: 50, relTol, maxSmoothRefine, maxCrashRefine,
-      p95Limit: 1200, multiCore: opts.multiCore,
-      runAt: async (n, note) => {
-        if (!isRemote && users.length < n) appendLocalUsersToDirs(cluster.dataDirs, users, n);
-        examSeq += 1;
-        const examIds = await createExamsAcrossCluster(baseUrls, adminKey, bankIds[0], examSeq, dispatcher);
-        const { result: r, met } = await samplePeakDuring(
-          runDistributedStep({ mode: "exam", baseUrls, users, count: n, examIds, workerCount: clientWorkers, dispatcher }),
-          baseUrls, adminKey, dispatcher, 1500
-        );
-        trackPeak(met, Math.max(r.start.rps, r.submit.rps), Math.max(r.start.mbps, r.submit.mbps));
-        const maxErr = Math.max(r.start.errPct, r.draft.errPct, r.submit.errPct);
-        const maxP95 = Math.max(r.start.p95, r.draft.p95, r.submit.p95);
-        const cls = classify(maxErr, maxP95, 1200, met);
-        console.log(`  考生 ${String(n).padStart(6)} 人 | 开考P95 ${String(r.start.p95).padStart(7)}ms | 草稿P95 ${String(r.draft.p95).padStart(7)}ms | 交卷P95 ${String(r.submit.p95).padStart(7)}ms | 错误 ${String(maxErr).padStart(4)}% | ${cls.label}${note ? ` ${note}` : ""} | ${fmtMetricsTag(met)}`);
+        const cls = classify(r.errPct, r.p95, 1000, met);
+        if (opts.suite === "mixed" && r.mbps > 0 && cls.verdict === "pass") mbpsPer100Users = (r.mbps / n) * 100;
+        console.log(`  综合 ${String(n).padStart(6)} 人 | RPS ${String(r.rps).padStart(7)} | 错误 ${String(r.errPct).padStart(4)}% | P50 ${String(r.p50).padStart(6)}ms | P95 ${String(r.p95).padStart(7)}ms | 出网 ${String(r.mbps).padStart(5)}Mbps | ${cls.label}${note ? ` ${note}` : ""} | ${fmtMetricsTag(met)}`);
         return cls;
       }
     });
@@ -463,24 +525,30 @@ const main = async () => {
       : `${cores}C · ${(os.totalmem() / (1024 ** 3)).toFixed(1)}G`;
     const bwCap = mbpsPer100Users > 0 ? Math.floor((opts.bandwidth * 0.85 / mbpsPer100Users) * 100) : 0;
     const reasons = [
+      mixedRes.crashReason ? `综合 ${mixedRes.crash} 人触红线（${mixedRes.crashReason}）` : "",
       pracRes.crashReason ? `刷题 ${pracRes.crash} 人触红线（${pracRes.crashReason}）` : "",
       examRes.crashReason ? `开考 ${examRes.crash} 人触红线（${examRes.crashReason}）` : "",
       loginRes.crashReason ? `登录 ${loginRes.crash} 人触红线（${loginRes.crashReason}）` : ""
     ].filter(Boolean);
-    const bottleneck = reasons.slice(0, 2).join("；") || `峰值整机CPU ${peakHostCpu}% / 单核 ${peakProcCpu}% / ${peakRps} RPS`;
+    const bottleneck = reasons.slice(0, 2).join("；") || `峰值整机CPU ${peakHostCpu}% / 服务CPU ${peakProcCpu}% / ${peakRps} RPS`;
 
     const baselinePayload = {
       label: opts.label,
       multiCore: opts.multiCore,
-      maxPracticeUsers: pracRes.smooth,
-      breakPracticeUsers: pracRes.warnMax,
-      crashPracticeUsers: pracRes.crash,
+      precision: opts.precision,
+      suite: opts.suite,
+      maxPracticeUsers: pracRes.smooth || mixedRes.smooth,
+      breakPracticeUsers: pracRes.warnMax || mixedRes.warnMax,
+      crashPracticeUsers: pracRes.crash || mixedRes.crash,
       maxExamBurst: examRes.smooth,
       breakExamBurst: examRes.warnMax,
       crashExamBurst: examRes.crash,
       maxLoginBurst: loginRes.smooth,
       breakLoginBurst: loginRes.warnMax,
       crashLoginBurst: loginRes.crash,
+      maxMixedUsers: mixedRes.smooth,
+      breakMixedUsers: mixedRes.warnMax,
+      crashMixedUsers: mixedRes.crash,
       bandwidthMbps: opts.bandwidth,
       peakRps: Math.round(peakRps * 10) / 10,
       peakMbps: Math.round(peakMbps * 100) / 100,
@@ -493,11 +561,14 @@ const main = async () => {
     };
 
     console.log("\n==================== 极限探顶压测总结 ====================");
-    console.log(`压测模式         : ${opts.multiCore ? `真实多核集群（${serverWorkers} Worker × ${clientWorkers} 线程）` : "单核进程基准"}（收敛误差 ±${Math.round(relTol * 100)}%）`);
+    console.log(`压测模式         : ${opts.multiCore ? `真实多核集群（${serverWorkers} Worker × ${clientWorkers} 线程）` : "单核进程基准"}（收敛误差 ±${tolPctText}%${isUltra ? " · 15s稳态复核" : ""} · ${opts.suite === "mixed" ? "仅综合混合" : "全套含综合"}）`);
     console.log(`主机规格         : ${hostSummary}`);
-    console.log(`日常刷题三段区间 : 绝对流畅 ≤${pracRes.smooth} 人 | 轻微卡顿 ${pracRes.smooth}~${pracRes.warnMax} 人 | 绝对红线 ≥${pracRes.crash} 人`);
-    console.log(`集中开考三段区间 : 绝对流畅 ≤${examRes.smooth} 人 | 轻微卡顿 ${examRes.smooth}~${examRes.warnMax} 人 | 绝对红线 ≥${examRes.crash} 人`);
-    console.log(`集中登录三段区间 : 绝对流畅 ≤${loginRes.smooth} 人 | 轻微卡顿 ${loginRes.smooth}~${loginRes.warnMax} 人 | 绝对红线 ≥${loginRes.crash} 人`);
+    if (opts.suite === "full") {
+      console.log(`日常刷题三段区间 : 绝对流畅 ≤${pracRes.smooth} 人 | 轻微卡顿 ${pracRes.smooth}~${pracRes.warnMax} 人 | 绝对红线 ≥${pracRes.crash} 人`);
+      console.log(`集中开考三段区间 : 绝对流畅 ≤${examRes.smooth} 人 | 轻微卡顿 ${examRes.smooth}~${examRes.warnMax} 人 | 绝对红线 ≥${examRes.crash} 人`);
+      console.log(`集中登录三段区间 : 绝对流畅 ≤${loginRes.smooth} 人 | 轻微卡顿 ${loginRes.smooth}~${loginRes.warnMax} 人 | 绝对红线 ≥${loginRes.crash} 人`);
+    }
+    console.log(`综合混合三段区间 : 绝对流畅 ≤${mixedRes.smooth} 人 | 轻微卡顿 ${mixedRes.smooth}~${mixedRes.warnMax} 人 | 绝对红线 ≥${mixedRes.crash} 人`);
     console.log(`硬件极限峰值     : 吞吐 ${baselinePayload.peakRps} RPS | 整机CPU ${baselinePayload.peakHostCpu}% | 单核 ${baselinePayload.peakProcCpu}% | Lag ${baselinePayload.peakLagMs}ms | 出网 ${baselinePayload.peakMbps}Mbps`);
     if (bwCap > 0) console.log(`公网带宽折算参考 : 按 ${opts.bandwidth}Mbps 出口带宽折算，日常刷题约 ${bwCap} 人`);
     console.log(`绝对红线归因     : ${bottleneck}`);

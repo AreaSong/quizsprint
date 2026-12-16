@@ -1,6 +1,23 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parseBenchProgressLine, parseBenchStepLine } from "../lib/services/bench-runner.mjs";
+import { normalizeBaselineEntry } from "../lib/services/host-metrics.mjs";
 import { APP_VERSION, APP_VERSION_META, parseVersionStage, readChangelogPreview, SEMVER_STAGE_RE } from "../lib/core/version.mjs";
+
+test("bench parser and baseline normalizer support mixed load and ultra steady verify", () => {
+  const step = parseBenchStepLine("  综合   1200 人 | RPS  1420.5 | 错误  0.0% | P50   120ms | P95   340ms | 出网  4.2Mbps | PASS [稳态复核] | 集群CPU 165.0% 整机CPU 82.0% 内存 54.0% Lag 18.0ms");
+  assert.equal(step?.phase, "mixed");
+  assert.equal(step?.users, 1200);
+  assert.equal(step?.refine, "稳态复核");
+  assert.equal(step?.verdict, "pass");
+  const prog = parseBenchProgressLine("[5/5] 环节 C · 综合混合并发");
+  assert.equal(prog?.phaseIdx, 5);
+  const norm = normalizeBaselineEntry({ label: "极致定标", precision: "ultra", suite: "mixed", maxMixedUsers: 1180, crashMixedUsers: 1920 });
+  assert.equal(norm.precision, "ultra");
+  assert.equal(norm.suite, "mixed");
+  assert.equal(norm.maxMixedUsers, 1180);
+  assert.equal(norm.crashMixedUsers, 1920);
+});
 import { parseVersionStage as parseFrontendStage, renderVersionStageBadgeHtml } from "../public/js/core/version-stage.js";
 import { buildChangelogShellHtml } from "../public/js/features/shell/changelog-render.js";
 import { renderModalShellHtml } from "../public/js/ui/modal-shell.js";
