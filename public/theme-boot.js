@@ -25,6 +25,7 @@
     root.dataset.ambient = amb;
     root.dataset.fontScale = fs;
     root.dataset.density = den;
+    if (s && s.reducedMotion) root.dataset.reducedMotion = "1";
     root.style.colorScheme = sch;
 
     // 0ms 首帧路由与壳层状态预同步（消灭顶栏错位高亮、沉浸态顶栏闪现与管理子栏跳动）

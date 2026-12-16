@@ -172,16 +172,34 @@ select:focus-visible { outline: none; }
 .dropdown-menu:not([hidden]),
 .p-settings-pop:not([hidden]),
 .appearance-popover:not([hidden]),
+.sub-picker-pop:not([hidden]),
+.search-hist-pop:not([hidden]),
+.qtp-filter-pop:not([hidden]),
+.org-gctx-menu:not([hidden]),
+.org-gexport-menu:not([hidden]),
+.org-gsearch-list:not([hidden]),
+.qs-msg-popover,
 #qs-msg-popover {
   animation: qsPopIn var(--qs-dur-fast) var(--ease-smooth);
 }
 .dropdown-menu:not([hidden]),
 .p-settings-pop:not([hidden]),
-.appearance-popover:not([hidden]) {
+.appearance-popover:not([hidden]),
+.qtp-filter-pop:not([hidden]) {
   --qs-pop-y: -5px;
   transform-origin: top right;
 }
-.clean-menu:not([hidden]) { transform-origin: top left; }
+.clean-menu:not([hidden]),
+.sub-picker-pop:not([hidden]),
+.search-hist-pop:not([hidden]),
+.org-gsearch-list:not([hidden]) {
+  --qs-pop-y: -5px;
+  transform-origin: top left;
+}
+.org-gexport-menu:not([hidden]) {
+  --qs-pop-y: 5px;
+  transform-origin: bottom right;
+}
 .qs-select-menu.is-leaving,
 .qs-date-pop.is-leaving,
 .qs-dl-menu.is-leaving,
@@ -189,10 +207,21 @@ select:focus-visible { outline: none; }
 .dropdown-menu.is-leaving,
 .p-settings-pop.is-leaving,
 .appearance-popover.is-leaving,
+.sub-picker-pop.is-leaving,
+.search-hist-pop.is-leaving,
+.qtp-filter-pop.is-leaving,
+.org-gctx-menu.is-leaving,
+.org-gexport-menu.is-leaving,
+.org-gsearch-list.is-leaving,
+.qs-msg-popover.is-leaving,
 #qs-msg-popover.is-leaving {
   animation: qsPopOut 110ms var(--ease-soft) forwards;
   pointer-events: none;
 }
+.docs-drawer-backdrop:not([hidden]) { animation: maskFadeIn var(--qs-dur-fast) var(--ease-soft); }
+.docs-drawer-backdrop.is-leaving { animation: maskFadeOut var(--qs-dur-fast) var(--ease-soft) forwards; pointer-events: none; }
+.qtp-undo-bar:not([hidden]) { animation: detailReveal var(--qs-dur-fast) var(--ease-smooth); }
+.qtp-undo-bar.is-leaving { animation: qsPopOut 110ms var(--ease-soft) forwards; pointer-events: none; }
 
 /* 非模态浮动窗（超管规划浮窗）进出 */
 .qtf-win { animation: qsPanelFloatIn var(--qs-dur-base) var(--ease-out-expo); }
@@ -211,14 +240,18 @@ details[open] > :not(summary) { animation: detailReveal var(--qs-dur-fast) var(-
 .qs-tabs,
 .qs-seg,
 .aside-tabs,
-.learning-hub-bar {
+.learning-hub-bar,
+.acct-top-tabs,
+.seg-row {
   position: relative;
   isolation: isolate;
 }
 .qs-tabs.is-tab-sliding::before,
 .qs-seg.is-tab-sliding::before,
 .aside-tabs.is-tab-sliding::before,
-.learning-hub-bar.is-tab-sliding::before {
+.learning-hub-bar.is-tab-sliding::before,
+.acct-top-tabs.is-tab-sliding::before,
+.seg-row.is-tab-sliding::before {
   content: "";
   position: absolute;
   top: 3px;
@@ -238,7 +271,9 @@ details[open] > :not(summary) { animation: detailReveal var(--qs-dur-fast) var(-
 .qs-tabs > *,
 .qs-seg > *,
 .aside-tabs > *,
-.learning-hub-bar > * {
+.learning-hub-bar > *,
+.acct-top-tabs > *,
+.seg-row > * {
   position: relative;
   z-index: 1;
 }
@@ -246,7 +281,9 @@ details[open] > :not(summary) { animation: detailReveal var(--qs-dur-fast) var(-
 .qs-tabs.is-tab-sliding > .qs-tab-btn.active,
 .qs-seg.is-tab-sliding > .qs-seg-btn.is-active:not(.is-on):not(.is-off),
 .aside-tabs.is-tab-sliding > .aside-tab-btn.active,
-.learning-hub-bar.is-tab-sliding > .learning-hub-pill.is-active {
+.learning-hub-bar.is-tab-sliding > .learning-hub-pill.is-active,
+.acct-top-tabs.is-tab-sliding > .learn-top-tab.is-active,
+.seg-row.is-tab-sliding > .theme-seg-btn.active {
   background: transparent;
   box-shadow: none;
 }

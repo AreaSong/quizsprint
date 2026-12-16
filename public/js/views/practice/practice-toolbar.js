@@ -229,7 +229,7 @@ export const bindImmersiveEscape = ({ container, signal, getImmersive, onExit, o
     if (e.key !== "Escape") return;
     if (isBrowserFullscreen() || Date.now() - lastFsExitAt < 250) return;
     const appMenu = document.getElementById("appearance-menu");
-    if (appMenu && !appMenu.hidden) return;
+    if (appMenu && !appMenu.hidden && !appMenu.classList?.contains?.("is-leaving")) return;
     const notesM = container.querySelector("#notes-modal");
     if (notesM && !notesM.hidden && !notesM.classList?.contains?.("modal-closing")) { e.preventDefault(); onFlushNotes?.(); closeStaticModal(notesM); return; }
     const sheetM = container.querySelector("#sheet-modal");
@@ -237,7 +237,7 @@ export const bindImmersiveEscape = ({ container, signal, getImmersive, onExit, o
     const aiM = container.querySelector("#ai-chat-modal");
     if (aiM && !aiM.hidden && !aiM.classList?.contains?.("modal-closing")) { e.preventDefault(); onCloseAi?.(); return; }
     if (!getImmersive()) return;
-    if (document.querySelector(".modal-backdrop:not([hidden])")) return;
+    if (document.querySelector(".modal-backdrop:not([hidden]):not(.modal-closing)")) return;
     const tag = document.activeElement?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") { document.activeElement.blur(); return; }
     e.preventDefault();

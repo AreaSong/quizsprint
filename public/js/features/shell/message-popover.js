@@ -24,6 +24,7 @@ const closePanel = () => {
   if (!panelEl) return;
   const target = panelEl;
   panelEl = null;
+  target.removeAttribute("id");
   animateOutAndRemove(target, { timeoutMs: 120 });
   document.getElementById("top-msg-btn")?.setAttribute("aria-expanded", "false");
 };
@@ -143,6 +144,7 @@ const openPanel = (anchorBtn) => {
   if (panelEl) return closePanel();
   panelEl = document.createElement("div");
   panelEl.id = "qs-msg-popover";
+  panelEl.className = "qs-msg-popover";
   panelEl.setAttribute("role", "dialog");
   panelEl.setAttribute("aria-label", "站内消息中心");
   panelEl.style.cssText = `

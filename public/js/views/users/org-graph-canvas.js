@@ -2,6 +2,7 @@ import { showToast } from "../../api.js";
 import { storageGet, storageSet } from "../../core/storage.js";
 import { bindFloatingDismiss } from "../../ui/floating.js";
 import { iconSvg } from "../../ui/icons.js";
+import { animateOutAndHide, showAnimated } from "../../ui/motion.js";
 import { notifyPopoverOpen } from "../../ui/surfaces.js";
 import {
   buildEdgePath,
@@ -177,7 +178,9 @@ export const mountOrgGraphView = (host, { units = [], isSuperAdmin = false, stat
     applyTransform(animate);
   };
 
-  const closeMenus = () => { ctxMenu.hidden = true; exportMenu.hidden = true; searchList.hidden = true; };
+  const hidePop = (el) => animateOutAndHide(el, { timeoutMs: 120 });
+  const isPopOpen = (el) => Boolean(el && !el.hidden && !el.classList.contains("is-leaving"));
+  const closeMenus = () => { hidePop(ctxMenu); hidePop(exportMenu); hidePop(searchList); };
 
   const toggleFullscreen = (next) => {
     const target = typeof next === "boolean" ? next : !state.isFullscreen;
@@ -257,9 +260,9 @@ export const mountOrgGraphView = (host, { units = [], isSuperAdmin = false, stat
   // 单击、折展、快速建下级与空白取消选中
   stage.addEventListener("click", (e) => {
     if (dragMoved) return;
-    if (!e.target.closest(".org-gctx-menu")) ctxMenu.hidden = true;
-    if (!e.target.closest(".org-gexport-wrap")) exportMenu.hidden = true;
-    if (!e.target.closest(".org-gsearch")) searchList.hidden = true;
+    if (!e.target.closest(".org-gctx-menu")) hidePop(ctxMenu);
+    if (!e.target.closest(".org-gexport-wrap")) hidePop(exportMenu);
+    if (!e.target.closest(".org-gsearch")) hidePop(searchList);
 
     const qAdd = e.target.closest("[data-gqadd]");
     if (qAdd) {
@@ -311,7 +314,7 @@ export const mountOrgGraphView = (host, { units = [], isSuperAdmin = false, stat
     const u = unitMap.get(nodeEl.dataset.gnode);
     if (!u || u.id === "__virtual_root__") return;
     e.preventDefault();
-    exportMenu.hidden = true;
+    hidePop(exportMenu);
     state.selectedId = u.id;
     renderGraph(false);
     notifyPopoverOpen(ctxMenu, stage);
@@ -321,7 +324,7 @@ export const mountOrgGraphView = (host, { units = [], isSuperAdmin = false, stat
   ctxMenu.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-gctx-act]");
     if (!btn) return;
-    ctxMenu.hidden = true;
+    hidePop(ctxMenu);
     const u = unitMap.get(state.selectedId);
     if (u) onAction?.(btn.dataset.gctxAct, u);
   }, { signal });
@@ -367,7 +370,7 @@ export const mountOrgGraphView = (host, { units = [], isSuperAdmin = false, stat
     if (!unitMap.has(id)) return;
     findAncestorIds(root, id).forEach((aid) => state.collapsedSet.delete(aid));
     state.selectedId = id;
-    searchList.hidden = true;
+    hidePop(searchList);
     searchInput.blur();
     renderGraph(false);
     focusNode(id, true);
@@ -375,17 +378,17 @@ export const mountOrgGraphView = (host, { units = [], isSuperAdmin = false, stat
 
   const refreshSearch = () => {
     const q = searchInput.value.trim();
-    if (!q) { searchList.hidden = true; searchMatches = []; return; }
+    if (!q) { hidePop(searchList); searchMatches = []; return; }
     searchMatches = searchOrgNodes(units, q);
     searchActiveIdx = 0;
     searchList.innerHTML = renderSearchResultsHtml(searchMatches, searchActiveIdx);
-    if (searchList.hidden) notifyPopoverOpen(searchList, searchInput);
-    searchList.hidden = false;
+    if (!isPopOpen(searchList)) notifyPopoverOpen(searchList, searchInput);
+    showAnimated(searchList);
   };
   searchInput.addEventListener("input", refreshSearch, { signal });
   searchInput.addEventListener("focus", () => { if (searchInput.value.trim()) refreshSearch(); }, { signal });
   searchInput.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { searchInput.value = ""; searchList.hidden = true; searchInput.blur(); return; }
+    if (e.key === "Escape") { searchInput.value = ""; hidePop(searchList); searchInput.blur(); return; }
     if (!searchMatches.length) return;
     if (e.key === "ArrowDown") { e.preventDefault(); searchActiveIdx = (searchActiveIdx + 1) % searchMatches.length; searchList.innerHTML = renderSearchResultsHtml(searchMatches, searchActiveIdx); }
     else if (e.key === "ArrowUp") { e.preventDefault(); searchActiveIdx = (searchActiveIdx - 1 + searchMatches.length) % searchMatches.length; searchList.innerHTML = renderSearchResultsHtml(searchMatches, searchActiveIdx); }
@@ -437,14 +440,14 @@ export const mountOrgGraphView = (host, { units = [], isSuperAdmin = false, stat
 
   exportBtn?.addEventListener("click", (e) => {
     e.stopPropagation();
-    ctxMenu.hidden = true;
-    const willOpen = exportMenu.hidden;
-    if (willOpen) notifyPopoverOpen(exportMenu, exportBtn);
-    exportMenu.hidden = !willOpen;
+    hidePop(ctxMenu);
+    const willOpen = !isPopOpen(exportMenu);
+    if (willOpen) { notifyPopoverOpen(exportMenu, exportBtn); showAnimated(exportMenu); }
+    else hidePop(exportMenu);
   }, { signal });
   bindFloatingDismiss({
-    isOpen: () => !ctxMenu.hidden || !exportMenu.hidden || !searchList.hidden,
-    getPopover: () => (!ctxMenu.hidden ? ctxMenu : (!exportMenu.hidden ? exportMenu : searchList)),
+    isOpen: () => isPopOpen(ctxMenu) || isPopOpen(exportMenu) || isPopOpen(searchList),
+    getPopover: () => (isPopOpen(ctxMenu) ? ctxMenu : (isPopOpen(exportMenu) ? exportMenu : searchList)),
     isInside: (t) => Boolean(t instanceof Node && (ctxMenu.contains(t) || exportMenu.contains(t) || exportBtn?.contains(t) || searchList.contains(t) || searchInput.contains(t))),
     onClose: closeMenus,
     escape: false,
@@ -455,7 +458,7 @@ export const mountOrgGraphView = (host, { units = [], isSuperAdmin = false, stat
   exportMenu?.addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-gexp]");
     if (!btn) return;
-    exportMenu.hidden = true;
+    hidePop(exportMenu);
     const fmt = btn.dataset.gexp;
     try {
       const ok = await exportOrgGraphImage(lastLayout, { dir: state.dir, format: fmt });
@@ -475,8 +478,8 @@ export const mountOrgGraphView = (host, { units = [], isSuperAdmin = false, stat
       return;
     }
     if (e.key !== "Escape") return;
-    if (!ctxMenu.hidden || !exportMenu.hidden) { closeMenus(); return; }
-    if (!searchList.hidden) { searchList.hidden = true; return; }
+    if (isPopOpen(ctxMenu) || isPopOpen(exportMenu)) { closeMenus(); return; }
+    if (isPopOpen(searchList)) { hidePop(searchList); return; }
     if (state.isFullscreen) { toggleFullscreen(false); return; }
     if (state.selectedId || state.lens) { state.selectedId = ""; state.lens = ""; renderGraph(false); }
   }, { signal });

@@ -1,6 +1,6 @@
 import { apiRequest, escapeHtml, LETTERS, showToast, TYPE_LABELS } from "../../api.js";
 import { LAB_KIND_META, parseLabSpec } from "../../labs/lab-grader.js";
-import { bindModalBackdropClose } from "../../ui/dialog.js";
+import { bindModalBackdropClose, openStaticModal } from "../../ui/dialog.js";
 import { renderInlineMarkdown, renderRichMarkdown } from "../../ui/markdown.js";
 
 const fileToDataUrl = (file) => new Promise((resolve, reject) => {
@@ -168,7 +168,7 @@ export const openQuestionEditorModal = (modal, { bankId, item, cloneFrom = null,
   const sig = mc.signal;
 
   let previewOn = false;
-  modal.hidden = false;
+  openStaticModal(modal);
   modal.innerHTML = buildEditorShellHtml(seed, isNew, Boolean(cloneFrom), images.length, answerImages.length, chapterPool);
 
   const optsEl = modal.querySelector("#ed-options");

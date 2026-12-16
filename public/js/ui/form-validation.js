@@ -11,6 +11,7 @@
  *   `required` / `min` / `max` / `minlength` / `pattern` 即可获得统一中文校验反馈。
  */
 import { showToast } from "../api.js";
+import { prefersReducedMotion } from "./motion.js";
 
 /** 已隐藏的原生接管控件类名与其对应的可见触发器类名（新增接管器时仅需追加此处单源头表） */
 const NATIVE_CONTROL_CLASSES = ["qs-native-select", "qs-native-date"];
@@ -117,6 +118,7 @@ const markInvalidVisual = (sourceEl, targetEl) => {
   const targets = [targetEl, sourceEl !== targetEl ? sourceEl : null].filter((n) => n?.classList);
   if (!targets.length) return;
   if (sourceEl && invalidCleanups.has(sourceEl)) invalidCleanups.get(sourceEl)();
+  if (!prefersReducedMotion()) void targetEl?.offsetWidth;
   targets.forEach((n) => n.classList.add("is-invalid"));
   let tid = null;
   const clear = () => {

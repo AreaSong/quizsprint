@@ -1,5 +1,6 @@
 import { escapeHtml } from "../../api.js";
-import { computeFloatingPos } from "../../ui/floating.js";
+import { applyFloatingMotion, computeFloatingPos } from "../../ui/floating.js";
+import { showAnimated } from "../../ui/motion.js";
 import { iconSvg } from "../../ui/icons.js";
 import { ORG_TYPE_BADGE } from "../../ui/org-picker.js";
 import { countDescendants, TYPE_ACCENT } from "./org-graph-layout.js";
@@ -236,7 +237,7 @@ export const showGraphContextMenu = (menuEl, stageEl, { clientX, clientY, unit }
       `).join("")}
     </div>
   `;
-  menuEl.hidden = false;
+  showAnimated(menuEl);
 
   const sRect = stageEl.getBoundingClientRect();
   const mRect = menuEl.getBoundingClientRect();
@@ -253,4 +254,5 @@ export const showGraphContextMenu = (menuEl, stageEl, { clientX, clientY, unit }
   );
   menuEl.style.left = `${pos.left}px`;
   menuEl.style.top = `${pos.top}px`;
+  applyFloatingMotion(menuEl, pos, { align: "start" });
 };

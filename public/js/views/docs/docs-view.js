@@ -5,6 +5,7 @@ import { mountViewScope } from "../../core/view-host.js";
 import { renderDisclosureHtml } from "../../ui/controls.js";
 import { openImageLightbox } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
+import { animateOutAndHide, showAnimated, triggerOneShotAnimation } from "../../ui/motion.js";
 import { renderDocsArticleSkeletonHtml } from "../../ui/skeleton.js";
 import { highlightDocsTerm, renderDocsMarkdown, searchDocsIndex } from "./docs-markdown.js";
 
@@ -192,7 +193,9 @@ export const renderDocsView = async (container, ctx) => {
   const setDrawerOpen = (open) => {
     const isOpen = Boolean(open);
     sidebar?.classList.toggle("is-open", isOpen);
-    if (backdrop) backdrop.hidden = !isOpen;
+    if (!backdrop) return;
+    if (isOpen) showAnimated(backdrop);
+    else animateOutAndHide(backdrop, { timeoutMs: 150 });
   };
 
   const syncActiveNav = (slug) => {
@@ -272,6 +275,7 @@ export const renderDocsView = async (container, ctx) => {
 
     const { html, toc } = renderDocsMarkdown(page.content);
     scrollEl.innerHTML = buildArticleHtml(page, html);
+    triggerOneShotAnimation(scrollEl.firstElementChild, "qs-subpanel-in", { timeoutMs: 160 });
     scrollEl.scrollTop = 0;
     if (mobileTitleEl) mobileTitleEl.textContent = page.title;
     tocEl.innerHTML = buildTocHtml(toc);
@@ -388,7 +392,7 @@ export const renderDocsView = async (container, ctx) => {
       searchInput?.focus();
       searchInput?.select();
     } else if (e.key === "Escape") {
-      if (document.querySelector(".modal-backdrop:not([hidden])")) return;
+      if (document.querySelector(".modal-backdrop:not([hidden]):not(.modal-closing)")) return;
       if (sidebar?.classList.contains("is-open")) setDrawerOpen(false);
     }
   }, { signal });

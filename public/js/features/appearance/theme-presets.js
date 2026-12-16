@@ -73,5 +73,6 @@ export const ACCENT_IDS = new Set(["theme", ...ACCENT_OPTIONS.map((a) => a.id), 
 export const FONT_SCALES = [["compact", "紧凑"], ["normal", "标准"], ["large", "大字"]];
 export const DENSITIES = [["compact", "紧凑"], ["normal", "标准"], ["relaxed", "舒展"]];
 export const AMBIENTS = [["soft", "双色柔光"], ["flat", "纯净素面"]];
+export const MOTIONS = [["smooth", "流畅动效"], ["reduced", "精简动效"]];
 
 export const findThemeMeta = (id) => ALL_THEMES.find((t) => t.id === id) || THEME_OPTIONS[0];

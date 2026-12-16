@@ -1,6 +1,6 @@
 import { apiRequest, buildBankOptionsHtml, escapeHtml, fetchBankQuestionsSafe, getBankPassword, showToast, TYPE_LABELS } from "../../api.js";
 import { renderCheckboxHtml, renderRadioGroupHtml, renderSwitchHtml } from "../../ui/controls.js";
-import { bindModalBackdropClose } from "../../ui/dialog.js";
+import { bindModalBackdropClose, openStaticModal } from "../../ui/dialog.js";
 import { fetchOrgsTree, mountOrgTreeMultiPicker } from "../../ui/org-picker.js";
 import { isoToShanghaiWall, shanghaiWallToIso } from "../../core/shanghai-time.js";
 export { exportSubmissionsCsv, openMySubmissionsModal, openSubmissionsModal } from "./exam-submissions-modal.js";
@@ -168,7 +168,7 @@ const collectCreateExamPayload = (modal, { isManual, selectedIds, manualScores, 
 };
 
 export const openCreateExamModal = async (modal, { banks, activeBankId, onCreated, signal }) => {
-  modal.hidden = false;
+  openStaticModal(modal);
   modal.innerHTML = renderCreateExamShell(banks, activeBankId);
 
   let pool = [];
@@ -294,7 +294,7 @@ export const openCreateExamModal = async (modal, { banks, activeBankId, onCreate
         headers: bPwd ? { "x-bank-password": bPwd } : {},
         body: JSON.stringify(payload)
       });
-      modal.hidden = true;
+      closeModal();
       showToast("考试已发布", "ok");
       onCreated?.();
     } catch (err) {
@@ -353,7 +353,7 @@ const renderEditExamBody = (exam) => `
 `;
 
 export const openEditExamModal = (modal, { exam, onUpdated, signal }) => {
-  modal.hidden = false;
+  openStaticModal(modal);
   modal.innerHTML = renderEditExamBody(exam);
   let orgPicker = null;
   fetchOrgsTree({ admin: true, fresh: true }).then((res) => {
@@ -393,7 +393,7 @@ export const openEditExamModal = (modal, { exam, onUpdated, signal }) => {
     };
     try {
       await apiRequest(`/api/exams/${encodeURIComponent(exam.id)}`, { method: "PUT", body: JSON.stringify(payload) });
-      modal.hidden = true;
+      closeModal();
       showToast("考试设置已更新", "ok");
       onUpdated?.();
     } catch (err) {

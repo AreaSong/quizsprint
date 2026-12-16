@@ -92,10 +92,10 @@ export const applyFloatingMotion = (el, pos = {}, opts = {}) => {
  */
 export const cancelPendingMotion = (el) => {
   if (!el || typeof el !== "object") return;
-  const cancel = pendingLeaveMap.get(el);
-  if (cancel) {
+  const entry = pendingLeaveMap.get(el);
+  if (entry) {
     pendingLeaveMap.delete(el);
-    cancel();
+    entry.cancel();
   }
 };
 
@@ -114,9 +114,11 @@ export const showAnimated = (el, { leavingClass = "is-leaving", enterClass = "",
 };
 
 const runAnimatedExit = (el, { leavingClass = "is-leaving", timeoutMs = 150, finishAction, onDone, win }) => {
-  if (!el || typeof el !== "object") {
-    onDone?.();
-    return false;
+  if (!el || typeof el !== "object") { onDone?.(); return false; }
+  const existing = pendingLeaveMap.get(el);
+  if (existing && existing.leavingClass === leavingClass) {
+    if (typeof onDone === "function") existing.addDone(onDone);
+    return true;
   }
   cancelPendingMotion(el);
   const dur = Math.max(0, Number(timeoutMs) || 0);
@@ -131,6 +133,7 @@ const runAnimatedExit = (el, { leavingClass = "is-leaving", timeoutMs = 150, fin
 
   let finished = false;
   let timer = null;
+  const doneCallbacks = typeof onDone === "function" ? [onDone] : [];
   const detach = () => {
     if (timer != null) { clearTimeout(timer); timer = null; }
     el.removeEventListener?.("animationend", onEnd);
@@ -140,10 +143,10 @@ const runAnimatedExit = (el, { leavingClass = "is-leaving", timeoutMs = 150, fin
     if (finished) return;
     finished = true;
     detach();
-    if (pendingLeaveMap.get(el) === cancel) pendingLeaveMap.delete(el);
+    if (pendingLeaveMap.get(el) === entry) pendingLeaveMap.delete(el);
     el.classList?.remove?.(leavingClass);
     finishAction();
-    onDone?.();
+    for (const cb of doneCallbacks) cb();
   };
   const cancel = () => {
     if (finished) return;
@@ -151,12 +154,10 @@ const runAnimatedExit = (el, { leavingClass = "is-leaving", timeoutMs = 150, fin
     detach();
     el.classList?.remove?.(leavingClass);
   };
-  const onEnd = (e) => {
-    if (e && e.target && e.target !== el) return;
-    complete();
-  };
+  const onEnd = (e) => { if (!e?.target || e.target === el) complete(); };
+  const entry = { leavingClass, cancel, addDone: (cb) => doneCallbacks.push(cb) };
 
-  pendingLeaveMap.set(el, cancel);
+  pendingLeaveMap.set(el, entry);
   el.classList?.add?.(leavingClass);
   el.addEventListener?.("animationend", onEnd);
   el.addEventListener?.("transitionend", onEnd);
@@ -248,9 +249,9 @@ export const triggerOneShotAnimation = (el, className, { timeoutMs = 240, clearC
   return true;
 };
 
-const TAB_BAR_SEL = ".qs-tabs, .qs-seg, .aside-tabs, .learning-hub-bar";
-const TAB_BTN_SEL = ".qs-tab-btn, .qs-seg-btn, .aside-tab-btn, .learning-hub-pill";
-const ACTIVE_BTN_SEL = ".qs-tab-btn.is-active, .qs-tab-btn.active, .qs-seg-btn.is-active, .aside-tab-btn.active, .learning-hub-pill.is-active";
+const TAB_BAR_SEL = ".qs-tabs, .qs-seg, .aside-tabs, .learning-hub-bar, .acct-top-tabs, .seg-row";
+const TAB_BTN_SEL = ".qs-tab-btn, .qs-seg-btn, .aside-tab-btn, .learning-hub-pill, .learn-top-tab, .theme-seg-btn";
+const ACTIVE_BTN_SEL = ".qs-tab-btn.is-active, .qs-tab-btn.active, .qs-seg-btn.is-active, .aside-tab-btn.active, .learning-hub-pill.is-active, .learn-top-tab.is-active, .theme-seg-btn.active";
 
 const slideTabIndicator = (bar, prevLeft, prevWidth, nextBtn) => {
   if (!bar || !nextBtn || typeof bar.getBoundingClientRect !== "function") return;

@@ -85,7 +85,8 @@ export const getGlobalSettings = () => {
     strategy: "default",
     wrongClearStreak: 1,
     eggMode: "full",
-    autoPopupUpdates: false
+    autoPopupUpdates: false,
+    reducedMotion: false
   });
   if (!s.theme) s.theme = s.eyeCare ? "paper" : "bay";
   if (!s.accent) s.accent = "theme";
@@ -95,6 +96,7 @@ export const getGlobalSettings = () => {
   if (!s.eggMode) s.eggMode = "full";
   else if (s.eggMode === "quiet") s.eggMode = "visual";
   s.autoPopupUpdates = Boolean(s.autoPopupUpdates);
+  s.reducedMotion = Boolean(s.reducedMotion);
   if (s.showAnalysis === undefined) s.showAnalysis = true;
   return s;
 };

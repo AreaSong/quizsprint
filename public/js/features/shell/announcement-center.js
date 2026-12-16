@@ -296,7 +296,7 @@ const maybeAutoPopup = (items, viewer) => {
   if (document.body.classList.contains("exam-immersive-mode")
     || document.body.classList.contains("focus-mode")
     || document.body.classList.contains("immersive-mode")) return;
-  if (document.querySelector(".modal-backdrop:not([hidden])")) return;
+  if (document.querySelector(".modal-backdrop:not([hidden]):not(.modal-closing)")) return;
   const target = items.find((x) => (x.popup || x.priority === "urgent") && !isPopupSeen(x, viewer));
   if (!target) return;
   openAnnouncementPopupModal(target, {

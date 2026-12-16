@@ -1,7 +1,7 @@
 import { CLEAN_TOOLS, parseExamTextDetailed, SAMPLE_TEXT } from "../../../exam-parse.js";
 import { aiRequest, apiRequest, escapeHtml, LETTERS, showToast } from "../../api.js";
 import { mountViewScope } from "../../core/view-host.js";
-import { bindModalBackdropClose, openFormDialog } from "../../ui/dialog.js";
+import { bindModalBackdropClose, openFormDialog, openStaticModal } from "../../ui/dialog.js";
 import { bindActionMenus } from "../../ui/menu.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
@@ -331,7 +331,7 @@ export const renderImportView = (container, ctx) => {
   container.querySelector("#imp-guide")?.addEventListener("click", () => {
     if (!guideModal) return;
     guideModal.innerHTML = buildImportGuideModalHtml();
-    guideModal.hidden = false;
+    openStaticModal(guideModal);
     closeGuide = bindModalBackdropClose(guideModal, closeGuideDom, { signal });
   }, { signal });
   guideModal?.addEventListener("click", (e) => { if (e.target.closest("[data-modal-close]")) closeGuide(); }, { signal });

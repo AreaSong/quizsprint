@@ -4,7 +4,7 @@ import {
 } from "./accent-wheel.js";
 import {
   ACCENT_IDS, ACCENT_OPTIONS, ALL_THEMES, AMBIENTS, BASE_THEME_IDS, DARK_THEMES, DENSITIES,
-  DUO_THEME_GROUPS, findThemeMeta, FONT_SCALES, LEGEND_THEME_OPTIONS, SECRET_THEME_OPTIONS, THEME_IDS
+  DUO_THEME_GROUPS, findThemeMeta, FONT_SCALES, LEGEND_THEME_OPTIONS, MOTIONS, SECRET_THEME_OPTIONS, THEME_IDS
 } from "./theme-presets.js";
 import { getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
 import { renderIconBtnHtml } from "../../ui/controls.js";
@@ -119,6 +119,10 @@ const buildPopoverInnerHtml = () => {
           <span class="app-sec-title">画布氛围</span>
           <div class="seg-row cols-2">${AMBIENTS.map(([k, lbl]) => `<button type="button" class="theme-seg-btn" data-set-ambient="${k}">${lbl}</button>`).join("")}</div>
         </div>
+        <div class="app-ctrl-inline">
+          <span class="app-sec-title">界面动效</span>
+          <div class="seg-row cols-2">${MOTIONS.map(([k, lbl]) => `<button type="button" class="theme-seg-btn" data-set-motion="${k}">${lbl}</button>`).join("")}</div>
+        </div>
       </section>
     </div>
   `;
@@ -144,6 +148,7 @@ const syncMenuHighlight = (hostEl, s) => {
     b.classList.toggle("is-active", on);
   });
   hostEl.querySelectorAll("[data-set-ambient]").forEach((b) => b.classList.toggle("active", b.dataset.setAmbient === ambient));
+  hostEl.querySelectorAll("[data-set-motion]").forEach((b) => b.classList.toggle("active", b.dataset.setMotion === (s.reducedMotion ? "reduced" : "smooth")));
   hostEl.querySelectorAll("[data-set-scale]").forEach((b) => b.classList.toggle("active", b.dataset.setScale === fontScale));
   hostEl.querySelectorAll("[data-set-density]").forEach((b) => b.classList.toggle("active", b.dataset.setDensity === density));
 
@@ -188,6 +193,8 @@ export const applyAppearance = (animate = false, hostEl = document.getElementByI
   root.dataset.ambient = ambient;
   root.dataset.fontScale = fontScale;
   root.dataset.density = density;
+  if (s.reducedMotion) root.dataset.reducedMotion = "1";
+  else delete root.dataset.reducedMotion;
   root.style.colorScheme = scheme;
 
   if (accent === "custom") {
@@ -268,9 +275,10 @@ const handleAppearanceClick = (e, hostEl, liveWheel) => {
   const themeBtn = e.target.closest("[data-set-theme]");
   const accentBtn = e.target.closest("[data-set-accent]");
   const ambientBtn = e.target.closest("[data-set-ambient]");
+  const motionBtn = e.target.closest("[data-set-motion]");
   const scaleBtn = e.target.closest("[data-set-scale]");
   const densityBtn = e.target.closest("[data-set-density]");
-  if (!themeBtn && !accentBtn && !ambientBtn && !scaleBtn && !densityBtn) return;
+  if (!themeBtn && !accentBtn && !ambientBtn && !motionBtn && !scaleBtn && !densityBtn) return;
 
   const s = getGlobalSettings();
   if (themeBtn) {
@@ -279,6 +287,7 @@ const handleAppearanceClick = (e, hostEl, liveWheel) => {
   }
   if (accentBtn) s.accent = accentBtn.dataset.setAccent;
   if (ambientBtn) s.ambient = ambientBtn.dataset.setAmbient;
+  if (motionBtn) s.reducedMotion = motionBtn.dataset.setMotion === "reduced";
   if (scaleBtn) s.fontScale = scaleBtn.dataset.setScale;
   if (densityBtn) s.density = densityBtn.dataset.setDensity;
   s.eyeCare = s.theme === "paper" || s.theme === "sage" || s.theme === "leaf";

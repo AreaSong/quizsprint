@@ -345,3 +345,12 @@
     animation: none !important;
   }
 }
+html[data-reduced-motion="1"] .egg-banner,
+html[data-reduced-motion="1"] .egg-stamp,
+html[data-reduced-motion="1"] .question-box.egg-pulse-gold,
+html[data-reduced-motion="1"] .question-box.egg-pulse-shield,
+html[data-reduced-motion="1"] .question-box.egg-pulse-ice,
+html[data-reduced-motion="1"] .question-box.egg-pulse-rain,
+html[data-reduced-motion="1"] .brand-icon.egg-spin {
+  animation: none !important;
+}

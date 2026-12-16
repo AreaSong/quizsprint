@@ -292,7 +292,7 @@ export const renderManageView = async (container, ctx) => {
   }, { signal });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (document.querySelector(".modal-backdrop:not([hidden])")) return;
+    if (document.querySelector(".modal-backdrop:not([hidden]):not(.modal-closing)")) return;
     const tag = e.target?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
     e.preventDefault();

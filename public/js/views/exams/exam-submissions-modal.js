@@ -1,7 +1,7 @@
 import { openQuestionAiDrawer } from "../../features/ai/ai-drawer.js";
 import { aiRequest, apiRequest, escapeHtml, replaceLocalBankCache, showToast, TYPE_LABELS } from "../../api.js";
 import { renderCheckChipHtml } from "../../ui/controls.js";
-import { bindModalBackdropClose, openConfirmDialog } from "../../ui/dialog.js";
+import { bindModalBackdropClose, openConfirmDialog, openStaticModal } from "../../ui/dialog.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
 import { attachSearchSuggest } from "../../ui/search-suggest.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
@@ -84,7 +84,6 @@ const renderGradeDetail = (modal, { exam, sub, subs, onBack, onSaved, onOpenSub 
       </div>`;
     modal.querySelector("#gr-only-subj")?.addEventListener("change", (e) => { onlySubj = e.target.checked; draw(); });
     modal.querySelector("#gr-back").addEventListener("click", onBack);
-    modal.querySelector("#gr-close").addEventListener("click", () => { modal.hidden = true; });
     modal.querySelectorAll(".js-quick-sc").forEach((b) => b.addEventListener("click", () => {
       const inp = modal.querySelector(`.gr-score-inp[data-qid="${CSS.escape(b.dataset.qid)}"]`);
       if (inp) inp.value = b.dataset.val;
@@ -236,7 +235,7 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated, signal }) =
   const renderModal = () => {
     subSuggestAc?.abort();
     subSuggestAc = new AbortController();
-    modal.hidden = false;
+    openStaticModal(modal);
     const orgNames = [...new Set(subs.map((s) => s.orgPath || s.groupName || "未分配"))];
     const riskSubsCount = subs.filter((s) => (s.riskFlags || []).length > 0).length;
     const filteredSubs = subs.filter((s) => {
@@ -432,7 +431,6 @@ const renderMySubmissionDetail = (modal, sub, onBack) => {
         </div>
       </div>`;
     modal.querySelector("#my-sub-back").addEventListener("click", onBack);
-    modal.querySelector("#my-sub-detail-close").addEventListener("click", () => { modal.hidden = true; });
     modal.querySelector("#my-sub-only-wrong")?.addEventListener("click", () => { onlyWrong = !onlyWrong; draw(); });
     modal.querySelector("#my-sub-sync-wrong")?.addEventListener("click", async () => {
       try {
@@ -455,7 +453,7 @@ export const openMySubmissionsModal = async (modal, targetSubmissionId = "") => 
   const subs = res.submissions || [];
   const closeModal = bindModalBackdropClose(modal, () => { modal.hidden = true; });
   const renderMyList = () => {
-    modal.hidden = false;
+    openStaticModal(modal);
     modal.innerHTML = `
       <div class="modal-card modal-shell" style="max-width:720px;">
         <div class="modal-head"><h3>我的考试成绩单 (${subs.length})</h3><button id="my-sub-close" type="button" class="btn ghost tiny" data-modal-close>关闭</button></div>
@@ -486,7 +484,7 @@ export const openMySubmissionsModal = async (modal, targetSubmissionId = "") => 
   };
   if (targetSubmissionId) {
     const hit = subs.find((x) => x.id === targetSubmissionId);
-    if (hit) { modal.hidden = false; return renderMySubmissionDetail(modal, hit, renderMyList); }
+    if (hit) { openStaticModal(modal); return renderMySubmissionDetail(modal, hit, renderMyList); }
   }
   renderMyList();
 };

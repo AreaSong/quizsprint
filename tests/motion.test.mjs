@@ -8,6 +8,8 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { sanitizeUserPreferences } from "../lib/stores/user-eggs.mjs";
+import { extractSyncablePrefs } from "../public/js/features/shell/user-sync.js";
 import { bindModalBackdropClose } from "../public/js/ui/dialog.js";
 import * as uiIndex from "../public/js/ui/index.js";
 import {
@@ -114,6 +116,24 @@ test("motion.js: prefers-reduced-motion 下 animateOutAndHide / animateOutAndRem
   assert.equal(prefersReducedMotion(reducedWin), true);
   assert.equal(prefersReducedMotion(normalWin), false);
 
+  // 根级 data-reduced-motion="1"（「精简动效」开关）同样触发同步降级
+  const origDoc = globalThis.document;
+  globalThis.document = { documentElement: { dataset: { reducedMotion: "1" } } };
+  try {
+    assert.equal(prefersReducedMotion(normalWin), true);
+    const elReduced = createMockElement();
+    assert.equal(animateOutAndHide(elReduced, { win: normalWin }), false);
+    assert.equal(elReduced.hidden, true);
+  } finally {
+    globalThis.document = origDoc;
+  }
+
+  // 云端偏好提取与归一化完整保留 reducedMotion 布尔值
+  assert.equal(extractSyncablePrefs({ reducedMotion: true }).reducedMotion, true);
+  assert.equal(extractSyncablePrefs({ reducedMotion: false }).reducedMotion, false);
+  assert.equal(sanitizeUserPreferences({ reducedMotion: true }).reducedMotion, true);
+  assert.equal(sanitizeUserPreferences({ reducedMotion: false }).reducedMotion, false);
+
   const elHide = createMockElement();
   let hideDone = 0;
   const asyncHide = animateOutAndHide(elHide, { win: reducedWin, onDone: () => { hideDone += 1; } });
@@ -148,6 +168,15 @@ test("motion.js: animateOutAndHide 在 animationend 结束退场，忽略冒泡�
   assert.equal(el.hidden, true);
   assert.equal(el.classList.contains("modal-closing"), false);
   assert.equal(doneCount, 1);
+
+  // 退场期间重复调用 animateOutAndHide 不得吞掉前一次 onDone，也不得重置退场流
+  const dupEl = createMockElement();
+  const calls = [];
+  assert.equal(animateOutAndHide(dupEl, { timeoutMs: 80, win: normalWin, onDone: () => calls.push("first") }), true);
+  assert.equal(animateOutAndHide(dupEl, { timeoutMs: 80, win: normalWin, onDone: () => calls.push("second") }), true);
+  dupEl.dispatch("animationend", { target: dupEl });
+  assert.equal(dupEl.hidden, true);
+  assert.deepEqual(calls, ["first", "second"]);
 
   // 安全超时兜底（未派发 animationend/transitionend 时也能可靠收尾）
   const fallbackEl = createMockElement();
@@ -242,10 +271,14 @@ test("dialog.js + ui/index.js: bindModalBackdropClose 自动走退场动效且�
 test("单源头动效令牌与无障碍降级 CSS 静态契约完整", () => {
   const tokensCss = fs.readFileSync(path.join(ROOT, "public/css/ui-tokens.css"), "utf8");
   const motionCss = fs.readFileSync(path.join(ROOT, "public/css/motion.css"), "utf8");
+  const skeletonCss = fs.readFileSync(path.join(ROOT, "public/css/ui-skeleton.css"), "utf8");
+  const kitCss = fs.readFileSync(path.join(ROOT, "public/css/ui-kit.css"), "utf8");
   for (const token of ["--qs-dur-instant:", "--qs-dur-fast:", "--qs-dur-base:", "--qs-dur-slow:", "--ease-smooth:", "--ease-out-expo:", "--ease-soft:", "--ease-spring:"]) {
     assert.ok(tokensCss.includes(token), `ui-tokens.css 应定义动效令牌 ${token}`);
   }
-  for (const kf of ["@keyframes qsPopIn", "@keyframes qsPopOut", "@keyframes qsTabGlide", "@keyframes qEnterNext", "@keyframes qEnterPrev", "@keyframes qsSpringPop", "@media (prefers-reduced-motion: reduce)"]) {
+  for (const kf of ["@keyframes qsPopIn", "@keyframes qsPopOut", "@keyframes qsTabGlide", "@keyframes qEnterNext", "@keyframes qEnterPrev", "@keyframes qsSpringPop", "@media (prefers-reduced-motion: reduce)", 'html[data-reduced-motion="1"]', ".sub-picker-pop", ".search-hist-pop", ".qtp-filter-pop", ".org-gctx-menu", ".docs-drawer-backdrop"]) {
     assert.ok(motionCss.includes(kf), `motion.css 应包含 ${kf}`);
   }
+  assert.ok(skeletonCss.includes('html[data-reduced-motion="1"]'), "ui-skeleton.css 应联动精简动效开关关闭扫光");
+  assert.ok(kitCss.includes('html[data-reduced-motion="1"]'), "ui-kit.css 应联动精简动效开关暂停公告跑马灯");
 });

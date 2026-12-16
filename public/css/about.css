@@ -241,6 +241,8 @@
   .about-logo-badge, .about-pillar, .about-pillar::before, .about-pillar-icon, .about-pillar-go { transition: none !important; }
   .about-pillar:hover, .about-logo-badge:hover { transform: none; }
 }
+html[data-reduced-motion="1"] .about-pillar:hover,
+html[data-reduced-motion="1"] .about-logo-badge:hover { transform: none; }
 .about-disclaimer-item strong { display: block; margin-bottom: 4px; color: var(--ink); font-size: 0.8125rem; }
 
 .about-fb-modal-card {

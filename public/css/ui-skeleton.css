@@ -434,9 +434,12 @@ html[data-boot-learning="1"] #mobile-learning-tab {
   .qs-sk-cards-grid { grid-template-columns: 1fr; }
 }
 
-/* 无障碍降级：关闭扫光与位移动效 */
+/* 无障碍降级与「精简动效」模式：关闭扫光与位移动效 */
 @media (prefers-reduced-motion: reduce) {
   .qs-sk::after { animation: none !important; opacity: 0; }
   .qs-reveal-in { animation: none !important; }
   .qs-sk-stage { transition: none !important; }
 }
+html[data-reduced-motion="1"] .qs-sk::after { animation: none !important; opacity: 0; }
+html[data-reduced-motion="1"] .qs-reveal-in { animation: none !important; }
+html[data-reduced-motion="1"] .qs-sk-stage { transition: none !important; }

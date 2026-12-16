@@ -13,7 +13,7 @@ import { resolveEffectiveTheme } from "../../features/appearance/appearance.js";
 import { findThemeMeta, FONT_SCALES } from "../../features/appearance/theme-presets.js";
 import { getEggSnapshot, openEasterCatalogModal } from "../../features/easter/easter-catalog.js";
 import { renderAvatarCircle } from "../../features/shell/site-shell.js";
-import { openFormDialog, renderEmptyStateHtml, renderPaneHtml, renderSegmentedHtml, renderSwitchHtml } from "../../ui/index.js";
+import { openFormDialog, renderEmptyStateHtml, renderPaneHtml, renderSegmentedHtml, renderSwitchHtml, triggerOneShotAnimation } from "../../ui/index.js";
 import { bindDataTab, renderDataTabHtml } from "./account-data.js";
 import { bindSecurityTab, renderSecurityTabHtml } from "./account-security.js";
 
@@ -436,7 +436,11 @@ export const renderAccountView = async (container, ctx = {}) => {
   paneEl.querySelectorAll("[data-acct-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const next = btn.dataset.acctTab;
-      if (next && next !== activeTab) void renderActiveTab(next);
+      if (next && next !== activeTab) {
+        void renderActiveTab(next).then(() => {
+          if (!signal.aborted && activeTab === next) triggerOneShotAnimation(paneEl.querySelector("#acct-tab-body"), "qs-subpanel-in", { timeoutMs: 160 });
+        });
+      }
     }, { signal });
   });
 

@@ -268,7 +268,8 @@ export const bindDataTab = (container, ctx, signal) => {
       strategy: "default",
       wrongClearStreak: 1,
       eggMode: "full",
-      autoPopupUpdates: false
+      autoPopupUpdates: false,
+      reducedMotion: false
     });
     applyAppearance(false);
     showToast("已恢复默认偏好设置", "ok");

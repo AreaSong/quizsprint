@@ -2,7 +2,7 @@ import { apiRequest, getCloudUser, getGlobalSettings, saveGlobalSettings } from 
 import { applyServerEggsSnapshot, clearCloudEggsOnLogout, readEggStore } from "../easter/easter-store.js";
 
 const PREF_SYNC_KEYS = [
-  "theme", "accent", "customHue", "customSat", "ambient", "fontScale", "density", "eggMode",
+  "theme", "accent", "customHue", "customSat", "ambient", "fontScale", "density", "eggMode", "reducedMotion",
   "autoPopupUpdates", "reciteMode", "reciteMask", "showAnalysis", "autoNext", "shuffleOptions", "strategy",
   "wrongClearStreak", "immersive", "asideCollapsed", "notesCollapsed", "asideWidth", "notesWidth"
 ];

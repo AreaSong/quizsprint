@@ -13,6 +13,7 @@ import { mountViewScope } from "../../core/view-host.js";
 import { createModalBackdrop, openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { bindFloatingDismiss } from "../../ui/floating.js";
 import { bindActionMenus } from "../../ui/menu.js";
+import { animateOutAndHide, showAnimated } from "../../ui/motion.js";
 import { renderSegmentedHtml } from "../../ui/primitives.js";
 import { notifyPopoverOpen, renderPaneHtml } from "../../ui/surfaces.js";
 import { openBankConfigModal, openBankCreateModal, openBankMergeModal, openSubjectModal } from "./banks-modals.js";
@@ -175,7 +176,10 @@ export const renderBanksView = (container, ctx) => {
     pickerOpen = Boolean(open);
     const pop = container.querySelector("#sub-picker-pop");
     const btn = container.querySelector("#sub-picker-btn");
-    if (pop) pop.hidden = !pickerOpen;
+    if (pop) {
+      if (pickerOpen) showAnimated(pop);
+      else animateOutAndHide(pop, { timeoutMs: 120 });
+    }
     if (btn) {
       btn.setAttribute("aria-expanded", pickerOpen ? "true" : "false");
       btn.classList.toggle("is-open", pickerOpen);

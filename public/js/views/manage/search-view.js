@@ -8,6 +8,7 @@ import { bindFloatingDismiss } from "../../ui/floating.js";
 import { renderSearchEasterCard } from "../../features/easter/easter-eggs.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
+import { animateOutAndHide, showAnimated } from "../../ui/motion.js";
 import { startStudyTracker } from "../../features/shell/study-tracker.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { notifyPopoverOpen, renderPaneHtml } from "../../ui/surfaces.js";
@@ -138,7 +139,7 @@ export const renderSearchView = async (container, ctx) => {
     if (slashKbd) slashKbd.hidden = hasVal;
   };
 
-  const hideHistPop = () => { histActiveIdx = -1; if (histPopEl) histPopEl.hidden = true; };
+  const hideHistPop = () => { histActiveIdx = -1; animateOutAndHide(histPopEl, { timeoutMs: 120 }); };
 
   const syncHistActive = () => {
     const rows = [...histPopEl.querySelectorAll(".search-hist-row")];
@@ -168,7 +169,7 @@ export const renderSearchView = async (container, ctx) => {
     `;
     if (keepOpen && !inputEl.value.trim()) {
       notifyPopoverOpen(histPopEl, inputWrapEl);
-      histPopEl.hidden = false;
+      showAnimated(histPopEl);
     }
   };
 
@@ -337,7 +338,7 @@ export const renderSearchView = async (container, ctx) => {
     if (b) { inputEl.value = b.dataset.kw; hideHistPop(); runSearch({ resetPage: true }); }
   }, { signal });
   bindFloatingDismiss({
-    isOpen: () => !histPopEl.hidden,
+    isOpen: () => Boolean(histPopEl && !histPopEl.hidden && !histPopEl.classList.contains("is-leaving")),
     getPopover: () => histPopEl,
     getAnchor: () => inputWrapEl,
     onClose: hideHistPop,
@@ -368,7 +369,7 @@ export const renderSearchView = async (container, ctx) => {
     if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
     const tag = e.target?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
-    if (document.querySelector(".modal-backdrop:not([hidden])")) return;
+    if (document.querySelector(".modal-backdrop:not([hidden]):not(.modal-closing)")) return;
     e.preventDefault();
     inputEl.focus();
     inputEl.select();

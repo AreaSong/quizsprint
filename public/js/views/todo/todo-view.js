@@ -5,6 +5,7 @@ import { closeTodoFloat, toggleTodoFloat } from "../../features/shell/todo-float
 import { parseTodoDocument } from "../../features/shell/todo-render.js";
 import { openFormDialog } from "../../ui/dialog.js";
 import { bindFloatingDismiss } from "../../ui/floating.js";
+import { animateOutAndHide, showAnimated, triggerOneShotAnimation } from "../../ui/motion.js";
 import { renderSegmentedHtml } from "../../ui/primitives.js";
 import { notifyPopoverOpen } from "../../ui/surfaces.js";
 import { bindWorkspaceStageEvents, buildWorkspaceSidebarHtml, renderWorkspaceStageHtml } from "./todo-board.js";
@@ -96,11 +97,11 @@ export const renderTodoView = async (container, ctx) => {
   const groupInput = container.querySelector("#qtp-group");
 
   const closeFilterPop = () => {
-    filterPop.hidden = true;
+    animateOutAndHide(filterPop, { timeoutMs: 120 });
     filterBtn.setAttribute("aria-expanded", "false");
   };
   bindFloatingDismiss({
-    isOpen: () => !filterPop.hidden,
+    isOpen: () => Boolean(filterPop && !filterPop.hidden && !filterPop.classList.contains("is-leaving")),
     getPopover: () => filterPop,
     getAnchor: () => container.querySelector("#qtp-filter-anchor"),
     onClose: closeFilterPop,
@@ -122,9 +123,9 @@ export const renderTodoView = async (container, ctx) => {
 
   filterBtn.addEventListener("click", (e) => {
     e.stopPropagation();
-    const open = filterPop.hidden;
-    if (open) { notifyPopoverOpen(filterPop, filterBtn); syncFilterUi(); }
-    filterPop.hidden = !open;
+    const open = filterPop.hidden || filterPop.classList.contains("is-leaving");
+    if (open) { notifyPopoverOpen(filterPop, filterBtn); syncFilterUi(); showAnimated(filterPop); }
+    else animateOutAndHide(filterPop, { timeoutMs: 120 });
     filterBtn.setAttribute("aria-expanded", open ? "true" : "false");
   }, { signal });
 
@@ -154,16 +155,16 @@ export const renderTodoView = async (container, ctx) => {
   const showUndoBar = (trashId, title) => {
     if (!trashId) return;
     clearTimeout(undoTimer);
-    undoBarEl.hidden = false;
+    showAnimated(undoBarEl);
     undoBarEl.innerHTML = `<span>已将「<strong>${escapeHtml(title)}</strong>」移入回收站</span><button type="button" id="qtp-undo-btn" class="qs-btn qs-btn--primary qs-btn--sm" data-trash-id="${escapeHtml(trashId)}">撤销删除</button>`;
-    undoTimer = setTimeout(() => { undoBarEl.hidden = true; }, 6500);
+    undoTimer = setTimeout(() => animateOutAndHide(undoBarEl, { timeoutMs: 120 }), 6500);
   };
 
   undoBarEl.addEventListener("click", async (e) => {
     const btn = e.target.closest("#qtp-undo-btn");
     if (!btn) return;
     clearTimeout(undoTimer);
-    undoBarEl.hidden = true;
+    animateOutAndHide(undoBarEl, { timeoutMs: 120 });
     try {
       const res = await apiRequest("/api/admin/todo", { method: "PUT", body: JSON.stringify({ action: "restore_trash", trashId: btn.dataset.trashId }), signal });
       if (!signal.aborted) { showToast("已撤销删除", "ok"); applyWorkspacePayload(res); }
@@ -249,6 +250,7 @@ export const renderTodoView = async (container, ctx) => {
     persistWorkspacePref(state);
     syncModeControls();
     renderStage(true);
+    triggerOneShotAnimation(scrollEl, "qs-subpanel-in", { timeoutMs: 160 });
   }, { signal });
 
   subModeSlot.addEventListener("click", (e) => {

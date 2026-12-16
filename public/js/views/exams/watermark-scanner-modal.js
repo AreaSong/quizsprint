@@ -1,7 +1,7 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { decodeBlindWatermarkFromRgba } from "../../core/blind-watermark.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
-import { bindModalBackdropClose, iconSvg, renderCheckChipHtml, renderSegmentedHtml } from "../../ui/index.js";
+import { bindModalBackdropClose, iconSvg, openStaticModal, renderCheckChipHtml, renderSegmentedHtml } from "../../ui/index.js";
 
 const renderTraceResultHtml = (decoded, trace, lookupErr = "") => {
   if (!decoded) {
@@ -120,7 +120,7 @@ export const openWatermarkRevealDialog = (modalEl = document.getElementById("sit
       </div>
     </div>
   `;
-  modalEl.hidden = false;
+  openStaticModal(modalEl);
 
   let activeTab = "decode";
   let lastScan = null;

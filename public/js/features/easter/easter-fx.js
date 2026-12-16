@@ -1,6 +1,5 @@
 import { escapeHtml } from "../../api.js";
-
-const prefersReducedMotion = () => Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+import { prefersReducedMotion } from "../../ui/motion.js";
 
 let canvasEl = null;
 let ctx2d = null;

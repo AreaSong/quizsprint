@@ -236,7 +236,7 @@ export const bindTodoComposerAndShortcuts = ({
 
   // Linear 键盘流：C 唤起新建、J/K 上下切任务、Esc 收起新建或检查器
   window.addEventListener("keydown", (e) => {
-    if (document.querySelector(".modal-backdrop:not([hidden])")) return;
+    if (document.querySelector(".modal-backdrop:not([hidden]):not(.modal-closing)")) return;
     const tag = document.activeElement?.tagName;
     const editing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || document.activeElement?.isContentEditable;
     if (e.key === "Escape") {

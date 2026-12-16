@@ -154,6 +154,11 @@
   .qs-ticker-track { animation: none; }
   .qs-ticker-group[aria-hidden="true"] { display: none; }
 }
+html[data-reduced-motion="1"] .qs-ticker-viewport { overflow-x: auto; scrollbar-width: none; }
+html[data-reduced-motion="1"] .qs-ticker-viewport::before,
+html[data-reduced-motion="1"] .qs-ticker-viewport::after { display: none; }
+html[data-reduced-motion="1"] .qs-ticker-track { animation: none; }
+html[data-reduced-motion="1"] .qs-ticker-group[aria-hidden="true"] { display: none; }
 
 /* 3. 连贯统一顶栏 / 工具栏（消除左右分裂空洞） */
 .qs-bar {

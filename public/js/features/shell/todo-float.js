@@ -302,6 +302,7 @@ export const toggleTodoFloat = (info, { forceOpen = false } = {}) => {
     ac.abort();
     document.getElementById("top-todo-btn")?.classList.toggle("active", currentRouteTag() === "#todo");
     if (activeFloat?.el === el) activeFloat = null;
+    el.removeAttribute("id");
     animateOutAndRemove(el, { timeoutMs: 140 });
   };
   el.querySelector("#qtf-close-btn").addEventListener("click", close, { signal: sig });
