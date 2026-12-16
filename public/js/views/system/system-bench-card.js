@@ -4,6 +4,7 @@ import { renderSwitchHtml } from "../../ui/controls.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderSegmentedHtml } from "../../ui/primitives.js";
+import { buildBenchVisualHtml } from "./system-bench-visual.js";
 import { openCalibrateModal } from "./system-metrics-card.js";
 
 const buildStatusTagHtml = (bench) => {
@@ -14,58 +15,59 @@ const buildStatusTagHtml = (bench) => {
   return '<span class="qs-tag">空闲待命</span>';
 };
 
-const buildLiveBoxHtml = (bench) => {
-  if (!bench || (bench.status === "idle" && !bench.logs?.length)) return "";
-  const pct = Math.max(0, Math.min(100, Number(bench.progressPct || 0)));
-  const logs = Array.isArray(bench.logs) ? bench.logs.slice(-40) : [];
-  return `
-    <div class="sys-bench-live">
-      <div class="row-gap" style="justify-content:space-between;font-size:0.76rem;margin-bottom:5px;">
-        <strong>${escapeHtml(bench.stage || "准备中")}</strong>
-        <span class="muted-text" style="font-variant-numeric:tabular-nums;">${bench.running ? `${pct}%` : (bench.finishedAt ? formatShanghaiDateTime(bench.finishedAt).slice(11) : "")}</span>
-      </div>
-      <div class="progress-bar"><span style="width:${pct}%;"></span></div>
-      ${bench.error ? `<div style="margin-top:6px;font-size:0.76rem;color:var(--bad);">${escapeHtml(bench.error)}</div>` : ""}
-      ${logs.length ? `<pre class="sys-bench-log" id="sys-bench-log">${escapeHtml(logs.join("\n"))}</pre>` : ""}
-    </div>
-  `;
+const buildLiveBoxHtml = (bench) => buildBenchVisualHtml(bench);
+
+const renderDeltaBadge = (cur, prev) => {
+  if (!prev || !cur || prev <= 0) return "";
+  const diff = Math.round(((cur - prev) / prev) * 100);
+  if (diff === 0) return '<span class="sys-delta is-flat">持平 0%</span>';
+  return `<span class="sys-delta ${diff > 0 ? "is-up" : "is-down"}" title="对比上一次同维度压测流畅上限">${diff > 0 ? `↑ +${diff}%` : `↓ ${diff}%`}</span>`;
 };
 
-const fmtTier = (safe, brk, crash) => {
-  const nums = [safe || 0];
-  if (brk && brk > nums[nums.length - 1]) nums.push(brk);
-  if (crash && crash > nums[nums.length - 1]) nums.push(crash);
-  return nums.length === 1 && !nums[0] ? "-" : nums.join("→");
+const fmtPair = (safe, crash, brk) => {
+  const ceil = crash > safe ? crash : (brk > safe ? brk : 0);
+  return ceil ? `${safe}<em>/${ceil}</em>` : String(safe || "-");
 };
 
-const buildHistoryListHtml = (history = []) => {
+const buildHistoryListHtml = (history = [], currentId = "") => {
   if (!history.length) {
-    return '<div class="muted-text" style="font-size:0.76rem;">暂无压测记录。每当本机新增其他服务后，点上方「一键开始极限压测」即可压出「流畅 → 拥堵 → 崩盘」三段真实刻度并留存对比。</div>';
+    return '<div class="muted-text" style="font-size:0.74rem;">暂无压测记录。每当本机新增其他服务后，点上方「一键开始极限压测」即可压出「流畅/崩盘」刻度并在此横向对比。</div>';
   }
+  const activeId = currentId || history[0]?.id || "";
+  const maxPractice = Math.max(1, ...history.map((h) => Number(h.crashPracticeUsers || h.breakPracticeUsers || h.maxPracticeUsers || 1)));
   return `
     <div class="sys-cap-hist">
       ${history.map((item, idx) => {
-        const peakBits = [];
-        if (item.peakRps) peakBits.push(`${item.peakRps} RPS`);
-        if (item.peakHostCpu) peakBits.push(`整机CPU ${item.peakHostCpu}%`);
-        if (item.peakProcCpu) peakBits.push(`单核 ${item.peakProcCpu}%`);
-        if (item.peakLagMs) peakBits.push(`Lag ${item.peakLagMs}ms`);
+        const isCur = item.id === activeId;
+        const prev = history[idx + 1] || null;
+        const smoothW = Math.min(100, Math.round((Number(item.maxPracticeUsers || 0) / maxPractice) * 100));
+        const crashVal = Number(item.crashPracticeUsers || item.breakPracticeUsers || item.maxPracticeUsers || 0);
+        const crashW = Math.min(100, Math.round((crashVal / maxPractice) * 100));
+        const tsShort = (formatShanghaiDateTime(item.measuredAt) || item.measuredAt).slice(5, 16);
+        const peak = item.peakRps ? `${item.peakRps} RPS` : "";
         return `
-        <div class="sys-cap-row ${idx === 0 ? "is-cur" : ""}">
-          <div class="sys-cap-row-main">
-            <strong>
-              ${escapeHtml(item.label)}
-              ${item.multiCore ? ' <span class="qs-tag qs-tag--warn">多核满载</span>' : ""}
-              ${idx === 0 ? ' <span class="qs-tag qs-tag--ok">当前满刻度</span>' : ""}
-            </strong>
-            <span class="muted-text" style="font-size:0.74rem;">
-              刷题 ${fmtTier(item.maxPracticeUsers, item.breakPracticeUsers, item.crashPracticeUsers)} 人 · 开考 ${fmtTier(item.maxExamBurst, item.breakExamBurst, item.crashExamBurst)} 人 · 登录 ${fmtTier(item.maxLoginBurst, item.breakLoginBurst, item.crashLoginBurst)} 人${peakBits.length ? ` · 峰值 ${peakBits.join(" / ")}` : ""}
-            </span>
-            <span class="muted-text" style="font-size:0.71rem;">
-              ${escapeHtml(formatShanghaiDateTime(item.measuredAt) || item.measuredAt)}${item.bottleneck ? ` · ${escapeHtml(item.bottleneck)}` : ""}
-            </span>
+        <div class="sys-cap-row ${isCur ? "is-cur" : ""}">
+          <div class="sys-cap-line1">
+            <div class="sys-cap-title">
+              <strong>${escapeHtml(item.label)}</strong>
+              ${item.multiCore ? '<span class="qs-tag qs-tag--warn">多核</span>' : ""}
+              ${isCur ? '<span class="qs-tag qs-tag--ok">当前</span>' : ""}
+              ${renderDeltaBadge(item.maxPracticeUsers, prev?.maxPracticeUsers)}
+            </div>
+            <div class="sys-cap-nums" title="格式：流畅上限 / 崩盘死线">
+              <span>刷题 <b>${fmtPair(item.maxPracticeUsers, item.crashPracticeUsers, item.breakPracticeUsers)}</b></span>
+              <span>开考 <b>${fmtPair(item.maxExamBurst, item.crashExamBurst, item.breakExamBurst)}</b></span>
+              <span>登录 <b>${fmtPair(item.maxLoginBurst, item.crashLoginBurst, item.breakLoginBurst)}</b></span>
+            </div>
+            <div class="sys-cap-acts">
+              ${!isCur ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-use-cap-hist" data-id="${escapeHtml(item.id)}" title="设为当前仪表盘满刻度">启用</button>` : ""}
+              <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-del-cap-hist" data-id="${escapeHtml(item.id)}" title="删除此条压测记录" aria-label="删除此条压测记录">×</button>
+            </div>
           </div>
-          <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-del-cap-hist" data-id="${escapeHtml(item.id)}" title="删除此条压测记录" aria-label="删除此条压测记录">×</button>
+          <div class="sys-cap-line2">
+            <div class="sys-cap-meter" title="刷题相对容量条：实色流畅，浅色崩盘"><i class="is-crash" style="width:${crashW}%;"></i><i class="is-smooth" style="width:${smoothW}%;"></i></div>
+            <span class="sys-cap-sub muted-text" title="${escapeHtml(item.bottleneck || "")}">${escapeHtml(tsShort)}${peak ? ` · ${peak}` : ""}${item.bottleneck ? ` · ${escapeHtml(item.bottleneck)}` : ""}</span>
+          </div>
         </div>
       `;
       }).join("")}
@@ -86,7 +88,7 @@ export const buildBenchCardHtml = (bench = null, metrics = null) => {
       <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
         <div>
           <h3 style="margin:0;font-size:0.95rem;">本机极限压测工作台</h3>
-          <span class="muted-text" style="font-size:0.76rem;">隔离临时库直压崩盘死线（流畅 → 拥堵 → 崩盘），支持可选多核集群把整机 CPU 压至满载</span>
+          <span class="muted-text" style="font-size:0.75rem;">隔离临时库直压崩盘死线（流畅 → 拥堵 → 崩盘），支持可选多核集群把整机 CPU 压至满载</span>
         </div>
         <div id="sys-bench-tag-slot">${buildStatusTagHtml(bench)}</div>
       </div>
@@ -135,9 +137,10 @@ export const buildBenchCardHtml = (bench = null, metrics = null) => {
 
       <div class="sys-bench-hist-wrap">
         <div class="row-gap" style="justify-content:space-between;margin-bottom:6px;">
-          <strong style="font-size:0.8rem;">历史压测容量对比（最近 ${hist.length} / 12 次）</strong>
+          <strong style="font-size:0.8rem;">扩容容量对比历史（最近 ${hist.length} / 12 次）</strong>
+          <span class="muted-text" style="font-size:0.71rem;">实色 = 流畅上限 · 浅色 = 崩盘死线</span>
         </div>
-        <div id="sys-bench-hist-slot">${buildHistoryListHtml(hist)}</div>
+        <div id="sys-bench-hist-slot">${buildHistoryListHtml(hist, curBase?.id)}</div>
       </div>
     </section>
   `;
@@ -168,7 +171,26 @@ export const bindBenchCard = (container, { bench, metrics, onStateChanged, onRef
     syncModeSeg();
   }, { signal }));
 
-  const bindHistoryDelete = () => {
+  const repaintHistory = (nextM) => {
+    if (!nextM) return;
+    curMetrics = nextM;
+    const slot = card.querySelector("#sys-bench-hist-slot");
+    if (slot) {
+      slot.innerHTML = buildHistoryListHtml(nextM.baseline?.history || [], nextM.baseline?.current?.id);
+      bindHistoryActions();
+    }
+  };
+
+  const bindHistoryActions = () => {
+    card.querySelectorAll(".js-use-cap-hist").forEach((b) => b.addEventListener("click", async () => {
+      try {
+        await apiRequest(`/api/admin/system/capacity-baseline/${encodeURIComponent(b.dataset.id)}/activate`, { method: "POST", signal });
+        if (signal?.aborted) return;
+        showToast("已切换当前仪表盘满刻度基准", "ok");
+        repaintHistory(await onRefreshMetrics?.());
+      } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
+    }, { signal }));
+
     card.querySelectorAll(".js-del-cap-hist").forEach((b) => b.addEventListener("click", async () => {
       const ok = await openConfirmDialog({ title: "删除历史压测记录", message: "确定删除该条压测容量基准记录吗？", confirmText: "删除", danger: true });
       if (!ok || signal?.aborted) return;
@@ -176,29 +198,17 @@ export const bindBenchCard = (container, { bench, metrics, onStateChanged, onRef
         await apiRequest(`/api/admin/system/capacity-baseline/${encodeURIComponent(b.dataset.id)}`, { method: "DELETE", signal });
         if (signal?.aborted) return;
         showToast("已删除记录", "ok");
-        const nextM = await onRefreshMetrics?.();
-        if (nextM) {
-          curMetrics = nextM;
-          const slot = card.querySelector("#sys-bench-hist-slot");
-          if (slot) { slot.innerHTML = buildHistoryListHtml(nextM.baseline?.history || []); bindHistoryDelete(); }
-        }
+        repaintHistory(await onRefreshMetrics?.());
       } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
     }, { signal }));
   };
-  bindHistoryDelete();
+  bindHistoryActions();
 
   card.querySelector("#sys-bench-manual")?.addEventListener("click", () => {
     openCalibrateModal({
       current: curMetrics?.baseline?.current || null,
       signal,
-      onSaved: async () => {
-        const nextM = await onRefreshMetrics?.();
-        if (nextM) {
-          curMetrics = nextM;
-          const slot = card.querySelector("#sys-bench-hist-slot");
-          if (slot) { slot.innerHTML = buildHistoryListHtml(nextM.baseline?.history || []); bindHistoryDelete(); }
-        }
-      }
+      onSaved: async () => repaintHistory(await onRefreshMetrics?.())
     });
   }, { signal });
 
@@ -209,7 +219,10 @@ export const bindBenchCard = (container, { bench, metrics, onStateChanged, onRef
     const liveSlot = card.querySelector("#sys-bench-live-slot");
     if (tagSlot) tagSlot.innerHTML = buildStatusTagHtml(nextBench);
     if (liveSlot) {
+      const wasFoldOpen = Boolean(liveSlot.querySelector(".sys-bench-fold")?.open);
       liveSlot.innerHTML = buildLiveBoxHtml(nextBench);
+      const fold = liveSlot.querySelector(".sys-bench-fold");
+      if (fold && wasFoldOpen) fold.open = true;
       const pre = liveSlot.querySelector("#sys-bench-log");
       if (pre) pre.scrollTop = pre.scrollHeight;
     }

@@ -15,7 +15,7 @@ import {
 } from "../lib/services/host-metrics.mjs";
 import { createStore } from "../lib/stores/store.mjs";
 import { createUserStore } from "../lib/stores/user-store.mjs";
-import { parseBenchProgressLine } from "../lib/services/bench-runner.mjs";
+import { parseBenchProgressLine, parseBenchStepLine } from "../lib/services/bench-runner.mjs";
 import { renderMetricsSparklineHtml, toneForPct } from "../public/js/views/system/system-metrics-card.js";
 import { percentile, summarizeStats } from "../scripts/load-test-runner.mjs";
 
@@ -77,6 +77,8 @@ test("主机实时负载采样与压测容量基准：超管权限隔离、多�
   assert.ok(m1.payload.host.totalMemBytes > 0);
   assert.equal(typeof m1.payload.current.hostCpuPct, "number");
   assert.equal(typeof m1.payload.current.procCpuPct, "number");
+  assert.ok(Array.isArray(m1.payload.current.corePcts));
+  assert.equal(m1.payload.current.corePcts.length, m1.payload.host.cores);
   assert.equal(typeof m1.payload.current.loadAvg5m, "number");
   assert.equal(typeof m1.payload.current.procHeapPct, "number");
   assert.equal(typeof m1.payload.current.ingressMbps, "number");
@@ -84,6 +86,9 @@ test("主机实时负载采样与压测容量基准：超管权限隔离、多�
   assert.ok(m1.payload.current.httpErr5xxPct > 0);
   assert.ok(m1.payload.storage.diskTotalBytes > 0);
   assert.ok(m1.payload.storage.dbBytes > 0);
+  assert.ok(m1.payload.current.procHeapLimitBytes > 0);
+  assert.equal(typeof m1.payload.gauges.diskPct, "number");
+  assert.equal(typeof m1.payload.gauges.diskWarn, "boolean");
   assert.equal(typeof m1.payload.gauges.businessPct, "number");
   assert.equal(typeof m1.payload.gauges.hardwarePct, "number");
   assert.equal(typeof m1.payload.gauges.overallPct, "number");
@@ -148,6 +153,25 @@ test("主机实时负载采样与压测容量基准：超管权限隔离、多�
   assert.equal(b2.payload.baseline.history.length, 2);
   assert.equal(b2.payload.baseline.current.label, "新增博客与数据库后");
 
+  // 4.5. 支持一键将历史基准重新切换为当前生效满刻度
+  const actRes = await invokeExtraApi({
+    method: "POST",
+    urlPath: `/api/admin/system/capacity-baseline/${b1.payload.baseline.current.id}/activate`,
+    headers: { "x-api-key": adminKey },
+    env
+  });
+  assert.equal(actRes.status, 200);
+  assert.equal(actRes.payload.baseline.current.label, "初始单服务");
+  assert.equal(actRes.payload.baseline.history.length, 2);
+
+  // 切回 b2 再测删除回退
+  await invokeExtraApi({
+    method: "POST",
+    urlPath: `/api/admin/system/capacity-baseline/${b2.payload.baseline.current.id}/activate`,
+    headers: { "x-api-key": adminKey },
+    env
+  });
+
   // 5. 删除当前最新一条历史后自动回退到上一条压测基准
   const delRes = await invokeExtraApi({
     method: "DELETE",
@@ -191,10 +215,23 @@ test("压测统计引擎与仪表盘前端纯函数准确无误", () => {
   assert.match(svg, /<svg[\s\S]*is-mem[\s\S]*is-cpu/);
   const httpSvg = renderMetricsSparklineHtml([{ rps: 20, httpP95Ms: 45 }, { rps: 120, httpP95Ms: 180 }], "http");
   assert.match(httpSvg, /<svg[\s\S]*is-mem[\s\S]*is-cpu/);
+  const netSvg = renderMetricsSparklineHtml([{ egressMbps: 0.4, ingressMbps: 0.1 }, { egressMbps: 2.8, ingressMbps: 0.9 }], "net");
+  assert.match(netSvg, /<svg[\s\S]*is-mem[\s\S]*is-cpu/);
 
-  assert.equal(parseBenchProgressLine("[2/4] 环节 B0")?.progressPct, 30);
-  assert.equal(parseBenchProgressLine("[4/4] 环节 B")?.progressPct, 82);
+  assert.equal(parseBenchProgressLine("[2/4] 环节 B0")?.progressPct, 22);
+  assert.equal(parseBenchProgressLine("[4/4] 环节 B")?.phaseIdx, 4);
   assert.equal(parseBenchProgressLine("==================== 极限探顶压测总结 ====================")?.progressPct, 96);
+  const stepLogin = parseBenchStepLine("  登录    100 人 | 耗时  2.31s | RPS   43.2 | 错误    0% | P95  2159.5ms | 拥堵承压 | 整机CPU 21.6% | 单核 98% | 内存 78.5% (133MB) | Lag 2239.8ms");
+  assert.equal(stepLogin?.phase, "login");
+  assert.equal(stepLogin?.users, 100);
+  assert.equal(stepLogin?.p95, 2159.5);
+  assert.equal(stepLogin?.procCpu, 98);
+  assert.equal(stepLogin?.verdict, "warn");
+  const stepExam = parseBenchStepLine("  考生   6144 人 | 开考P95  3938.1ms | 草稿P95   638.3ms | 交卷P95  4949.7ms | 错误 12.5% | 崩盘死线 | 整机CPU 25.2% | 单核 98.4% | 内存 76.4% (394MB) | Lag 6912.2ms");
+  assert.equal(stepExam?.phase, "exam");
+  assert.equal(stepExam?.p95, 4949.7);
+  assert.equal(stepExam?.errPct, 12.5);
+  assert.equal(stepExam?.verdict, "crash");
   const parsedJson = parseBenchProgressLine('{"label":"测试","maxPracticeUsers":900,"breakPracticeUsers":1400,"maxExamBurst":220}');
   assert.equal(parsedJson?.baselineJson?.maxPracticeUsers, 900);
   assert.equal(parsedJson?.baselineJson?.breakPracticeUsers, 1400);

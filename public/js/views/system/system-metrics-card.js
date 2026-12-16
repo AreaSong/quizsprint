@@ -1,9 +1,7 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { createModalBackdrop } from "../../ui/dialog.js";
 import { renderSegmentedHtml } from "../../ui/primitives.js";
-
-const GAUGE_R = 34;
-const GAUGE_C = 2 * Math.PI * GAUGE_R;
+import { bindLiveAreaChartHover, CHART_SERIES, renderLiveAreaChartHtml } from "./system-metrics-chart.js";
 
 export const toneForPct = (pct) => {
   const n = Number(pct || 0);
@@ -12,13 +10,13 @@ export const toneForPct = (pct) => {
   return "ok";
 };
 
-const fmtGb = (bytes) => `${(Number(bytes || 0) / (1024 ** 3)).toFixed(2)} GB`;
+const fmtGb = (bytes) => `${(Number(bytes || 0) / (1024 ** 3)).toFixed(1)}G`;
 const fmtSize = (bytes) => {
   const b = Number(bytes || 0);
-  if (b >= 1024 ** 3) return `${(b / (1024 ** 3)).toFixed(2)} GB`;
-  if (b >= 1024 ** 2) return `${(b / (1024 ** 2)).toFixed(1)} MB`;
-  if (b >= 1024) return `${Math.round(b / 1024)} KB`;
-  return `${Math.round(b)} B`;
+  if (b >= 1024 ** 3) return `${(b / (1024 ** 3)).toFixed(2)}G`;
+  if (b >= 1024 ** 2) return `${(b / (1024 ** 2)).toFixed(1)}M`;
+  if (b >= 1024) return `${Math.round(b / 1024)}K`;
+  return `${Math.round(b)}B`;
 };
 
 const fmtUptime = (sec) => {
@@ -26,67 +24,48 @@ const fmtUptime = (sec) => {
   const d = Math.floor(s / 86400);
   const h = Math.floor((s % 86400) / 3600);
   const m = Math.floor((s % 3600) / 60);
-  if (d > 0) return `${d} 天 ${h} 时`;
-  if (h > 0) return `${h} 时 ${m} 分`;
-  return `${m} 分`;
+  if (d > 0) return `${d}天${h}时`;
+  if (h > 0) return `${h}时${m}分`;
+  return `${m}分`;
 };
 
-const renderRingGaugeHtml = ({ title, pct, mainText, sub1, sub2, tone }) => {
+/** 兼容导出：供单测与外部直接渲染趋势折线 SVG */
+export const renderMetricsSparklineHtml = (trend = [], mode = "sys") => renderLiveAreaChartHtml(trend, mode);
+
+const renderCompactKpiHtml = ({ title, value, unit = "", pct = 0, tone, sub1, sub2 }) => {
   const safePct = Math.max(0, Math.min(100, Number(pct || 0)));
-  const offset = (GAUGE_C * (1 - safePct / 100)).toFixed(2);
   const t = tone || toneForPct(safePct);
   return `
-    <div class="sys-gauge-item is-${t}">
-      <div class="sys-gauge-ring" aria-hidden="true">
-        <svg viewBox="0 0 84 84" width="84" height="84">
-          <circle class="sys-gauge-track" cx="42" cy="42" r="${GAUGE_R}"></circle>
-          <circle class="sys-gauge-arc" cx="42" cy="42" r="${GAUGE_R}" stroke-dasharray="${GAUGE_C.toFixed(2)}" stroke-dashoffset="${offset}"></circle>
-        </svg>
-        <div class="sys-gauge-val">${escapeHtml(mainText || `${Math.round(safePct)}%`)}</div>
+    <div class="sys-kpi-cell is-${t}">
+      <div class="sys-kpi-top">
+        <span class="sys-kpi-name"><i class="sys-kpi-dot"></i>${escapeHtml(title)}</span>
+        <strong class="sys-kpi-num">${escapeHtml(value)}${unit ? `<small>${escapeHtml(unit)}</small>` : ""}</strong>
       </div>
-      <div class="sys-gauge-meta">
-        <strong class="sys-gauge-title">${escapeHtml(title)}</strong>
-        <span class="sys-gauge-sub" title="${escapeHtml(sub1)}">${escapeHtml(sub1)}</span>
-        <span class="sys-gauge-sub muted-text" title="${escapeHtml(sub2)}">${escapeHtml(sub2)}</span>
+      <div class="sys-kpi-bar"><span style="width:${safePct}%;"></span></div>
+      <div class="sys-kpi-sub" title="${escapeHtml(`${sub1} · ${sub2}`)}">
+        <span>${escapeHtml(sub1)}</span>
+        <span>${escapeHtml(sub2)}</span>
       </div>
     </div>
   `;
 };
 
-/** 渲染最近 60 秒迷你双折线图（纯 SVG，支持资源 CPU/内存 与 流量 RPS/P95 双模切换） */
-export const renderMetricsSparklineHtml = (trend = [], mode = "sys") => {
-  const list = Array.isArray(trend) && trend.length >= 2
-    ? trend
-    : [{ hostCpuPct: 0, hostMemPct: 0, rps: 0, httpP95Ms: 0 }, { hostCpuPct: 0, hostMemPct: 0, rps: 0, httpP95Ms: 0 }];
-  const w = 320;
-  const h = 42;
-  const toPoints = (key, maxVal) => list.map((p, i) => {
-    const x = ((i / Math.max(1, list.length - 1)) * (w - 4) + 2).toFixed(1);
-    const ratio = Math.max(0, Math.min(1, Number(p[key] || 0) / Math.max(1, maxVal)));
-    const y = (h - 4 - ratio * (h - 8)).toFixed(1);
-    return `${x},${y}`;
-  }).join(" ");
-
-  if (mode === "http") {
-    const maxRps = Math.max(10, ...list.map((p) => Number(p.rps || 0)));
-    const maxP95 = Math.max(100, ...list.map((p) => Number(p.httpP95Ms || 0)));
-    return `
-      <svg class="sys-spark-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
-        <polyline class="sys-spark-line is-mem" points="${toPoints("httpP95Ms", maxP95)}"></polyline>
-        <polyline class="sys-spark-line is-cpu" points="${toPoints("rps", maxRps)}"></polyline>
-      </svg>
-    `;
-  }
+const renderCoreBarsHtml = (corePcts = [], cores = 1) => {
+  const list = Array.isArray(corePcts) && corePcts.length ? corePcts : Array.from({ length: Math.min(cores, 16) }, () => 0);
+  const shown = list.slice(0, 24);
   return `
-    <svg class="sys-spark-svg" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
-      <polyline class="sys-spark-line is-mem" points="${toPoints("hostMemPct", 100)}"></polyline>
-      <polyline class="sys-spark-line is-cpu" points="${toPoints("hostCpuPct", 100)}"></polyline>
-    </svg>
+    <div class="sys-core-bars" aria-label="各 CPU 核心实时占用">
+      ${shown.map((pct, i) => {
+        const safe = Math.max(4, Math.min(100, Number(pct || 0)));
+        const cls = pct >= 85 ? "is-bad" : (pct >= 60 ? "is-warn" : "is-ok");
+        return `<span class="sys-core-col" title="核心 #${i + 1}：${pct}%"><i class="${cls}" style="height:${safe}%;"></i></span>`;
+      }).join("")}
+    </div>
   `;
 };
 
 const buildMetricsInnerHtml = (m, trendMode = "sys") => {
-  if (!m || !m.current) return '<div class="muted-text" style="font-size:0.8rem;">正在采集主机实时指标…</div>';
+  if (!m || !m.current) return '<div class="muted-text" style="font-size:0.78rem;">正在采集主机实时指标…</div>';
   const cur = m.current;
   const occ = m.occupancy || {};
   const g = m.gauges || {};
@@ -94,115 +73,127 @@ const buildMetricsInnerHtml = (m, trendMode = "sys") => {
   const st = m.storage || {};
   const base = m.baseline?.current || null;
 
-  const pCeil = base?.crashPracticeUsers > base?.maxPracticeUsers ? ` / 崩盘 ${base.crashPracticeUsers}` : (base?.breakPracticeUsers > base?.maxPracticeUsers ? ` / 拥堵 ${base.breakPracticeUsers}` : "");
-  const eCeil = base?.crashExamBurst > base?.maxExamBurst ? ` / 崩盘 ${base.crashExamBurst}` : (base?.breakExamBurst > base?.maxExamBurst ? ` / 拥堵 ${base.breakExamBurst}` : "");
-  const capSub1 = base?.maxPracticeUsers
-    ? `在线 ${occ.activeUsers || 0} · 流畅 ${base.maxPracticeUsers}${pCeil}`
-    : `当前在线 ${occ.activeUsers || 0} 人（未压测校准）`;
-  const capSub2 = base?.maxExamBurst
-    ? `考场 ${occ.activeExams || 0} · 流畅 ${base.maxExamBurst}${eCeil}`
-    : `考场进行中 ${occ.activeExams || 0} 人 · ${occ.activeSessions || 0} 会话`;
-
   const bizPct = Number(g.businessPct || 0);
   const hwPct = Number(g.hardwarePct ?? g.overallPct ?? 0);
-  const levelLbl = g.level === "bad" ? "高负载警戒" : (g.level === "warn" ? "中等负载" : "余量充裕");
+  const levelLbl = g.level === "bad" ? "高负载" : (g.level === "warn" ? "中负载" : "充裕");
   const levelCls = g.level === "bad" ? "qs-tag--bad" : (g.level === "warn" ? "qs-tag--warn" : "qs-tag--ok");
-  const netTag = cur.netSource === "host" ? "整机网卡" : "本服务";
-  const httpMain = cur.httpP95Ms >= 1000 ? `${(cur.httpP95Ms / 1000).toFixed(1)}s` : `${Math.round(cur.httpP95Ms || 0)}ms`;
+  const netScope = cur.netSource === "host" ? "整机" : "本服务";
+  const httpVal = cur.httpP95Ms >= 1000 ? `${(cur.httpP95Ms / 1000).toFixed(1)}` : `${Math.round(cur.httpP95Ms || 0)}`;
+  const httpUnit = cur.httpP95Ms >= 1000 ? "s" : "ms";
   const loadRatio = host.cores ? Math.round(((cur.loadAvg1m || 0) / host.cores) * 100) : 0;
+  const cfg = CHART_SERIES[trendMode] || CHART_SERIES.sys;
+  const latestPt = Array.isArray(m.trend) && m.trend.length ? m.trend[m.trend.length - 1] : cur;
 
   return `
-    <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
-      <div>
-        <h3 style="margin:0;font-size:0.95rem;">主机实时负载与容量占用仪表盘</h3>
-        <span class="muted-text" style="font-size:0.76rem;">
-          ${escapeHtml(`${host.cores || 1} 核 · ${fmtGb(host.totalMemBytes)} · 运行 ${fmtUptime(host.uptimeSeconds)}`)}${base ? ` · 满刻度基准「${escapeHtml(base.label)}」` : " · 点击左下角「一键开始极限压测」自动校准满刻度"}
+    <div class="sys-cockpit-head">
+      <div class="row-gap" style="gap:8px;flex-wrap:wrap;min-width:0;">
+        <h3 style="margin:0;font-size:0.9rem;">主机监控驾驶舱</h3>
+        <span class="sys-live-pill"><i></i>LIVE 3s</span>
+        <span class="muted-text" style="font-size:0.73rem;">
+          ${escapeHtml(`${host.cores || 1}C · ${fmtGb(host.totalMemBytes)} · 运行 ${fmtUptime(host.uptimeSeconds)}`)}${base ? ` · 基准「${escapeHtml(base.label)}」` : ""}
         </span>
       </div>
-      <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-        <span class="qs-tag qs-tag--ok">业务占用 ${Math.round(bizPct)}%</span>
-        <span class="qs-tag ${levelCls}">${levelLbl} · 硬件水位 ${Math.round(hwPct)}%</span>
+      <div class="row-gap" style="gap:5px;flex-wrap:wrap;">
+        <span class="qs-tag qs-tag--ok">业务 ${Math.round(bizPct)}%</span>
+        <span class="qs-tag ${levelCls}">${levelLbl} ${Math.round(hwPct)}%</span>
+        ${g.diskWarn ? `<span class="qs-tag qs-tag--bad" title="静态磁盘占比独立提示，不计入实时算力负载">磁盘 ${Math.round(g.diskPct || 0)}%</span>` : ""}
       </div>
     </div>
 
-    <div class="sys-gauge-grid">
-      ${renderRingGaugeHtml({
-        title: "在线业务容量",
+    <div class="sys-kpi-strip">
+      ${renderCompactKpiHtml({
+        title: "业务容量",
+        value: base ? `${Math.round(bizPct)}` : `${occ.activeUsers || 0}`,
+        unit: base ? "%" : "人",
         pct: bizPct,
-        mainText: base ? `${Math.round(bizPct)}%` : `${occ.activeUsers || 0}人`,
-        sub1: capSub1,
-        sub2: capSub2,
-        tone: toneForPct(bizPct)
+        tone: toneForPct(bizPct),
+        sub1: base ? `在线 ${occ.activeUsers || 0}/${base.maxPracticeUsers}` : `在线 ${occ.activeUsers || 0} 人`,
+        sub2: base?.maxExamBurst ? `考场 ${occ.activeExams || 0}/${base.maxExamBurst}` : `${occ.activeSessions || 0} 会话`
       })}
-      ${renderRingGaugeHtml({
-        title: "整机 CPU 占用",
-        pct: Math.max(cur.hostCpuPct, cur.procCpuPct),
-        mainText: `${Math.round(cur.hostCpuPct || 0)}%`,
-        sub1: `QuizSprint 单核 ${cur.procCpuPct}% · 同机其他 ${cur.otherCpuPct}%`,
-        sub2: `负载 ${cur.loadAvg1m ?? 0} / ${cur.loadAvg5m ?? 0} / ${cur.loadAvg15m ?? 0}（核比 ${loadRatio}%）`
+      ${renderCompactKpiHtml({
+        title: "整机 CPU",
+        value: `${Math.round(cur.hostCpuPct || 0)}`,
+        unit: "%",
+        pct: cur.hostCpuPct,
+        sub1: `单核 ${cur.procCpuPct}%`,
+        sub2: `其他 ${cur.otherCpuPct}%`
       })}
-      ${renderRingGaugeHtml({
-        title: "整机内存占用",
+      ${renderCompactKpiHtml({
+        title: "整机内存",
+        value: `${Math.round(cur.hostMemPct || 0)}`,
+        unit: "%",
         pct: cur.hostMemPct,
-        mainText: `${Math.round(cur.hostMemPct || 0)}%`,
-        sub1: `${fmtGb(cur.hostMemUsedBytes)} / ${fmtGb(cur.hostMemTotalBytes)}`,
-        sub2: `RSS ${fmtSize(cur.procRssBytes)} · V8堆 ${fmtSize(cur.procHeapUsedBytes)} (${cur.procHeapPct ?? 0}%)`
+        sub1: `${fmtGb(cur.hostMemUsedBytes)}/${fmtGb(cur.hostMemTotalBytes)}`,
+        sub2: `RSS ${fmtSize(cur.procRssBytes)}`
       })}
-      ${renderRingGaugeHtml({
-        title: "磁盘与数据占用",
+      ${renderCompactKpiHtml({
+        title: "磁盘空间",
+        value: `${Math.round(st.diskUsedPct || 0)}`,
+        unit: "%",
         pct: st.diskUsedPct || 0,
-        mainText: `${Math.round(st.diskUsedPct || 0)}%`,
-        sub1: `剩余 ${fmtGb(st.diskFreeBytes)} / 总 ${fmtGb(st.diskTotalBytes)}`,
-        sub2: `主库 ${fmtSize(st.dbBytes)} · WAL ${fmtSize(st.walBytes)} · 附件 ${fmtSize(st.uploadsBytes)}`
+        sub1: `余 ${fmtGb(st.diskFreeBytes)}/${fmtGb(st.diskTotalBytes)}`,
+        sub2: `应用 ${fmtSize(st.appTotalBytes)}`
       })}
-      ${renderRingGaugeHtml({
-        title: `双向网络流量（${netTag}）`,
+      ${renderCompactKpiHtml({
+        title: `网络 (${netScope})`,
+        value: `${cur.egressMbps}`,
+        unit: "M",
         pct: g.bandwidthPct,
-        mainText: `${cur.egressMbps}M`,
-        sub1: `出站 ${cur.egressMbps}M / 入站 ${cur.ingressMbps ?? 0}M（限 ${g.bandwidthLimitMbps || 5}M）`,
-        sub2: `实时吞吐 ${cur.rps} req/s · 出口占用 ${Math.round(g.bandwidthPct || 0)}%`
+        sub1: `入 ${cur.ingressMbps ?? 0}M · 限 ${g.bandwidthLimitMbps || 5}M`,
+        sub2: `${cur.rps} r/s`
       })}
-      ${renderRingGaugeHtml({
-        title: "HTTP 响应与健康",
+      ${renderCompactKpiHtml({
+        title: "HTTP P95",
+        value: httpVal,
+        unit: httpUnit,
         pct: g.httpStressPct || 0,
-        mainText: httpMain,
-        sub1: `P50 ${cur.httpP50Ms ?? 0}ms · P95 ${cur.httpP95Ms ?? 0}ms · Lag ${cur.eventLoopLagP95Ms}ms`,
-        sub2: `5xx ${cur.httpErr5xxPct ?? 0}% · 4xx ${cur.httpErr4xxPct ?? 0}% · 处理中 ${cur.httpInFlight ?? 0}`
+        sub1: `P50 ${cur.httpP50Ms ?? 0}ms · Lag ${cur.eventLoopLagP95Ms}ms`,
+        sub2: `5xx ${cur.httpErr5xxPct ?? 0}% · 并发 ${cur.httpInFlight ?? 0}`
       })}
     </div>
 
-    <div class="sys-telemetry-strip">
-      <span><strong>应用数据总计</strong> ${fmtSize(st.appTotalBytes)}（附件 ${st.uploadsCount || 0} 个 · 备份 ${st.backupsCount || 0} 份共 ${fmtSize(st.backupsBytes)}）</span>
-      <span><strong>V8 堆内存</strong> ${fmtSize(cur.procHeapUsedBytes)} / ${fmtSize(cur.procHeapTotalBytes)}</span>
-      <span><strong>近 60 秒请求</strong> ${cur.httpWindowCount || 0} 次（处理中 ${cur.httpInFlight || 0}）</span>
-      ${base?.peakRps ? `<span><strong>压测峰值</strong> ${base.peakRps} RPS${base.peakHostCpu ? ` · 整机CPU ${base.peakHostCpu}%` : ""}</span>` : ""}
-    </div>
-
-    <div class="sys-spark-bar" style="margin-bottom:0;">
-      <div class="sys-spark-legend">
-        ${trendMode === "http"
-          ? '<span><i class="sys-spark-dot is-cpu"></i>实时 RPS</span><span><i class="sys-spark-dot is-mem"></i>HTTP P95 延迟</span>'
-          : '<span><i class="sys-spark-dot is-cpu"></i>整机 CPU</span><span><i class="sys-spark-dot is-mem"></i>整机内存</span>'}
-        <span class="muted-text">采样 ${escapeHtml(cur.ts || "-")} · 每 3 秒静默更新</span>
+    <div class="sys-cockpit-body">
+      <div class="sys-chart-panel">
+        <div class="sys-chart-head">
+          <div class="sys-spark-legend">
+            <span><i class="sys-spark-dot is-cpu"></i>${escapeHtml(cfg.primary.label)} <strong>${latestPt?.[cfg.primary.key] ?? 0}${escapeHtml(cfg.primary.unit)}</strong></span>
+            <span><i class="sys-spark-dot is-mem"></i>${escapeHtml(cfg.secondary.label)} <strong>${latestPt?.[cfg.secondary.key] ?? 0}${escapeHtml(cfg.secondary.unit)}</strong></span>
+            <span class="muted-text">${escapeHtml(cur.ts || "-")}</span>
+          </div>
+          ${renderSegmentedHtml({
+            id: "sys-spark-mode-seg",
+            dataAttr: "tmode",
+            ariaLabel: "趋势图维度",
+            activeValue: trendMode,
+            items: [
+              { value: "sys", label: "CPU/内存" },
+              { value: "http", label: "RPS/P95" },
+              { value: "net", label: "出/入站" }
+            ]
+          })}
+        </div>
+        ${renderLiveAreaChartHtml(m.trend, trendMode)}
       </div>
-      <div class="row-gap" style="gap:10px;flex-wrap:wrap;">
-        ${renderSegmentedHtml({
-          id: "sys-spark-mode-seg",
-          dataAttr: "tmode",
-          ariaLabel: "趋势图维度",
-          activeValue: trendMode,
-          items: [
-            { value: "sys", label: "CPU / 内存" },
-            { value: "http", label: "RPS / P95" }
-          ]
-        })}
-        ${renderMetricsSparklineHtml(m.trend, trendMode)}
+
+      <div class="sys-detail-panel">
+        <div class="sys-detail-row">
+          <span class="sys-detail-k">分核 CPU (${host.cores || 1}C)</span>
+          ${renderCoreBarsHtml(cur.corePcts, host.cores || 1)}
+        </div>
+        <div class="sys-detail-grid">
+          <div class="sys-kv"><span>Load (1/5/15m)</span><strong>${cur.loadAvg1m ?? 0} / ${cur.loadAvg5m ?? 0} / ${cur.loadAvg15m ?? 0} <em>(${loadRatio}%)</em></strong></div>
+          <div class="sys-kv"><span>V8 堆 / 上限</span><strong>${fmtSize(cur.procHeapUsedBytes)} / ${fmtSize(cur.procHeapLimitBytes || cur.procHeapTotalBytes)} <em>(${cur.procHeapPct ?? 0}%)</em></strong></div>
+          <div class="sys-kv"><span>数据与日志</span><strong>库 ${fmtSize(st.dbBytes)} · WAL ${fmtSize(st.walBytes)}</strong></div>
+          <div class="sys-kv"><span>附件与备份</span><strong>附件 ${st.uploadsCount || 0} (${fmtSize(st.uploadsBytes)}) · 备份 ${st.backupsCount || 0} (${fmtSize(st.backupsBytes)})</strong></div>
+          <div class="sys-kv"><span>近 60s 请求</span><strong>${cur.httpWindowCount || 0} 次 · 4xx ${cur.httpErr4xxPct ?? 0}%</strong></div>
+          <div class="sys-kv"><span>压测极值基准</span><strong>${base ? `${base.peakRps || "-"} RPS · 崩盘 ${base.crashPracticeUsers || base.maxPracticeUsers}人` : "未压测"}</strong></div>
+        </div>
       </div>
     </div>
   `;
 };
 
-/** 渲染主机实时负载与容量占用仪表盘外层固定壳 */
+/** 渲染主机实时监控驾驶舱外层固定壳 */
 export const buildHostMetricsCardHtml = (metrics = null) => `
   <section class="panel sys-card sys-metrics-card" id="sys-metrics-card">
     <div id="sys-metrics-body">${buildMetricsInnerHtml(metrics, "sys")}</div>
@@ -306,7 +297,7 @@ export const openCalibrateModal = ({ current, signal, onSaved }) => {
   }, { signal });
 };
 
-/** 绑定主机实时仪表盘 3 秒静默局部轮询与双模趋势切换 */
+/** 绑定主机实时驾驶舱 3 秒静默轮询、三模波形切换与悬停十字准星 */
 export const bindHostMetricsCard = (container, { initialMetrics = null, onMetricsChanged, signal } = {}) => {
   const card = container.querySelector("#sys-metrics-card");
   if (!card) return { refreshNow: async () => {} };
@@ -318,10 +309,13 @@ export const bindHostMetricsCard = (container, { initialMetrics = null, onMetric
     if (body && data) body.innerHTML = buildMetricsInnerHtml(data, trendMode);
   };
 
+  bindLiveAreaChartHover(card, { getTrend: () => lastData?.trend, getMode: () => trendMode, signal });
+
   card.addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-tmode]");
     if (!btn) return;
-    trendMode = btn.dataset.tmode === "http" ? "http" : "sys";
+    const next = btn.dataset.tmode;
+    trendMode = CHART_SERIES[next] ? next : "sys";
     if (lastData) paint(lastData);
     else void refreshNow(true);
   }, { signal });
