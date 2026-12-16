@@ -423,7 +423,8 @@ test("全仓原生控件收口回归：零 SVG 原生 title、日历无原生 ti
   assert.match(nsSrc, /child\.tagName === "OPTGROUP"[\s\S]*?if \(child\.hidden\) return;/);
   assert.match(nsSrc, /menu\.style\.maxHeight = `\$\{pos\.maxHeight\}px`/);
   assert.match(dlSrc, /menu\.style\.maxHeight = `\$\{pos\.maxHeight\}px`/);
-  assert.match(read("public/js/ui/hover-card.js"), /max-width:calc\(100vw - 24px\)/);
+  assert.match(read("public/js/ui/hover-card.js"), /qs-hover-card/);
+  assert.match(popCss, /\.qs-hover-card[\s\S]*?max-width:\s*calc\(100vw - 24px\)/);
   assert.match(read("public/js/views/exams/exam-room-inputs.js"), /select\.er-match-sel/);
   assert.match(read("public/js/ui/org-picker.js"), /select\.js-org-lvl/);
 
@@ -439,7 +440,7 @@ test("全仓原生控件收口回归：零 SVG 原生 title、日历无原生 ti
   assert.match(nsSrc, /characterData:\s*true/);
   assert.match(dlSrc, /showAllOnExact:\s*Boolean\(activeState\.showAllOnExact\)/);
   assert.match(read("public/js/ui/tooltip.js"), /label\.btn/);
-  assert.match(read("public/js/ui/menu.js"), /pop\.style\.zIndex = "1315"/);
+  assert.match(read("public/js/ui/menu.js"), /pop\.style\.zIndex = "var\(--qs-z-menu-fixed, 1315\)"/);
   assert.match(read("public/js/labs/os-mem-lab.js"), /data-qs-tip=.*aria-label=/);
 });
 

@@ -211,7 +211,7 @@ table.data-table th { color: var(--muted); font-size: 0.75rem; font-weight: 600;
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: var(--qs-z-modal, 1000);
   background: rgba(15, 23, 42, 0.5);
   backdrop-filter: blur(4px);
   display: flex;
@@ -284,7 +284,7 @@ table.data-table th { color: var(--muted); font-size: 0.75rem; font-weight: 600;
   position: fixed;
   right: 18px;
   bottom: 52px;
-  z-index: 1450;
+  z-index: var(--qs-z-toast, 1450);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -399,7 +399,7 @@ mark { background: #fef08a; color: #111827; padding: 0 2px; border-radius: 3px; 
 .ai-act-btn { border: 0; background: transparent; padding: 0; font: inherit; font-size: 0.7188rem; color: var(--muted); cursor: pointer; }
 .ai-act-btn:hover { color: var(--accent-fg); }
 .ai-input-row { flex: none; display: flex; gap: 6px; }
-.ai-input-row input { flex: 1; min-width: 0; padding: 8px 10px; font-size: 0.8125rem; }
+.ai-input-row input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { flex: 1; min-width: 0; padding: 8px 10px; font-size: 0.8125rem; }
 
 /* 外观切换菜单基础控件（扩展配色与布局见 themes.css） */
 .appearance-wrap { position: relative; }
@@ -416,7 +416,6 @@ mark { background: #fef08a; color: #111827; padding: 0 2px; border-radius: 3px; 
 }
 .accent-dot:hover { transform: scale(1.1); }
 .accent-dot.active { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
-.accent-swatch { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); display: inline-block; flex: none; }
 
 /* 通用空状态与考试组卷面板 */
 .empty-state {

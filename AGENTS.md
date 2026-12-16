@@ -20,9 +20,9 @@
 - **前端分层（`public/js/` + `public/css/`）**：
   - 入口与聚合门面：[public/index.html](./public/index.html)、[public/js/app.js](./public/js/app.js)、[public/js/api.js](./public/js/api.js)。
   - `public/js/core/`：运行内核（`http.js`、`storage.js`、`store.js`、`view-host.js`、`progress-sync.js`、`shanghai-time.js`、`router-helper.js`、`client-telemetry.js`）。
-  - `public/js/ui/`：全站单源头公共 UI 组件与底座：
+  - `public/js/ui/`：全站单源头公共 UI 组件与底座（可通过聚合出口 [index.js](./public/js/ui/index.js) 按需导入，也支持子模块直引）：
     - 浮层与接管底座：[floating.js](./public/js/ui/floating.js)（视口定位/翻转与统一收起）、[control-enhancer.js](./public/js/ui/control-enhancer.js)（原生控件接管公共底座）、[native-controls.js](./public/js/ui/native-controls.js)（启动统一挂载入口）；
-    - 容器与声明式控件原语：[surfaces.js](./public/js/ui/surfaces.js)（`qs-pane` / `qs-tabs` / 浮层互斥）、[primitives.js](./public/js/ui/primitives.js)（`qs-seg` / `qs-stat-strip` / 空状态）、[controls.js](./public/js/ui/controls.js)（开关/复选框/筛选胶囊/单选组/按钮/图标按钮/折叠块）、[menu.js](./public/js/ui/menu.js)、[dialog.js](./public/js/ui/dialog.js)、[ticker.js](./public/js/ui/ticker.js)、[icons.js](./public/js/ui/icons.js)；
+    - 容器与声明式控件原语：[surfaces.js](./public/js/ui/surfaces.js)（`qs-pane` / `qs-tabs` / 浮层互斥）、[primitives.js](./public/js/ui/primitives.js)（`qs-seg` / `qs-stat-strip` / 空状态）、[controls.js](./public/js/ui/controls.js)（开关/复选框/筛选胶囊/单选组/按钮/图标按钮/折叠块）、[menu.js](./public/js/ui/menu.js)、[dialog.js](./public/js/ui/dialog.js)（含 `createModalBackdrop` / `bindModalBackdropClose` 统一遮罩与 `Esc` 收起）、[ticker.js](./public/js/ui/ticker.js)、[icons.js](./public/js/ui/icons.js)；
     - 增强交互与工具组件：[tooltip.js](./public/js/ui/tooltip.js)、[nice-select.js](./public/js/ui/nice-select.js)、[date-picker.js](./public/js/ui/date-picker.js)、[datalist-enhance.js](./public/js/ui/datalist-enhance.js)、[search-suggest.js](./public/js/ui/search-suggest.js)、[hover-card.js](./public/js/ui/hover-card.js)、[form-validation.js](./public/js/ui/form-validation.js)、[markdown.js](./public/js/ui/markdown.js)、[org-picker.js](./public/js/ui/org-picker.js)。
   - `public/js/features/`：横切独立功能（`ai/`、`appearance/`、`easter/`、`shell/`）。
   - `public/js/labs/`：交互实验题求解与渲染引擎。
@@ -39,8 +39,8 @@
    - 页面模块放 `public/js/views/<domain>/`，在 [public/js/core/route-registry.js](./public/js/core/route-registry.js) 的 `VIEW_LOADERS` 以动态 `import()` 按需注册。
    - 视图入口首行**必须调用 `mountViewScope("<name>")`**，所有事件监听传 `{ signal }`，异步返回前校验 `signal.aborted`，定时器/副作用通过 `onCleanup` 注册。
    - **单源头 UI 控件与样式硬约束（必循，部分由 `npm run check` 静态门禁强拦截）**：
-     - 新增表单、弹窗、工具栏、下拉菜单、日期选择或悬浮提示时，**必须复用 `public/js/ui/` 单源头原语与 `ui-controls.css` / `ui-popovers.css` / `ui-kit.css` 样式变体**（开关/复选框/筛选胶囊/单选组/按钮/折叠块优先调用 `controls.js`，浮层定位与收起统一复用 `floating.js`，容器/页签/分段条复用 `surfaces.js` / `primitives.js` / `menu.js` / `dialog.js`）。
-     - **严禁私造重复的 checkbox / radio / switch / select / date / tooltip 样式**，严禁使用 `accent-color`，严禁在 `ui-controls.css` 之外重复声明 `::-webkit-details-marker`，严禁在业务 CSS 中编写未排除 `:not([type="checkbox"]):not([type="radio"]):not([type="range"])` 的裸 `input` 样式规则。
+     - 新增表单、弹窗、工具栏、下拉菜单、日期选择或悬浮提示时，**必须复用 `public/js/ui/` 单源头原语（可经 `ui/index.js` 聚合导入）与 `ui-controls.css` / `ui-popovers.css` / `ui-kit.css` 样式变体**（开关/复选框/筛选胶囊/单选组/按钮/折叠块统一调用 `controls.js`，禁止在 `controls.js` 之外手写 `<input type="checkbox|radio">`（`[UI_RAW_CHECKBOX_RADIO]` 强拦截）；自定义模态遮罩统一调用 `dialog.js` 的 `createModalBackdrop` / `bindModalBackdropClose`（持久复用静态遮罩传 `{ reusable: true }`），严禁绕过直接赋值 `._closeModal`（`[UI_RAW_MODAL_CLOSE]` 强拦截）、私写 `Escape` 监听或无 `mousedown` 校验的遮罩 `click`；浮层定位与收起统一复用 `floating.js`，层级严格引用 `ui-tokens.css` 的 `--qs-z-*` 阶梯）。
+     - **严禁私造重复的 checkbox / radio / switch / range / select / date / tooltip 样式**，严禁使用 `accent-color`，严禁在 `ui-controls.css` 之外重复声明 `::-webkit-details-marker` 或滑动条轨道/滑块伪元素（`[CSS_DUPLICATE_RANGE]`），严禁在业务 CSS 中编写未排除 `:not([type="checkbox"]):not([type="radio"]):not([type="range"])` 的裸 `input` 样式规则（含带容器前缀的 `.foo input`）。
      - **纯图标 / 纯符号按钮必须携带中文 `title`（或经 `renderIconBtnHtml` 传入 `title`/`tip`）**，以自动接入 `tooltip.js` 即时气泡与读屏无障碍标签（静态 `.qs-btn--icon` 模板由 `repo-ui-checks.mjs` `[UI_ICON_BTN_TITLE]` 强制拦截）；原生 `<select>`、`<input type="date|datetime-local">`、`<input list>` 与表单校验已由 `native-controls.js` 自动接管，无需各页面重复实现。
    - 所有浏览器本地存储与会话存储读写**必须经由 [public/js/core/storage.js](./public/js/core/storage.js)**，禁止业务模块直调 `localStorage` / `sessionStorage`。
 

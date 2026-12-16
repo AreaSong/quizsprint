@@ -1,5 +1,6 @@
 import { apiRequest, escapeHtml, LETTERS, showToast, TYPE_LABELS } from "../../api.js";
 import { LAB_KIND_META, parseLabSpec } from "../../labs/lab-grader.js";
+import { bindModalBackdropClose } from "../../ui/dialog.js";
 import { renderInlineMarkdown, renderRichMarkdown } from "../../ui/markdown.js";
 
 const fileToDataUrl = (file) => new Promise((resolve, reject) => {
@@ -165,7 +166,6 @@ export const openQuestionEditorModal = (modal, { bankId, item, cloneFrom = null,
   const chapterPool = [...new Set(chapters.filter(Boolean))];
   const mc = new AbortController();
   const sig = mc.signal;
-  viewSignal?.addEventListener("abort", () => mc.abort(), { once: true });
 
   let previewOn = false;
   modal.hidden = false;
@@ -187,11 +187,9 @@ export const openQuestionEditorModal = (modal, { bankId, item, cloneFrom = null,
   const uploader = createEditorImageUploader(modal, images, answerImages, sig);
   syncTypeHint();
 
-  const closeModal = () => { mc.abort(); modal.hidden = true; modal.innerHTML = ""; };
+  const closeModal = bindModalBackdropClose(modal, () => { mc.abort(); modal.hidden = true; modal.innerHTML = ""; }, { signal: viewSignal });
   modal.querySelector("#ed-close").addEventListener("click", closeModal, { signal: sig });
   modal.querySelector("#ed-cancel").addEventListener("click", closeModal, { signal: sig });
-  modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); }, { signal: sig });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); closeModal(); } }, { signal: sig });
   modal.querySelector("#ed-type").addEventListener("change", syncTypeHint, { signal: sig });
   modal.querySelector("#ed-lab-apply-tpl").addEventListener("click", () => {
     const k = labKindSel.value;

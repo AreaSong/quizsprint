@@ -1,5 +1,6 @@
 import { BANK_CATEGORIES, escapeHtml, getBankPracticeState } from "../../api.js";
 import { formatShanghaiDateTime, shanghaiToday } from "../../core/shanghai-time.js";
+import { renderIconBtnHtml } from "../../ui/controls.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderActionMenuHtml } from "../../ui/menu.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
@@ -134,7 +135,7 @@ export const renderBanksTickerHtml = ({ upcomingExams = [], examNotices = [], is
     rightParts.push('<button type="button" id="banks-go-exams" class="qs-btn qs-btn--soft qs-btn--sm">考场 →</button>');
   }
   if (isAdmin) {
-    rightParts.push(`<button type="button" id="btn-edit-exam-notices" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon" title="编辑考试安排">${iconSvg("settings", 14)}</button>`);
+    rightParts.push(renderIconBtnHtml({ id: "btn-edit-exam-notices", icon: "settings", title: "编辑考试安排" }));
   }
   return renderTickerHtml({
     id: "banks-notice-ticker",

@@ -2,6 +2,7 @@
  * 安全中心顶部极简「24h 安全态势摘要条」与「6 项站点安全基线体检」组件。
  */
 import { apiRequest, escapeHtml } from "../../api.js";
+import { createModalBackdrop } from "../../ui/dialog.js";
 import { openSecurityRelationModal } from "./security-relation-modal.js";
 
 export const renderBaselineItemsHtml = (baseline = { score: 0, items: [] }) => {
@@ -39,18 +40,16 @@ export const renderBaselineItemsHtml = (baseline = { score: 0, items: [] }) => {
 };
 
 const openBaselineAuditModal = (baseline, { onSwitchTab, onNavigate } = {}) => {
-  const modal = document.createElement("div");
-  modal.className = "modal-backdrop";
-  const close = () => modal.remove();
-  modal._closeModal = close;
-  modal.innerHTML = `
+  const { backdrop: modal, close } = createModalBackdrop({
+    html: `
     <div class="modal-card modal-shell" style="max-width:740px;">
       <div class="modal-head">
         <h3>站点安全基线体检报告</h3>
         <button type="button" class="btn ghost tiny" data-modal-close>关闭</button>
       </div>
       <div class="modal-body">${renderBaselineItemsHtml(baseline)}</div>
-    </div>`;
+    </div>`
+  });
   modal.addEventListener("click", (e) => {
     const goBtn = e.target.closest(".js-sec-base-go");
     if (goBtn) {
@@ -59,9 +58,8 @@ const openBaselineAuditModal = (baseline, { onSwitchTab, onNavigate } = {}) => {
       else if (goBtn.dataset.secTab) onSwitchTab?.(goBtn.dataset.secTab);
       return;
     }
-    if (e.target === modal || e.target.closest("[data-modal-close]")) close();
+    if (e.target.closest("[data-modal-close]")) close();
   });
-  document.body.appendChild(modal);
 };
 
 export const mountSecurityPostureBar = (host, { signal, onSwitchTab, onNavigate, onRefreshCurrent } = {}) => {

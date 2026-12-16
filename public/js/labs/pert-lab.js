@@ -1,4 +1,5 @@
 import { escapeHtml } from "../api.js";
+import { renderCheckboxHtml } from "../ui/controls.js";
 import { resolvePertGraph } from "./lab-grader.js";
 import { generateRandomPertGraph, gradePertAttempt, PERT_PRESETS, solvePertNetwork } from "./pert-core.js";
 
@@ -114,7 +115,7 @@ const buildQuickTablesHtml = (graph, sol, state, readOnly = false, tabbed = fals
         <td>${escapeHtml(String(e.from))}→${escapeHtml(String(e.to))}${e.dummy ? "<span class=\"muted-text\">(虚)</span>" : ""}</td>
         <td>${isQuiz ? dur : `<input type="number" min="0" max="99" class="pert-mini-in" data-s-dur="${eid}" value="${dur}" ${e.dummy ? "disabled" : ""}>`}</td>
         <td>${isQuiz ? `<input type="number" class="pert-mini-in ${tfCls}" data-q-edge="${eid}" value="${escapeHtml(u.tf ?? "")}" placeholder="?" ${disAttr}>` : eSol.tf}</td>
-        <td>${isQuiz ? `<input type="checkbox" data-q-crit="${eid}" aria-label="标记活动 ${eid} 为关键路径" ${state.userCrit.has(e.id) ? "checked" : ""} ${disAttr}>` : (eSol.critical ? "✓" : "·")}</td>
+        <td>${isQuiz ? renderCheckboxHtml({ bare: true, checked: state.userCrit.has(e.id), disabled: readOnly, ariaLabel: `标记活动 ${e.id} 为关键路径`, attrs: { "data-q-crit": e.id } }) : (eSol.critical ? "✓" : "·")}</td>
       </tr>
     `;
   }).join("");
@@ -186,7 +187,7 @@ const buildFloatEditorHtml = (graph, state, readOnly) => {
       <div class="pert-float-head"><span>活动 ${escapeHtml(String(e.from))}→${escapeHtml(String(e.to))}（工期 ${escapeHtml(String(e.duration))}）</span><button type="button" id="pert-fl-close" class="btn ghost tiny" title="关闭编辑浮窗" aria-label="关闭编辑浮窗" style="padding:0 5px;">×</button></div>
       <div class="row-gap">
         <label>TF <input id="pert-fl-tf" type="number" class="pert-mini-in" value="${escapeHtml(u.tf ?? "")}" placeholder="?"></label>
-        <label><input id="pert-fl-crit" type="checkbox" ${state.userCrit.has(e.id) ? "checked" : ""}>关键路径</label>
+        ${renderCheckboxHtml({ id: "pert-fl-crit", label: "关键路径", checked: state.userCrit.has(e.id) })}
       </div>
     </div>
   `;

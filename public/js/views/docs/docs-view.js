@@ -2,6 +2,7 @@ import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { parseHashLocation } from "../../core/router-helper.js";
 import { VALID_ROUTES } from "../../core/route-registry.js";
 import { mountViewScope } from "../../core/view-host.js";
+import { renderDisclosureHtml } from "../../ui/controls.js";
 import { iconSvg } from "../../ui/icons.js";
 import { highlightDocsTerm, renderDocsMarkdown, searchDocsIndex } from "./docs-markdown.js";
 
@@ -17,23 +18,23 @@ const TIER_LABEL = Object.freeze({
   public: { label: "公开文档", cls: "" }
 });
 
-const buildTreeHtml = (sections = []) => sections.map((sec) => `
-  <details class="docs-nav-group" open>
-    <summary class="docs-nav-group-head">
-      <span class="docs-nav-group-title">${escapeHtml(sec.title)}</span>
-      ${sec.badge ? `<span class="docs-sec-badge">${escapeHtml(sec.badge)}</span>` : ""}
-      <span class="docs-nav-chev">${iconSvg("chevronRight", 13)}</span>
-    </summary>
-    <div class="docs-nav-list">
-      ${(sec.pages || []).map((p) => `
-        <button type="button" class="docs-nav-item js-doc-nav" data-slug="${escapeHtml(p.slug)}">
-          <span class="docs-nav-txt">${escapeHtml(p.title)}</span>
-          ${p.role === "super_admin" ? '<span class="docs-role-dot is-super" title="仅超级管理员可见"></span>' : (p.role === "scoped_admin" ? '<span class="docs-role-dot is-scoped" title="分级与超级管理员可见"></span>' : "")}
-        </button>
-      `).join("")}
-    </div>
-  </details>
-`).join("");
+const buildTreeHtml = (sections = []) => sections.map((sec) => renderDisclosureHtml({
+  className: "docs-nav-group",
+  summaryClass: "docs-nav-group-head",
+  bodyClass: "docs-nav-list",
+  open: true,
+  summaryHtml: `
+    <span class="docs-nav-group-title">${escapeHtml(sec.title)}</span>
+    ${sec.badge ? `<span class="docs-sec-badge">${escapeHtml(sec.badge)}</span>` : ""}
+    <span class="docs-nav-chev">${iconSvg("chevronRight", 13)}</span>
+  `,
+  bodyHtml: (sec.pages || []).map((p) => `
+    <button type="button" class="docs-nav-item js-doc-nav" data-slug="${escapeHtml(p.slug)}">
+      <span class="docs-nav-txt">${escapeHtml(p.title)}</span>
+      ${p.role === "super_admin" ? '<span class="docs-role-dot is-super" title="仅超级管理员可见"></span>' : (p.role === "scoped_admin" ? '<span class="docs-role-dot is-scoped" title="分级与超级管理员可见"></span>' : "")}
+    </button>
+  `).join("")
+})).join("");
 
 const buildTocHtml = (toc = []) => {
   if (!toc.length) return '<div class="muted-text" style="font-size:0.75rem;">本页无二级大纲</div>';

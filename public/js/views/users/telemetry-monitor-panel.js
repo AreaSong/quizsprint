@@ -6,7 +6,7 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { renderSwitchHtml } from "../../ui/controls.js";
-import { openConfirmDialog } from "../../ui/dialog.js";
+import { createModalBackdrop, openConfirmDialog } from "../../ui/dialog.js";
 import { attachSearchSuggest } from "../../ui/search-suggest.js";
 import { formatClientNetGrade } from "./device-profile-helpers.js";
 import { createTelemetrySuggestLoader } from "./security-search-helpers.js";
@@ -122,11 +122,8 @@ const buildHealthBriefMarkdown = (ov) => {
 
 const openErrorDetailModal = (err) => {
   const [kLabel, kCls] = KIND_LABELS[err.kind] || ["运行异常", "qs-tag--bad"];
-  const modal = document.createElement("div");
-  modal.className = "modal-backdrop";
-  const close = () => modal.remove();
-  modal._closeModal = close;
-  modal.innerHTML = `
+  const { backdrop: modal, close } = createModalBackdrop({
+    html: `
     <div class="modal-card modal-shell" style="max-width:680px;">
       <div class="modal-head">
         <h3><span class="qs-tag ${kCls}" style="margin-right:6px;">${escapeHtml(kLabel)}</span>前端静默异常详情</h3>
@@ -147,15 +144,15 @@ const openErrorDetailModal = (err) => {
         ${err.source ? `<div class="muted-text" style="font-size:0.78rem;">来源文件：<code>${escapeHtml(`${err.source}${err.line ? `:${err.line}${err.col ? `:${err.col}` : ""}` : ""}`)}</code></div>` : ""}
         <div><strong>堆栈片段（已自动脱敏去参）</strong><pre class="dp-preview-box mono" style="margin-top:4px;white-space:pre-wrap;word-break:break-all;">${escapeHtml(err.stack || "浏览器未提供堆栈信息（可能是静态资源失败或跨域脚本异常）")}</pre></div>
       </div>
-    </div>`;
+    </div>`
+  });
   modal.addEventListener("click", (e) => {
     if (e.target.closest(".js-err-copy-ai")) {
       copyTextSafe(buildSingleErrorAiPrompt(err), "已复制 AI 修复提示词，可直接发给 AI");
       return;
     }
-    if (e.target === modal || e.target.closest("[data-modal-close]")) close();
+    if (e.target.closest("[data-modal-close]")) close();
   });
-  document.body.appendChild(modal);
 };
 
 const openServerErrorsQuickModal = async (signal) => {
@@ -168,10 +165,6 @@ const openServerErrorsQuickModal = async (signal) => {
     return;
   }
   if (signal?.aborted) return;
-  const modal = document.createElement("div");
-  modal.className = "modal-backdrop";
-  const close = () => modal.remove();
-  modal._closeModal = close;
   const bodyHtml = rows.length ? rows.map((r, idx) => `
     <div class="dp-preview-box" style="margin-bottom:8px;">
       <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:6px;">
@@ -184,14 +177,17 @@ const openServerErrorsQuickModal = async (signal) => {
       <div style="margin-top:4px;font-weight:600;">${escapeHtml(r.message || "服务内部错误")}</div>
       ${r.stack ? `<pre class="mono muted-text" style="margin:4px 0 0;font-size:0.72rem;white-space:pre-wrap;word-break:break-all;">${escapeHtml(String(r.stack).slice(0, 600))}</pre>` : ""}
     </div>`).join("") : `<div class="tm-health-ok-bar">✓ 服务端当前内存异常缓冲为空，暂无 500 级错误堆栈。</div>`;
-  modal.innerHTML = `
+  const { backdrop: modal, close } = createModalBackdrop({
+    signal,
+    html: `
     <div class="modal-card modal-shell" style="max-width:760px;">
       <div class="modal-head">
         <h3>服务端最近异常堆栈（X-Request-Id · 共 ${rows.length} 条）</h3>
         <button type="button" class="btn ghost tiny" data-modal-close>关闭</button>
       </div>
       <div class="modal-body" style="max-height:70vh;overflow:auto;">${bodyHtml}</div>
-    </div>`;
+    </div>`
+  });
   modal.addEventListener("click", (e) => {
     const cBtn = e.target.closest(".js-srv-copy-ai");
     if (cBtn) {
@@ -199,9 +195,8 @@ const openServerErrorsQuickModal = async (signal) => {
       if (row) copyTextSafe(buildServerErrorAiPrompt(row), "已复制服务端报错 AI 修复提示词");
       return;
     }
-    if (e.target === modal || e.target.closest("[data-modal-close]")) close();
+    if (e.target.closest("[data-modal-close]")) close();
   });
-  document.body.appendChild(modal);
 };
 
 const renderKpiCardsHtml = (ov) => {

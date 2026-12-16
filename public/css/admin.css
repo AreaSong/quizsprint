@@ -268,7 +268,7 @@
 .search-input-wrap { position: relative; flex: 1; min-width: 240px; display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 8px 0 11px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line-strong); transition: border-color .15s ease, box-shadow .15s ease; }
 .search-input-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
 .search-input-ico { color: var(--muted); display: inline-flex; flex: none; }
-.search-input-wrap input { flex: 1; min-width: 0; border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; height: 100%; font-size: 0.875rem; color: var(--ink); outline: none; }
+.search-input-wrap input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { flex: 1; min-width: 0; border: 0 !important; background: transparent !important; box-shadow: none !important; padding: 0 !important; height: 100%; font-size: 0.875rem; color: var(--ink); outline: none; }
 .search-kbd-hint { font-size: 0.7rem; font-family: inherit; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line); background: var(--surface-soft); color: var(--muted); }
 .search-bar-btns { display: flex; align-items: center; gap: 6px; flex: none; }
 .search-filter-selects { display: flex; align-items: center; gap: 6px; flex: none; }

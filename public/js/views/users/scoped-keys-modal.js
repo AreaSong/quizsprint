@@ -1,19 +1,8 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { renderCheckChipHtml } from "../../ui/controls.js";
-import { openConfirmDialog } from "../../ui/dialog.js";
+import { createModalBackdrop, openConfirmDialog } from "../../ui/dialog.js";
 import { mountOrgTreeMultiPicker } from "../../ui/org-picker.js";
 import { openApiKeyLogsModal } from "./api-key-logs-modal.js";
-
-const createModalBox = () => {
-  const backdrop = document.createElement("div");
-  backdrop.className = "modal-backdrop";
-  const close = () => { document.removeEventListener("keydown", onEsc); backdrop.remove(); };
-  const onEsc = (e) => { if (e.key === "Escape") close(); };
-  document.addEventListener("keydown", onEsc);
-  backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
-  document.body.appendChild(backdrop);
-  return { backdrop, close };
-};
 
 const renderScopeCheckboxes = (scopes, selectedSet, tier) => {
   const grouped = new Map();
@@ -82,7 +71,7 @@ const renderKeysRows = (keys) => {
 
 /** 多层级分级 API Key 管理弹窗（支持研发协作 L1 / 组织分级 L2、预设模板、方法锁、TTL、IP 白名单、权限预览与平滑轮换） */
 export const openScopedKeysModal = async (units = []) => {
-  const { backdrop, close } = createModalBox();
+  const { backdrop, close } = createModalBackdrop();
   let orgUnits = units;
   let keys = [];
   let meta = { isSuperAdmin: false, tiers: [], scopes: [], presets: [] };

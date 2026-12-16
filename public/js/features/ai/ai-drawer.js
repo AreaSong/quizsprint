@@ -1,5 +1,6 @@
 import { escapeHtml, showToast } from "../../api.js";
 import { aiStreamRequest } from "../../api-ext.js";
+import { bindModalBackdropClose } from "../../ui/dialog.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
 
 let drawerEl = null;
@@ -43,14 +44,12 @@ const ensureDrawer = () => {
   `;
   document.body.appendChild(drawerEl);
 
-  const closeDrawer = () => {
+  const closeDrawer = bindModalBackdropClose(drawerEl, () => {
     activeAbort?.abort();
     activeAbort = null;
     drawerEl.hidden = true;
-  };
-  drawerEl._closeModal = closeDrawer;
+  }, { reusable: true });
   drawerEl.querySelector("#aid-close").addEventListener("click", closeDrawer);
-  drawerEl.addEventListener("click", (e) => { if (e.target === drawerEl) closeDrawer(); });
   drawerEl.querySelector("#aid-clear").addEventListener("click", () => {
     activeAbort?.abort();
     drawerMessages = [];

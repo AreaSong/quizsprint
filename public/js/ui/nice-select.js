@@ -105,46 +105,37 @@ const commitOption = (sel, opt) => {
   }
 };
 
-const openMenu = (sel, btn) => {
-  if (activeState?.sel === sel) return closeMenu();
-  closeMenu();
-  if (sel.disabled || !sel.options.length) return;
-
-  const menu = document.createElement("div");
-  menu.className = "dropdown-menu qs-select-menu";
-  menu.setAttribute("role", "listbox");
-  const items = [];
-
-  const appendOpt = (opt, groupDisabled = false) => {
-    if (opt.hidden) return;
-    const isDisabled = Boolean(opt.disabled || groupDisabled);
-    const item = document.createElement("button");
-    item.type = "button";
-    item.className = `dropdown-item qs-select-option${opt.selected ? " is-selected" : ""}`;
-    item.disabled = isDisabled;
-    item.setAttribute("role", "option");
-    item.setAttribute("aria-selected", opt.selected ? "true" : "false");
-    const text = document.createElement("span");
-    text.textContent = opt.textContent.trim();
-    item.appendChild(text);
-    const optTip = opt.dataset?.qsTip || opt.getAttribute("title") || "";
-    if (optTip) item.dataset.qsTip = optTip;
-    if (opt.selected) item.insertAdjacentHTML("beforeend", CHECK_SVG);
-    if (!isDisabled) {
-      const idx = items.length;
-      items.push({ el: item, opt });
-      item.addEventListener("mouseenter", () => {
-        if (activeState) { activeState.activeIdx = idx; syncActiveOption(); }
-      });
-    }
-    item.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      commitOption(sel, opt);
+const appendSelectOption = (menu, sel, items, opt, groupDisabled = false) => {
+  if (opt.hidden) return;
+  const isDisabled = Boolean(opt.disabled || groupDisabled);
+  const item = document.createElement("button");
+  item.type = "button";
+  item.className = `dropdown-item qs-select-option${opt.selected ? " is-selected" : ""}`;
+  item.disabled = isDisabled;
+  item.setAttribute("role", "option");
+  item.setAttribute("aria-selected", opt.selected ? "true" : "false");
+  const text = document.createElement("span");
+  text.textContent = opt.textContent.trim();
+  item.appendChild(text);
+  const optTip = opt.dataset?.qsTip || opt.getAttribute("title") || "";
+  if (optTip) item.dataset.qsTip = optTip;
+  if (opt.selected) item.insertAdjacentHTML("beforeend", CHECK_SVG);
+  if (!isDisabled) {
+    const idx = items.length;
+    items.push({ el: item, opt });
+    item.addEventListener("mouseenter", () => {
+      if (activeState) { activeState.activeIdx = idx; syncActiveOption(); }
     });
-    menu.appendChild(item);
-  };
+  }
+  item.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    commitOption(sel, opt);
+  });
+  menu.appendChild(item);
+};
 
+const populateSelectMenu = (menu, sel, items) => {
   [...sel.children].forEach((child) => {
     if (child.tagName === "OPTGROUP") {
       if (child.hidden) return;
@@ -155,11 +146,23 @@ const openMenu = (sel, btn) => {
         grp.textContent = child.label;
         menu.appendChild(grp);
       }
-      [...child.children].forEach((o) => { if (o.tagName === "OPTION") appendOpt(o, grpDis); });
+      [...child.children].forEach((o) => { if (o.tagName === "OPTION") appendSelectOption(menu, sel, items, o, grpDis); });
     } else if (child.tagName === "OPTION") {
-      appendOpt(child);
+      appendSelectOption(menu, sel, items, child);
     }
   });
+};
+
+const openMenu = (sel, btn) => {
+  if (activeState?.sel === sel) return closeMenu();
+  closeMenu();
+  if (sel.disabled || !sel.options.length) return;
+
+  const menu = document.createElement("div");
+  menu.className = "dropdown-menu qs-select-menu";
+  menu.setAttribute("role", "listbox");
+  const items = [];
+  populateSelectMenu(menu, sel, items);
 
   notifyPopoverOpen(menu, btn);
   document.body.appendChild(menu);

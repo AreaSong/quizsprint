@@ -1,5 +1,6 @@
 import { escapeHtml, getBankPracticeState, LETTERS, TYPE_LABELS } from "../../api.js";
 import { describeLabSpec } from "../../labs/lab-grader.js";
+import { renderIconBtnHtml } from "../../ui/controls.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderRichMarkdown, stripInlineImages } from "../../ui/markdown.js";
 
@@ -134,7 +135,7 @@ export const renderSearchItemHtml = (item, q, idx, { isAdmin, isLoggedIn, autoOp
         </div>
         <div class="search-sum-right">
           ${previewText ? `<span class="search-ans-preview" title="${escapeHtml(ansText)}">${escapeHtml(previewText)}</span>` : ""}
-          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon js-copy-ans" data-idx="${idx}" title="复制答案">${iconSvg("copy", 13)}</button>
+          ${renderIconBtnHtml({ icon: "copy", iconSize: 13, className: "js-copy-ans", title: "复制答案", attrs: { "data-idx": idx } })}
           <span class="search-chevron">${iconSvg("chevronRight", 14)}</span>
         </div>
       </summary>

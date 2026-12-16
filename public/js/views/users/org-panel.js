@@ -1,7 +1,7 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { storageGet, storageSet } from "../../core/storage.js";
 import { renderCheckboxHtml } from "../../ui/controls.js";
-import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+import { createModalBackdrop, openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { buildOrgHierarchy, ORG_TYPE_BADGE } from "../../ui/org-picker.js";
 import { createOrgGraphState, mountOrgGraphView } from "./org-graph-canvas.js";
 import { openOrgBatchModal, openOrgMembersModal, openScopedKeysModal } from "./org-modals.js";
@@ -21,8 +21,7 @@ const NEXT_CHILD_TYPES = {
 };
 
 const openManagersModal = async (unit, candidates, onSaved) => {
-  const backdrop = document.createElement("div");
-  backdrop.className = "modal-backdrop";
+  const { backdrop, close } = createModalBackdrop();
   const selected = new Set((unit.managers || []).map((m) => m.id));
   const merged = [...candidates];
   for (const m of (unit.managers || [])) {
@@ -66,8 +65,6 @@ const openManagersModal = async (unit, candidates, onSaved) => {
         </div>
       </div>
     `;
-    const close = () => backdrop.remove();
-    backdrop._closeModal = close;
     backdrop.querySelector("#om-close").addEventListener("click", close);
     backdrop.querySelector("#om-cancel").addEventListener("click", close);
     backdrop.querySelector("#om-kw").addEventListener("input", (e) => {
@@ -101,7 +98,6 @@ const openManagersModal = async (unit, candidates, onSaved) => {
       } catch (err) { showToast(err.message, "bad"); }
     });
   };
-  document.body.appendChild(backdrop);
   renderBody();
 };
 

@@ -1,7 +1,7 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
 import { buildHashForRoute } from "../../core/router-helper.js";
 import { mountViewScope } from "../../core/view-host.js";
-import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+import { createModalBackdrop, openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { bindActionMenus } from "../../ui/menu.js";
 import { buildOrgSelectOptions, mountCascadeOrgFilter } from "../../ui/org-picker.js";
@@ -20,11 +20,7 @@ import {
 } from "./users-helpers.js";
 
 const showResetReceipt = (res) => {
-  const backdrop = document.createElement("div");
-  backdrop.className = "modal-backdrop";
-  document.body.appendChild(backdrop);
-  const close = () => backdrop.remove();
-  backdrop._closeModal = close;
+  const { backdrop, close } = createModalBackdrop();
   renderAccountsReceiptModal(backdrop, res, close, "批量重置密码回执（请及时保存）");
 };
 

@@ -86,7 +86,7 @@
     max-height: 220px;
   }
   .multi-blank-row { gap: 6px; }
-  .multi-blank-row input,
+  .multi-blank-row input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
   #fill-input { min-width: 0; width: 100%; }
 
   .question-box { padding: 12px 13px; border-radius: 11px; }
@@ -102,8 +102,9 @@
   .answer-box .row-gap .btn.tiny,
   .answer-box .row-gap .qs-btn { padding: 0 6px; font-size: 0.75rem; gap: 3px; }
 
+  /* WHY: bottom 偏移由 mobile.css 统一维护（常规 76px 避让 Liquid Glass 悬浮底栏，专注/沉浸模式归 0） */
   .practice-nav-footer {
-    position: fixed; left: 0; right: 0; bottom: calc(43px + env(safe-area-inset-bottom)); z-index: 44;
+    position: fixed; left: 0; right: 0; z-index: 44;
     display: flex; flex-wrap: nowrap !important; align-items: center; justify-content: space-between; gap: 6px;
     background: var(--surface);
     border-top: 1px solid var(--line);
@@ -184,7 +185,7 @@
   .rk-subbar > .row-gap > .row-gap:first-child { width: 100%; align-items: center; }
   .rk-subbar .qs-seg-btn { padding: 4px 8px; font-size: 0.76rem; }
   .rk-search-wrap { flex: 1 1 100%; width: 100% !important; max-width: none !important; }
-  .rk-search-wrap input { width: 100%; }
+  .rk-search-wrap input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { width: 100%; }
   /* 考试走势图 SVG 保持清晰可读尺寸并支持平滑横滑 */
   .stats-chart-block .stats-svg-scroll,
   .stats-exam-chart-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }

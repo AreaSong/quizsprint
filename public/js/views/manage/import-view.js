@@ -1,7 +1,7 @@
 import { CLEAN_TOOLS, parseExamTextDetailed, SAMPLE_TEXT } from "../../../exam-parse.js";
 import { aiRequest, apiRequest, escapeHtml, LETTERS, showToast } from "../../api.js";
 import { mountViewScope } from "../../core/view-host.js";
-import { openFormDialog } from "../../ui/dialog.js";
+import { bindModalBackdropClose, openFormDialog } from "../../ui/dialog.js";
 import { bindActionMenus } from "../../ui/menu.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
@@ -323,14 +323,15 @@ export const renderImportView = (container, ctx) => {
     }
   }, { signal });
 
-  const closeGuide = () => { if (guideModal) { guideModal.hidden = true; guideModal.innerHTML = ""; } };
+  const closeGuideDom = () => { if (guideModal) { guideModal.hidden = true; guideModal.innerHTML = ""; } };
+  let closeGuide = closeGuideDom;
   container.querySelector("#imp-guide")?.addEventListener("click", () => {
     if (!guideModal) return;
     guideModal.innerHTML = buildImportGuideModalHtml();
     guideModal.hidden = false;
+    closeGuide = bindModalBackdropClose(guideModal, closeGuideDom, { signal });
   }, { signal });
-  guideModal?.addEventListener("click", (e) => { if (e.target === guideModal || e.target.closest("[data-modal-close]")) closeGuide(); }, { signal });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && guideModal && !guideModal.hidden) closeGuide(); }, { signal });
+  guideModal?.addEventListener("click", (e) => { if (e.target.closest("[data-modal-close]")) closeGuide(); }, { signal });
 
   textarea.addEventListener("input", () => { hideResultBar(); sourceMode = "text"; sourceMeta = null; renderPreview(); }, { signal });
   chapterEl.addEventListener("input", () => renderPreview(), { signal });

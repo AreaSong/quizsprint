@@ -285,7 +285,7 @@ label.switch-row { cursor: pointer; user-select: none; }
   user-select: none;
 }
 .qs-radio-opt.is-disabled { opacity: 0.5; cursor: not-allowed; }
-.qs-radio-group--chip .qs-radio-opt {
+:where(.qs-radio-group--chip .qs-radio-opt) {
   padding: 5px 10px;
   border-radius: 8px;
   border: 1px solid var(--line);
@@ -364,8 +364,8 @@ details > summary::marker { content: ""; display: none; }
 :where(details[open]:not(.q-table-details) > summary:not(.cl-tl-sum):not(.qti-more-sum):not(.search-summary):not(.docs-nav-group-head))::before {
   transform: rotate(45deg);
 }
-.qs-disclosure-sum { cursor: pointer; font-size: 0.8125rem; font-weight: 600; color: var(--ink); user-select: none; }
-.qs-disclosure-body { padding-top: 8px; }
+:where(.qs-disclosure-sum) { cursor: pointer; font-size: 0.8125rem; font-weight: 600; color: var(--ink); user-select: none; }
+:where(.qs-disclosure-body) { padding-top: 8px; }
 
 /* 8. 深浅主题自动填充去白底、双轴滚动条角落透明化、自研表单校验红框 */
 input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:active,

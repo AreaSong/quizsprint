@@ -1,12 +1,7 @@
+import { escapeHtml } from "../../api.js";
 import { shanghaiNowParts } from "../../core/shanghai-time.js";
 import { iconSvg } from "../../ui/icons.js";
 import { attachSearchSuggest } from "../../ui/search-suggest.js";
-
-const escapeHtml = (value) => String(value ?? "")
-  .replace(/&/g, "&amp;")
-  .replace(/</g, "&lt;")
-  .replace(/>/g, "&gt;")
-  .replace(/"/g, "&quot;");
 
 const SAMPLE_Q = '{"title":"示例题目","type":"0","options":["A1","B1"],"answers":["A1"]}';
 

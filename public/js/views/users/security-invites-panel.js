@@ -1,5 +1,6 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime, formatShanghaiIso, shanghaiWallToIso } from "../../core/shanghai-time.js";
+import { renderIconBtnHtml } from "../../ui/controls.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { buildOrgSelectOptionsHtml, fetchOrgsTree } from "../../ui/org-picker.js";
@@ -101,7 +102,7 @@ const buildRegGateCardHtml = (regPolicy) => {
           </div>
           <span id="reg-invite-wrap" class="row-gap" style="gap:4px;" ${mode === "invite" ? "" : "hidden"}>
             <input id="reg-invite-code" value="${escapeHtml(regPolicy?.inviteCode || "")}" placeholder="通用主码（可选）" title="留空则仅凭下方班级邀请码注册" style="width:146px;height:30px;padding:0 8px;font-size:0.8125rem;">
-            <button type="button" id="reg-copy-invite" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon" title="复制通用主码">${iconSvg("copy", 13)}</button>
+            ${renderIconBtnHtml({ id: "reg-copy-invite", icon: "copy", iconSize: 13, title: "复制通用主码" })}
             <button type="button" id="reg-gen-invite" class="qs-btn qs-btn--ghost qs-btn--sm">随机</button>
           </span>
           <button type="button" id="reg-save-btn" class="qs-btn qs-btn--secondary qs-btn--sm">已生效</button>

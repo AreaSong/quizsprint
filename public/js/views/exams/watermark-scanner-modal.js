@@ -2,6 +2,7 @@ import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { decodeBlindWatermarkFromRgba } from "../../core/blind-watermark.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { renderCheckChipHtml } from "../../ui/controls.js";
+import { bindModalBackdropClose } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 
 const renderTraceResultHtml = (decoded, trace, lookupErr = "") => {
@@ -202,15 +203,14 @@ export const openWatermarkRevealDialog = (modalEl = document.getElementById("sit
 
   const ac = new AbortController();
   const { signal } = ac;
-  const close = () => { modalEl.hidden = true; ac.abort(); };
+  const close = bindModalBackdropClose(modalEl, () => { modalEl.hidden = true; ac.abort(); });
   document.addEventListener("paste", (e) => {
     if (modalEl.hidden) return;
     const item = [...(e.clipboardData?.items || [])].find((it) => it.type.startsWith("image/"));
     if (item) loadBlob(item.getAsFile());
   }, { signal });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modalEl.hidden) close(); }, { signal });
   modalEl.addEventListener("click", (e) => {
-    if (e.target === modalEl || e.target.closest("[data-modal-close]")) return close();
+    if (e.target.closest("[data-modal-close]")) return close();
     const tabBtn = e.target.closest("[data-wm-tab]");
     if (tabBtn) return setTab(tabBtn.dataset.wmTab);
     if (e.target.closest(".js-wm-go-visual")) return setTab("visual");

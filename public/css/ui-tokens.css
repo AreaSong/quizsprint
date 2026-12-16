@@ -47,9 +47,19 @@
   --qs-ticker-h: 36px;
   --qs-ticker-speed: 34s;
 
-  /* 阴影与层级（静态内联菜单默认 54；fixed 浮层由 ui-popovers.css 统一按 1315~1420 阶梯管理） */
+  /* 阴影与全站层级阶梯（单源头管理，严禁在业务 CSS/JS 随意突破区间） */
   --qs-shadow-pop: var(--shadow-lg);
   --qs-z-menu: 54;
+  --qs-z-popover-panel: 960;
+  --qs-z-modal: 1000;
+  --qs-z-lightbox: 1200;
+  --qs-z-menu-fixed: 1315;
+  --qs-z-select: 1320;
+  --qs-z-picker: 1325;
+  --qs-z-hover-card: 1350;
+  --qs-z-suggest: 1380;
+  --qs-z-tooltip: 1420;
+  --qs-z-toast: 1450;
   --qs-transition: 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 

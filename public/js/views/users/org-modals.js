@@ -1,5 +1,5 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
-import { openConfirmDialog } from "../../ui/dialog.js";
+import { createModalBackdrop, openConfirmDialog } from "../../ui/dialog.js";
 import { buildOrgHierarchy, mountOrgTreeMultiPicker, ORG_TYPE_BADGE } from "../../ui/org-picker.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 
@@ -12,21 +12,9 @@ const SAMPLE_ORG_PATHS = [
   "经济管理学院/大数据管理与应用/2024级/数管2401班"
 ].join("\n");
 
-/** 创建轻量可关闭弹窗容器（支持点击遮罩与 Esc 关闭） */
-const createModalBox = () => {
-  const backdrop = document.createElement("div");
-  backdrop.className = "modal-backdrop";
-  const onKey = (e) => { if (e.key === "Escape") close(); };
-  const close = () => { document.removeEventListener("keydown", onKey); backdrop.remove(); };
-  document.addEventListener("keydown", onKey);
-  backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
-  document.body.appendChild(backdrop);
-  return { backdrop, close };
-};
-
 /** 批量四级组织建树弹窗（每行 学院/专业/年级/班级） */
 export const openOrgBatchModal = ({ units = [], isSuperAdmin = false, onCreated } = {}) => {
-  const { backdrop, close } = createModalBox();
+  const { backdrop, close } = createModalBackdrop();
   const { ordered } = buildOrgHierarchy(units);
   const parents = ordered.filter((u) => u.inScope && u.type !== "class");
   backdrop.innerHTML = `
@@ -76,7 +64,7 @@ export const openOrgBatchModal = ({ units = [], isSuperAdmin = false, onCreated 
 
 /** 节点下属成员查看弹窗 */
 export const openOrgMembersModal = async (unit) => {
-  const { backdrop, close } = createModalBox();
+  const { backdrop, close } = createModalBackdrop();
   backdrop.innerHTML = `
     <div class="modal-card modal-shell" style="max-width:680px;">
       <div class="modal-head"><h3>节点成员 · ${escapeHtml(unit.name)}</h3><button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" id="omm-close">关闭</button></div>

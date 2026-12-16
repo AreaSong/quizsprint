@@ -7,7 +7,7 @@ import {
   openAnnouncementPopupModal
 } from "../../features/shell/announcement-center.js";
 import { renderCheckChipHtml } from "../../ui/controls.js";
-import { openConfirmDialog } from "../../ui/dialog.js";
+import { createModalBackdrop, openConfirmDialog } from "../../ui/dialog.js";
 
 const PRIO_KEYS = ["urgent", "important", "warn", "info"];
 const AUD_KEYS = ["all", "logged_in", "orgs", "admin"];
@@ -100,9 +100,10 @@ const openAnnouncementEditorModal = async (existing, { onSubmit }) => {
   } catch { orgUnits = []; }
 
   const selectedOrgs = new Set(init.targetOrgIds.map(String));
-  const backdrop = document.createElement("div");
-  backdrop.className = "modal-backdrop";
-  backdrop.innerHTML = `
+  const ac = new AbortController();
+  const { backdrop, close } = createModalBackdrop({
+    onClose: () => ac.abort(),
+    html: `
     <div class="modal-card modal-shell" style="max-width:620px;">
       <div class="modal-head">
         <h3 style="margin:0;">${isEdit ? "编辑站点通告" : "发布站点通告"}</h3>
@@ -185,11 +186,8 @@ const openAnnouncementEditorModal = async (existing, { onSubmit }) => {
         </div>
       </div>
     </div>
-  `;
-  document.body.appendChild(backdrop);
-  const ac = new AbortController();
-  const close = () => { ac.abort(); backdrop.remove(); };
-  backdrop._closeModal = close;
+  `
+  });
 
   let curPrio = init.priority;
   let curAud = init.audience;
@@ -243,8 +241,6 @@ const openAnnouncementEditorModal = async (existing, { onSubmit }) => {
     openAnnouncementPopupModal({ ...d, title: d.title || "未命名通告预览" }, { isPreview: true });
   }, { signal: ac.signal });
 
-  window.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); }, { signal: ac.signal });
-  backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); }, { signal: ac.signal });
   backdrop.querySelectorAll("[data-m-close]").forEach((b) => b.addEventListener("click", close, { signal: ac.signal }));
 
   backdrop.querySelector("#ann-edit-form")?.addEventListener("submit", async (e) => {

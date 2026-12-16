@@ -1,6 +1,7 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
-import { openConfirmDialog } from "../../ui/dialog.js";
+import { renderDisclosureHtml } from "../../ui/controls.js";
+import { createModalBackdrop, openConfirmDialog } from "../../ui/dialog.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { attachSearchSuggest } from "../../ui/search-suggest.js";
 
@@ -150,9 +151,9 @@ const buildDiagDetailHtml = (rep) => {
 const openFeedbackDetailModal = (item, { onSaved, onTraceRequestId }) => {
   const sender = formatSender(item);
   const km = KIND_META[item.kind] || KIND_META.feedback;
-  const backdrop = document.createElement("div");
-  backdrop.className = "modal-backdrop";
-  backdrop.innerHTML = `
+  const ac = new AbortController();
+  const { backdrop, close } = createModalBackdrop({
+    html: `
     <div class="modal-card modal-shell" style="max-width:650px;">
       <div class="modal-head">
         <div class="row-gap" style="gap:8px;">
@@ -196,12 +197,9 @@ const openFeedbackDetailModal = (item, { onSaved, onTraceRequestId }) => {
         </div>
       </div>
     </div>
-  `;
-  document.body.appendChild(backdrop);
-  const ac = new AbortController();
-  const close = () => { ac.abort(); backdrop.remove(); };
-  backdrop._closeModal = close;
-  backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); }, { signal: ac.signal });
+  `,
+    onClose: () => ac.abort()
+  });
   backdrop.querySelectorAll("[data-modal-close]").forEach((b) => b.addEventListener("click", close, { signal: ac.signal }));
   backdrop.querySelectorAll(".js-fb-qreply").forEach((b) => b.addEventListener("click", () => {
     const area = backdrop.querySelector("#fb-admin-reply");
@@ -263,9 +261,9 @@ const openFeedbackDetailModal = (item, { onSaved, onTraceRequestId }) => {
 };
 
 const openLocalDiagModal = (rep, filename, { onTraceRequestId }) => {
-  const backdrop = document.createElement("div");
-  backdrop.className = "modal-backdrop";
-  backdrop.innerHTML = `
+  const ac = new AbortController();
+  const { backdrop, close } = createModalBackdrop({
+    html: `
     <div class="modal-card modal-shell" style="max-width:650px;">
       <div class="modal-head">
         <div class="row-gap" style="gap:8px;min-width:0;">
@@ -285,12 +283,9 @@ const openLocalDiagModal = (rep, filename, { onTraceRequestId }) => {
         <button type="button" class="qs-btn qs-btn--primary qs-btn--sm" data-modal-close>完成查看</button>
       </div>
     </div>
-  `;
-  document.body.appendChild(backdrop);
-  const ac = new AbortController();
-  const close = () => { ac.abort(); backdrop.remove(); };
-  backdrop._closeModal = close;
-  backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); }, { signal: ac.signal });
+  `,
+    onClose: () => ac.abort()
+  });
   backdrop.querySelectorAll("[data-modal-close]").forEach((b) => b.addEventListener("click", close, { signal: ac.signal }));
   backdrop.querySelectorAll(".js-fb-trace-req").forEach((b) => b.addEventListener("click", () => {
     const rid = b.dataset.reqId;
@@ -411,7 +406,7 @@ export const buildServerErrorRowsHtml = (errors = []) => errors.map((e, idx) => 
       </div>
     </div>
     <div style="margin-top:4px;font-size:0.8rem;color:var(--bad);word-break:break-word;">${escapeHtml(e.message)}</div>
-    ${e.stack ? `<details class="sys-err-stack-box"><summary>查看脱敏堆栈</summary><pre class="sys-err-stack">${escapeHtml(e.stack)}</pre></details>` : ""}
+    ${e.stack ? renderDisclosureHtml({ className: "sys-err-stack-box", summary: "查看脱敏堆栈", bodyHtml: `<pre class="sys-err-stack">${escapeHtml(e.stack)}</pre>` }) : ""}
   </div>
 `).join("") || `<div class="sys-empty-fill">${renderEmptyStateHtml({ icon: "check", title: "运行平稳，暂无服务端异常", desc: "当前内存缓冲无 5xx/接口异常记录；点击左侧 req_xxx 或输入编号可随时核查脱敏堆栈。" })}</div>`;
 

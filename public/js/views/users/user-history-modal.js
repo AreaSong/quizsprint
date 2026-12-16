@@ -1,5 +1,5 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
-import { openConfirmDialog } from "../../ui/dialog.js";
+import { createModalBackdrop, openConfirmDialog } from "../../ui/dialog.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { formatDetailedDeviceHtml, quickBanIpDialog, renderNetPillHtml, renderRiskPillsHtml } from "./login-logs-panel.js";
 import { openProfileReportForRecord } from "./device-profile-modal.js";
@@ -8,12 +8,8 @@ import { openSecurityRelationModal } from "./security-relation-modal.js";
 
 /** 打开单账号安全轨迹、在线会话与已绑定设备管理弹窗 */
 export const openUserHistoryModal = async (user, { onChanged } = {}) => {
-  const backdrop = document.createElement("div");
-  backdrop.className = "modal-backdrop";
-  document.body.appendChild(backdrop);
   const ac = new AbortController();
-  const close = () => { ac.abort(); backdrop.remove(); };
-  backdrop._closeModal = close;
+  const { backdrop, close } = createModalBackdrop({ onClose: () => ac.abort() });
   let allRecords = [];
   attachDeviceProfileHoverCard(backdrop, (key) => allRecords.find((x) => x.id === key || x.deviceId === key), { signal: ac.signal });
 

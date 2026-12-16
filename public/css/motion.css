@@ -8,7 +8,10 @@
 
 /* 键盘可访问焦点环 & 高频控件防误选 */
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }
+/* WHY: 常规输入与自定义 checkbox/radio/range 均自带 accent-soft 聚焦环，仅保留 file/color 原生焦点轮廓防失焦 */
+input:not([type="file"]):not([type="color"]):focus-visible,
+textarea:focus-visible,
+select:focus-visible { outline: none; }
 .btn, .mode-pill, .subject-pill, .top-nav-btn, .admin-sub-btn, .aside-tab-btn, .mode-tile {
   user-select: none;
   -webkit-tap-highlight-color: transparent;

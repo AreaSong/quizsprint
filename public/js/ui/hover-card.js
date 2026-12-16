@@ -22,6 +22,9 @@ import { bindFloatingDismiss, computeFloatingPos, getViewportRect } from "./floa
  * @param {(el: Element) => string} opts.renderHtml - 返回安全转义 HTML 的渲染函数（返回空字符串则不展示）
  * @param {number} [opts.width=296] - 卡片默认宽度（px，窄屏自动收缩至 `100vw - 24px`）
  * @param {number} [opts.delayMs=60] - 悬停延迟毫秒数
+ * @param {"bottom"|"top"|"left"|"right"} [opts.placement="bottom"] - 首选弹出方向覆写
+ * @param {"start"|"center"|"end"} [opts.align="center"] - 交叉轴对齐覆写
+ * @param {string} [opts.className=""] - 卡片外层追加业务类名（用于局部覆写样式）
  * @param {AbortSignal} [opts.signal] - 视图生命周期信号（卸载时自动销毁卡片并解绑监听）
  * @returns {{ hide: () => void } | null}
  */
@@ -30,17 +33,16 @@ export const attachHoverCard = (container, {
   renderHtml,
   width = 296,
   delayMs = 60,
+  placement = "bottom",
+  align = "center",
+  className = "",
   signal
 } = {}) => {
   if (!container || !selector || typeof renderHtml !== "function") return null;
   const card = document.createElement("div");
+  card.className = ["qs-hover-card", className].filter(Boolean).join(" ");
   card.setAttribute("role", "tooltip");
-  card.style.cssText = `
-    position:fixed;left:0;top:0;z-index:1350;width:${width}px;max-width:calc(100vw - 24px);padding:11px 13px;pointer-events:none;
-    background:var(--surface);border:1px solid var(--line-strong,var(--line));border-radius:12px;
-    box-shadow:0 14px 36px rgba(0,0,0,0.34);opacity:0;transform:translateY(4px);
-    transition:opacity 110ms ease,transform 110ms ease;visibility:hidden;
-  `;
+  card.style.width = `${width}px`;
   document.body.appendChild(card);
 
   let showTimer = null;
@@ -49,9 +51,7 @@ export const attachHoverCard = (container, {
   const hide = () => {
     if (showTimer) { clearTimeout(showTimer); showTimer = null; }
     activeEl = null;
-    card.style.opacity = "0";
-    card.style.transform = "translateY(4px)";
-    card.style.visibility = "hidden";
+    card.classList.remove("is-visible");
   };
 
   const positionCard = (el) => {
@@ -59,8 +59,8 @@ export const attachHoverCard = (container, {
     const cw = card.offsetWidth || Math.min(width, vw - 24);
     const ch = card.offsetHeight || 168;
     const pos = computeFloatingPos(el.getBoundingClientRect(), { width: cw, height: ch }, {
-      placement: "bottom",
-      align: "center",
+      placement,
+      align,
       gap: 8,
       padX: 12,
       padY: 10,
@@ -78,10 +78,8 @@ export const attachHoverCard = (container, {
       if (!html) return;
       activeEl = el;
       card.innerHTML = html;
-      card.style.visibility = "visible";
       positionCard(el);
-      card.style.opacity = "1";
-      card.style.transform = "translateY(0)";
+      card.classList.add("is-visible");
     }, delayMs);
   };
 

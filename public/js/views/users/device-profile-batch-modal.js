@@ -1,6 +1,7 @@
 /** 未建档设备自动去重、一键批量复制 AI 研判模板与整段粘贴批量建档工作台 */
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
-import { renderCheckChipHtml } from "../../ui/controls.js";
+import { renderCheckChipHtml, renderCheckboxHtml } from "../../ui/controls.js";
+import { createModalBackdrop } from "../../ui/dialog.js";
 import { computePhysicalDisplayLocal, formatBatteryText, formatTouchText } from "./device-profile-helpers.js";
 
 const BATCH_SCHEMA = "quizsprint-device-profiles-batch/v1";
@@ -190,7 +191,7 @@ export const openBatchIdentifyModal = (allLogs = [], { onSaved } = {}) => {
     }
     return list.map((g) => `
       <label class="dp-batch-row">
-        <input type="checkbox" class="dp-chk js-dpb-chk" value="${escapeHtml(g.key)}" ${selectedKeys.has(g.key) ? "checked" : ""}>
+        ${renderCheckboxHtml({ bare: true, size: "sm", inputClass: "js-dpb-chk", value: g.key, checked: selectedKeys.has(g.key), ariaLabel: `选择设备 ${g.deviceId}` })}
         <code style="flex-shrink:0;">${escapeHtml(g.deviceId)}</code>
         <span class="qs-tag" style="flex-shrink:0;">${g.logCount} 条</span>
         ${g.isLowSignal ? '<span class="qs-tag qs-tag--warn" style="flex-shrink:0;">脚本/无硬件</span>' : ""}
@@ -199,9 +200,10 @@ export const openBatchIdentifyModal = (allLogs = [], { onSaved } = {}) => {
     `).join("");
   };
 
-  const modal = document.createElement("div");
-  modal.className = "modal-backdrop";
-  modal.innerHTML = `
+  const ac = new AbortController();
+  const { backdrop: modal, close } = createModalBackdrop({
+    onClose: () => ac.abort(),
+    html: `
     <div class="modal-card modal-shell dp-modal-card" role="dialog" aria-modal="true" aria-label="批量研判未建档设备">
       <div class="modal-head">
         <div>
@@ -243,12 +245,8 @@ export const openBatchIdentifyModal = (allLogs = [], { onSaved } = {}) => {
         </div>
       </div>
     </div>
-  `;
-  document.body.appendChild(modal);
-
-  const ac = new AbortController();
-  const close = () => { ac.abort(); modal.remove(); };
-  modal._closeModal = close;
+  `
+  });
 
   const listEl = modal.querySelector(".js-dpb-list");
   const copyBtn = modal.querySelector(".js-dpb-copy");
@@ -280,7 +278,7 @@ export const openBatchIdentifyModal = (allLogs = [], { onSaved } = {}) => {
   }, { signal: ac.signal });
 
   modal.addEventListener("click", async (e) => {
-    if (e.target === modal || e.target.closest(".js-dpb-close")) return close();
+    if (e.target.closest(".js-dpb-close")) return close();
     const selBtn = e.target.closest(".js-dpb-sel");
     if (selBtn) {
       const m = selBtn.dataset.mode;
@@ -348,6 +346,5 @@ export const openBatchIdentifyModal = (allLogs = [], { onSaved } = {}) => {
     `;
   }, { signal: ac.signal });
 
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); }, { signal: ac.signal });
   syncCopyLabel();
 };

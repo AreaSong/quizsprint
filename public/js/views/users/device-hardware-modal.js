@@ -1,6 +1,7 @@
 /** 全量 5 分组硬件与 HTTP 采样明细透视弹窗（支持任意历史记录查看与本机实时自检） */
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
+import { createModalBackdrop } from "../../ui/dialog.js";
 import { computePhysicalDisplayLocal, formatBatteryText, formatClientNetGrade, formatTouchText, renderNetPillHtml } from "./device-profile-helpers.js";
 
 const copyText = async (text) => {
@@ -111,14 +112,14 @@ const buildInspectorSections = (item = {}) => {
 
 /** 打开「完整硬件与环境采样明细」弹窗（未建档与已建档记录均可查看全量 5 分组字段） */
 export const openHardwareInspectorModal = (item = {}, { title = "", isSelfProbe = false, onCopy, onImport, onAi } = {}) => {
-  const modal = document.createElement("div");
-  modal.className = "modal-backdrop";
   const headTitle = title || `完整硬件采样明细 · ${item.deviceId || "未知设备"}`;
   const subText = isSelfProbe
     ? "实时采集自当前浏览器的零弹窗标准硬件与服务端 HTTP 请求头（无任何权限弹窗）"
     : `记录时间：${formatShanghaiDateTime(item.createdAt) || "-"} · 精确硬件签名：${item.hardwareHash || "未生成（特征不足）"}`;
 
-  modal.innerHTML = `
+  const ac = new AbortController();
+  const { backdrop: modal, close } = createModalBackdrop({
+    html: `
     <div class="modal-card modal-shell dp-modal-card" role="dialog" aria-modal="true" aria-label="完整硬件采样明细">
       <div class="modal-head">
         <div>
@@ -140,15 +141,12 @@ export const openHardwareInspectorModal = (item = {}, { title = "", isSelfProbe 
         </div>
       </div>
     </div>
-  `;
-  document.body.appendChild(modal);
-
-  const ac = new AbortController();
-  const close = () => { ac.abort(); modal.remove(); };
-  modal._closeModal = close;
+  `,
+    onClose: () => ac.abort()
+  });
 
   modal.addEventListener("click", async (e) => {
-    if (e.target === modal || e.target.closest(".js-dph-close")) return close();
+    if (e.target.closest(".js-dph-close")) return close();
     if (e.target.closest(".js-dph-json")) {
       const ok = await copyText(JSON.stringify({
         deviceId: item.deviceId || "",

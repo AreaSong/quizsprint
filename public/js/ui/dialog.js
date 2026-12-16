@@ -15,51 +15,53 @@
 import { escapeHtml } from "../api.js";
 import { renderCheckboxHtml, renderSwitchHtml } from "./controls.js";
 
+const renderSelectFieldHtml = (id, f) => `
+  <label><span>${escapeHtml(f.label)}</span>
+    <select id="${id}" name="${escapeHtml(f.name)}"${f.required ? " required" : ""}>
+      ${(f.options || []).map((o) => `<option value="${escapeHtml(o.value)}" ${String(o.value) === String(f.value ?? "") ? "selected" : ""}>${escapeHtml(o.label)}</option>`).join("")}
+    </select>
+  </label>
+`;
+
+const renderCheckboxesFieldHtml = (f) => {
+  const selected = new Set((f.value || []).map(String));
+  return `
+    <div>
+      <div style="font-size:0.8125rem;font-weight:600;margin-bottom:6px;">${escapeHtml(f.label)}</div>
+      <div style="max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surface-soft);">
+        ${(f.options || []).map((o) => renderCheckboxHtml({
+          name: f.name,
+          value: o.value,
+          label: o.label,
+          checked: selected.has(String(o.value)),
+          className: "row-gap",
+          attrs: ""
+        })).join("")}
+      </div>
+    </div>
+  `;
+};
+
+const renderTextareaFieldHtml = (id, f) => {
+  const rows = Math.max(3, Math.min(20, Number(f.rows) || 6));
+  const attrs = [
+    f.required ? "required" : "",
+    f.placeholder ? `placeholder="${escapeHtml(f.placeholder)}"` : ""
+  ].filter(Boolean).join(" ");
+  const monoStyle = f.mono ? ' style="font-family:var(--font-mono,monospace);font-size:0.78rem;line-height:1.55;"' : "";
+  return `
+    <label><span>${escapeHtml(f.label)}</span>
+      <textarea id="${id}" name="${escapeHtml(f.name)}" rows="${rows}" ${attrs}${monoStyle}>${escapeHtml(f.value ?? "")}</textarea>
+    </label>
+  `;
+};
+
 const renderFieldHtml = (f) => {
   const id = `dlg_f_${f.name}`;
-  if (f.type === "select") {
-    return `
-      <label><span>${escapeHtml(f.label)}</span>
-        <select id="${id}" name="${escapeHtml(f.name)}"${f.required ? " required" : ""}>
-          ${(f.options || []).map((o) => `<option value="${escapeHtml(o.value)}" ${String(o.value) === String(f.value ?? "") ? "selected" : ""}>${escapeHtml(o.label)}</option>`).join("")}
-        </select>
-      </label>
-    `;
-  }
-  if (f.type === "checkboxes") {
-    const selected = new Set((f.value || []).map(String));
-    return `
-      <div>
-        <div style="font-size:0.8125rem;font-weight:600;margin-bottom:6px;">${escapeHtml(f.label)}</div>
-        <div style="max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surface-soft);">
-          ${(f.options || []).map((o) => renderCheckboxHtml({
-            name: f.name,
-            value: o.value,
-            label: o.label,
-            checked: selected.has(String(o.value)),
-            className: "row-gap",
-            attrs: ""
-          })).join("")}
-        </div>
-      </div>
-    `;
-  }
-  if (f.type === "checkbox") {
-    return renderSwitchHtml({ id, name: f.name, label: f.label, checked: Boolean(f.value), variant: "row" });
-  }
-  if (f.type === "textarea") {
-    const rows = Math.max(3, Math.min(20, Number(f.rows) || 6));
-    const attrs = [
-      f.required ? "required" : "",
-      f.placeholder ? `placeholder="${escapeHtml(f.placeholder)}"` : ""
-    ].filter(Boolean).join(" ");
-    const monoStyle = f.mono ? ' style="font-family:var(--font-mono,monospace);font-size:0.78rem;line-height:1.55;"' : "";
-    return `
-      <label><span>${escapeHtml(f.label)}</span>
-        <textarea id="${id}" name="${escapeHtml(f.name)}" rows="${rows}" ${attrs}${monoStyle}>${escapeHtml(f.value ?? "")}</textarea>
-      </label>
-    `;
-  }
+  if (f.type === "select") return renderSelectFieldHtml(id, f);
+  if (f.type === "checkboxes") return renderCheckboxesFieldHtml(f);
+  if (f.type === "checkbox") return renderSwitchHtml({ id, name: f.name, label: f.label, checked: Boolean(f.value), variant: "row" });
+  if (f.type === "textarea") return renderTextareaFieldHtml(id, f);
   const type = f.type || "text";
   const attrs = [
     f.required ? "required" : "",
@@ -241,6 +243,73 @@ const closeBackdrop = (backdrop) => {
     return;
   }
   backdrop.hidden = true;
+};
+
+/**
+ * 为自定义 `.modal-backdrop` 弹窗注册统一关闭回调，自动接入 `initGlobalModalDismiss()` 的
+ * 遮罩空白点击（带 `mousedown` 防拖选误关校验）与栈顶 `Escape` 退出，避免各弹窗重复写 `keydown(Escape)` 或裸 `click`。
+ *
+ * @param {HTMLElement|null} backdrop - 模态遮罩节点
+ * @param {() => void} onClose - 关闭时执行的清理回调（默认单次幂等；持久复用遮罩传 `reusable: true`）
+ * @param {object} [opts]
+ * @param {AbortSignal} [opts.signal] - 可选视图生命周期信号（路由切换时自动关闭弹窗并解绑钩子）
+ * @param {boolean} [opts.reusable=false] - 为 `true` 时支持静态持久遮罩反复显隐（仅在 `signal` 中止时解绑 `_closeModal`）
+ * @returns {() => void} 关闭函数
+ */
+export const bindModalBackdropClose = (backdrop, onClose, { signal, reusable = false } = {}) => {
+  if (reusable) {
+    const close = () => { onClose?.(); };
+    const dispose = () => {
+      if (backdrop && backdrop._closeModal === close) delete backdrop._closeModal;
+      // WHY: 仅在遮罩当前处于打开态时回调 onClose，避免已隐藏的静态遮罩在视图卸载时误触发关闭副作用
+      if (!backdrop?.hidden) onClose?.();
+    };
+    if (backdrop) backdrop._closeModal = close;
+    if (signal) {
+      if (signal.aborted) dispose();
+      else signal.addEventListener("abort", dispose, { once: true });
+    }
+    return close;
+  }
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    // WHY: 主动关闭弹窗时立即解绑外部视图 signal，避免反复开关弹窗在视图级 signal 上累积闭包引用
+    signal?.removeEventListener?.("abort", close);
+    if (backdrop && backdrop._closeModal === close) delete backdrop._closeModal;
+    onClose?.();
+  };
+  if (backdrop) backdrop._closeModal = close;
+  if (signal) {
+    if (signal.aborted) close();
+    else signal.addEventListener("abort", close, { once: true });
+  }
+  return close;
+};
+
+/**
+ * 创建并挂载标准 `.modal-backdrop` 容器，自动接入全站遮罩点击与栈顶 `Escape` 关闭。
+ *
+ * @param {object} [opts]
+ * @param {string} [opts.className=""] - 追加到遮罩节点的类名
+ * @param {string} [opts.html=""] - 初始内部 HTML
+ * @param {() => void} [opts.onClose] - 关闭移除后的附加清理回调
+ * @param {AbortSignal} [opts.signal] - 可选视图生命周期信号
+ * @returns {{ backdrop: HTMLDivElement, close: () => void }}
+ */
+export const createModalBackdrop = ({ className = "", html = "", onClose, signal } = {}) => {
+  const backdrop = document.createElement("div");
+  backdrop.className = ["modal-backdrop", className].filter(Boolean).join(" ");
+  if (html) backdrop.innerHTML = html;
+  if (!signal?.aborted && typeof document !== "undefined" && document.body) {
+    document.body.appendChild(backdrop);
+  }
+  const close = bindModalBackdropClose(backdrop, () => {
+    backdrop.remove();
+    onClose?.();
+  }, { signal });
+  return { backdrop, close };
 };
 
 /**

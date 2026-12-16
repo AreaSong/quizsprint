@@ -1,5 +1,6 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { renderCheckChipHtml } from "../../ui/controls.js";
+import { createModalBackdrop } from "../../ui/dialog.js";
 import { buildOrgSelectOptionsHtml, fetchOrgsTree } from "../../ui/org-picker.js";
 
 const NAME_RE = /^[a-zA-Z0-9_\u4e00-\u9fa5]{2,24}$/;
@@ -261,17 +262,7 @@ const bindBatchModalEvents = (backdrop, close, onCreated) => {
 
 export const openBatchCreateUsersModal = async ({ isSuperAdmin = true, orgUnits = null, onCreated } = {}) => {
   const units = Array.isArray(orgUnits) ? orgUnits : ((await fetchOrgsTree({ admin: true, fresh: true })).units || []);
-  const backdrop = document.createElement("div");
-  backdrop.className = "modal-backdrop";
-  backdrop.innerHTML = buildBatchFormHtml(units, isSuperAdmin);
-  document.body.appendChild(backdrop);
-
-  const close = () => {
-    if (backdrop._isClosing) return;
-    backdrop._isClosing = true;
-    backdrop.remove();
-  };
-  backdrop._closeModal = close;
+  const { backdrop, close } = createModalBackdrop({ html: buildBatchFormHtml(units, isSuperAdmin) });
   backdrop.querySelectorAll("[data-modal-close]").forEach((b) => b.addEventListener("click", close));
   bindBatchModalEvents(backdrop, close, onCreated);
 };

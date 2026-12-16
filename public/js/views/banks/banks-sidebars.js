@@ -1,4 +1,5 @@
 import { escapeHtml } from "../../api.js";
+import { renderIconBtnHtml } from "../../ui/controls.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderActionMenuHtml } from "../../ui/menu.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
@@ -251,7 +252,7 @@ export const renderWorkbenchHtml = (bank, isAdmin = false) => {
       <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-action="print">${iconSvg("book", 13)}<span>打印</span></button>
       <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-action="export-xlsx">${iconSvg("layers", 13)}<span>导出</span></button>
     </div>
-    ${isAdmin ? `<div data-bank-id="${bid}"><button type="button" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon" data-action="config" title="题库设置与加密">${iconSvg("settings", 14)}</button></div>` : ""}
+    ${isAdmin ? `<div data-bank-id="${bid}">${renderIconBtnHtml({ icon: "settings", title: "题库设置与加密", attrs: { "data-action": "config" } })}</div>` : ""}
   `;
   return renderPaneHtml({
     className: "bank-workbench",

@@ -1,6 +1,7 @@
 import { apiRequest, escapeHtml, getCloudUser } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { sessionGet, sessionSet, storageGetJson, storageRemove, storageSetJson } from "../../core/storage.js";
+import { createModalBackdrop } from "../../ui/dialog.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
 
 export const ANNOUNCEMENT_PRIORITIES = Object.freeze({
@@ -185,9 +186,10 @@ export const openAnnouncementPopupModal = (item, { isPreview = false, totalCount
   document.querySelector(".js-ann-popup-modal")?.remove();
   const meta = getMeta(item.priority);
   const timeText = item.updatedAt ? formatShanghaiDateTime(item.updatedAt).slice(0, 16) : "";
-  const backdrop = document.createElement("div");
-  backdrop.className = "modal-backdrop js-ann-popup-modal";
-  backdrop.innerHTML = `
+  const ac = new AbortController();
+  const { backdrop, close } = createModalBackdrop({
+    className: "js-ann-popup-modal",
+    html: `
     <div class="modal-card modal-shell ann-popup-card ${meta.barCls}" style="max-width:560px;">
       <div class="modal-head ann-popup-head">
         <div class="row-gap" style="gap:8px;min-width:0;flex-wrap:wrap;">
@@ -212,28 +214,21 @@ export const openAnnouncementPopupModal = (item, { isPreview = false, totalCount
         </div>
       </div>
     </div>
-  `;
-  document.body.appendChild(backdrop);
-  const ac = new AbortController();
-  let closed = false;
-  const close = (ack = false) => {
-    if (closed) return;
-    closed = true;
-    ac.abort();
-    backdrop.remove();
-    if (ack && !isPreview) onAck?.(item);
-  };
-  backdrop._closeModal = () => close(true);
-  backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(true); }, { signal: ac.signal });
-  backdrop.querySelectorAll("[data-ann-close]").forEach((b) => b.addEventListener("click", () => close(true), { signal: ac.signal }));
-  backdrop.querySelector("#ann-pop-ack")?.addEventListener("click", () => close(true), { signal: ac.signal });
+  `,
+    onClose: () => {
+      ac.abort();
+      if (!isPreview) onAck?.(item);
+    }
+  });
+  backdrop.querySelectorAll("[data-ann-close]").forEach((b) => b.addEventListener("click", close, { signal: ac.signal }));
+  backdrop.querySelector("#ann-pop-ack")?.addEventListener("click", close, { signal: ac.signal });
   backdrop.querySelector("#ann-pop-cta")?.addEventListener("click", () => {
     const route = item.actionRoute;
-    close(true);
+    close();
     if (!isPreview) navigateSafeHash(route);
   }, { signal: ac.signal });
   backdrop.querySelector("#ann-pop-all")?.addEventListener("click", () => {
-    close(true);
+    close();
     onOpenAll?.();
   }, { signal: ac.signal });
 };
@@ -243,9 +238,10 @@ export const openAnnouncementCenterModal = (items = [], { activeId = "", info = 
   if (!items.length) return;
   markPopupsSeen(items.filter((x) => x.popup || x.priority === "urgent"), { info, viewerId });
   document.querySelector(".js-ann-center-modal")?.remove();
-  const backdrop = document.createElement("div");
-  backdrop.className = "modal-backdrop js-ann-center-modal";
-  backdrop.innerHTML = `
+  const ac = new AbortController();
+  const { backdrop, close } = createModalBackdrop({
+    className: "js-ann-center-modal",
+    html: `
     <div class="modal-card modal-shell" style="max-width:640px;">
       <div class="modal-head">
         <div class="row-gap" style="gap:8px;">
@@ -283,12 +279,9 @@ export const openAnnouncementCenterModal = (items = [], { activeId = "", info = 
         <button type="button" class="qs-btn qs-btn--primary qs-btn--sm" data-ann-close>关闭</button>
       </div>
     </div>
-  `;
-  document.body.appendChild(backdrop);
-  const ac = new AbortController();
-  const close = () => { ac.abort(); backdrop.remove(); };
-  backdrop._closeModal = close;
-  backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); }, { signal: ac.signal });
+  `,
+    onClose: () => ac.abort()
+  });
   backdrop.querySelectorAll("[data-ann-close]").forEach((b) => b.addEventListener("click", close, { signal: ac.signal }));
   backdrop.querySelectorAll(".js-ann-go").forEach((b) => b.addEventListener("click", () => {
     const r = b.dataset.route;

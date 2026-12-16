@@ -1,5 +1,5 @@
 .nav-dropdown-wrap { position: relative; display: inline-flex; align-items: center; }
-#learning-dropdown { position: fixed; right: auto; min-width: 176px; z-index: 60; }
+#learning-dropdown { position: fixed; right: auto; min-width: 176px; z-index: var(--qs-z-menu, 54); }
 
 /* 学习中心统一上下结构顶栏（单行下划线 8 项主导航，永不裁切、跨页不跳动） */
 .learn-pane-head {
@@ -416,9 +416,9 @@
 .learn-filter-select { height: var(--qs-h-sm); padding: 0 9px; font-size: 0.8125rem; max-width: 220px; }
 .learn-search-wrap { position: relative; flex: 1 1 200px; min-width: 160px; display: flex; align-items: center; }
 .learn-search-ico { position: absolute; left: 10px; color: var(--muted); display: inline-flex; pointer-events: none; }
-.learn-search-wrap input { width: 100%; height: var(--qs-h-sm); padding: 0 10px 0 30px; font-size: 0.8125rem; }
+.learn-search-wrap input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { width: 100%; height: var(--qs-h-sm); padding: 0 10px 0 30px; font-size: 0.8125rem; }
 .learn-row-wrap.is-selected .search-item { background: color-mix(in srgb, var(--accent-soft) 36%, var(--surface)); }
-.learn-row-chk { flex: none; margin: 2px 2px 0 0; cursor: pointer; }
+.learn-row-chk { margin: 2px 2px 0 0; }
 .learn-quick-ops { opacity: 0.65; transition: opacity 0.14s ease; }
 .learn-row:hover .learn-quick-ops { opacity: 1; }
 .learn-note-bar { padding: 0 var(--qs-pane-px) 12px calc(var(--qs-pane-px) + 26px); }

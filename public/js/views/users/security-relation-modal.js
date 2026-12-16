@@ -3,7 +3,7 @@
  */
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
-import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+import { createModalBackdrop, openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { attachSearchSuggest } from "../../ui/search-suggest.js";
 import { renderDeviceGovBadgeHtml } from "./device-profile-helpers.js";
 import { createRelationSuggestLoader } from "./security-search-helpers.js";
@@ -59,11 +59,8 @@ const renderIpsColumn = (ips = []) => {
 };
 
 export const openSecurityRelationModal = ({ type = "device", value = "", hours = 168, onChanged } = {}) => {
-  const modal = document.createElement("div");
-  modal.className = "modal-backdrop";
   const ac = new AbortController();
-  const close = () => { ac.abort(); modal.remove(); };
-  modal._closeModal = close;
+  const { backdrop: modal, close } = createModalBackdrop({ onClose: () => ac.abort() });
 
   let curType = ["device", "user", "ip"].includes(type) ? type : "device";
   let curVal = String(value || "").trim();
@@ -285,8 +282,7 @@ export const openSecurityRelationModal = ({ type = "device", value = "", hours =
     runQuery();
   }, { signal: ac.signal });
 
-  modal.addEventListener("click", (e) => { if (e.target === modal || e.target.closest("[data-modal-close]")) close(); }, { signal: ac.signal });
-  document.body.appendChild(modal);
+  modal.addEventListener("click", (e) => { if (e.target.closest("[data-modal-close]")) close(); }, { signal: ac.signal });
   if (curVal) runQuery();
   else valInput.focus();
 };

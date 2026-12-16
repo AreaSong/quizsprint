@@ -1,5 +1,5 @@
 import { escapeHtml, LETTERS, parseMatchPair, TYPE_LABELS } from "../../api.js";
-import { renderIconBtnHtml } from "../../ui/controls.js";
+import { renderDisclosureHtml, renderIconBtnHtml } from "../../ui/controls.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderInlineMarkdown, renderRichMarkdown } from "../../ui/markdown.js";
 import { buildPracticeSettingsFieldsHtml } from "./practice-toolbar.js";
@@ -275,14 +275,11 @@ export const buildSheetInnerHtml = ({ list, currentIndex, activeRecords, examSes
           ${masterLen ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm p-danger-btn js-clear-mastered">清斩题 (${masterLen})</button>` : ""}
         </div>
       `}
-      ${includeSettings ? `
-        <details class="sheet-settings">
-          <summary>练习偏好设置</summary>
-          <div style="margin-top:8px;">
-            ${buildPracticeSettingsFieldsHtml({ settings, examSession, selectClass: "", selectStyle: "padding:3px 6px;font-size:0.75rem;" })}
-          </div>
-        </details>
-      ` : ""}
+      ${includeSettings ? renderDisclosureHtml({
+        className: "sheet-settings",
+        summary: "练习偏好设置",
+        bodyHtml: buildPracticeSettingsFieldsHtml({ settings, examSession, selectClass: "", selectStyle: "padding:3px 6px;font-size:0.75rem;" })
+      }) : ""}
     </div>
   `;
 };

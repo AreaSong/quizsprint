@@ -13,7 +13,7 @@ import { sessionRemovePrefix } from "../../core/storage.js";
 import { applyAppearance } from "../../features/appearance/appearance.js";
 import { exportMyProgressJson, triggerImportMyProgress } from "../../features/shell/site-shell.js";
 import { renderSwitchHtml } from "../../ui/controls.js";
-import { openConfirmDialog } from "../../ui/dialog.js";
+import { bindModalBackdropClose, openConfirmDialog } from "../../ui/dialog.js";
 
 const SHORTCUT_ITEMS = [
   ["← / →", "切换上一题 / 下一题"],
@@ -32,7 +32,6 @@ const SHORTCUT_ITEMS = [
 const openShortcutsModal = (modalEl, signal) => {
   if (!modalEl) return;
   const mc = new AbortController();
-  signal.addEventListener("abort", () => mc.abort(), { once: true });
   modalEl.innerHTML = `
     <div class="modal-card" style="max-width:520px;width:min(92vw,520px);">
       <div class="modal-head" style="margin-bottom:12px;">
@@ -50,16 +49,13 @@ const openShortcutsModal = (modalEl, signal) => {
     </div>
   `;
   modalEl.hidden = false;
-  const close = () => { mc.abort(); modalEl.hidden = true; modalEl.innerHTML = ""; };
+  const close = bindModalBackdropClose(modalEl, () => { mc.abort(); modalEl.hidden = true; modalEl.innerHTML = ""; }, { signal });
   modalEl.querySelector(".js-close-kbd")?.addEventListener("click", close, { signal: mc.signal });
-  modalEl.addEventListener("click", (e) => { if (e.target === modalEl) close(); }, { signal: mc.signal });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); close(); } }, { signal: mc.signal });
 };
 
 const openResetBankModal = async (modalEl, banks, ctx, signal) => {
   if (!modalEl || !banks?.length) return showToast("当前没有可重置的题库", "bad");
   const mc = new AbortController();
-  signal.addEventListener("abort", () => mc.abort(), { once: true });
   modalEl.innerHTML = `
     <div class="modal-card" style="max-width:460px;width:min(92vw,460px);">
       <div class="modal-head" style="margin-bottom:10px;">
@@ -72,14 +68,8 @@ const openResetBankModal = async (modalEl, banks, ctx, signal) => {
           <span>选择目标题库</span>
           <select id="acct-rb-select">${buildBankOptionsHtml(banks, ctx.activeBankId || banks[0]?.id, { showCount: true })}</select>
         </label>
-        <label class="acct-pref-row" style="padding:2px 0;">
-          <span style="font-size:0.82rem;color:var(--ink);">保留本题库的全部笔记</span>
-          ${renderSwitchHtml({ id: "acct-rb-notes", checked: true, variant: "inline" })}
-        </label>
-        <label class="acct-pref-row" style="padding:2px 0;">
-          <span style="font-size:0.82rem;color:var(--ink);">保留本题库的全部收藏</span>
-          ${renderSwitchHtml({ id: "acct-rb-favs", checked: true, variant: "inline" })}
-        </label>
+        ${renderSwitchHtml({ id: "acct-rb-notes", label: "保留本题库的全部笔记", checked: true, variant: "row", className: "acct-pref-row", wrapAttrs: 'style="padding:2px 0;"' })}
+        ${renderSwitchHtml({ id: "acct-rb-favs", label: "保留本题库的全部收藏", checked: true, variant: "row", className: "acct-pref-row", wrapAttrs: 'style="padding:2px 0;"' })}
       </div>
       <div class="row-gap" style="justify-content:flex-end;gap:8px;margin-top:16px;">
         <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-close-rb">取消</button>
@@ -88,10 +78,8 @@ const openResetBankModal = async (modalEl, banks, ctx, signal) => {
     </div>
   `;
   modalEl.hidden = false;
-  const close = () => { mc.abort(); modalEl.hidden = true; modalEl.innerHTML = ""; };
+  const close = bindModalBackdropClose(modalEl, () => { mc.abort(); modalEl.hidden = true; modalEl.innerHTML = ""; }, { signal });
   modalEl.querySelectorAll(".js-close-rb").forEach((b) => b.addEventListener("click", close, { signal: mc.signal }));
-  modalEl.addEventListener("click", (e) => { if (e.target === modalEl) close(); }, { signal: mc.signal });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); close(); } }, { signal: mc.signal });
   modalEl.querySelector("#acct-rb-submit")?.addEventListener("click", async () => {
     const bankId = modalEl.querySelector("#acct-rb-select")?.value;
     if (!bankId) return;

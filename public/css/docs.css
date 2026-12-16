@@ -31,7 +31,7 @@
 .docs-sidebar-head strong { font-size: 0.92rem; color: var(--ink); }
 .docs-sidebar-head .qs-tag { height: 20px; padding: 0 7px; font-size: 0.68rem; }
 .docs-search-box { position: relative; padding: 0 12px 10px; flex: none; }
-.docs-search-box input { width: 100%; height: 32px; padding: 0 28px 0 10px; font-size: 0.8rem; border-radius: 8px; }
+.docs-search-box input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { width: 100%; height: 32px; padding: 0 28px 0 10px; font-size: 0.8rem; border-radius: 8px; }
 .docs-search-clear {
   position: absolute;
   right: 18px;
@@ -278,7 +278,7 @@ html:not([data-color-scheme="dark"]) .docs-shot-frame[data-shot-ready="dark"] .i
 .docs-lightbox {
   position: fixed;
   inset: 0;
-  z-index: 1200;
+  z-index: var(--qs-z-lightbox, 1200);
   background: rgba(9, 13, 24, 0.84);
   display: flex;
   align-items: center;

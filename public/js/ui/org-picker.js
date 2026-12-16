@@ -112,6 +112,26 @@ export const buildOrgSelectOptionsHtml = (units = [], selectedId = "", opts = {}
     .map((o) => `<option value="${escapeHtml(o.value)}" ${String(o.value) === String(selectedId || "") ? "selected" : ""}>${escapeHtml(o.label)}</option>`)
     .join("");
 
+const renderCascadeLevelSelect = (lvl, placeholder, list, curVal, extra = "") => `
+  <select class="js-org-lvl" data-lvl="${lvl}" style="min-width:110px;max-width:180px;">
+    <option value="">${escapeHtml(placeholder)}</option>
+    ${extra}
+    ${list.map((u) => `<option value="${escapeHtml(u.id)}" ${curVal === u.id ? "selected" : ""}>${escapeHtml(u.name)}</option>`).join("")}
+  </select>
+`;
+
+const resolveCascadeLists = (units, childrenMap, state) => {
+  const getChildren = (type, pid) => (childrenMap.get(pid) || []).filter((ch) => ch.type === type);
+  const roots = childrenMap.get("") || [];
+  const colleges = roots.filter((u) => u.type === "college");
+  const majors = state.college ? getChildren("major", state.college) : units.filter((u) => u.type === "major" && !u.parentId);
+  const gradeParent = state.major || state.college;
+  const grades = gradeParent ? getChildren("grade", gradeParent) : units.filter((u) => u.type === "grade" && !u.parentId);
+  const classParent = state.grade || state.major || state.college;
+  const classes = classParent ? getChildren("class", classParent) : roots.filter((u) => u.type !== "college");
+  return { colleges, majors, grades, classes };
+};
+
 /**
  * 挂载四级级联组织筛选条（学院 → 专业 → 年级 → 班级），支持从任意层级筛选并自动接入 `nice-select.js`。
  *
@@ -126,8 +146,6 @@ export const buildOrgSelectOptionsHtml = (units = [], selectedId = "", opts = {}
 export const mountCascadeOrgFilter = (host, units = [], { value = "", includeUnassigned = false, onChange } = {}) => {
   if (!host) return { getValue: () => "", setValue: () => {} };
   const { byId, childrenMap } = buildOrgHierarchy(units);
-  const unattachedClasses = (childrenMap.get("") || []).filter((u) => u.type !== "college");
-
   const state = { college: "", major: "", grade: "", class: "", special: "" };
   const syncStateFromId = (orgId) => {
     state.college = ""; state.major = ""; state.grade = ""; state.class = ""; state.special = "";
@@ -140,52 +158,22 @@ export const mountCascadeOrgFilter = (host, units = [], { value = "", includeUna
     if (node.classId) state.class = node.classId;
   };
   syncStateFromId(value);
-
   const getDeepest = () => state.special || state.class || state.grade || state.major || state.college || "";
 
-  const getChildOptions = (type, parentIds) => {
-    const out = [];
-    for (const pid of parentIds) {
-      for (const ch of (childrenMap.get(pid) || [])) {
-        if (ch.type === type) out.push(ch);
-      }
-    }
-    return out;
-  };
-
   const render = () => {
-    const colleges = (childrenMap.get("") || []).filter((u) => u.type === "college");
-    const majors = state.college ? getChildOptions("major", [state.college]) : units.filter((u) => u.type === "major" && !u.parentId);
-    const gradeParent = state.major || state.college;
-    const grades = gradeParent
-      ? getChildOptions("grade", [gradeParent])
-      : units.filter((u) => u.type === "grade" && !u.parentId);
-    const classParent = state.grade || state.major || state.college;
-    const classes = classParent
-      ? getChildOptions("class", [classParent])
-      : unattachedClasses;
-
-    const selHtml = (lvl, placeholder, list, curVal, extra = "") => `
-      <select class="js-org-lvl" data-lvl="${lvl}" style="min-width:110px;max-width:180px;">
-        <option value="">${escapeHtml(placeholder)}</option>
-        ${extra}
-        ${list.map((u) => `<option value="${escapeHtml(u.id)}" ${curVal === u.id ? "selected" : ""}>${escapeHtml(u.name)}</option>`).join("")}
-      </select>
-    `;
+    const { colleges, majors, grades, classes } = resolveCascadeLists(units, childrenMap, state);
     const noneOpt = includeUnassigned ? `<option value="__NONE__" ${state.special === "__NONE__" ? "selected" : ""}>未分配组织/班级</option>` : "";
     host.innerHTML = `<div class="cascade-org-bar">
-      ${colleges.length || includeUnassigned ? selHtml("college", "全部学院", colleges, state.college || state.special, noneOpt) : ""}
-      ${majors.length ? selHtml("major", "全部专业", majors, state.major) : ""}
-      ${grades.length ? selHtml("grade", "全部年级", grades, state.grade) : ""}
-      ${classes.length ? selHtml("class", "全部班级", classes, state.class) : ""}
+      ${colleges.length || includeUnassigned ? renderCascadeLevelSelect("college", "全部学院", colleges, state.college || state.special, noneOpt) : ""}
+      ${majors.length ? renderCascadeLevelSelect("major", "全部专业", majors, state.major) : ""}
+      ${grades.length ? renderCascadeLevelSelect("grade", "全部年级", grades, state.grade) : ""}
+      ${classes.length ? renderCascadeLevelSelect("class", "全部班级", classes, state.class) : ""}
     </div>`;
-
     host.querySelectorAll("select.js-org-lvl").forEach((sel) => sel.addEventListener("change", (e) => {
       const lvl = sel.dataset.lvl;
       const val = e.target.value;
-      if (val === "__NONE__") {
-        syncStateFromId("__NONE__");
-      } else {
+      if (val === "__NONE__") syncStateFromId("__NONE__");
+      else {
         state.special = "";
         state[lvl] = val;
         if (lvl === "college") { state.major = ""; state.grade = ""; state.class = ""; }
@@ -198,10 +186,7 @@ export const mountCascadeOrgFilter = (host, units = [], { value = "", includeUna
   };
 
   render();
-  return {
-    getValue: getDeepest,
-    setValue: (id) => { syncStateFromId(id); render(); }
-  };
+  return { getValue: getDeepest, setValue: (id) => { syncStateFromId(id); render(); } };
 };
 
 /**

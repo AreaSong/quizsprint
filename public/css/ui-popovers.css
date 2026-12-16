@@ -1,36 +1,48 @@
 /* ==========================================================================
- * 全站单源头自研浮层与选择器样式（Enhanced Pickers & Tooltips）
+ * 全站单源头自研浮层与选择器样式（Enhanced Pickers, HoverCard & Tooltips）
  * 样式层叠位置：ui-tokens.css → ui-kit.css → ui-surfaces.css → ui-controls.css → ui-popovers.css → 业务样式
  *
  * 分区目录：
- *   1. 自定义下拉选单（nice-select.js：.qs-native-select / .qs-select-*）
- *   2. 自定义东八区日期时间选择器（date-picker.js：.qs-native-date / .qs-date-*）
- *   3. 自定义 datalist 联想菜单（datalist-enhance.js：.qs-dl-*）
- *   4. 全站单源头即时悬浮提示气泡（tooltip.js：.qs-tooltip）
+ *   1. 接管控件公共隐藏与触发器基础态（.qs-native-* / .qs-select-trigger / .qs-date-trigger）
+ *   2. 自定义下拉选单弹层（nice-select.js：.qs-select-menu / .qs-select-option）
+ *   3. 自定义东八区日期时间选择器弹层（date-picker.js：.qs-date-*）
+ *   4. 自定义 datalist 联想菜单（datalist-enhance.js：.qs-dl-*）
+ *   5. 60ms 极速悬浮详情卡（hover-card.js：.qs-hover-card）
+ *   6. 全站单源头即时悬浮提示气泡（tooltip.js：.qs-tooltip）
  *
  * 覆写约定：
  *   - 触发按钮基础样式均包在 `:where(...)` 低权重选择器内，业务页面按需通过业务类名覆盖高度/圆角/宽度即可；
- *   - 浮层层级阶梯（严禁任意提高）：menu(1315) < select(1320) < date/datalist(1325) < hover-card(1350) < search-suggest(1380) < tooltip(1420)。
+ *   - 浮层层级统一引用 `ui-tokens.css` 的 `--qs-z-*` 阶梯（严禁硬编码跳层）：
+ *     menu(1315) < select(1320) < date/datalist(1325) < hover-card(1350) < search-suggest(1380) < tooltip(1420)。
  * ========================================================================== */
 
-/* 1. 全站单源头自定义下拉选单（qs-select） */
-.qs-native-select {
+/* 1. 接管控件公共隐藏节点与触发器状态 */
+.qs-native-select,
+.qs-native-date {
   position: fixed !important; left: -9999px !important; top: -9999px !important;
   width: 1px !important; height: 1px !important; opacity: 0 !important;
   pointer-events: none !important; margin: 0 !important; padding: 0 !important;
 }
-:where(.qs-select-trigger) {
+:where(.qs-select-trigger, .qs-date-trigger) {
   display: inline-flex; align-items: center; justify-content: space-between; gap: 8px;
   max-width: 100%; font: inherit; color: var(--ink); background: var(--surface);
   border: 1px solid var(--line); border-radius: var(--qs-r-ctrl, 9px);
-  padding: 8px 11px; line-height: 1.45; text-align: left; cursor: pointer; outline: none;
+  text-align: left; cursor: pointer; outline: none;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
-.qs-select-trigger:hover:not(:disabled) { border-color: var(--line-strong); }
+:where(.qs-select-trigger) { padding: 8px 11px; line-height: 1.45; }
+:where(.qs-date-trigger) { width: 100%; min-height: 36px; font-weight: 400; padding: 7px 10px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.qs-select-trigger:hover:not(:disabled),
+.qs-date-trigger:hover:not(:disabled) { border-color: var(--line-strong); }
 .qs-select-trigger.is-open, .qs-select-trigger:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-.qs-select-trigger:disabled { opacity: 0.45; cursor: not-allowed; }
-.qs-select-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.qs-select-menu { position: fixed; right: auto; z-index: 1320; max-height: 280px; overflow-y: auto; }
+.qs-date-trigger.is-open, .qs-date-trigger:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.qs-select-trigger:disabled,
+.qs-date-trigger:disabled { opacity: 0.45; cursor: not-allowed; }
+.qs-select-label,
+.qs-date-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 2. 全站单源头自定义下拉选单（qs-select） */
+.qs-select-menu { position: fixed; right: auto; z-index: var(--qs-z-select, 1320); max-height: 280px; overflow-y: auto; }
 .qs-select-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .qs-select-option span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qs-select-option.is-active { background: var(--surface-soft); }
@@ -39,29 +51,12 @@
 .qs-select-group { padding: 6px 10px 2px; font-size: 0.72rem; font-weight: 700; color: var(--muted); }
 .qs-select-group.is-disabled { opacity: 0.55; }
 
-/* 2. 全站单源头自定义日期/时间选择器（接管 input[type="date"] / input[type="datetime-local"]） */
-.qs-native-date {
-  position: fixed !important; left: -9999px !important; top: -9999px !important;
-  width: 1px !important; height: 1px !important; opacity: 0 !important;
-  pointer-events: none !important; margin: 0 !important; padding: 0 !important;
-}
-:where(.qs-date-trigger) {
-  display: inline-flex; align-items: center; justify-content: space-between; gap: 8px;
-  width: 100%; max-width: 100%; min-height: 36px; font: inherit; font-weight: 400;
-  color: var(--ink); background: var(--surface); border: 1px solid var(--line);
-  border-radius: var(--qs-r-ctrl, 9px); padding: 7px 10px; line-height: 1.4;
-  text-align: left; cursor: pointer; outline: none; font-variant-numeric: tabular-nums;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
-}
-.qs-date-trigger:hover:not(:disabled) { border-color: var(--line-strong); }
-.qs-date-trigger.is-open, .qs-date-trigger:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+/* 3. 全站单源头自定义日期/时间选择器（接管 input[type="date"] / input[type="datetime-local"]） */
 .qs-date-trigger.is-empty .qs-date-label { color: var(--muted); }
 .qs-date-trigger.is-readonly { background: var(--surface-soft); color: var(--muted); cursor: default; }
 .qs-date-trigger.is-readonly:hover { border-color: var(--line); }
-.qs-date-trigger:disabled { opacity: 0.45; cursor: not-allowed; }
-.qs-date-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qs-date-pop {
-  position: fixed; z-index: 1325; width: 286px;
+  position: fixed; z-index: var(--qs-z-picker, 1325); width: 286px;
   max-width: calc(100vw - 20px); max-height: calc(100dvh - 20px);
   overflow-y: auto; padding: 12px; border-radius: 13px;
   background: var(--surface); border: 1px solid var(--line);
@@ -116,9 +111,9 @@
 .qs-date-act.is-primary { background: var(--accent); color: var(--accent-ink, #ffffff); }
 .qs-date-act.is-primary:hover { filter: brightness(1.06); color: var(--accent-ink, #ffffff); }
 
-/* 3. 全站自定义 datalist 联想菜单（qs-dl） */
+/* 4. 全站自定义 datalist 联想菜单（qs-dl） */
 .qs-dl-menu {
-  position: fixed; z-index: 1325; max-height: 230px; overflow-y: auto;
+  position: fixed; z-index: var(--qs-z-picker, 1325); max-height: 230px; overflow-y: auto;
   padding: 5px; border-radius: 10px; background: var(--surface);
   border: 1px solid var(--line); box-shadow: var(--shadow-lg);
 }
@@ -132,9 +127,20 @@
 .qs-dl-opt:hover, .qs-dl-opt.is-active { background: var(--accent-soft); color: var(--accent-fg); }
 .qs-dl-opt mark { background: transparent; color: var(--accent-fg); font-weight: 700; text-decoration: underline; }
 
-/* 4. 全站单源头即时悬浮提示气泡（替代浏览器原生延迟 title） */
+/* 5. 全站单源头 60ms 极速悬浮详情卡（hover-card.js：通过 width 选项覆写宽度，通过 className 覆写内边距/圆角等局部样式） */
+:where(.qs-hover-card) {
+  position: fixed; left: 0; top: 0; z-index: var(--qs-z-hover-card, 1350);
+  max-width: calc(100vw - 24px); padding: 11px 13px; pointer-events: none;
+  background: var(--surface); border: 1px solid var(--line-strong, var(--line));
+  border-radius: var(--qs-r-pop, 12px); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.34);
+  opacity: 0; transform: translateY(4px); visibility: hidden;
+  transition: opacity 110ms ease, transform 110ms ease;
+}
+.qs-hover-card.is-visible { opacity: 1; transform: translateY(0); visibility: visible; }
+
+/* 6. 全站单源头即时悬浮提示气泡（替代浏览器原生延迟 title） */
 .qs-tooltip {
-  position: fixed; z-index: 1420; pointer-events: none;
+  position: fixed; z-index: var(--qs-z-tooltip, 1420); pointer-events: none;
   display: inline-flex; align-items: center; gap: 6px;
   max-width: min(260px, calc(100vw - 20px)); padding: 5px 9px; border-radius: 7px;
   background: color-mix(in srgb, var(--ink) 92%, var(--surface)); color: var(--surface);

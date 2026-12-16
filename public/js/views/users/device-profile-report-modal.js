@@ -1,6 +1,8 @@
 /** 独立「完整设备机型研判报告」弹窗（避免大段 AI 分析撑爆登录轨迹表格） */
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
+import { renderDisclosureHtml } from "../../ui/controls.js";
+import { createModalBackdrop } from "../../ui/dialog.js";
 import { attachHoverCard } from "../../ui/hover-card.js";
 import { computePhysicalDisplayLocal, formatBatteryText, formatTouchText } from "./device-profile-helpers.js";
 
@@ -63,14 +65,12 @@ const renderRawHwDetailsHtml = (item = {}) => {
     ["音频 / 字体 / 语音 / HTTP", [m.audioSampleRate ? `${m.audioChannels || "-"}ch/${m.audioSampleRate}Hz` : "", Array.isArray(m.osFonts) && m.osFonts.length ? `OS字体:${m.osFonts.join(",")}` : "", m.voiceFamily ? `语音:${m.voiceFamily}` : "", m.httpVersion ? `HTTP/${m.httpVersion}` : "", m.secFetch || ""].filter(Boolean).join(" · ")]
   ].filter(([, v]) => v);
   if (!rows.length) return "";
-  return `
-    <details style="border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface-soft);">
-      <summary style="cursor:pointer;font-size:0.78rem;font-weight:600;color:var(--muted);">查看原始硬件采样指纹</summary>
-      <div class="ll-detail-grid" style="margin-top:8px;font-size:0.76rem;">
-        ${rows.map(([k, v]) => `<div><span class="muted-text">${escapeHtml(k)}：</span>${escapeHtml(v)}</div>`).join("")}
-      </div>
-    </details>
-  `;
+  return renderDisclosureHtml({
+    summary: "查看原始硬件采样指纹",
+    attrs: { style: "border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--surface-soft);" },
+    bodyClass: "ll-detail-grid",
+    bodyHtml: rows.map(([k, v]) => `<div style="font-size:0.76rem;"><span class="muted-text">${escapeHtml(k)}：</span>${escapeHtml(v)}</div>`).join("")
+  });
 };
 
 /** 打开独立结构化的设备研判报告弹窗 */
@@ -83,9 +83,9 @@ export const openDeviceProfileReportModal = (item, { onCopy, onEdit, onDelete, o
   const updTime = formatShanghaiDateTime(p.updatedAt) || p.updatedAt || recTime;
   const confTone = p.confidence === "高" ? "qs-tag--ok" : (p.confidence === "低" ? "qs-tag--warn" : "");
 
-  const modal = document.createElement("div");
-  modal.className = "modal-backdrop";
-  modal.innerHTML = `
+  const ac = new AbortController();
+  const { backdrop: modal, close } = createModalBackdrop({
+    html: `
     <div class="modal-card modal-shell dp-modal-card" role="dialog" aria-modal="true" aria-label="设备机型研判报告">
       <div class="modal-head">
         <div>
@@ -129,15 +129,12 @@ export const openDeviceProfileReportModal = (item, { onCopy, onEdit, onDelete, o
         </div>
       </div>
     </div>
-  `;
-  document.body.appendChild(modal);
-
-  const ac = new AbortController();
-  const close = () => { ac.abort(); modal.remove(); };
-  modal._closeModal = close;
+  `,
+    onClose: () => ac.abort()
+  });
 
   modal.addEventListener("click", async (e) => {
-    if (e.target === modal || e.target.closest(".js-dpr-close")) return close();
+    if (e.target.closest(".js-dpr-close")) return close();
     if (e.target.closest(".js-dpr-copy")) { await onCopy?.(item); return; }
     if (e.target.closest(".js-dpr-sync")) {
       const ok = await onSyncSignature?.(item);

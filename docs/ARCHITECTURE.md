@@ -94,12 +94,12 @@ public/js/app.js 启动
       ├── tooltip.js            ──── 复用 floating.js（剥离原生 title、自动回填 aria-label、禁用态坐标命中）
       └── form-validation.js    ──── 捕获 invalid、中文提示、自动展开 <details> 与触发器聚焦红框
 
-业务视图按需调用（零重复手写）：
+业务视图按需调用（零重复手写，支持经 `public/js/ui/index.js` 统一聚合导入）：
   ├── surfaces.js   (qs-pane / qs-tabs / notifyPopoverOpen / onOtherPopoverOpen)
   ├── primitives.js (qs-seg / qs-stat-strip / empty-state)
   ├── controls.js   (Switch / Checkbox / CheckChip / RadioGroup / Btn / IconBtn / Disclosure)
-  ├── menu.js / dialog.js / hover-card.js / search-suggest.js / ticker.js / org-picker.js / markdown.js
-  └── 样式单源头：ui-tokens.css → ui-kit.css → ui-surfaces.css → ui-controls.css → ui-popovers.css
+  ├── menu.js / dialog.js (含 createModalBackdrop / bindModalBackdropClose) / hover-card.js / search-suggest.js / ticker.js / org-picker.js / markdown.js
+  └── 样式单源头：ui-tokens.css (含 --qs-z-* 层级阶梯) → ui-kit.css → ui-surfaces.css → ui-controls.css → ui-popovers.css
 ```
 
 | 层级 | 模块 / 样式文件 | 核心职责 | 可覆写 / 扩展约定 |
@@ -107,11 +107,11 @@ public/js/app.js 启动
 | 浮层定位原语 | `public/js/ui/floating.js` | `getViewportRect`、`computeFloatingPos`、`bindFloatingDismiss` | `placement`/`align`/`gap`/`pad`/`maxHeight`/`flipRequireFit`/`isSamePopover`/`onResize`/`onScroll`/`signal` |
 | 控件接管底座 | `public/js/ui/control-enhancer.js` | `syncTriggerCommon`、`hideNativeControl`、`ensureTriggerMounted`、`bindNativeProxyEvents`、`createTriggerCleanup`、`patchPrototypeProperty`、`createControlObserver` | `match`/`enhance`/`attributeFilter`/`styleKeys`/`canOpen`/`onMutations`/`onFormReset` |
 | 声明式控件原语 | `public/js/ui/controls.js` | `renderSwitchHtml`、`renderCheckboxHtml`、`renderCheckChipHtml`、`renderRadioGroupHtml`、`renderBtnHtml`、`renderIconBtnHtml`、`renderDisclosureHtml`、`buildHtmlAttrs` | `variant`/`size`/`className`/`inputClass`/`attrs`/`wrapAttrs`/`renderLabel`；图标按钮强校验 `title`/`tip` |
-| 容器与展示原语 | `surfaces.js`、`primitives.js`、`menu.js`、`dialog.js`、`ticker.js`、`icons.js` | 三段面板、页签、分段条、数据条、气泡菜单、模态确认/表单弹窗、灯箱、跑马灯、SVG 图标 | 通过 `className`、`variant`、`size`、`items`、`signal` 按需覆写 |
+| 容器与展示原语 | `surfaces.js`、`primitives.js`、`menu.js`、`dialog.js`、`ticker.js`、`icons.js`（及聚合出口 `index.js`） | 三段面板、页签、分段条、数据条、气泡菜单、模态确认/表单弹窗、`createModalBackdrop`/`bindModalBackdropClose`、灯箱、跑马灯、SVG 图标 | 通过 `className`、`variant`、`size`、`items`、`onClose`、`signal` 按需覆写 |
 | 全局自动接管器 | `native-controls.js` 挂载 `nice-select.js`、`date-picker.js`（纯算法拆至 `date-picker-utils.js`）、`datalist-enhance.js`、`tooltip.js`、`form-validation.js` | 自动消除浏览器原生 select/date/datalist/title/校验气泡差异，保持原生 DOM 与事件 100% 兼容 | `data-native-select` / `data-native-date` 跳过接管；`data-qs-tip` 自定义提示 |
-| 静态防退化门禁 | `scripts/repo-ui-checks.mjs`（接入 `npm run check`） | 自动拦截 `accent-color`、业务 CSS 重复 `appearance: none` 复选/单选、重复 `::-webkit-details-marker`、未排除非文本控件的裸 `input`、样式表层叠顺序错乱或遗漏 `ui-*.css` 引入，以及缺失 `title`/`data-qs-tip` 的 `.qs-btn--icon` 按钮 | `controls.js` / `menu.js` 内部模板豁免，其余前端视图零豁免强制校验 |
-| 交互增强组件 | `hover-card.js`、`search-suggest.js`、`org-picker.js`、`markdown.js`、`qrcode-svg.js` | 60ms 悬浮详情卡、Spotlight 联想搜索、四级组织筛选树、安全 Markdown/数学公式、二维码 SVG | 均支持 `signal` 随视图销毁自动清理 |
-| 基础样式底座 | `ui-controls.css` + `ui-popovers.css` | checkbox/radio/switch/check-chip/range/details/autofill/invalid + select/date/dl/tooltip 浮层 | 基础控件用 `:where(...)` 低权重与 `--qs-check-size` 变量；浮层层级 `menu(1315) < select(1320) < date/dl(1325) < hover-card(1350) < search-suggest(1380) < tooltip(1420)` |
+| 静态防退化门禁 | `scripts/repo-ui-checks.mjs`（接入 `npm run check`） | 自动拦截 `accent-color`、业务 CSS 重复 `appearance: none` 复选/单选、重复 `range` 轨道/滑块伪元素（`[CSS_DUPLICATE_RANGE]`）、重复 `::-webkit-details-marker`、未排除非文本控件的裸 `input`（含带容器前缀的 `.foo input`）、样式表层叠顺序错乱或遗漏 `ui-*.css` 引入、缺失 `title`/`data-qs-tip` 的 `.qs-btn--icon` 按钮、`controls.js` 之外手写 `<input type="checkbox\|radio">`（`[UI_RAW_CHECKBOX_RADIO]`），以及 `dialog.js` 之外私写 `._closeModal =`（`[UI_RAW_MODAL_CLOSE]`） | `controls.js` / `menu.js` / `dialog.js` 单源头模块分别豁免对应规则，其余前端视图与实验模块零豁免强制校验 |
+| 交互增强组件 | `hover-card.js`（样式收口至 `.qs-hover-card`）、`search-suggest.js`、`org-picker.js`、`markdown.js`、`qrcode-svg.js` | 60ms 悬浮详情卡（支持 `placement`/`align`/`className` 覆写）、Spotlight 联想搜索、四级组织筛选树、安全 Markdown/数学公式、二维码 SVG | 均支持 `signal` 随视图销毁自动清理 |
+| 基础样式底座 | `ui-tokens.css` + `ui-controls.css` + `ui-popovers.css` | 几何/密度/`--qs-z-*` 层级阶梯 + checkbox/radio/switch/check-chip/range/details/autofill/invalid + select/date/dl/hover-card/tooltip 浮层 | 基础控件用 `:where(...)` 低权重与 `--qs-check-size` 变量；层级令牌 `popover-panel(960) < modal(1000) < lightbox(1200) < menu-fixed(1315) < select(1320) < picker(1325) < hover-card(1350) < suggest(1380) < tooltip(1420) < toast(1450)` |
 
 ## 6. E2E 回归强依赖 DOM 契约（`scripts/e2e-smoke.mjs`）
 修改相关页面时严禁破坏以下选择器与行为：

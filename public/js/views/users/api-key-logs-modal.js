@@ -1,6 +1,7 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { renderCheckChipHtml } from "../../ui/controls.js";
+import { createModalBackdrop } from "../../ui/dialog.js";
 
 const TIER_LABELS = {
   root: { label: "L0 根密钥", cls: "qs-tag--bad" },
@@ -50,13 +51,7 @@ const renderRows = (logs) => {
 
 /** 独立查看 API Key 调用审计日志弹窗（展示所用密钥、身份层级、具体操作、状态码与来源 IP） */
 export const openApiKeyLogsModal = async ({ keyId = "", keyName = "" } = {}) => {
-  const backdrop = document.createElement("div");
-  backdrop.className = "modal-backdrop";
-  const close = () => { document.removeEventListener("keydown", onEsc); backdrop.remove(); };
-  const onEsc = (e) => { if (e.key === "Escape") close(); };
-  document.addEventListener("keydown", onEsc);
-  backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
-  document.body.appendChild(backdrop);
+  const { backdrop, close } = createModalBackdrop();
 
   let filterKeyId = keyId;
   let filterTier = "";

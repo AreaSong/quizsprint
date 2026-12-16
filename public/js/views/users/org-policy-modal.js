@@ -1,4 +1,5 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
+import { createModalBackdrop } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 
 export const FEATURE_POLICY_ITEMS = [
@@ -66,14 +67,11 @@ const parseSelectValue = (item, raw) => {
 
 /** 组织级学员功能权限策略配置弹窗（三态继承 + 实时生效预览） */
 export const openOrgPolicyModal = async (unit, { onSaved } = {}) => {
-  const backdrop = document.createElement("div");
-  backdrop.className = "modal-backdrop";
   const ac = new AbortController();
   const { signal } = ac;
-  const close = () => { ac.abort(); backdrop.remove(); };
-  backdrop._closeModal = close;
-
-  backdrop.innerHTML = `
+  const { backdrop, close } = createModalBackdrop({
+    onClose: () => ac.abort(),
+    html: `
     <div class="modal-card modal-shell" style="max-width:640px;">
       <div class="modal-head">
         <h3>${iconSvg("settings", 16)} 组织功能权限策略 · ${escapeHtml(unit.name)}</h3>
@@ -81,10 +79,9 @@ export const openOrgPolicyModal = async (unit, { onSaved } = {}) => {
       </div>
       <div class="modal-body"><p class="muted-text" style="margin:0;">正在读取策略配置...</p></div>
     </div>
-  `;
-  document.body.appendChild(backdrop);
-  backdrop.addEventListener("click", (e) => { if (e.target === backdrop || e.target.closest("[data-close]")) close(); }, { signal });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); }, { signal });
+  `
+  });
+  backdrop.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) close(); }, { signal });
 
   let data;
   try {

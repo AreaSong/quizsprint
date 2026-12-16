@@ -1,4 +1,5 @@
 import { escapeHtml, TYPE_LABELS } from "../../api.js";
+import { bindModalBackdropClose } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 
 const buildMetricCardHtml = ({ key, title, count, desc, tone, actionLabel = "筛选定位", extraBtnHtml = "" }) => `
@@ -99,14 +100,9 @@ export const openBankQualityModal = (report, { onFilter, onDedup, onAiFill, onCl
     </div>
   `;
 
-  const close = () => {
-    document.removeEventListener("keydown", onEsc);
-    backdrop.remove();
-  };
-  const onEsc = (e) => { if (e.key === "Escape") close(); };
-  document.addEventListener("keydown", onEsc);
+  const close = bindModalBackdropClose(backdrop, () => backdrop.remove());
   backdrop.addEventListener("click", (e) => {
-    if (e.target === backdrop || e.target.closest("[data-qc-close]")) return close();
+    if (e.target.closest("[data-qc-close]")) return close();
     const filterBtn = e.target.closest("[data-qc-filter]");
     if (filterBtn) {
       close();

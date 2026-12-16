@@ -7,6 +7,7 @@ import {
   DUO_THEME_GROUPS, findThemeMeta, FONT_SCALES, LEGEND_THEME_OPTIONS, SECRET_THEME_OPTIONS, THEME_IDS
 } from "./theme-presets.js";
 import { getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
+import { renderIconBtnHtml } from "../../ui/controls.js";
 import { notifyPopoverOpen } from "../../ui/surfaces.js";
 import { getEggSnapshot, hasUnlockedHiddenSkins, hasUnlockedLegendSkin } from "../easter/easter-catalog.js";
 
@@ -65,7 +66,7 @@ const buildPopoverInnerHtml = () => {
       </div>
       <div class="app-pop-actions">
         <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-set-theme="auto">跟随系统</button>
-        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon" data-close-appearance="1" title="关闭外观浮窗" aria-label="关闭外观浮窗">×</button>
+        ${renderIconBtnHtml({ symbol: "×", title: "关闭外观浮窗", attrs: { "data-close-appearance": "1" } })}
       </div>
     </div>
 

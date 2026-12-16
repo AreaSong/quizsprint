@@ -1,6 +1,6 @@
 import { escapeHtml, fetchBankQuestionsSafe, getBankPracticeState, getGlobalSettings, saveBankPracticeState, saveGlobalSettings, showToast } from "../../api.js";
 import { mountViewScope } from "../../core/view-host.js";
-import { openConfirmDialog } from "../../ui/dialog.js";
+import { bindModalBackdropClose, openConfirmDialog } from "../../ui/dialog.js";
 import { mountPracticeInteractiveLab } from "../../labs/practice-lab-host.js";
 import { buildHashForRoute } from "../../core/router-helper.js";
 import { startStudyTracker } from "../../features/shell/study-tracker.js";
@@ -298,13 +298,13 @@ export const renderPracticeView = async (container, ctx) => {
     bindSwipeNav(container.querySelector(".question-box"), goPrev, goNext, viewSignal);
     container.querySelector("#sheet-modal-close")?.addEventListener("click", () => { const m = container.querySelector("#sheet-modal"); if (m) m.hidden = true; });
     const aiChatModal = container.querySelector("#ai-chat-modal");
-    const closeAiModal = () => {
+    const closeAiModal = bindModalBackdropClose(aiChatModal, () => {
       if (aiChatModal) aiChatModal.hidden = true;
+      if (viewSignal.aborted) return;
       const root = container.querySelector("#aside-ai-chat"); const q = list[currentIndex];
       if (q && root && asideTab === "ai") mountAiChatWidget(root, enrichQuestionForAi(q), getAiOpts(q, true));
-    };
+    }, { signal: viewSignal, reusable: true });
     container.querySelector("#ai-chat-modal-close")?.addEventListener("click", closeAiModal);
-    aiChatModal?.addEventListener("click", (e) => { if (e.target === aiChatModal) closeAiModal(); });
     bindImmersiveEscape({ container, signal: viewSignal, getImmersive: () => Boolean(settings.immersive), onFlushNotes: flushPendingNote, onCloseAi: closeAiModal, onExit: () => { settings.immersive = false; saveGlobalSettings(settings); document.body.classList.remove("immersive-mode"); renderMain(); } });
   };
 

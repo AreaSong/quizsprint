@@ -1,5 +1,5 @@
 import { apiRequest, buildBankOptionsHtml, escapeHtml, fetchBankQuestionsSafe, getBankPassword, showToast, TYPE_LABELS } from "../../api.js";
-import { renderSwitchHtml } from "../../ui/controls.js";
+import { renderCheckboxHtml, renderRadioGroupHtml, renderSwitchHtml } from "../../ui/controls.js";
 import { fetchOrgsTree, mountOrgTreeMultiPicker } from "../../ui/org-picker.js";
 import { isoToShanghaiWall, shanghaiWallToIso } from "../../core/shanghai-time.js";
 export { exportSubmissionsCsv, openMySubmissionsModal, openSubmissionsModal } from "./exam-submissions-modal.js";
@@ -50,10 +50,18 @@ const renderCreateExamShell = (banks, activeBankId) => `
           </label>
         </div>
         <div class="exam-section-title">组卷方式与题量配分</div>
-        <div class="exam-seg">
-          <label class="exam-seg-opt inline-field"><input type="radio" name="ex-pick-mode" value="byType" checked><span>按题型抽题配分</span></label>
-          <label class="exam-seg-opt inline-field"><input type="radio" name="ex-pick-mode" value="manual"><span>手动挑题组固定卷</span></label>
-        </div>
+        ${renderRadioGroupHtml({
+          name: "ex-pick-mode",
+          value: "byType",
+          variant: "seg",
+          className: "exam-seg",
+          itemClass: "exam-seg-opt inline-field",
+          ariaLabel: "组卷方式",
+          items: [
+            { value: "byType", label: "按题型抽题配分" },
+            { value: "manual", label: "手动挑题组固定卷" }
+          ]
+        })}
         <div id="ex-type-cfg" class="exam-type-list" style="padding:10px;background:var(--surface-soft);border:1px solid var(--line);border-radius:10px;">正在加载题库题型分布...</div>
         <div id="ex-manual-cfg" class="stack-form" style="padding:10px;background:var(--surface-soft);border:1px solid var(--line);border-radius:10px;" hidden>
           <div class="row-gap" style="flex-wrap:wrap;">
@@ -220,7 +228,15 @@ export const openCreateExamModal = async (modal, { banks, activeBankId, onCreate
     manualListEl.innerHTML = visible.map((q) => `
       <div class="row-gap" style="justify-content:space-between;padding:4px 6px;border-bottom:1px solid var(--line);">
         <label class="row-gap" style="flex:1;flex-direction:row;font-weight:400;cursor:pointer;">
-          <input type="checkbox" class="dp-chk m-pick-chk" data-qid="${escapeHtml(q.id)}" ${selectedIds.has(q.id) ? "checked" : ""}${disAttr}>
+          ${renderCheckboxHtml({
+            bare: true,
+            size: "sm",
+            inputClass: "m-pick-chk",
+            checked: selectedIds.has(q.id),
+            disabled: !isManualMode(),
+            ariaLabel: `选择题目：${q.title.slice(0, 24)}`,
+            attrs: { "data-qid": q.id }
+          })}
           <span class="type-pill" data-qtype="${escapeHtml(q.type)}">${TYPE_LABELS[q.type] || "其他"}</span>
           <span>${escapeHtml(q.title.slice(0, 46))}</span>
         </label>

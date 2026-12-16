@@ -1,5 +1,6 @@
 import { buildBankOptionsHtml, escapeHtml, LETTERS, TYPE_LABELS } from "../../api.js";
 import { describeLabSpec } from "../../labs/lab-grader.js";
+import { renderCheckboxHtml } from "../../ui/controls.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
 import { renderActionMenuHtml } from "../../ui/menu.js";
@@ -72,10 +73,15 @@ export const buildImportShellHtml = (banks, targetBank, isAdmin, useSubbarSlot =
       </div>
       <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
         <input id="imp-chapter" type="text" class="import-chapter-input" placeholder="默认章节（可选）">
-        <label class="manage-foot-chk" title="勾选后遇到同题型同题干将跳过，不覆盖原题">
-          <input id="imp-skip" class="manage-chk" type="checkbox" checked>
-          <span>跳过已有</span>
-        </label>
+        ${renderCheckboxHtml({
+          id: "imp-skip",
+          label: "跳过已有",
+          checked: true,
+          size: "sm",
+          className: "manage-foot-chk",
+          inputClass: "manage-chk",
+          title: "勾选后遇到同题型同题干将跳过，不覆盖原题"
+        })}
         ${inlineSubbarHtml}
       </div>
     </div>

@@ -1,4 +1,5 @@
 import { escapeHtml } from "../api.js";
+import { renderCheckboxHtml } from "../ui/controls.js";
 import { resolveDecisionCase, resolveDfdChallenge } from "./lab-grader.js";
 import { canMergeDecisionCols, DECISION_CASES, DFD_CHALLENGES, isDecisionTableMinimal, mergeDecisionCols, validateDfdGraph } from "./se-lab-core.js";
 
@@ -319,7 +320,7 @@ export const mountDecisionLab = (root, opts = {}) => {
           <thead>
             <tr>
               <th>规则列</th>
-              ${cols.map((c) => `<th><label class="dec-col-chk"><input type="checkbox" data-dec-col="${escapeHtml(c.id)}" ${selectedIds.has(c.id) ? "checked" : ""} ${disAttr}><span>${escapeHtml(c.id)}</span></label></th>`).join("")}
+              ${cols.map((c) => `<th>${renderCheckboxHtml({ label: c.id, checked: selectedIds.has(c.id), disabled: readOnly, className: "dec-col-chk", attrs: { "data-dec-col": c.id } })}</th>`).join("")}
             </tr>
           </thead>
           <tbody>

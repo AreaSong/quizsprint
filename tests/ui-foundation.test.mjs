@@ -31,6 +31,8 @@ import { renderEmptyStateHtml, renderSegmentedHtml, renderStatStripHtml } from "
 import { highlightMatch, scoreAndFilterItems } from "../public/js/ui/search-suggest.js";
 import { renderPaneHtml, renderTabsHtml } from "../public/js/ui/surfaces.js";
 import { renderTickerHtml } from "../public/js/ui/ticker.js";
+import * as uiIndex from "../public/js/ui/index.js";
+import { bindModalBackdropClose, createModalBackdrop } from "../public/js/ui/dialog.js";
 import { checkUiConventions } from "../scripts/repo-ui-checks.mjs";
 
 test("floating.js: getViewportRect 优先取 visualViewport 并正确兜底 innerWidth/innerHeight", () => {
@@ -427,8 +429,9 @@ test("repo-ui-checks.mjs: 精准拦截 accent-color、重复复选外观、裸 i
         input { padding: 8px; }
       }
       input:not([type="checkbox"]) { padding: 6px; }
-      /* 合法规则不应误报 */
       .search-wrap input { padding: 4px; }
+      /* 合法规则不应误报 */
+      .search-wrap input[type="search"] { padding: 4px; }
       :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select) { padding: 6px; }
       button, input, select { touch-action: manipulation; }
     `);
@@ -465,8 +468,8 @@ test("repo-ui-checks.mjs: 精准拦截 accent-color、重复复选外观、裸 i
     assert.ok(errs.some((e) => e.includes("[UI_CSS_LOAD_ORDER]") && e.includes("ui-orphan.css")));
     // 缺提示、仅有 data-title、空 title="" 三处均命中；合法含 `>` 属性、data-qs-tip 与 qs-btn--icon-text 零误报
     assert.equal(errs.filter((e) => e.includes("[UI_ICON_BTN_TITLE]")).length, 3);
-    // 裸 input 与仅排除 checkbox 漏排 radio/range 的两处均被命中，合法规则零误报
-    assert.equal(errs.filter((e) => e.includes("[CSS_BARE_INPUT]")).length, 2);
+    // 裸 input、仅排除 checkbox 漏排 radio/range、以及带容器前缀的裸 input 三处均被命中，合法规则零误报
+    assert.equal(errs.filter((e) => e.includes("[CSS_BARE_INPUT]")).length, 3);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -527,4 +530,106 @@ test("date-picker-utils.js: 东八区日期解析、边界钳制、此刻越界�
   const cells = buildCalendarCells(2026, 12);
   assert.equal(cells.length, 42);
   assert.equal(cells.filter((c) => !c.out).length, 31);
+});
+
+test("ui/index.js 聚合导出完整性与 dialog.js bindModalBackdropClose 幂等/signal 清理", () => {
+  for (const fn of [
+    "renderSwitchHtml", "renderCheckboxHtml", "renderCheckChipHtml", "renderRadioGroupHtml",
+    "renderBtnHtml", "renderIconBtnHtml", "renderDisclosureHtml",
+    "computeFloatingPos", "bindFloatingDismiss", "attachHoverCard", "attachSearchSuggest",
+    "renderPaneHtml", "renderTabsHtml", "renderSegmentedHtml", "renderStatStripHtml",
+    "renderEmptyStateHtml", "renderActionMenuHtml", "bindActionMenus",
+    "openConfirmDialog", "openFormDialog", "createModalBackdrop", "bindModalBackdropClose",
+    "initNativeControlEnhancers"
+  ]) {
+    assert.equal(typeof uiIndex[fn], "function", `ui/index.js 缺少导出 ${fn}`);
+  }
+
+  const fakeBackdrop = {};
+  const ac = new AbortController();
+  let count = 0;
+  const close = bindModalBackdropClose(fakeBackdrop, () => { count += 1; }, { signal: ac.signal });
+  assert.equal(fakeBackdrop._closeModal, close);
+  ac.abort();
+  assert.equal(count, 1);
+  assert.equal(fakeBackdrop._closeModal, undefined);
+  // 重复调用保持幂等
+  close();
+  assert.equal(count, 1);
+
+  // reusable: true 支持静态持久遮罩多次开合，仅在 signal 中止且遮罩未隐藏时触发收尾并解绑 _closeModal
+  const reusableBackdrop = { hidden: false };
+  const reuseAc = new AbortController();
+  let reuseCount = 0;
+  const closeReusable = bindModalBackdropClose(reusableBackdrop, () => { reuseCount += 1; reusableBackdrop.hidden = true; }, { signal: reuseAc.signal, reusable: true });
+  closeReusable();
+  reusableBackdrop.hidden = false;
+  closeReusable();
+  assert.equal(reuseCount, 2);
+  assert.equal(reusableBackdrop._closeModal, closeReusable);
+  // 遮罩已隐藏时，signal 中止仅解绑 _closeModal 不误触发 onClose
+  reuseAc.abort();
+  assert.equal(reuseCount, 2);
+  assert.equal(reusableBackdrop._closeModal, undefined);
+
+  // 已 aborted 的 signal 调用 createModalBackdrop 不应向 body 挂载僵尸遮罩
+  const origDoc = globalThis.document;
+  const appended = [];
+  globalThis.document = {
+    createElement: () => ({ className: "", innerHTML: "", remove() {} }),
+    body: { appendChild: (el) => appended.push(el) }
+  };
+  try {
+    const deadAc = new AbortController();
+    deadAc.abort();
+    let closedCount = 0;
+    createModalBackdrop({ signal: deadAc.signal, onClose: () => { closedCount += 1; } });
+    assert.equal(appended.length, 0);
+    assert.equal(closedCount, 1);
+  } finally {
+    globalThis.document = origDoc;
+  }
+});
+
+test("repo-ui-checks.mjs: 精准拦截复合选择器裸 input 与重复 range 伪元素且不误报合法排除规则", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "qs-ui-guard-"));
+  try {
+    const cssDir = path.join(tmp, "public/css");
+    fs.mkdirSync(cssDir, { recursive: true });
+    const badCss = path.join(cssDir, "biz-bad.css");
+    const goodCss = path.join(cssDir, "biz-good.css");
+    fs.writeFileSync(badCss, [
+      ".box input { height: 32px; }",
+      ".slider::-webkit-slider-thumb { width: 14px; }"
+    ].join("\n"));
+    fs.writeFileSync(goodCss, [
+      '.box input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { height: 32px; }',
+      '.box input[type="search"] { height: 32px; }'
+    ].join("\n"));
+
+    const jsDir = path.join(tmp, "public/js/views/demo");
+    const uiDir = path.join(tmp, "public/js/ui");
+    fs.mkdirSync(jsDir, { recursive: true });
+    fs.mkdirSync(uiDir, { recursive: true });
+    const badJs = path.join(jsDir, "bad-view.js");
+    const goodJs = path.join(jsDir, "good-view.js");
+    const controlsJs = path.join(uiDir, "controls.js");
+    const dialogJs = path.join(uiDir, "dialog.js");
+    fs.writeFileSync(badJs, 'export const a = () => `<input id="x" type="checkbox">`;\nexport const b = () => `<input type=\'radio\' name="r">`;\nexport const c = (m) => { m._closeModal = () => {}; };\n');
+    fs.writeFileSync(goodJs, '// 注释示例 <input type="checkbox"> m._closeModal = fn\nexport const cmp = (m, fn) => m._closeModal === fn;\nexport const sel = \'input[type="checkbox"]\';\nexport const ok = () => `<input type="text">`;\n');
+    fs.writeFileSync(controlsJs, 'export const singleSource = () => `<input type="checkbox">`;\n');
+    fs.writeFileSync(dialogJs, 'export const bind = (m, fn) => { m._closeModal = fn; };\n');
+
+    const errs = checkUiConventions(tmp, [badCss, goodCss], [badJs, goodJs, controlsJs, dialogJs]);
+    assert.ok(errs.some((e) => e.includes("[CSS_BARE_INPUT]") && e.includes("biz-bad.css")), "应拦截带容器前缀的裸 input");
+    assert.ok(errs.some((e) => e.includes("[CSS_DUPLICATE_RANGE]") && e.includes("biz-bad.css")), "应拦截重复 range 滑块伪元素");
+    assert.ok(!errs.some((e) => e.includes("biz-good.css")), "已排除非文本控件或指定 type 的规则不应误报");
+    assert.equal(errs.filter((e) => e.includes("[UI_RAW_CHECKBOX_RADIO]") && e.includes("bad-view.js")).length, 2, "应拦截业务模块手写 checkbox/radio");
+    assert.equal(errs.filter((e) => e.includes("[UI_RAW_MODAL_CLOSE]") && e.includes("bad-view.js")).length, 1, "应拦截 dialog.js 之外直接赋值 _closeModal");
+    assert.ok(!errs.some((e) => e.includes("good-view.js")), "注释、选择器与普通文本框不应误报");
+    assert.ok(!errs.some((e) => e.includes("public/js/ui/controls.js")), "单源头 controls.js 应正常豁免");
+    assert.ok(!errs.some((e) => e.includes("public/js/ui/dialog.js")), "单源头 dialog.js 应正常豁免");
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });

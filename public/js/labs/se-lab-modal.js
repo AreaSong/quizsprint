@@ -1,4 +1,5 @@
 import { escapeHtml } from "../api.js";
+import { createModalBackdrop } from "../ui/dialog.js";
 import { mountDecisionLab, mountDfdLab } from "./dfd-decision-labs.js";
 import { mountOsMemLab } from "./os-mem-lab.js";
 import { mountOsDiskLab, mountOsPagingLab } from "./os-mem-io-labs.js";
@@ -23,10 +24,11 @@ const OS_TABS = [
 ];
 
 let activeBackdrop = null;
+let activeClose = null;
 
 /** 主动收起并同步当前全屏实验弹窗（供考场自动交卷或路由卸载调用） */
 export const closeActiveStudioModal = () => {
-  if (activeBackdrop?._closeModal) activeBackdrop._closeModal();
+  if (activeClose) activeClose();
   else { activeBackdrop?.remove(); activeBackdrop = null; }
 };
 
@@ -52,9 +54,9 @@ export const bindStudioZoom = (container, initialPct = 100) => {
 export const openStudioCanvasModal = ({ title, tag, tabs = null, initialTab = "", mountFn = null, mountOpts = {}, summaryBanner = "", closeLabel = "关闭", closePrimary = false, onCloseSync = null }) => {
   activeBackdrop?.remove();
   let currentTab = tabs ? (tabs.some((t) => t.id === initialTab) ? initialTab : tabs[0].id) : "";
-  const backdrop = document.createElement("div");
-  backdrop.className = "modal-backdrop";
-  backdrop.innerHTML = `
+  let ctrl = null;
+  const { backdrop, close } = createModalBackdrop({
+    html: `
     <div class="modal-card se-lab-card is-studio-modal">
       <div class="modal-head">
         <div class="row-gap">
@@ -79,22 +81,19 @@ export const openStudioCanvasModal = ({ title, tag, tabs = null, initialTab = ""
         </div>
       </div>
     </div>
-  `;
-  document.body.appendChild(backdrop);
+  `,
+    onClose: () => {
+      const latest = ctrl?.getPayload?.();
+      if (activeBackdrop === backdrop) { activeBackdrop = null; activeClose = null; }
+      if (latest) onCloseSync?.(latest);
+    }
+  });
   activeBackdrop = backdrop;
+  activeClose = close;
 
   const canvasPane = backdrop.querySelector(".lab-studio-canvas-pane");
   const sidePane = backdrop.querySelector(".lab-studio-engine-side");
   const applyZoom = bindStudioZoom(backdrop);
-  let ctrl = null;
-
-  const close = () => {
-    const latest = ctrl?.getPayload?.();
-    backdrop.remove();
-    if (activeBackdrop === backdrop) activeBackdrop = null;
-    if (latest) onCloseSync?.(latest);
-  };
-  backdrop._closeModal = close;
   backdrop.querySelector(".js-lab-close")?.addEventListener("click", close);
 
   const mountActive = (fn) => {

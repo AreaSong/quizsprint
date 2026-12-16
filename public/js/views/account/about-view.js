@@ -3,6 +3,7 @@ import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { mountViewScope } from "../../core/view-host.js";
 import { openDiagnosticsModal } from "../../features/shell/diagnostics.js";
 import { openChangelogModal } from "../../features/shell/site-shell.js";
+import { bindModalBackdropClose } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderSegmentedHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
@@ -197,10 +198,8 @@ const openFeedbackModal = (modalEl, { user, isAdmin, guestBlocked, ctx, viewSign
   `;
   modalEl.hidden = false;
 
-  const close = () => { mc.abort(); modalEl.hidden = true; modalEl.innerHTML = ""; };
+  const close = bindModalBackdropClose(modalEl, () => { mc.abort(); modalEl.hidden = true; modalEl.innerHTML = ""; }, { signal: viewSignal });
   modalEl.querySelectorAll(".js-close-fb").forEach((b) => b.addEventListener("click", close, { signal: sig }));
-  modalEl.addEventListener("click", (e) => { if (e.target === modalEl) close(); }, { signal: sig });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); close(); } }, { signal: sig });
 
   modalEl.querySelector("#about-open-diag-btn")?.addEventListener("click", () => { close(); openDiagnosticsModal(); }, { signal: sig });
   modalEl.querySelector("#about-fb-login")?.addEventListener("click", () => { close(); ctx.onRequireUserLogin?.(); }, { signal: sig });

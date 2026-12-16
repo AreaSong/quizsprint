@@ -2,6 +2,7 @@ import { openQuestionAiDrawer } from "../../features/ai/ai-drawer.js";
 import { aiRequest, apiRequest, buildBankOptionsHtml, escapeHtml, getBankPracticeState, saveBankPracticeState, showToast, TYPE_LABELS } from "../../api.js";
 import { storageGet, storageGetJson, storageSet, storageSetJson } from "../../core/storage.js";
 import { mountViewScope } from "../../core/view-host.js";
+import { renderIconBtnHtml } from "../../ui/controls.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { bindFloatingDismiss } from "../../ui/floating.js";
 import { renderSearchEasterCard } from "../../features/easter/easter-eggs.js";
@@ -53,7 +54,7 @@ const buildSearchViewShell = (banks, initialPageSize) => {
         <span class="search-input-ico" aria-hidden="true">${iconSvg("search", 15)}</span>
         <input id="search-input" type="search" placeholder="搜题干、选项、解析（空格多词组合），或粘贴整道题..." autocomplete="off">
         <kbd id="search-slash-kbd" class="search-kbd-hint" title="按 / 快速聚焦">/</kbd>
-        <button id="search-clear-btn" type="button" class="qs-btn qs-btn--ghost qs-btn--sm qs-btn--icon" title="清空搜索词 (Esc)" hidden>×</button>
+        ${renderIconBtnHtml({ id: "search-clear-btn", symbol: "×", title: "清空搜索词 (Esc)", attrs: { hidden: true } })}
         <div id="search-hist-pop" class="search-hist-pop" hidden></div>
       </div>
       <div class="search-bar-btns">

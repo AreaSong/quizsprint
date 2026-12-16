@@ -1,4 +1,5 @@
 import { apiRequest, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
+import { bindModalBackdropClose } from "../../ui/dialog.js";
 import { buildChangelogShellHtml, matchesChangelogQuery, parseChangelogVersions, renderContentStageHtml, renderTimelineStageHtml } from "./changelog-render.js";
 import { markAllUpdatesRead } from "./update-notice.js";
 
@@ -38,7 +39,7 @@ export const openChangelogModal = (info, isAdmin = false) => {
     if (activeModalTeardown === teardown) activeModalTeardown = null;
   };
   activeModalTeardown = teardown;
-  const closeModal = () => { teardown(); modal.hidden = true; };
+  const closeModal = bindModalBackdropClose(modal, () => { teardown(); modal.hidden = true; });
 
   modal.innerHTML = buildChangelogShellHtml(info, versions, totalItems, updates().length, Boolean(getGlobalSettings().autoPopupUpdates));
 
@@ -203,7 +204,6 @@ export const openChangelogModal = (info, isAdmin = false) => {
 
   window.addEventListener("keydown", (e) => {
     if (modal.hidden) { teardown(); return; }
-    if (e.key === "Escape") { closeModal(); return; }
     const tag = document.activeElement?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;

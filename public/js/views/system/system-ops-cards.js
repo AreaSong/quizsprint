@@ -6,7 +6,7 @@ import {
   shanghaiNowParts,
   shanghaiToday
 } from "../../core/shanghai-time.js";
-import { renderCheckChipHtml } from "../../ui/controls.js";
+import { renderCheckChipHtml, renderDisclosureHtml } from "../../ui/controls.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 
 const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
@@ -110,12 +110,12 @@ const renderDirtyFilesHtml = (files = []) => {
     const filePath = m ? m[2].trim() : (raw.slice(3).trim() || raw);
     return `<div class="sys-dirty-row"><span class="qs-tag qs-tag--warn">${escapeHtml(code)}</span><code>${escapeHtml(filePath)}</code></div>`;
   }).join("");
-  return `
-    <details class="sys-dirty-box">
-      <summary>查看 ${files.length} 个未提交修改（本地工作区未清理前已锁定在线拉取）</summary>
-      <div class="sys-dirty-list">${items}</div>
-    </details>
-  `;
+  return renderDisclosureHtml({
+    className: "sys-dirty-box",
+    summary: `查看 ${files.length} 个未提交修改（本地工作区未清理前已锁定在线拉取）`,
+    bodyClass: "sys-dirty-list",
+    bodyHtml: items
+  });
 };
 
 const renderCommitsHtml = (checkResult) => {

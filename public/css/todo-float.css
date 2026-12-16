@@ -149,7 +149,7 @@
 
 .qtf-search-bar { display: flex; align-items: center; gap: 6px; flex: none; }
 .qtf-search-row { position: relative; display: flex; align-items: center; flex: 1; min-width: 0; }
-.qtf-search-row input { width: 100%; height: 28px; padding: 0 26px 0 9px; font-size: 0.78rem; }
+.qtf-search-row input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { width: 100%; height: 28px; padding: 0 26px 0 9px; font-size: 0.78rem; }
 .qtf-stage { display: flex; flex-direction: column; gap: 7px; min-height: 0; flex: 1; overflow: hidden; }
 .qtf-stage .cl-scroll-body { padding-right: 4px; gap: 9px; }
 .qtf-stage .cl-tl-sum { padding: 6px 8px; }

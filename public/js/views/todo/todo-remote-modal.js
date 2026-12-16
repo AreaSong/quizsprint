@@ -1,18 +1,10 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { renderCheckChipHtml } from "../../ui/controls.js";
+import { createModalBackdrop } from "../../ui/dialog.js";
 
 /** 独立的「规划数据源设置」弹窗（支持本地模式 / 直连公网 / 直连内网、测试连通性与免重启即时生效） */
 export const openTodoRemoteConfigModal = async ({ onSaved } = {}) => {
-  const backdrop = document.createElement("div");
-  backdrop.className = "modal-backdrop";
-  const close = () => {
-    document.removeEventListener("keydown", onEsc);
-    backdrop.remove();
-  };
-  const onEsc = (e) => { if (e.key === "Escape") close(); };
-  document.addEventListener("keydown", onEsc);
-  backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
-  document.body.appendChild(backdrop);
+  const { backdrop, close } = createModalBackdrop();
 
   let mode = "local";
   let cfg = { mode: "local", url: "", hasApiKey: false, apiKeyMask: "", active: false, source: "default" };

@@ -106,20 +106,22 @@ const renderProfileTabHtml = (user, ctx) => {
           ${renderSwitchHtml({ id: "acct-goal-enabled", title: "启用或关闭每日学习目标", variant: "inline" })}
         </div>
       </div>
-      <label class="acct-pref-row">
-        <div class="acct-pref-text">
-          <strong>答对自动切换下一题</strong>
-          <span class="muted-text">单选与判断题答对后自动跳到下一题，加快连续刷题节奏。</span>
-        </div>
-        ${renderSwitchHtml({ id: "acct-auto-next", checked: s.autoNext !== false, variant: "inline" })}
-      </label>
-      <label class="acct-pref-row">
-        <div class="acct-pref-text">
-          <strong>默认随机打乱选项顺序</strong>
-          <span class="muted-text">每次进入刷题时自动打乱 A/B/C/D 选项位置，避免机械记选项字母。</span>
-        </div>
-        ${renderSwitchHtml({ id: "acct-shuffle-opts", checked: Boolean(s.shuffleOptions), variant: "inline" })}
-      </label>
+      ${renderSwitchHtml({
+        id: "acct-auto-next",
+        label: "答对自动切换下一题",
+        desc: "单选与判断题答对后自动跳到下一题，加快连续刷题节奏。",
+        checked: s.autoNext !== false,
+        variant: "row",
+        className: "acct-pref-row"
+      })}
+      ${renderSwitchHtml({
+        id: "acct-shuffle-opts",
+        label: "默认随机打乱选项顺序",
+        desc: "每次进入刷题时自动打乱 A/B/C/D 选项位置，避免机械记选项字母。",
+        checked: Boolean(s.shuffleOptions),
+        variant: "row",
+        className: "acct-pref-row"
+      })}
       <div class="acct-row">
         <div class="acct-row-text">
           <strong>错题自动移出规则</strong>
@@ -133,23 +135,24 @@ const renderProfileTabHtml = (user, ctx) => {
 
     <div class="acct-section">
       <span class="acct-group-lbl">通知、隐私与体验</span>
-      <label class="acct-pref-row">
-        <div class="acct-pref-text">
-          <strong>有版本或题目更新时自动弹出提示</strong>
-          <span class="muted-text">默认关闭（仅页脚版本号红点提醒）；开启后有新内容会自动弹窗。</span>
-        </div>
-        ${renderSwitchHtml({ id: "acct-auto-updates", checked: Boolean(s.autoPopupUpdates), variant: "inline" })}
-      </label>
-      <label class="acct-pref-row ${canHideRank ? "" : "is-disabled"}">
-        <div class="acct-pref-text">
-          <div class="row-gap" style="gap:6px;">
-            <strong>排行榜隐藏我的姓名</strong>
-            ${canHideRank ? "" : '<span class="qs-tag">组织要求实名</span>'}
-          </div>
-          <span class="muted-text">${canHideRank ? "开启后他人看到的为匿名代号，你自己的视角仍显示真名。" : "当前组织策略已要求排行榜实名展示，无法隐藏姓名。"}</span>
-        </div>
-        ${renderSwitchHtml({ id: "acct-hide", checked: Boolean(user.hideLeaderboard), disabled: !canHideRank, variant: "inline" })}
-      </label>
+      ${renderSwitchHtml({
+        id: "acct-auto-updates",
+        label: "有版本或题目更新时自动弹出提示",
+        desc: "默认关闭（仅页脚版本号红点提醒）；开启后有新内容会自动弹窗。",
+        checked: Boolean(s.autoPopupUpdates),
+        variant: "row",
+        className: "acct-pref-row"
+      })}
+      ${renderSwitchHtml({
+        id: "acct-hide",
+        label: "排行榜隐藏我的姓名",
+        renderLabel: (lbl) => `<span class="row-gap" style="gap:6px;"><span>${escapeHtml(lbl)}</span>${canHideRank ? "" : '<span class="qs-tag">组织要求实名</span>'}</span>`,
+        desc: canHideRank ? "开启后他人看到的为匿名代号，你自己的视角仍显示真名。" : "当前组织策略已要求排行榜实名展示，无法隐藏姓名。",
+        checked: Boolean(user.hideLeaderboard),
+        disabled: !canHideRank,
+        variant: "row",
+        className: "acct-pref-row"
+      })}
       <div class="acct-row">
         <div class="acct-row-text">
           <strong>彩蛋氛围模式</strong>

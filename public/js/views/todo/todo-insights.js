@@ -16,15 +16,8 @@ const exportTextFile = (filename, content, mime = "text/plain;charset=utf-8") =>
 
 const isSafeHttpUrl = (u) => /^https?:\/\/[^\s"'<>]+$/i.test(String(u || "").trim());
 
-const renderSwitchRow = ({ id, checked, title, desc }) => `
-  <label class="qti-toggle-row">
-    <span class="qti-toggle-copy">
-      <strong>${escapeHtml(title)}</strong>
-      <span class="muted-text">${escapeHtml(desc)}</span>
-    </span>
-    ${renderSwitchHtml({ id, checked, variant: "inline", ariaLabel: title })}
-  </label>
-`;
+const renderSwitchRow = ({ id, checked, title, desc }) =>
+  renderSwitchHtml({ id, label: title, desc, checked, variant: "row", className: "qti-toggle-row" });
 
 /** 渲染全宽「工具与偏好设置」页（零死角留白、全站 .qs-toggle 开关、去掉空洞图表） */
 export const renderInsightsPanelHtml = ({ insights, trash, prefs }) => {

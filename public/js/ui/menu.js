@@ -122,8 +122,8 @@ export const positionMenuToViewport = (pop, trig, win = window) => {
   pop.style.position = "fixed";
   pop.style.right = "auto";
   pop.style.bottom = "auto";
-  // WHY: 保持高于模态框内容且低于 Tooltip，避免在弹窗或全屏画布内展开操作菜单被遮挡
-  pop.style.zIndex = "1315";
+  // WHY: 使用单源头层级令牌，保持高于模态框内容且低于 Tooltip，避免在弹窗或全屏画布内展开操作菜单被遮挡
+  pop.style.zIndex = "var(--qs-z-menu-fixed, 1315)";
   pop.style.maxHeight = `${Math.max(120, Math.min(400, vh - pad * 2))}px`;
 
   const rect = pop.getBoundingClientRect();

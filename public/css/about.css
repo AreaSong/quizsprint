@@ -357,15 +357,13 @@
 .acct-section--first { padding-top: 4px; border-top: 0; }
 .acct-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
-.acct-row,
-.acct-pref-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 4px 0; }
-.acct-pref-row { cursor: pointer; }
-.acct-row-text,
-.acct-pref-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.acct-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 4px 0; }
+.acct-pref-row { gap: 16px; padding: 4px 0; }
+.acct-row-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .acct-row-text strong,
-.acct-pref-text strong { font-size: 0.85rem; font-weight: 600; color: var(--ink); }
+.acct-pref-row .qs-switch-title { font-size: 0.85rem; font-weight: 600; color: var(--ink); }
 .acct-row-text span,
-.acct-pref-text span { font-size: 0.75rem; line-height: 1.48; }
+.acct-pref-row .qs-switch-desc { font-size: 0.75rem; line-height: 1.48; }
 .acct-row-ctrl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: none; }
 
 .acct-goal-ctrl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: none; }
@@ -377,7 +375,7 @@
   font-size: 0.75rem; color: var(--muted); transition: border-color 0.15s ease;
 }
 .acct-goal-input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
-.acct-goal-input input {
+.acct-goal-input input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
   width: 42px; padding: 0; border: 0; background: transparent; color: var(--ink);
   font-size: 0.8125rem; font-weight: 600; text-align: center; outline: none; box-shadow: none;
 }
@@ -401,8 +399,7 @@
 }
 .acct-sec-alert[hidden] { display: none; }
 .acct-log-more { display: flex; justify-content: center; padding-top: 8px; }
-.acct-pref-row.is-disabled { opacity: 0.72; cursor: not-allowed; }
-.acct-pref-row.is-disabled .qs-toggle-input { cursor: not-allowed; }
+.acct-pref-row.is-disabled { opacity: 0.72; }
 .acct-kbd-list { display: flex; flex-direction: column; gap: 2px; }
 .acct-kbd-row {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;

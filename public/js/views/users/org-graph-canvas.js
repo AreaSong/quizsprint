@@ -177,10 +177,7 @@ export const mountOrgGraphView = (host, { units = [], isSuperAdmin = false, stat
     applyTransform(animate);
   };
 
-  const closeMenus = () => {
-    ctxMenu.hidden = true;
-    exportMenu.hidden = true;
-  };
+  const closeMenus = () => { ctxMenu.hidden = true; exportMenu.hidden = true; searchList.hidden = true; };
 
   const toggleFullscreen = (next) => {
     const target = typeof next === "boolean" ? next : !state.isFullscreen;
@@ -382,6 +379,7 @@ export const mountOrgGraphView = (host, { units = [], isSuperAdmin = false, stat
     searchMatches = searchOrgNodes(units, q);
     searchActiveIdx = 0;
     searchList.innerHTML = renderSearchResultsHtml(searchMatches, searchActiveIdx);
+    if (searchList.hidden) notifyPopoverOpen(searchList, searchInput);
     searchList.hidden = false;
   };
   searchInput.addEventListener("input", refreshSearch, { signal });
@@ -445,9 +443,9 @@ export const mountOrgGraphView = (host, { units = [], isSuperAdmin = false, stat
     exportMenu.hidden = !willOpen;
   }, { signal });
   bindFloatingDismiss({
-    isOpen: () => !ctxMenu.hidden || !exportMenu.hidden,
-    getPopover: () => (!ctxMenu.hidden ? ctxMenu : exportMenu),
-    isInside: (t) => Boolean(t instanceof Node && (ctxMenu.contains(t) || exportMenu.contains(t) || exportBtn?.contains(t))),
+    isOpen: () => !ctxMenu.hidden || !exportMenu.hidden || !searchList.hidden,
+    getPopover: () => (!ctxMenu.hidden ? ctxMenu : (!exportMenu.hidden ? exportMenu : searchList)),
+    isInside: (t) => Boolean(t instanceof Node && (ctxMenu.contains(t) || exportMenu.contains(t) || exportBtn?.contains(t) || searchList.contains(t) || searchInput.contains(t))),
     onClose: closeMenus,
     escape: false,
     scroll: false,

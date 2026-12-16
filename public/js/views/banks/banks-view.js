@@ -9,7 +9,7 @@ import {
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { storageGet, storageSet } from "../../core/storage.js";
 import { mountViewScope } from "../../core/view-host.js";
-import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+import { createModalBackdrop, openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { bindFloatingDismiss } from "../../ui/floating.js";
 import { bindActionMenus } from "../../ui/menu.js";
 import { renderSegmentedHtml } from "../../ui/primitives.js";
@@ -42,12 +42,7 @@ const parseExamTimeMs = (v) => {
 
 const openAllNoticesDialog = (upcomingExams, examNotices, onNavigate) => {
   const total = upcomingExams.length + examNotices.length;
-  const backdrop = document.createElement("div");
-  backdrop.className = "modal-backdrop";
-  const close = () => { document.removeEventListener("keydown", onEsc); backdrop.remove(); };
-  const onEsc = (e) => { if (e.key === "Escape") close(); };
-  document.addEventListener("keydown", onEsc);
-  backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
+  const { backdrop, close } = createModalBackdrop();
 
   const examCards = upcomingExams.map((ex) => {
     const startMs = parseExamTimeMs(ex.startTime);
@@ -104,7 +99,6 @@ const openAllNoticesDialog = (upcomingExams, examNotices, onNavigate) => {
         <button type="button" class="qs-btn qs-btn--primary qs-btn--sm" id="en-ok">我知道了</button>
       </div>
     </div>`;
-  document.body.appendChild(backdrop);
   backdrop.querySelector("#en-close")?.addEventListener("click", close);
   backdrop.querySelector("#en-ok")?.addEventListener("click", close);
   backdrop.querySelectorAll(".js-go-exam").forEach((b) => b.addEventListener("click", () => {

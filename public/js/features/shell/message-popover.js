@@ -143,7 +143,7 @@ const openPanel = (anchorBtn) => {
   panelEl.setAttribute("role", "dialog");
   panelEl.setAttribute("aria-label", "站内消息中心");
   panelEl.style.cssText = `
-    position:fixed;display:flex;flex-direction:column;z-index:1200;
+    position:fixed;display:flex;flex-direction:column;z-index:var(--qs-z-popover-panel,960);
     background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg,12px);
     box-shadow:0 16px 42px rgba(0,0,0,0.28);overflow:hidden;
   `;

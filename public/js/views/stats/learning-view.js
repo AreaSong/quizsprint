@@ -6,6 +6,7 @@ import {
 import { mountViewScope } from "../../core/view-host.js";
 import { shanghaiToday } from "../../core/shanghai-time.js";
 import { describeLabSpec } from "../../labs/lab-grader.js";
+import { renderCheckboxHtml } from "../../ui/controls.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
@@ -149,7 +150,13 @@ const renderItemRowHtml = (item, tab, editingKey, selectedKeys, keyword, autoOpe
       <details class="search-item learn-row" ${autoOpen ? "open" : ""}>
         <summary class="search-summary">
           <div class="search-sum-main">
-            <input type="checkbox" class="learn-row-chk js-learn-chk" data-key="${escapeHtml(key)}" ${checked ? "checked" : ""} aria-label="选中该题">
+            ${renderCheckboxHtml({
+              bare: true,
+              inputClass: "learn-row-chk js-learn-chk",
+              checked,
+              ariaLabel: "选中该题",
+              attrs: { "data-key": key }
+            })}
             <span class="type-pill search-type-col" data-qtype="${escapeHtml(item.type)}" title="${escapeHtml(TYPE_LABELS[item.type] || "其他")}">${shortTypeLabel(item.type)}</span>
             <div class="search-title-col">
               <span class="search-q-title" title="${escapeHtml(titleText)}">${highlightText(titleText, keyword)}</span>
@@ -364,11 +371,13 @@ export const renderLearningView = async (container, ctx = {}) => {
     if (footEl) {
       footEl.hidden = !filtered.length;
       footEl.innerHTML = filtered.length ? `
-        <label class="row-gap" style="gap:6px;font-size:0.8125rem;cursor:pointer;">
-          <input type="checkbox" id="learn-chk-all" ${allChecked ? "checked" : ""}>
-          <span>全选当前 (${filtered.length})</span>
-          ${selectedItems.length ? `<span class="qs-tag qs-tag--accent">已选 ${selectedItems.length} 条</span>` : ""}
-        </label>
+        ${renderCheckboxHtml({
+          id: "learn-chk-all",
+          checked: allChecked,
+          className: "row-gap",
+          label: `全选当前 (${filtered.length})`,
+          renderLabel: (txt) => `${escapeHtml(txt)}${selectedItems.length ? ` <span class="qs-tag qs-tag--accent">已选 ${selectedItems.length} 条</span>` : ""}`
+        })}
         <div class="row-gap" style="gap:6px;">
           ${selectedItems.length ? `
             <button type="button" id="learn-sel-practice" class="qs-btn qs-btn--primary qs-btn--sm">刷已选 (${selectedItems.length})</button>

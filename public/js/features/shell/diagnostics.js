@@ -1,5 +1,6 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
 import { formatShanghaiDateTime, shanghaiNowIso } from "../../core/shanghai-time.js";
+import { createModalBackdrop } from "../../ui/dialog.js";
 
 const MAX_RING = 100;
 const MAX_REC_EVENTS = 300;
@@ -226,9 +227,8 @@ export const startDiagnosticRecording = (durationSec = 30, note = "") => {
 export const openDiagnosticsModal = ({ recordedReport = null } = {}) => {
   const report = recordedReport || buildDiagnosticReport();
   const errs = report.events.filter((e) => e.kind !== "route" && e.kind !== "click" && e.kind !== "http");
-  const backdrop = document.createElement("div");
-  backdrop.className = "modal-backdrop";
-  backdrop.innerHTML = `
+  const { backdrop, close } = createModalBackdrop({
+    html: `
     <div class="modal-card modal-shell" style="max-width:600px;">
       <div class="modal-head">
         <h3>${recordedReport ? `问题录制完成（${recordedReport.durationSec}s）` : "问题诊断与日志导出"}</h3>
@@ -282,10 +282,8 @@ export const openDiagnosticsModal = ({ recordedReport = null } = {}) => {
         </div>
       </div>
     </div>
-  `;
-  document.body.appendChild(backdrop);
-  const close = () => backdrop.remove();
-  backdrop._closeModal = close;
+  `
+  });
   backdrop.querySelectorAll("[data-modal-close]").forEach((b) => b.addEventListener("click", close));
 
   const getLatestReport = () => {

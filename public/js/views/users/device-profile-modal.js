@@ -1,7 +1,7 @@
 /** 设备机型 AI 模板复制、粘贴导入/编辑弹窗、站内 AI 一键研判与机型库管理弹窗 */
 import { apiRequest, escapeHtml, getLocalAiConfig, showToast } from "../../api.js";
 import { formatShanghaiDateTime, shanghaiNowParts } from "../../core/shanghai-time.js";
-import { openConfirmDialog } from "../../ui/dialog.js";
+import { createModalBackdrop, openConfirmDialog } from "../../ui/dialog.js";
 import { attachSearchSuggest } from "../../ui/search-suggest.js";
 import { buildClientAiIdentifyPrompt, previewParsedAiText } from "./device-profile-helpers.js";
 import { openDeviceProfileReportModal, syncProfileSignatureForRecord } from "./device-profile-report-modal.js";
@@ -99,8 +99,8 @@ const parseManualCandidatesText = (raw = "") =>
 /** 打开「粘贴 AI 研判结果 / 手动编辑建档」弹窗 */
 export const openImportProfileModal = (item, { onSaved, initialMode = "paste" } = {}) => {
   const existing = item.deviceProfile && item.deviceProfile.matchType !== "exact_hardware" ? item.deviceProfile : null;
-  const modal = document.createElement("div");
-  modal.className = "modal-backdrop";
+  const ac = new AbortController();
+  const { backdrop: modal, close } = createModalBackdrop({ onClose: () => ac.abort() });
   let tab = initialMode === "manual" ? "manual" : "paste";
 
   const renderInner = () => `
@@ -175,16 +175,11 @@ export const openImportProfileModal = (item, { onSaved, initialMode = "paste" } 
   `;
 
   modal.innerHTML = renderInner();
-  document.body.appendChild(modal);
-
-  const ac = new AbortController();
-  const close = () => { ac.abort(); modal.remove(); };
-  modal._closeModal = close;
   const rawEl = modal.querySelector(".js-dp-raw");
   const prevEl = modal.querySelector(".js-dp-preview");
 
   modal.addEventListener("click", async (e) => {
-    if (e.target === modal || e.target.closest(".js-dp-close")) return close();
+    if (e.target.closest(".js-dp-close")) return close();
     const tabBtn = e.target.closest(".js-dp-tab");
     if (tabBtn) {
       tab = tabBtn.dataset.tab;
@@ -266,9 +261,9 @@ export const openImportProfileModal = (item, { onSaved, initialMode = "paste" } 
 
 /** 打开「设备机型库管理」弹窗，集中查阅所有已建档机型与记录时间 */
 export const openDeviceProfileLibraryModal = async ({ onChanged, onPickDevice } = {}) => {
-  const modal = document.createElement("div");
-  modal.className = "modal-backdrop";
-  modal.innerHTML = `
+  const ac = new AbortController();
+  const { backdrop: modal, close } = createModalBackdrop({
+    html: `
     <div class="modal-card modal-shell dp-modal-card" role="dialog" aria-modal="true" aria-label="设备机型库管理">
       <div class="modal-head">
         <div>
@@ -288,12 +283,9 @@ export const openDeviceProfileLibraryModal = async ({ onChanged, onPickDevice } 
         <div class="dp-lib-list js-dpl-list"><div class="muted-text">加载中...</div></div>
       </div>
     </div>
-  `;
-  document.body.appendChild(modal);
-
-  const ac = new AbortController();
-  const close = () => { ac.abort(); modal.remove(); };
-  modal._closeModal = close;
+  `,
+    onClose: () => ac.abort()
+  });
   const listEl = modal.querySelector(".js-dpl-list");
   const qInput = modal.querySelector(".js-dpl-q");
   let profiles = [];
@@ -368,7 +360,7 @@ export const openDeviceProfileLibraryModal = async ({ onChanged, onPickDevice } 
   }, { signal: ac.signal });
 
   modal.addEventListener("click", async (e) => {
-    if (e.target === modal || e.target.closest(".js-dpl-close")) return close();
+    if (e.target.closest(".js-dpl-close")) return close();
     if (e.target.closest(".js-dpl-refresh")) return loadList();
     if (e.target.closest(".js-dpl-import")) { fileInput?.click(); return; }
     if (e.target.closest(".js-dpl-export")) {

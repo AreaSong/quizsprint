@@ -1,6 +1,6 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
-import { renderCheckChipHtml } from "../../ui/controls.js";
+import { renderCheckChipHtml, renderDisclosureHtml } from "../../ui/controls.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { FEATURE_POLICY_ITEMS, formatFeaturePolicyVal } from "../users/org-policy-modal.js";
 import { bindAnnouncementsSection, buildAnnouncementsSectionHtml } from "./system-announcement-modal.js";
@@ -36,12 +36,12 @@ const renderOrgOverridesHtml = (orgOverrides = {}, orgNames = {}) => {
     }).join("");
     return `<div class="sys-ov-row"><strong>${escapeHtml(orgNames[orgId] || orgId)}</strong><div class="row-gap" style="gap:4px;flex-wrap:wrap;">${tags}</div></div>`;
   }).join("");
-  return `
-    <details class="sys-ov-details">
-      <summary>查看 ${entries.length} 个已配独立覆写的组织明细</summary>
-      <div class="sys-ov-list">${rows}</div>
-    </details>
-  `;
+  return renderDisclosureHtml({
+    className: "sys-ov-details",
+    summary: `查看 ${entries.length} 个已配独立覆写的组织明细`,
+    bodyClass: "sys-ov-list",
+    bodyHtml: rows
+  });
 };
 
 /** 构建「全站默认学员功能权限策略」可视化配置卡片（右侧 45% 列 + 预设 + 一键分段胶囊） */

@@ -1,5 +1,5 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
-import { openConfirmDialog } from "../../ui/dialog.js";
+import { createModalBackdrop, openConfirmDialog } from "../../ui/dialog.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { formatDetailedDeviceHtml, quickBanIpDialog, renderNetPillHtml } from "./login-logs-panel.js";
 import { openProfileReportForRecord } from "./device-profile-modal.js";
@@ -133,12 +133,8 @@ const renderModalSessionRows = (group) => group.sessions.map((s, idx) => {
 /** 打开单账号多端在线会话管理弹窗 */
 export const openSessionGroupModal = ({ group, keyword = "", getAllSessions, reloadParent }) => {
   let currentGroup = group;
-  const backdrop = document.createElement("div");
-  backdrop.className = "modal-backdrop";
-  document.body.appendChild(backdrop);
   const ac = new AbortController();
-  const close = () => { ac.abort(); backdrop.remove(); };
-  backdrop._closeModal = close;
+  const { backdrop, close } = createModalBackdrop({ onClose: () => ac.abort() });
   attachDeviceProfileHoverCard(backdrop, (key) => currentGroup.sessions.find((s) => s.id === key || s.deviceId === key), { signal: ac.signal });
 
   const draw = () => {

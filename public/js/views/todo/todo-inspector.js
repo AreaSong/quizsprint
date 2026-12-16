@@ -1,7 +1,7 @@
 import { apiRequest, escapeHtml, getLocalAiConfig, showToast } from "../../api.js";
 import { copyTextSafe, uploadTodoScreenshotFile } from "../../features/shell/todo-actions.js";
 import { TODO_LABEL_META, TODO_STATUS_META } from "../../features/shell/todo-render.js";
-import { renderSwitchHtml } from "../../ui/controls.js";
+import { renderCheckboxHtml, renderDisclosureHtml, renderSwitchHtml } from "../../ui/controls.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
 
@@ -173,12 +173,13 @@ export const mountTodoInspector = ({
             <div id="qti-shot-grid" class="qti-shot-grid"></div>
           </div>
 
-          <details class="qti-more" ${hasMoreInfo ? "open" : ""}>
-            <summary class="qti-more-sum">
-              <span>更多属性、公开路线图与进展记录</span>
-              <span class="muted-text" style="font-size:0.71rem;">${item.milestone ? `@${escapeHtml(item.milestone)}` : ""}${item.isPublic ? " · 公开" : ""}${events.length ? ` · ${events.length} 条记录` : ""}</span>
-            </summary>
-            <div class="qti-more-body">
+          ${renderDisclosureHtml({
+            className: "qti-more",
+            summaryClass: "qti-more-sum",
+            bodyClass: "qti-more-body",
+            open: Boolean(hasMoreInfo),
+            summaryHtml: `<span>更多属性、公开路线图与进展记录</span><span class="muted-text" style="font-size:0.71rem;">${item.milestone ? `@${escapeHtml(item.milestone)}` : ""}${item.isPublic ? " · 公开" : ""}${events.length ? ` · ${events.length} 条记录` : ""}</span>`,
+            bodyHtml: `
               <div class="qti-two-col">
                 <label class="qti-field">
                   <span class="qti-lbl">版本里程碑</span>
@@ -197,13 +198,14 @@ export const mountTodoInspector = ({
                 </div>
               </div>
 
-              <label class="qti-toggle-row is-compact">
-                <span class="qti-toggle-copy">
-                  <strong>展示到「关于我们」公开路线图</strong>
-                  <span class="muted-text">开启后学员可见标题与简介并可投票</span>
-                </span>
-                ${renderSwitchHtml({ id: "qti-pub", checked: Boolean(item.isPublic), variant: "inline" })}
-              </label>
+              ${renderSwitchHtml({
+                id: "qti-pub",
+                label: "展示到「关于我们」公开路线图",
+                desc: "开启后学员可见标题与简介并可投票",
+                checked: Boolean(item.isPublic),
+                variant: "row",
+                className: "qti-toggle-row is-compact"
+              })}
 
               <div class="qti-two-col">
                 <label class="qti-field">
@@ -233,9 +235,8 @@ export const mountTodoInspector = ({
                     ? events.slice(0, 12).map((ev) => `<div class="qti-ev"><span class="qti-ev-meta">${escapeHtml(ev.actor || "超管")} · ${escapeHtml(String(ev.at || "").slice(5, 16).replace("T", " "))}</span><div class="qti-ev-txt">${escapeHtml(ev.text || "")}</div></div>`).join("")
                     : '<div class="muted-text" style="font-size:0.74rem;">暂无进展记录</div>'}
                 </div>
-              </div>
-            </div>
-          </details>
+              </div>`
+          })}
         </div>
 
         <div class="qti-foot">
@@ -264,7 +265,7 @@ export const mountTodoInspector = ({
     subCntEl.textContent = `${subtasks.filter((s) => s.done).length}/${subtasks.length}`;
     subListEl.innerHTML = subtasks.map((s, idx) => `
       <div class="qti-sub-row ${s.done ? "is-done" : ""}">
-        <input type="checkbox" class="qtp-chk js-qti-sub-chk" data-idx="${idx}" aria-label="完成子任务：${escapeHtml(s.text)}" ${s.done ? "checked" : ""}>
+        ${renderCheckboxHtml({ bare: true, inputClass: "qtp-chk js-qti-sub-chk", checked: Boolean(s.done), ariaLabel: `完成子任务：${s.text}`, attrs: { "data-idx": idx } })}
         <span class="qti-sub-txt">${escapeHtml(s.text)}</span>
         <button type="button" class="cl-todo-op-btn is-bad js-qti-sub-rm" data-idx="${idx}" title="删除子任务" aria-label="删除子任务">×</button>
       </div>

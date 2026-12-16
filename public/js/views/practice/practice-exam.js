@@ -1,6 +1,7 @@
 import { escapeHtml, printQuestionsDocument, saveBankPracticeState, saveGlobalSettings, showToast, TYPE_LABELS } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { storageGetJson, storageRemove, storageSetJson } from "../../core/storage.js";
+import { renderRadioGroupHtml } from "../../ui/controls.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { notifyMockExamResult } from "../../features/easter/easter-eggs.js";
@@ -77,10 +78,18 @@ const buildExamSetupHtml = (bankName, allQuestions) => {
         <button type="button" id="ex-cancel" class="qs-btn qs-btn--ghost qs-btn--sm">返回练习</button>
       </div>
       <form id="exam-setup-form" class="qs-pane-body stack-form">
-        <div class="exam-setup-modes">
-          <label class="exam-mode-opt"><input type="radio" name="ex-mode" value="quick" checked> <span>快速随机抽题</span></label>
-          <label class="exam-mode-opt"><input type="radio" name="ex-mode" value="byType"> <span>按题型抽题设分</span></label>
-        </div>
+        ${renderRadioGroupHtml({
+          name: "ex-mode",
+          value: "quick",
+          variant: "chip",
+          className: "exam-setup-modes",
+          itemClass: "exam-mode-opt",
+          ariaLabel: "模拟考试抽题模式",
+          items: [
+            { value: "quick", label: "快速随机抽题" },
+            { value: "byType", label: "按题型抽题设分" }
+          ]
+        })}
         <div id="ex-quick-box">
           <label><span>抽取题数（最多 ${allQuestions.length} 题，总分 100 分）</span>
             <input id="ex-count" type="number" min="1" max="${allQuestions.length}" value="${Math.min(20, allQuestions.length)}">

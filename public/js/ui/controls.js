@@ -123,13 +123,15 @@ export const renderSwitchHtml = ({
     ariaLabel: resolvedAria,
     attrs
   });
-  const toggleCore = `<span class="${escapeHtml(toggleCls)}"><input type="checkbox" role="switch" ${inputAttrs}><span class="qs-toggle-track" aria-hidden="true"></span></span>`;
+  const inputHtml = `<input type="checkbox" role="switch" ${inputAttrs}><span class="qs-toggle-track" aria-hidden="true"></span>`;
 
   if (mode === "inline") {
     // WHY: 使用 <span> 而非 <label>，既可独立点击（input 100% 铺满轨道），也可安全嵌套在外部 <label> 行内而不产生非法嵌套标签
     const wrapCls = [toggleCls, disabled ? "is-disabled" : "", className].filter(Boolean).join(" ");
-    return `<span class="${escapeHtml(wrapCls)}"${tipAttr}${outerExtra}><input type="checkbox" role="switch" ${inputAttrs}><span class="qs-toggle-track" aria-hidden="true"></span></span>`;
+    return `<span class="${escapeHtml(wrapCls)}"${tipAttr}${outerExtra}>${inputHtml}</span>`;
   }
+
+  const toggleCore = `<span class="${escapeHtml(toggleCls)}">${inputHtml}</span>`;
 
   if (mode === "chip") {
     const wrapCls = ["qs-switch-chip", size === "sm" ? "qs-switch-chip--sm" : "", disabled ? "is-disabled" : "", className].filter(Boolean).join(" ");
