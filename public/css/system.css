@@ -412,24 +412,40 @@ html[data-qs-maint="1"] .app-main {
   font-size: 0.68rem; color: var(--muted); margin-bottom: 6px;
 }
 .sys-bviz-chart-head strong { color: var(--ink); }
-.sys-bviz-bars { display: flex; align-items: flex-end; gap: 6px; height: 74px; }
+.sys-bviz-bands { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.sys-bviz-band { padding: 6px 8px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); font-size: 0.69rem; font-variant-numeric: tabular-nums; }
+.sys-bviz-band strong { display: block; font-size: 0.72rem; color: var(--ink); margin-bottom: 3px; }
+.sys-bviz-band-row { line-height: 1.45; }
+.sys-bviz-band .is-ok-txt { color: var(--ok); font-weight: 600; }
+.sys-bviz-band .is-warn-txt { color: var(--warn); }
+.sys-bviz-band .is-bad-txt { color: var(--bad); font-weight: 600; }
+.sys-bviz-ptab {
+  padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); background: transparent;
+  color: var(--muted); font-size: 0.66rem; cursor: pointer;
+}
+.sys-bviz-ptab.is-active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.sys-bviz-bars { display: flex; align-items: flex-end; gap: 5px; height: 74px; overflow-x: auto; padding-bottom: 2px; }
 .sys-bviz-bar-col {
-  flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  flex: 1; min-width: 28px; height: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px;
   font-variant-numeric: tabular-nums;
 }
+.sys-bviz-bar-col.is-refine .sys-bviz-bar-x { color: var(--accent); font-weight: 600; }
 .sys-bviz-bar-val, .sys-bviz-bar-x { font-size: 0.62rem; color: var(--muted); white-space: nowrap; }
 .sys-bviz-bar-track {
-  flex: 1; width: 100%; max-width: 34px; display: flex; align-items: flex-end;
+  flex: 1; width: 100%; max-width: 30px; display: flex; align-items: flex-end;
   border-radius: 4px; background: color-mix(in srgb, var(--ink) 6%, transparent); overflow: hidden;
 }
 .sys-bviz-bar-track i { display: block; width: 100%; border-radius: 3px 3px 0 0; background: var(--ok); transition: height var(--qs-dur-base) ease; }
 .sys-bviz-bar-col.is-warn .sys-bviz-bar-track i { background: var(--warn); }
 .sys-bviz-bar-col.is-crash .sys-bviz-bar-track i { background: var(--bad); }
-.sys-bviz-tbl-wrap { margin-top: 7px; overflow-x: auto; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); }
+.sys-bviz-tbl-wrap {
+  margin-top: 7px; max-height: 220px; overflow: auto; border-radius: 8px; border: 1px solid var(--line); background: var(--surface);
+}
 .sys-bviz-tbl { width: 100%; border-collapse: collapse; font-size: 0.69rem; font-variant-numeric: tabular-nums; }
 .sys-bviz-tbl th, .sys-bviz-tbl td { padding: 4px 7px; text-align: left; white-space: nowrap; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
-.sys-bviz-tbl th { font-weight: 600; color: var(--muted); font-size: 0.65rem; background: var(--surface-soft); }
+.sys-bviz-tbl thead th { position: sticky; top: 0; z-index: 1; font-weight: 600; color: var(--muted); font-size: 0.65rem; background: var(--surface-soft); }
 .sys-bviz-tbl tbody tr:last-child td { border-bottom: none; }
+.sys-bviz-ref { font-style: normal; font-size: 0.6rem; padding: 0 4px; border-radius: 4px; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); margin-left: 3px; }
 .sys-bviz-tbl .is-warn-txt, .sys-bviz-now .is-warn-txt { color: var(--warn); }
 .sys-bviz-tbl .is-bad-txt, .sys-bviz-now .is-bad-txt { color: var(--bad); }
 .sys-bench-fold { margin-top: 6px; font-size: 0.72rem; color: var(--muted); }

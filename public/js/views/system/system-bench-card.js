@@ -15,7 +15,7 @@ const buildStatusTagHtml = (bench) => {
   return '<span class="qs-tag">空闲待命</span>';
 };
 
-const buildLiveBoxHtml = (bench) => buildBenchVisualHtml(bench);
+const buildLiveBoxHtml = (bench, opts = {}) => buildBenchVisualHtml(bench, opts);
 
 const renderDeltaBadge = (cur, prev) => {
   if (!prev || !cur || prev <= 0) return "";
@@ -88,7 +88,7 @@ export const buildBenchCardHtml = (bench = null, metrics = null) => {
       <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
         <div>
           <h3 style="margin:0;font-size:0.95rem;">本机极限压测工作台</h3>
-          <span class="muted-text" style="font-size:0.75rem;">隔离临时库直压崩盘死线（流畅 → 拥堵 → 崩盘），支持可选多核集群把整机 CPU 压至满载</span>
+          <span class="muted-text" style="font-size:0.75rem;">指数定界 + 双边界二分精测，精准测出「绝对流畅 / 轻微卡顿 / 绝对红线」三段区间</span>
         </div>
         <div id="sys-bench-tag-slot">${buildStatusTagHtml(bench)}</div>
       </div>
@@ -120,8 +120,8 @@ export const buildBenchCardHtml = (bench = null, metrics = null) => {
             ariaLabel: "压测强度",
             activeValue: modeVal,
             items: [
-              { value: "quick", label: "快速压崩 (5s/档)" },
-              { value: "full", label: "深度压崩 (8s/档)" }
+              { value: "quick", label: "精准探顶 (±8%)" },
+              { value: "full", label: "深度精测 (±4%)" }
             ]
           })}
           <div class="row-gap" style="gap:6px;">
@@ -153,6 +153,7 @@ export const bindBenchCard = (container, { bench, metrics, onStateChanged, onRef
   let curBench = bench || { running: false, status: "idle", logs: [] };
   let curMetrics = metrics;
   let benchMode = curBench.quick === false ? "full" : "quick";
+  let selectedPhase = "";
   let pollTimer = null;
 
   const stopPoll = () => { if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; } };
@@ -220,13 +221,23 @@ export const bindBenchCard = (container, { bench, metrics, onStateChanged, onRef
     if (tagSlot) tagSlot.innerHTML = buildStatusTagHtml(nextBench);
     if (liveSlot) {
       const wasFoldOpen = Boolean(liveSlot.querySelector(".sys-bench-fold")?.open);
-      liveSlot.innerHTML = buildLiveBoxHtml(nextBench);
+      const prevTblScroll = liveSlot.querySelector(".sys-bviz-tbl-wrap")?.scrollTop || 0;
+      liveSlot.innerHTML = buildLiveBoxHtml(nextBench, { selectedPhase });
       const fold = liveSlot.querySelector(".sys-bench-fold");
       if (fold && wasFoldOpen) fold.open = true;
+      const tblWrap = liveSlot.querySelector(".sys-bviz-tbl-wrap");
+      if (tblWrap && prevTblScroll > 0) tblWrap.scrollTop = prevTblScroll;
       const pre = liveSlot.querySelector("#sys-bench-log");
       if (pre) pre.scrollTop = pre.scrollHeight;
     }
   };
+
+  card.addEventListener("click", (e) => {
+    const pbtn = e.target.closest("button[data-bphase]");
+    if (!pbtn) return;
+    selectedPhase = pbtn.dataset.bphase || "";
+    updateLiveUi(curBench);
+  }, { signal });
 
   const pollBench = async () => {
     if (signal?.aborted || !card.isConnected) return;
@@ -264,11 +275,11 @@ export const bindBenchCard = (container, { bench, metrics, onStateChanged, onRef
     const label = card.querySelector("#sys-bench-label")?.value.trim() || (multiCore ? "多核满载极限压测" : "本机真崩盘压测");
     const bandwidth = Number(card.querySelector("#sys-bench-bw")?.value || 5);
     const ok = await openConfirmDialog({
-      title: multiCore ? "确认启动「多核满载」烤机压测" : "确认启动「真崩盘死线」极限压测",
+      title: multiCore ? "确认启动「多核满载」精准压测" : "确认启动「三段精准极限」压测",
       message: multiCore
-        ? `将在隔离临时目录拉起多实例集群 + 多线程并发发压（${benchMode === "full" ? "每档 8 秒" : "每档 5 秒"}），直接把整机全部 CPU 核心拉至近 100% 直到压崩（超时/报错 ≥ 10% 或 P95 ≥ 10 秒）。压测期间整机会明显高负载，不会污染线上数据且随时可中止。确定开始吗？`
-        : `将在隔离临时目录启动独立实例执行${benchMode === "full" ? "深度压崩（每档 8 秒）" : "快速压崩（每档 5 秒）"}，不会在变慢时就停止，而是持续加压直到压出「流畅 → 拥堵 → 崩盘死线」（超时/失败 ≥ 10% 或 P95 ≥ 10 秒）。不会污染线上数据。确定开始吗？`,
-      confirmText: multiCore ? "开始多核满载压测" : "开始真崩盘压测",
+        ? `将在隔离临时目录拉起多实例集群执行${benchMode === "full" ? "深度精测（±4% 精度，约 4~6 分钟）" : "精准探顶（±8% 精度，约 3 分钟）"}，指数定界并自动二分精测每项「绝对流畅 / 轻微卡顿 / 绝对红线」。不会污染线上数据且随时可中止。确定开始吗？`
+        : `将在隔离临时目录执行${benchMode === "full" ? "深度精测（±4% 精度，约 4~6 分钟）" : "精准探顶（±8% 精度，约 3 分钟）"}，先指数定界再自动二分收敛，精准测出每个场景的「绝对流畅 / 轻微卡顿 / 绝对红线」。不会污染线上数据且随时可中止。确定开始吗？`,
+      confirmText: multiCore ? "开始多核精准压测" : "开始精准极限压测",
       danger: multiCore
     });
     if (!ok || signal?.aborted) return;
