@@ -6,6 +6,8 @@
 ## [2.0.0] - 2026-12-07 00:13:52
 
 ### 全站大重构与体验焕新
+- **[2026-12-16 20:02:45] [仅管理] 定稿 QuizSprint Device Profile Prompt v1.0（冻结基础版）并加固硬件字段防提示词注入清洗**：
+  - 在后端 [device-prompt.mjs](./lib/services/device-prompt.mjs) 与前端 [device-profile-prompts.js](./public/js/views/users/device-profile-prompts.js) 单条及批量提示词中统一追加「五、补充识别与可靠性规则」（8 条）：覆盖多证据冲突保矛盾降置信度、禁止以推断机型反证未知硬件防循环论证、macOS Retina/HiDPI 与 UA Reduction 正确解读、跨设备形态可行性与 `category="其他"` 回退、规格来源优先级与禁假称联网验证、`candidates.match` 与 `confidence` 语义解耦、防硬件字段提示词注入及浏览器版本/推荐长度去僵化；同时在程序层新增 `sanitizePromptField` 对全部不可信客户端硬件字段执行换行单行化与三重反引号转义，并在 `tests/device-profiles.test.mjs` 补齐终版规则与防注入回归测试。
 - **[2026-12-16 19:56:33] [仅管理] 设备建档高精度采集（v2）、动态证据权重与批量导入前完整性校验升级**：
   - **P0 采集精度、三态缺失区分与 P1/P2 探针增强**：`client-hardware.js` 与 `device-telemetry.mjs` 升级为 `metaVer: 2`（同步升级会话缓存键至 `qs_client_hw_cache_v2`），将 `dpr` 精度由 2 位扩展至 4 位小数（彻底兼容 `1.125 / 1.25 / 1.3333 / 1.75` 等缩放档位并避免历史 1 位小数舍入导致分辨率误判）；放宽 `WebGL` 渲染器字符串上限至 `280` 字符防截断；新增低/高性能双电源偏好异构 GPU 探测（`gpuAlt`）辅助识别混合显卡笔记本；升级刷新率探针为 18 帧去热身与去离群中位数采样；服务端保留 `hdr` / `webdriver` 布尔三态以严格区分「未采集 / 不支持 / 明确检测为否」，并在快照与提示词中附带采集时间与采集器版本。
   - **动态证据权重、历史数据兼容与批量工作台完整性护栏**：单条与批量提示词统一追加「四、数据兼容与批量校验规则」（Windows/Linux 与 Android/iPhone/iPad 按设备类型动态调整证据权重、兼容历史 DPR 1 位小数舍入误差与不同版本 Chromium 内存报告档位、WebGL/PCI ID/WebGPU 同源去重、严禁按硬件签名擅自合并物理设备、禁止通用 Windows 机型凑数与 JSON 省略号截断）；批量建档工作台默认勾选调整为推荐值 **10 组**（提供 `前 5 / 10 / 15 组` 快捷按钮与超 15 组截断提醒），并实现前后端双重导入前完整性校验（实时核验预期数量、缺失 `deviceId`、非本批拼错 ID、重复 ID 与置信度枚举），同步在 `tests/device-profiles.test.mjs` 补全回归单测。
