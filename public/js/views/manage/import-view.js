@@ -83,6 +83,8 @@ export const renderImportView = (container, ctx) => {
   let expandedAll = false;
   let previewLimit = 80;
   let busy = false;
+  let parseDebounceTimer = null;
+  onCleanup(() => { clearTimeout(parseDebounceTimer); });
 
   const applyDefaultChapter = (res) => {
     const chap = chapterEl.value.trim();
@@ -118,6 +120,7 @@ export const renderImportView = (container, ctx) => {
   const hideResultBar = () => { if (resultBar) { resultBar.hidden = true; resultBar.innerHTML = ""; } };
 
   const renderPreview = (overrideResult = null, { keepDry = false, meta = undefined, preserveScroll = false } = {}) => {
+    if (parseDebounceTimer) { clearTimeout(parseDebounceTimer); parseDebounceTimer = null; }
     const prevScroll = preserveScroll ? previewEl.scrollTop : 0;
     if (!keepDry) {
       dryReport = null;
@@ -333,8 +336,15 @@ export const renderImportView = (container, ctx) => {
   }, { signal });
   guideModal?.addEventListener("click", (e) => { if (e.target.closest("[data-modal-close]")) closeGuide(); }, { signal });
 
-  textarea.addEventListener("input", () => { hideResultBar(); sourceMode = "text"; sourceMeta = null; renderPreview(); }, { signal });
-  chapterEl.addEventListener("input", () => renderPreview(), { signal });
+  const flushPendingPreview = () => {
+    if (parseDebounceTimer) { clearTimeout(parseDebounceTimer); parseDebounceTimer = null; renderPreview(); }
+  };
+  const schedulePreview = () => {
+    clearTimeout(parseDebounceTimer);
+    parseDebounceTimer = setTimeout(() => { parseDebounceTimer = null; if (!signal.aborted) renderPreview(); }, 160);
+  };
+  textarea.addEventListener("input", () => { hideResultBar(); sourceMode = "text"; sourceMeta = null; schedulePreview(); }, { signal });
+  chapterEl.addEventListener("input", schedulePreview, { signal });
   skipEl?.addEventListener("change", () => { if (dryReport) renderPreview(); }, { signal });
   bankEl?.addEventListener("change", () => { onSelectBank?.(bankEl.value); if (dryReport) renderPreview(); }, { signal });
 
@@ -366,6 +376,7 @@ export const renderImportView = (container, ctx) => {
   }, { signal });
 
   dryBtn?.addEventListener("click", async () => {
+    flushPendingPreview();
     if (!parsed.questions.length || busy) return showToast("当前没有待导入题目", "bad");
     busy = true; syncActionButtons();
     try {
@@ -426,6 +437,7 @@ export const renderImportView = (container, ctx) => {
 
   submitBtn?.addEventListener("click", async () => {
     if (!isAdmin) return onRequireLogin();
+    flushPendingPreview();
     if (!parsed.questions.length || busy) return showToast("没有可导入的有效题目", "bad");
     busy = true; syncActionButtons();
     try {

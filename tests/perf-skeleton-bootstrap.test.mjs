@@ -221,6 +221,56 @@ test("高频只读接口 ETag 304 协商缓存、数据变更即失效与跨角�
   assert.equal(dAdminWithGuestTag.status, 200);
   assert.equal(dAdminWithGuestTag.json.roleTier, "super_admin");
   assert.notEqual(dAdminWithGuestTag.headers.etag, dGuest.headers.etag);
+
+  // 3. 扩展只读热点接口（/api/orgs, /api/exams, /api/stats, /api/stats/detail, /api/ranking）全部支持弱 ETag 304 与权限隔离
+  for (const ep of ["/api/orgs", "/api/exams", "/api/stats", "/api/stats/detail", "/api/ranking"]) {
+    const r200 = await reqHttp(port, ep);
+    assert.equal(r200.status, 200, ep);
+    assert.ok(r200.headers.etag, `${ep} 应返回 ETag`);
+    const r304 = await reqHttp(port, ep, { "If-None-Match": r200.headers.etag });
+    assert.equal(r304.status, 304, `${ep} 应命中 304`);
+    assert.equal(r304.raw.length, 0);
+  }
+  const rankGuest = await reqHttp(port, "/api/ranking");
+  const rankAdminWithGuestTag = await reqHttp(port, "/api/ranking", { Cookie: admCookie, "If-None-Match": rankGuest.headers.etag });
+  assert.equal(rankAdminWithGuestTag.status, 200);
+  assert.notEqual(rankAdminWithGuestTag.headers.etag, rankGuest.headers.etag);
+});
+
+test("sendJsonCached 合并 CORS Vary 零覆盖，且静态扫描器忽略注释内假 import 并兼容弱/强 ETag 等价", async (t) => {
+  const { sendJsonCached } = await import("../lib/core/http-etag.mjs");
+  const { createModulePreloadScanner } = await import("../lib/core/static-cache.mjs");
+
+  const makeMockRes = () => {
+    const out = { status: 0, headers: {}, body: null, _qsCors: { "Access-Control-Allow-Origin": "https://app.example.com", Vary: "Origin" } };
+    out.writeHead = (s, h) => { out.status = s; out.headers = h; };
+    out.end = (b) => { out.body = b; };
+    return out;
+  };
+  const r200 = makeMockRes();
+  const m1 = sendJsonCached({ headers: {} }, r200, { ok: 1 }, { scopeKey: "u1" });
+  assert.equal(m1.status, 200);
+  assert.match(String(r200.headers.Vary), /Origin/i);
+  assert.match(String(r200.headers.Vary), /Cookie/i);
+
+  const r304 = makeMockRes();
+  const m2 = sendJsonCached({ headers: { "if-none-match": m1.etag } }, r304, { ok: 1 }, { scopeKey: "u1" });
+  assert.equal(m2.status, 304);
+  assert.match(String(r304.headers.Vary), /Origin/i);
+  assert.match(String(r304.headers.Vary), /Cookie/i);
+
+  // 校验静态依赖扫描器剥离注释，不误命中块注释里的 import
+  const tmpPub = fs.mkdtempSync(path.join(os.tmpdir(), "qs-preload-"));
+  t.after(() => fs.rmSync(tmpPub, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(tmpPub, "js"), { recursive: true });
+  fs.writeFileSync(path.join(tmpPub, "js/real.js"), "export const ok = 1;\n");
+  fs.writeFileSync(path.join(tmpPub, "js/fake.js"), "export const bad = 1;\n");
+  const imp = "import";
+  const fromKw = "from";
+  fs.writeFileSync(path.join(tmpPub, "js/app.js"), `/* ${imp} "./fake.js"; */\n// ${imp} "./fake.js";\n${imp} { ok } ${fromKw} "./real.js";\nconsole.log(ok);\n`);
+  const scanner = createModulePreloadScanner(tmpPub, "js/app.js", 4, { statTtlMs: 0 });
+  const mods = scanner.getPreloadInfo().modules;
+  assert.deepEqual(mods, ["/js/real.js"]);
 });
 
 test("逐页专属骨架屏覆盖全站 17 路由，且极速命中不闪现、慢加载平滑衔接", async () => {
@@ -241,6 +291,9 @@ test("逐页专属骨架屏覆盖全站 17 路由，且极速命中不闪现、�
   assert.match(renderRouteSkeletonHtml("stats"), /qs-sk-chart-bars/);
   assert.match(renderRouteSkeletonHtml("docs"), /qs-sk-docs/);
   assert.match(renderRouteSkeletonHtml("account"), /qs-sk-account-wrap/);
+  // 校验 skeleton.js 中用到的 .qs-sk-card 在 ui-skeleton.css 中确有样式定义（防类名漂移）
+  const skCss = fs.readFileSync(path.join(REPO_DIR, "public/css/ui-skeleton.css"), "utf8");
+  assert.match(skCss, /\.qs-sk-card\b/);
 
   // 模拟轻量容器验证 60ms 防闪烁与慢请求展示骨架
   const makeContainer = () => ({
@@ -288,15 +341,24 @@ test("数据库新增复合索引全部生效，热点查询消除全表扫描�
   const checks = [
     ["SELECT user_id FROM user_progress WHERE bank_id = ?", ["b1"], /SEARCH user_progress USING INDEX idx_user_progress_bank/],
     ["SELECT id FROM login_logs WHERE session_id = ? ORDER BY created_at DESC LIMIT 1", ["s1"], /SEARCH login_logs USING INDEX idx_login_logs_session/],
+    ["SELECT status FROM login_logs WHERE LOWER(username) = LOWER(?) AND status = 'failed' ORDER BY created_at DESC LIMIT 20", ["stu"], /SEARCH login_logs USING (?:COVERING )?INDEX idx_login_logs_user_status/],
+    ["SELECT id FROM login_logs WHERE status = 'failed' ORDER BY created_at DESC LIMIT 120", [], /SEARCH login_logs USING INDEX idx_login_logs_status_time/],
+    ["SELECT id FROM users WHERE LOWER(username) = LOWER(?)", ["stu"], /SEARCH users USING INDEX idx_users_username_lower/],
+    ["SELECT 1 FROM users WHERE role = 'admin' LIMIT 1", [], /SEARCH users USING COVERING INDEX idx_users_role/],
+    ["SELECT id FROM users ORDER BY created_at DESC LIMIT 30", [], /SCAN users USING (?:COVERING )?INDEX idx_users_created/],
+    ["SELECT user_id FROM user_daily_stats WHERE stat_date >= ?", ["2026-12-01"], /SEARCH user_daily_stats USING COVERING INDEX idx_user_daily_stats_date/],
     ["SELECT id FROM exam_submissions WHERE exam_id = ? ORDER BY submitted_at DESC", ["e1"], /SEARCH exam_submissions USING INDEX idx_subs_exam_time/],
     ["SELECT id FROM exam_submissions WHERE user_id = ? ORDER BY submitted_at DESC", ["u1"], /SEARCH exam_submissions USING INDEX idx_subs_user_time/],
+    ["SELECT id FROM exam_submissions WHERE exam_id = ? AND submit_ip = ?", ["e1", "1.2.3.4"], /SEARCH exam_submissions USING INDEX idx_subs_exam_ip/],
     ["SELECT id FROM user_sessions WHERE revoked = 0 AND expires_at > ? ORDER BY last_seen_at DESC LIMIT 50", ["2026-01-01"], /SEARCH user_sessions USING INDEX idx_user_sessions_active/],
     ["SELECT id FROM user_sessions WHERE device_id = ? AND revoked = 0 AND expires_at > ?", ["d1", "2026-01-01"], /SEARCH user_sessions USING INDEX idx_user_sessions_device/],
-    ["SELECT expires_at FROM exam_sessions WHERE user_id = ? AND status = ? ORDER BY updated_at DESC", ["u1", "active"], /SEARCH exam_sessions USING INDEX idx_exam_sessions_user_status/]
+    ["SELECT expires_at FROM exam_sessions WHERE user_id = ? AND status = ? ORDER BY updated_at DESC", ["u1", "active"], /SEARCH exam_sessions USING INDEX idx_exam_sessions_user_status/],
+    ["SELECT * FROM user_messages WHERE user_id = ? ORDER BY created_at DESC LIMIT 60", ["u1"], /SEARCH user_messages USING INDEX idx_user_messages_user_time/],
+    ["SELECT kind, COUNT(*) AS cnt FROM user_messages WHERE user_id = ? AND is_read = 0 GROUP BY kind", ["u1"], /SEARCH user_messages USING COVERING INDEX idx_user_messages_unread_kind/]
   ];
   for (const [sql, params, expectedRe] of checks) {
     const plan = db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...params).map((r) => r.detail).join(" | ");
     assert.match(plan, expectedRe);
-    assert.doesNotMatch(plan, /USE TEMP B-TREE FOR ORDER BY/);
+    assert.doesNotMatch(plan, /USE TEMP B-TREE/);
   }
 });

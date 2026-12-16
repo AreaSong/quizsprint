@@ -289,6 +289,45 @@ export const buildSheetInnerHtml = ({ list, currentIndex, activeRecords, examSes
   `;
 };
 
+/** 增量同步大题库答题卡状态（切题/作答/重做仅原地更新变化格子与统计文本，避免千题级 innerHTML 全量重建） */
+export const patchPracticeSheetDom = (bodyEl, { list, currentIndex, activeRecords, examSession, bankState, qChanged = false, fullSync = false }) => {
+  if (!bodyEl) return;
+  bodyEl.querySelectorAll(".sheet-cell.current").forEach((c) => c.classList.remove("current"));
+  const curCell = bodyEl.querySelector(`.sheet-cell[data-jump="${currentIndex}"]`);
+  curCell?.classList.add("current");
+  if (qChanged) curCell?.scrollIntoView({ block: "nearest" });
+  if (!fullSync) return;
+
+  let correctCount = 0;
+  let wrongCount = 0;
+  const cells = bodyEl.querySelectorAll(".sheet-grid .sheet-cell");
+  for (let i = 0; i < list.length; i += 1) {
+    const rec = activeRecords[list[i].id];
+    const isOk = Boolean(rec && (!examSession || examSession.submitted) && rec.correct === true);
+    const isBad = Boolean(rec && (!examSession || examSession.submitted) && rec.correct === false);
+    const isAns = Boolean(rec && examSession && !examSession.submitted);
+    if (rec?.correct === true) correctCount += 1;
+    else if (rec?.correct === false) wrongCount += 1;
+    const cell = cells[i];
+    if (!cell) continue;
+    cell.classList.toggle("ok", isOk);
+    cell.classList.toggle("bad", isBad);
+    cell.classList.toggle("answered", isAns);
+  }
+  const doneCount = correctCount + wrongCount;
+  const rate = doneCount ? Math.round((correctCount / doneCount) * 100) : 0;
+  const statsEl = bodyEl.querySelector(".sheet-stats");
+  if (statsEl) {
+    statsEl.innerHTML = `<span class="is-ok">对 ${correctCount}</span><span class="is-bad">错 ${wrongCount}</span><span class="muted-text">正确率 ${rate}%</span>`;
+  }
+  if (!examSession && bankState) {
+    const setTxt = (sel, lbl, n) => { const el = bodyEl.querySelector(sel); if (el) el.textContent = `${lbl} (${n})`; };
+    setTxt(".js-clear-wrong", "清错题", (bankState.wrongIds || []).length);
+    setTxt(".js-clear-fav", "清收藏", (bankState.favoriteIds || []).length);
+    setTxt(".js-clear-mastered", "清斩题", (bankState.masteredIds || []).length);
+  }
+};
+
 export const buildNoteHistoryItemsHtml = (list, notesMap = {}) => {
   const notedEntries = list
     .map((item, idx) => ({ item, idx, note: notesMap[item.id] }))

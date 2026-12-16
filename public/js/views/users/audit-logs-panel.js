@@ -282,12 +282,14 @@ export const mountAuditLogsPanel = async (host, { signal } = {}) => {
     defaultHint: "回车筛选",
     signal
   });
+  let kwTimer = null;
+  signal?.addEventListener("abort", () => clearTimeout(kwTimer), { once: true });
   groupSel.addEventListener("change", () => { exactAction = ""; renderLocal(); }, { signal });
-  kwInput.addEventListener("input", renderLocal, { signal });
+  kwInput.addEventListener("input", () => { clearTimeout(kwTimer); kwTimer = setTimeout(renderLocal, 120); }, { signal });
   kwInput.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && kwInput.value) { e.preventDefault(); kwInput.value = ""; kwSuggest?.syncClear(); renderLocal(); }
+    if (e.key === "Escape" && kwInput.value) { e.preventDefault(); clearTimeout(kwTimer); kwInput.value = ""; kwSuggest?.syncClear(); renderLocal(); }
   }, { signal });
-  resetBtn.addEventListener("click", () => { kwInput.value = ""; kwSuggest?.syncClear(); groupSel.value = ""; exactAction = ""; riskFilter = "all"; renderLocal(); }, { signal });
+  resetBtn.addEventListener("click", () => { clearTimeout(kwTimer); kwInput.value = ""; kwSuggest?.syncClear(); groupSel.value = ""; exactAction = ""; riskFilter = "all"; renderLocal(); }, { signal });
   host.querySelector("#aud-apikey-logs")?.addEventListener("click", async () => {
     const { openApiKeyLogsModal } = await import("./api-key-logs-modal.js");
     openApiKeyLogsModal();

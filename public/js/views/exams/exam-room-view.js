@@ -155,14 +155,14 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
   let lastViolationAt = 0;
   const syncSheetStatus = () => {
     let done = 0;
-    questions.forEach((q, idx) => {
-      const ans = isExamAnswered(answers[q.id]);
-      if (ans) done += 1;
-      container.querySelectorAll(`.js-er-jump[data-idx="${idx}"]`).forEach((dot) => {
-        dot.classList.toggle("answered", ans);
-        dot.classList.toggle("flagged", flagged.has(q.id));
-        dot.classList.toggle("current", examViewMode === "single" && idx === currentIndex);
-      });
+    const answeredFlags = questions.map((q) => { const ans = isExamAnswered(answers[q.id]); if (ans) done += 1; return ans; });
+    container.querySelectorAll(".js-er-jump").forEach((dot) => {
+      const idx = Number(dot.dataset.idx);
+      const q = questions[idx];
+      if (!q) return;
+      dot.classList.toggle("answered", answeredFlags[idx]);
+      dot.classList.toggle("flagged", flagged.has(q.id));
+      dot.classList.toggle("current", examViewMode === "single" && idx === currentIndex);
     });
     const statEl = container.querySelector("#er-answered-stat");
     if (statEl) statEl.textContent = `已答 ${done} / ${questions.length}`;

@@ -88,9 +88,18 @@ export const renderManageView = async (container, ctx) => {
     if (selCntEl) selCntEl.textContent = String(state.selectedIds.size);
   };
 
+  let cachedQuestionsRef = null;
+  let cachedMetrics = null;
+  let kwDebounceTimer = null;
+  onCleanup(() => { clearTimeout(kwDebounceTimer); });
+
   const renderListPart = () => {
-    syncChapters();
-    const { dupMap, dupCount, noAnalysisCount } = computeManageMetrics(questions);
+    if (cachedQuestionsRef !== questions || !cachedMetrics) {
+      syncChapters();
+      cachedMetrics = computeManageMetrics(questions);
+      cachedQuestionsRef = questions;
+    }
+    const { dupMap, dupCount, noAnalysisCount } = cachedMetrics;
     currentFiltered = filterManageQuestions(questions, state, dupMap);
 
     const hasFilter = Boolean(state.type || state.chapter || state.quality || state.keyword.trim() || state.dupOnly);
@@ -266,9 +275,16 @@ export const renderManageView = async (container, ctx) => {
   typeSel?.addEventListener("change", (e) => { state.type = e.target.value; state.page = 1; renderListPart(); }, { signal });
   chapterSel?.addEventListener("change", (e) => { state.chapter = e.target.value; state.page = 1; renderListPart(); }, { signal });
   qualitySel?.addEventListener("change", (e) => { state.quality = e.target.value; state.page = 1; renderListPart(); }, { signal });
-  kwInput?.addEventListener("input", (e) => { state.keyword = e.target.value; state.page = 1; renderListPart(); }, { signal });
+  kwInput?.addEventListener("input", (e) => {
+    state.keyword = e.target.value;
+    state.page = 1;
+    clearTimeout(kwDebounceTimer);
+    kwDebounceTimer = setTimeout(renderListPart, 140);
+  }, { signal });
   kwInput?.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && kwInput.value) { e.preventDefault(); kwInput.value = ""; state.keyword = ""; state.page = 1; renderListPart(); }
+    if (e.key === "Escape" && kwInput.value) {
+      e.preventDefault(); clearTimeout(kwDebounceTimer); kwInput.value = ""; state.keyword = ""; state.page = 1; renderListPart();
+    }
   }, { signal });
   document.addEventListener("keydown", (e) => {
     if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -287,6 +303,7 @@ export const renderManageView = async (container, ctx) => {
     renderListPart();
   }, { signal });
   resetBtn?.addEventListener("click", () => {
+    clearTimeout(kwDebounceTimer);
     state.type = ""; state.chapter = ""; state.quality = ""; state.keyword = ""; state.dupOnly = false; state.page = 1;
     if (typeSel) typeSel.value = "";
     if (chapterSel) chapterSel.value = "";

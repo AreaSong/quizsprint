@@ -414,8 +414,15 @@ export const renderTodoView = async (container, ctx) => {
     persistWorkspacePref(state);
   }, { signal });
 
-  qEl.addEventListener("input", () => { state.q = qEl.value.trim(); qClearEl.hidden = !state.q; renderStage(true); }, { signal });
-  qClearEl.addEventListener("click", () => { qEl.value = ""; state.q = ""; qClearEl.hidden = true; renderStage(true); qEl.focus(); }, { signal });
+  let todoKwTimer = null;
+  signal.addEventListener("abort", () => clearTimeout(todoKwTimer), { once: true });
+  qEl.addEventListener("input", () => {
+    state.q = qEl.value.trim();
+    qClearEl.hidden = !state.q;
+    clearTimeout(todoKwTimer);
+    todoKwTimer = setTimeout(() => { if (!signal.aborted) renderStage(true); }, 120);
+  }, { signal });
+  qClearEl.addEventListener("click", () => { clearTimeout(todoKwTimer); qEl.value = ""; state.q = ""; qClearEl.hidden = true; renderStage(true); qEl.focus(); }, { signal });
 
   bindTodoComposerAndShortcuts({
     container,

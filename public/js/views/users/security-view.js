@@ -62,27 +62,29 @@ export const renderSecurityView = async (container, ctx) => {
     `<div id="sec-tab-${t.value}" class="users-tab-pane" ${activeTab === t.value ? "" : "hidden"}></div>`
   )).join("");
 
-  container.innerHTML = renderPaneHtml({
+  const stage = document.createElement("div");
+  stage.innerHTML = renderPaneHtml({
     className: "users-main-pane",
     headClass: "users-pane-head",
     headHtml,
     bodyClass: "users-pane-body",
     bodyHtml
   });
+  const paneRoot = stage.firstElementChild;
 
   if (hasSubbarSlot) {
     adminSubbarActions.innerHTML = buildSecuritySubbarActionsHtml();
     onCleanup(() => { adminSubbarActions.innerHTML = ""; });
   }
-  const actionHost = hasSubbarSlot ? adminSubbarActions : container;
+  const actionHost = hasSubbarSlot ? adminSubbarActions : paneRoot;
   actionHost.querySelector("#sec-sub-wm-scan")?.addEventListener("click", () => openWatermarkRevealDialog(), { signal });
 
   const tabPanes = {
-    sessions: container.querySelector("#sec-tab-sessions"),
-    logs: container.querySelector("#sec-tab-logs"),
-    policy: container.querySelector("#sec-tab-policy"),
-    audit: container.querySelector("#sec-tab-audit"),
-    telemetry: container.querySelector("#sec-tab-telemetry")
+    sessions: paneRoot.querySelector("#sec-tab-sessions"),
+    logs: paneRoot.querySelector("#sec-tab-logs"),
+    policy: paneRoot.querySelector("#sec-tab-policy"),
+    audit: paneRoot.querySelector("#sec-tab-audit"),
+    telemetry: paneRoot.querySelector("#sec-tab-telemetry")
   };
 
   let tabAc = null;
@@ -97,12 +99,12 @@ export const renderSecurityView = async (container, ctx) => {
   };
 
   const switchTab = (next, updateHash = true, preset = "") => {
-    if (!VALID_TABS.includes(next)) return;
+    if (!VALID_TABS.includes(next)) return Promise.resolve();
     tabAc?.abort();
     tabAc = new AbortController();
     const tabSignal = tabAc.signal;
     activeTab = next;
-    container.querySelectorAll(".js-sec-tab").forEach((b) => {
+    paneRoot.querySelectorAll(".js-sec-tab").forEach((b) => {
       const on = b.dataset.tab === next;
       b.classList.toggle("is-active", on);
       b.classList.toggle("active", on);
@@ -113,19 +115,23 @@ export const renderSecurityView = async (container, ctx) => {
       const h = buildHashForRoute("security", next === "sessions" ? {} : { tab: next });
       if (location.hash !== h) history.replaceState(null, "", h);
     }
-    tabMount[next]?.(tabPanes[next], tabSignal, preset);
+    return Promise.resolve(tabMount[next]?.(tabPanes[next], tabSignal, preset));
   };
 
-  container.querySelectorAll(".js-sec-tab").forEach((btn) => {
+  paneRoot.querySelectorAll(".js-sec-tab").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab), { signal });
   });
 
-  mountSecurityPostureBar(container.querySelector("#sec-posture-slot"), {
-    signal,
-    onSwitchTab: (t, preset = "") => switchTab(t, true, preset),
-    onNavigate,
-    onRefreshCurrent: () => switchTab(activeTab, false)
-  });
-
-  switchTab(activeTab, false);
+  // 离屏完成首屏态势条与默认页签数据挂载后再一次性替换容器，完整保留安全中心专属骨架屏
+  await Promise.all([
+    Promise.resolve(mountSecurityPostureBar(paneRoot.querySelector("#sec-posture-slot"), {
+      signal,
+      onSwitchTab: (t, preset = "") => switchTab(t, true, preset),
+      onNavigate,
+      onRefreshCurrent: () => switchTab(activeTab, false)
+    })).catch(() => {}),
+    switchTab(activeTab, false).catch(() => {})
+  ]);
+  if (signal.aborted) return;
+  container.replaceChildren(paneRoot);
 };

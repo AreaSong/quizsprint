@@ -185,7 +185,11 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
   }, { signal });
   attachDeviceProfileHoverCard(tbody, (key) => allSessions.find((s) => s.id === key || s.deviceId === key), { signal });
 
-  const stopPoll = () => { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } };
+  let kwTimer = null;
+  const stopPoll = () => {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    if (kwTimer) { clearTimeout(kwTimer); kwTimer = null; }
+  };
   signal?.addEventListener("abort", stopPoll, { once: true });
 
   const draw = () => {
@@ -265,9 +269,12 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
     draw();
   }, { signal });
 
-  kwInput.addEventListener("input", draw, { signal });
+  kwInput.addEventListener("input", () => {
+    clearTimeout(kwTimer);
+    kwTimer = setTimeout(draw, 120);
+  }, { signal });
   kwInput.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && kwInput.value) { e.preventDefault(); kwInput.value = ""; sesSuggest?.syncClear(); draw(); }
+    if (e.key === "Escape" && kwInput.value) { e.preventDefault(); clearTimeout(kwTimer); kwInput.value = ""; sesSuggest?.syncClear(); draw(); }
   }, { signal });
   autoChk.addEventListener("change", () => {
     stopPoll();

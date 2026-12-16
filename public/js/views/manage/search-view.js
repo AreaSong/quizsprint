@@ -91,10 +91,21 @@ const buildSearchViewShell = (banks, initialPageSize) => {
   `;
 };
 
-export const renderSearchView = (container, ctx) => {
+export const renderSearchView = async (container, ctx) => {
   const { signal, onCleanup } = mountViewScope("search");
   const { banks, isLoggedIn, isAdmin, onRequireUserLogin, onRefreshBanks, onSelectBank, onNavigate } = ctx;
   let pageSize = loadPageSize();
+  // 首屏先等待首轮搜题接口返回再挂载真实壳层，避免同步清空 app.js 路由专属骨架屏
+  let initialData = null;
+  let initialErr = null;
+  try {
+    const initParams = new URLSearchParams({ q: "", bankId: "", type: "", page: "1", pageSize: String(pageSize) });
+    initialData = await apiRequest(`/api/search?${initParams.toString()}`, { signal });
+  } catch (err) {
+    if (signal.aborted) return;
+    initialErr = err;
+  }
+  if (signal.aborted) return;
   container.innerHTML = buildSearchViewShell(banks, pageSize);
 
   const editModal = container.querySelector("#search-edit-modal");
@@ -176,7 +187,7 @@ export const renderSearchView = (container, ctx) => {
     return apiRequest(`/api/search?${params.toString()}`);
   };
 
-  const runSearch = async ({ resetPage = false, recordHistory = false } = {}) => {
+  const runSearch = async ({ resetPage = false, recordHistory = false, prefetched = null } = {}) => {
     if (resetPage) page = 1;
     const seq = ++searchSeq;
     const rawQ = inputEl.value.trim();
@@ -187,7 +198,7 @@ export const renderSearchView = (container, ctx) => {
 
     try {
       let usedQ = rawQ;
-      let data = await fetchSearch(usedQ);
+      let data = prefetched || await fetchSearch(usedQ);
       if (signal.aborted || seq !== searchSeq) return;
       let items = data.items || [];
 
@@ -440,6 +451,8 @@ export const renderSearchView = (container, ctx) => {
 
   renderHistory();
   syncInputDecor();
-  runSearch({ resetPage: true });
+  if (initialData) await runSearch({ resetPage: true, prefetched: initialData });
+  else if (initialErr) showToast(initialErr.message || "加载试题列表失败", "bad");
+  else await runSearch({ resetPage: true });
   if (window.innerWidth > 768) inputEl.focus();
 };

@@ -97,6 +97,7 @@ html[data-boot-learning="1"] #mobile-learning-tab {
 
 .qs-sk--pill { border-radius: var(--qs-r-pill, 999px); }
 .qs-sk--circle { border-radius: 50%; }
+.qs-sk-card,
 .qs-sk--card {
   background: var(--surface);
   border: 1px solid var(--qs-surface-border, var(--line));

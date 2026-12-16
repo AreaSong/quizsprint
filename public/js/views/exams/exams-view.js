@@ -292,8 +292,14 @@ export const renderExamsView = async (container, ctx) => {
 
   bindActionMenus(container, { signal, onSelect: ({ value, itemEl }) => { if (itemEl?.dataset.eid) runExamAction(value, itemEl.dataset.eid); } });
 
+  let exKwTimer = null;
+  signal.addEventListener("abort", () => clearTimeout(exKwTimer), { once: true });
   container.addEventListener("input", (e) => {
-    if (e.target.id === "ex-kw") { keyword = e.target.value; renderExamList(); }
+    if (e.target.id === "ex-kw") {
+      keyword = e.target.value;
+      clearTimeout(exKwTimer);
+      exKwTimer = setTimeout(() => { if (!signal.aborted) renderExamList(); }, 120);
+    }
   }, { signal });
 
   container.addEventListener("click", (e) => {

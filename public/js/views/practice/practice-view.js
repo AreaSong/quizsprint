@@ -9,7 +9,7 @@ import { mountAiChatWidget } from "../../features/ai/ai-chat-widget.js";
 import { bindDragQuestionEvents, initMatchState, initOrderItems, isMatchType, isOrderType, isSubjectiveType, shuffleOptionsDistinct } from "./practice-drag.js";
 import { bindPracticeSheetScope, calcMockExamScore, clearMockDraft, loadMockDraft, mountExamSetup, saveMockDraft, submitMockExam } from "./practice-exam.js";
 import { applyPracticeAnswerToState, applySrsReview, bindPaneResizers, bindSwipeNav, captureQuestionScroll, createEssayController, createNotesController, createPracticeKeydown, getDueReviewQuestions, resetPracticeEggStreak, restoreQuestionScroll, syncQuestionHead, toggleReciteMaskReveal } from "./practice-notes.js";
-import { buildExamBannerHtml, buildImmersiveBarHtml, buildModeBarHtml, buildNotesPanelHtml, buildPracticeLoginHtml, buildPracticeShellHtml, buildQuestionBodyHtml, buildQuestionHeadHtml, buildSheetInnerHtml, computeChapterStats, isAnswerCorrect, isMultiChoice, shuffleArray } from "./practice-templates.js";
+import { buildExamBannerHtml, buildImmersiveBarHtml, buildModeBarHtml, buildNotesPanelHtml, buildPracticeLoginHtml, buildPracticeShellHtml, buildQuestionBodyHtml, buildQuestionHeadHtml, buildSheetInnerHtml, computeChapterStats, isAnswerCorrect, isMultiChoice, patchPracticeSheetDom, shuffleArray } from "./practice-templates.js";
 import { bindImmersiveEscape, bindPracticeBarEvents, bindPracticeSettingsDismiss, calcPracticeBarProgress, computeModeBarKey, exitBrowserFullscreen, syncImmersiveBarSlot, syncPracticeBarProgress, toggleBrowserFullscreen } from "./practice-toolbar.js";
 
 let activePracticeCleanup = null;
@@ -49,9 +49,9 @@ export const renderPracticeView = async (container, ctx) => {
   let multiDraft = new Set(); let drillRecords = {}; let examSession = null; let examTimer = null; let autoNextTimer = null; let keydownHandler = null;
   let aiWide = Number(settings.asideWidth || 332) >= 460; let pendingAiPrompt = "";
   let shellMounted = false; let lastRenderedQid = null; let lastRenderedAsideTab = "";
-  let lastModeBarKey = ""; let lastImmKey = ""; let lastSheetKey = ""; let lastBodyKey = ""; let lastNotesListVer = -1;
+  let lastModeBarKey = ""; let lastImmKey = ""; let lastSheetKey = ""; let lastSheetVer = -1; let lastBodyKey = ""; let lastNotesListVer = -1;
   let listVersion = 0; let sheetVersion = 0; let shuffleEpoch = 0; let justAnsweredQid = null; let scrollSnap = null;
-  const resetRenderCache = () => { shellMounted = false; lastRenderedQid = null; lastRenderedAsideTab = ""; lastModeBarKey = ""; lastImmKey = ""; lastSheetKey = ""; lastBodyKey = ""; lastNotesListVer = -1; };
+  const resetRenderCache = () => { shellMounted = false; lastRenderedQid = null; lastRenderedAsideTab = ""; lastModeBarKey = ""; lastImmKey = ""; lastSheetKey = ""; lastSheetVer = -1; lastBodyKey = ""; lastNotesListVer = -1; };
   const optionCache = new Map(); const lastShuffledMap = new Map(); const orderDraftMap = new Map(); const matchDraftMap = new Map(); const labDraftMap = new Map();
   const bumpShuffleEpoch = () => { optionCache.clear(); shuffleEpoch += 1; };
   const getOrderItems = (q) => { if (!orderDraftMap.has(q.id)) orderDraftMap.set(q.id, initOrderItems(q)); return orderDraftMap.get(q.id); };
@@ -247,7 +247,7 @@ export const renderPracticeView = async (container, ctx) => {
     if (e.target.closest(".js-fav-btn")) {
       const { bid, st } = resolveQStore(q); const set = new Set(st.favoriteIds || []);
       if (set.has(q.id)) set.delete(q.id); else set.add(q.id);
-      st.favoriteIds = [...set]; saveBankPracticeState(bid, st); return renderMain();
+      st.favoriteIds = [...set]; sheetVersion += 1; saveBankPracticeState(bid, st); return renderMain();
     }
     if (e.target.closest("#btn-master")) {
       const { bid, st } = resolveQStore(q); const set = new Set(st.masteredIds || []);
@@ -404,18 +404,16 @@ export const renderPracticeView = async (container, ctx) => {
         notesCtrl.setQid(q.id);
       }
     } else {
-      const sheetKey = [mode, list.length, sheetVersion, (bankState.wrongIds || []).length, (bankState.favoriteIds || []).length, (bankState.masteredIds || []).length, Boolean(examSession), Boolean(examSession?.submitted)].join("|");
+      const sheetKey = [mode, listVersion, list.length, Boolean(examSession), Boolean(examSession?.submitted), !examSession && Boolean((bankState.wrongIds || []).length), !examSession && Boolean((bankState.favoriteIds || []).length), !examSession && Boolean((bankState.masteredIds || []).length)].join("|");
       if (wasMounted && lastRenderedAsideTab === "sheet" && sheetKey === lastSheetKey) {
-        bodyEl.querySelectorAll(".sheet-cell.current").forEach((c) => c.classList.remove("current"));
-        const curCell = bodyEl.querySelector(`.sheet-cell[data-jump="${currentIndex}"]`);
-        curCell?.classList.add("current");
-        if (qChanged) curCell?.scrollIntoView({ block: "nearest" });
+        patchPracticeSheetDom(bodyEl, { list, currentIndex, activeRecords, examSession, bankState, qChanged, fullSync: sheetVersion !== lastSheetVer });
+        lastSheetVer = sheetVersion;
       } else {
         bodyEl.className = "aside-body-scroll is-sheet-tab";
         bodyEl.innerHTML = buildSheetInnerHtml({ list, currentIndex, activeRecords, examSession, settings, mode, bankState, includeSettings: false });
         bindSheetScope(bodyEl);
         bodyEl.querySelector(`.sheet-cell[data-jump="${currentIndex}"]`)?.scrollIntoView({ block: "nearest" });
-        lastSheetKey = sheetKey;
+        lastSheetKey = sheetKey; lastSheetVer = sheetVersion;
       }
     }
     notesCtrl.bind(q.id, openNotesDesktop);

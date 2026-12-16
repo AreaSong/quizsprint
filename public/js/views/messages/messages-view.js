@@ -323,6 +323,15 @@ export const renderMessagesView = async (container, ctx) => {
       : renderEmptyStateHtml({ icon: "bell", title: "暂无系统通知", desc: "反馈回复、阅卷出分、补考加时与老师通知都会出现在这里。" });
   };
 
+  // 首屏数据就绪后再挂载真实双栏壳层，避免同步覆写容器导致消息页骨架屏失效与空白闪烁
+  try {
+    await loadSidebarData();
+    if (mode === "dm" && activePeerId) await loadThread(activePeerId);
+  } catch (err) {
+    if (!signal.aborted) showToast(err.message || "加载消息失败", "bad");
+  }
+  if (signal.aborted) return;
+
   container.innerHTML = `
     <div class="view-frame" style="display:grid;grid-template-columns:260px 1fr;gap:12px;height:100%;min-height:0;">
       ${renderPaneHtml({
@@ -462,15 +471,7 @@ export const renderMessagesView = async (container, ctx) => {
     } catch (err) { showToast(err.message, "bad"); }
   }, { signal });
 
-  try {
-    await loadSidebarData();
-    if (mode === "dm" && activePeerId) await loadThread(activePeerId);
-    if (!signal.aborted) {
-      renderLeft();
-      renderRight();
-      startDmPolling();
-    }
-  } catch (err) {
-    if (!signal.aborted) showToast(err.message || "加载消息失败", "bad");
-  }
+  renderLeft();
+  renderRight();
+  startDmPolling();
 };

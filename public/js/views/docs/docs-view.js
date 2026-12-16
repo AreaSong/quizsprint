@@ -5,7 +5,6 @@ import { mountViewScope } from "../../core/view-host.js";
 import { renderDisclosureHtml } from "../../ui/controls.js";
 import { openImageLightbox } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
-import { renderRouteSkeletonHtml } from "../../ui/skeleton.js";
 import { highlightDocsTerm, renderDocsMarkdown, searchDocsIndex } from "./docs-markdown.js";
 
 const ROLE_BADGE_MAP = Object.freeze({
@@ -120,13 +119,27 @@ const buildShellHtml = (tree) => {
 /** 内置三栏交互式使用文档中心（#docs） */
 export const renderDocsView = async (container, ctx) => {
   const { signal, onCleanup } = mountViewScope("docs");
-  if (!container.querySelector(':scope > .qs-sk-stage[data-qs-skeleton="docs"]')) {
-    container.innerHTML = renderRouteSkeletonHtml("docs");
-  }
+  const requestedSlug = String(ctx.routeParams?.doc || "").trim();
 
+  // 若 URL 已指定章节，则并行拉取目录树与正文，避免串行两段等待和“正在加载文档…”闪现
   let tree;
+  let preloadedPage = null;
+  let preloadedSlug = "";
   try {
-    tree = await apiRequest("/api/docs/tree", { signal });
+    if (requestedSlug) {
+      const [treeRes, pageRes] = await Promise.all([
+        apiRequest("/api/docs/tree", { signal }),
+        apiRequest(`/api/docs/page?slug=${encodeURIComponent(requestedSlug)}`, { signal }).catch(() => null)
+      ]);
+      tree = treeRes;
+      if (pageRes?.page) { preloadedPage = pageRes.page; preloadedSlug = requestedSlug; }
+    } else {
+      tree = await apiRequest("/api/docs/tree", { signal });
+      if (!signal.aborted && tree?.defaultSlug) {
+        const pageRes = await apiRequest(`/api/docs/page?slug=${encodeURIComponent(tree.defaultSlug)}`, { signal }).catch(() => null);
+        if (pageRes?.page) { preloadedPage = pageRes.page; preloadedSlug = tree.defaultSlug; }
+      }
+    }
   } catch (err) {
     if (signal.aborted) return;
     container.innerHTML = `<div class="qs-pane"><div class="qs-pane-body"><div class="empty-state"><strong>文档目录加载失败</strong><p class="muted-text" style="margin:0;">${escapeHtml(err?.message || "请稍后重试")}</p></div></div></div>`;
@@ -149,6 +162,7 @@ export const renderDocsView = async (container, ctx) => {
   const navBtns = [...treeEl.querySelectorAll(".js-doc-nav")];
 
   const pageCache = new Map();
+  if (preloadedPage && preloadedSlug) pageCache.set(preloadedSlug, preloadedPage);
   let activeSlug = "";
   let loadSeq = 0;
   let searchTimer = null;
