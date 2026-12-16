@@ -107,6 +107,6 @@ export const mountSecurityPostureBar = (host, { signal, onSwitchTab, onNavigate,
     }
   }, { signal });
 
-  refresh();
-  return { refresh };
+  const ready = refresh();
+  return { refresh, ready };
 };

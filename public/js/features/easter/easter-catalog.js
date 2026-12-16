@@ -1,9 +1,10 @@
 import { escapeHtml, getCloudUser, getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
 import { storageGetJson, storageSetJson } from "../../core/storage.js";
 import { bindModalBackdropClose } from "../../ui/dialog.js";
-import { playEggSound } from "./easter-audio.js";
-import { playConfetti, playSparkBurst } from "./easter-fx.js";
 import { formatShanghaiDateTime, shanghaiToday } from "../../core/shanghai-time.js";
+
+const playSoundLazy = (kind) => { void import("./easter-audio.js").then((m) => m.playEggSound(kind)).catch(() => {}); };
+const playFxLazy = (fnName, opts) => { void import("./easter-fx.js").then((m) => m[fnName]?.(opts)).catch(() => {}); };
 
 const EGG_STORE_KEY = "as_qb_v2_eggs";
 const SKIN_UNLOCK_THRESHOLD = 5;
@@ -248,7 +249,7 @@ export const bindMuyuInteraction = (rootEl) => {
   btn.addEventListener("click", () => {
     const next = incrementMuyuCount();
     if (countEl) countEl.textContent = String(next);
-    playEggSound("muyu");
+    playSoundLazy("muyu");
     btn.classList.remove("is-hit");
     void btn.offsetWidth;
     btn.classList.add("is-hit");
@@ -262,7 +263,7 @@ export const bindMuyuInteraction = (rootEl) => {
     if (next >= 108) unlockEgg("muyu_108");
     if (next === 20 || next === 108) {
       const rect = btn.getBoundingClientRect();
-      playSparkBurst({ x: rect.left + rect.width / 2, y: rect.top, palette: "gold", count: 24 });
+      playFxLazy("playSparkBurst", { x: rect.left + rect.width / 2, y: rect.top, palette: "gold", count: 24 });
       showToast(next === 108 ? "敲满 108 下啦！功德圆满，祝你门门高分过 ✨" : "连敲 20 下，考前心态稳稳拿捏 ✨", "ok");
     }
   });
@@ -340,8 +341,8 @@ export const openEasterCatalogModal = () => {
   const closeModal = bindModalBackdropClose(modal, () => { modal.hidden = true; });
   modal.querySelector("#egg-cat-close")?.addEventListener("click", closeModal);
   modal.querySelector("#egg-cat-replay")?.addEventListener("click", () => {
-    playEggSound("grand");
-    playConfetti({ intensity: "grand" });
+    playSoundLazy("grand");
+    playFxLazy("playConfetti", { intensity: "grand" });
   });
   modal.querySelectorAll(".js-egg-mode-btn").forEach((btn) => {
     btn.addEventListener("click", () => {

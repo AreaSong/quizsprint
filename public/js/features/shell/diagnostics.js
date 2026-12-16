@@ -358,5 +358,6 @@ export const initDiagnostics = () => {
   window.addEventListener("hashchange", () => {
     pushEvent({ kind: "route", message: `切换页面 ${location.hash || "#banks"}` });
   });
-  document.getElementById("app-diag-btn")?.addEventListener("click", () => openDiagnosticsModal());
+  const diagBtn = document.getElementById("app-diag-btn");
+  if (diagBtn) diagBtn.onclick = () => openDiagnosticsModal();
 };

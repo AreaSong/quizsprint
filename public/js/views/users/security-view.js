@@ -123,13 +123,14 @@ export const renderSecurityView = async (container, ctx) => {
   });
 
   // 离屏完成首屏态势条与默认页签数据挂载后再一次性替换容器，完整保留安全中心专属骨架屏
+  const postureCtrl = mountSecurityPostureBar(paneRoot.querySelector("#sec-posture-slot"), {
+    signal,
+    onSwitchTab: (t, preset = "") => switchTab(t, true, preset),
+    onNavigate,
+    onRefreshCurrent: () => switchTab(activeTab, false)
+  });
   await Promise.all([
-    Promise.resolve(mountSecurityPostureBar(paneRoot.querySelector("#sec-posture-slot"), {
-      signal,
-      onSwitchTab: (t, preset = "") => switchTab(t, true, preset),
-      onNavigate,
-      onRefreshCurrent: () => switchTab(activeTab, false)
-    })).catch(() => {}),
+    Promise.resolve(postureCtrl?.ready).catch(() => {}),
     switchTab(activeTab, false).catch(() => {})
   ]);
   if (signal.aborted) return;

@@ -36,7 +36,12 @@
     if (learnR[bootRoute]) root.dataset.bootLearning = "1";
     if (bootRoute === "practice" && s && s.immersive) root.dataset.bootImmersive = "1";
     if (isExamRoom && hint && hint.loggedIn) root.dataset.bootFocus = "1";
-    if (adminR[bootRoute] && hint && hint.canAccessAdmin) root.dataset.bootAdmin = "1";
+    if (hint && hint.loggedIn) root.dataset.bootLoggedIn = "1";
+    if (hint && hint.canAccessAdmin) {
+      const tier = hint.isAdmin ? "super" : "scoped";
+      root.dataset.bootCanAdmin = tier;
+      if (adminR[bootRoute]) root.dataset.bootAdmin = tier;
+    }
 
     if (a === "custom" && s && s.customCss) {
       const cc = s.customCss;

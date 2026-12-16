@@ -24,39 +24,11 @@ import {
   buildDbManualCardHtml,
   buildUpdateCardHtml,
   formatBytes,
-  formatLiveUptime
+  formatLiveUptime,
+  pollUntilReady
 } from "./system-ops-cards.js";
 
 const VALID_TABS = ["ops", "site", "feedback", "api"];
-
-const waitUntilPoll = (ms, signal) => new Promise((resolve) => {
-  if (signal.aborted) { resolve(); return; }
-  const finish = () => { clearTimeout(timer); signal.removeEventListener("abort", finish); resolve(); };
-  const timer = setTimeout(finish, ms);
-  signal.addEventListener("abort", finish, { once: true });
-});
-
-const pollUntilReady = async (outputEl, signal) => {
-  if (!outputEl || signal.aborted) return;
-  outputEl.hidden = false;
-  outputEl.textContent = "服务正在重启，等待重新上线...";
-  for (let i = 0; i < 20 && !signal.aborted; i += 1) {
-    await waitUntilPoll(i === 0 ? 2000 : 800, signal);
-    if (signal.aborted) return;
-    try {
-      const res = await fetch("/health?probe=1", { cache: "no-store", signal });
-      const data = res.ok ? await res.json().catch(() => null) : null;
-      if (signal?.aborted) return;
-      if (res.ok && data && Number(data.uptimeSeconds ?? 0) <= 20) {
-        showToast("服务已重启上线，即将刷新页面", "ok");
-        await waitUntilPoll(500, signal);
-        if (!signal.aborted) location.reload();
-        return;
-      }
-    } catch { /* 等待拉起 */ }
-  }
-  if (!signal?.aborted) outputEl.textContent = "等待超时：若未使用 pm2 / systemd 托管，请在服务器终端手动重启服务。";
-};
 
 export const renderSystemView = async (container, ctx) => {
   const { signal, onCleanup } = mountViewScope("system");
@@ -117,43 +89,66 @@ export const renderSystemView = async (container, ctx) => {
     feedbackUnread = Number(res.unreadCount || 0);
   };
 
+  const loadedTabs = new Set();
+
+  const loadTabData = async (tab, fresh = false) => {
+    if (signal.aborted) return;
+    if (!fresh && loadedTabs.has(tab)) return;
+    const reqOpts = { fresh, signal };
+    if (tab === "ops") {
+      const [st, db, bakRes] = await Promise.all([
+        apiRequest("/api/admin/system/status", reqOpts),
+        apiRequest("/api/admin/db/stats", reqOpts),
+        apiRequest("/api/admin/backups", reqOpts)
+      ]);
+      if (signal.aborted) return;
+      statusData = st; syncUptimeAnchor(st.uptimeSeconds);
+      if (st.updateProbe?.checkedAt) {
+        checkResult = { behindCount: st.updateProbe.behindCount || 0, commits: st.updateProbe.commits || [], msg: st.updateProbe.error ? `自动探测失败：${st.updateProbe.error}` : undefined };
+        ctx.onUpdateProbeChanged?.(st.updateProbe);
+      }
+      dbStats = db; backupOverview = bakRes;
+    } else if (tab === "site") {
+      const [siteRes, fpolRes] = await Promise.all([
+        apiRequest("/api/site/info", reqOpts),
+        apiRequest("/api/admin/feature-policy", reqOpts).catch(() => ({ policy: {}, orgOverrides: {} }))
+      ]);
+      if (signal.aborted) return;
+      siteConfig = siteRes.siteConfig || {};
+      siteMaintenance = siteRes.securityPublic?.maintenance || null;
+      featurePolicy = fpolRes.policy || {};
+      featureOrgOverrides = fpolRes.orgOverrides || {};
+      featureOrgNames = fpolRes.orgNames || {};
+    } else if (tab === "feedback") {
+      const [errRes] = await Promise.all([
+        apiRequest("/api/admin/server-errors?limit=30", reqOpts),
+        loadFeedback(feedbackFilter)
+      ]);
+      if (signal.aborted) return;
+      serverErrors = errRes.errors || [];
+    } else if (tab === "api") {
+      const [keyRes, routesRes] = await Promise.all([
+        apiRequest("/api/admin/apikey", reqOpts),
+        apiRequest("/api/admin/routes", reqOpts).catch(() => ({ routes: [] }))
+      ]);
+      if (signal.aborted) return;
+      apiKey = keyRes.apiKey || "";
+      apiRoutes = Array.isArray(routesRes.routes) ? routesRes.routes : [];
+    }
+    loadedTabs.add(tab);
+  };
+
   const loadAll = async (fresh = false) => {
     if (signal.aborted) return;
-    const reqOpts = { fresh, signal };
-    const [st, db, keyRes, routesRes, siteRes, fpolRes, bakRes, errRes, fbRes] = await Promise.all([
-      apiRequest("/api/admin/system/status", reqOpts),
-      apiRequest("/api/admin/db/stats", reqOpts),
-      apiRequest("/api/admin/apikey", reqOpts),
-      apiRequest("/api/admin/routes", reqOpts).catch(() => ({ routes: [] })),
-      apiRequest("/api/site/info", reqOpts),
-      apiRequest("/api/admin/feature-policy", reqOpts).catch(() => ({ policy: {}, orgOverrides: {} })),
-      apiRequest("/api/admin/backups", reqOpts),
-      apiRequest("/api/admin/server-errors?limit=30", reqOpts),
-      apiRequest("/api/admin/feedback?limit=80", reqOpts)
-    ]);
-    if (signal.aborted) return;
-    statusData = st;
-    syncUptimeAnchor(st.uptimeSeconds);
-    if (st.updateProbe?.checkedAt) {
-      checkResult = {
-        behindCount: st.updateProbe.behindCount || 0,
-        commits: st.updateProbe.commits || [],
-        msg: st.updateProbe.error ? `自动探测失败：${st.updateProbe.error}` : undefined
-      };
-      ctx.onUpdateProbeChanged?.(st.updateProbe);
+    const targets = fresh ? [...new Set([sysTab, ...loadedTabs])] : [sysTab];
+    if (!loadedTabs.has("ops") && sysTab !== "ops") {
+      const st = await apiRequest("/api/admin/system/status", { fresh, signal }).catch(() => null);
+      if (st && !signal.aborted) { statusData = st; syncUptimeAnchor(st.uptimeSeconds); }
     }
-    dbStats = db;
-    apiKey = keyRes.apiKey || "";
-    apiRoutes = Array.isArray(routesRes.routes) ? routesRes.routes : [];
-    siteConfig = siteRes.siteConfig || {};
-    siteMaintenance = siteRes.securityPublic?.maintenance || null;
-    featurePolicy = fpolRes.policy || {};
-    featureOrgOverrides = fpolRes.orgOverrides || {};
-    featureOrgNames = fpolRes.orgNames || {};
-    backupOverview = bakRes;
-    serverErrors = errRes.errors || [];
-    feedbackItems = fbRes.items || [];
-    feedbackUnread = Number(fbRes.unreadCount || 0);
+    if (!loadedTabs.has("feedback") && typeof ctx.siteInfo?.unreadFeedbackCount === "number") {
+      feedbackUnread = Number(ctx.siteInfo.unreadFeedbackCount || 0);
+    }
+    await Promise.all(targets.map((t) => loadTabData(t, fresh)));
   };
 
   try { await loadAll(); }
@@ -206,6 +201,8 @@ export const renderSystemView = async (container, ctx) => {
     onCleanup(() => { adminSubbarActions.innerHTML = ""; });
     adminSubbarActions.querySelector("#sys-refresh-btn")?.addEventListener("click", handleRefresh, { signal });
   }
+
+  let tabSwitchSeq = 0;
 
   const renderPage = () => {
     if (signal.aborted) return;
@@ -273,6 +270,14 @@ export const renderSystemView = async (container, ctx) => {
           danger: true
         });
         if (!ok || signal.aborted) return;
+      }
+      const seq = ++tabSwitchSeq;
+      if (!loadedTabs.has(next)) {
+        try { await loadTabData(next, false); } catch (err) {
+          if (!signal.aborted && seq === tabSwitchSeq) notify(err.message, "bad");
+          return;
+        }
+        if (signal.aborted || seq !== tabSwitchSeq) return;
       }
       sysTab = next;
       const h = buildHashForRoute("system", next === "ops" ? {} : { tab: next });

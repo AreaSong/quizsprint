@@ -1,16 +1,12 @@
-import { initAiConfigModal } from "./features/ai/ai-modal.js";
 import { initAuthModal } from "./features/shell/auth-modal.js";
 import { apiRequest, escapeHtml, fetchBankQuestionsSafe, getCloudUser, getFeaturePolicy, getGlobalSettings, getLocalAiConfig, setApiSessionIdentity, setCloudSession, showToast } from "./api.js";
 import { applyAppearance, closeAppearanceDrawer, cycleTheme, initAppearanceControl, openAppearanceDrawer, refreshAppearanceMenu } from "./features/appearance/appearance.js";
-import { openEasterCatalogModal } from "./features/easter/easter-catalog.js";
-import { initDiagnostics, openDiagnosticsModal } from "./features/shell/diagnostics.js";
 import { initClientTelemetry, syncRouteSecurityWatermark } from "./core/client-telemetry.js";
 import { initClientRum } from "./core/client-rum.js";
 import { initGlobalModalDismiss } from "./ui/dialog.js";
-import { initEasterEggs } from "./features/easter/easter-eggs.js";
 import { bindFloatingDismiss } from "./ui/floating.js";
 import { initNativeControlEnhancers } from "./ui/native-controls.js";
-import { applyContentReveal, mountRouteSkeleton } from "./ui/skeleton.js";
+import { applyContentReveal, crossFadeOutSkeleton, mountRouteSkeleton } from "./ui/skeleton.js";
 import { notifyPopoverOpen, scrollActiveTabsIntoView } from "./ui/surfaces.js";
 import { buildHashForRoute, initGlobalHelpers, parseHashLocation } from "./core/router-helper.js";
 import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, openChangelogModal, renderAvatarCircle } from "./features/shell/site-shell.js";
@@ -27,7 +23,9 @@ import {
   fetchBootstrapPayload,
   hydrateBootstrapState,
   isBootPracticeImmersive,
-  saveShellBootHint
+  maybeAutoResumeActiveExam,
+  saveShellBootHint,
+  scheduleIdleTask
 } from "./core/bootstrap-client.js";
 
 let routeRenderSeq = 0;
@@ -114,9 +112,9 @@ const renderUserMenu = () => {
   });
   userMenuWrap.querySelector(".js-menu-account")?.addEventListener("click", () => { setUserDropdown(false); navigate("account"); });
   userMenuWrap.querySelector(".js-menu-ai")?.addEventListener("click", () => { setUserDropdown(false); openAiModal(); });
-  userMenuWrap.querySelector(".js-menu-eggs")?.addEventListener("click", () => { setUserDropdown(false); openEasterCatalogModal(); });
+  userMenuWrap.querySelector(".js-menu-eggs")?.addEventListener("click", () => { setUserDropdown(false); void import("./features/easter/easter-catalog.js").then((m) => m.openEasterCatalogModal()); });
   userMenuWrap.querySelector(".js-open-changelog")?.addEventListener("click", () => setUserDropdown(false));
-  userMenuWrap.querySelector(".js-menu-diag")?.addEventListener("click", () => { setUserDropdown(false); openDiagnosticsModal(); });
+  userMenuWrap.querySelector(".js-menu-diag")?.addEventListener("click", () => { setUserDropdown(false); openDiagnosticsLazy(); });
   userMenuWrap.querySelector(".js-menu-logout").addEventListener("click", doLogout);
   syncUpdateRedDots(appState.siteInfo, getCloudUser());
 };
@@ -185,7 +183,8 @@ const refreshAuth = async (reloadSite = false) => {
   }
   saveShellBootHint({
     loggedIn: Boolean(appState.isAdmin || userRes.user),
-    canAccessAdmin: appState.canAccessAdmin
+    canAccessAdmin: appState.canAccessAdmin,
+    isAdmin: appState.isAdmin
   });
   renderUserMenu();
   updateWatcher.sync(appState.isAdmin);
@@ -267,6 +266,10 @@ const syncCurrentWatermark = () => syncRouteSecurityWatermark({ siteInfo: appSta
 
 const renderCurrentView = () => {
   syncShellMode(appState.route, appState.routeParams);
+  if (appState.route === "practice") {
+    document.body.classList.toggle("immersive-mode", Boolean(getGlobalSettings().immersive));
+  }
+  clearBootDatasetAttrs();
   syncCurrentWatermark();
   const ctx = {
     banks: appState.banks,
@@ -304,11 +307,10 @@ const renderCurrentView = () => {
   }
 
   const targetRoute = appState.route;
-  const skParams = {
-    ...appState.routeParams,
-    immersive: targetRoute === "practice" && Boolean(getGlobalSettings().immersive)
-  };
-  let showedSkeleton = Boolean(appMain.querySelector(":scope > .qs-sk-stage"));
+  const skParams = { ...appState.routeParams, immersive: targetRoute === "practice" && Boolean(getGlobalSettings().immersive) };
+  appMain.querySelectorAll(":scope > .qs-sk-stage.is-leaving-overlay").forEach((n) => n.remove());
+  let activeSkStage = appMain.querySelector(":scope > .qs-sk-stage:not(.is-leaving-overlay)");
+  let showedSkeleton = Boolean(activeSkStage);
   const staleMarker = `stale-${seq}`;
   if (!showedSkeleton && appMain.firstElementChild) {
     appMain.firstElementChild.dataset.qsStaleSeq = staleMarker;
@@ -322,7 +324,7 @@ const renderCurrentView = () => {
     skTimer = null;
     if (!canShowDelayedSkeleton()) return;
     showedSkeleton = true;
-    mountRouteSkeleton(appMain, targetRoute, skParams);
+    activeSkStage = mountRouteSkeleton(appMain, targetRoute, skParams);
   }, 60);
   const clearSkTimer = () => { if (skTimer) { clearTimeout(skTimer); skTimer = null; } };
 
@@ -331,14 +333,15 @@ const renderCurrentView = () => {
     .then((renderFn) => {
       if (seq !== routeRenderSeq) { clearSkTimer(); return; }
       const ret = renderFn(appMain, ctx);
-      const paintedSync = !canShowDelayedSkeleton() && !appMain.querySelector(":scope > .qs-sk-stage");
+      const paintedSync = !canShowDelayedSkeleton() && !appMain.querySelector(":scope > .qs-sk-stage:not(.is-leaving-overlay)");
       if (paintedSync) clearSkTimer();
       return Promise.resolve(ret).finally(() => {
         clearSkTimer();
         if (seq !== routeRenderSeq) return;
         scrollActiveTabsIntoView(document);
-        if (showedSkeleton && !appMain.querySelector(":scope > .qs-sk-stage")) {
-          applyContentReveal(appMain);
+        if (showedSkeleton && !appMain.querySelector(":scope > .qs-sk-stage:not(.is-leaving-overlay)")) {
+          if (activeSkStage) crossFadeOutSkeleton(appMain, activeSkStage);
+          else applyContentReveal(appMain);
         }
       });
     })
@@ -371,7 +374,15 @@ const doLogout = async () => {
   renderCurrentView();
 };
 
-const { openAiModal } = initAiConfigModal({ aiModal, onUpdated: renderUserMenu });
+let aiModalCtrl = null;
+const openAiModal = () => {
+  if (aiModalCtrl) { aiModalCtrl.openAiModal(); return; }
+  void import("./features/ai/ai-modal.js").then(({ initAiConfigModal }) => {
+    if (!aiModalCtrl) aiModalCtrl = initAiConfigModal({ aiModal, onUpdated: renderUserMenu });
+    aiModalCtrl.openAiModal();
+  });
+};
+const openDiagnosticsLazy = () => { void import("./features/shell/diagnostics.js").then((m) => { m.initDiagnostics(); m.openDiagnosticsModal(); }); };
 
 const closeUserDropdown = () => {
   userDropdownOpen = false;
@@ -422,28 +433,13 @@ document.getElementById("appearance-btn")?.addEventListener("click", (e) => {
   else closeAppearanceDrawer(appearanceMenu);
 });
 
-const maybeAutoResumeActiveExam = async () => {
-  try {
-    const res = await apiRequest("/api/exams/active-session", { fresh: true, silent: true });
-    const act = res?.activeSession;
-    if (!act) return false;
-    if (act.allowed) {
-      showToast(`检测到进行中的考试「${act.examTitle}」，正在直达考场...`, "ok");
-      await navigate("exams", { examId: act.examId, autoResume: !act.requiresCode });
-      return true;
-    }
-    if (act.reason) showToast(`进行中的考试「${act.examTitle}」：${act.reason}`, "bad");
-  } catch {}
-  return false;
-};
-
 const { openAccountModal } = initAuthModal({
   userModal,
   onAfterLogin: async () => {
     await refreshAuth(true);
     await refreshBanks(true);
     showToast(appState.isAdmin ? "管理员登录成功" : "登录成功，已启用云端同步", "ok");
-    if (!(await maybeAutoResumeActiveExam())) {
+    if (!(await maybeAutoResumeActiveExam(navigate))) {
       renderCurrentView();
       checkUnreadUpdates();
       prefetchActiveBank();
@@ -455,11 +451,19 @@ const syncRouteFromHash = () => { const { route, params } = parseHashLocation(lo
 
 const bootstrap = async () => {
   window.addEventListener("qs-auth-session-changed", () => location.reload());
-  initClientTelemetry(); initClientRum(); startSessionHeartbeat(); initDiagnostics(); initSystemAndDisclaimerModals(); initGlobalModalDismiss(); initGlobalHelpers(); initNativeControlEnhancers();
+  initClientTelemetry(); initClientRum(); startSessionHeartbeat(); initSystemAndDisclaimerModals(); initGlobalModalDismiss(); initGlobalHelpers(); initNativeControlEnhancers();
   initMobileTabbar({ onSelectRoute: (route) => navigate(route) });
   initUserCloudSync();
   initAppearanceControl(appearanceMenu); applyAppearance();
-  initEasterEggs({ onSkinsUnlocked: () => refreshAppearanceMenu(appearanceMenu), onApplyTheme: () => applyAppearance(true, appearanceMenu) });
+  const diagBtn = document.getElementById("app-diag-btn");
+  if (diagBtn) diagBtn.onclick = openDiagnosticsLazy;
+  scheduleIdleTask(() => {
+    void import("./features/shell/diagnostics.js").then((m) => m.initDiagnostics()).catch(() => {});
+    void import("./features/easter/easter-eggs.js").then((m) => m.initEasterEggs({
+      onSkinsUnlocked: () => refreshAppearanceMenu(appearanceMenu),
+      onApplyTheme: () => applyAppearance(true, appearanceMenu)
+    })).catch(() => {});
+  }, 300);
 
   const { route: initialRoute } = parseHashLocation(location.hash, VALID_ROUTES);
   // 首屏视图模块按需加载与 /api/bootstrap 单次聚合请求完全并行，彻底消除 4 级串行启动瀑布
@@ -479,7 +483,6 @@ const bootstrap = async () => {
       onEggsSynced: () => refreshAppearanceMenu(appearanceMenu)
     });
   }
-  clearBootDatasetAttrs();
   window.addEventListener("qs-site-info-refresh", async () => { await refreshSiteInfo(true); syncCurrentWatermark(); });
   window.addEventListener("hashchange", syncRouteFromHash);
   if (hasNavigatedOnce) renderCurrentView();

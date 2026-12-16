@@ -1,7 +1,21 @@
 /** 前端非侵入式终端画像采集（Client Hints + 标准零弹窗硬件特征）与防外泄动态水印 */
 import { sessionGet, sessionSet, storageGet, storageSet } from "./storage.js";
 import { shanghaiToday } from "./shanghai-time.js";
-import { buildBlindWatermarkTileDataUrl } from "./blind-watermark.js";
+
+let blindWmBuilder = null;
+let blindWmPromise = null;
+const loadBlindWatermark = () => {
+  if (blindWmBuilder) return Promise.resolve(blindWmBuilder);
+  if (!blindWmPromise) {
+    blindWmPromise = import("./blind-watermark.js")
+      .then((m) => {
+        blindWmBuilder = m.buildBlindWatermarkTileDataUrl;
+        return blindWmBuilder;
+      })
+      .catch((err) => { blindWmPromise = null; throw err; });
+  }
+  return blindWmPromise;
+};
 import {
   collectSyncHardwareSnapshot,
   probeAudioInfoOnGesture,
@@ -267,14 +281,23 @@ export const syncSecurityWatermark = ({
 
   let curScheme = scheme;
   const visUrl = showVisible ? buildWatermarkSvgUrl(line1, line2, { fill: "#64748b", width: 340, height: 196, fontSize: 13 }) : "";
-  let blindUrl = showBlind ? buildBlindWatermarkTileDataUrl(traceHex, traceTs, { scheme: curScheme }) : "";
+  let blindUrl = showBlind && blindWmBuilder ? blindWmBuilder(traceHex, traceTs, { scheme: curScheme }) : "";
 
   const applyLayers = () => {
     if (showVisible) ensureLayer("qs-watermark-layer", "qs-watermark-layer", visUrl);
     else document.getElementById("qs-watermark-layer")?.remove();
-    if (showBlind) ensureLayer("qs-blind-watermark-layer", "qs-blind-watermark-layer", blindUrl);
+    if (showBlind && blindUrl) ensureLayer("qs-blind-watermark-layer", "qs-blind-watermark-layer", blindUrl);
     else document.getElementById("qs-blind-watermark-layer")?.remove();
   };
+
+  if (showBlind && !blindWmBuilder) {
+    void loadBlindWatermark().then((builder) => {
+      if (wmCurrentKey !== key || !builder) return;
+      blindUrl = builder(traceHex, traceTs, { scheme: curScheme });
+      applyLayers();
+      attachAttrWatch();
+    }).catch(() => {});
+  }
 
   if (wmObserver) wmObserver.disconnect();
   if (wmStyleTimer) { clearInterval(wmStyleTimer); wmStyleTimer = null; }
@@ -300,7 +323,7 @@ export const syncSecurityWatermark = ({
       repairLayer("qs-watermark-layer", "qs-watermark-layer", visUrl, "0.11");
       fixed = true;
     }
-    if (showBlind && isCssTampered(document.getElementById("qs-blind-watermark-layer"))) {
+    if (showBlind && blindUrl && isCssTampered(document.getElementById("qs-blind-watermark-layer"))) {
       repairLayer("qs-blind-watermark-layer", "qs-blind-watermark-layer", blindUrl, "1");
       fixed = true;
     }
@@ -313,15 +336,15 @@ export const syncSecurityWatermark = ({
     try {
       const nextScheme = document.documentElement.dataset.colorScheme === "dark" ? "dark" : "light";
       const schemeChanged = showBlind && nextScheme !== curScheme;
-      if (schemeChanged) {
+      if (schemeChanged && blindWmBuilder) {
         curScheme = nextScheme;
-        blindUrl = buildBlindWatermarkTileDataUrl(traceHex, traceTs, { scheme: curScheme });
+        blindUrl = blindWmBuilder(traceHex, traceTs, { scheme: curScheme });
       }
       const visEl = document.getElementById("qs-watermark-layer");
       const blindEl = document.getElementById("qs-blind-watermark-layer");
       const needFix = schemeChanged
         || (showVisible && (!visEl || visEl.hidden || visEl.className !== "qs-watermark-layer" || !visEl.style.backgroundImage))
-        || (showBlind && (!blindEl || blindEl.hidden || blindEl.className !== "qs-blind-watermark-layer" || !blindEl.style.backgroundImage));
+        || (showBlind && Boolean(blindUrl) && (!blindEl || blindEl.hidden || blindEl.className !== "qs-blind-watermark-layer" || !blindEl.style.backgroundImage));
       if (needFix) {
         applyLayers();
         attachAttrWatch();

@@ -5,6 +5,7 @@ import { mountViewScope } from "../../core/view-host.js";
 import { renderDisclosureHtml } from "../../ui/controls.js";
 import { openImageLightbox } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
+import { renderDocsArticleSkeletonHtml } from "../../ui/skeleton.js";
 import { highlightDocsTerm, renderDocsMarkdown, searchDocsIndex } from "./docs-markdown.js";
 
 const ROLE_BADGE_MAP = Object.freeze({
@@ -134,8 +135,11 @@ export const renderDocsView = async (container, ctx) => {
       tree = treeRes;
       if (pageRes?.page) { preloadedPage = pageRes.page; preloadedSlug = requestedSlug; }
     } else {
-      tree = await apiRequest("/api/docs/tree", { signal });
-      if (!signal.aborted && tree?.defaultSlug) {
+      tree = await apiRequest("/api/docs/tree?withDefault=1", { signal });
+      if (tree?.defaultPage?.slug) {
+        preloadedPage = tree.defaultPage;
+        preloadedSlug = tree.defaultPage.slug;
+      } else if (!signal.aborted && tree?.defaultSlug) {
         const pageRes = await apiRequest(`/api/docs/page?slug=${encodeURIComponent(tree.defaultSlug)}`, { signal }).catch(() => null);
         if (pageRes?.page) { preloadedPage = pageRes.page; preloadedSlug = tree.defaultSlug; }
       }
@@ -238,13 +242,17 @@ export const renderDocsView = async (container, ctx) => {
 
     let page = pageCache.get(targetSlug);
     if (!page) {
-      scrollEl.innerHTML = '<div class="docs-loading muted-text">正在加载文档…</div>';
+      const artSkTimer = setTimeout(() => {
+        if (!signal.aborted && seq === loadSeq) scrollEl.innerHTML = renderDocsArticleSkeletonHtml();
+      }, 60);
       try {
         const res = await apiRequest(`/api/docs/page?slug=${encodeURIComponent(targetSlug)}`, { signal });
+        clearTimeout(artSkTimer);
         if (signal.aborted || seq !== loadSeq) return;
         page = res.page;
         pageCache.set(targetSlug, page);
       } catch (err) {
+        clearTimeout(artSkTimer);
         if (signal.aborted || seq !== loadSeq) return;
         const is403 = err?.status === 403;
         scrollEl.innerHTML = `

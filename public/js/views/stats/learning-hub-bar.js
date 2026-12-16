@@ -1,5 +1,45 @@
-import { apiRequest, getCloudUser } from "../../api.js";
+import { apiRequest, getCloudUser, LETTERS, TYPE_LABELS } from "../../api.js";
 import { buildHashForRoute } from "../../core/router-helper.js";
+import { shanghaiToday } from "../../core/shanghai-time.js";
+
+export const LEARNING_TAB_TITLES = { review: "今日待复习", wrong: "错题本", favorite: "收藏夹", notes: "个人笔记" };
+
+/** 导出当前筛选的错题/收藏/笔记为 Markdown 讲义 */
+export const downloadLearningMarkdown = (tab, items) => {
+  const label = LEARNING_TAB_TITLES[tab] || "学习记录";
+  const lines = [`# QuizSprint ${label}（共 ${items.length} 条）\n`];
+  items.forEach((it, idx) => {
+    lines.push(`## ${idx + 1}. [${TYPE_LABELS[it.type] || "其他"}] ${it.title}`);
+    lines.push(`- 题库：${it.bankName}${it.chapter ? ` · ${it.chapter}` : ""}`);
+    if (it.locked) lines.push("- 详情：该题库当前未解锁，完整选项与答案请在验证访问密码后查看。");
+    else {
+      if (Array.isArray(it.options) && it.options.length && !["3", "9"].includes(String(it.type))) {
+        it.options.forEach((o, i) => lines.push(`  - ${LETTERS[i] || i + 1}. ${o}`));
+      }
+      if (Array.isArray(it.answers) && it.answers.length) lines.push(`- 参考答案：${it.answers.join(" | ")}`);
+      if (it.analysis) lines.push(`- 解析：${it.analysis}`);
+    }
+    if (it.note) lines.push(`- 我的笔记：${it.note}`);
+    lines.push("");
+  });
+  const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+  const a = document.createElement("a");
+  const url = URL.createObjectURL(blob);
+  a.href = url;
+  a.download = `QuizSprint-${label}-${shanghaiToday()}.md`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+/** 转为打印/重做卷格式 */
+export const toPrintableLearningQuestions = (items) => items.map((it) => ({
+  id: it.questionId, type: it.type, title: it.title,
+  options: it.locked ? [] : (it.options || []),
+  answers: it.locked ? ["（加密题库，未包含答案）"] : (it.answers || []),
+  analysis: [it.locked ? "" : it.analysis, it.note ? `【个人笔记】${it.note}` : ""].filter(Boolean).join("\n"),
+  images: it.locked ? [] : (it.images || []),
+  answerImages: it.locked ? [] : (it.answerImages || [])
+}));
 
 const TOP_GROUPS = [
   [

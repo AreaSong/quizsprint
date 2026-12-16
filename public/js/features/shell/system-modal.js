@@ -66,12 +66,20 @@ export const createAdminUpdateWatcher = () => {
     if (active && !document.hidden && Date.now() - lastPollAt >= POLL_INTERVAL_MS) pollOnce();
   });
 
+  let initDelayTimer = null;
+
   const sync = (isAdmin) => {
     active = Boolean(isAdmin);
+    clearTimeout(initDelayTimer);
+    initDelayTimer = null;
     clearInterval(timer);
     timer = null;
     if (!active) { setProbe(null); return; }
-    pollOnce();
+    // 延后首轮远端更新探测，避免管理员首屏加载时与关键数据竞争服务端进程资源
+    initDelayTimer = setTimeout(() => {
+      initDelayTimer = null;
+      if (active) pollOnce();
+    }, 2500);
     timer = setInterval(pollOnce, POLL_INTERVAL_MS);
   };
 

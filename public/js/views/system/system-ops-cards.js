@@ -452,3 +452,33 @@ export const bindAutoBackupCard = (container, { onSaved, onDelete, onRestore, on
     } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
   }, { signal }));
 };
+
+const waitUntilPoll = (ms, signal) => new Promise((resolve) => {
+  if (signal.aborted) { resolve(); return; }
+  const finish = () => { clearTimeout(timer); signal.removeEventListener("abort", finish); resolve(); };
+  const timer = setTimeout(finish, ms);
+  signal.addEventListener("abort", finish, { once: true });
+});
+
+/** 服务重启后轮询 /health 等待新进程就绪 */
+export const pollUntilReady = async (outputEl, signal) => {
+  if (!outputEl || signal.aborted) return;
+  outputEl.hidden = false;
+  outputEl.textContent = "服务正在重启，等待重新上线...";
+  for (let i = 0; i < 20 && !signal.aborted; i += 1) {
+    await waitUntilPoll(i === 0 ? 2000 : 800, signal);
+    if (signal.aborted) return;
+    try {
+      const res = await fetch("/health?probe=1", { cache: "no-store", signal });
+      const data = res.ok ? await res.json().catch(() => null) : null;
+      if (signal?.aborted) return;
+      if (res.ok && data && Number(data.uptimeSeconds ?? 0) <= 20) {
+        showToast("服务已重启上线，即将刷新页面", "ok");
+        await waitUntilPoll(500, signal);
+        if (!signal.aborted) location.reload();
+        return;
+      }
+    } catch { /* 等待拉起 */ }
+  }
+  if (!signal?.aborted) outputEl.textContent = "等待超时：若未使用 pm2 / systemd 托管，请在服务器终端手动重启服务。";
+};

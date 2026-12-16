@@ -99,7 +99,8 @@ test("静态资源 LRU 内存压缩缓存命中、mtime 自动失效与 index.ht
   assert.match(html, /<link rel="modulepreload" href="\/js\/app\.js\?v=2\.0\.0">/);
   assert.match(html, /<link rel="modulepreload" href="\/js\/api\.js">/);
   assert.match(html, /<link rel="modulepreload" href="\/js\/core\/http\.js">/);
-  assert.ok(serve.getPreloadModules().length >= 10);
+  const preloads = serve.getPreloadModules();
+  assert.ok(preloads.length >= 10 && preloads.length <= 45, `首屏预加载模块数应保持精简，当前: ${preloads.length}`);
 
   const r1 = await reqHttp(port, "/js/app.js", { "Accept-Encoding": "br" });
   assert.equal(r1.status, 200);
@@ -129,13 +130,15 @@ test("GET /api/bootstrap 聚合启动载荷与访客/强改密/活跃考场锁�
   const admUser = userStore.getUserById(admReg.user.id);
   const admCookie = buildUserCookie(createUserToken(admUser), false).split(";")[0];
 
-  // 1. 访客可读题库但看不到超管待办
+  // 1. 访客可读题库但看不到超管待办、未读消息与登录后考试列表
   const guestBoot = await reqHttp(port, "/api/bootstrap");
   assert.equal(guestBoot.status, 200);
   assert.equal(guestBoot.json.auth.admin, false);
   assert.equal(guestBoot.json.user, null);
   assert.ok(guestBoot.json.banks.some((b) => b.id === bank.id));
   assert.equal(guestBoot.json.site.todo, undefined);
+  assert.equal(guestBoot.json.unreadMessages, null);
+  assert.equal(guestBoot.json.exams, undefined);
 
   // 2. 关闭访客浏览后，未登录访客拿不到 banks/subjects/contentUpdates
   saveSiteConfig(dataDir, { allowGuestBrowse: false });
@@ -145,12 +148,14 @@ test("GET /api/bootstrap 聚合启动载荷与访客/强改密/活跃考场锁�
   assert.deepEqual(closedGuest.json.subjects, []);
   assert.deepEqual(closedGuest.json.site.contentUpdates, []);
 
-  // 3. 登录学员正常拿到 banks 与 progress；活跃考场锁时严禁泄漏 banks 与 progress
+  // 3. 登录学员正常拿到 banks、progress、unreadMessages 与 exams；活跃考场锁时严禁泄漏 banks、progress、exams
   const stuBoot = await reqHttp(port, "/api/bootstrap", { Cookie: stuCookie });
   assert.equal(stuBoot.status, 200);
   assert.equal(stuBoot.json.user.id, reg.user.id);
   assert.ok(stuBoot.json.banks.some((b) => b.id === bank.id));
   assert.ok(stuBoot.json.progress && typeof stuBoot.json.progress === "object");
+  assert.equal(typeof stuBoot.json.unreadMessages?.total, "number");
+  assert.ok(Array.isArray(stuBoot.json.exams));
 
   getDb(dataDir).prepare(`
     INSERT INTO exams (id, title, bank_id, bank_name, duration_minutes, pass_score, question_ids_json, questions_snapshot_json, created_at)
@@ -165,6 +170,7 @@ test("GET /api/bootstrap 聚合启动载荷与访客/强改密/活跃考场锁�
   assert.equal(lockedBoot.json.examLocked, true);
   assert.deepEqual(lockedBoot.json.banks, []);
   assert.equal(lockedBoot.json.progress, null);
+  assert.equal(lockedBoot.json.exams, undefined);
 
   // 4. 超管正常拿到 todo，但若处于 mustChangePassword 则强制降权隐藏
   const admBoot = await reqHttp(port, "/api/bootstrap", { Cookie: admCookie });
@@ -178,6 +184,8 @@ test("GET /api/bootstrap 聚合启动载荷与访客/强改密/活跃考场锁�
   assert.equal(forcePwdBoot.json.site.todo, undefined);
   assert.deepEqual(forcePwdBoot.json.banks, []);
   assert.equal(forcePwdBoot.json.progress, null);
+  assert.equal(forcePwdBoot.json.unreadMessages, null);
+  assert.equal(forcePwdBoot.json.exams, undefined);
 });
 
 test("高频只读接口 ETag 304 协商缓存、数据变更即失效与跨角色严格隔离", async (t) => {
@@ -235,6 +243,112 @@ test("高频只读接口 ETag 304 协商缓存、数据变更即失效与跨角�
   const rankAdminWithGuestTag = await reqHttp(port, "/api/ranking", { Cookie: admCookie, "If-None-Match": rankGuest.headers.etag });
   assert.equal(rankAdminWithGuestTag.status, 200);
   assert.notEqual(rankAdminWithGuestTag.headers.etag, rankGuest.headers.etag);
+
+  // 4. 搜题、个人学习资产、全量路由与文档 withDefault/公开配图 ETag 304 及权限隔离
+  const sr200 = await reqHttp(port, `/api/search?q=${encodeURIComponent("快排")}`);
+  assert.equal(sr200.status, 200);
+  assert.ok(sr200.headers.etag);
+  assert.equal((await reqHttp(port, `/api/search?q=${encodeURIComponent("快排")}`, { "If-None-Match": sr200.headers.etag })).status, 304);
+
+  const li200 = await reqHttp(port, "/api/user/learning-items", { Cookie: admCookie });
+  assert.equal(li200.status, 200);
+  assert.ok(li200.headers.etag);
+  assert.equal((await reqHttp(port, "/api/user/learning-items", { Cookie: admCookie, "If-None-Match": li200.headers.etag })).status, 304);
+
+  const rt200 = await reqHttp(port, "/api/admin/routes", { Cookie: admCookie });
+  assert.equal(rt200.status, 200);
+  assert.ok(rt200.headers.etag);
+  assert.equal((await reqHttp(port, "/api/admin/routes", { Cookie: admCookie, "If-None-Match": rt200.headers.etag })).status, 304);
+
+  const docsWithDef = await reqHttp(port, "/api/docs/tree?withDefault=1");
+  assert.equal(docsWithDef.status, 200);
+  assert.ok(docsWithDef.json.defaultPage?.slug);
+  assert.ok(docsWithDef.json.defaultPage?.content?.length > 20);
+  assert.equal((await reqHttp(port, "/api/docs/tree?withDefault=1", { "If-None-Match": docsWithDef.headers.etag })).status, 304);
+
+  const pubAsset = await reqHttp(port, "/api/docs/asset/light/banks-center.webp");
+  assert.equal(pubAsset.status, 200);
+  assert.ok(pubAsset.headers.etag);
+  assert.match(String(pubAsset.headers["cache-control"] || ""), /public/);
+  assert.equal((await reqHttp(port, "/api/docs/asset/light/banks-center.webp", { "If-None-Match": pubAsset.headers.etag })).status, 304);
+
+  const admAssetGuest = await reqHttp(port, "/api/docs/asset/light/exam-grading.webp");
+  assert.equal(admAssetGuest.status, 403);
+  const admAssetOk = await reqHttp(port, "/api/docs/asset/light/exam-grading.webp", { Cookie: admCookie });
+  assert.equal(admAssetOk.status, 200);
+  assert.match(String(admAssetOk.headers["cache-control"] || ""), /private,\s*no-store/);
+});
+
+test("buildVisibleExamsList SQL 轻量投影准确计算题量、安全元数据与口令脱敏", async (t) => {
+  const { server, dataDir, store, userStore, examStore } = createMockServer(t);
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  t.after(() => server.close());
+  const { port } = server.address();
+
+  const { bank } = store.createBank({ name: "数据结构", folder: "专业课" });
+  store.upsertQuestion(bank.id, { title: "栈的特点？", type: "0", options: ["FIFO", "LIFO"], answers: ["LIFO"] });
+  store.upsertQuestion(bank.id, { title: "队列的特点？", type: "0", options: ["FIFO", "LIFO"], answers: ["FIFO"] });
+  const pool = store.loadBankQuestions(bank.id);
+  const { exam } = examStore.createExam({
+    title: "期中测验",
+    bankId: bank.id,
+    bankName: bank.name,
+    accessCode: "SECRET88",
+    durationMinutes: 45,
+    passScore: 60
+  }, pool);
+  getDb(dataDir).prepare("UPDATE exams SET enable_watermark = 1, require_fullscreen = 1, device_mode = 'lock_first' WHERE id = ?")
+    .run(exam.id);
+
+  const stu = userStore.register({ username: "stu_exlist", password: "Password123", nickname: "学员" }).user;
+  const stuCookie = buildUserCookie(createUserToken(stu), false).split(";")[0];
+  const adm = userStore.register({ username: "adm_exlist", password: "Password123", nickname: "超管" }).user;
+  getDb(dataDir).prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(adm.id);
+  const admCookie = buildUserCookie(createUserToken(userStore.getUserById(adm.id)), false).split(";")[0];
+
+  const stuRes = await reqHttp(port, "/api/exams", { Cookie: stuCookie });
+  assert.equal(stuRes.status, 200);
+  const stuExam = stuRes.json.exams.find((e) => e.id === exam.id);
+  assert.ok(stuExam);
+  assert.equal(stuExam.questionCount, 2);
+  assert.equal(stuExam.hasAccessCode, true);
+  assert.equal(stuExam.accessCode, undefined);
+  assert.equal(stuExam.enableWatermark, true);
+  assert.equal(stuExam.requireFullscreen, true);
+  assert.equal(stuExam.deviceMode, "lock_first");
+
+  const admRes = await reqHttp(port, "/api/exams", { Cookie: admCookie });
+  const admExam = admRes.json.exams.find((e) => e.id === exam.id);
+  assert.equal(admExam.questionCount, 2);
+  assert.equal(admExam.accessCode, "SECRET88");
+  assert.equal(admExam.canManage, true);
+});
+
+test("http.js 携带视图 signal 时仍命中并回填 SWR 缓存，且 clearApiCache 阻止旧响应回填", async (t) => {
+  const { apiRequest, clearApiCache, primeApiCache, setApiSessionIdentity } = await import("../public/js/core/http.js");
+  setApiSessionIdentity("swr-signal-test");
+  let fetchCount = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    fetchCount += 1;
+    return new Response(JSON.stringify({ n: fetchCount }), { status: 200 });
+  });
+
+  // 1. primeApiCache 预热后，带 signal 读取直接命中 0ms 缓存
+  primeApiCache("/api/exams", { code: 200, exams: [{ id: "e1" }] });
+  const c1 = new AbortController();
+  const primed = await apiRequest("/api/exams", { signal: c1.signal });
+  assert.equal(primed.exams[0].id, "e1");
+  assert.equal(fetchCount, 0);
+
+  // 2. 带 signal 首次未命中发网络请求并回填 SWR，二次同 URL 直接命中内存缓存
+  clearApiCache("/api/stats");
+  const c2 = new AbortController();
+  const first = await apiRequest("/api/stats", { signal: c2.signal });
+  assert.equal(first.n, 1);
+  assert.equal(fetchCount, 1);
+  const second = await apiRequest("/api/stats", { signal: c2.signal });
+  assert.equal(second.n, 1);
+  assert.equal(fetchCount, 1);
 });
 
 test("sendJsonCached 合并 CORS Vary 零覆盖，且静态扫描器忽略注释内假 import 并兼容弱/强 ETag 等价", async (t) => {
@@ -274,9 +388,18 @@ test("sendJsonCached 合并 CORS Vary 零覆盖，且静态扫描器忽略注释
 });
 
 test("逐页专属骨架屏覆盖全站 17 路由，且极速命中不闪现、慢加载平滑衔接", async () => {
-  const { renderRouteSkeletonHtml, SKELETON_ROUTES, mountWithSkeletonTransition } = await import("../public/js/ui/skeleton.js");
+  const {
+    renderRouteSkeletonHtml,
+    renderDocsArticleSkeletonHtml,
+    crossFadeOutSkeleton,
+    SKELETON_ROUTES,
+    mountWithSkeletonTransition
+  } = await import("../public/js/ui/skeleton.js");
 
   assert.ok(SKELETON_ROUTES.length >= 17);
+  assert.match(renderDocsArticleSkeletonHtml(), /qs-sk-docs-article/);
+  assert.equal(typeof crossFadeOutSkeleton, "function");
+  assert.doesNotThrow(() => crossFadeOutSkeleton(null, null));
   for (const r of SKELETON_ROUTES) {
     const html = renderRouteSkeletonHtml(r);
     assert.match(html, new RegExp(`data-qs-skeleton="${r}"`));

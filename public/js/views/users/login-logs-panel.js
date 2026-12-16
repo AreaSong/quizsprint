@@ -395,7 +395,7 @@ export const mountLoginLogsPanel = async (host, { signal, preset = "" } = {}) =>
   });
   kwInput.addEventListener("input", () => {
     clearTimeout(timer);
-    if (mode !== "detail") { renderAggLocal(); return; }
+    if (mode !== "detail") { timer = setTimeout(() => { if (!signal?.aborted) renderAggLocal(); }, 120); return; }
     timer = setTimeout(() => reload(true), 220);
   }, { signal });
   kwInput.addEventListener("keydown", (e) => {

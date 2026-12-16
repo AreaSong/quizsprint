@@ -92,8 +92,10 @@ export { buildQrMatrix, renderQrCodeSvg } from "./qrcode-svg.js";
 export { attachSearchSuggest, highlightMatch, scoreAndFilterItems } from "./search-suggest.js";
 export {
   applyContentReveal,
+  crossFadeOutSkeleton,
   mountRouteSkeleton,
   mountWithSkeletonTransition,
+  renderDocsArticleSkeletonHtml,
   renderRouteSkeletonHtml,
   SKELETON_ROUTES
 } from "./skeleton.js";

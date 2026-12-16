@@ -367,6 +367,19 @@ export const renderRouteSkeletonHtml = (route = "banks", params = {}) => {
 const prefersReducedMotion = () =>
   typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
 
+/** 生成文档正文切换时的局部文章骨架（避免出现生硬的纯文本“正在加载文档…”） */
+export const renderDocsArticleSkeletonHtml = () => `
+  <div class="qs-sk-docs-article" role="status" aria-busy="true" aria-label="正在加载文档章节">
+    ${sk("54%", "28px")}
+    ${sk("78%", "15px")}
+    ${sk("94%", "14px")}
+    ${sk("88%", "14px")}
+    ${sk("100%", "150px")}
+    ${sk("90%", "14px")}
+    ${sk("68%", "14px")}
+  </div>
+`;
+
 /** 立即在目标容器挂载指定路由专属骨架（用于冷启动 0ms 零白屏） */
 export const mountRouteSkeleton = (container, route, params = {}) => {
   if (!container) return null;
@@ -377,7 +390,9 @@ export const mountRouteSkeleton = (container, route, params = {}) => {
 /** 为刚挂载的真实视图节点施加温和入场淡入（动画结束后自动清理类，避免持久合成层副作用） */
 export const applyContentReveal = (container) => {
   if (!container || prefersReducedMotion()) return;
-  const targets = Array.from(container.children).filter((el) => el instanceof HTMLElement && !el.hidden && !el.classList.contains("modal-backdrop"));
+  const targets = Array.from(container.children).filter(
+    (el) => el instanceof HTMLElement && !el.hidden && !el.classList.contains("modal-backdrop") && !el.classList.contains("qs-sk-stage")
+  );
   for (const el of targets) {
     el.classList.remove("qs-reveal-in");
     void el.offsetWidth;
@@ -386,6 +401,26 @@ export const applyContentReveal = (container) => {
     el.addEventListener("animationend", clear, { once: true });
     setTimeout(clear, 260);
   }
+};
+
+/**
+ * 骨架屏 → 真实内容零延迟交叉淡出衔接：
+ * - 将已被视图替换脱离的旧骨架以 `pointer-events: none` 浮层平滑淡出（140ms），同时让真实内容在下方轻柔淡入（200ms）；
+ * - 零交互阻塞、零空白回落，并完整尊重 `prefers-reduced-motion: reduce`。
+ */
+export const crossFadeOutSkeleton = (container, prevStage) => {
+  if (!container) return;
+  if (prefersReducedMotion()) return;
+  applyContentReveal(container);
+  if (!prevStage || !(prevStage instanceof HTMLElement) || prevStage.isConnected) return;
+  prevStage.classList.add("is-leaving-overlay");
+  prevStage.setAttribute("aria-hidden", "true");
+  container.appendChild(prevStage);
+  void prevStage.offsetWidth;
+  prevStage.classList.add("is-leaving");
+  const removeStage = () => { if (prevStage.parentNode === container) prevStage.remove(); };
+  prevStage.addEventListener("transitionend", removeStage, { once: true });
+  setTimeout(removeStage, 180);
 };
 
 /**
@@ -404,7 +439,7 @@ export const mountWithSkeletonTransition = async ({
   minShowMs = 110,
   immediate = false
 }) => {
-  const existingSk = container?.querySelector?.(":scope > .qs-sk-stage");
+  const existingSk = container?.querySelector?.(":scope > .qs-sk-stage:not(.is-leaving-overlay)");
   let skeletonShownAt = existingSk ? Date.now() : 0;
   let shown = Boolean(existingSk);
   let timer = null;

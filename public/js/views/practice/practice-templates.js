@@ -289,8 +289,8 @@ export const buildSheetInnerHtml = ({ list, currentIndex, activeRecords, examSes
   `;
 };
 
-/** 增量同步大题库答题卡状态（切题/作答/重做仅原地更新变化格子与统计文本，避免千题级 innerHTML 全量重建） */
-export const patchPracticeSheetDom = (bodyEl, { list, currentIndex, activeRecords, examSession, bankState, qChanged = false, fullSync = false }) => {
+/** 增量同步大题库答题卡状态（切题/单题作答仅原地更新目标格子与统计文本，避免千题级 DOM 反复全量遍历） */
+export const patchPracticeSheetDom = (bodyEl, { list, currentIndex, activeRecords, examSession, bankState, qChanged = false, fullSync = false, changedIdx = -1 }) => {
   if (!bodyEl) return;
   bodyEl.querySelectorAll(".sheet-cell.current").forEach((c) => c.classList.remove("current"));
   const curCell = bodyEl.querySelector(`.sheet-cell[data-jump="${currentIndex}"]`);
@@ -298,21 +298,24 @@ export const patchPracticeSheetDom = (bodyEl, { list, currentIndex, activeRecord
   if (qChanged) curCell?.scrollIntoView({ block: "nearest" });
   if (!fullSync) return;
 
+  const syncCell = (cell, rec) => {
+    if (!cell) return;
+    cell.classList.toggle("ok", Boolean(rec && (!examSession || examSession.submitted) && rec.correct === true));
+    cell.classList.toggle("bad", Boolean(rec && (!examSession || examSession.submitted) && rec.correct === false));
+    cell.classList.toggle("answered", Boolean(rec && examSession && !examSession.submitted));
+  };
   let correctCount = 0;
   let wrongCount = 0;
-  const cells = bodyEl.querySelectorAll(".sheet-grid .sheet-cell");
   for (let i = 0; i < list.length; i += 1) {
     const rec = activeRecords[list[i].id];
-    const isOk = Boolean(rec && (!examSession || examSession.submitted) && rec.correct === true);
-    const isBad = Boolean(rec && (!examSession || examSession.submitted) && rec.correct === false);
-    const isAns = Boolean(rec && examSession && !examSession.submitted);
     if (rec?.correct === true) correctCount += 1;
     else if (rec?.correct === false) wrongCount += 1;
-    const cell = cells[i];
-    if (!cell) continue;
-    cell.classList.toggle("ok", isOk);
-    cell.classList.toggle("bad", isBad);
-    cell.classList.toggle("answered", isAns);
+  }
+  if (changedIdx >= 0 && changedIdx < list.length) {
+    syncCell(bodyEl.querySelector(`.sheet-cell[data-jump="${changedIdx}"]`), activeRecords[list[changedIdx].id]);
+  } else {
+    const cells = bodyEl.querySelectorAll(".sheet-grid .sheet-cell");
+    for (let i = 0; i < list.length; i += 1) syncCell(cells[i], activeRecords[list[i].id]);
   }
   const doneCount = correctCount + wrongCount;
   const rate = doneCount ? Math.round((correctCount / doneCount) * 100) : 0;

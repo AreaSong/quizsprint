@@ -213,7 +213,7 @@ const openPanel = (anchorBtn) => {
 };
 
 /** 同步顶栏铃铛按钮显隐与未读红点，并启动 30 秒静默轮询 */
-export const syncTopMessageBell = (siteInfo = null) => {
+export const syncTopMessageBell = (siteInfo = null, { preloadedUnread = null } = {}) => {
   if (siteInfo) latestSiteInfo = siteInfo;
   const btn = document.getElementById("top-msg-btn");
   if (!btn) return;
@@ -244,7 +244,11 @@ export const syncTopMessageBell = (siteInfo = null) => {
     });
   }
 
-  refreshUnreadBadge();
+  if (preloadedUnread && typeof preloadedUnread.total === "number") {
+    updateBadge(preloadedUnread.total);
+  } else {
+    refreshUnreadBadge();
+  }
   if (!pollTimer) {
     pollTimer = setInterval(() => {
       if (!document.hidden && getCloudUser()) refreshUnreadBadge();

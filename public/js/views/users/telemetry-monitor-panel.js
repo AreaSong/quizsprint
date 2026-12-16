@@ -480,5 +480,5 @@ export const mountTelemetryMonitorPanel = (host, { signal } = {}) => {
     }
   }, { signal });
 
-  load();
+  return load();
 };

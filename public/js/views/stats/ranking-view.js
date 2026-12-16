@@ -209,10 +209,10 @@ export const renderRankingView = async (container, ctx = {}) => {
   let hotLoaded = false;
   let selectedHotBank = "";
 
-  const fetchBoard = async () => {
+  const fetchBoard = async (fresh = false) => {
     try {
       const qs = new URLSearchParams({ period, ...(orgFilter ? { orgId: orgFilter } : {}) });
-      const res = await apiRequest(`/api/ranking?${qs.toString()}`, { fresh: true });
+      const res = await apiRequest(`/api/ranking?${qs.toString()}`, { fresh });
       rows = res.leaderboard || [];
       orgs = res.orgs || [];
       adminSummary = res.adminSummary || null;
@@ -221,10 +221,10 @@ export const renderRankingView = async (container, ctx = {}) => {
     }
   };
 
-  const fetchHotWrong = async () => {
+  const fetchHotWrong = async (fresh = false) => {
     try {
       const q = orgFilter ? `?orgId=${encodeURIComponent(orgFilter)}` : "";
-      const res = await apiRequest(`/api/stats${q}`, { fresh: true });
+      const res = await apiRequest(`/api/stats${q}`, { fresh });
       hotList = res.hotWrongQuestions || [];
       hotLoaded = true;
     } catch (err) {
@@ -254,7 +254,7 @@ export const renderRankingView = async (container, ctx = {}) => {
       await apiRequest(`/api/admin/users/${encodeURIComponent(uid)}/ranking-exclude`, { method: "PUT", body: JSON.stringify({ excluded }) });
       if (signal.aborted) return;
       showToast(excluded ? `已将「${name}」移出排行榜` : `已恢复「${name}」参与排名`, "ok");
-      await fetchBoard();
+      await fetchBoard(true);
       if (!signal.aborted) updateBodyOnly();
     } catch (err) {
       if (!signal.aborted) showToast(err.message, "bad");
@@ -275,7 +275,7 @@ export const renderRankingView = async (container, ctx = {}) => {
         await apiRequest(`/api/admin/wrong-stats${selectedHotBank ? `?bankId=${encodeURIComponent(selectedHotBank)}` : ""}`, { method: "DELETE" });
         if (signal.aborted) return;
         showToast("已重置高频错题统计", "ok");
-        await fetchHotWrong();
+        await fetchHotWrong(true);
         if (!signal.aborted) updateBodyOnly();
       } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
     }, { signal });
@@ -286,7 +286,7 @@ export const renderRankingView = async (container, ctx = {}) => {
         await apiRequest(`/api/admin/wrong-stats?bankId=${encodeURIComponent(b.dataset.bank)}&questionId=${encodeURIComponent(b.dataset.qid)}`, { method: "DELETE" });
         if (signal.aborted) return;
         showToast("已移除该题错题统计", "ok");
-        await fetchHotWrong();
+        await fetchHotWrong(true);
         if (!signal.aborted) updateBodyOnly();
       } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
     }, { signal }));
@@ -343,7 +343,7 @@ export const renderRankingView = async (container, ctx = {}) => {
         if (signal.aborted) return;
         user.hideLeaderboard = next;
         showToast(next ? "已开启匿名上榜（他人仅见代号）" : "已恢复显示真实昵称", "ok");
-        await fetchBoard();
+        await fetchBoard(true);
         if (!signal.aborted) updateBodyOnly();
       } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
     }, { signal });

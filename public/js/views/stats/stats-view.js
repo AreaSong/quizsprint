@@ -64,7 +64,7 @@ const sumLocalBucket = (arr) => arr.reduce((a, d) => ({
 }), { answered: 0, correct: 0, seconds: 0, practiceSeconds: 0, reciteSeconds: 0, examSeconds: 0, searchSeconds: 0, sessions: 0 });
 
 const loadPersonalStatsData = async (user, isAdmin) => {
-  const detailRes = await apiRequest("/api/stats/detail", { fresh: true })
+  const detailRes = await apiRequest("/api/stats/detail")
     .catch(() => ({ heatmapDays: [], timeSummary: {}, bankMastery: [], typeMastery: [], examTrend: [], dailyGoal: {} }));
   const detail = detailRes || { heatmapDays: [], timeSummary: {}, bankMastery: [], typeMastery: [], examTrend: [], dailyGoal: {} };
   if (!user && isAdmin) {

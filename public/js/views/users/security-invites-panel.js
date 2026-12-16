@@ -308,9 +308,14 @@ export const mountSecurityInvitesPanel = async (host, { isSuperAdmin = false, re
     defaultHint: "回车筛选",
     signal
   });
-  kwInput.addEventListener("input", renderList, { signal });
+  let invKwTimer = null;
+  signal?.addEventListener("abort", () => clearTimeout(invKwTimer), { once: true });
+  kwInput.addEventListener("input", () => {
+    clearTimeout(invKwTimer);
+    invKwTimer = setTimeout(() => { if (!signal?.aborted) renderList(); }, 120);
+  }, { signal });
   kwInput.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && kwInput.value) { e.preventDefault(); kwInput.value = ""; renderList(); }
+    if (e.key === "Escape" && kwInput.value) { e.preventDefault(); clearTimeout(invKwTimer); kwInput.value = ""; renderList(); }
   }, { signal });
   host.querySelector("#inv-refresh").addEventListener("click", reload, { signal });
 

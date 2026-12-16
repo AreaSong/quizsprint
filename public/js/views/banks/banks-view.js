@@ -343,14 +343,19 @@ export const renderBanksView = (container, ctx) => {
   });
 
   let banksKwTimer = null;
-  signal.addEventListener("abort", () => clearTimeout(banksKwTimer), { once: true });
+  let pickerKwTimer = null;
+  signal.addEventListener("abort", () => { clearTimeout(banksKwTimer); clearTimeout(pickerKwTimer); }, { once: true });
   container.addEventListener("input", (e) => {
     if (e.target.id === "banks-kw") {
       keyword = e.target.value;
       clearTimeout(banksKwTimer);
       banksKwTimer = setTimeout(() => { if (!signal.aborted) renderListArea(); }, 120);
     }
-    if (e.target.id === "sub-picker-kw") { pickerKw = e.target.value; refreshPickerList(); }
+    if (e.target.id === "sub-picker-kw") {
+      pickerKw = e.target.value;
+      clearTimeout(pickerKwTimer);
+      pickerKwTimer = setTimeout(() => { if (!signal.aborted) refreshPickerList(); }, 100);
+    }
   }, { signal });
 
   container.addEventListener("dblclick", (e) => {

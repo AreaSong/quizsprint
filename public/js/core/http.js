@@ -27,13 +27,17 @@ const getCacheRules = [
   [/^\/api\/banks\/[^/]+\/questions$/, 45000, 600000],
   [/^\/api\/banks$/, 30000, 300000],
   [/^\/api\/subjects$/, 60000, 300000],
+  [/^\/api\/orgs$/, 60000, 300000],
   [/^\/api\/exams$/, 30000, 300000],
-  [/^\/api\/stats$/, 20000, 180000],
+  [/^\/api\/stats(\?.*)?$/, 20000, 180000],
+  [/^\/api\/stats\/detail$/, 20000, 180000],
+  [/^\/api\/ranking(\?.*)?$/, 20000, 180000],
+  [/^\/api\/user\/learning-items$/, 20000, 180000],
   [/^\/api\/user\/submissions$/, 30000, 300000],
   [/^\/api\/site\/info$/, 20000, 180000],
-  [/^\/api\/docs\/tree$/, 60000, 300000],
+  [/^\/api\/docs\/tree(\?.*)?$/, 60000, 300000],
   [/^\/api\/docs\/page(\?.*)?$/, 60000, 300000],
-  [/^\/api\/admin\/(users|registration|backups|system\/status|db\/stats)$/, 20000, 180000],
+  [/^\/api\/admin\/(users|registration|backups|system\/status|db\/stats|routes)$/, 20000, 180000],
   [/^\/api\/admin\/audit-logs(\?.*)?$/, 20000, 180000],
   [/^\/api\/admin\/login-logs(\?.*)?$/, 15000, 120000],
   [/^\/api\/admin\/security\/posture$/, 15000, 120000]
@@ -46,6 +50,7 @@ const authChannel = typeof window !== "undefined" && typeof window.BroadcastChan
   ? new window.BroadcastChannel("quizsprint-auth-session") : null;
 let sessionController = new AbortController();
 let sessionIdentity = "";
+let cacheEpoch = 0;
 let fgLoadingCount = 0;
 let loadShowTimer = null;
 let loadDoneTimer = null;
@@ -77,6 +82,7 @@ const cloneJsonData = (val) => {
 const matchCacheRule = (url) => getCacheRules.find(([re]) => re.test(url)) || null;
 
 export const clearApiCache = (prefix = "") => {
+  cacheEpoch += 1;
   for (const entries of [apiGetCache, inflightGets]) {
     if (!prefix) entries.clear();
     else for (const key of entries.keys()) {
@@ -124,7 +130,12 @@ const invalidateCacheOnWrite = (url) => {
     return;
   }
   if (pathOnly.startsWith("/api/ai/")) return;
-  if (pathOnly === "/api/user/progress" || pathOnly === "/api/user/study-time") { clearApiCache("/api/stats"); return; }
+  if (pathOnly === "/api/user/progress" || pathOnly === "/api/user/study-time") {
+    clearApiCache("/api/stats");
+    clearApiCache("/api/ranking");
+    clearApiCache("/api/user/learning-items");
+    return;
+  }
   clearApiCache();
 };
 
@@ -208,38 +219,71 @@ const startCachedGet = (url, cacheKey, fetchOpts, silent) => {
   return pending;
 };
 
+const raceWithAbort = (promise, signal) => {
+  if (!signal) return promise;
+  if (signal.aborted) {
+    try { throwIfAborted(signal); } catch (err) { return Promise.reject(err); }
+  }
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      try { throwIfAborted(signal); } catch (err) { reject(err); }
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (val) => { signal.removeEventListener("abort", onAbort); resolve(val); },
+      (err) => { signal.removeEventListener("abort", onAbort); reject(err); }
+    );
+  });
+};
+
 export const apiRequest = async (url, options = {}) => {
   const { fresh = false, silent = false, ...fetchOpts } = options;
   const method = String(fetchOpts.method || "GET").toUpperCase();
   const callerSignal = fetchOpts.signal;
+  throwIfAborted(callerSignal);
   const headers = new Headers(fetchOpts.headers);
-  const rule = method === "GET" && !callerSignal && !headers.has("authorization") && !headers.has("x-api-key")
+  const rule = method === "GET" && !headers.has("authorization") && !headers.has("x-api-key")
     && (!fetchOpts.credentials || fetchOpts.credentials === "same-origin") ? matchCacheRule(url) : null;
   const cacheKey = rule ? `${url}\0${headers.get("x-bank-password") || ""}` : "";
   const sessionSignal = sessionController.signal;
+
+  if (rule) {
+    const sharedOpts = { ...fetchOpts, signal: sessionSignal };
+    if (!fresh) {
+      const entry = apiGetCache.get(cacheKey);
+      if (entry) {
+        const age = Date.now() - entry.ts;
+        if (age <= rule[1]) return cloneJsonData(entry.data);
+        if (age <= rule[2]) {
+          if (!inflightGets.has(cacheKey)) {
+            void startCachedGet(url, cacheKey, sharedOpts, true).catch(() => {});
+          }
+          return cloneJsonData(entry.data);
+        }
+      }
+    }
+    const existing = inflightGets.get(cacheKey);
+    if (existing || !callerSignal) {
+      const pending = existing || startCachedGet(url, cacheKey, sharedOpts, silent);
+      const data = await raceWithAbort(pending, callerSignal);
+      throwIfAborted(callerSignal);
+      throwIfAborted(sessionSignal);
+      return cloneJsonData(data);
+    }
+    // 携带视图 signal 且无共享在途请求时，绑定组合 signal 以支持真实网络取消，成功返回且缓存未失效时仍回填 SWR 缓存
+    const reqEpoch = cacheEpoch;
+    const combinedSignal = typeof AbortSignal !== "undefined" && typeof AbortSignal.any === "function"
+      ? AbortSignal.any([callerSignal, sessionSignal]) : callerSignal;
+    const data = await rawFetchJson(url, { ...fetchOpts, signal: combinedSignal }, silent);
+    throwIfAborted(callerSignal);
+    throwIfAborted(sessionSignal);
+    if (reqEpoch === cacheEpoch) apiGetCache.set(cacheKey, { data, ts: Date.now() });
+    return cloneJsonData(data);
+  }
+
   if (method === "GET") {
     fetchOpts.signal = callerSignal && typeof AbortSignal !== "undefined" && typeof AbortSignal.any === "function"
       ? AbortSignal.any([callerSignal, sessionSignal]) : (callerSignal || sessionSignal);
-  }
-
-  if (rule && !fresh) {
-    const entry = apiGetCache.get(cacheKey);
-    if (entry) {
-      const age = Date.now() - entry.ts;
-      if (age <= rule[1]) return cloneJsonData(entry.data);
-      if (age <= rule[2]) {
-        if (!inflightGets.has(cacheKey)) {
-          void startCachedGet(url, cacheKey, fetchOpts, true).catch(() => {});
-        }
-        return cloneJsonData(entry.data);
-      }
-    }
-  }
-
-  if (rule) {
-    const data = await (inflightGets.get(cacheKey) || startCachedGet(url, cacheKey, fetchOpts, silent));
-    throwIfAborted(fetchOpts.signal);
-    return cloneJsonData(data);
   }
 
   const out = await rawFetchJson(url, fetchOpts, silent);

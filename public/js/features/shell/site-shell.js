@@ -1,12 +1,43 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
 import { bindModalBackdropClose } from "../../ui/dialog.js";
 import { notifyPopoverOpen } from "../../ui/surfaces.js";
-import { renderAnnouncementBar } from "./announcement-center.js";
-import { openChangelogModal as openChangelogDialog } from "./changelog-modal.js";
-import { syncTopMessageBell } from "./message-popover.js";
-import { closeTodoFloat, syncOpenTodoFloat, toggleTodoFloat } from "./todo-float.js";
-import { parseTodoDocument } from "./todo-render.js";
 import { syncUpdateRedDots } from "./update-notice.js";
+
+let todoFloatModPromise = null;
+let todoFloatMod = null;
+let todoTogglePending = false;
+const loadTodoFloat = () => {
+  if (!todoFloatModPromise) {
+    todoFloatModPromise = import("./todo-float.js")
+      .then((m) => { todoFloatMod = m; return m; })
+      .catch((err) => { todoFloatModPromise = null; throw err; });
+  }
+  return todoFloatModPromise;
+};
+
+let msgPopoverModPromise = null;
+let msgPopoverMod = null;
+const loadMsgPopover = () => {
+  if (!msgPopoverModPromise) {
+    msgPopoverModPromise = import("./message-popover.js")
+      .then((m) => { msgPopoverMod = m; return m; })
+      .catch((err) => { msgPopoverModPromise = null; throw err; });
+  }
+  return msgPopoverModPromise;
+};
+
+const countOpenTodos = (rawText) => {
+  let count = 0;
+  for (const line of String(rawText || "").split(/\r?\n/)) {
+    const m = line.match(/^- \[([ xX\/~\?-])\]\s+(.*)$/);
+    if (m) {
+      if (m[1].toLowerCase() !== "x" && m[2].trim()) count += 1;
+    } else if (line.startsWith("- ") && line.slice(2).trim()) {
+      count += 1;
+    }
+  }
+  return count;
+};
 
 const SAFE_AVATAR_RE = /^\/uploads\/[a-zA-Z0-9._-]+$/;
 
@@ -34,17 +65,26 @@ const syncTopTodoButton = () => {
   if (!latestIsAdmin) {
     btn.hidden = true;
     btn.classList.remove("active");
-    closeTodoFloat();
+    todoFloatMod?.closeTodoFloat();
     return;
   }
   btn.hidden = false;
-  const openCount = parseTodoDocument(latestSiteInfo?.todo || "").openCount;
+  const openCount = countOpenTodos(latestSiteInfo?.todo || "");
   if (badge) {
     badge.hidden = openCount <= 0;
     badge.textContent = openCount > 99 ? "99+" : String(openCount);
   }
   btn.classList.toggle("has-dirty", Boolean(latestSiteInfo?.todoMeta?.dirtyInDb));
-  syncOpenTodoFloat(latestSiteInfo);
+  todoFloatMod?.syncOpenTodoFloat(latestSiteInfo);
+};
+
+const triggerTodoFloatToggle = (opts) => {
+  if (!latestIsAdmin || todoTogglePending) return;
+  todoTogglePending = true;
+  void loadTodoFloat()
+    .then((m) => { if (latestIsAdmin) m.toggleTodoFloat(latestSiteInfo, opts); })
+    .catch(() => {})
+    .finally(() => { todoTogglePending = false; });
 };
 
 const ensureTodoShellBindings = () => {
@@ -54,10 +94,10 @@ const ensureTodoShellBindings = () => {
     if (!latestIsAdmin) return;
     if (String(window.location.hash || "").split("?")[0] === "#todo") {
       window.location.hash = "#banks";
-      setTimeout(() => toggleTodoFloat(latestSiteInfo, { forceOpen: true }), 40);
+      setTimeout(() => triggerTodoFloatToggle({ forceOpen: true }), 40);
       return;
     }
-    toggleTodoFloat(latestSiteInfo);
+    triggerTodoFloatToggle();
   });
   window.addEventListener("qs:todo-updated", (e) => {
     const d = e.detail;
@@ -74,14 +114,15 @@ const ensureTodoShellBindings = () => {
     const tag = document.activeElement?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || document.activeElement?.isContentEditable) return;
     e.preventDefault();
-    toggleTodoFloat(latestSiteInfo);
+    triggerTodoFloatToggle();
   });
 };
 
-export const openChangelogModal = (info, isAdmin = latestIsAdmin) => openChangelogDialog(info, isAdmin);
+export const openChangelogModal = (info, isAdmin = latestIsAdmin) =>
+  import("./changelog-modal.js").then((m) => m.openChangelogModal(info, isAdmin));
 
 /** 将站点名称、公告栏与页脚版本应用到全局外壳 */
-export const applySiteInfo = (info, isAdmin) => {
+export const applySiteInfo = (info, isAdmin, { preloadedUnread } = {}) => {
   if (isAdmin !== undefined) latestIsAdmin = Boolean(isAdmin);
   latestSiteInfo = info;
   ensureTodoShellBindings();
@@ -113,8 +154,23 @@ export const applySiteInfo = (info, isAdmin) => {
     verBtn.onclick = () => openChangelogModal(latestSiteInfo, latestIsAdmin);
   }
   syncUpdateRedDots(info, getCloudUser());
-  renderAnnouncementBar(info, { isAdmin: latestIsAdmin });
-  syncTopMessageBell(info);
+  const maint = info?.securityPublic?.maintenance || {};
+  const hasAnnOrMaint = Boolean(maint.enabled || maint.readonly || (Array.isArray(info?.announcements) && info.announcements.length > 0));
+  const annBarEl = document.getElementById("site-announcement-bar");
+  if (hasAnnOrMaint || (annBarEl && !annBarEl.hidden)) {
+    void import("./announcement-center.js").then((m) => m.renderAnnouncementBar(info, { isAdmin: latestIsAdmin }));
+  }
+  const curUser = getCloudUser();
+  if (curUser) {
+    void loadMsgPopover()
+      .then((m) => { if (getCloudUser()) m.syncTopMessageBell(info, { preloadedUnread }); })
+      .catch(() => {});
+  } else if (msgPopoverMod) {
+    msgPopoverMod.syncTopMessageBell(info);
+  } else {
+    const msgBtn = document.getElementById("top-msg-btn");
+    if (msgBtn) msgBtn.hidden = true;
+  }
 };
 
 /** 首次空库访问时引导创建管理员与站点名称 */
