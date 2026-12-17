@@ -187,7 +187,7 @@ const checkCrashDeadline = ({ errPct, p95, met, reservePct = 5 }) => {
   if (p95 >= 10_000) reasons.push(`P95 卡死 ${p95}ms`);
   if ((c.eventLoopLagP95Ms || 0) >= 3000) reasons.push(`事件循环假死 ${c.eventLoopLagP95Ms}ms`);
   if (effectiveMemPct >= maxSafePct) reasons.push(`触发${reservePct}%宿主机内存冗余保护 (${effectiveMemPct}% >= ${maxSafePct}%)`);
-  if ((c.hostCpuPct || 0) >= maxSafePct && (p95 >= 2500 || (c.eventLoopLagP95Ms || 0) >= 600)) {
+  if ((c.hostCpuPct || 0) >= maxSafePct) {
     reasons.push(`触发${reservePct}%宿主机CPU冗余保护 (${c.hostCpuPct}% >= ${maxSafePct}%)`);
   }
   return reasons;
