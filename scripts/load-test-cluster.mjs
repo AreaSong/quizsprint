@@ -72,6 +72,7 @@ export const spawnIsolatedCluster = async (seedDir, { multiCore = true, workers 
     baseUrls: [baseUrl],
     cleanup: () => {
       try { child.kill("SIGTERM"); } catch {}
+      setTimeout(() => { try { if (child.exitCode === null) child.kill("SIGKILL"); } catch {} }, 1500).unref?.();
     }
   };
 };

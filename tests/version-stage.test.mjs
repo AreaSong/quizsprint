@@ -12,9 +12,10 @@ test("bench parser and baseline normalizer support mixed load and ultra steady v
   assert.equal(step?.verdict, "pass");
   const prog = parseBenchProgressLine("[5/5] 环节 C · 综合混合并发");
   assert.equal(prog?.phaseIdx, 5);
-  const norm = normalizeBaselineEntry({ label: "极致定标", precision: "ultra", suite: "mixed", maxMixedUsers: 1180, crashMixedUsers: 1920 });
+  const norm = normalizeBaselineEntry({ label: "极致定标", precision: "ultra", suite: "mixed", reservePct: 2, maxMixedUsers: 1180, crashMixedUsers: 1920 });
   assert.equal(norm.precision, "ultra");
   assert.equal(norm.suite, "mixed");
+  assert.equal(norm.reservePct, 5);
   assert.equal(norm.maxMixedUsers, 1180);
   assert.equal(norm.crashMixedUsers, 1920);
 });

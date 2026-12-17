@@ -83,6 +83,7 @@ export const buildBenchCardHtml = (bench = null, metrics = null) => {
   const hist = Array.isArray(metrics?.baseline?.history) ? metrics.baseline.history : [];
   const running = Boolean(bench?.running);
   const bwVal = bench?.running ? bench.bandwidth : (curBase?.bandwidthMbps || 5);
+  const reserveVal = Math.max(5, Math.min(30, Number(bench?.running ? bench.reservePct : (curBase?.reservePct || 5)) || 5));
   const precVal = ["quick", "deep", "ultra"].includes(bench?.precision) ? bench.precision : (bench?.quick === false ? "deep" : "quick");
   const suiteVal = bench?.suite === "mixed" ? "mixed" : "full";
 
@@ -102,9 +103,13 @@ export const buildBenchCardHtml = (bench = null, metrics = null) => {
             <span>本次压测备注（方便对比新增服务前后）</span>
             <input id="sys-bench-label" maxlength="60" value="${escapeHtml(bench?.label || "")}" placeholder="如：初始单服务 / 新增博客后" ${running ? "disabled" : ""}>
           </label>
-          <label style="flex:0.75;min-width:115px;">
+          <label style="flex:0.65;min-width:105px;">
             <span>出口带宽 (Mbps)</span>
             <input id="sys-bench-bw" type="number" min="1" max="10000" step="0.5" value="${escapeHtml(bwVal)}" ${running ? "disabled" : ""}>
+          </label>
+          <label style="flex:0.65;min-width:115px;" title="强制为宿主机保留的最低 CPU/内存冗余比例（最低 5%），触及即自动熔断防主机卡死">
+            <span>主机安全冗余 (%)</span>
+            <input id="sys-bench-reserve" type="number" min="5" max="30" step="1" value="${escapeHtml(reserveVal)}" ${running ? "disabled" : ""}>
           </label>
         </div>
         ${renderSwitchHtml({
@@ -318,9 +323,10 @@ export const bindBenchCard = (container, { bench, metrics, onStateChanged, onRef
     const defaultLabel = `${multiCore ? "多核集群" : "单核基准"}${benchSuite === "mixed" ? "综合" : ""}${benchPrecision === "ultra" ? "极致精测" : (benchPrecision === "deep" ? "深度精测" : "精准探顶")}`;
     const label = card.querySelector("#sys-bench-label")?.value.trim() || defaultLabel;
     const bandwidth = Number(card.querySelector("#sys-bench-bw")?.value || 5);
+    const reservePct = Math.max(5, Math.min(30, Math.round(Number(card.querySelector("#sys-bench-reserve")?.value || 5))));
     const ok = await openConfirmDialog({
       title: multiCore ? "确认启动「多核集群」极限压测" : "确认启动「单核基准」极限压测",
-      message: `将在隔离临时目录执行【${suiteName}】· ${precName}，自动测出「绝对流畅 / 轻微卡顿 / 绝对红线」三段区间。不会污染线上数据且随时可中止。确定开始吗？`,
+      message: `将在隔离临时目录执行【${suiteName}】· ${precName}，并强制保留 ${reservePct}% 宿主机安全冗余（内存/CPU 触及 ${100 - reservePct}% 自动熔断保护，小内存主机自动降档防卡死）。不会污染线上数据且随时可中止。确定开始吗？`,
       confirmText: "开始压测",
       danger: multiCore
     });
@@ -328,7 +334,7 @@ export const bindBenchCard = (container, { bench, metrics, onStateChanged, onRef
     try {
       const res = await apiRequest("/api/admin/system/bench/start", {
         method: "POST",
-        body: JSON.stringify({ label, bandwidth, quick: benchPrecision === "quick", precision: benchPrecision, suite: benchSuite, multiCore }),
+        body: JSON.stringify({ label, bandwidth, reservePct, quick: benchPrecision === "quick", precision: benchPrecision, suite: benchSuite, multiCore }),
         signal
       });
       if (signal?.aborted) return;

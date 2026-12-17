@@ -34,9 +34,13 @@ const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
 const resolveWorkerCount = () => {
   const raw = String(process.env.WORKERS || "auto").trim().toLowerCase();
   const cores = Math.max(1, os.cpus()?.length || 1);
-  if (raw === "auto" || !raw) return Math.max(1, Math.min(cores, 8));
+  // 为宿主机强制保留至少 5% 内存冗余，且按单 Worker ~280MB 估算防止小内存多核主机 Swap 颠簸
+  const totalMemMb = Math.floor((os.totalmem() || 0) / 1048576);
+  const memBudgetWorkers = totalMemMb > 0 ? Math.max(1, Math.floor((totalMemMb * 0.95) / 280)) : cores;
+  const autoCap = Math.max(1, Math.min(cores, 8, memBudgetWorkers));
+  if (raw === "auto" || !raw) return autoCap;
   const n = Number(raw);
-  return Number.isFinite(n) ? Math.max(1, Math.min(16, Math.floor(n))) : Math.min(cores, 8);
+  return Number.isFinite(n) ? Math.max(1, Math.min(16, Math.floor(n))) : autoCap;
 };
 
 const workerCount = resolveWorkerCount();

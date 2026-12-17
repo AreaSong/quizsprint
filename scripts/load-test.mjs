@@ -15,6 +15,7 @@ import { fetch as undiciFetch } from "undici";
 import { closeAllDbs, getDb } from "../lib/core/db.mjs";
 import { shanghaiNowIso } from "../lib/core/shanghai-time.mjs";
 import { buildUserCookie, createUserToken, initAuthSecret } from "../lib/services/auth.mjs";
+import { readAvailableMemBytes } from "../lib/services/host-metrics-collectors.mjs";
 import { createStore } from "../lib/stores/store.mjs";
 import { createUserStore } from "../lib/stores/user-store.mjs";
 import { runDistributedStep, spawnIsolatedCluster } from "./load-test-cluster.mjs";
@@ -35,12 +36,16 @@ const parseArgs = (argv) => {
     quick: false,
     precision: "deep", // quick (±8%) | deep (±4%) | ultra (±1.5% + 15s 稳态复核)
     suite: "full", // full (登录+刷题+开考+综合) | mixed (仅综合混合并发)
+    reservePct: 5, // 强制至少保留 5% 宿主机 CPU/内存冗余，防止低配主机 Swap 颠簸卡死
     multiCore: true
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === "--quick") { out.quick = true; out.precision = "quick"; out.duration = 5; }
-    else if (a === "--precision" && argv[i + 1]) {
+    else if (a === "--reserve-pct" && argv[i + 1]) {
+      const n = Number(argv[++i]);
+      if (Number.isFinite(n)) out.reservePct = Math.max(5, Math.min(30, Math.round(n)));
+    } else if (a === "--precision" && argv[i + 1]) {
       const p = String(argv[++i]).trim().toLowerCase();
       if (p === "quick" || p === "deep" || p === "ultra") {
         out.precision = p;
@@ -151,26 +156,40 @@ const fmtMetricsTag = (m) => {
   return `整机CPU ${c.hostCpuPct}% | ${procTag} | 内存 ${c.hostMemPct}% (${Math.round(c.procRssBytes / 1048576)}MB) | Lag ${c.eventLoopLagP95Ms}ms`;
 };
 
-const checkCongestion = ({ errPct, p95, p95Limit, met, multiCore }) => {
+const readLocalHostMemPct = () => {
+  const total = os.totalmem() || 1;
+  const avail = readAvailableMemBytes();
+  return Math.round(((total - avail) / total) * 1000) / 10;
+};
+
+const checkCongestion = ({ errPct, p95, p95Limit, met, multiCore, reservePct = 5 }) => {
   const c = met?.current || {};
+  const maxSafePct = 100 - Math.max(5, reservePct);
+  const warnPct = Math.max(70, maxSafePct - 5);
   const reasons = [];
   if (errPct > 1) reasons.push(`错误率 ${errPct}%`);
   if (p95 > p95Limit) reasons.push(`P95 ${p95}ms`);
   if ((c.eventLoopLagP95Ms || 0) > 280) reasons.push(`Lag ${c.eventLoopLagP95Ms}ms`);
-  if (!multiCore && (c.procCpuPct || 0) >= 92) reasons.push(`单核饱和 ${c.procCpuPct}%`);
-  if ((c.hostCpuPct || 0) >= 90) reasons.push(`整机CPU饱和 ${c.hostCpuPct}%`);
-  if ((c.hostMemPct || 0) >= 94) reasons.push(`内存告警 ${c.hostMemPct}%`);
+  if (!multiCore && (c.procCpuPct || 0) >= warnPct) reasons.push(`单核饱和 ${c.procCpuPct}%`);
+  if ((c.hostCpuPct || 0) >= warnPct) reasons.push(`整机CPU饱和 ${c.hostCpuPct}%`);
+  if ((c.hostMemPct || 0) >= warnPct) reasons.push(`内存告警 ${c.hostMemPct}%`);
   return reasons;
 };
 
-const checkCrashDeadline = ({ errPct, p95, met }) => {
+const checkCrashDeadline = ({ errPct, p95, met, reservePct = 5 }) => {
+  const maxSafePct = 100 - Math.max(5, reservePct);
+  const localMemPct = readLocalHostMemPct();
   if (!met?.current) return ["服务无响应/健康探测超时"];
   const c = met.current;
+  const effectiveMemPct = Math.max(c.hostMemPct || 0, localMemPct);
   const reasons = [];
   if (errPct >= 10) reasons.push(`超时/失败率 ${errPct}%`);
   if (p95 >= 10_000) reasons.push(`P95 卡死 ${p95}ms`);
   if ((c.eventLoopLagP95Ms || 0) >= 3000) reasons.push(`事件循环假死 ${c.eventLoopLagP95Ms}ms`);
-  if ((c.hostMemPct || 0) >= 96) reasons.push(`整机内存逼近耗尽 ${c.hostMemPct}%`);
+  if (effectiveMemPct >= maxSafePct) reasons.push(`触发${reservePct}%宿主机内存冗余保护 (${effectiveMemPct}% >= ${maxSafePct}%)`);
+  if ((c.hostCpuPct || 0) >= maxSafePct && (p95 >= 2500 || (c.eventLoopLagP95Ms || 0) >= 600)) {
+    reasons.push(`触发${reservePct}%宿主机CPU冗余保护 (${c.hostCpuPct}% >= ${maxSafePct}%)`);
+  }
   return reasons;
 };
 
@@ -352,8 +371,22 @@ const main = async () => {
   if (isRemote && !opts.adminKey) { console.error("错误：远程压测模式必须提供 --admin-key。"); process.exit(2); }
 
   const cores = Math.max(1, os.cpus()?.length || 1);
-  const serverWorkers = !isRemote && opts.multiCore ? Math.max(2, Math.min(cores, 8)) : 1;
-  const clientWorkers = opts.multiCore ? Math.max(2, Math.min(Math.max(2, Math.ceil(cores / 2)), 6)) : Math.min(2, cores);
+  const reservePct = Math.max(5, Math.min(30, Number(opts.reservePct) || 5));
+  const maxSafePct = 100 - reservePct;
+  const totalMemMb = Math.floor((os.totalmem() || 0) / 1048576);
+  const availMemMb = Math.floor(readAvailableMemBytes() / 1048576);
+  const initMemPct = readLocalHostMemPct();
+  if (!isRemote && initMemPct >= maxSafePct) {
+    throw new Error(`宿主机当前内存占用已达 ${initMemPct}%（突破 ${reservePct}% 安全冗余线 ${maxSafePct}%），已拒绝启动压测以保护线上服务`);
+  }
+  // 按宿主机可用内存自适应限制隔离集群与发压线程数，避免低配云主机叠罗汉进入 Swap 颠簸
+  const lowMemHost = !isRemote && (totalMemMb <= 4200 || availMemMb < 1600);
+  const memAllowedWorkers = Math.max(1, Math.floor(Math.max(256, availMemMb - totalMemMb * (reservePct / 100) - 320) / 260));
+  const effectiveMulti = opts.multiCore && (!lowMemHost || memAllowedWorkers >= 2);
+  const serverWorkers = !isRemote && effectiveMulti ? Math.max(2, Math.min(cores, 8, memAllowedWorkers)) : 1;
+  const clientWorkers = effectiveMulti
+    ? Math.max(1, Math.min(Math.max(2, Math.ceil(cores / 2)), 6, Math.max(1, Math.floor(availMemMb / 450))))
+    : 1;
   const isUltra = opts.precision === "ultra";
   const isQuick = opts.precision === "quick";
   const relTol = isQuick ? 0.08 : (isUltra ? 0.015 : 0.04);
@@ -381,15 +414,15 @@ const main = async () => {
   try {
     if (!isRemote) {
       tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "qs-bench-"));
-      const modeDesc = opts.multiCore
-        ? `真实多核集群精准探顶（单端口 ${serverWorkers} Worker × ${clientWorkers} 发压线程 · 精度 ±${tolPctText}%${isUltra ? " + 15s稳态复核" : ""}）`
-        : `单核进程精准探顶（1 Worker · 精度 ±${tolPctText}%${isUltra ? " + 15s稳态复核" : ""}）`;
+      const modeDesc = effectiveMulti
+        ? `真实多核集群精准探顶（单端口 ${serverWorkers} Worker × ${clientWorkers} 发压线程 · 精度 ±${tolPctText}%${isUltra ? " + 15s稳态复核" : ""} · 宿主机冗余 ${reservePct}%）`
+        : `单核安全模式精准探顶（1 Worker · 精度 ±${tolPctText}%${isUltra ? " + 15s稳态复核" : ""} · 宿主机冗余 ${reservePct}%${opts.multiCore ? ` · 可用内存 ${availMemMb}MB 已自动降档防卡死` : ""}）`;
       console.log(`\n[1/${totalSteps}] 正在临时隔离目录构建压测底盘 · ${modeDesc} ...`);
-      const seeded = seedIsolatedLocalData(tmpDir, 1000);
+      const seeded = seedIsolatedLocalData(tmpDir, lowMemHost ? 400 : 1000);
       adminKey = seeded.adminKey;
       bankIds = seeded.bankIds;
       users = seeded.users;
-      cluster = await spawnIsolatedCluster(tmpDir, { multiCore: opts.multiCore, workers: serverWorkers });
+      cluster = await spawnIsolatedCluster(tmpDir, { multiCore: effectiveMulti, workers: serverWorkers });
       baseUrls = cluster.baseUrls;
       console.log(`      隔离实例已就绪：${baseUrls[0]}（${serverWorkers} 核 Worker，零污染正式 data/）`);
     } else {
@@ -427,8 +460,8 @@ const main = async () => {
     };
 
     const classify = (errPct, p95, p95Limit, met) => {
-      const crashReasons = checkCrashDeadline({ errPct, p95, met });
-      const congReasons = checkCongestion({ errPct, p95, p95Limit, met, multiCore: opts.multiCore });
+      const crashReasons = checkCrashDeadline({ errPct, p95, met, reservePct });
+      const congReasons = checkCongestion({ errPct, p95, p95Limit, met, multiCore: effectiveMulti, reservePct });
       const verdict = crashReasons.length ? "crash" : (congReasons.length ? "warn" : "pass");
       const label = verdict === "crash" ? "绝对红线" : (verdict === "warn" ? "轻微卡顿" : "PASS");
       return { verdict, label, crashReasons };
@@ -443,8 +476,8 @@ const main = async () => {
     if (opts.suite === "full") {
       console.log(`\n[2/${totalSteps}] 环节 B0 · 集中登录密码哈希（指数定界 + 双边界二分精测）`);
       loginRes = await runPrecisionPhase({
-        startN: opts.multiCore ? 80 : 20, maxN: 20000, minGap: isUltra ? 2 : 10, relTol, maxSmoothRefine, maxCrashRefine,
-        steadySec: 0, p95Limit: 1500, multiCore: opts.multiCore,
+        startN: lowMemHost ? 16 : (effectiveMulti ? 80 : 20), maxN: lowMemHost ? 2000 : 20000, minGap: isUltra ? 2 : 10, relTol, maxSmoothRefine, maxCrashRefine,
+        steadySec: 0, p95Limit: 1500, multiCore: effectiveMulti,
         runAt: async (n, note) => {
           const { result: r, met } = await samplePeakDuring(
             runDistributedStep({ mode: "login", baseUrls, users, count: n, workerCount: clientWorkers, dispatcher }),
@@ -459,8 +492,8 @@ const main = async () => {
 
       console.log(`\n[3/${totalSteps}] 环节 A · 日常稳态并发刷题（每档 ${opts.duration}s，指数定界 + 双边界二分精测）`);
       pracRes = await runPrecisionPhase({
-        startN: opts.multiCore ? 1600 : 400, maxN: 160000, minGap: isUltra ? 20 : 100, relTol, maxSmoothRefine, maxCrashRefine,
-        steadySec, p95Limit: 800, multiCore: opts.multiCore,
+        startN: lowMemHost ? 150 : (effectiveMulti ? 1600 : 400), maxN: lowMemHost ? 8000 : 160000, minGap: isUltra ? 20 : 100, relTol, maxSmoothRefine, maxCrashRefine,
+        steadySec, p95Limit: 800, multiCore: effectiveMulti,
         runAt: async (n, note, durOverride) => {
           const runDur = durOverride || opts.duration;
           const { result: r, met } = await samplePeakDuring(
@@ -477,8 +510,8 @@ const main = async () => {
 
       console.log(`\n[4/${totalSteps}] 环节 B · 集中开考 / 草稿 / 集中交卷（指数定界 + 双边界二分精测）`);
       examRes = await runPrecisionPhase({
-        startN: opts.multiCore ? 300 : 120, maxN: isRemote ? users.length : 40000, minGap: isUltra ? 10 : 50, relTol, maxSmoothRefine, maxCrashRefine,
-        steadySec: 0, p95Limit: 1200, multiCore: opts.multiCore,
+        startN: lowMemHost ? 60 : (effectiveMulti ? 300 : 120), maxN: isRemote ? users.length : (lowMemHost ? 3000 : 40000), minGap: isUltra ? 10 : 50, relTol, maxSmoothRefine, maxCrashRefine,
+        steadySec: 0, p95Limit: 1200, multiCore: effectiveMulti,
         runAt: async (n, note) => {
           if (!isRemote && users.length < n) appendLocalUsersToDirs(cluster.dataDirs, users, n);
           examSeq += 1;
@@ -500,8 +533,8 @@ const main = async () => {
     const mixedStepIdx = opts.suite === "mixed" ? 2 : 5;
     console.log(`\n[${mixedStepIdx}/${totalSteps}] 环节 C · 综合混合并发（60% 刷题 + 25% 考场 + 10% 登录 + 5% 搜题，每档 ${opts.duration}s）`);
     const mixedRes = await runPrecisionPhase({
-      startN: opts.multiCore ? 400 : 120, maxN: isRemote ? users.length : 60000, minGap: isUltra ? 10 : 40, relTol, maxSmoothRefine, maxCrashRefine,
-      steadySec, p95Limit: 1000, multiCore: opts.multiCore,
+      startN: lowMemHost ? 80 : (effectiveMulti ? 400 : 120), maxN: isRemote ? users.length : (lowMemHost ? 4000 : 60000), minGap: isUltra ? 10 : 40, relTol, maxSmoothRefine, maxCrashRefine,
+      steadySec, p95Limit: 1000, multiCore: effectiveMulti,
       runAt: async (n, note, durOverride) => {
         if (!isRemote && users.length < Math.min(n, 4000)) appendLocalUsersToDirs(cluster.dataDirs, users, Math.min(n, 4000));
         examSeq += 1;
@@ -534,9 +567,10 @@ const main = async () => {
 
     const baselinePayload = {
       label: opts.label,
-      multiCore: opts.multiCore,
+      multiCore: effectiveMulti,
       precision: opts.precision,
       suite: opts.suite,
+      reservePct,
       maxPracticeUsers: pracRes.smooth || mixedRes.smooth,
       breakPracticeUsers: pracRes.warnMax || mixedRes.warnMax,
       crashPracticeUsers: pracRes.crash || mixedRes.crash,
