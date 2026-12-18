@@ -6,6 +6,7 @@ import { renderPaneHtml, renderTabsHtml } from "../../ui/surfaces.js";
 import { openWatermarkRevealDialog } from "../exams/watermark-scanner-modal.js";
 import { mountAuditLogsPanel } from "./audit-logs-panel.js";
 import { mountLoginLogsPanel } from "./login-logs-panel.js";
+import { mountSecurityAuthMethodsPanel } from "./security-auth-methods-panel.js";
 import { mountSecurityCenterPanel } from "./security-center-panel.js";
 import { mountSecurityPostureBar } from "./security-posture-bar.js";
 import { mountSecuritySessionsPanel } from "./security-sessions-panel.js";
@@ -15,6 +16,7 @@ const SECURITY_TABS = [
   { value: "sessions", label: "在线会话" },
   { value: "logs", label: "登录轨迹" },
   { value: "policy", label: "IP 与策略" },
+  { value: "auth", label: "登录方式" },
   { value: "audit", label: "审计日志" },
   { value: "telemetry", label: "前端与性能监控" }
 ];
@@ -83,6 +85,7 @@ export const renderSecurityView = async (container, ctx) => {
     sessions: paneRoot.querySelector("#sec-tab-sessions"),
     logs: paneRoot.querySelector("#sec-tab-logs"),
     policy: paneRoot.querySelector("#sec-tab-policy"),
+    auth: paneRoot.querySelector("#sec-tab-auth"),
     audit: paneRoot.querySelector("#sec-tab-audit"),
     telemetry: paneRoot.querySelector("#sec-tab-telemetry")
   };
@@ -94,6 +97,7 @@ export const renderSecurityView = async (container, ctx) => {
     sessions: (el, tabSignal) => mountSecuritySessionsPanel(el, { signal: tabSignal }),
     logs: (el, tabSignal, preset) => mountLoginLogsPanel(el, { signal: tabSignal, preset }),
     policy: (el, tabSignal, preset) => mountSecurityCenterPanel(el, { signal: tabSignal, onNavigate, preset }),
+    auth: (el, tabSignal) => mountSecurityAuthMethodsPanel(el, { signal: tabSignal }),
     audit: (el, tabSignal) => mountAuditLogsPanel(el, { signal: tabSignal }),
     telemetry: (el, tabSignal) => mountTelemetryMonitorPanel(el, { signal: tabSignal })
   };

@@ -4,6 +4,13 @@
 import { apiRequest, showToast } from "../../api.js";
 import { appState } from "../../core/store.js";
 import { closeStaticModal, openStaticModal } from "../../ui/dialog.js";
+import {
+  consumeOAuthHashNotice,
+  isPasskeySupported,
+  renderOAuthButtonsHtml,
+  runPasskeyLogin,
+  startOAuthRedirect
+} from "./auth-methods-client.js";
 
 export const initAuthModal = ({
   userModal,
@@ -11,6 +18,58 @@ export const initAuthModal = ({
 }) => {
   let userRegisterMode = false;
   let requireAdminPrompt = false;
+  let cachedProviders = null;
+
+  const altBox = document.getElementById("u-alt-auth");
+
+  const getProviders = async () => {
+    if (appState.siteInfo?.authProviders) return appState.siteInfo.authProviders;
+    if (cachedProviders) return cachedProviders;
+    try {
+      const res = await apiRequest("/api/auth/providers", { fresh: true });
+      cachedProviders = { passkey: Boolean(res.passkey), oauth: res.oauth || [] };
+      return cachedProviders;
+    } catch {
+      return { passkey: false, oauth: [] };
+    }
+  };
+
+  const renderAltAuth = async () => {
+    if (!altBox) return;
+    if (userRegisterMode) { altBox.hidden = true; altBox.innerHTML = ""; return; }
+    const providers = await getProviders();
+    const showPasskey = Boolean(providers.passkey && isPasskeySupported());
+    const oauthList = Array.isArray(providers.oauth) ? providers.oauth : [];
+    if (!showPasskey && !oauthList.length) {
+      altBox.hidden = true;
+      altBox.innerHTML = "";
+      return;
+    }
+    altBox.hidden = false;
+    altBox.innerHTML = `
+      <div class="auth-alt-divider"><span>其他快捷登录方式</span></div>
+      ${showPasskey ? '<button type="button" id="u-passkey-login" class="qs-btn qs-btn--secondary auth-passkey-btn">使用通行密钥（指纹 / 面容）一键登录</button>' : ""}
+      ${oauthList.length ? `<div class="auth-oauth-grid">${renderOAuthButtonsHtml(oauthList)}</div>` : ""}
+    `;
+    altBox.querySelector("#u-passkey-login")?.addEventListener("click", async (ev) => {
+      const btn = ev.currentTarget;
+      if (btn.disabled) return;
+      btn.disabled = true;
+      try {
+        const username = document.getElementById("u-name")?.value.trim() || "";
+        await runPasskeyLogin(username);
+        closeStaticModal(userModal);
+        await onAfterLogin();
+      } catch (err) {
+        showToast(err.message || "通行密钥登录失败", "bad");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+    altBox.querySelectorAll(".js-oauth-login").forEach((btn) => {
+      btn.addEventListener("click", () => startOAuthRedirect(btn.dataset.provider, "login"));
+    });
+  };
 
   const syncUserModalMode = () => {
     const regMode = appState.registrationMode || "open";
@@ -31,6 +90,7 @@ export const initAuthModal = ({
     if (regDisc) regDisc.hidden = !userRegisterMode;
     document.getElementById("u-submit-btn").textContent = userRegisterMode ? "注册并登录" : "登录";
     document.getElementById("u-toggle-mode").textContent = userRegisterMode ? "已有账号？去登录" : "没有账号？去注册";
+    void renderAltAuth();
   };
 
   const openAccountModal = (requireAdmin = false) => {
@@ -98,6 +158,8 @@ export const initAuthModal = ({
       if (submitBtn) submitBtn.disabled = false;
     }
   });
+
+  setTimeout(() => { void consumeOAuthHashNotice({ onAfterLogin }); }, 260);
 
   return { openAccountModal };
 };

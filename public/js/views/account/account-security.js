@@ -2,49 +2,57 @@ import { apiRequest, escapeHtml, getFeaturePolicy, showToast } from "../../api.j
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { openConfirmDialog, openFormDialog, renderQrCodeSvg, renderSegmentedHtml } from "../../ui/index.js";
 import { mountAccountApiKeysSection } from "./account-api-keys.js";
+import { mountAccountAuthMethodsSection } from "./account-auth-methods.js";
 
 const fmtShort = (ts) => (formatShanghaiDateTime(ts) || "").slice(0, 16) || "-";
 const fmtFull = (ts) => formatShanghaiDateTime(ts) || "-";
 
-const openChangePwdDialog = async (signal, onReload) => {
+const openChangePwdDialog = async (user, signal, onReload) => {
+  const hasPassword = user?.hasPassword !== false;
+  const fields = [
+    ...(hasPassword ? [{ name: "oldPassword", label: "当前密码", type: "password", required: true }] : []),
+    { name: "newPassword", label: "新密码（至少 4 位）", type: "password", required: true },
+    { name: "confirmPassword", label: "确认新密码", type: "password", required: true }
+  ];
   const form = await openFormDialog({
-    title: "修改登录密码",
-    fields: [
-      { name: "oldPassword", label: "当前密码", type: "password", required: true },
-      { name: "newPassword", label: "新密码（至少 4 位）", type: "password", required: true },
-      { name: "confirmPassword", label: "确认新密码", type: "password", required: true }
-    ],
-    submitText: "确认修改"
+    title: hasPassword ? "修改登录密码" : "设置本地登录密码",
+    description: hasPassword ? "" : "当前账号由第三方快捷登录创建，尚未设置本地密码。设置后即可同时使用用户名 + 密码登录。",
+    fields,
+    submitText: hasPassword ? "确认修改" : "保存密码"
   });
   if (!form || signal.aborted) return;
   if (form.newPassword !== form.confirmPassword) return showToast("两次输入的新密码不一致", "bad");
   try {
     await apiRequest("/api/user/password", {
       method: "POST",
-      body: JSON.stringify({ oldPassword: form.oldPassword, newPassword: form.newPassword })
+      body: JSON.stringify({ oldPassword: form.oldPassword || "", newPassword: form.newPassword })
     });
     if (signal.aborted) return;
-    showToast("密码修改成功，其他设备已自动退出登录", "ok");
+    showToast(hasPassword ? "密码修改成功，其他设备已自动退出登录" : "本地登录密码已设置成功", "ok");
     await onReload();
   } catch (err) {
     if (!signal.aborted) showToast(err.message, "bad");
   }
 };
 
-export const renderSecurityTabHtml = (_user, ctx = {}) => {
+export const renderSecurityTabHtml = (user, ctx = {}) => {
   const policy = getFeaturePolicy();
   const show2faRow = Boolean(ctx.isAdmin || policy.allowUser2fa);
+  const hasPassword = user?.hasPassword !== false;
   return `
     <div id="acct-sec-alert" class="acct-sec-alert" hidden></div>
     <div class="acct-section acct-section--first">
       <span class="acct-group-lbl">账号安全</span>
       <div class="acct-row">
         <div class="acct-row-text">
-          <strong>登录密码</strong>
-          <span class="muted-text">定期更换高强度密码；修改密码后，除当前设备外的其他已登录会话将自动下线。</span>
+          <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+            <strong>登录密码</strong>
+            ${hasPassword ? "" : '<span class="qs-tag qs-tag--warn">未设置本地密码</span>'}
+          </div>
+          <span class="muted-text">${hasPassword ? "定期更换高强度密码；修改密码后，除当前设备外的其他已登录会话将自动下线。" : "当前由第三方快捷登录创建，建议设置本地密码以防解绑后无法登录。"}</span>
         </div>
         <div class="acct-row-ctrl">
-          <button type="button" id="acct-pwd" class="qs-btn qs-btn--secondary qs-btn--sm">修改密码</button>
+          <button type="button" id="acct-pwd" class="qs-btn qs-btn--secondary qs-btn--sm">${hasPassword ? "修改密码" : "设置密码"}</button>
         </div>
       </div>
       <div class="acct-row" id="acct-2fa-row" ${show2faRow ? "" : "hidden"}>
@@ -59,6 +67,8 @@ export const renderSecurityTabHtml = (_user, ctx = {}) => {
       </div>
       <div id="acct-2fa-setup-slot" hidden></div>
     </div>
+    <div class="acct-section" id="acct-passkey-section"></div>
+    <div class="acct-section" id="acct-oauth-section"></div>
     <div class="acct-section" id="acct-pat-section" hidden></div>
     <div class="acct-section">
       <div class="acct-sec-head">
@@ -329,7 +339,7 @@ export const bindSecurityTab = (container, _user, _ctx, signal) => {
     }
   };
 
-  container.querySelector("#acct-pwd")?.addEventListener("click", () => openChangePwdDialog(signal, loadSecurityData), { signal });
+  container.querySelector("#acct-pwd")?.addEventListener("click", () => openChangePwdDialog(_user, signal, loadSecurityData), { signal });
   container.querySelector("#acct-sec-refresh")?.addEventListener("click", async () => {
     await loadSecurityData();
     if (!signal.aborted) showToast("已刷新设备与登录记录", "ok");
@@ -359,6 +369,7 @@ export const bindSecurityTab = (container, _user, _ctx, signal) => {
   return Promise.all([
     loadSecurityData(),
     bindUser2fa(container, signal),
+    mountAccountAuthMethodsSection(container, signal),
     mountAccountApiKeysSection(container, signal)
   ]);
 };

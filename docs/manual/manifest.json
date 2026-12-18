@@ -51,8 +51,8 @@
         },
         {
           "slug": "getting-started/account-and-login",
-          "title": "账号登录、首次改密与 2FA",
-          "summary": "注册/邀请码加入班级、初始密码强制改密、离线扫码两步验证与设备管控。",
+          "title": "账号登录、通行密钥与 2FA",
+          "summary": "密码/通行密钥免密与第三方快捷登录、邀请码注册、首次改密、离线扫码两步验证与设备管控。",
           "file": "getting-started/account-and-login.md",
           "role": "public"
         },

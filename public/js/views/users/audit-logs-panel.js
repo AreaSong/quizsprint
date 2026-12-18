@@ -5,6 +5,7 @@ import { buildAuditSuggestItems } from "./security-search-helpers.js";
 
 const AUDIT_ACTIONS = {
   "apikey.rotate": ["轮换系统 API Key", "warn"],
+  "auth_methods.update": ["更新多登录方式配置", "warn"],
   "backup.auto_run": ["执行定时备份", "ok"],
   "backup.config": ["修改定时备份策略", "warn"],
   "backup.delete": ["删除备份快照", "danger"],
@@ -118,7 +119,7 @@ const ACTION_GROUPS = [
   { value: "user", label: "账号与权限", prefixes: ["user."] },
   { value: "org", label: "组织架构与策略", prefixes: ["org.", "scoped_key."] },
   { value: "invite", label: "邀请码与门禁", prefixes: ["invite.", "registration."] },
-  { value: "security", label: "IP 与安全风控", prefixes: ["security.", "ip_rule.", "login_logs.", "device_profile.", "telemetry."] },
+  { value: "security", label: "IP 与安全风控", prefixes: ["security.", "ip_rule.", "login_logs.", "device_profile.", "telemetry.", "auth_methods."] },
   { value: "session", label: "在线会话", prefixes: ["session."] },
   { value: "bank", label: "题库与试题", prefixes: ["bank.", "question.", "wrong_stats."] },
   { value: "exam", label: "考试管理", prefixes: ["exam."] },
