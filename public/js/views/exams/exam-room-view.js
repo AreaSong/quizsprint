@@ -41,7 +41,7 @@ export const renderExamRoom = async (container, examId, code = "", ctx = {}) => 
   const goBackExams = () => (ctx.onNavigate ? ctx.onNavigate("exams") : null);
   let exam;
   try {
-    const res = await apiRequest(`/api/exams/${encodeURIComponent(examId)}?code=${encodeURIComponent(code)}`);
+    const res = await apiRequest(`/api/exams/${encodeURIComponent(examId)}`, code ? { headers: { "X-Exam-Code": code } } : {});
     if (signal.aborted) return;
     exam = res.exam;
   } catch (err) {
@@ -65,7 +65,7 @@ export const renderExamRoom = async (container, examId, code = "", ctx = {}) => 
   const curUser = getCloudUser();
   const defaultName = curUser?.nickname || curUser?.username || "";
   const defaultNo = curUser?.username && curUser.username !== defaultName ? curUser.username : storageGet("qs_last_stu_no");
-  const enterViaStartApi = async (studentName, studentNo, { auto = false } = {}) => {
+  const enterViaStartApi = async (studentName, studentNo, { auto = false, forceSubmitNow = false } = {}) => {
     let serverDraft = null;
     try {
       const startRes = await apiRequest(`/api/exams/${encodeURIComponent(exam.id)}/start`, {
@@ -74,7 +74,8 @@ export const renderExamRoom = async (container, examId, code = "", ctx = {}) => 
       });
       if (signal.aborted) return true;
       if (Array.isArray(startRes.questionsSnapshot) && startRes.questionsSnapshot.length) exam.questionsSnapshot = startRes.questionsSnapshot;
-      serverDraft = buildServerDraft(startRes, exam, code);
+      if (startRes.questionScores && typeof startRes.questionScores === "object") exam.questionScores = startRes.questionScores;
+      serverDraft = { ...buildServerDraft(startRes, exam, code), ...(forceSubmitNow ? { forceSubmitNow: true } : {}) };
       if (startRes.session?.takenOver) showToast("已接管本场进行中的考场（其他窗口/设备已自动下线）", "ok");
       else if (startRes.resumed) showToast("已从云端恢复本场未交卷会话与草稿", "ok");
     } catch (err) {
@@ -105,9 +106,7 @@ export const renderExamRoom = async (container, examId, code = "", ctx = {}) => 
         confirmText: "尝试补交"
       });
       if (signal.aborted) return;
-      if (resubmit) {
-        return startExamSession(container, exam, { studentName: draft.studentName, studentNo: draft.studentNo || "" }, { ...draft, forceSubmitNow: true }, goBackExams, code || draft.code || "", signal, ctx);
-      }
+      if (resubmit && await enterViaStartApi(draft.studentName, draft.studentNo || "", { auto: true, forceSubmitNow: true })) return;
       clearExamDraft(examId);
     }
   }
@@ -196,7 +195,7 @@ const startExamSession = (container, exam, student, restoredDraft = null, onBack
 
   const persistDraft = () => {
     if (finished || kicked) return;
-    saveExamDraft(exam.id, { ...student, sessionId, clientToken, deviceMode, watermarkTraceId, watermarkCreatedAt, answers, flagged: [...flagged], tabSwitches, startTime, endAt, code: examCode });
+    saveExamDraft(exam.id, { ...student, sessionId, deviceMode, watermarkTraceId, watermarkCreatedAt, answers, flagged: [...flagged], tabSwitches, startTime, endAt });
     syncSheetStatus();
     if (sessionId) {
       clearTimeout(cloudDraftTimer);

@@ -102,12 +102,23 @@ test("v1.1 版本与 Schema 版本、滑动窗口限流、首装向导、站点�
     assert.equal(unreadB.length, 3);
     for (const id of [u1.id, u2.id, u3.id]) await call("DELETE", `/api/admin/content-updates/${id}`);
 
-    const setupOk = await call("POST", "/api/setup", { username: "rootadmin", password: "secret123", siteName: "我的云端题库" });
+    const setupNoCred = await call("POST", "/api/setup", { username: "rootadmin", password: "secret123", siteName: "我的云端题库" });
+    assert.equal(setupNoCred.status, 403);
+
+    const prevSetupToken = process.env.SETUP_TOKEN;
+    process.env.SETUP_TOKEN = "unit-test-setup-token-2026";
+    let setupOk;
+    try {
+      setupOk = await call("POST", "/api/setup", { setupToken: "unit-test-setup-token-2026", username: "rootadmin", password: "secret123", siteName: "我的云端题库" });
+    } finally {
+      if (prevSetupToken === undefined) delete process.env.SETUP_TOKEN;
+      else process.env.SETUP_TOKEN = prevSetupToken;
+    }
     assert.equal(setupOk.status, 200);
     assert.equal(setupOk.payload.user.role, "admin");
     assert.ok(String(setupOk.headers["Set-Cookie"] || "").includes("as_qb_user="));
 
-    const setupTwice = await call("POST", "/api/setup", { username: "other", password: "secret123" });
+    const setupTwice = await call("POST", "/api/setup", { setupToken: "unit-test-setup-token-2026", username: "other", password: "secret123" });
     assert.equal(setupTwice.status, 403);
 
     const info1 = await call("GET", "/api/site/info");

@@ -124,13 +124,18 @@ const buildMockHistoryHtml = (history = []) => {
           <thead><tr><th>交卷时间</th><th>得分 / 满分</th><th>正确题数</th><th>错题</th><th>操作</th></tr></thead>
           <tbody>
             ${history.slice(0, 8).map((h, idx) => {
-              const passed = Number(h.score) >= Number(h.passScore || 0);
-              const wCnt = Array.isArray(h.wrongIds) ? h.wrongIds.length : 0;
+              const score = Number.isFinite(Number(h?.score)) ? Number(h.score) : 0;
+              const totalScore = Number.isFinite(Number(h?.totalScore)) ? Number(h.totalScore) : 0;
+              const passScore = Number.isFinite(Number(h?.passScore)) ? Number(h.passScore) : 0;
+              const correctCount = Number.isFinite(Number(h?.correctCount)) ? Math.max(0, Math.trunc(Number(h.correctCount))) : 0;
+              const totalCount = Number.isFinite(Number(h?.totalCount)) ? Math.max(0, Math.trunc(Number(h.totalCount))) : 0;
+              const passed = score >= passScore;
+              const wCnt = Array.isArray(h?.wrongIds) ? h.wrongIds.length : 0;
               return `
                 <tr>
-                  <td class="muted-text" style="font-size:0.76rem;">${escapeHtml(String(h.at || "").slice(5, 16) || "-")}</td>
-                  <td><strong>${h.score}</strong> / ${h.totalScore} <span class="qs-tag ${passed ? "qs-tag--ok" : "qs-tag--bad"}" style="font-size:0.7rem;">${passed ? "及格" : "未及格"}</span></td>
-                  <td style="font-size:0.78rem;">${h.correctCount}/${h.totalCount}</td>
+                  <td class="muted-text" style="font-size:0.76rem;">${escapeHtml(String(h?.at || "").slice(5, 16) || "-")}</td>
+                  <td><strong>${escapeHtml(String(score))}</strong> / ${escapeHtml(String(totalScore))} <span class="qs-tag ${passed ? "qs-tag--ok" : "qs-tag--bad"}" style="font-size:0.7rem;">${passed ? "及格" : "未及格"}</span></td>
+                  <td style="font-size:0.78rem;">${escapeHtml(String(correctCount))}/${escapeHtml(String(totalCount))}</td>
                   <td style="font-size:0.78rem;">${wCnt} 题</td>
                   <td>${wCnt ? `<button type="button" class="qs-btn qs-btn--soft qs-btn--sm js-mock-redo-wrong" data-hidx="${idx}">重做本次错题</button>` : '<span class="muted-text" style="font-size:0.74rem;">全对</span>'}</td>
                 </tr>`;

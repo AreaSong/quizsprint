@@ -193,15 +193,19 @@ export const buildImportPreviewHtml = ({ questions, errors }, dryMap, { filterMo
     })}</div>`;
   }
   const showErrors = filterMode === "all" || filterMode === "errors";
-  const errorHtml = showErrors && errors.length ? `<div class="import-err-stack">${errors.map((err) => `
-    <div class="import-err-card ${canJumpSource && err.lineStart ? "is-jumpable js-imp-jump-line" : ""}" ${err.lineStart ? `data-line-start="${err.lineStart}" data-line-end="${err.lineEnd || err.lineStart}" title="点击定位左侧对应行"` : ""}>
+  const errorHtml = showErrors && errors.length ? `<div class="import-err-stack">${errors.map((err) => {
+    const ls = Number.isInteger(Number(err.lineStart)) && Number(err.lineStart) > 0 ? Number(err.lineStart) : 0;
+    const le = Number.isInteger(Number(err.lineEnd)) && Number(err.lineEnd) >= ls ? Number(err.lineEnd) : ls;
+    return `
+    <div class="import-err-card ${canJumpSource && ls ? "is-jumpable js-imp-jump-line" : ""}" ${ls ? `data-line-start="${ls}" data-line-end="${le}" title="点击定位左侧对应行"` : ""}>
       <div class="row-gap" style="justify-content:space-between;gap:8px;">
-        <strong style="color:var(--bad);font-size:0.8125rem;">第 ${err.index} 块格式异常：${escapeHtml(err.message)}</strong>
-        ${canJumpSource && err.lineStart ? `<span class="import-err-jump">第 ${err.lineStart} 行 · 定位原文</span>` : ""}
+        <strong style="color:var(--bad);font-size:0.8125rem;">第 ${escapeHtml(String(err.index ?? ""))} 块格式异常：${escapeHtml(err.message)}</strong>
+        ${canJumpSource && ls ? `<span class="import-err-jump">第 ${ls} 行 · 定位原文</span>` : ""}
       </div>
       <div class="muted-text" style="font-size:0.75rem;margin-top:2px;">${escapeHtml(err.title)}</div>
     </div>
-  `).join("")}</div>` : "";
+  `;
+  }).join("")}</div>` : "";
   if (filterMode === "errors") return errorHtml || '<div class="muted-text" style="text-align:center;padding:32px 12px;">当前没有解析错误</div>';
 
   const entries = questions.map((q, idx) => ({ q, idx, dry: dryMap?.get(idx) || null }))

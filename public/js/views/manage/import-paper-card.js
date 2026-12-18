@@ -81,6 +81,8 @@ export const renderImportPaperCardHtml = ({ q, idx, dry }, canJumpSource = false
   const t = String(q.type);
   const ansList = (q.answers || []).map((a) => String(a).trim()).filter(Boolean);
   const dryMeta = dry ? DRY_TAG_META[dry.status] : null;
+  const lineStart = Number.isInteger(Number(q._lineStart)) && Number(q._lineStart) > 0 ? Number(q._lineStart) : 0;
+  const lineEnd = Number.isInteger(Number(q._lineEnd)) && Number(q._lineEnd) >= lineStart ? Number(q._lineEnd) : lineStart;
   const typeOptsHtml = Object.entries(TYPE_LABELS)
     .map(([k, lbl]) => `<option value="${k}" ${t === k ? "selected" : ""}>${lbl.replace("选择题", "").replace("交互实验题", "实验题")}</option>`)
     .join("");
@@ -99,7 +101,7 @@ export const renderImportPaperCardHtml = ({ q, idx, dry }, canJumpSource = false
           ${metaTags}
         </div>
         <div class="import-paper-acts">
-          ${canJumpSource && q._lineStart ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-imp-jump-line" data-line-start="${q._lineStart}" data-line-end="${q._lineEnd || q._lineStart}" title="在左侧原文中定位">定位</button>` : ""}
+          ${canJumpSource && lineStart ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-imp-jump-line" data-line-start="${lineStart}" data-line-end="${lineEnd}" title="在左侧原文中定位">定位</button>` : ""}
           <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-imp-edit" data-idx="${idx}" title="微调题干、答案或解析">编辑</button>
           <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-imp-drop" data-idx="${idx}" title="从本次导入剔除">剔除</button>
         </div>

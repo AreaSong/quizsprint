@@ -85,7 +85,8 @@ const renderExamItemHtml = (ex, isAdmin, viewMode) => {
   const tagsHtml = buildExamTagsHtml(ex, windowText);
   const enterCls = st.key === "live" ? "qs-btn--primary" : "qs-btn--secondary";
   const enterText = st.key === "ended" ? "查看考场" : "进入考场";
-  const specText = `${escapeHtml(ex.bankName)} · ${ex.questionCount} 题 · ${ex.durationMinutes} 分钟 · 满分 ${ex.totalScore || 100}（及格 ${ex.passScore}）· 已交卷 <span class="js-sub-cnt">${ex.submissionCount}</span> 人`;
+  const bankPrefix = ex.bankName ? `${escapeHtml(ex.bankName)} · ` : "";
+  const specText = `${bankPrefix}${ex.questionCount} 题 · ${ex.durationMinutes} 分钟 · 满分 ${ex.totalScore || 100}（及格 ${ex.passScore}）· 已交卷 <span class="js-sub-cnt">${ex.submissionCount}</span> 人`;
 
   if (viewMode === "list") {
     return `

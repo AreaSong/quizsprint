@@ -7,6 +7,24 @@
 ## [1.0.0-beta.1] - 2026-12-17 01:29:10
 
 ### 公测里程碑与版本阶段体系
+- **[2026-12-18 13:52:00] [仅管理] 第四批全栈安全收尾加固（出站有界流式读取、AI 流式预算/背压/并发控制、IP 情报统一出站防护、防 ReDoS、灾备目录绑定与凭据脱敏）**：
+  - [仅管理] **出站响应预算与 AI 流式背压/并发**：`outbound-http.mjs` 新增 `readBoundedBuffer`/`readBoundedJson` 有界流式读取；`ai.mjs` 为普通/流式响应补齐字节与单行长度上限；`ai-exam-routes.mjs` 为 SSE 流式对话新增单用户 3 路、实例 24 路在途并发上限与 `drain` 背压等待；`ip-intel.mjs` 全面接入 `outbound-http.mjs` 并移除明文 HTTP 回退源。
+  - [仅管理] **防 ReDoS、灾备安全与审计脱敏**：`user-batch.mjs` 批量编号解析先限长并改用线性尾部数字扫描消除正则回溯；`restore-attachments.mjs` 强制按固定附件桶白名单重新推导目录；`auto-backup.mjs` 与 `site-routes.mjs` 使用 `lstatSync` 拒绝符号链接并在热恢复读取前先校验 64 MiB 上限；`security-routes.mjs` 邀请码审计日志脱敏；`user-store.mjs` 均衡不存在账号的 `scrypt` 登录耗时；`security-ops.mjs` 2FA 基线统计排除冻结管理员。
+- **[2026-12-18 13:45:00] [仅管理] 第三批全栈安全加固（Cluster 密钥轮换与风控缓存跨进程同步、CSRF 收紧、邀请码原子扣减与高熵、冻结吊销统一与 Key/路由权限元数据收口）**：
+  - [仅管理] **Cluster 多核安全同步**：`cluster-ipc.mjs` 新增通用广播事件通道；`auth.mjs` 密钥轮换通过 IPC 广播并辅以验签失败节流重载兜底；`security-policy.mjs` 策略/IP 规则缓存失效跨进程广播，人工解锁基线持久化写入 `kv_store`。
+  - [仅管理] **CSRF、注册准入与账号吊销收口**：`security-guard.mjs` 收紧 CSRF 校验（校验完整协议与端口、覆盖旧版写接口、禁止携带 Cookie 时靠伪造认证头绕过）；注册流程补齐设备准入检查、邀请码 12 字节高熵与条件原子扣减（失败自动回滚建号）；`user-store.mjs` 单人冻结同步停用名下全部类型（含 `dev` 研发）API Key；`admin-crud-routes.mjs` 严格校验 `hideLeaderboard` 为布尔值。
+  - [仅管理] **权限目录与 Key 预览一致性**：`route-guards.mjs` 为 `requireCapabilityMw` 附加 `_qsCapability` 元数据，`lib/routes/index.mjs` 动态输出 `超管或 <capability>` 与守卫禁区标记，`previewKeyMatchedRoutes` 与 `POST /api/admin/scoped-keys/preview` 纳入实际守卫元数据排除超管独占及禁 Key 接口。
+- **[2026-12-18 13:38:00] [仅管理] 第二批全栈高危安全加固（在线考试完整性与防作弊：开考前脱敏、并发开考唯一性与租约原子校验、超时限考闭环、风控 fail-closed 与口令脱敏）**：
+  - [仅管理] **开考前脱敏与考试口令脱敏**：`GET /api/exams/:examId` 对非管理员考生剥离 `questionIds`、`questionScores`、`bankName` 与 `bankId`，并支持 `X-Exam-Code` 请求头传口令；前端 `exam-room-view.js` 同步移除 URL 查询参数中的 `code` 及本地草稿存储中的 `code`/`clientToken`。
+  - [仅管理] **并发开考唯一性与租约原子校验**：`security-schema.mjs` 新增 `exam_sessions(exam_id, student_key) WHERE status = 'active'` 条件唯一索引，`startExamSession` 纳入 `BEGIN IMMEDIATE` 写事务；`saveExamDraft` 与 `resolveAndValidateExamSession` 在 SQL 更新条件中原子校验 `status = 'active'` 与 `client_token`，拦截旧终端延迟写入。
+  - [仅管理] **超时限考与宽限期冻结**：`checkExamEligibility` 将已过期 `exam_sessions` 计入限考已用次数；超过 `expires_at` 进入宽限期后禁止草稿修改答案，交卷强制按过期前冻结草稿判分。
+  - [仅管理] **考试风控 fail-closed、极速高分与性能/隐私收口**：`exam-security.mjs` 在安全配置/租约/设备锁/活跃会话锁读取异常时改为 fail-closed 拦截；交卷补传可信 `exam.totalScore` 修复极速高分识别；同 IP 交卷风控改为单次 `COUNT(DISTINCT)` 消除平方级历史行回写；`GET /api/exams/:examId/submissions` 对无 `users:pii` 权限的分层 API Key 自动裁剪 IP 与设备画像字段。
+- **[2026-12-18 13:30:00] [仅管理] 第一批全栈高危安全加固（P0/P1 封堵：首装部署凭据校验、API Key 会话隔离、AI 内网 SSRF 收紧、原型污染/HTML 注入修复、TOTP 防重放与口令限流前置）**：
+  - [仅管理] **首装初始化凭据校验与启动口令脱敏**：`completeInitialSetup` 新增部署凭据校验（优先 `SETUP_TOKEN` / 显式 `ADMIN_PASSWORD`，否则自动生成 `0600` 权限的 `data/.setup-token` 并在初始化后销毁），并在 `BEGIN IMMEDIATE` 写事务内原子完成首个超管创建与 `initial_setup_done` 锁定；`server.mjs` / `cluster.mjs` 禁止将随机兜底管理密码明文打印到 stdout，改写入 `0600` 受保护文件 `data/.admin-password`。
+  - [仅管理] **彻底阻断 API Key 升级为完整登录 Cookie**：`ensureTrackedSession` 入口无条件拦截 `_qsApiKey` / `_qsApiKeyUser` 身份，杜绝个人只读 PAT 或分级 Key 触发历史 Cookie 升级并创建 `user_sessions` / 下发 `Set-Cookie`。
+  - [仅管理] **收紧内网 AI SSRF 边界**：`ai-exam-routes.mjs` 将 `allowPrivate` 由逻辑或收紧为 `isAdminRequest(...) && process.env.ALLOW_LOCAL_AI === "1"`，普通用户即使在开启内网开关时也严格禁止访问私网 AI 地址。
+  - [仅管理] **修复待办活动字典原型污染与两处 HTML 注入**：`todo-meta-store.mjs` 统一改用 `Object.create(null)` 字典、拦截 `__proto__`/`constructor`/`prototype` 并用 `Object.hasOwn` 读写；题库导入预览（`import-paper-card.js` / `import-helpers.js` / `import-view.js`）严格校验正整数行号并剥离外部 JSON 内部字段；模拟考试历史（`progress-guard.mjs` + `practice-exam.js`）实现服务端白名单净化与前端有限数值转义兜底。
+  - [仅管理] **TOTP 一次性消费防重放与口令限流前置**：`users` 表新增 `totp_last_step` 列，`totp.mjs` 新增 `consumeUserTotpCode` 通过条件 `UPDATE` 原子消费时间步，登录/启用/关闭 2FA 全面防重放；`http-guard.mjs` 新增 `verifyProtectedSecret` 并在题库密码、考试口令与旧版兼容路由 6 处入口统一改为“先查限流阈值再比对口令”。
 - **[2026-12-17 14:22:00] [仅管理] 宿主机 ≥5% 强制安全冗余保护、压测独立看门狗熔断与小内存云主机防卡死自适应**：
   - [仅管理] **主进程独立实时看门狗与 ≥5% 冗余硬红线**：`bench-runner.mjs` 与 `scripts/load-test.mjs` 新增 `--reserve-pct` 宿主机安全冗余参数（最低锁死 `5%`，工作台可调 `5%~30%`）；启动前若整机内存已触及安全上限直接拒绝启动，压测期间主进程每 1.5 秒独立巡检真实可用内存与整机 CPU，连续突破 `100% - reservePct`（默认 `95%`）立即紧急中止压测子进程并补发 `SIGKILL` 兜底，根治低配云主机内存打满引发 Swap 磁盘读 IOPS 飙升假死问题。
   - [仅管理] **小内存多核主机自适应降档**：`cluster.mjs` 自动启动 Worker 数综合核心数与总内存 95% 预算；`scripts/load-test.mjs` 按当前真实可用内存动态限制隔离集群进程数、发压线程数与起跳并发，防止同机叠两套多核集群爆内存。

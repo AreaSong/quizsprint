@@ -191,7 +191,8 @@ export const maybeOpenSetupWizard = (info, onCompleted) => {
       </div>
       <form id="setup-form" class="stack-form">
         <div class="modal-body stack-form">
-          <p class="muted-text" style="margin:0;">检测到当前系统尚未创建管理员账号，请设置站点名称并创建首个管理员账号（无需再查看终端临时密码）。</p>
+          <p class="muted-text" style="margin:0;">检测到当前系统尚未创建管理员账号，请填写部署凭据（环境变量 <code>SETUP_TOKEN</code> / <code>ADMIN_PASSWORD</code> 或服务器数据目录下的 <code>.setup-token</code> 内容）并创建首个管理员账号。</p>
+          <label><span>部署初始化凭据</span><input id="st-setup-token" type="password" required placeholder="输入 SETUP_TOKEN / ADMIN_PASSWORD 或 .setup-token 内容"></label>
           <label><span>站点名称</span><input id="st-site-name" value="${escapeHtml(info.siteConfig?.siteName || "QuizSprint")}" required></label>
           <label><span>管理员用户名（2-24位）</span><input id="st-admin-user" value="admin" required></label>
           <label><span>管理员昵称</span><input id="st-admin-nick" value="管理员" required></label>
@@ -211,6 +212,7 @@ export const maybeOpenSetupWizard = (info, onCompleted) => {
       await apiRequest("/api/setup", {
         method: "POST",
         body: JSON.stringify({
+          setupToken: modal.querySelector("#st-setup-token").value.trim(),
           siteName: modal.querySelector("#st-site-name").value.trim(),
           username: modal.querySelector("#st-admin-user").value.trim(),
           nickname: modal.querySelector("#st-admin-nick").value.trim(),

@@ -78,11 +78,12 @@ test("验收回归：超管接口对未登录返回 401，对已登录非超管�
     });
     await waitForHttp(`${baseUrl}/health?probe=1`);
 
-    // 0. 首装创建超管并建一名普通学员
+    // 0. 首装创建超管并建一名普通学员（使用服务器自动生成的 .setup-token）
+    const setupToken = fs.readFileSync(path.join(dir, ".setup-token"), "utf8").trim();
     const setupRes = await fetch(`${baseUrl}/api/setup`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username: "root_adm", password: "Admin@2026!Pass", nickname: "超管", siteName: "回归站" })
+      body: JSON.stringify({ setupToken, username: "root_adm", password: "Admin@2026!Pass", nickname: "超管", siteName: "回归站" })
     });
     assert.equal(setupRes.status, 200);
     const admCookie = (setupRes.headers.getSetCookie?.() || []).map((c) => c.split(";")[0]).join("; ");

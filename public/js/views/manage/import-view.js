@@ -183,7 +183,10 @@ export const renderImportView = (container, ctx) => {
         items.forEach((it, i) => {
           if (!String(it?.title || it?.question || "").trim() || !(Array.isArray(it?.answers) ? it.answers.length : it?.answer)) {
             errs.push({ index: i + 1, title: it?.title || `第 ${i + 1} 项`, message: "缺少题干或答案" });
-          } else valid.push(it);
+          } else {
+            const { _lineStart, _lineEnd, ...cleanItem } = it && typeof it === "object" ? it : {};
+            valid.push(cleanItem);
+          }
         });
         renderPreview({ questions: valid, errors: errs }, { meta: { label: file.name, images: 0 } });
         showToast(`已从 JSON 解析 ${valid.length} 题${errs.length ? `（跳过异常 ${errs.length} 项）` : ""}`, "ok");

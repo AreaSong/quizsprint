@@ -22,6 +22,7 @@ import { recoverInterruptedRestore } from "./lib/services/db-restore.mjs";
 import { startRemoteTodoSyncScheduler } from "./lib/services/remote-dev-proxy.mjs";
 import { startUpdateProbeScheduler } from "./lib/services/system-updater.mjs";
 import { createExamStore } from "./lib/stores/exam-store.mjs";
+import { ensureSetupToken, writeGeneratedAdminPasswordFile } from "./lib/stores/site-store.mjs";
 import { createStore } from "./lib/stores/store.mjs";
 import { createUserStore } from "./lib/stores/user-store.mjs";
 
@@ -56,6 +57,8 @@ if (workerCount <= 1) {
   createStore(DATA_DIR);
   createUserStore(DATA_DIR);
   createExamStore(DATA_DIR);
+  const setupTokenPath = ensureSetupToken(DATA_DIR);
+  const generatedPwdFile = hadExplicitPwd ? null : writeGeneratedAdminPasswordFile(DATA_DIR, sharedAdminPwd);
   closeAllDbs();
 
   const workerEnv = {
@@ -115,8 +118,14 @@ if (workerCount <= 1) {
         onlinePrinted = true;
         console.log(`QuizSprint v${APP_VERSION} 多核集群已启动：http://${HOST}:${PORT}（${workerCount} 核并行 Worker · 线程池 ${process.env.UV_THREADPOOL_SIZE || 4}）`);
         console.log(`数据目录：${DATA_DIR}`);
-        if (!hadExplicitPwd) console.log(`未设置 ADMIN_PASSWORD，本次集群统一管理密码为：${sharedAdminPwd}`);
-        else console.log("已启用环境变量 ADMIN_PASSWORD 管理鉴权");
+        if (setupTokenPath) {
+          console.log(`检测到空库待初始化，一次性部署凭据已写入受保护文件：${setupTokenPath}（0600 权限，完成初始化后自动销毁）`);
+        }
+        if (!hadExplicitPwd) {
+          console.log(`未设置 ADMIN_PASSWORD，本次集群统一兜底管理密码已写入受保护文件：${generatedPwdFile}（0600 权限，禁止在日志中明文输出）`);
+        } else {
+          console.log("已启用环境变量 ADMIN_PASSWORD 管理鉴权");
+        }
       }
     });
   };

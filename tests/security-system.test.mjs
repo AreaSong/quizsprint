@@ -267,20 +267,26 @@ test("多邀请码绑班、密码强度、2FA TOTP 与考试 IP/设备限制及�
     const setup2fa = await call("POST", "/api/admin/2fa/setup", {}, { admin: true, cookie: admCookie });
     assert.equal(setup2fa.status, 200);
     assert.ok(setup2fa.payload.secret.length >= 16);
-    const validCode = generateTotpCode(setup2fa.payload.secret);
-    const conf2fa = await call("POST", "/api/admin/2fa/confirm", { code: validCode }, { admin: true, cookie: admCookie });
+    const nowMs = Date.now();
+    const codePrev = generateTotpCode(setup2fa.payload.secret, { timeMs: nowMs - 30_000 });
+    const codeCurr = generateTotpCode(setup2fa.payload.secret, { timeMs: nowMs });
+    const codeNext = generateTotpCode(setup2fa.payload.secret, { timeMs: nowMs + 30_000 });
+    const conf2fa = await call("POST", "/api/admin/2fa/confirm", { code: codePrev }, { admin: true, cookie: admCookie });
     assert.equal(conf2fa.status, 200);
 
     const noCodeLogin = await call("POST", "/api/user/login", { username: "adm2fa", password: "Admin123" });
     assert.equal(noCodeLogin.status, 401);
     assert.equal(noCodeLogin.payload.needTotp, true);
 
-    const okCodeLogin = await call("POST", "/api/user/login", { username: "adm2fa", password: "Admin123", totpCode: validCode });
+    const replayLogin = await call("POST", "/api/user/login", { username: "adm2fa", password: "Admin123", totpCode: codePrev });
+    assert.equal(replayLogin.status, 401);
+
+    const okCodeLogin = await call("POST", "/api/user/login", { username: "adm2fa", password: "Admin123", totpCode: codeCurr });
     assert.equal(okCodeLogin.status, 200);
 
     const dis2faNoCode = await call("DELETE", "/api/admin/2fa", null, { admin: true, cookie: admCookie });
     assert.equal(dis2faNoCode.status, 400);
-    const dis2fa = await call("DELETE", "/api/admin/2fa", { code: validCode }, { admin: true, cookie: admCookie });
+    const dis2fa = await call("DELETE", "/api/admin/2fa", { code: codeNext }, { admin: true, cookie: admCookie });
     assert.equal(dis2fa.status, 200);
 
     // 3. 考试限定 IP 网段 + 仅限 PC + 交卷同 IP 多人预警

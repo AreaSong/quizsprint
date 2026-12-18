@@ -158,16 +158,17 @@ test("组织权限继承、进度 HMAC 防跨号与防篡改、AI/重置/匿名/
     const secret = setup2fa.json.secret;
     assert.ok(secret && setup2fa.json.otpauthUri.startsWith("otpauth://totp/"));
 
-    assert.equal((await req("POST", "/api/user/2fa/confirm", { code: generateTotpCode(secret) }, { cookie: cookieA })).status, 200);
+    const nowMs = Date.now();
+    assert.equal((await req("POST", "/api/user/2fa/confirm", { code: generateTotpCode(secret, { timeMs: nowMs - 30_000 }) }, { cookie: cookieA })).status, 200);
 
     const loginNoCode = await req("POST", "/api/user/login", { username: "stu_a", password: "Password123!" });
     assert.equal(loginNoCode.status, 401);
     assert.equal(loginNoCode.json.needTotp, true);
-    assert.equal((await req("POST", "/api/user/login", { username: "stu_a", password: "Password123!", totpCode: generateTotpCode(secret) })).status, 200);
+    assert.equal((await req("POST", "/api/user/login", { username: "stu_a", password: "Password123!", totpCode: generateTotpCode(secret, { timeMs: nowMs }) })).status, 200);
 
     saveOrgPolicyOverride(tmpDir, cls.id, { allowUser2fa: false });
     assert.equal((await req("POST", "/api/user/2fa/setup", {}, { cookie: cookieB })).status, 403);
-    assert.equal((await req("DELETE", "/api/user/2fa", { code: generateTotpCode(secret) }, { cookie: cookieA })).status, 200);
+    assert.equal((await req("DELETE", "/api/user/2fa", { code: generateTotpCode(secret, { timeMs: nowMs + 30_000 }) }, { cookie: cookieA })).status, 200);
 
     // 删除组织自动级联清理策略覆写
     deleteOrgUnit(tmpDir, cls.id);

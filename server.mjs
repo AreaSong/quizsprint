@@ -2,6 +2,7 @@ import "./lib/core/load-env.mjs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { pickLocalAiConfig } from "./lib/services/ai.mjs";
 import { enforceLayeredApiKey } from "./lib/services/api-key-guard.mjs";
 import { recordAuditLog } from "./lib/services/audit.mjs";
 import {
@@ -28,7 +29,7 @@ import { resolveScopedApiKeyFromReq } from "./lib/stores/scoped-key-store.mjs";
 import { enforceRequestSecurity } from "./lib/services/security-guard.mjs";
 import { enforceActiveExamLock } from "./lib/services/exam-security.mjs";
 import { getSecurityPolicy, notifySecurityWebhook } from "./lib/services/security-policy.mjs";
-import { getSiteConfig } from "./lib/stores/site-store.mjs";
+import { ensureSetupToken, getSiteConfig, writeGeneratedAdminPasswordFile } from "./lib/stores/site-store.mjs";
 import { createStaticFileHandler } from "./lib/core/static-server.mjs";
 import { createStore } from "./lib/stores/store.mjs";
 import { startUpdateProbeScheduler } from "./lib/services/system-updater.mjs";
@@ -176,6 +177,7 @@ const handleApi = async (req, res, url) => {
   const apiCtx = {
     store, userStore, examStore, uploadsDir: UPLOADS_DIR, dataDir: DATA_DIR, repoDir: __dirname,
     template: TEMPLATE, readBody, readRawBody, sendJson, sendDownload, requireAdmin, requireGuestAllowed,
+    pickLocalAiConfig: (body) => pickLocalAiConfig(body, { allowPrivate: isAdminRequest(req, userStore.getApiKey(), userStore) && process.env.ALLOW_LOCAL_AI === "1" }),
     audit: createAuditLogger(req), onRequestRestart: scheduleGracefulRestart
   };
   if (await handleApiRoutes(req, res, url, apiCtx)) return;
@@ -297,8 +299,13 @@ server.listen(PORT, HOST, () => {
   if (workerMode) return;
   console.log(`QuizSprint v${APP_VERSION} 已启动：http://${HOST}:${PORT}`);
   console.log(`数据目录：${DATA_DIR}`);
+  const setupTokenPath = ensureSetupToken(DATA_DIR);
+  if (setupTokenPath) {
+    console.log(`检测到空库待初始化，一次性部署凭据已写入受保护文件：${setupTokenPath}（0600 权限，完成初始化后自动销毁）`);
+  }
   if (isUsingGeneratedPassword()) {
-    console.log(`未设置 ADMIN_PASSWORD，本次随机管理密码为：${getAdminPassword()}`);
+    const pwdFile = writeGeneratedAdminPasswordFile(DATA_DIR, getAdminPassword());
+    console.log(`未设置 ADMIN_PASSWORD，本次随机兜底管理密码已写入受保护文件：${pwdFile}（0600 权限，禁止在日志中明文输出）`);
   } else {
     console.log("已启用环境变量 ADMIN_PASSWORD 管理鉴权");
   }

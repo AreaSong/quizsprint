@@ -209,8 +209,9 @@ const run = async () => {
   let chromeProc = null;
 
   try {
+    const e2eSetupToken = "e2e-setup-token-smoke-2026";
     serverProc = spawn(process.execPath, ["server.mjs"], {
-      env: { ...process.env, PORT: String(appPort), DATA_DIR: tmpDataDir, TZ: "Asia/Shanghai", NODE_ENV: "test" },
+      env: { ...process.env, PORT: String(appPort), DATA_DIR: tmpDataDir, SETUP_TOKEN: e2eSetupToken, TZ: "Asia/Shanghai", NODE_ENV: "test" },
       stdio: ["ignore", "pipe", "pipe"]
     });
     const baseUrl = `http://127.0.0.1:${appPort}`;
@@ -235,7 +236,7 @@ const run = async () => {
       const r = await fetch("/api/setup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: "e2e_admin", password: "pw123456", nickname: "测试超管", siteName: "QuizSprint E2E" })
+        body: JSON.stringify({ setupToken: ${JSON.stringify(e2eSetupToken)}, username: "e2e_admin", password: "pw123456", nickname: "测试超管", siteName: "QuizSprint E2E" })
       });
       if (!r.ok) throw new Error("Setup failed");
       location.hash = "#users";
