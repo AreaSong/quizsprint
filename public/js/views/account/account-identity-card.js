@@ -17,38 +17,25 @@ export const renderIdentitySectionHtml = (user, ctx = {}) => {
   const canEditStu = Boolean(!stuNo || ctx.isAdmin);
   return `
     <div class="acct-section" id="acct-identity-section">
-      <span class="acct-group-lbl">身份标识与组织接入</span>
+      <span class="acct-group-lbl">班级与课程</span>
       <div class="acct-row">
         <div class="acct-row-text">
-          <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-            <strong>账号唯一 ID</strong>
-            <code>${escapeHtml(user.id || "-")}</code>
-          </div>
-          <span class="muted-text">全站永久唯一身份主键，遇到账号排障、换绑或权限核对时可直接复制发给管理员。</span>
+          <strong>加入班级 / 课程</strong>
+          <span class="muted-text">凭邀请码加入班级、单独选修课程，或申请组织管理权限。</span>
         </div>
         <div class="acct-row-ctrl">
-          <button type="button" id="acct-copy-uid" class="qs-btn qs-btn--ghost qs-btn--sm" data-uid="${escapeHtml(user.id || "")}">复制 ID</button>
+          <button type="button" id="acct-redeem-invite" class="qs-btn qs-btn--secondary qs-btn--sm">输入邀请码</button>
         </div>
       </div>
       <div class="acct-row">
         <div class="acct-row-text">
           <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
             <strong>学号 / 工号</strong>
-            ${stuNo ? `<code>${escapeHtml(stuNo)}</code><span class="qs-tag qs-tag--ok">已绑定</span>` : '<span class="qs-tag">未绑定</span>'}
+            ${stuNo ? `<code>${escapeHtml(stuNo)}</code>` : '<span class="muted-text" style="font-size:0.78rem;">选填（仅校内成绩核验需要）</span>'}
           </div>
-          <span class="muted-text">${stuNo ? "已与本账号锁定绑定，用于班级花名册核验与成绩对齐；如需修正请联系管理员。" : "自助注册或第三方登录账号可在此补填学校学号/工号（绑定后自动锁定防误改）。"}</span>
         </div>
         <div class="acct-row-ctrl">
-          ${canEditStu ? `<button type="button" id="acct-bind-stuno" class="qs-btn qs-btn--secondary qs-btn--sm">${stuNo ? "修改" : "绑定学号"}</button>` : ""}
-        </div>
-      </div>
-      <div class="acct-row">
-        <div class="acct-row-text">
-          <strong>使用邀请码加入班级 / 课程 / 申请管理权限</strong>
-          <span class="muted-text">输入万能邀请码即可自助入班或单独加入指定课程；管理权限码与跨班申请需管理员审批生效。</span>
-        </div>
-        <div class="acct-row-ctrl">
-          <button type="button" id="acct-redeem-invite" class="qs-btn qs-btn--secondary qs-btn--sm">输入邀请码</button>
+          ${canEditStu ? `<button type="button" id="acct-bind-stuno" class="qs-btn qs-btn--ghost qs-btn--sm">${stuNo ? "修改" : "绑定"}</button>` : '<span class="qs-tag qs-tag--ok">已锁定</span>'}
         </div>
       </div>
       <div id="acct-courses-slot"></div>
@@ -225,13 +212,6 @@ export const bindIdentitySection = (container, user, ctx, signal) => {
       });
     } catch { /* ignore */ }
   };
-
-  container.querySelector("#acct-copy-uid")?.addEventListener("click", (e) => {
-    const uid = e.currentTarget.dataset.uid || "";
-    navigator.clipboard?.writeText(uid)
-      .then(() => showToast("账号 ID 已复制", "ok"))
-      .catch(() => showToast("复制失败，请手动选中复制", "bad"));
-  }, { signal });
 
   container.querySelector("#acct-bind-stuno")?.addEventListener("click", async () => {
     const form = await openFormDialog({

@@ -173,6 +173,7 @@ export const mountOrgPanel = async (host, { onOrgChanged, signal, preloadedUnits
     const fields = [
       ...(typeOptions ? [{ name: "type", label: "节点类型", type: "select", value: typeOptions[0].value, options: typeOptions }] : []),
       { name: "name", label: "名称", required: true, placeholder: "如：计算机学院 / 软件工程 / 2024级 / 1班" },
+      { name: "code", label: "组织代码（选填，随时可修改，仅后台可见）", placeholder: "如：CS / SE / 2024 / 01" },
       { name: "sortOrder", label: "排序权重（数字越小越靠前）", type: "number", value: 0 }
     ];
     const form = await openFormDialog({ title, fields, submitText: "创建" });
@@ -180,7 +181,7 @@ export const mountOrgPanel = async (host, { onOrgChanged, signal, preloadedUnits
     try {
       await apiRequest("/api/admin/orgs", {
         method: "POST",
-        body: JSON.stringify({ name: form.name.trim(), type: form.type || type, parentId, sortOrder: Number(form.sortOrder || 0) })
+        body: JSON.stringify({ name: form.name.trim(), code: (form.code || "").trim(), type: form.type || type, parentId, sortOrder: Number(form.sortOrder || 0) })
       });
       showToast("组织节点已创建", "ok");
       await reload();
@@ -200,7 +201,7 @@ export const mountOrgPanel = async (host, { onOrgChanged, signal, preloadedUnits
         const form = await openFormDialog({
           title: `配置「${unit.name}」课程包`,
           description: "勾选后的课程将成为该组织/班级的专属课程（下属所有班级自动继承）；未绑定任何组织的课程默认全站公共。",
-          fields: [{ name: "subjectIds", label: "包含课程", type: "checkboxes", value: res.subjectIds || [], options: subs.map((s) => ({ value: s.id, label: s.name })) }],
+          fields: [{ name: "subjectIds", label: "包含课程", type: "checkboxes", value: res.subjectIds || [], options: subs.map((s) => ({ value: s.id, label: s.code ? `[${s.code}] ${s.name}` : s.name })) }],
           submitText: "保存课程包"
         });
         if (!form || signal?.aborted) return;
@@ -231,6 +232,7 @@ export const mountOrgPanel = async (host, { onOrgChanged, signal, preloadedUnits
       ];
       const fields = [
         { name: "name", label: "名称", value: unit.name, required: true },
+        { name: "code", label: "组织代码（选填，随时可修改，仅后台可见）", value: unit.code || "", placeholder: "如：CS / SE / 2024 / 01" },
         ...(unit.type !== "college" && parentOpts.length ? [{ name: "parentId", label: "所属上级", type: "select", value: unit.parentId || "", options: parentOpts }] : []),
         { name: "sortOrder", label: "排序权重", type: "number", value: unit.sortOrder || 0 }
       ];
@@ -241,6 +243,7 @@ export const mountOrgPanel = async (host, { onOrgChanged, signal, preloadedUnits
           method: "PUT",
           body: JSON.stringify({
             name: form.name.trim(),
+            code: (form.code || "").trim(),
             ...(form.parentId !== undefined ? { parentId: form.parentId } : {}),
             sortOrder: Number(form.sortOrder || 0)
           })

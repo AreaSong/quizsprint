@@ -18,7 +18,8 @@ export const openSubjectModal = async ({ subject = null, defaultTerm = "", onSav
     title: isEdit ? "编辑科目" : "新建科目",
     description: "按学期和科目归类理论、实践与真题题库，并支持配置考试日期倒计时。",
     fields: [
-      { name: "name", label: "科目名称", required: true, value: subject?.name || "", placeholder: "如：操作系统 / 软件工程" },
+      { name: "name", label: "科目 / 课程名称", required: true, value: subject?.name || "", placeholder: "如：操作系统 / 软件工程" },
+      { name: "code", label: "课程号（选填，随时可修改，仅后台治理与检索可见）", value: subject?.code || "", placeholder: "如：CS201 / SE302" },
       { name: "term", label: "所属学期 / 年份（可选）", value: subject ? subject.term : defaultTerm, placeholder: "如：2026 春 / 2025-2026 第一学期" },
       { name: "examDate", label: "考试日期（可选，用于倒计时）", type: "date", value: subject?.examDate || "" },
       { name: "description", label: "科目备注（可选）", value: subject?.description || "" }
@@ -32,6 +33,7 @@ export const openSubjectModal = async ({ subject = null, defaultTerm = "", onSav
       method: isEdit ? "PUT" : "POST",
       body: JSON.stringify({
         name: form.name.trim(),
+        code: (form.code || "").trim(),
         term: form.term.trim(),
         examDate: form.examDate.trim(),
         description: form.description.trim()
