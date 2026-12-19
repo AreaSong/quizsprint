@@ -2,7 +2,8 @@
  * 前端通行密钥（WebAuthn / Passkey）与第三方 OAuth 交互客户端。
  */
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
-import { openFormDialog } from "../../ui/dialog.js";
+import { createModalBackdrop, openConfirmDialog } from "../../ui/dialog.js";
+import { renderSegmentedHtml } from "../../ui/primitives.js";
 
 export const b64UrlToBytes = (b64url) => {
   const pad = "=".repeat((4 - (String(b64url || "").length % 4)) % 4);
@@ -141,6 +142,96 @@ export const renderOAuthButtonsHtml = (providers = []) => providers.map((p) => {
   </button>`;
 }).join("");
 
+const openOAuthOnboardingModal = ({ token, regMode, label, name, onAfterLogin }) => {
+  const allowCreate = regMode !== "closed";
+  let mode = allowCreate ? "bind" : "bind";
+  const ac = new AbortController();
+  const { backdrop, close } = createModalBackdrop({ onClose: () => ac.abort() });
+  const nameHint = name ? `（${escapeHtml(name)}）` : "";
+  const segHtml = allowCreate
+    ? renderSegmentedHtml({
+        items: [{ value: "bind", label: "绑定已有账号" }, { value: "create", label: "创建全新账号" }],
+        activeValue: "bind",
+        dataAttr: "oa-mode",
+        ariaLabel: "选择首次第三方登录方式"
+      })
+    : "";
+  backdrop.innerHTML = `
+    <div class="modal-card modal-shell modal-size-sm">
+      <div class="modal-head">
+        <h3>完成 ${escapeHtml(label)} 首次登录</h3>
+        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-modal-close>关闭</button>
+      </div>
+      <div class="modal-body stack-form" style="gap:12px;">
+        <p class="muted-text" style="margin:0;">已验证您的 ${escapeHtml(label)} 身份${nameHint}。${allowCreate ? "若已有学校/管理员分配的账号，建议直接绑定以免产生双号。" : "当前站点已关闭自主注册，请绑定已有本站账号。"}</p>
+        ${segHtml}
+        <form id="oa-onboard-form" class="stack-form" style="gap:10px;">
+          <div id="oa-bind-fields" class="stack-form" style="gap:10px;">
+            <label><span>已有用户名 / 学号</span><input id="oa-b-user" autocomplete="username" placeholder="输入学校或管理员分配的账号"></label>
+            <label><span>登录密码</span><input id="oa-b-pass" type="password" autocomplete="current-password" placeholder="输入该账号的登录密码"></label>
+            <label id="oa-b-totp-wrap" hidden><span>2FA 动态验证码（6 位）</span><input id="oa-b-totp" inputmode="numeric" maxlength="6" placeholder="请输入 6 位动态验证码"></label>
+          </div>
+          <div id="oa-create-fields" class="stack-form" style="gap:10px;" hidden>
+            <p class="muted-text" style="margin:0;">系统将为您自动生成新学员账号并绑定 ${escapeHtml(label)}，后续可在「账号安全」中补设本地密码。</p>
+            ${regMode === "invite" ? '<label><span>注册邀请码</span><input id="oa-c-invite" placeholder="请输入管理员提供的邀请码"></label>' : ""}
+          </div>
+          <div class="modal-actions" style="justify-content:flex-end;">
+            <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-modal-close>取消</button>
+            <button type="submit" id="oa-onboard-submit" class="qs-btn qs-btn--primary qs-btn--sm">绑定并登录</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  `;
+  const bindBox = backdrop.querySelector("#oa-bind-fields");
+  const createBox = backdrop.querySelector("#oa-create-fields");
+  const submitBtn = backdrop.querySelector("#oa-onboard-submit");
+  const syncMode = (next) => {
+    mode = next;
+    backdrop.querySelectorAll("[data-oa-mode]").forEach((b) => b.classList.toggle("is-active", b.dataset.oaMode === next));
+    if (bindBox) bindBox.hidden = next !== "bind";
+    if (createBox) createBox.hidden = next !== "create";
+    if (submitBtn) submitBtn.textContent = next === "bind" ? "绑定并登录" : "创建新账号并登录";
+  };
+  backdrop.querySelectorAll("[data-oa-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => syncMode(btn.dataset.oaMode), { signal: ac.signal });
+  });
+  backdrop.querySelector("#oa-onboard-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (submitBtn?.disabled) return;
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      if (mode === "bind") {
+        const username = backdrop.querySelector("#oa-b-user")?.value.trim() || "";
+        const password = backdrop.querySelector("#oa-b-pass")?.value || "";
+        const totpCode = backdrop.querySelector("#oa-b-totp")?.value.trim() || "";
+        if (!username || !password) throw new Error("请输入已有账号的用户名和密码");
+        await apiRequest("/api/auth/oauth/bind-existing", {
+          method: "POST",
+          body: JSON.stringify({ pendingToken: token, username, password, ...(totpCode ? { totpCode } : {}) })
+        });
+      } else {
+        const inviteCode = backdrop.querySelector("#oa-c-invite")?.value.trim() || "";
+        if (regMode === "invite" && !inviteCode) throw new Error("请输入注册邀请码");
+        await apiRequest("/api/auth/oauth/complete-register", {
+          method: "POST",
+          body: JSON.stringify({ pendingToken: token, inviteCode })
+        });
+      }
+      close();
+      if (typeof onAfterLogin === "function") await onAfterLogin();
+    } catch (err) {
+      if (err?.data?.needTotp) {
+        const tw = backdrop.querySelector("#oa-b-totp-wrap");
+        if (tw) { tw.hidden = false; backdrop.querySelector("#oa-b-totp")?.focus(); }
+      }
+      showToast(err.message || "操作失败", "bad");
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  }, { signal: ac.signal });
+};
+
 /** 解析并消费 OAuth 回调写回 URL hash 的结果参数 */
 export const consumeOAuthHashNotice = async ({ onAfterLogin } = {}) => {
   const rawHash = String(location.hash || "");
@@ -155,44 +246,41 @@ export const consumeOAuthHashNotice = async ({ onAfterLogin } = {}) => {
   const msg = params.get("msg") || "";
   const token = params.get("token") || "";
   const name = params.get("name") || "";
+  const regMode = params.get("regMode") || "open";
+  const srcUser = params.get("src") || "";
+  const banks = Number(params.get("banks") || 0);
+  const mastered = Number(params.get("mastered") || 0);
+  const notes = Number(params.get("notes") || 0);
 
-  params.delete("oauth");
-  params.delete("label");
-  params.delete("msg");
-  params.delete("token");
-  params.delete("name");
+  for (const k of ["oauth", "label", "msg", "token", "name", "regMode", "src", "banks", "mastered", "notes"]) params.delete(k);
   const nextQuery = params.toString();
   const nextHash = nextQuery ? `${baseHash}?${nextQuery}` : (baseHash || "#banks");
   history.replaceState(null, "", nextHash);
 
-  if (state === "ok") {
-    showToast(`${label}登录成功`, "ok");
+  if (state === "ok") return showToast(`${label}登录成功`, "ok");
+  if (state === "bound") return showToast(`已成功绑定 ${label}`, "ok");
+  if (state === "error") return showToast(msg || "第三方授权失败", "bad");
+  if (state === "onboarding" && token) {
+    openOAuthOnboardingModal({ token, regMode, label, name, onAfterLogin });
     return;
   }
-  if (state === "bound") {
-    showToast(`已成功绑定 ${label}`, "ok");
-    return;
-  }
-  if (state === "error") {
-    showToast(msg || "第三方授权失败", "bad");
-    return;
-  }
-  if (state === "invite" && token) {
-    const form = await openFormDialog({
-      title: `使用 ${label} 注册新账号`,
-      description: `已验证您的 ${label} 身份${name ? `（${name}）` : ""}。当前站点开启了邀请码注册，请输入邀请码完成建号并自动绑定：`,
-      fields: [{ name: "inviteCode", label: "注册邀请码", placeholder: "请输入管理员提供的邀请码", required: true }],
-      submitText: "完成注册并登录"
+  if (state === "merge" && token) {
+    const ok = await openConfirmDialog({
+      title: `将旧号合并至当前账号并换绑 ${label}`,
+      message: `检测到该 ${label} 此前绑定在账号「${srcUser || "旧账号"}」（含 ${banks} 个题库进度、${mastered} 道已掌握、${notes} 条笔记）。确认后将把旧号的学习进度、错题与笔记并入当前账号，把 ${label} 换绑过来并注销旧号。`,
+      confirmText: "确认合并并换绑",
+      danger: true
     });
-    if (!form?.inviteCode) return;
+    if (!ok) return;
     try {
-      await apiRequest("/api/auth/oauth/complete-register", {
+      const res = await apiRequest("/api/auth/oauth/confirm-merge", {
         method: "POST",
-        body: JSON.stringify({ pendingToken: token, inviteCode: form.inviteCode.trim() })
+        body: JSON.stringify({ mergeToken: token })
       });
+      showToast(`已成功换绑 ${label}，并合并 ${res.mergedBanks || 0} 个题库进度`, "ok");
       if (typeof onAfterLogin === "function") await onAfterLogin();
     } catch (err) {
-      showToast(err.message || "注册失败", "bad");
+      showToast(err.message || "合并失败", "bad");
     }
   }
 };

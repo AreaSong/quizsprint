@@ -7,6 +7,7 @@ import test from "node:test";
 import { closeAllDbs, getDb } from "../lib/core/db.mjs";
 import { createUserStore } from "../lib/stores/user-store.mjs";
 import {
+  adminForceUnbindAuthMethod,
   deleteUserOAuthBinding,
   deleteUserPasskey,
   getAuthMethodsAdminView,
@@ -17,16 +18,20 @@ import {
   renameUserPasskey,
   saveAuthMethodsConfig
 } from "../lib/stores/auth-methods-store.mjs";
+import { listUsersPaged } from "../lib/stores/user-batch.mjs";
 import { createInviteCode } from "../lib/stores/session-store.mjs";
 import {
   beginOAuthFlow,
   beginPasskeyLogin,
   beginPasskeyRegistration,
+  bindOAuthToExistingAccount,
   completeOAuthInviteRegister,
+  confirmOAuthAccountMerge,
   finishPasskeyLogin,
   finishPasskeyRegistration,
   handleOAuthCallback
 } from "../lib/services/auth-methods-service.mjs";
+import { buildUserCookie, createUserToken } from "../lib/services/auth.mjs";
 import { toBase64Url } from "../lib/services/webauthn.mjs";
 
 const makeTmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), "qs-auth-methods-"));
@@ -253,7 +258,7 @@ test("OAuth open/invite/closed flows, anti-lockout guard and first-time password
       };
     };
 
-    // A. 开放注册模式：自动建号并标记 hasPassword = false
+    // A. 开放注册模式：回调进入 onboarding 二选一引导 -> 选择创建新号并标记 hasPassword = false
     const start1 = await beginOAuthFlow(dir, req, { provider: "github", mode: "login" });
     assert.equal(start1.ok, true);
     const cb1 = await handleOAuthCallback(dir, req, userStore, {
@@ -262,11 +267,23 @@ test("OAuth open/invite/closed flows, anti-lockout guard and first-time password
       state: start1.state,
       httpFetch: mockGithubFetch("10001", "octocat", "章鱼猫")
     });
-    assert.equal(cb1.status, "logged_in");
-    assert.ok(cb1.setCookie);
+    assert.equal(cb1.status, "onboarding");
+    assert.equal(cb1.regMode, "open");
+    assert.ok(cb1.pendingToken);
+    const fin1 = completeOAuthInviteRegister(dir, req, userStore, { pendingToken: cb1.pendingToken });
+    assert.equal(fin1.ok, true);
+    assert.ok(fin1.setCookie);
     const createdUser = userStore.listUsers().find((u) => u.username === "octocat");
     assert.ok(createdUser);
     assert.equal(userStore.getUserById(createdUser.id).hasPassword, false);
+
+    // 验证多维联合反查（按账号 ID、第三方邮箱、第三方用户名、第三方 UID）与筛选
+    const db = getDb(dir);
+    assert.equal(listUsersPaged(db, { keyword: createdUser.id }).users[0]?.id, createdUser.id);
+    assert.equal(listUsersPaged(db, { keyword: "octocat@example.com" }).users[0]?.id, createdUser.id);
+    assert.equal(listUsersPaged(db, { keyword: "10001" }).users[0]?.id, createdUser.id);
+    const noPwdList = listUsersPaged(db, { authFilter: "no_password" });
+    assert.equal(noPwdList.users[0]?.authSummary?.oauthProviders?.[0], "github");
 
     // 防锁死校验：尚未设置本地密码时禁止解绑唯一的第三方登录
     const unbindBlocked = deleteUserOAuthBinding(dir, createdUser.id, "github");
@@ -280,7 +297,7 @@ test("OAuth open/invite/closed flows, anti-lockout guard and first-time password
     assert.equal(unbindOk.ok, true);
     assert.equal(listUserOAuthBindings(dir, createdUser.id).length, 0);
 
-    // B. 邀请码模式：先建邀请码再切模式，回调返回 need_invite，补填邀请码后自动入班建号
+    // B. 邀请码模式：先建邀请码再切模式，回调进入 onboarding(invite)，补填邀请码后自动入班建号
     const inv = createInviteCode(dir, { code: "INV2026", groupName: "软件2401", maxUses: 2 });
     assert.ok(inv.invite?.code);
     const policyRes = userStore.setRegistrationPolicy({ mode: "invite" });
@@ -292,7 +309,8 @@ test("OAuth open/invite/closed flows, anti-lockout guard and first-time password
       state: start2.state,
       httpFetch: mockGithubFetch("10002", "invite_stu", "邀请学员")
     });
-    assert.equal(cb2.status, "need_invite");
+    assert.equal(cb2.status, "onboarding");
+    assert.equal(cb2.regMode, "invite");
     assert.ok(cb2.pendingToken);
     const fin2 = completeOAuthInviteRegister(dir, req, userStore, {
       pendingToken: cb2.pendingToken,
@@ -301,17 +319,57 @@ test("OAuth open/invite/closed flows, anti-lockout guard and first-time password
     assert.equal(fin2.ok, true);
     assert.equal(fin2.user.groupName, "软件2401");
 
-    // C. 关闭注册模式：未绑定新用户被礼貌拒绝
+    // C. 关闭注册模式：回调进入 onboarding(closed)，不可新建号，但可直接选择绑定已有学校账号
     userStore.setRegistrationPolicy({ mode: "closed" });
+    const schoolAcc = userStore.register({ username: "2024001", password: "SchoolPwd123", nickname: "学校正式号" }).user;
     const start3 = await beginOAuthFlow(dir, req, { provider: "github", mode: "login" });
     const cb3 = await handleOAuthCallback(dir, req, userStore, {
       provider: "github",
       code: "code_3",
       state: start3.state,
-      httpFetch: mockGithubFetch("10003", "blocked_stu", "被拒学员")
+      httpFetch: mockGithubFetch("10003", "school_gh", "学校GitHub")
     });
-    assert.equal(cb3.status, "error");
-    assert.ok(cb3.msg.includes("已关闭自主注册"));
+    assert.equal(cb3.status, "onboarding");
+    assert.equal(cb3.regMode, "closed");
+    const blockedCreate = completeOAuthInviteRegister(dir, req, userStore, { pendingToken: cb3.pendingToken });
+    assert.ok(blockedCreate.error && blockedCreate.error.includes("已关闭自主注册"));
+    const bindExisting = await bindOAuthToExistingAccount(dir, req, userStore, {
+      pendingToken: cb3.pendingToken,
+      username: "2024001",
+      password: "SchoolPwd123"
+    });
+    assert.equal(bindExisting.ok, true);
+    assert.equal(bindExisting.user.id, schoolAcc.id);
+    assert.equal(listUserOAuthBindings(dir, schoolAcc.id).length, 1);
+
+    // D. 双号安全换绑 + 进度/笔记合并（把 fin2 的旧临时号合并进新学校号 targetStu）
+    const targetStu = userStore.register({ username: "2024002", password: "TargetPwd123", nickname: "正式学号2" }).user;
+    db.prepare("INSERT INTO user_progress (user_id, bank_id, data_json, mastered_count, wrong_count, notes_count, counts_synced, study_seconds, last_studied_at, updated_at) VALUES (?, 'b1', ?, 1, 1, 1, 1, 120, '2026-12-19', '2026-12-19')")
+      .run(fin2.user.id, JSON.stringify({ masteredIds: ["q1"], wrongIds: ["q2"], notes: { q1: "旧号笔记" }, studySeconds: 120 }));
+    const cookieHeader = buildUserCookie(createUserToken(targetStu), false, 3600_000).split(";")[0];
+    const reqTarget = { ...req, headers: { ...req.headers, cookie: cookieHeader } };
+    const startMerge = await beginOAuthFlow(dir, reqTarget, { provider: "github", mode: "bind", userId: targetStu.id });
+    const cbMerge = await handleOAuthCallback(dir, reqTarget, userStore, {
+      provider: "github",
+      code: "code_merge",
+      state: startMerge.state,
+      httpFetch: mockGithubFetch("10002", "invite_stu", "邀请学员")
+    });
+    assert.equal(cbMerge.status, "merge_offer");
+    assert.equal(cbMerge.sourceSummary.bankCount, 1);
+    const merged = confirmOAuthAccountMerge(dir, targetStu, { mergeToken: cbMerge.mergeToken });
+    assert.equal(merged.ok, true);
+    assert.equal(merged.mergedBanks, 1);
+    assert.equal(userStore.getUserById(fin2.user.id), null); // 旧号已清理
+    assert.equal(listUserOAuthBindings(dir, targetStu.id)[0]?.providerUid, "10002");
+    const targetProg = userStore.loadProgress(targetStu.id);
+    assert.deepEqual(targetProg.banks.b1.masteredIds, ["q1"]);
+    assert.equal(targetProg.banks.b1.notes.q1, "旧号笔记");
+
+    // E. 超管强制解绑
+    const forceRes = adminForceUnbindAuthMethod(dir, targetStu.id, "oauth", "github");
+    assert.equal(forceRes.ok, true);
+    assert.equal(listUserOAuthBindings(dir, targetStu.id).length, 0);
   } finally {
     closeAllDbs();
     fs.rmSync(dir, { recursive: true, force: true });

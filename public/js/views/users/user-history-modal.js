@@ -32,14 +32,20 @@ export const openUserHistoryModal = async (user, { onChanged } = {}) => {
       backdrop.querySelector(".js-uh-close")?.addEventListener("click", close);
     }
     let data;
+    let authData = { hasPassword: true, passkeys: [], bindings: [] };
     try {
-      data = await apiRequest(`/api/admin/users/${encodeURIComponent(user.id)}/login-history`, { fresh: true });
+      [data, authData] = await Promise.all([
+        apiRequest(`/api/admin/users/${encodeURIComponent(user.id)}/login-history`, { fresh: true }),
+        apiRequest(`/api/admin/users/${encodeURIComponent(user.id)}/auth-methods`, { fresh: true }).catch(() => ({ hasPassword: true, passkeys: [], bindings: [] }))
+      ]);
     } catch (err) {
       const body = backdrop.querySelector(".modal-body");
       if (body) body.textContent = err.message;
       return;
     }
     const { logs = [], devices = [], sessions = [] } = data;
+    const passkeys = authData.passkeys || [];
+    const oauthBindings = authData.bindings || [];
     allRecords = [...sessions, ...logs];
     const me = getCloudUser();
     const isMe = Boolean(me && (me.id === user.id || me.username === user.username));
@@ -47,7 +53,7 @@ export const openUserHistoryModal = async (user, { onChanged } = {}) => {
         <div class="modal-head">
           <div>
             <h3 style="margin:0;">账号安全画像 · ${escapeHtml(user.nickname || user.username)} (<code>${escapeHtml(user.username)}</code>)</h3>
-            <div class="dev-meta-line">活跃会话 ${sessions.length} · 已登记设备 ${devices.length} · 近期登录记录 ${logs.length} 条</div>
+            <div class="dev-meta-line">ID: <code>${escapeHtml(user.id)}</code> · 活跃会话 ${sessions.length} · 通行密钥 ${passkeys.length} · 第三方 ${oauthBindings.length} · 登录记录 ${logs.length} 条</div>
           </div>
           <div class="row-gap" style="gap:6px;">
             <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-uh-relation" title="2跳反查该账号的关联设备、交叉账号与来源 IP">2跳关联反查</button>
@@ -74,6 +80,40 @@ export const openUserHistoryModal = async (user, { onChanged } = {}) => {
                       <td><button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-uh-kick-ses" data-sid="${escapeHtml(s.id)}" ${s.isCurrent ? 'disabled title="不能直接踢出当前本机会话"' : ""}>踢下线</button></td>
                     </tr>
                   `).join("") || '<tr><td colspan="5" class="muted-text">当前暂无活跃在线会话</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="sec-card">
+            <div class="sec-card-head">
+              <h3>已绑定登录方式（通行密钥 & 第三方 OAuth）</h3>
+              <div class="row-gap" style="gap:6px;">
+                ${authData.hasPassword === false ? '<span class="qs-tag qs-tag--warn">无本地密码</span>' : '<span class="qs-tag qs-tag--ok">已设本地密码</span>'}
+                <span class="qs-tag">${passkeys.length + oauthBindings.length} 项绑定</span>
+              </div>
+            </div>
+            <div class="table-wrap" style="max-height:170px;overflow-y:auto;">
+              <table class="data-table" style="margin-top:0;">
+                <thead><tr><th>类型</th><th>标识 / 名称</th><th>最近使用</th><th>操作</th></tr></thead>
+                <tbody>
+                  ${passkeys.map((pk) => `
+                    <tr>
+                      <td><span class="qs-tag qs-tag--ok">通行密钥</span></td>
+                      <td>${escapeHtml(pk.name || "通行密钥")} <code class="muted-text" style="font-size:0.72rem;">${escapeHtml(pk.id)}</code></td>
+                      <td class="muted-text">${escapeHtml(pk.lastUsedAt ? formatShanghaiDateTime(pk.lastUsedAt) : "尚未使用")}</td>
+                      <td><button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-uh-auth-unbind" data-kind="passkey" data-tid="${escapeHtml(pk.id)}" data-label="通行密钥「${escapeHtml(pk.name || "通行密钥")}」">强制解绑</button></td>
+                    </tr>
+                  `).join("")}
+                  ${oauthBindings.map((ob) => `
+                    <tr>
+                      <td><span class="qs-tag">${escapeHtml(ob.providerLabel || ob.provider)}</span></td>
+                      <td>${escapeHtml(ob.providerName || ob.providerUsername || "-")} ${ob.providerEmail ? `<span class="muted-text">(${escapeHtml(ob.providerEmail)})</span>` : ""} <code class="muted-text" style="font-size:0.72rem;">${escapeHtml(ob.providerUid)}</code></td>
+                      <td class="muted-text">${escapeHtml(ob.lastUsedAt ? formatShanghaiDateTime(ob.lastUsedAt) : "-")}</td>
+                      <td><button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-uh-auth-unbind" data-kind="oauth" data-tid="${escapeHtml(ob.provider)}" data-label="${escapeHtml(ob.providerLabel || ob.provider)}">强制解绑</button></td>
+                    </tr>
+                  `).join("")}
+                  ${(!passkeys.length && !oauthBindings.length) ? '<tr><td colspan="4" class="muted-text">尚未绑定通行密钥或第三方账号</td></tr>' : ""}
                 </tbody>
               </table>
             </div>
@@ -143,6 +183,21 @@ export const openUserHistoryModal = async (user, { onChanged } = {}) => {
       try {
         await apiRequest(`/api/admin/sessions/${encodeURIComponent(b.dataset.sid)}`, { method: "DELETE" });
         showToast("已强制下线该设备", "ok");
+        await onChanged?.();
+        await loadAndDraw();
+      } catch (err) { showToast(err.message, "bad"); }
+    }));
+    backdrop.querySelectorAll(".js-uh-auth-unbind").forEach((b) => b.addEventListener("click", async () => {
+      const ok = await openConfirmDialog({
+        title: "超管强制解绑登录方式",
+        message: `确定强制解除「${user.username}」的 ${b.dataset.label} 吗？若该账号未设本地密码，请记得同步为其重置密码。`,
+        confirmText: "确认解绑",
+        danger: true
+      });
+      if (!ok) return;
+      try {
+        await apiRequest(`/api/admin/users/${encodeURIComponent(user.id)}/auth-methods/${encodeURIComponent(b.dataset.kind)}/${encodeURIComponent(b.dataset.tid)}`, { method: "DELETE" });
+        showToast(`已强制解绑 ${b.dataset.label}`, "ok");
         await onChanged?.();
         await loadAndDraw();
       } catch (err) { showToast(err.message, "bad"); }

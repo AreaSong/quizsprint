@@ -53,7 +53,7 @@ export const renderUsersView = async (container, ctx) => {
   let totalMatched = 0;
   let totalPages = 1;
   let serverStats = { total: 0, adminCount: 0, studentCount: 0, disabledCount: 0 };
-  const state = { keyword: "", role: "", orgId: "", page: 1, pageSize: 30 };
+  const state = { keyword: "", role: "", auth: "", orgId: "", page: 1, pageSize: 30 };
   const selectedIds = new Set();
 
   const LEGACY_SEC_TABS = { logs: "logs", sessions: "sessions", security: "policy" };
@@ -68,6 +68,7 @@ export const renderUsersView = async (container, ctx) => {
   const buildUsersUrl = () => {
     const p = new URLSearchParams({ paged: "1", page: String(state.page), pageSize: String(state.pageSize) });
     if (state.role) p.set("role", state.role);
+    if (state.auth) p.set("auth", state.auth);
     if (state.orgId) p.set("orgId", state.orgId);
     if (state.keyword.trim()) p.set("kw", state.keyword.trim());
     return `/api/admin/users?${p.toString()}`;
@@ -251,6 +252,7 @@ export const renderUsersView = async (container, ctx) => {
     if (!signal.aborted) { accountsLoaded = true; syncOrgFilterMount(); syncRegChip(); renderListPart(); showToast("账号列表已刷新", "ok"); }
   }, { signal });
   stage.querySelector("#usr-role-filter")?.addEventListener("change", (e) => { state.role = e.target.value; state.page = 1; reloadList(); }, { signal });
+  stage.querySelector("#usr-auth-filter")?.addEventListener("change", (e) => { state.auth = e.target.value; state.page = 1; reloadList(); }, { signal });
   stage.querySelector("#usr-page-size")?.addEventListener("change", (e) => { state.pageSize = Number(e.target.value || 30); state.page = 1; reloadList(); }, { signal });
   const buildUserSuggestItems = () => {
     const out = [];

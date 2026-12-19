@@ -79,6 +79,7 @@ const AUDIT_ACTIONS = {
   "system.setup": ["初始化站点与超管", "ok"],
   "system.update": ["在线拉取代码更新", "warn"],
   "telemetry.clear": ["清空前端遥测缓冲", "danger"],
+  "user.auth_unbind": ["强制解绑账号登录方式", "warn"],
   "user.batch_create": ["批量创建账号", "ok"],
   "user.batch_delete": ["批量删除账号", "danger"],
   "user.batch_disable": ["批量冻结账号", "warn"],

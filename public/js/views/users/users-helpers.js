@@ -48,10 +48,11 @@ export const buildUsersShellHtml = (regPolicy, isSuperAdmin, activeTab = "accoun
     <div id="usr-tab-accounts" class="users-tab-pane" ${activeTab === "accounts" ? "" : "hidden"}>
       <div class="users-filter-row">
         ${isSuperAdmin ? '<select id="usr-role-filter" class="manage-select-sm" aria-label="按角色筛选"><option value="">全部角色</option><option value="student">学员</option><option value="admin">超管</option></select>' : ""}
+        ${isSuperAdmin ? '<select id="usr-auth-filter" class="manage-select-sm" aria-label="按登录方式筛选"><option value="">全部登录方式</option><option value="passkey">已绑通行密钥</option><option value="oauth">已绑第三方</option><option value="no_password">无本地密码</option><option value="github">GitHub</option><option value="microsoft">Microsoft</option><option value="qq">QQ</option><option value="oidc">通用 OIDC</option></select>' : ""}
         <div id="usr-org-filter" class="users-org-filter"></div>
         <div class="search-input-wrap manage-search-wrap">
           <span class="search-input-ico">${iconSvg("search", 15)}</span>
-          <input id="usr-kw" type="search" autocomplete="off" placeholder="搜用户名、昵称或组织班级...">
+          <input id="usr-kw" type="search" autocomplete="off" placeholder="搜账号 ID、用户名、昵称、班级或第三方邮箱...">
           <kbd class="search-kbd-hint" title="按 / 快速聚焦，Esc 清空">/</kbd>
         </div>
         ${isSuperAdmin ? `<div id="usr-reg-chip-wrap">${buildRegGateChipHtml(regPolicy)}</div>` : ""}
@@ -133,6 +134,18 @@ export const buildLastLoginHtml = (ll, isSuperAdmin = false) => {
   `;
 };
 
+const OA_SHORT = { qq: "QQ", github: "GH", microsoft: "MS", oidc: "SSO" };
+const buildAuthSummaryTagsHtml = (sum) => {
+  if (!sum) return "";
+  const tags = [];
+  if (sum.passkeyCount > 0) tags.push(`<span class="qs-tag qs-tag--ok" title="已绑定 ${sum.passkeyCount} 台通行密钥设备">PK×${sum.passkeyCount}</span>`);
+  for (const p of sum.oauthProviders || []) {
+    tags.push(`<span class="qs-tag" title="已绑定 ${escapeHtml(p)} 第三方登录">${escapeHtml(OA_SHORT[p] || p)}</span>`);
+  }
+  if (sum.hasPassword === false) tags.push('<span class="qs-tag qs-tag--warn" title="尚未设置本地密码">无密码</span>');
+  return tags.join("");
+};
+
 export const buildUsersRowsHtml = (pageUsers, me, selectedIds, isSuperAdmin) => {
   if (!pageUsers.length) return '<tr><td colspan="7" class="muted-text" style="text-align:center;padding:28px;">没有匹配的账号</td></tr>';
   return pageUsers.map((u) => {
@@ -162,9 +175,10 @@ export const buildUsersRowsHtml = (pageUsers, me, selectedIds, isSuperAdmin) => 
         <td data-label="选择">${renderCheckboxHtml({ bare: true, inputClass: "manage-chk js-usr-chk", value: u.id, checked: selectedIds.has(u.id), ariaLabel: `选择用户 ${u.username || u.nickname || ""}` })}</td>
         <td data-label="用户名">
           <div class="row-gap" style="gap:5px;flex-wrap:wrap;">
-            <code>${escapeHtml(u.username)}</code>
+            <code title="内部唯一 ID：${escapeHtml(u.id)}">${escapeHtml(u.username)}</code>
             ${isMe ? '<span class="qs-tag">当前</span>' : ""}
             ${u.totpEnabled ? '<span class="qs-tag qs-tag--ok">2FA</span>' : ""}
+            ${buildAuthSummaryTagsHtml(u.authSummary)}
             ${u.mustChangePassword ? '<span class="qs-tag qs-tag--warn">待改密</span>' : ""}
             ${u.lockedUntil ? '<span class="qs-tag qs-tag--bad">已锁定</span>' : ""}
             ${u.disabled ? '<span class="qs-tag qs-tag--bad">已冻结</span>' : ""}
