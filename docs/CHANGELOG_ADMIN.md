@@ -7,6 +7,10 @@
 ## [1.0.0-beta.1] - 2026-12-17 01:29:10
 
 ### 公测里程碑与版本阶段体系
+- **[2026-12-19 14:35:00] 身份三字段（ID / 用户名 / 独立学号）、万能邀请码、双向权限审批与班级/课程选修体系（一二期完整落地）**：
+  - **独立学号字段与多维反查**：`security-schema.mjs` 新增 `users.student_no`（条件唯一索引）、`invite_codes` 万能能力列（`grant_role` / `require_approval` / `subject_ids_json` / `created_by`）、`org_permission_requests` 双向审批表及 `org_subjects` / `user_subjects` 课程权限表；`user-batch.mjs` 支持按学号精确/模糊反查并在删号时级联清理审批单与选课记录。
+  - **双向安全确认与班级课程包继承**：`invite-workflow-store.mjs`、`course-access-store.mjs` 与 `invite-workflow-routes.mjs`（12 条路由，同步 `route-catalog.mjs` 与 `org.manager_invite` / `org.request_review` / `org.subjects_update` 审计词典）实现：管理员定向邀请需受邀人同意生效；管理权限邀请码强制走管理员审批生效；组织/班级绑定专属课程包后下属自动继承（未绑组织课程默认全站公共），并支持纯课程邀请码独立选修及自助退班/退课（绝不删除历史刷题数据）；`bootstrap.mjs`、`core-routes.mjs` 与 `extra-routes.mjs` 全面接入课程与题库可见性过滤。
+  - **前后端界面与回归**：个人中心新增 `account-identity-card.js`（账号 ID 一键复制、学号绑定锁定、老号输入万能邀请码、我的班级/课程退班退课与待确认管理邀请卡片）；后台「组织架构」新增「课程包」配置，「邀请码与门禁」支持选择课程包/用途并内嵌 `invite-approvals-card.js` 待审批队列与定向邀请；`tests/invite-workflow.test.mjs` 覆盖一二期全链路回归。
 - **[2026-12-19 01:10:32] 多登录方式体系上线：零依赖 WebAuthn 通行密钥（Passkey）与 QQ / GitHub / Microsoft / 通用 OIDC 可视化配置**：
   - **数据存储与防锁死**：`security-schema.mjs` 新增 `user_passkeys`、`user_oauth_identities`、`auth_challenges` 三张表及 `users.has_password` 列；`user-store.mjs` 与 `user-batch.mjs` 删除用户时同步级联清理通行密钥与 OAuth 绑定，无本地密码账号支持免原密码首次设密；`auth-methods-store.mjs` 使用独立主密钥（`kv_store.auth_methods_enc_key` / `AUTH_METHODS_ENC_KEY`）执行 AES-256-GCM 密钥加密存库并实现防锁死校验。
   - **零依赖 WebAuthn 与 OAuth 2.0 / OIDC 引擎**：`webauthn.mjs` 基于 `node:crypto` 实现 CBOR 解码、ES256/RS256/EdDSA COSE 公钥转 SPKI PEM 验签与 `signCount` 防重放；`oauth-providers.mjs` 内置 QQ、GitHub、Microsoft（PKCE S256）与通用 OIDC（支持 `.well-known/openid-configuration` 自动发现），全部出站请求走 `outbound-http.mjs`；`auth-methods-service.mjs` 复用现有设备锁、IP 策略、登录日志与会话签发链路，并支持邀请码模式回调补填建号。

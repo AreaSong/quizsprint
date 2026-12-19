@@ -1,6 +1,7 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime, formatShanghaiIso, shanghaiWallToIso } from "../../core/shanghai-time.js";
-import { attachSearchSuggest, buildOrgSelectOptionsHtml, fetchOrgsTree, iconSvg, openConfirmDialog, renderIconBtnHtml, renderSegmentedHtml } from "../../ui/index.js";
+import { attachSearchSuggest, buildOrgSelectOptionsHtml, fetchOrgsTree, iconSvg, openConfirmDialog, openFormDialog, renderIconBtnHtml, renderSegmentedHtml } from "../../ui/index.js";
+import { mountInviteApprovalsCard } from "./invite-approvals-card.js";
 import { buildInviteSuggestItems } from "./security-search-helpers.js";
 
 const isInviteActive = (inv) => Boolean(inv.enabled && !inv.expired && !inv.exhausted);
@@ -47,7 +48,13 @@ const renderInviteRowsHtml = (invites, totalAll) => {
             <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-inv-copy" data-code="${escapeHtml(inv.code)}" style="padding:0 6px;height:24px;">复制码</button>
           </div>
         </td>
-        <td data-label="自动绑定组织/班级">${inv.orgPath || inv.groupName ? `<span class="qs-tag">${escapeHtml(inv.orgPath || inv.groupName)}</span>` : '<span class="muted-text">不绑班</span>'}</td>
+        <td data-label="自动绑定组织/班级">
+          <div class="row-gap" style="gap:4px;flex-wrap:wrap;">
+            ${inv.orgPath || inv.groupName ? `<span class="qs-tag">${escapeHtml(inv.orgPath || inv.groupName)}</span>` : '<span class="muted-text">不绑班</span>'}
+            ${inv.subjectIds?.length ? `<span class="qs-tag qs-tag--ok" title="附带 ${inv.subjectIds.length} 门独立选修课程">课程 ×${inv.subjectIds.length}</span>` : ""}
+            ${inv.grantRole === "org_manager" ? '<span class="qs-tag qs-tag--warn" title="填写此码将提交管理权限审批单，须管理员批准后生效">管理权限·需审批</span>' : (inv.requireApproval ? '<span class="qs-tag">需审批</span>' : "")}
+          </div>
+        </td>
         <td data-label="已用 / 上限">${buildUsageCellHtml(inv)}</td>
         <td data-label="状态与有效期">
           ${statusBadge}
@@ -125,14 +132,17 @@ const buildShareText = (inv) => {
 /** 挂载管理后台「注册门禁与多邀请码」面板（含门禁联动提示、快捷有效期、发群话术、用量条与筛选） */
 export const mountSecurityInvitesPanel = async (host, { isSuperAdmin = false, regPolicy = null, preloadedUnits = null, onRegPolicyChanged, signal } = {}) => {
   if (!host) return;
-  const [orgRes, fetchedReg] = await Promise.all([
+  const [orgRes, fetchedReg, subRes] = await Promise.all([
     Array.isArray(preloadedUnits)
       ? Promise.resolve({ units: preloadedUnits, isSuperAdmin })
       : fetchOrgsTree({ admin: true, fresh: true }),
-    (isSuperAdmin && !regPolicy) ? apiRequest("/api/admin/registration", { signal }).catch(() => null) : Promise.resolve(null)
+    (isSuperAdmin && !regPolicy) ? apiRequest("/api/admin/registration", { signal }).catch(() => null) : Promise.resolve(null),
+    apiRequest("/api/subjects", { fresh: true, signal }).catch(() => ({ subjects: [] }))
   ]);
   if (signal?.aborted) return;
   const orgUnits = orgRes.units || [];
+  const allSubjects = subRes?.subjects || [];
+  let pickedSubjectIds = [];
   const isSuper = Boolean(isSuperAdmin || orgRes.isSuperAdmin);
   let curRegPolicy = regPolicy || (fetchedReg ? { mode: fetchedReg.mode || "open", inviteCode: fetchedReg.inviteCode || "" } : { mode: "open", inviteCode: "" });
   let selectedMode = curRegPolicy.mode || "open";
@@ -141,11 +151,12 @@ export const mountSecurityInvitesPanel = async (host, { isSuperAdmin = false, re
 
   host.innerHTML = `
     ${isSuper ? buildRegGateCardHtml(curRegPolicy) : ""}
+    <div id="inv-approvals-slot"></div>
     <form id="inv-create-form" class="sec-bar-card stack-form" style="margin-bottom:10px;gap:8px;">
       <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
         <div>
-          <strong>新建班级注册邀请码</strong>
-          <span class="muted-text" style="font-size:0.75rem;margin-left:8px;">学员使用此码注册时自动加入对应组织/班级并计数</span>
+          <strong>新建万能邀请码</strong>
+          <span class="muted-text" style="font-size:0.75rem;margin-left:8px;">支持新老账号入班或申请组织管理权限（管理权限强制走管理员审批生效）</span>
         </div>
         <button type="submit" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("plus", 14)}<span>生成邀请码</span></button>
       </div>
@@ -154,6 +165,17 @@ export const mountSecurityInvitesPanel = async (host, { isSuperAdmin = false, re
         <label style="flex:1.4;min-width:176px;"><span>自动绑定组织 / 班级${isSuper ? "（可选）" : "（必选）"}</span>
           <select id="inv-org">${buildOrgSelectOptionsHtml(orgUnits, "", { emptyLabel: isSuper ? "不绑组织/班级" : "", onlyManageable: !isSuper })}</select>
         </label>
+        <label style="flex:1.1;min-width:168px;"><span>用途与审批规则</span>
+          <select id="inv-purpose">
+            <option value="member_auto">普通入班/选课（无班免审）</option>
+            <option value="member_approve">普通入班（强制需审批）</option>
+            <option value="org_manager">申请管理权限（强制需审批）</option>
+          </select>
+        </label>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <span style="font-size:0.78rem;color:var(--muted);">附加/纯课程包（可选）</span>
+          <button type="button" id="inv-pick-courses" class="qs-btn qs-btn--secondary qs-btn--sm">选择课程 (0)</button>
+        </div>
         <label style="flex:0.65;min-width:96px;"><span>次数上限（0不限）</span><input id="inv-max" type="number" min="0" value="50"></label>
         <div style="flex:1.25;min-width:190px;display:flex;flex-direction:column;gap:4px;">
           <div class="row-gap" style="justify-content:space-between;gap:4px;">
@@ -319,14 +341,38 @@ export const mountSecurityInvitesPanel = async (host, { isSuperAdmin = false, re
   }, { signal });
   host.querySelector("#inv-refresh").addEventListener("click", reload, { signal });
 
+  host.querySelector("#inv-pick-courses")?.addEventListener("click", async () => {
+    if (!allSubjects.length) return showToast("当前暂无可选课程，请先在题库管理创建课程/科目", "bad");
+    const form = await openFormDialog({
+      title: "为邀请码指定课程包（支持纯课程邀请码）",
+      description: "勾选后，用户填入该邀请码将自动获得所选课程；若不选组织/班级，即为「仅接入课程、不入班」的纯课程邀请码。",
+      fields: [{
+        name: "subjectIds",
+        label: "选择课程",
+        type: "checkboxes",
+        value: pickedSubjectIds,
+        options: allSubjects.map((s) => ({ value: s.id, label: s.name }))
+      }],
+      submitText: "确定"
+    });
+    if (!form || signal?.aborted) return;
+    pickedSubjectIds = Array.isArray(form.subjectIds) ? form.subjectIds : [];
+    const btn = host.querySelector("#inv-pick-courses");
+    if (btn) btn.textContent = `选择课程 (${pickedSubjectIds.length})`;
+  }, { signal });
+
   host.querySelector("#inv-create-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
+      const purpose = host.querySelector("#inv-purpose")?.value || "member_auto";
       const res = await apiRequest("/api/admin/invites", {
         method: "POST",
         body: JSON.stringify({
           code: host.querySelector("#inv-code").value.trim(),
           orgId: host.querySelector("#inv-org")?.value || "",
+          grantRole: purpose === "org_manager" ? "org_manager" : "member",
+          requireApproval: purpose !== "member_auto",
+          subjectIds: pickedSubjectIds,
           maxUses: Number(host.querySelector("#inv-max").value || 0),
           expiresAt: shanghaiWallToIso(host.querySelector("#inv-exp").value),
           note: host.querySelector("#inv-note").value.trim()
@@ -337,6 +383,9 @@ export const mountSecurityInvitesPanel = async (host, { isSuperAdmin = false, re
       showToast(`已创建邀请码 ${res.invite?.code || ""}`, "ok");
       host.querySelector("#inv-code").value = "";
       host.querySelector("#inv-note").value = "";
+      pickedSubjectIds = [];
+      const pickBtn = host.querySelector("#inv-pick-courses");
+      if (pickBtn) pickBtn.textContent = "选择课程 (0)";
       await reload();
     } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
   }, { signal });
@@ -377,5 +426,8 @@ export const mountSecurityInvitesPanel = async (host, { isSuperAdmin = false, re
     }
   }, { signal });
 
-  await reload();
+  await Promise.all([
+    reload(),
+    mountInviteApprovalsCard(host.querySelector("#inv-approvals-slot"), { orgUnits, signal })
+  ]);
 };

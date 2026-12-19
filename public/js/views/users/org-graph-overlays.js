@@ -80,6 +80,7 @@ export const buildInspectorHtml = (unit) => {
     </div>
     <div class="row-gap" style="gap:4px;flex-wrap:wrap;">
       ${unit.inScope ? '<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-gact="members">成员</button>' : ""}
+      ${unit.inScope ? '<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-gact="courses">课程包</button>' : ""}
       ${unit.inScope ? '<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-gact="policy">功能策略</button>' : ""}
       ${unit.canCreateChild ? '<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-gact="add_child">+ 下级</button>' : ""}
       ${unit.canManageManagers ? '<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-gact="mgr">指派管理员</button>' : ""}
@@ -212,6 +213,7 @@ export const showGraphContextMenu = (menuEl, stageEl, { clientX, clientY, unit }
   if (!menuEl || !stageEl || !unit || unit.id === "__virtual_root__") return;
   const items = [
     unit.inScope ? { act: "members", label: "查看成员" } : null,
+    unit.inScope ? { act: "courses", label: "配置课程包" } : null,
     unit.inScope ? { act: "policy", label: `功能策略${unit.policyOverrideCount > 0 ? ` (${unit.policyOverrideCount})` : ""}` } : null,
     unit.canCreateChild ? { act: "add_child", label: "+ 新建下级节点" } : null,
     unit.canManageManagers ? { act: "mgr", label: "指派管理员" } : null,

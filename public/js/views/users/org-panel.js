@@ -129,6 +129,7 @@ const renderOrgRowsHtml = (ordered) => {
         <td data-label="操作">
           <div class="row-gap" style="gap:4px;flex-wrap:wrap;">
             ${u.inScope ? '<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-org-members">成员</button>' : ""}
+            ${u.inScope ? '<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-org-courses">课程包</button>' : ""}
             ${u.inScope ? '<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-org-policy">功能策略</button>' : ""}
             ${u.canCreateChild ? '<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-org-add-child">+ 下级</button>' : ""}
             ${u.canManageManagers ? '<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-org-mgr">指派管理员</button>' : ""}
@@ -190,6 +191,26 @@ export const mountOrgPanel = async (host, { onOrgChanged, signal, preloadedUnits
   const runNodeAction = async (act, unit) => {
     if (!unit) return;
     if (act === "members") return openOrgMembersModal(unit);
+    if (act === "courses") {
+      try {
+        const res = await apiRequest(`/api/admin/orgs/${encodeURIComponent(unit.id)}/subjects`, { fresh: true, signal });
+        if (signal?.aborted) return;
+        const subs = res.allSubjects || [];
+        if (!subs.length) return showToast("暂无课程/科目可绑定，请先在题库管理创建科目", "bad");
+        const form = await openFormDialog({
+          title: `配置「${unit.name}」课程包`,
+          description: "勾选后的课程将成为该组织/班级的专属课程（下属所有班级自动继承）；未绑定任何组织的课程默认全站公共。",
+          fields: [{ name: "subjectIds", label: "包含课程", type: "checkboxes", value: res.subjectIds || [], options: subs.map((s) => ({ value: s.id, label: s.name })) }],
+          submitText: "保存课程包"
+        });
+        if (!form || signal?.aborted) return;
+        await apiRequest(`/api/admin/orgs/${encodeURIComponent(unit.id)}/subjects`, {
+          method: "PUT", body: JSON.stringify({ subjectIds: form.subjectIds || [] }), signal
+        });
+        showToast("组织课程包已更新", "ok");
+      } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
+      return;
+    }
     if (act === "policy") return openOrgPolicyModal(unit, { onSaved: reload });
     if (act === "add_child") {
       const opts = NEXT_CHILD_TYPES[unit.type] || [{ value: "class", label: "班级" }];
@@ -276,6 +297,7 @@ export const mountOrgPanel = async (host, { onOrgChanged, signal, preloadedUnits
       const unit = units.find((x) => x.id === oid);
       if (!unit) return;
       if (e.target.closest(".js-org-members")) return runNodeAction("members", unit);
+      if (e.target.closest(".js-org-courses")) return runNodeAction("courses", unit);
       if (e.target.closest(".js-org-policy")) return runNodeAction("policy", unit);
       if (e.target.closest(".js-org-add-child")) return runNodeAction("add_child", unit);
       if (e.target.closest(".js-org-mgr")) return runNodeAction("mgr", unit);

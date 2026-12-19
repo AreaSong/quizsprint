@@ -15,6 +15,7 @@ import { getEggSnapshot, openEasterCatalogModal } from "../../features/easter/ea
 import { renderAvatarCircle } from "../../features/shell/site-shell.js";
 import { openFormDialog, renderEmptyStateHtml, renderPaneHtml, renderSegmentedHtml, renderSwitchHtml, triggerOneShotAnimation } from "../../ui/index.js";
 import { bindDataTab, renderDataTabHtml } from "./account-data.js";
+import { bindIdentitySection, renderIdentitySectionHtml } from "./account-identity-card.js";
 import { bindSecurityTab, renderSecurityTabHtml } from "./account-security.js";
 
 const ACCT_TABS = [
@@ -86,6 +87,8 @@ const renderProfileTabHtml = (user, ctx) => {
         <input id="acct-avatar-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
       </div>
     </div>
+
+    ${renderIdentitySectionHtml(user, ctx)}
 
     <div class="acct-section">
       <span class="acct-group-lbl">学习默认偏好（云端同步）</span>
@@ -361,7 +364,10 @@ const bindProfileTab = (container, ctx, signal, preloadedGoal, onGoalSaved) => {
     container.querySelectorAll("[data-clear-streak]").forEach((b) => b.classList.toggle("is-active", Number(b.dataset.clearStreak) === curStreak));
   }, { signal });
 
-  return hydrateDailyGoal(container, signal, preloadedGoal, onGoalSaved);
+  return Promise.all([
+    hydrateDailyGoal(container, signal, preloadedGoal, onGoalSaved),
+    bindIdentitySection(container, getCloudUser(), ctx, signal)
+  ]);
 };
 
 export const renderAccountView = async (container, ctx = {}) => {

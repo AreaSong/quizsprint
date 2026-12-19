@@ -52,7 +52,7 @@ export const buildUsersShellHtml = (regPolicy, isSuperAdmin, activeTab = "accoun
         <div id="usr-org-filter" class="users-org-filter"></div>
         <div class="search-input-wrap manage-search-wrap">
           <span class="search-input-ico">${iconSvg("search", 15)}</span>
-          <input id="usr-kw" type="search" autocomplete="off" placeholder="搜账号 ID、用户名、昵称、班级或第三方邮箱...">
+          <input id="usr-kw" type="search" autocomplete="off" placeholder="搜账号 ID、学号、用户名、昵称、班级或第三方邮箱...">
           <kbd class="search-kbd-hint" title="按 / 快速聚焦，Esc 清空">/</kbd>
         </div>
         ${isSuperAdmin ? `<div id="usr-reg-chip-wrap">${buildRegGateChipHtml(regPolicy)}</div>` : ""}
@@ -176,6 +176,7 @@ export const buildUsersRowsHtml = (pageUsers, me, selectedIds, isSuperAdmin) => 
         <td data-label="用户名">
           <div class="row-gap" style="gap:5px;flex-wrap:wrap;">
             <code title="内部唯一 ID：${escapeHtml(u.id)}">${escapeHtml(u.username)}</code>
+            ${u.studentNo ? `<span class="qs-tag" title="绑定学号 / 工号">${escapeHtml(u.studentNo)}</span>` : ""}
             ${isMe ? '<span class="qs-tag">当前</span>' : ""}
             ${u.totpEnabled ? '<span class="qs-tag qs-tag--ok">2FA</span>' : ""}
             ${buildAuthSummaryTagsHtml(u.authSummary)}
