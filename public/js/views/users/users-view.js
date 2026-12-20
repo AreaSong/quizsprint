@@ -17,7 +17,8 @@ import {
   buildRegGateChipHtml,
   buildUsersRowsHtml,
   buildUsersShellHtml,
-  buildUsersSubbarActionsHtml
+  buildUsersSubbarActionsHtml,
+  openBatchSubjectsModal
 } from "./users-helpers.js";
 
 const showResetReceipt = (res) => {
@@ -328,6 +329,7 @@ export const renderUsersView = async (container, ctx) => {
     if (!btn || !selectedIds.size) return;
     const action = btn.dataset.act;
     const ids = [...selectedIds];
+    if (action === "assign_subjects") return openBatchSubjectsModal(ids, { signal, onDone: () => { selectedIds.clear(); syncBatchBar(true); } });
     const body = { ids, action };
     if (action === "set_group") {
       const opts = orgFieldOptions();

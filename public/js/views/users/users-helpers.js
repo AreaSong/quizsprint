@@ -1,6 +1,7 @@
-import { escapeHtml } from "../../api.js";
+import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { renderCheckboxHtml } from "../../ui/controls.js";
+import { openFormDialog } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderActionMenuHtml } from "../../ui/menu.js";
 import { renderPaneHtml, renderTabsHtml } from "../../ui/surfaces.js";
@@ -91,6 +92,7 @@ export const buildUsersShellHtml = (regPolicy, isSuperAdmin, activeTab = "accoun
         <span class="manage-batch-sep" aria-hidden="true"></span>
         <div class="manage-batch-acts">
           <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ub-act" data-act="set_group">设班级</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ub-act" data-act="assign_subjects">分配课程</button>
           <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ub-act" data-act="force_pwd">强制改密</button>
           <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ub-act" data-act="reset_password">重置密码</button>
           <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-ub-act" data-act="disable">冻结</button>
@@ -204,4 +206,60 @@ export const buildUsersRowsHtml = (pageUsers, me, selectedIds, isSuperAdmin) => 
       </tr>
     `;
   }).join("");
+};
+
+/** 批量给勾选的账号追加或移除独立课程（支持复选课程与直接输入学科号） */
+export const openBatchSubjectsModal = async (userIds, { signal, onDone } = {}) => {
+  try {
+    const cat = await apiRequest("/api/admin/subjects/catalog", { fresh: true, signal });
+    if (signal?.aborted) return;
+    const subjects = cat.subjects || [];
+    if (!subjects.length) return showToast("当前暂无科目，请先在题库中心创建科目", "bad");
+    const form = await openFormDialog({
+      title: `批量分配课程（已选 ${userIds.length} 人）`,
+      description: "为所选用户批量追加或移除独立课程（移除仅收回独立选修入口，绝不删除历史刷题与错题记录）。",
+      fields: [
+        {
+          name: "mode",
+          label: "操作方式",
+          type: "select",
+          value: "add",
+          options: [
+            { value: "add", label: "追加分配所选课程" },
+            { value: "remove", label: "移除所选独立课程" }
+          ]
+        },
+        {
+          name: "subjectIds",
+          label: "从课程目录勾选（可多选）",
+          type: "checkboxes",
+          value: [],
+          options: subjects.map((s) => ({
+            value: s.id,
+            label: `${s.code ? `[${s.code}] ` : ""}${s.name}${s.term ? ` (${s.term})` : ""}`
+          }))
+        },
+        {
+          name: "codesText",
+          label: "或直接输入学科号（选填，逗号或空格分隔）",
+          placeholder: "如：C001, C002"
+        }
+      ],
+      submitText: "确认执行"
+    });
+    if (!form || signal?.aborted) return;
+    const subjectCodes = String(form.codesText || "").split(/[\s,，;；]+/).map((s) => s.trim()).filter(Boolean);
+    const subjectIds = Array.isArray(form.subjectIds) ? form.subjectIds : [];
+    if (!subjectIds.length && !subjectCodes.length) return showToast("请至少勾选 1 门课程或输入 1 个学科号", "bad");
+    const res = await apiRequest("/api/admin/users/batch-subjects", {
+      method: "POST",
+      body: JSON.stringify({ userIds, subjectIds, subjectCodes, mode: form.mode || "add" }),
+      signal
+    });
+    if (signal?.aborted) return;
+    showToast(`${res.mode === "remove" ? "已移除" : "已分配"}课程：覆盖 ${res.userCount} 人 · 影响 ${res.affected} 条绑定`, "ok");
+    await onDone?.(res);
+  } catch (err) {
+    if (!signal?.aborted) showToast(err.message, "bad");
+  }
 };

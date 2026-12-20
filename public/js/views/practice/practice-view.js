@@ -11,6 +11,7 @@ import { bindPracticeSheetScope, calcMockExamScore, clearMockDraft, loadMockDraf
 import { applyPracticeAnswerToState, applySrsReview, bindPaneResizers, bindSwipeNav, captureQuestionScroll, createEssayController, createNotesController, createPracticeKeydown, getDueReviewQuestions, resetPracticeEggStreak, restoreQuestionScroll, syncQuestionHead, toggleReciteMaskReveal } from "./practice-notes.js";
 import { buildExamBannerHtml, buildImmersiveBarHtml, buildModeBarHtml, buildNotesPanelHtml, buildPracticeLoginHtml, buildPracticeShellHtml, buildQuestionBodyHtml, buildQuestionHeadHtml, buildSheetInnerHtml, computeChapterStats, isAnswerCorrect, isMultiChoice, patchPracticeSheetDom, shuffleArray } from "./practice-templates.js";
 import { animateAsideTabPanel, animatePracticeQuestionEnter, bindImmersiveEscape, bindPracticeBarEvents, bindPracticeSettingsDismiss, calcPracticeBarProgress, computeModeBarKey, exitBrowserFullscreen, popPracticeActionIcon, syncImmersiveBarSlot, syncPracticeBarProgress, toggleBrowserFullscreen } from "./practice-toolbar.js";
+import { collectBankTagStats, filterQuestionsByTag, getQuestionTags, openQuestionTagsModal } from "./practice-tags.js";
 
 let activePracticeCleanup = null;
 export const cleanupActivePracticeView = () => { if (activePracticeCleanup) { activePracticeCleanup(); activePracticeCleanup = null; } };
@@ -42,7 +43,7 @@ export const renderPracticeView = async (container, ctx) => {
   document.body.classList.toggle("immersive-mode", Boolean(settings.immersive));
   let mode = routeParams.mode || "order";
   if (mode === "recite") { settings.reciteMode = true; saveGlobalSettings(settings); mode = "order"; }
-  let typeFilter = String(routeParams.typeFilter || ""); let chapterFilter = String(routeParams.chapterFilter || ""); let asideTab = "sheet"; let list = []; let fullExamList = []; let currentIndex = 0;
+  let typeFilter = String(routeParams.typeFilter || ""); let chapterFilter = String(routeParams.chapterFilter || ""); let tagFilter = String(routeParams.tagFilter || ""); let asideTab = "sheet"; let list = []; let fullExamList = []; let currentIndex = 0;
   let multiDraft = new Set(); let drillRecords = {}; let examSession = null; let examTimer = null; let autoNextTimer = null; let orderSaveTimer = null; let keydownHandler = null;
   let aiWide = Number(settings.asideWidth || 332) >= 460; let pendingAiPrompt = "";
   let shellMounted = false; let lastRenderedQid = null; let lastRenderedAsideTab = "";
@@ -55,9 +56,7 @@ export const renderPracticeView = async (container, ctx) => {
   const getOrderItems = (q) => { if (!orderDraftMap.has(q.id)) orderDraftMap.set(q.id, initOrderItems(q)); return orderDraftMap.get(q.id); };
   const getMatchState = (q) => { if (!matchDraftMap.has(q.id)) matchDraftMap.set(q.id, initMatchState(q)); return matchDraftMap.get(q.id); };
 
-  const stopAutoNext = () => { if (autoNextTimer) clearTimeout(autoNextTimer); autoNextTimer = null; };
-  const stopTimer = () => { if (examTimer) clearInterval(examTimer); examTimer = null; };
-  const clearKeydown = () => { if (keydownHandler) window.removeEventListener("keydown", keydownHandler); keydownHandler = null; };
+  const stopAutoNext = () => { if (autoNextTimer) clearTimeout(autoNextTimer); autoNextTimer = null; }; const stopTimer = () => { if (examTimer) clearInterval(examTimer); examTimer = null; }; const clearKeydown = () => { if (keydownHandler) window.removeEventListener("keydown", keydownHandler); keydownHandler = null; };
   const activeRecordsMap = () => (examSession ? examSession.answers : (mode === "wrong" || mode === "hotWrong" || mode === "crossMix" || mode === "review" ? drillRecords : bankState.records));
   const computeBodyKey = (q, rec, showAns) => {
     const { st } = resolveQStore(q);
@@ -70,8 +69,7 @@ export const renderPracticeView = async (container, ctx) => {
     getActiveRecord: (qid) => (examSession ? null : activeRecordsMap()[qid] || null),
     onSynced: (q) => { if (lastRenderedQid !== q.id) return; const rec = activeRecordsMap()[q.id]; lastBodyKey = computeBodyKey(q, rec, (!examSession && settings.reciteMode) || (examSession ? examSession.submitted : Boolean(rec))); }
   });
-  const flushOrderIndex = () => { if (orderSaveTimer) { clearTimeout(orderSaveTimer); orderSaveTimer = null; saveBankPracticeState(bank.id, bankState); } };
-  const flushPendingNote = () => { notesCtrl.flush(); essayCtrl.flush(); };
+  const flushOrderIndex = () => { if (orderSaveTimer) { clearTimeout(orderSaveTimer); orderSaveTimer = null; saveBankPracticeState(bank.id, bankState); } }; const flushPendingNote = () => { notesCtrl.flush(); essayCtrl.flush(); };
   window.addEventListener("pagehide", () => { flushPendingNote(); flushOrderIndex(); }, { signal: viewSignal });
   const studyTracker = startStudyTracker({ container, isAlive: () => !viewSignal.aborted && (!location.hash.startsWith("#") || location.hash.startsWith("#practice")), getMode: () => (examSession ? "exam" : (settings.reciteMode ? "recite" : "practice")), getBankId: () => bank.id });
   activePracticeCleanup = () => { studyTracker.stop(); flushPendingNote(); flushOrderIndex(); stopAutoNext(); stopTimer(); clearKeydown(); exitBrowserFullscreen(); document.body.classList.remove("lab-studio-mode"); };
@@ -93,14 +91,13 @@ export const renderPracticeView = async (container, ctx) => {
   const buildList = () => {
     stopAutoNext(); stopTimer(); examSession = null; fullExamList = []; multiDraft.clear(); drillRecords = {}; bumpShuffleEpoch();
     listVersion += 1; sheetVersion += 1; dirtySheetIdx = -1;
-    const mastered = new Set(bankState.masteredIds || []);
-    const wrong = new Set(bankState.wrongIds || []);
-    const fav = new Set(bankState.favoriteIds || []);
+    const mastered = new Set(bankState.masteredIds || []); const wrong = new Set(bankState.wrongIds || []); const fav = new Set(bankState.favoriteIds || []);
 
     if (mode === "random") list = shuffleArray(allQuestions.filter((q) => !mastered.has(q.id)));
     else if (mode === "review") list = getDueReviewQuestions(allQuestions, bankState);
     else if (mode === "wrong") list = allQuestions.filter((q) => wrong.has(q.id));
-    else if (mode === "favorite") list = allQuestions.filter((q) => fav.has(q.id));
+    else if (mode === "favorite") list = filterQuestionsByTag(allQuestions.filter((q) => fav.has(q.id)), bankState, tagFilter);
+    else if (mode === "tag") list = tagFilter ? filterQuestionsByTag(allQuestions, bankState, tagFilter) : allQuestions.filter((q) => getQuestionTags(bankState, q.id).length > 0);
     else if (mode === "type") list = allQuestions.filter((q) => !typeFilter || String(q.type) === typeFilter);
     else if (mode === "chapter") list = allQuestions.filter((q) => !chapterFilter || (String(q.chapter || "").trim() || "未分章节") === chapterFilter);
     else if (mode === "crossMix" && Array.isArray(routeParams.customQuestions)) list = routeParams.customQuestions;
@@ -116,8 +113,7 @@ export const renderPracticeView = async (container, ctx) => {
       currentIndex = Math.min(bankState.lastIndex || 0, Math.max(0, list.length - 1));
       return;
     }
-    rebuildListIndex();
-    currentIndex = 0;
+    rebuildListIndex(); currentIndex = 0;
   };
 
   const recordAnswer = (q, selectedArr, correct, countDaily = true) => {
@@ -249,6 +245,7 @@ export const renderPracticeView = async (container, ctx) => {
       if (set.has(q.id)) set.delete(q.id); else set.add(q.id);
       st.favoriteIds = [...set]; sheetVersion += 1; dirtySheetIdx = currentIndex; saveBankPracticeState(bid, st); renderMain(); return popPracticeActionIcon(container, ".js-fav-btn");
     }
+    if (e.target.closest(".js-tag-btn")) { const { bid, st } = resolveQStore(q); return void openQuestionTagsModal({ qid: q.id, bankState: st, onSaved: () => { sheetVersion += 1; dirtySheetIdx = currentIndex; saveBankPracticeState(bid, st); if (mode === "tag") buildList(); renderMain(); } }); }
     if (e.target.closest("#btn-master")) {
       const { bid, st } = resolveQStore(q); const set = new Set(st.masteredIds || []);
       if (set.has(q.id)) { set.delete(q.id); st.masteredIds = [...set]; } else applySrsReview(st, q.id, "master");
@@ -312,6 +309,7 @@ export const renderPracticeView = async (container, ctx) => {
     onBankChange: (nextId) => { flushPendingNote(); ctx.onSelectBank?.(nextId); renderPracticeView(container, { ...ctx, activeBankId: nextId, routeParams: { mode } }); },
     onTypeChange: (val) => { flushPendingNote(); typeFilter = val; buildList(); renderMain(); },
     onChapterChange: (val) => { flushPendingNote(); chapterFilter = val; buildList(); renderMain(); },
+    onTagChange: (val) => { flushPendingNote(); tagFilter = val; buildList(); renderMain(); },
     onSubmitExam: () => submitExam(false),
     onToggleRecite: () => { settings.reciteMode = !settings.reciteMode; saveGlobalSettings(settings); renderMain(); },
     onToggleMask: () => { settings.reciteMask = !settings.reciteMask; saveGlobalSettings(settings); renderMain(); },
@@ -426,15 +424,10 @@ export const renderPracticeView = async (container, ctx) => {
     const needStreak = Math.max(1, Number(settings.wrongClearStreak || 1));
     const curStreak = Number((st.wrongStreaks || {})[q.id] || 0);
     const streakBadge = needStreak > 1 && (st.wrongIds || []).includes(q.id) ? `<span class="badge warn">巩固 ${curStreak}/${needStreak}</span>` : "";
-    const isFav = (st.favoriteIds || []).includes(q.id); const isMastered = (st.masteredIds || []).includes(q.id);
-    const rec = activeRecords[q.id];
-    const inWrong = !examSession && (st.wrongIds || []).includes(q.id);
-    const canRedo = Boolean(rec && !examSession);
-    const canCopyAns = Boolean(showAnswerNow && (isSubjectiveType(q) || String(q.type) === "9"));
-    const canAi = !examSession || Boolean(examSession.submitted);
-    const scoreVal = examSession ? round1(examSession.scoreMap[q.id] || 0) : 0;
-    const headKey = [q.id, currentIndex, list.length, streakBadge, isFav, isMastered, scoreVal, inWrong, canRedo, canCopyAns, canAi].join("|");
-    syncQuestionHead(container.querySelector("#p-q-head"), headKey, buildQuestionHeadHtml({ q, currentIndex, total: list.length, examSession, scoreVal, streakBadge, isFav, isMastered, inWrong, canRedo, canCopyAns, canAi }));
+    const isFav = (st.favoriteIds || []).includes(q.id); const isMastered = (st.masteredIds || []).includes(q.id); const qTags = getQuestionTags(st, q.id);
+    const rec = activeRecords[q.id]; const inWrong = !examSession && (st.wrongIds || []).includes(q.id); const canRedo = Boolean(rec && !examSession); const canCopyAns = Boolean(showAnswerNow && (isSubjectiveType(q) || String(q.type) === "9")); const canAi = !examSession || Boolean(examSession.submitted); const scoreVal = examSession ? round1(examSession.scoreMap[q.id] || 0) : 0;
+    const headKey = [q.id, currentIndex, list.length, streakBadge, isFav, isMastered, qTags.join(","), scoreVal, inWrong, canRedo, canCopyAns, canAi].join("|");
+    syncQuestionHead(container.querySelector("#p-q-head"), headKey, buildQuestionHeadHtml({ q, currentIndex, total: list.length, examSession, scoreVal, streakBadge, isFav, isMastered, qTags, inWrong, canRedo, canCopyAns, canAi }));
     const isJustAns = justAnsweredQid === q.id; justAnsweredQid = null;
     const bodyKey = computeBodyKey(q, rec, showAnswerNow);
     const qBodyEl = container.querySelector("#p-q-body");
@@ -462,13 +455,14 @@ export const renderPracticeView = async (container, ctx) => {
     if (cachedDueVer !== sheetVersion) { cachedDueCount = getDueReviewQuestions(allQuestions, bankState).length; cachedDueVer = sheetVersion; }
     const dueReviewCount = cachedDueCount;
     const chapterProg = mode === "chapter" ? Object.keys(bankState.records || {}).length : "";
-    const modeBarKey = computeModeBarKey({ bankId: bank.id, mode, typeFilter, chapterFilter, dueReviewCount, bankState, settings, examSession, chapterProg });
+    const modeBarKey = computeModeBarKey({ bankId: bank.id, mode, typeFilter, chapterFilter, tagFilter, dueReviewCount, bankState, settings, examSession, chapterProg });
     const activeRecords = activeRecordsMap();
     const prog = calcPracticeBarProgress(list, currentIndex, activeRecords);
     if (!wasMounted || modeBarKey !== lastModeBarKey) {
       const keepPop = Boolean(wasMounted && container.querySelector("#p-settings-pop:not([hidden]):not(.is-leaving)"));
       const chapterStats = mode === "chapter" ? computeChapterStats(allQuestions, bankState.records || {}) : [];
-      container.querySelector("#p-modebar-slot").innerHTML = buildModeBarHtml({ bank, banks, mode, bankState, dueReviewCount, typeFilter, chapterFilter, chapterStats, examSession, settings, progress: prog });
+      const tagStats = (mode === "tag" || mode === "favorite") ? collectBankTagStats(allQuestions, bankState) : [];
+      container.querySelector("#p-modebar-slot").innerHTML = buildModeBarHtml({ bank, banks, mode, bankState, dueReviewCount, typeFilter, chapterFilter, chapterStats, tagFilter, tagStats, examSession, settings, progress: prog });
       bindBarEvents(keepPop); lastModeBarKey = modeBarKey;
     } else syncPracticeBarProgress(container, prog);
 

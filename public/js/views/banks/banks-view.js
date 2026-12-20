@@ -16,7 +16,7 @@ import { bindActionMenus } from "../../ui/menu.js";
 import { animateOutAndHide, showAnimated } from "../../ui/motion.js";
 import { renderSegmentedHtml } from "../../ui/primitives.js";
 import { notifyPopoverOpen, renderPaneHtml } from "../../ui/surfaces.js";
-import { openBankConfigModal, openBankCreateModal, openBankMergeModal, openSubjectModal } from "./banks-modals.js";
+import { openBankConfigModal, openBankCreateModal, openBankMergeModal, openSubjectManagersModal, openSubjectModal } from "./banks-modals.js";
 import {
   renderBanksTickerHtml,
   renderCategoryTabsHtml,
@@ -319,6 +319,7 @@ export const renderBanksView = (container, ctx) => {
       });
     }
     if (value === "edit-subject") return openSubjectModal({ subject: subjects.find((s) => s.id === activeSubjectId), onSaved: onRefreshBanks });
+    if (value === "subject-managers") return openSubjectManagersModal({ subject: subjects.find((s) => s.id === activeSubjectId), onSaved: onRefreshBanks });
     if (value === "del-subject") {
       const ok = await openConfirmDialog({ title: "删除科目", message: "确定删除该科目吗？仅解绑归类关系，旗下题库与试题不会丢失。", confirmText: "确认删除", danger: true });
       if (!ok) return;

@@ -70,6 +70,7 @@ const renderProfileTabHtml = (user, ctx) => {
             <strong class="acct-profile-name">${escapeHtml(user.nickname || user.username)}</strong>
             <span class="muted-text" style="font-size:0.8125rem;">@${escapeHtml(user.username)}</span>
             <span class="qs-tag ${ctx.isAdmin ? "qs-tag--ok" : ""}">${escapeHtml(roleLabel)}</span>
+            ${!ctx.isAdmin && user.isSubjectManager ? `<span class="qs-tag qs-tag--ok">学科管理员</span>` : ""}
             ${orgText ? `<span class="qs-tag">${escapeHtml(orgText)}</span>` : ""}
           </div>
           <div class="acct-profile-sub-row">

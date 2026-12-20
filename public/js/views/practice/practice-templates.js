@@ -3,6 +3,7 @@ import { renderDisclosureHtml, renderIconBtnHtml } from "../../ui/controls.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderInlineMarkdown, renderRichMarkdown } from "../../ui/markdown.js";
 import { buildPracticeSettingsFieldsHtml } from "./practice-toolbar.js";
+import { renderQuestionTagChipsHtml } from "./practice-tags.js";
 import {
   buildMatchQuestionHtml,
   buildOrderQuestionHtml,
@@ -449,11 +450,12 @@ export const buildPracticeShellHtml = () => `
 
 export const buildQuestionHeadHtml = ({
   q, currentIndex, total, examSession, scoreVal, streakBadge,
-  isFav, isMastered, inWrong = false, canRedo = false, canCopyAns = false, canAi = true
+  isFav, isMastered, qTags = [], inWrong = false, canRedo = false, canCopyAns = false, canAi = true
 }) => `
   <div class="row-gap" style="gap:7px;">
     <span class="type-pill" data-qtype="${escapeHtml(q.type)}">${TYPE_LABELS[q.type] || "其他"}</span>
     ${q.chapter ? `<span class="tag-pill">${escapeHtml(q.chapter)}</span>` : ""}
+    ${renderQuestionTagChipsHtml(qTags)}
     ${examSession ? `<span class="badge ok">${scoreVal} 分</span>` : ""}
     ${streakBadge}
     <span class="q-index-lbl">第 ${currentIndex + 1} 题<span class="mobile-only-inline"> / ${total}</span></span>
@@ -464,6 +466,7 @@ export const buildQuestionHeadHtml = ({
     ${canCopyAns ? renderIconBtnHtml({ id: "btn-copy-ans", icon: "copy", title: "复制参考答案" }) : ""}
     ${renderIconBtnHtml({ icon: "link", className: "js-copy-qlink", title: "复制本题分享链接", ariaLabel: "复制本题链接" })}
     <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-fav-btn ${isFav ? "is-fav-active" : ""}" title="收藏 (F)" aria-label="${isFav ? "取消收藏" : "收藏"}">${iconSvg("star", 14)}<span>${isFav ? "已收藏" : "收藏"}</span></button>
+    <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-tag-btn ${qTags.length ? "is-fav-active" : ""}" title="给本题打标签（预设或自定义）" aria-label="题目标签"><span>${qTags.length ? `标签 (${qTags.length})` : "标签"}</span></button>
     <button type="button" id="btn-master" class="qs-btn qs-btn--ghost qs-btn--sm ${isMastered ? "is-master-active" : ""}" title="斩题 (M)" aria-label="${isMastered ? "取消斩题" : "斩题"}">${iconSvg("check", 14)}<span>${isMastered ? "已斩题" : "斩题"}</span></button>
     ${canAi ? `<button type="button" id="btn-ai-explain" class="qs-btn qs-btn--ghost qs-btn--sm" title="AI 详细解析 (I)" aria-label="AI 解析">${iconSvg("sparkles", 14)}<span>AI 解析</span></button>` : ""}
   </div>

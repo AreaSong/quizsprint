@@ -23,7 +23,7 @@ let syncQueueBusy = false;
 let lastSyncWarnAt = 0;
 
 const bankStorageKey = (bankId) => (currentCloudUser?.id ? `u_${currentCloudUser.id}_bank_${bankId}` : `guest_bank_${bankId}`);
-const createEmptyBankState = () => ({ records: {}, wrongIds: [], wrongStreaks: {}, fuzzyIds: [], srs: {}, favoriteIds: [], masteredIds: [], notes: {}, mockHistory: [], lastIndex: 0 });
+const createEmptyBankState = () => ({ records: {}, wrongIds: [], wrongStreaks: {}, fuzzyIds: [], srs: {}, favoriteIds: [], questionTags: {}, masteredIds: [], notes: {}, mockHistory: [], lastIndex: 0 });
 const normalizeBankState = (raw) => {
   const base = createEmptyBankState();
   if (!raw || typeof raw !== "object") return base;
@@ -36,6 +36,7 @@ const normalizeBankState = (raw) => {
     fuzzyIds: Array.isArray(raw.fuzzyIds) ? raw.fuzzyIds : [],
     srs: raw.srs && typeof raw.srs === "object" ? raw.srs : {},
     favoriteIds: Array.isArray(raw.favoriteIds) ? raw.favoriteIds : [],
+    questionTags: raw.questionTags && typeof raw.questionTags === "object" && !Array.isArray(raw.questionTags) ? raw.questionTags : {},
     masteredIds: Array.isArray(raw.masteredIds) ? raw.masteredIds : [],
     notes: raw.notes && typeof raw.notes === "object" ? raw.notes : {},
     mockHistory: Array.isArray(raw.mockHistory) ? raw.mockHistory.slice(0, 30) : [],

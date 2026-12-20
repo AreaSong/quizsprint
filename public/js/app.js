@@ -153,6 +153,8 @@ const refreshAuth = async (reloadSite = false) => {
   if (changed) appState.siteInfo = null;
   appState.isAdmin = Boolean(adminRes.admin);
   appState.isOrgManager = Boolean(adminRes.isOrgManager);
+  appState.isSubjectManager = Boolean(adminRes.isSubjectManager);
+  appState.managedSubjectIds = adminRes.managedSubjectIds || [];
   appState.canAccessAdmin = Boolean(adminRes.canAccessAdmin ?? adminRes.admin);
   appState.manageableOrgIds = adminRes.manageableOrgIds || [];
   appState.registrationMode = userRes.registrationMode || "open";
@@ -273,6 +275,8 @@ const renderCurrentView = () => {
     activeBankId: appState.activeBankId,
     isAdmin: appState.isAdmin,
     isOrgManager: appState.isOrgManager,
+    isSubjectManager: appState.isSubjectManager,
+    managedSubjectIds: appState.managedSubjectIds,
     canAccessAdmin: appState.canAccessAdmin,
     manageableOrgIds: appState.manageableOrgIds,
     isLoggedIn: Boolean(appState.isAdmin || getCloudUser()),

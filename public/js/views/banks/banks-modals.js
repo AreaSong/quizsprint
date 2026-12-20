@@ -12,18 +12,44 @@ const buildSubjectOptions = (subjects) => [
   }))
 ];
 
+const loadOrgOptionsForSubject = async () => {
+  const res = await apiRequest("/api/admin/orgs", { silent: true }).catch(() => apiRequest("/api/orgs", { silent: true }).catch(() => ({ units: [] })));
+  const units = Array.isArray(res?.units) ? res.units : [];
+  return [
+    { value: "", label: "全站公共课（不绑组织，自动前缀 PUB）" },
+    ...units.map((u) => ({
+      value: u.id,
+      label: `${u.code ? `[${u.code}] ` : ""}${u.pathLabel || u.name}`
+    }))
+  ];
+};
+
 export const openSubjectModal = async ({ subject = null, defaultTerm = "", onSaved }) => {
   const isEdit = Boolean(subject);
+  const orgOptions = isEdit ? [] : await loadOrgOptionsForSubject();
+  const fields = [
+    { name: "name", label: "科目 / 课程名称", required: true, value: subject?.name || "", placeholder: "如：中国近现代史纲要 / 软件工程导论" },
+    ...(!isEdit && orgOptions.length > 1 ? [{
+      name: "orgId",
+      label: "归属专业 / 学院（留空为全站公共课；选中后自动加入该专业课程包）",
+      type: "select",
+      value: "",
+      options: orgOptions
+    }] : []),
+    {
+      name: "code",
+      label: "学科号（留空按专业组织号自动生成如 SE001，公共课自动生成 PUB001）",
+      value: subject?.code || "",
+      placeholder: "留空自动分配，或手动输入教务课号如 SE201 / MARX101"
+    },
+    { name: "term", label: "所属学期 / 年份（可选）", value: subject ? subject.term : defaultTerm, placeholder: "如：2026 春 / 2025-2026 第一学期" },
+    { name: "examDate", label: "考试日期（可选，用于倒计时）", type: "date", value: subject?.examDate || "" },
+    { name: "description", label: "科目备注（可选）", value: subject?.description || "" }
+  ];
   const form = await openFormDialog({
     title: isEdit ? "编辑科目" : "新建科目",
-    description: "按学期和科目归类理论、实践与真题题库，并支持配置考试日期倒计时。",
-    fields: [
-      { name: "name", label: "科目 / 课程名称", required: true, value: subject?.name || "", placeholder: "如：操作系统 / 软件工程" },
-      { name: "code", label: "课程号（选填，随时可修改，仅后台治理与检索可见）", value: subject?.code || "", placeholder: "如：CS201 / SE302" },
-      { name: "term", label: "所属学期 / 年份（可选）", value: subject ? subject.term : defaultTerm, placeholder: "如：2026 春 / 2025-2026 第一学期" },
-      { name: "examDate", label: "考试日期（可选，用于倒计时）", type: "date", value: subject?.examDate || "" },
-      { name: "description", label: "科目备注（可选）", value: subject?.description || "" }
-    ],
+    description: "按学期和科目归类理论、实践与真题题库；公共课与专业课自动按不同前缀分配唯一学科号。",
+    fields,
     submitText: isEdit ? "保存修改" : "创建科目"
   });
   if (!form || !form.name.trim()) return;
@@ -36,10 +62,12 @@ export const openSubjectModal = async ({ subject = null, defaultTerm = "", onSav
         code: (form.code || "").trim(),
         term: form.term.trim(),
         examDate: form.examDate.trim(),
-        description: form.description.trim()
+        description: form.description.trim(),
+        ...(!isEdit && form.orgId ? { orgId: form.orgId } : {})
       })
     });
-    showToast(isEdit ? "科目已更新" : "科目已创建", "ok");
+    const codeTip = res.subject?.code ? `（学科号 ${res.subject.code}）` : "";
+    showToast(isEdit ? `科目已更新${codeTip}` : `科目已创建${codeTip}`, "ok");
     await onSaved?.(res.subject);
   } catch (err) {
     showToast(err.message, "bad");
@@ -138,6 +166,37 @@ export const openBankMergeModal = async ({ banks, subjects, defaultSubjectId = "
     });
     showToast(`合并成功，共 ${res.created} 题`, "ok");
     await onMerged?.(res.bank);
+  } catch (err) {
+    showToast(err.message, "bad");
+  }
+};
+
+export const openSubjectManagersModal = async ({ subject, onSaved }) => {
+  if (!subject?.id) return;
+  try {
+    const [mgrRes, candRes] = await Promise.all([
+      apiRequest(`/api/admin/subjects/${encodeURIComponent(subject.id)}/managers`, { fresh: true }),
+      apiRequest("/api/admin/orgs/candidates", { fresh: true })
+    ]);
+    const currentIds = (mgrRes.managers || []).map((m) => m.id);
+    const options = (candRes.users || []).map((u) => ({
+      value: u.id,
+      label: `${u.nickname || u.displayName || u.username} (@${u.username}${u.groupName ? ` · ${u.groupName}` : ""})`
+    }));
+    if (!options.length) return showToast("暂无可指派的账号，请先在账号管理中创建教师或助教账号", "bad");
+    const form = await openFormDialog({
+      title: `指派学科管理员 · ${subject.name}${subject.code ? ` (${subject.code})` : ""}`,
+      description: "学科管理员可维护本学科下属题库与试题（增删改、批量导题），不能删除学科本身，也不能越权操作其他学科题库。",
+      fields: [{ name: "userIds", label: "选择负责该学科的管理员（可多选，留空则清空）", type: "checkboxes", value: currentIds, options }],
+      submitText: "保存指派"
+    });
+    if (!form) return;
+    const res = await apiRequest(`/api/admin/subjects/${encodeURIComponent(subject.id)}/managers`, {
+      method: "PUT",
+      body: JSON.stringify({ userIds: form.userIds || [] })
+    });
+    showToast(`已更新「${subject.name}」学科管理员（共 ${(res.managers || []).length} 人）`, "ok");
+    await onSaved?.();
   } catch (err) {
     showToast(err.message, "bad");
   }

@@ -221,3 +221,149 @@ test("Phase 2: Org course inheritance, direct course invite, leave org/course wh
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("学科号自动分配、学科管理员权限隔离与批量按学科号分配课程", async () => {
+  const { createStore } = await import("../lib/stores/store.mjs");
+  const { canManageBank, canManageSubject } = await import("../lib/services/org-auth.mjs");
+  const {
+    batchAssignUsersSubjects,
+    filterVisibleSubjects,
+    listManagedSubjectIds,
+    listOrgDirectSubjectIds,
+    listSubjectManagers,
+    listSubjectsAdminCatalog,
+    setOrgSubjectIds,
+    setSubjectManagers
+  } = await import("../lib/stores/course-access-store.mjs");
+  const dir = makeTmpDir();
+  try {
+    const qStore = createStore(dir);
+    const userStore = createUserStore(dir);
+    const teacher = userStore.register({ username: "sub_teacher", password: "Password123", nickname: "高数老师" }).user;
+    const stu1 = userStore.register({ username: "sub_stu1", password: "Password123", nickname: "学员甲" }).user;
+    const stu2 = userStore.register({ username: "sub_stu2", password: "Password123", nickname: "学员乙" }).user;
+
+    // 1. 学科号按公共课 / 专业组织号自动前缀分配，冲突（不区分大小写）被拒绝，随时可改
+    const s1 = qStore.createSubject({ name: "中国近现代史纲要" }).subject;
+    const s2 = qStore.createSubject({ name: "线性代数" }).subject;
+    assert.equal(s1.code, "PUB001");
+    assert.equal(s2.code, "PUB002");
+    assert.ok(qStore.createSubject({ name: "重复测试", code: "pub001" }).error);
+
+    // 专业带组织号 SE -> 自动生成 SE001 且同步写入 org_subjects 课程包；下属班级未填组织号时向上继承 SE -> SE002
+    const seMajor = createOrgUnit(dir, { name: "软件工程", type: "major", code: "SE" }).unit;
+    const seClass = createOrgUnit(dir, { name: "软工2401", type: "class", parentId: seMajor.id }).unit;
+    const rawMajor = createOrgUnit(dir, { name: "未编号专业", type: "major" }).unit;
+    const sSe1 = qStore.createSubject({ name: "软件工程导论", orgId: seMajor.id }).subject;
+    const sSe2 = qStore.createSubject({ name: "软件测试实训", orgId: seClass.id }).subject;
+    const sPro1 = qStore.createSubject({ name: "专业导论", orgId: rawMajor.id }).subject;
+    assert.equal(sSe1.code, "SE001");
+    assert.equal(sSe2.code, "SE002");
+    assert.equal(sPro1.code, "PRO001");
+    assert.ok(listOrgDirectSubjectIds(dir, seMajor.id).includes(sSe1.id));
+
+    const updatedS1 = qStore.updateSubject(s1.id, { code: "MATH101" }).subject;
+    assert.equal(updatedS1.code, "MATH101");
+
+    // 2. 指派学科管理员并验证权限隔离（可管 s1 题库，不能管 s2 题库）
+    const b1 = qStore.createBank({ name: "高数微积分", subjectId: s1.id }).bank;
+    const b2 = qStore.createBank({ name: "线代矩阵", subjectId: s2.id }).bank;
+    const setRes = setSubjectManagers(dir, s1.id, [teacher.id]);
+    assert.equal(setRes.ok, true);
+    assert.equal(listSubjectManagers(dir, s1.id).length, 1);
+    const managedIds = listManagedSubjectIds(dir, teacher.id);
+    assert.deepEqual(managedIds, [s1.id]);
+
+    const teacherActor = { isSuperAdmin: false, isSubjectManager: true, managedSubjectSet: new Set(managedIds) };
+    assert.equal(canManageSubject(teacherActor, s1.id), true);
+    assert.equal(canManageSubject(teacherActor, s2.id), false);
+    assert.equal(canManageBank(teacherActor, b1), true);
+    assert.equal(canManageBank(teacherActor, b2), false);
+
+    // 即使 s1 绑定为某专属组织课程，其学科管理员依然可见
+    const org = createOrgUnit(dir, { name: "理学院", type: "college" }).unit;
+    setOrgSubjectIds(dir, org.id, [s1.id, s2.id]);
+    const teacherVis = filterVisibleSubjects(dir, qStore.listSubjects(), { user: teacher }).map((s) => s.id);
+    assert.ok(teacherVis.includes(s1.id) && !teacherVis.includes(s2.id));
+
+    // 3. 后台目录携带学科号与学科管理员，且支持按学科号批量分配与移除独立课程
+    const catalog = listSubjectsAdminCatalog(dir, qStore);
+    assert.equal(catalog.find((c) => c.id === s1.id).managers.length, 1);
+
+    const badAssign = batchAssignUsersSubjects(dir, { userIds: [stu1.id], subjectCodes: ["NO_SUCH_CODE"], mode: "add" });
+    assert.ok(badAssign.error);
+
+    const addRes = batchAssignUsersSubjects(dir, {
+      userIds: [stu1.id, stu2.id],
+      subjectIds: [s2.id],
+      subjectCodes: ["math101"],
+      mode: "add"
+    });
+    assert.equal(addRes.ok, true);
+    assert.equal(addRes.subjectIds.length, 2);
+    assert.equal(addRes.affected, 4);
+    const stu1Vis = filterVisibleSubjects(dir, qStore.listSubjects(), { user: stu1 }).map((s) => s.id);
+    assert.ok(stu1Vis.includes(s1.id) && stu1Vis.includes(s2.id));
+
+    const rmRes = batchAssignUsersSubjects(dir, { userIds: [stu1.id], subjectCodes: ["MATH101"], mode: "remove" });
+    assert.equal(rmRes.ok, true);
+    assert.equal(rmRes.affected, 1);
+    const stu1After = filterVisibleSubjects(dir, qStore.listSubjects(), { user: stu1 }).map((s) => s.id);
+    assert.ok(!stu1After.includes(s1.id) && stu1After.includes(s2.id));
+
+    // 4. 删除科目级联清理 subject_managers
+    assert.equal(qStore.deleteSubject(s1.id).ok, true);
+    assert.deepEqual(listManagedSubjectIds(dir, teacher.id), []);
+  } finally {
+    closeAllDbs();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("题目标签云端同步清洗、重置进度保留标签与跨库标签汇总", async () => {
+  const { createStore } = await import("../lib/stores/store.mjs");
+  const { getUserLearningItems, resetUserBankProgress } = await import("../lib/stores/learning-crud.mjs");
+  const dir = makeTmpDir();
+  try {
+    const qStore = createStore(dir);
+    const userStore = createUserStore(dir);
+    const stu = userStore.register({ username: "tag_stu", password: "Password123", nickname: "标签学员" }).user;
+    const b1 = qStore.createBank({ name: "操作系统" }).bank;
+    const b2 = qStore.createBank({ name: "计算机网络" }).bank;
+    qStore.upsertQuestion(b1.id, { title: "进程与线程的区别", type: "0", options: ["A", "B"], answers: ["A"] });
+    qStore.upsertQuestion(b2.id, { title: "TCP 三次握手", type: "0", options: ["A", "B"], answers: ["A"] });
+    const q1 = qStore.loadBankQuestions(b1.id)[0];
+    const q2 = qStore.loadBankQuestions(b2.id)[0];
+
+    // 写入合法标签与非法伪造 qid / 重复标签，验证进度守卫净化
+    userStore.saveBankProgress(stu.id, b1.id, {
+      favoriteIds: [q1.id],
+      questionTags: {
+        [q1.id]: ["必考", "易错", "必考", "  考前突击  ", ""],
+        fake_qid_999: ["非法"]
+      }
+    });
+    userStore.saveBankProgress(stu.id, b2.id, {
+      questionTags: { [q2.id]: ["必考", "自定义网络"] }
+    });
+
+    const saved = userStore.loadProgress(stu.id);
+    assert.deepEqual(saved.banks[b1.id].questionTags, { [q1.id]: ["必考", "易错", "考前突击"] });
+    assert.equal(saved.banks[b1.id].questionTags.fake_qid_999, undefined);
+
+    // 跨库汇总应返回 taggedItems 与按题数排序的 tagSummary
+    const summary = getUserLearningItems(dir, userStore, stu.id);
+    assert.equal(summary.counts.tagged, 2);
+    assert.equal(summary.tagSummary[0].tag, "必考");
+    assert.equal(summary.tagSummary[0].count, 2);
+    assert.deepEqual(summary.favoriteItems[0].tags, ["必考", "易错", "考前突击"]);
+
+    // 重置单库刷题进度（保留收藏时）应同时保留 questionTags
+    resetUserBankProgress(dir, stu.id, b1.id, { keepFavorites: true });
+    const afterReset = userStore.loadProgress(stu.id);
+    assert.deepEqual(afterReset.banks[b1.id].questionTags, { [q1.id]: ["必考", "易错", "考前突击"] });
+  } finally {
+    closeAllDbs();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

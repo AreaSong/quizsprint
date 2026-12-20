@@ -7,6 +7,13 @@
 ## [1.0.0-beta.1] - 2026-12-17 01:29:10
 
 ### 公测里程碑与版本阶段体系
+- **[2026-12-20 21:08:00] 题目标签体系上线（云端进度同步、刷题页标签专练与跨库标签题本）**：
+  - **进度守卫与跨库汇总**：`progress-guard.mjs` 为 `bankData.questionTags` 增加真实题号白名单、单题最多 8 个标签与长度上限清洗；`learning-crud.mjs` 在 `resetUserBankProgress`（保留收藏时）同步保留 `questionTags`，并承接 `getUserLearningItems` 跨库输出 `taggedItems` 与降序 `tagSummary`（`stats-detail.mjs` 保持向后兼容 re-export）；`progress-sync.js` 同步规范化 `questionTags`。
+  - **刷题与学习中心前端交互**：新增 `practice-tags.js` 封装预设/自定义多标签弹窗与标签胶囊渲染；`practice-view.js`、`practice-templates.js` 与 `practice-toolbar.js` 保持一键点星收藏并新增「标签」按钮与「标签专练」/收藏按标签筛选；`learning-hub-bar.js` 与 `learning-view.js` 新增「标签题本」页签、跨题库标签胶囊筛选条、原地改标签与跨库混合专练；`tests/invite-workflow.test.mjs` 补齐清洗、重置保留与跨库汇总回归测试。
+- **[2026-12-20 20:08:36] 学科号自动分配、学科管理员权限隔离与用户批量分课闭环**：
+  - **学科号专业前缀联动与唯一约束**：`security-schema.mjs` 新增 `subject_managers` 表与 `idx_subjects_code`（不区分大小写唯一索引），并在删号/删科目时级联清理关联；`course-access-store.mjs` 与 `store.mjs` 实现按归属组织/专业向上继承 `org_units.code` 自动生成前缀学科号（如软件工程 `SE` → `SE001`、无组织号专业 `PRO001`、全站公共课 `PUB001`），新建科目选择专业时同事务写入 `org_subjects` 课程包，`org-panel.js` 同步展示组织代码徽标。
+  - **学科管理员权限模型与题库接口隔离**：`org-auth.mjs` 与 `route-guards.mjs` 新增 `requireBankContentActorMw`（`_qsAccessGuard = true`）、`canManageSubject` 与 `canManageBank`；`core-routes.mjs` 与 `extra-routes.mjs` 允许学科管理员维护所指派学科下的题库与试题（增删改、批量导题、上传配图、Word/Excel 解析），严格 403 拦截跨学科越权与删除科目操作；`bootstrap.mjs` 与 `GET /api/auth/me` 同步透出 `isSubjectManager` 与 `managedSubjectIds`。
+  - [仅管理] **后台学科管理员指派与批量分课接口/界面**：`invite-workflow-routes.mjs` 新增 `GET /api/admin/subjects/catalog`、`POST /api/admin/users/batch-subjects`、`GET/PUT /api/admin/subjects/:subjectId/managers`（同步 `route-catalog.mjs` 与 `audit-logs-panel.js` 审计动作 `subject.managers`、`user.batch_subjects`）；题库中心科目菜单新增「指派学科管理员」，账号管理批量操作条新增「分配课程」（支持复选目录与逗号分隔学科号批量追加/移除），`manage-view.js` 与 `account-view.js` 适配学科管理员视图与徽标；`tests/invite-workflow.test.mjs` 补齐自动化回归。
 - **[2026-12-19 14:35:00] 身份三字段（ID / 用户名 / 独立学号）、万能邀请码、双向权限审批与班级/课程选修体系（一二期完整落地）**：
   - **独立学号字段与多维反查**：`security-schema.mjs` 新增 `users.student_no`（条件唯一索引）、`invite_codes` 万能能力列（`grant_role` / `require_approval` / `subject_ids_json` / `created_by`）、`org_permission_requests` 双向审批表及 `org_subjects` / `user_subjects` 课程权限表；`user-batch.mjs` 支持按学号精确/模糊反查并在删号时级联清理审批单与选课记录。
   - **双向安全确认与班级课程包继承**：`invite-workflow-store.mjs`、`course-access-store.mjs` 与 `invite-workflow-routes.mjs`（12 条路由，同步 `route-catalog.mjs` 与 `org.manager_invite` / `org.request_review` / `org.subjects_update` 审计词典）实现：管理员定向邀请需受邀人同意生效；管理权限邀请码强制走管理员审批生效；组织/班级绑定专属课程包后下属自动继承（未绑组织课程默认全站公共），并支持纯课程邀请码独立选修及自助退班/退课（绝不删除历史刷题数据）；`bootstrap.mjs`、`core-routes.mjs` 与 `extra-routes.mjs` 全面接入课程与题库可见性过滤。

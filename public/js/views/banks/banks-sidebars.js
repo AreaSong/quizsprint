@@ -19,6 +19,7 @@ const buildAdminMenuItems = (curSubject) => {
   if (curSubject) {
     items.push(
       { value: "edit-subject", label: `编辑「${curSubject.name}」`, icon: "settings" },
+      { value: "subject-managers", label: "指派学科管理员", icon: "user" },
       { value: "del-subject", label: `删除「${curSubject.name}」`, icon: "alert", danger: true }
     );
   }
@@ -63,7 +64,7 @@ export const renderSubjectPickerListHtml = ({ terms, activeTerm, termSubjects, a
   const scopeTotal = banks.filter((b) => activeTerm === "ALL" || termSubjectIds.has(b.subjectId))
     .reduce((sum, b) => sum + Number(b.questionCount || 0), 0);
   const ungroupedCnt = banks.filter((b) => !b.subjectId).reduce((sum, b) => sum + Number(b.questionCount || 0), 0);
-  const filteredSubs = kw ? termSubjects.filter((s) => `${s.name} ${s.term || ""}`.toLowerCase().includes(kw)) : termSubjects;
+  const filteredSubs = kw ? termSubjects.filter((s) => `${s.name} ${s.code || ""} ${s.term || ""}`.toLowerCase().includes(kw)) : termSubjects;
 
   const parts = [];
   if (!kw) {

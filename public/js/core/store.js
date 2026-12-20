@@ -11,6 +11,8 @@ export const appState = {
   activeBankId: storageGet("as_qb_active_bank", ""),
   isAdmin: false,
   isOrgManager: false,
+  isSubjectManager: false,
+  managedSubjectIds: [],
   canAccessAdmin: false,
   manageableOrgIds: [],
   registrationMode: "open",

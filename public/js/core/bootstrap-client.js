@@ -83,6 +83,8 @@ export const hydrateBootstrapState = async (boot, {
   ]));
   appState.isAdmin = Boolean(auth.admin);
   appState.isOrgManager = Boolean(auth.isOrgManager);
+  appState.isSubjectManager = Boolean(auth.isSubjectManager);
+  appState.managedSubjectIds = auth.managedSubjectIds || [];
   appState.canAccessAdmin = Boolean(auth.canAccessAdmin ?? auth.admin);
   appState.manageableOrgIds = auth.manageableOrgIds || [];
   appState.registrationMode = boot.registrationMode || "open";

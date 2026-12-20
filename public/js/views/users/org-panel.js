@@ -119,6 +119,7 @@ const renderOrgRowsHtml = (ordered) => {
           <div class="org-node-cell" style="padding-left:${u.depth * 20}px;">
             <span class="qs-tag ${u.type === "college" ? "qs-tag--warn" : ""}">${escapeHtml(ORG_TYPE_BADGE[u.type] || "班级")}</span>
             <strong>${escapeHtml(u.name)}</strong>
+            ${u.code ? `<span class="qs-tag" title="组织代码（新建所属科目时自动作为学科号前缀）">${escapeHtml(u.code)}</span>` : ""}
             ${u.depth === 0 && u.type !== "college" ? '<span class="qs-tag">未归属学院</span>' : ""}
             ${u.policyOverrideCount > 0 ? `<span class="qs-tag qs-tag--warn" title="该节点配置了 ${u.policyOverrideCount} 项独立功能权限策略">独立策略 (${u.policyOverrideCount})</span>` : ""}
           </div>

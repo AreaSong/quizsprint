@@ -20,9 +20,10 @@ const renderNoBankHtml = () => renderPaneHtml({
 
 export const renderManageView = async (container, ctx) => {
   const { signal, onCleanup } = mountViewScope("manage");
-  const { activeBankId, banks, isAdmin, onRequireLogin, onSelectBank, adminSubbarActions } = ctx;
+  const { activeBankId, banks, isAdmin, managedSubjectIds = [], onRequireLogin, onSelectBank, adminSubbarActions } = ctx;
   const bank = banks.find((b) => b.id === activeBankId) || banks[0];
   if (!bank) return void (container.innerHTML = renderNoBankHtml());
+  const canEditBank = Boolean(isAdmin || (bank.subjectId && managedSubjectIds.includes(bank.subjectId)));
 
   let questions = [];
   try {
@@ -38,9 +39,9 @@ export const renderManageView = async (container, ctx) => {
 
   const state = { type: "", chapter: "", quality: "", keyword: "", dupOnly: false, expandedAll: false, page: 1, pageSize: 30, selectedIds: new Set(), brokenImageIds: new Set() };
   const hasSubbarSlot = Boolean(adminSubbarActions);
-  container.innerHTML = buildManageShellHtml(bank, banks, isAdmin, hasSubbarSlot);
+  container.innerHTML = buildManageShellHtml(bank, banks, canEditBank, hasSubbarSlot);
   if (hasSubbarSlot) {
-    adminSubbarActions.innerHTML = buildManageSubbarActionsHtml(bank, banks, isAdmin);
+    adminSubbarActions.innerHTML = buildManageSubbarActionsHtml(bank, banks, canEditBank);
     onCleanup(() => { adminSubbarActions.innerHTML = ""; });
   }
   const actionHost = hasSubbarSlot ? adminSubbarActions : container;

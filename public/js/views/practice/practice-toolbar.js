@@ -15,6 +15,7 @@ const PRACTICE_MODES = [
   { id: "review", label: "待复习", icon: "rotate" },
   { id: "wrong", label: "错题本", icon: "alert" },
   { id: "favorite", label: "收藏夹", icon: "star" },
+  { id: "tag", label: "标签专练", icon: "book" },
   { id: "exam", label: "模拟考试", icon: "clock" }
 ];
 
@@ -60,13 +61,14 @@ const buildPracticeSettingsPopHtml = ({ settings, examSession }) => `
 
 export const buildPracticeModeBarHtml = ({
   bank, banks = [], mode, bankState, dueReviewCount = 0,
-  typeFilter, chapterFilter, chapterStats, examSession,
+  typeFilter, chapterFilter, chapterStats, tagFilter = "", tagStats = [], examSession,
   settings, progress = {}
 }) => {
   const modeMeta = {
     review: dueReviewCount,
     wrong: (bankState.wrongIds || []).length,
-    favorite: (bankState.favoriteIds || []).length
+    favorite: (bankState.favoriteIds || []).length,
+    tag: Object.keys(bankState.questionTags || {}).length
   };
   const curMode = PRACTICE_MODES.find((m) => m.id === mode) || { id: mode, label: "专项练习", icon: "play" };
   const curCnt = modeMeta[mode];
@@ -109,6 +111,12 @@ export const buildPracticeModeBarHtml = ({
           <select id="p-chapter-filter" class="toolbar-sub-select">
             <option value="">全部章节 (${chapterStats.reduce((s, c) => s + c.total, 0)} 题)</option>
             ${chapterStats.map((c) => `<option value="${escapeHtml(c.name)}" ${chapterFilter === c.name ? "selected" : ""}>${escapeHtml(c.name)} (${c.done}/${c.total})</option>`).join("")}
+          </select>
+        ` : ""}
+        ${(mode === "tag" || (mode === "favorite" && tagStats.length > 0)) ? `
+          <select id="p-tag-filter" class="toolbar-sub-select" aria-label="按标签筛选">
+            <option value="">${mode === "tag" ? "全部已标题目" : "全部收藏"}</option>
+            ${tagStats.map((t) => `<option value="${escapeHtml(t.tag)}" ${tagFilter === t.tag ? "selected" : ""}>#${escapeHtml(t.tag)} (${t.count})</option>`).join("")}
           </select>
         ` : ""}
       </div>
@@ -270,6 +278,7 @@ export const bindPracticeBarEvents = (container, handlers, { keepSettingsOpen = 
   container.querySelector("#p-bank-select")?.addEventListener("change", (e) => handlers.onBankChange(e.target.value));
   container.querySelector("#p-type-filter")?.addEventListener("change", (e) => handlers.onTypeChange(e.target.value));
   container.querySelector("#p-chapter-filter")?.addEventListener("change", (e) => handlers.onChapterChange(e.target.value));
+  container.querySelector("#p-tag-filter")?.addEventListener("change", (e) => handlers.onTagChange?.(e.target.value));
   container.querySelector("#btn-submit-exam")?.addEventListener("click", handlers.onSubmitExam);
   container.querySelector("#btn-quick-recite")?.addEventListener("click", handlers.onToggleRecite);
   container.querySelector("#btn-quick-mask")?.addEventListener("click", handlers.onToggleMask);
@@ -301,9 +310,9 @@ export const calcPracticeBarProgress = (list, currentIndex, activeRecords) => {
   return { current: currentIndex, total: list.length, ok, bad };
 };
 
-export const computeModeBarKey = ({ bankId, mode, typeFilter, chapterFilter, dueReviewCount, bankState, settings, examSession, chapterProg }) => [
-  bankId, mode, typeFilter, chapterFilter, dueReviewCount,
-  (bankState.wrongIds || []).length, (bankState.favoriteIds || []).length, (bankState.masteredIds || []).length,
+export const computeModeBarKey = ({ bankId, mode, typeFilter, chapterFilter, tagFilter = "", dueReviewCount, bankState, settings, examSession, chapterProg }) => [
+  bankId, mode, typeFilter, chapterFilter, tagFilter, dueReviewCount,
+  (bankState.wrongIds || []).length, (bankState.favoriteIds || []).length, (bankState.masteredIds || []).length, Object.keys(bankState.questionTags || {}).length,
   settings.reciteMode, settings.reciteMask, settings.showAnalysis !== false, settings.shuffleOptions, settings.strategy, settings.wrongClearStreak,
   settings.asideCollapsed, settings.immersive,
   Boolean(examSession), Boolean(examSession?.submitted), chapterProg

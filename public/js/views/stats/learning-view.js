@@ -16,15 +16,8 @@ import { renderPaneHtml } from "../../ui/surfaces.js";
 import {
   formatFullQuestionCopyText, highlightText, renderStructuredAnswerHtml, toSummaryPlainText
 } from "../manage/search-helpers.js";
-import {
-  downloadLearningMarkdown,
-  LEARNING_TAB_TITLES as TAB_TITLES,
-  renderLearningHubBarHtml,
-  renderLearningTopHeadHtml,
-  setLearningCountsCache,
-  syncLearningUrlTab,
-  toPrintableLearningQuestions as toPrintableQuestions
-} from "./learning-hub-bar.js";
+import { downloadLearningMarkdown, LEARNING_TAB_TITLES as TAB_TITLES, renderLearningHubBarHtml, renderLearningTagBarHtml, renderLearningTopHeadHtml, setLearningCountsCache, syncLearningUrlTab, syncTagsIntoLearningData, toPrintableLearningQuestions as toPrintableQuestions } from "./learning-hub-bar.js";
+import { openQuestionTagsModal, renderQuestionTagChipsHtml } from "../practice/practice-tags.js";
 
 const itemKey = (it) => `${it.bankId}\0${it.questionId}`;
 const shortTypeLabel = (type) => (TYPE_LABELS[type] || "其他").replace("选择题", "").replace("交互实验题", "实验题");
@@ -46,8 +39,8 @@ const renderGuestHtml = (activeTab = "wrong") => `
 
 const renderExpandedBodyHtml = (item, tab, keyword) => {
   const key = itemKey(item);
-  const mode = tab === "favorite" ? "favorite" : (tab === "wrong" ? "wrong" : "order");
-  const goLabel = tab === "wrong" ? "去刷此题" : (tab === "favorite" ? "去刷收藏" : "跳转原题");
+  const mode = tab === "favorite" ? "favorite" : (tab === "wrong" ? "wrong" : (tab === "tags" ? "tag" : "order"));
+  const goLabel = tab === "wrong" ? "去刷此题" : (tab === "favorite" ? "去刷收藏" : (tab === "tags" ? "按标签刷" : "跳转原题"));
   if (item.locked) {
     return `
       <div class="search-detail-body">
@@ -87,6 +80,7 @@ const renderExpandedBodyHtml = (item, tab, keyword) => {
           <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-learn-ai" data-key="${escapeHtml(key)}">${iconSvg("sparkles", 13)}<span>问 AI</span></button>
         </div>
         <div class="row-gap" style="gap:6px;">
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-learn-edit-tags" data-key="${escapeHtml(key)}">改标签</button>
           ${tab === "wrong" ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-learn-rm-wrong" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}">移出错题本</button>` : ""}
           ${tab === "favorite" ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-learn-rm-fav" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}">取消收藏</button>` : ""}
           ${tab === "notes" ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-learn-edit-note" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}">编辑笔记</button><button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-learn-del-note" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}">删除笔记</button>` : ""}
@@ -106,7 +100,9 @@ const renderItemRowHtml = (item, tab, editingKey, selectedKeys, keyword, autoOpe
     ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-learn-rm-wrong" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}" title="移出错题本">移出</button>`
     : (tab === "favorite"
       ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-learn-rm-fav" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}" title="取消收藏">取消收藏</button>`
-      : `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-learn-edit-note" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}" title="编辑笔记">编辑</button>`);
+      : (tab === "tags"
+        ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-learn-edit-tags" data-key="${escapeHtml(key)}" title="编辑标签">改标签</button>`
+        : `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-learn-edit-note" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}" title="编辑笔记">编辑</button>`));
   const noteBlock = tab === "notes" ? (isEditing ? `
     <div class="learn-note-bar stack-form">
       <textarea class="learning-note-editor" id="learn-note-ta">${escapeHtml(item.note || "")}</textarea>
@@ -134,6 +130,7 @@ const renderItemRowHtml = (item, tab, editingKey, selectedKeys, keyword, autoOpe
               <span class="search-q-title" title="${escapeHtml(titleText)}">${highlightText(titleText, keyword)}</span>
               <div class="search-meta-sub">
                 <span>${metaParts.join(' <span class="search-meta-dot" aria-hidden="true">·</span> ')}</span>
+                ${renderQuestionTagChipsHtml(item.tags)}
                 ${tab === "wrong" && item.streak > 0 ? `<span class="qs-tag qs-tag--warn">已巩固 ${item.streak} 次</span>` : ""}
                 ${item.locked ? '<span class="qs-tag">加密题库</span>' : ""}
               </div>
@@ -155,20 +152,15 @@ const renderItemRowHtml = (item, tab, editingKey, selectedKeys, keyword, autoOpe
 export const renderLearningView = async (container, ctx = {}) => {
   const { signal, onCleanup } = mountViewScope("learning");
   const user = getCloudUser();
-  let activeTab = ["review", "wrong", "favorite", "notes"].includes(ctx.routeParams?.tab) ? ctx.routeParams.tab : "wrong";
+  let activeTab = ["review", "wrong", "favorite", "tags", "notes"].includes(ctx.routeParams?.tab) ? ctx.routeParams.tab : "wrong";
   if (!user) {
     container.innerHTML = renderGuestHtml(activeTab);
     container.querySelector("#learn-go-login")?.addEventListener("click", () => ctx.onRequireUserLogin?.(), { signal });
     return;
   }
-  let bankFilter = "";
-  let typeFilter = "";
-  let keyword = "";
-  let editingKey = "";
-  let kwTimer = null;
-  let allExpanded = false;
+  let bankFilter = ""; let typeFilter = ""; let tagFilter = ""; let keyword = ""; let editingKey = ""; let kwTimer = null; let allExpanded = false;
   const selectedKeys = new Set();
-  let data = { wrongItems: [], favoriteItems: [], noteItems: [], reviewItems: [], banksMeta: [], counts: { wrong: 0, favorite: 0, notes: 0, review: 0 } };
+  let data = { wrongItems: [], favoriteItems: [], noteItems: [], reviewItems: [], taggedItems: [], tagSummary: [], banksMeta: [], counts: { wrong: 0, favorite: 0, notes: 0, review: 0, tagged: 0 } };
 
   try {
     data = await apiRequest("/api/user/learning-items", { signal });
@@ -187,6 +179,7 @@ export const renderLearningView = async (container, ctx = {}) => {
     if (activeTab === "review") return data.reviewItems || [];
     if (activeTab === "wrong") return data.wrongItems || [];
     if (activeTab === "favorite") return data.favoriteItems || [];
+    if (activeTab === "tags") return data.taggedItems || [];
     return data.noteItems || [];
   };
 
@@ -196,8 +189,9 @@ export const renderLearningView = async (container, ctx = {}) => {
     return rawList.filter((it) => {
       if (bankFilter && it.bankId !== bankFilter) return false;
       if (typeFilter && String(it.type) !== typeFilter) return false;
+      if (tagFilter && !(it.tags || []).includes(tagFilter)) return false;
       if (!tokens.length) return true;
-      const hay = `${it.title} ${it.bankName} ${it.chapter} ${it.note || ""} ${(it.answers || []).join(" ")}`.toLowerCase();
+      const hay = `${it.title} ${it.bankName} ${it.chapter} ${it.note || ""} ${(it.tags || []).join(" ")} ${(it.answers || []).join(" ")}`.toLowerCase();
       return tokens.every((tok) => hay.includes(tok));
     });
   };
@@ -255,6 +249,7 @@ export const renderLearningView = async (container, ctx = {}) => {
           </div>
         </div>
       </div>
+      <div id="learn-tagbar-slot"></div>
       <div id="learn-list-slot"></div>
     `;
     container.innerHTML = `
@@ -283,6 +278,13 @@ export const renderLearningView = async (container, ctx = {}) => {
         renderDynamicSlots();
         triggerOneShotAnimation(container.querySelector(".qs-pane-body"), "qs-subpanel-in", { timeoutMs: 160 });
       }
+    }, { signal });
+    container.querySelector("#learn-tagbar-slot")?.addEventListener("click", (e) => {
+      const btn = e.target.closest(".js-learn-tag-filter");
+      if (!btn) return;
+      tagFilter = btn.dataset.tag || "";
+      selectedKeys.clear();
+      renderDynamicSlots();
     }, { signal });
     container.querySelector("#learn-bank-filter")?.addEventListener("change", (e) => { bankFilter = e.target.value; selectedKeys.clear(); renderDynamicSlots(); }, { signal });
     container.querySelector("#learn-type-filter")?.addEventListener("change", (e) => { typeFilter = e.target.value; selectedKeys.clear(); renderDynamicSlots(); }, { signal });
@@ -390,7 +392,8 @@ export const renderLearningView = async (container, ctx = {}) => {
       if (!e.target.closest("#learn-batch-practice")) return;
       if (bankFilter && activeTab !== "notes" && !typeFilter && !keyword.trim()) {
         ctx.onSelectBank?.(bankFilter);
-        return ctx.onNavigate?.("practice", { mode: activeTab === "favorite" ? "favorite" : "wrong" });
+        const targetMode = activeTab === "favorite" ? "favorite" : (activeTab === "tags" ? "tag" : "wrong");
+        return ctx.onNavigate?.("practice", { mode: targetMode, ...(tagFilter ? { tagFilter } : {}) });
       }
       launchCustomPractice(currentFiltered);
     }, { signal });
@@ -415,6 +418,8 @@ export const renderLearningView = async (container, ctx = {}) => {
       if (cpBtn) { e.stopPropagation(); const it = currentByKey.get(cpBtn.dataset.key); if (it) navigator.clipboard?.writeText(formatFullQuestionCopyText(it)).then(() => showToast("已复制整道题目与答案", "ok")); return; }
       const aiBtn = e.target.closest(".js-learn-ai");
       if (aiBtn) { e.stopPropagation(); const it = currentByKey.get(aiBtn.dataset.key); if (it) openQuestionAiDrawer({ ...it, userNote: it.note || "" }); return; }
+      const tagBtn = e.target.closest(".js-learn-edit-tags");
+      if (tagBtn) { e.stopPropagation(); const it = currentByKey.get(tagBtn.dataset.key); if (it) { const st = getBankPracticeState(it.bankId); openQuestionTagsModal({ qid: it.questionId, bankState: st, onSaved: (nextTags) => { saveBankPracticeState(it.bankId, st); syncTagsIntoLearningData(data, it, nextTags); renderDynamicSlots(); } }); } return; }
       const rmWrong = e.target.closest(".js-learn-rm-wrong");
       if (rmWrong) { e.stopPropagation(); const { bank, qid } = rmWrong.dataset; updateBankStateItem(bank, (st) => { st.wrongIds = (st.wrongIds || []).filter((id) => id !== qid); delete st.wrongStreaks?.[qid]; }, "已移出错题本"); data.wrongItems = data.wrongItems.filter((x) => !(x.bankId === bank && x.questionId === qid)); data.counts.wrong = data.wrongItems.length; renderDynamicSlots(); return; }
       const rmFav = e.target.closest(".js-learn-rm-fav");
@@ -452,6 +457,8 @@ export const renderLearningView = async (container, ctx = {}) => {
     setLearningCountsCache(user.id, data.counts);
     const hubSlot = container.querySelector("#learn-hub-slot");
     if (hubSlot) hubSlot.innerHTML = renderLearningHubBarHtml(activeTab, data.counts);
+    const tagSlot = container.querySelector("#learn-tagbar-slot");
+    if (tagSlot) tagSlot.innerHTML = (activeTab === "tags" || activeTab === "favorite") ? renderLearningTagBarHtml(data.tagSummary, tagFilter) : "";
     container.querySelector("#learn-bank-filter").innerHTML = `<option value="">全部题库 (${rawList.length})</option>${(data.banksMeta || []).map((b) => `<option value="${escapeHtml(b.id)}" ${bankFilter === b.id ? "selected" : ""}>${escapeHtml(b.subjectName)} · ${escapeHtml(b.name)}</option>`).join("")}`;
 
     container.querySelector("#learn-actions-slot").innerHTML = `
@@ -479,7 +486,7 @@ export const renderLearningView = async (container, ctx = {}) => {
       : `<div style="padding:24px;">${renderEmptyStateHtml({
         icon: "check",
         title: "暂无符合条件的记录",
-        desc: activeTab === "wrong" ? "当前没有待巩固错题，继续保持！" : (activeTab === "favorite" ? "刷题时点击右上角「收藏」即可收录重点题目。" : "刷题时在右侧「笔记」面板记录的内容会自动汇总到这里。")
+        desc: activeTab === "wrong" ? "当前没有待巩固错题，继续保持！" : (activeTab === "favorite" ? "刷题时点击右上角「收藏」即可收录重点题目。" : (activeTab === "tags" ? "刷题时点击右上角「标签」即可为题目打上必考、易错或自定义标签。" : "刷题时在右侧「笔记」面板记录的内容会自动汇总到这里。"))
       })}</div>`;
   };
 

@@ -1,8 +1,8 @@
-import { apiRequest, getCloudUser, LETTERS, TYPE_LABELS } from "../../api.js";
+import { apiRequest, escapeHtml, getCloudUser, LETTERS, TYPE_LABELS } from "../../api.js";
 import { buildHashForRoute } from "../../core/router-helper.js";
 import { shanghaiToday } from "../../core/shanghai-time.js";
 
-export const LEARNING_TAB_TITLES = { review: "今日待复习", wrong: "错题本", favorite: "收藏夹", notes: "个人笔记" };
+export const LEARNING_TAB_TITLES = { review: "今日待复习", wrong: "错题本", favorite: "收藏夹", tags: "标签题本", notes: "个人笔记" };
 
 /** 导出当前筛选的错题/收藏/笔记为 Markdown 讲义 */
 export const downloadLearningMarkdown = (tab, items) => {
@@ -51,6 +51,7 @@ const TOP_GROUPS = [
     { id: "review", label: "今日待复习", attr: 'data-learning-tab="review"', countKey: "review" },
     { id: "wrong", label: "错题本", attr: 'data-learning-tab="wrong"', countKey: "wrong" },
     { id: "favorite", label: "收藏夹", attr: 'data-learning-tab="favorite"', countKey: "favorite" },
+    { id: "tags", label: "标签题本", attr: 'data-learning-tab="tags"', countKey: "tagged" },
     { id: "notes", label: "我的笔记", attr: 'data-learning-tab="notes"', countKey: "notes" }
   ],
   [
@@ -69,6 +70,7 @@ export const setLearningCountsCache = (userId, counts) => {
       review: Number(counts.review || 0),
       wrong: Number(counts.wrong || 0),
       favorite: Number(counts.favorite || 0),
+      tagged: Number(counts.tagged || 0),
       notes: Number(counts.notes || 0)
     }
   };
@@ -114,6 +116,38 @@ export const syncLearningUrlTab = (route, tab) => {
     const nextHash = buildHashForRoute(route, tab ? { tab } : {});
     if (location.hash !== nextHash) history.replaceState(null, "", nextHash);
   } catch { /* 忽略不支持 history.replaceState 的受限环境 */ }
+};
+
+/** 渲染「我的学习」跨题库标签筛选胶囊栏 */
+export const renderLearningTagBarHtml = (tagSummary = [], activeTag = "") => {
+  if (!Array.isArray(tagSummary) || !tagSummary.length) return "";
+  const allBtn = `<button type="button" class="qs-btn qs-btn--sm ${!activeTag ? "qs-btn--soft" : "qs-btn--ghost"} js-learn-tag-filter" data-tag="">全部标签</button>`;
+  const tagBtns = tagSummary.map((t) => `
+    <button type="button" class="qs-btn qs-btn--sm ${activeTag === t.tag ? "qs-btn--soft" : "qs-btn--ghost"} js-learn-tag-filter" data-tag="${escapeHtml(t.tag)}">
+      <span>#${escapeHtml(t.tag)}</span><span class="muted-text" style="font-size:0.72rem;">${t.count}</span>
+    </button>
+  `).join("");
+  return `<div class="row-gap" style="padding:6px 14px 8px;gap:5px;flex-wrap:wrap;border-bottom:1px solid var(--line);">${allBtn}${tagBtns}</div>`;
+};
+
+/** 原地同步单题标签修改到内存 learningData（同步更新各列表、taggedItems 与 tagSummary） */
+export const syncTagsIntoLearningData = (data, item, nextTags = []) => {
+  if (!data || !item) return;
+  const match = (x) => x.bankId === item.bankId && x.questionId === item.questionId;
+  for (const listKey of ["wrongItems", "favoriteItems", "noteItems", "reviewItems"]) {
+    if (Array.isArray(data[listKey])) data[listKey] = data[listKey].map((x) => (match(x) ? { ...x, tags: nextTags } : x));
+  }
+  const curTagged = Array.isArray(data.taggedItems) ? data.taggedItems : [];
+  if (nextTags.length) {
+    const exists = curTagged.some(match);
+    data.taggedItems = exists ? curTagged.map((x) => (match(x) ? { ...x, tags: nextTags } : x)) : [{ ...item, tags: nextTags }, ...curTagged];
+  } else {
+    data.taggedItems = curTagged.filter((x) => !match(x));
+  }
+  const counts = new Map();
+  for (const it of data.taggedItems) for (const t of (it.tags || [])) counts.set(t, (counts.get(t) || 0) + 1);
+  data.tagSummary = [...counts.entries()].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, "zh-Hans-CN"));
+  data.counts = { ...(data.counts || {}), tagged: data.taggedItems.length };
 };
 
 /** 静默预热并同步「错题本 / 收藏夹 / 我的笔记」计数（仅 >0 时轻显示数字，全站 8 项保持一致不跳动） */
