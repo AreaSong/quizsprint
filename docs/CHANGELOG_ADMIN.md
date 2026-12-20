@@ -7,6 +7,8 @@
 ## [1.0.0-beta.1] - 2026-12-17 01:29:10
 
 ### 公测里程碑与版本阶段体系
+- **[2026-12-20 21:30:00] [仅管理] 组织架构批量建树升级（JSON 嵌套树 + 本地 .json 导入 + 路径 `[CODE]` 语法）**：
+  - [仅管理] `org-store.mjs` 新增 `batchImportOrgTree`（单次支持最多 500 节点、字符串叶子简写、同名同级节点自动复用并补全 `code`）与路径段 `[CODE]` 解析；`org-routes.mjs` 的 `POST /api/admin/orgs/batch` 自动兼容 `tree`/`nodes` 与 `paths`/`lines`；`org-modals.js` 升级双模式分段切换、一键复制 JSON 模板与本地 `.json` 文件导入；`tests/invite-workflow.test.mjs` 补齐回归测试。
 - **[2026-12-20 21:08:00] 题目标签体系上线（云端进度同步、刷题页标签专练与跨库标签题本）**：
   - **进度守卫与跨库汇总**：`progress-guard.mjs` 为 `bankData.questionTags` 增加真实题号白名单、单题最多 8 个标签与长度上限清洗；`learning-crud.mjs` 在 `resetUserBankProgress`（保留收藏时）同步保留 `questionTags`，并承接 `getUserLearningItems` 跨库输出 `taggedItems` 与降序 `tagSummary`（`stats-detail.mjs` 保持向后兼容 re-export）；`progress-sync.js` 同步规范化 `questionTags`。
   - **刷题与学习中心前端交互**：新增 `practice-tags.js` 封装预设/自定义多标签弹窗与标签胶囊渲染；`practice-view.js`、`practice-templates.js` 与 `practice-toolbar.js` 保持一键点星收藏并新增「标签」按钮与「标签专练」/收藏按标签筛选；`learning-hub-bar.js` 与 `learning-view.js` 新增「标签题本」页签、跨题库标签胶囊筛选条、原地改标签与跨库混合专练；`tests/invite-workflow.test.mjs` 补齐清洗、重置保留与跨库汇总回归测试。

@@ -1,32 +1,88 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
-import { createModalBackdrop, openConfirmDialog } from "../../ui/dialog.js";
-import { buildOrgHierarchy, mountOrgTreeMultiPicker, ORG_TYPE_BADGE } from "../../ui/org-picker.js";
+import { createModalBackdrop } from "../../ui/dialog.js";
+import { renderSegmentedHtml } from "../../ui/primitives.js";
+import { buildOrgHierarchy, ORG_TYPE_BADGE } from "../../ui/org-picker.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 
 const SAMPLE_ORG_PATHS = [
-  "计算机与软件学院/软件工程/2024级/软工2401班",
-  "计算机与软件学院/软件工程/2024级/软工2402班",
-  "计算机与软件学院/人工智能/2024级/智科2401班",
-  "电子信息工程学院/通信工程/2024级/通信2401班",
-  "电子信息工程学院/自动化/2024级/自动2401班",
-  "经济管理学院/大数据管理与应用/2024级/数管2401班"
+  "计算机与软件学院[CS]/软件工程[SE]/2024级/软工2401班",
+  "计算机与软件学院[CS]/软件工程[SE]/2024级/软工2402班",
+  "计算机与软件学院[CS]/人工智能[AI]/2024级/智科2401班",
+  "电子信息工程学院[EE]/通信工程[CE]/2024级/通信2401班",
+  "经济管理学院[EM]/大数据管理与应用[BD]/2024级/数管2401班"
 ].join("\n");
 
-/** 批量四级组织建树弹窗（每行 学院/专业/年级/班级） */
+const SAMPLE_ORG_JSON = JSON.stringify([
+  {
+    name: "计算机与软件学院",
+    code: "CS",
+    children: [
+      {
+        name: "软件工程",
+        code: "SE",
+        children: [
+          {
+            name: "2024级",
+            code: "2024",
+            children: [
+              { name: "软工2401班", code: "SE2401" },
+              { name: "软工2402班", code: "SE2402" }
+            ]
+          }
+        ]
+      },
+      {
+        name: "人工智能",
+        code: "AI",
+        children: [
+          { name: "2024级", children: ["智科2401班", "智科2402班"] }
+        ]
+      }
+    ]
+  },
+  {
+    name: "电子信息工程学院",
+    code: "EE",
+    children: [
+      {
+        name: "通信工程",
+        code: "CE",
+        children: [
+          { name: "2024级", children: ["通信2401班", "通信2402班"] }
+        ]
+      }
+    ]
+  }
+], null, 2);
+
+/** 批量四级组织建树弹窗（支持 JSON 嵌套树含组织代码 / 路径文本双模式 + 本地 .json 导入） */
 export const openOrgBatchModal = ({ units = [], isSuperAdmin = false, onCreated } = {}) => {
   const { backdrop, close } = createModalBackdrop();
   const { ordered } = buildOrgHierarchy(units);
   const parents = ordered.filter((u) => u.inScope && u.type !== "class");
+  let mode = "json";
+
   backdrop.innerHTML = `
-    <div class="modal-card modal-shell" style="max-width:560px;">
+    <div class="modal-card modal-shell" style="max-width:640px;">
       <div class="modal-head">
         <h3>批量建树 · 四级组织架构</h3>
         <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" id="ob-close">关闭</button>
       </div>
       <div class="modal-body stack-form">
-        <div class="row-gap" style="justify-content:space-between;align-items:flex-start;gap:8px;">
-          <div class="muted-text" style="font-size:0.78rem;flex:1;">每行输入一条组织路径，使用 <code>/</code> 分隔各级（例如：<code>学院/专业/年级/班级</code>）。已存在的同级节点将自动复用，不会重复创建。</div>
-          <button type="button" id="ob-fill-sample" class="qs-btn qs-btn--ghost qs-btn--sm" style="flex:none;">填入示例</button>
+        <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+          ${renderSegmentedHtml({
+            items: [{ value: "json", label: "JSON 树（推荐）" }, { value: "paths", label: "路径文本" }],
+            activeValue: mode, dataAttr: "ob-mode", btnClass: "js-ob-mode", ariaLabel: "批量建树输入格式"
+          })}
+          <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+            <button type="button" id="ob-fill-sample" class="qs-btn qs-btn--ghost qs-btn--sm">填入示例</button>
+            <button type="button" id="ob-copy-sample" class="qs-btn qs-btn--ghost qs-btn--sm">复制 JSON 模板</button>
+            <button type="button" id="ob-pick-file" class="qs-btn qs-btn--secondary qs-btn--sm">导入 .json</button>
+            <input id="ob-file" type="file" accept=".json,application/json,text/plain" hidden>
+          </div>
+        </div>
+        <div id="ob-hint" class="muted-text" style="font-size:0.78rem;line-height:1.5;">
+          支持粘贴或导入 JSON 树（单次最多 500 节点），字段：<code>name</code>（必填）、<code>code</code>（组织/专业号，可选）、<code>sortOrder</code>（可选）、<code>children</code>（子节点数组，叶子可简写字符串）。同名同级节点自动复用并补全组织代码。
         </div>
         <label style="font-size:0.82rem;">挂载起始上级（可选）
           <select id="ob-parent" style="margin-top:4px;width:100%;">
@@ -34,7 +90,7 @@ export const openOrgBatchModal = ({ units = [], isSuperAdmin = false, onCreated 
             ${parents.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.pathLabel || p.name)}（${escapeHtml(ORG_TYPE_BADGE[p.type] || "")}）</option>`).join("")}
           </select>
         </label>
-        <textarea id="ob-paths" rows="7" placeholder="计算机学院/软件工程/2024级/1班&#10;计算机学院/软件工程/2024级/2班&#10;计算机学院/人工智能/2024级/1班"></textarea>
+        <textarea id="ob-paths" rows="11" style="font-family:var(--font-mono,monospace);font-size:0.8rem;" placeholder="${escapeHtml(SAMPLE_ORG_JSON)}"></textarea>
       </div>
       <div class="modal-foot">
         <button type="button" id="ob-cancel" class="qs-btn qs-btn--ghost">取消</button>
@@ -42,20 +98,73 @@ export const openOrgBatchModal = ({ units = [], isSuperAdmin = false, onCreated 
       </div>
     </div>
   `;
+
+  const ta = backdrop.querySelector("#ob-paths");
+  const hint = backdrop.querySelector("#ob-hint");
+  const fileEl = backdrop.querySelector("#ob-file");
+
+  const syncModeUi = () => {
+    backdrop.querySelectorAll(".js-ob-mode").forEach((b) => {
+      const on = b.dataset.obMode === mode;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    if (mode === "json") {
+      hint.innerHTML = '支持粘贴或导入 JSON 树（单次最多 500 节点），字段：<code>name</code>（必填）、<code>code</code>（组织/专业号，可选）、<code>sortOrder</code>（可选）、<code>children</code>（子节点数组，叶子可简写字符串）。同名同级节点自动复用并补全组织代码。';
+      ta.placeholder = SAMPLE_ORG_JSON;
+    } else {
+      hint.innerHTML = '每行输入一条组织路径，使用 <code>/</code> 分隔各级，支持用 <code>[代码]</code> 附带组织号（如：<code>计算机学院[CS]/软件工程[SE]/2024级/软工2401班</code>）。已存在节点自动复用。';
+      ta.placeholder = SAMPLE_ORG_PATHS;
+    }
+  };
+
+  backdrop.querySelectorAll(".js-ob-mode").forEach((b) => b.addEventListener("click", () => {
+    mode = b.dataset.obMode === "paths" ? "paths" : "json";
+    syncModeUi();
+  }));
   backdrop.querySelector("#ob-close").addEventListener("click", close);
   backdrop.querySelector("#ob-cancel").addEventListener("click", close);
   backdrop.querySelector("#ob-fill-sample").addEventListener("click", () => {
-    const ta = backdrop.querySelector("#ob-paths");
-    if (ta) { ta.value = SAMPLE_ORG_PATHS; ta.focus(); }
+    ta.value = mode === "json" ? SAMPLE_ORG_JSON : SAMPLE_ORG_PATHS;
+    ta.focus();
   });
-  backdrop.querySelector("#ob-submit").addEventListener("click", async () => {
-    const raw = backdrop.querySelector("#ob-paths").value.trim();
-    const paths = raw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-    if (!paths.length) return showToast("请输入至少一条组织路径", "bad");
-    const baseParentId = backdrop.querySelector("#ob-parent")?.value || "";
+  backdrop.querySelector("#ob-copy-sample").addEventListener("click", () => {
+    navigator.clipboard?.writeText(SAMPLE_ORG_JSON)
+      .then(() => showToast("已复制标准 JSON 组织树模板", "ok"))
+      .catch(() => showToast("复制失败，请点击「填入示例」手动复制", "bad"));
+  });
+  backdrop.querySelector("#ob-pick-file").addEventListener("click", () => fileEl?.click());
+  fileEl?.addEventListener("change", async () => {
+    const f = fileEl.files?.[0];
+    if (!f) return;
     try {
-      const res = await apiRequest("/api/admin/orgs/batch", { method: "POST", body: JSON.stringify({ paths, baseParentId }) });
-      showToast(`批量建树完成：新建 ${res.createdCount || 0} 个，复用 ${res.reusedCount || 0} 个`, "ok");
+      const text = await f.text();
+      mode = text.trim().startsWith("[") || text.trim().startsWith("{") ? "json" : "paths";
+      syncModeUi();
+      ta.value = text;
+      showToast(`已载入文件：${f.name}`, "ok");
+    } catch { showToast("读取文件失败", "bad"); }
+    fileEl.value = "";
+  });
+
+  backdrop.querySelector("#ob-submit").addEventListener("click", async () => {
+    const raw = ta.value.trim();
+    if (!raw) return showToast(mode === "json" ? "请先粘贴或导入 JSON 组织树" : "请输入至少一条组织路径", "bad");
+    const baseParentId = backdrop.querySelector("#ob-parent")?.value || "";
+    const payload = { baseParentId };
+    if (raw.startsWith("[") || raw.startsWith("{")) {
+      try { payload.tree = JSON.parse(raw); }
+      catch (err) { return showToast(`JSON 格式有误：${err.message}`, "bad"); }
+    } else if (mode === "json") {
+      try { payload.tree = JSON.parse(raw); }
+      catch { payload.paths = raw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean); }
+    } else {
+      payload.paths = raw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    }
+    try {
+      const res = await apiRequest("/api/admin/orgs/batch", { method: "POST", body: JSON.stringify(payload) });
+      const upd = res.updatedCount ? `，补全/更新代码 ${res.updatedCount} 个` : "";
+      showToast(`批量建树完成：新建 ${res.createdCount || 0} 个，复用 ${res.reusedCount || 0} 个${upd}`, "ok");
       close();
       await onCreated?.();
     } catch (err) { showToast(err.message, "bad"); }

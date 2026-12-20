@@ -367,3 +367,62 @@ test("题目标签云端同步清洗、重置进度保留标签与跨库标签�
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("组织架构 JSON 嵌套树与路径 [CODE] 批量建树、复用与代码补全", async () => {
+  const { batchImportOrgPaths, batchImportOrgTree } = await import("../lib/stores/org-store.mjs");
+  const dir = makeTmpDir();
+  try {
+    // 1. JSON 嵌套树批量插入（支持对象与字符串叶子简写、组织代码与排序）
+    const r1 = batchImportOrgTree(dir, [
+      {
+        name: "计算机与软件学院",
+        code: "CS",
+        children: [
+          {
+            name: "软件工程",
+            code: "SE",
+            children: [
+              { name: "2024级", code: "2024", children: [{ name: "软工2401班", code: "SE2401" }, "软工2402班"] }
+            ]
+          }
+        ]
+      }
+    ]);
+    assert.equal(r1.ok, true);
+    assert.equal(r1.createdCount, 5);
+    assert.equal(r1.reusedCount, 0);
+    const se = r1.units.find((u) => u.name === "软件工程");
+    assert.equal(se.code, "SE");
+    assert.equal(r1.units.find((u) => u.name === "软工2401班").code, "SE2401");
+
+    // 2. 再次增量导入：复用已有节点并补全原本为空的组织代码，同时新增班级
+    const r2 = batchImportOrgTree(dir, {
+      nodes: [
+        {
+          name: "计算机与软件学院",
+          children: [
+            {
+              name: "软件工程",
+              children: [
+                { name: "2024级", children: [{ name: "软工2402班", code: "SE2402" }, "软工2403班"] }
+              ]
+            }
+          ]
+        }
+      ]
+    });
+    assert.equal(r2.ok, true);
+    assert.equal(r2.createdCount, 1);
+    assert.equal(r2.reusedCount, 4);
+    assert.equal(r2.updatedCount, 1);
+    assert.equal(r2.units.find((u) => u.name === "软工2402班").code, "SE2402");
+
+    // 3. 路径文本同样支持 [CODE] 语法
+    const r3 = batchImportOrgPaths(dir, ["电子信息工程学院[EE]/通信工程[CE]/2024级/通信2401班"]);
+    assert.equal(r3.ok, true);
+    assert.equal(r3.units.find((u) => u.name === "通信工程").code, "CE");
+  } finally {
+    closeAllDbs();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
