@@ -7,6 +7,7 @@ export const NODE_DIM = {
 };
 
 export const TYPE_ACCENT = {
+  school: { bar: "#ec4899", bg: "rgba(236,72,153,0.16)", fg: "#db2777" },
   college: { bar: "#f59e0b", bg: "rgba(245,158,11,0.16)", fg: "#d97706" },
   major: { bar: "#6366f1", bg: "rgba(99,102,241,0.16)", fg: "#6366f1" },
   grade: { bar: "#06b6d4", bg: "rgba(6,182,212,0.16)", fg: "#0891b2" },

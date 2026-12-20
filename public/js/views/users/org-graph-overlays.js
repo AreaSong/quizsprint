@@ -49,7 +49,7 @@ export const buildNodeHtml = ({ node: u, x, y, w, h }, { selectedId, ancestorIds
     <div class="${cls}" data-gnode="${escapeHtml(u.id)}"
          style="left:${Math.round(x)}px;top:${Math.round(y)}px;width:${w}px;height:${h}px;">
       <div class="org-gnode-head">
-        <span class="org-gnode-type is-type-${escapeHtml(u.type)}">${escapeHtml(typeLabel)}</span>
+        <span class="org-gnode-type is-type-${escapeHtml(u.type)}">${escapeHtml(typeLabel)}${u.code ? ` · ${escapeHtml(u.code)}` : ""}</span>
         <span class="org-gnode-head-r">
           <span class="org-gnode-cnt">${escapeHtml(cntText)}</span>
           ${u.canCreateChild ? `<button type="button" class="org-gnode-qadd" data-gqadd="${escapeHtml(u.id)}" title="快速新建下级节点" aria-label="快速新建下级节点">+</button>` : ""}

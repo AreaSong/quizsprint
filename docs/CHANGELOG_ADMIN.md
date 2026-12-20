@@ -7,6 +7,9 @@
 ## [1.0.0-beta.1] - 2026-12-17 01:29:10
 
 ### 公测里程碑与版本阶段体系
+- **[2026-12-20 21:45:00] [仅管理] 可选五级多校组织架构升级与组织页签工具栏去串台**：
+  - [仅管理] `org-store.mjs` 与 `org-picker.js` 将 `ORG_TYPES` 平滑扩展为 `["school", "college", "major", "grade", "class"]`（完全向后兼容 4 级路径与旧 JSON），支持新建学校节点、将学院归属到指定学校及五级 JSON 嵌套树批量建树。
+  - [仅管理] `users-view.js` 新增 `syncTabChrome` 按当前子页签动态显隐顶部账号按钮与统计胶囊，消除「组织架构」下双蓝色主按钮打架与信息串台；`org-panel.js`、`org-graph-layout.js`、`org-graph-overlays.js` 同步支持 `school` 层级样式、卡片展示组织代码徽标与更紧凑的工具栏排序。
 - **[2026-12-20 21:30:00] [仅管理] 组织架构批量建树升级（JSON 嵌套树 + 本地 .json 导入 + 路径 `[CODE]` 语法）**：
   - [仅管理] `org-store.mjs` 新增 `batchImportOrgTree`（单次支持最多 500 节点、字符串叶子简写、同名同级节点自动复用并补全 `code`）与路径段 `[CODE]` 解析；`org-routes.mjs` 的 `POST /api/admin/orgs/batch` 自动兼容 `tree`/`nodes` 与 `paths`/`lines`；`org-modals.js` 升级双模式分段切换、一键复制 JSON 模板与本地 `.json` 文件导入；`tests/invite-workflow.test.mjs` 补齐回归测试。
 - **[2026-12-20 21:08:00] 题目标签体系上线（云端进度同步、刷题页标签专练与跨库标签题本）**：

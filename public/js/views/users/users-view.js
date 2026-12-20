@@ -121,9 +121,14 @@ export const renderUsersView = async (container, ctx) => {
   stage.innerHTML = buildUsersShellHtml(regPolicy, isAdmin, activeTab, hasSubbarSlot);
   if (hasSubbarSlot) {
     adminSubbarActions.innerHTML = buildUsersSubbarActionsHtml();
-    onCleanup(() => { adminSubbarActions.innerHTML = ""; });
+    onCleanup(() => { adminSubbarActions.innerHTML = ""; adminSubbarActions.hidden = false; });
   }
   const actionHost = hasSubbarSlot ? adminSubbarActions : stage;
+  const syncTabChrome = (tab) => {
+    const isAcct = tab === "accounts";
+    if (statsEl) statsEl.hidden = !isAcct;
+    if (hasSubbarSlot) adminSubbarActions.hidden = !isAcct;
+  };
 
   const statsEl = stage.querySelector("#usr-stats");
   const tbodyEl = stage.querySelector("#usr-tbody");
@@ -228,6 +233,7 @@ export const renderUsersView = async (container, ctx) => {
       b.setAttribute("aria-selected", on ? "true" : "false");
     });
     Object.entries(tabPanes).forEach(([k, el]) => { if (el) el.hidden = k !== next; });
+    syncTabChrome(next);
     if (footEl) footEl.hidden = next !== "accounts";
     if (updateHash) {
       const h = buildHashForRoute("users", next === "accounts" ? {} : { tab: next });
@@ -483,6 +489,7 @@ export const renderUsersView = async (container, ctx) => {
   }, { signal });
 
   if (accountsLoaded) renderListPart();
+  syncTabChrome(activeTab);
   if (footEl) footEl.hidden = activeTab !== "accounts";
   if (activeTab !== "accounts" && tabMount[activeTab]) {
     subTabAc = new AbortController();

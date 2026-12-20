@@ -6,6 +6,12 @@ import { openOrgBatchModal, openOrgMembersModal, openScopedKeysModal } from "./o
 import { openOrgPolicyModal } from "./org-policy-modal.js";
 
 const NEXT_CHILD_TYPES = {
+  school: [
+    { value: "college", label: "学院" },
+    { value: "major", label: "专业" },
+    { value: "grade", label: "年级" },
+    { value: "class", label: "班级" }
+  ],
   college: [
     { value: "major", label: "专业" },
     { value: "grade", label: "年级" },
@@ -223,8 +229,9 @@ export const mountOrgPanel = async (host, { onOrgChanged, signal, preloadedUnits
     }
     if (act === "edit") {
       const parents = units.filter((p) => p.id !== unit.id && p.inScope && (
-        (unit.type === "major" && p.type === "college")
-        || (unit.type === "grade" && (p.type === "major" || p.type === "college"))
+        (unit.type === "college" && p.type === "school")
+        || (unit.type === "major" && (p.type === "college" || p.type === "school"))
+        || (unit.type === "grade" && (p.type === "major" || p.type === "college" || p.type === "school"))
         || (unit.type === "class" && p.type !== "class")
       ));
       const parentOpts = [
@@ -233,8 +240,8 @@ export const mountOrgPanel = async (host, { onOrgChanged, signal, preloadedUnits
       ];
       const fields = [
         { name: "name", label: "名称", value: unit.name, required: true },
-        { name: "code", label: "组织代码（选填，随时可修改，仅后台可见）", value: unit.code || "", placeholder: "如：CS / SE / 2024 / 01" },
-        ...(unit.type !== "college" && parentOpts.length ? [{ name: "parentId", label: "所属上级", type: "select", value: unit.parentId || "", options: parentOpts }] : []),
+        { name: "code", label: "组织代码（选填，随时可修改，仅后台可见）", value: unit.code || "", placeholder: "如：GUAT / CS / SE / 2024 / 01" },
+        ...(unit.type !== "school" && parentOpts.length ? [{ name: "parentId", label: "所属上级", type: "select", value: unit.parentId || "", options: parentOpts }] : []),
         { name: "sortOrder", label: "排序权重", type: "number", value: unit.sortOrder || 0 }
       ];
       const form = await openFormDialog({ title: `编辑「${unit.name}」`, fields, submitText: "保存" });
@@ -311,7 +318,7 @@ export const mountOrgPanel = async (host, { onOrgChanged, signal, preloadedUnits
   };
 
   const render = () => {
-    const counts = { college: 0, major: 0, grade: 0, class: 0 };
+    const counts = { school: 0, college: 0, major: 0, grade: 0, class: 0 };
     for (const u of units) counts[u.type] = (counts[u.type] || 0) + 1;
     host.innerHTML = `
       <div class="sec-bar-card row-gap" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:10px;">
@@ -320,6 +327,7 @@ export const mountOrgPanel = async (host, { onOrgChanged, signal, preloadedUnits
             items: [{ value: "list", label: "列表" }, { value: "graph", label: "架构图" }],
             activeValue: displayMode, dataAttr: "view", btnClass: "js-org-view", ariaLabel: "组织架构展示模式"
           })}
+          ${counts.school ? `<span class="qs-tag qs-tag--accent">学校 ${counts.school}</span>` : ""}
           <span class="qs-tag qs-tag--warn">学院 ${counts.college}</span>
           <span class="qs-tag">专业 ${counts.major}</span>
           <span class="qs-tag">年级 ${counts.grade}</span>
@@ -327,11 +335,12 @@ export const mountOrgPanel = async (host, { onOrgChanged, signal, preloadedUnits
         </div>
         <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
           ${(isSuperAdmin || units.some((u) => u.inScope && u.canCreateChild)) ? '<button type="button" id="org-batch-btn" class="qs-btn qs-btn--secondary qs-btn--sm">+ 批量建树</button>' : ""}
-          <button type="button" id="org-scoped-keys-btn" class="qs-btn qs-btn--ghost qs-btn--sm">分层 API Key</button>
           ${isSuperAdmin ? `
-            <button type="button" id="org-add-root-class" class="qs-btn qs-btn--secondary qs-btn--sm">+ 独立班级</button>
+            <button type="button" id="org-add-school" class="qs-btn qs-btn--ghost qs-btn--sm">+ 新建学校</button>
+            <button type="button" id="org-add-root-class" class="qs-btn qs-btn--ghost qs-btn--sm">+ 独立班级</button>
             <button type="button" id="org-add-college" class="qs-btn qs-btn--primary qs-btn--sm">+ 新建学院</button>
           ` : ""}
+          <button type="button" id="org-scoped-keys-btn" class="qs-btn qs-btn--ghost qs-btn--sm" title="管理分级组织 API Key">API Key</button>
         </div>
       </div>
       <div id="org-content-slot" style="flex:1;min-height:0;display:flex;flex-direction:column;"></div>
@@ -350,6 +359,7 @@ export const mountOrgPanel = async (host, { onOrgChanged, signal, preloadedUnits
       renderContent();
     }));
 
+    host.querySelector("#org-add-school")?.addEventListener("click", () => createNode({ title: "新建学校（多校顶层）", type: "school" }));
     host.querySelector("#org-add-college")?.addEventListener("click", () => createNode({ title: "新建学院", type: "college" }));
     host.querySelector("#org-add-root-class")?.addEventListener("click", () => createNode({ title: "新建独立班级（暂不归属学院）", type: "class" }));
     host.querySelector("#org-batch-btn")?.addEventListener("click", () => openOrgBatchModal({ units, isSuperAdmin, onCreated: async () => { await reload(); await onOrgChanged?.(); } }));

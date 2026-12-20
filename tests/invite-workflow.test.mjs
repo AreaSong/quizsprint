@@ -421,6 +421,29 @@ test("组织架构 JSON 嵌套树与路径 [CODE] 批量建树、复用与代码
     const r3 = batchImportOrgPaths(dir, ["电子信息工程学院[EE]/通信工程[CE]/2024级/通信2401班"]);
     assert.equal(r3.ok, true);
     assert.equal(r3.units.find((u) => u.name === "通信工程").code, "CE");
+
+    // 4. 五级多校架构：显式 type: "school" 根节点自动创建 学校 -> 学院 -> 专业 -> 年级 -> 班级
+    const r4 = batchImportOrgTree(dir, [
+      {
+        name: "桂林航天工业学院",
+        type: "school",
+        code: "GUAT",
+        children: [
+          {
+            name: "航空宇航学院",
+            code: "AERO",
+            children: [
+              { name: "无人机应用技术", code: "UAV", children: [{ name: "2024级", children: ["无人机2401班"] }] }
+            ]
+          }
+        ]
+      }
+    ]);
+    assert.equal(r4.ok, true);
+    assert.equal(r4.units.find((u) => u.name === "桂林航天工业学院").type, "school");
+    assert.equal(r4.units.find((u) => u.name === "航空宇航学院").type, "college");
+    assert.equal(r4.units.find((u) => u.name === "无人机应用技术").type, "major");
+    assert.equal(r4.units.find((u) => u.name === "无人机2401班").type, "class");
   } finally {
     closeAllDbs();
     fs.rmSync(dir, { recursive: true, force: true });

@@ -65,7 +65,7 @@ export const openOrgBatchModal = ({ units = [], isSuperAdmin = false, onCreated 
   backdrop.innerHTML = `
     <div class="modal-card modal-shell" style="max-width:640px;">
       <div class="modal-head">
-        <h3>批量建树 · 四级组织架构</h3>
+        <h3>批量建树 · 多级组织架构（学校 / 学院 / 专业 / 年级 / 班级）</h3>
         <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" id="ob-close">关闭</button>
       </div>
       <div class="modal-body stack-form">
@@ -86,7 +86,7 @@ export const openOrgBatchModal = ({ units = [], isSuperAdmin = false, onCreated 
         </div>
         <label style="font-size:0.82rem;">挂载起始上级（可选）
           <select id="ob-parent" style="margin-top:4px;width:100%;">
-            ${isSuperAdmin ? '<option value="">（从顶级「学院」开始建树）</option>' : ""}
+            ${isSuperAdmin ? '<option value="">（顶级建树：根节点带 type:"school" 从学校起，否则从学院起）</option>' : ""}
             ${parents.map((p) => `<option value="${escapeHtml(p.id)}">${escapeHtml(p.pathLabel || p.name)}（${escapeHtml(ORG_TYPE_BADGE[p.type] || "")}）</option>`).join("")}
           </select>
         </label>

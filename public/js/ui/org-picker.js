@@ -15,8 +15,8 @@
 import { apiRequest, escapeHtml } from "../api.js";
 import { renderCheckboxHtml } from "./controls.js";
 
-/** 四级组织节点类型的中文展示徽章映射 */
-export const ORG_TYPE_BADGE = { college: "学院", major: "专业", grade: "年级", class: "班级" };
+/** 五级组织节点类型的中文展示徽章映射（学校为可选顶层） */
+export const ORG_TYPE_BADGE = { school: "学校", college: "学院", major: "专业", grade: "年级", class: "班级" };
 
 /**
  * 拉取组织架构节点列表（自动捕获网络失败并回退空数组）。
