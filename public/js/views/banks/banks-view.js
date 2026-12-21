@@ -2,260 +2,277 @@ import {
   apiRequest,
   downloadBankFileSafe,
   escapeHtml,
-  fetchBankQuestionsSafe,
-  peekApiCache,
-  printQuestionsDocument,
-  showToast
+  getGlobalSettings,
+  getJoinedBankIds,
+  saveGlobalSettings,
+  showToast,
+  toggleJoinedBankId
 } from "../../api.js";
-import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { storageGet, storageSet } from "../../core/storage.js";
 import { mountViewScope } from "../../core/view-host.js";
-import { createModalBackdrop, openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
-import { bindFloatingDismiss } from "../../ui/floating.js";
+import { renderIconBtnHtml } from "../../ui/controls.js";
+import { openConfirmDialog } from "../../ui/dialog.js";
+import { iconSvg } from "../../ui/icons.js";
 import { bindActionMenus } from "../../ui/menu.js";
-import { animateOutAndHide, showAnimated } from "../../ui/motion.js";
-import { renderSegmentedHtml } from "../../ui/primitives.js";
-import { notifyPopoverOpen, renderPaneHtml } from "../../ui/surfaces.js";
+import {
+  buildCatalogTree,
+  getCatalogBreadcrumb,
+  matchCourseToCatalogNode,
+  renderCatalogTreeHtml
+} from "./banks-catalog-tree.js";
 import { openBankConfigModal, openBankCreateModal, openBankMergeModal, openSubjectManagersModal, openSubjectModal } from "./banks-modals.js";
+import { renderCourseDetailHtml, renderCourseListColHtml, renderCourseTopbarParts } from "./banks-renderers.js";
+import { renderBanksAdminMenuHtml } from "./banks-sidebars.js";
 import {
-  renderBanksCompactStripHtml,
-  renderCategoryTabsHtml,
-  renderGroupedBanksHtml,
-  renderSubjectOverviewHtml
-} from "./banks-renderers.js";
-import {
-  renderBanksAdminMenuHtml,
-  renderSubjectPickerHtml,
-  renderSubjectPickerListHtml
-} from "./banks-sidebars.js";
+  bindSquareSplitResizers,
+  buildCourseItems,
+  openJoinByCodeDialog,
+  openPrintBankDialog,
+  renderSearchResultsHtml,
+  searchSquareCatalog
+} from "./banks-square-actions.js";
 
-const VIEW_MODE_KEY = "qs_banks_view_mode";
-const ACTIVE_TERM_KEY = "qs_banks_term";
-const ACTIVE_SUBJECT_KEY = "qs_banks_subject";
-
-const parseExamTimeMs = (v) => {
-  const s = String(v || "").trim();
-  if (!s) return NaN;
-  const iso = s.includes("T") ? s : s.replace(" ", "T");
-  return Date.parse(iso.includes("+") || iso.endsWith("Z") ? iso : `${iso}+08:00`);
-};
-
-const openAllNoticesDialog = (upcomingExams, examNotices, onNavigate) => {
-  const total = upcomingExams.length + examNotices.length;
-  const { backdrop, close } = createModalBackdrop();
-
-  const examCards = upcomingExams.map((ex) => {
-    const startMs = parseExamTimeMs(ex.startTime);
-    const isUpcoming = Number.isFinite(startMs) && startMs > Date.now();
-    const endTxt = ex.endTime ? (formatShanghaiDateTime(ex.endTime) || ex.endTime).slice(0, 16) : "";
-    const metaBits = [
-      endTxt ? `截止 ${endTxt}` : "开放作答中",
-      ex.durationMinutes ? `限时 ${ex.durationMinutes} 分钟` : ""
-    ].filter(Boolean);
-    return `
-      <div class="panel" style="padding:11px 14px;border-left:3px solid ${isUpcoming ? "var(--warn,#f59e0b)" : "var(--accent)"};display:flex;align-items:center;justify-content:space-between;gap:12px;">
-        <div style="min-width:0;flex:1;">
-          <div class="row-gap" style="gap:6px;flex-wrap:wrap;margin-bottom:4px;">
-            <span class="qs-tag ${isUpcoming ? "qs-tag--warn" : "qs-tag--ok"}" style="font-size:0.68rem;">${isUpcoming ? "即将开考" : "在线考试"}</span>
-            <strong style="font-size:0.86rem;line-height:1.4;">${escapeHtml(ex.title || "在线考试")}</strong>
-          </div>
-          <div class="muted-text" style="font-size:0.75rem;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;gap:10px;">
-            ${metaBits.map((b) => `<span style="white-space:nowrap;">${escapeHtml(b)}</span>`).join("")}
-          </div>
-        </div>
-        <button type="button" class="qs-btn qs-btn--soft qs-btn--sm js-go-exam" style="flex:none;">去考试 →</button>
-      </div>`;
-  }).join("");
-
-  const noticeCards = examNotices.map((n) => {
-    const metaBits = [n.timeText, n.duration].filter(Boolean);
-    return `
-      <div class="panel" style="padding:11px 14px;border-left:3px solid var(--line-strong,var(--line));">
-        <div class="row-gap" style="justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-          <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-            <span class="qs-tag" style="font-size:0.68rem;">考试安排</span>
-            <strong style="font-size:0.86rem;">${escapeHtml(n.title || "考试通知")}</strong>
-          </div>
-          ${metaBits.length ? `<span class="muted-text" style="font-size:0.74rem;white-space:nowrap;">${escapeHtml(metaBits.join(" · "))}</span>` : ""}
-        </div>
-        ${n.note ? `<div class="muted-text" style="font-size:0.78rem;line-height:1.55;">${escapeHtml(n.note)}</div>` : ""}
-      </div>`;
-  }).join("");
-
-  backdrop.innerHTML = `
-    <div class="modal-card modal-shell" style="max-width:600px;max-height:82vh;display:flex;flex-direction:column;">
-      <div class="modal-head">
-        <div class="row-gap" style="gap:8px;">
-          <h3 style="margin:0;">全部考试动态与日程</h3>
-          <span class="qs-tag">${total} 项</span>
-        </div>
-        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" id="en-close">关闭</button>
-      </div>
-      <div class="modal-body stack-form" style="overflow:auto;flex:1;gap:8px;padding:14px 16px;">
-        ${total ? `${examCards}${noticeCards}` : '<div class="muted-text" style="text-align:center;padding:24px;">暂无考试安排</div>'}
-      </div>
-      <div class="modal-foot" style="justify-content:space-between;">
-        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-go-exam">前往在线考试 →</button>
-        <button type="button" class="qs-btn qs-btn--primary qs-btn--sm" id="en-ok">我知道了</button>
-      </div>
-    </div>`;
-  backdrop.querySelector("#en-close")?.addEventListener("click", close);
-  backdrop.querySelector("#en-ok")?.addEventListener("click", close);
-  backdrop.querySelectorAll(".js-go-exam").forEach((b) => b.addEventListener("click", () => {
-    close();
-    if (typeof onNavigate === "function") onNavigate("exams");
-    else location.hash = "#exams";
-  }));
-};
+const TREE_NODE_KEY = "qs_banks_tree_node";
+const TREE_COLLAPSED_KEY = "qs_banks_tree_collapsed";
 
 export const renderBanksView = (container, ctx) => {
   const { signal } = mountViewScope("banks");
-  const { banks, subjects = [], activeBankId, isAdmin, isLoggedIn, siteInfo, onSelectBank, onNavigate, onRefreshBanks, onRequireUserLogin } = ctx;
+  const { banks = [], subjects = [], activeBankId = "", isAdmin, isLoggedIn, onSelectBank, onNavigate, onRefreshBanks, onRefreshBanksDataOnly, onRequireUserLogin } = ctx;
 
-  const examNotices = Array.isArray(siteInfo?.siteConfig?.examNotices) ? siteInfo.siteConfig.examNotices : [];
-  const terms = [...new Set(subjects.map((s) => s.term).filter(Boolean))];
-  let activeTerm = storageGet(ACTIVE_TERM_KEY, "ALL") || "ALL";
-  if (activeTerm !== "ALL" && !terms.includes(activeTerm)) activeTerm = "ALL";
-  let activeSubjectId = storageGet(ACTIVE_SUBJECT_KEY);
-  let activeCategory = "";
-  let currentActiveId = banks.some((b) => b.id === activeBankId) ? activeBankId : (banks[0]?.id || "");
+  const { list: catalogTree, totalCourses } = buildCatalogTree(subjects, banks);
+  const allCourses = buildCourseItems(subjects, banks);
+  const enrolledState = new Map(allCourses.map((c) => [c.id, { enrolled: c.enrolled, enrollSource: c.enrollSource }]));
+
+  let activeNode = storageGet(TREE_NODE_KEY) || "all";
+  const validCrumbs = getCatalogBreadcrumb(activeNode, catalogTree);
+  if (activeNode !== "all" && validCrumbs.length <= 1) activeNode = "all";
+
+  const expandedTreeSet = new Set();
+  for (const seg of validCrumbs) {
+    if (seg.key !== "all") expandedTreeSet.add(seg.key);
+  }
+  if (!expandedTreeSet.size && catalogTree[0]) expandedTreeSet.add(catalogTree[0].nodeKey);
+
+  const initSettings = getGlobalSettings();
+  let leftPct = Math.min(32, Math.max(12, Number(initSettings.squareLeftPct || 16)));
+  let midPct = Math.min(38, Math.max(15, Number(initSettings.squareMidPct || 20)));
+  let treeCollapsed = storageGet(TREE_COLLAPSED_KEY) === "1";
   let keyword = "";
-  let viewMode = storageGet(VIEW_MODE_KEY) === "list" ? "list" : "grid";
-  const pickUpcomingExams = (list) => {
-    const now = Date.now();
-    return (list || []).filter((ex) => {
-      const end = parseExamTimeMs(ex.endTime);
-      return !Number.isFinite(end) || end > now;
-    });
-  };
-  const cachedExamsRes = isLoggedIn ? peekApiCache("/api/exams") : null;
-  let upcomingExams = cachedExamsRes ? pickUpcomingExams(cachedExamsRes.exams) : [];
+  let selectedCourseId = allCourses[0]?.id || "";
+  let selectedBankIds = new Set(activeBankId ? [activeBankId] : []);
+  let lastBankAnchorId = activeBankId || "";
+  let currentRenderedCourse = null;
 
-  const renderStatusStripSlot = () => {
-    const slot = container.querySelector("#banks-status-slot");
-    if (slot) slot.innerHTML = renderBanksCompactStripHtml({ banks, upcomingExams, examNotices, isAdmin });
+  const applySplitPcts = () => {
+    const layout = container.querySelector(".banks-square-layout");
+    if (!layout) return;
+    layout.style.setProperty("--sq-left-pct", `${leftPct}%`);
+    layout.style.setProperty("--sq-mid-pct", `${midPct}%`);
   };
 
-  const getFilteredState = () => {
-    const termSubjects = activeTerm === "ALL" ? subjects : subjects.filter((s) => s.term === activeTerm);
-    const termSubjectIds = new Set(termSubjects.map((s) => s.id));
-    if (activeSubjectId && activeSubjectId !== "__none__" && !termSubjectIds.has(activeSubjectId)) activeSubjectId = "";
-    const curSubject = subjects.find((s) => s.id === activeSubjectId) || null;
-    const kw = keyword.trim().toLowerCase();
-    const scopeBanks = banks.filter((b) => {
-      if (activeTerm !== "ALL" && !termSubjectIds.has(b.subjectId)) return false;
-      if (activeSubjectId === "__none__" && b.subjectId) return false;
-      if (activeSubjectId && activeSubjectId !== "__none__" && b.subjectId !== activeSubjectId) return false;
-      return true;
-    });
-    const visibleBanks = scopeBanks.filter((b) => {
-      if (activeCategory && (b.category || "theory") !== activeCategory) return false;
-      if (kw && !`${b.name} ${b.description || ""} ${b.subjectName || ""}`.toLowerCase().includes(kw)) return false;
-      return true;
-    });
-    return { termSubjects, curSubject, scopeBanks, visibleBanks };
+  let searchResults = [];
+
+  const getFilteredCourses = () => allCourses
+    .filter((c) => matchCourseToCatalogNode(c, activeNode))
+    .map((c) => ({ ...c, ...(enrolledState.get(c.id) || {}) }));
+
+  const closeSearchPop = () => {
+    const pop = container.querySelector("#sq-search-pop");
+    if (pop) pop.hidden = true;
   };
 
-  const renderListArea = () => {
-    const { visibleBanks, scopeBanks } = getFilteredState();
-    const listWrap = container.querySelector("#banks-scroll-body");
-    const cntEl = container.querySelector("#banks-count-lbl");
-    if (cntEl) cntEl.textContent = `${visibleBanks.length}/${scopeBanks.length}`;
-    if (!listWrap) return;
-    listWrap.innerHTML = renderGroupedBanksHtml({
-      visibleBanks, subjects, activeSubjectId, activeCategory, keyword, viewMode, currentActiveId, isAdmin
-    });
+  const renderSearchPop = () => {
+    const pop = container.querySelector("#sq-search-pop");
+    if (!pop) return;
+    const kw = keyword.trim();
+    if (!kw) { pop.hidden = true; return; }
+    searchResults = searchSquareCatalog(kw, { catalogTree, allCourses });
+    pop.innerHTML = renderSearchResultsHtml(searchResults, kw, escapeHtml);
+    pop.hidden = false;
   };
 
-  let pickerOpen = false;
-  let pickerKw = "";
-
-  const setPickerOpen = (open) => {
-    pickerOpen = Boolean(open);
-    const pop = container.querySelector("#sub-picker-pop");
-    const btn = container.querySelector("#sub-picker-btn");
-    if (pop) {
-      if (pickerOpen) showAnimated(pop);
-      else animateOutAndHide(pop, { timeoutMs: 120 });
+  const locateSearchResult = (item) => {
+    if (!item) return;
+    if (item.collegeKey) expandedTreeSet.add(item.collegeKey);
+    activeNode = item.nodeKey || "all";
+    storageSet(TREE_NODE_KEY, activeNode);
+    if (item.courseId) selectedCourseId = item.courseId;
+    if (item.bankId) {
+      selectedBankIds = new Set([item.bankId]);
+      lastBankAnchorId = item.bankId;
     }
-    if (btn) {
-      btn.setAttribute("aria-expanded", pickerOpen ? "true" : "false");
-      btn.classList.toggle("is-open", pickerOpen);
-    }
-    if (pickerOpen) {
-      notifyPopoverOpen(pop, btn);
-      closeAll();
-      const kwInput = container.querySelector("#sub-picker-kw");
-      if (kwInput) { kwInput.value = pickerKw; requestAnimationFrame(() => kwInput.focus()); }
+    closeSearchPop();
+    renderTreeSlot();
+    renderCoursesAndDetail();
+    container.querySelector(".banks-tree-body .cat-tree-row.is-active")?.scrollIntoView({ block: "nearest" });
+    container.querySelector(".sq-course-list .sq-course-item.is-selected")?.scrollIntoView({ block: "nearest" });
+  };
+
+  const renderTreeSlot = () => {
+    const slot = container.querySelector("#banks-tree-body");
+    if (slot) {
+      slot.innerHTML = renderCatalogTreeHtml({
+        treeList: catalogTree,
+        totalCourses,
+        activeNode,
+        expandedSet: expandedTreeSet,
+        treeKw: ""
+      });
     }
   };
 
-  const refreshPickerList = () => {
-    const listEl = container.querySelector("#sub-picker-list");
-    if (!listEl) return;
-    const { termSubjects } = getFilteredState();
-    listEl.innerHTML = renderSubjectPickerListHtml({ terms, activeTerm, termSubjects, activeSubjectId, banks, pickerKw });
+  const renderCoursesAndDetail = () => {
+    const matched = getFilteredCourses();
+    if (!matched.some((c) => c.id === selectedCourseId)) {
+      selectedCourseId = matched[0]?.id || "";
+    }
+    const curCourse = matched.find((c) => c.id === selectedCourseId) || null;
+    currentRenderedCourse = curCourse;
+    if (curCourse) {
+      const validIds = new Set(curCourse.banks.map((b) => b.id));
+      selectedBankIds = new Set([...selectedBankIds].filter((id) => validIds.has(id)));
+      if (!selectedBankIds.size && curCourse.banks[0]) {
+        selectedBankIds.add(curCourse.banks[0].id);
+        lastBankAnchorId = curCourse.banks[0].id;
+      }
+    } else {
+      selectedBankIds.clear();
+    }
+
+    const crumbs = getCatalogBreadcrumb(activeNode, catalogTree);
+    const titleEl = container.querySelector("#sq-mid-title");
+    if (titleEl) titleEl.textContent = `${crumbs[crumbs.length - 1]?.label || "全部课程"} (${matched.length})`;
+
+    const listEl = container.querySelector("#sq-course-list");
+    if (listEl) listEl.innerHTML = renderCourseListColHtml({ courses: matched, selectedCourseId, isLoggedIn });
+
+    const { metaHtml, opsHtml } = renderCourseTopbarParts({
+      course: curCourse,
+      isLoggedIn,
+      adminMenuHtml: isAdmin ? renderBanksAdminMenuHtml(null) : ""
+    });
+    const metaEl = container.querySelector("#sq-detail-meta");
+    const opsEl = container.querySelector("#sq-detail-ops");
+    if (metaEl) metaEl.innerHTML = metaHtml;
+    if (opsEl) opsEl.innerHTML = opsHtml;
+
+    const detailEl = container.querySelector("#sq-course-detail");
+    if (detailEl) {
+      detailEl.innerHTML = renderCourseDetailHtml({
+        course: curCourse,
+        selectedBankIds: [...selectedBankIds],
+        joinedBankIds: isLoggedIn ? getJoinedBankIds() : [],
+        isLoggedIn,
+        isAdmin
+      });
+    }
   };
 
   const render = () => {
-    const { termSubjects, curSubject, scopeBanks } = getFilteredState();
-    const curBank = scopeBanks.find((b) => b.id === currentActiveId) || scopeBanks[0] || banks.find((b) => b.id === currentActiveId) || banks[0] || null;
-    if (curBank && curBank.id !== currentActiveId) { currentActiveId = curBank.id; onSelectBank(currentActiveId); }
+    container.innerHTML = `
+      <div class="view-frame banks-view-frame">
+        <div class="banks-square-layout ${treeCollapsed ? "is-tree-collapsed" : ""}">
+          <aside class="banks-tree-aside" aria-label="学院与专业目录" ${treeCollapsed ? "hidden" : ""}>
+            <div class="banks-tree-head">
+              <span class="banks-tree-title">学院 · 专业</span>
+              <div class="row-gap" style="gap:2px;">
+                ${renderIconBtnHtml({ id: "banks-tree-toggle-all", icon: "list", title: "全部展开或收起学院目录" })}
+                ${renderIconBtnHtml({ id: "banks-tree-hide", icon: "chevronLeft", title: "收起目录栏" })}
+              </div>
+            </div>
+            <div id="banks-tree-body" class="banks-tree-body"></div>
+          </aside>
 
-    const showPicker = subjects.length > 0 || terms.length > 0 || isAdmin;
-    const viewSegHtml = renderSegmentedHtml({
-      items: [
-        { value: "grid", label: "卡片", icon: "grid" },
-        { value: "list", label: "横条", icon: "list" }
-      ],
-      activeValue: viewMode,
-      dataAttr: "view-mode",
-      ariaLabel: "切换视图"
-    });
-    const centerHeadHtml = `
-      <div class="banks-toolbar" style="width:100%;">
-        <div class="banks-tb-left">
-          ${showPicker ? renderSubjectPickerHtml({ terms, activeTerm, termSubjects, activeSubjectId, curSubject, banks, scopeBanks, isAdmin }) : ""}
-          ${showPicker ? '<span class="banks-tb-sep" aria-hidden="true"></span>' : ""}
-          ${renderCategoryTabsHtml(activeCategory)}
-          <span id="banks-count-lbl" class="section-count"></span>
-        </div>
-        <div class="banks-tb-right">
-          <input id="banks-kw" class="banks-filter-input" type="search" value="${escapeHtml(keyword)}" placeholder="搜索题库或科目...">
-          ${viewSegHtml}
-          ${isAdmin ? renderBanksAdminMenuHtml(curSubject) : ""}
+          <div class="sq-resizer" data-sq-resize="left" role="separator" aria-orientation="vertical" title="左右拖动调整目录栏宽度（双击恢复默认比例）" ${treeCollapsed ? "hidden" : ""}></div>
+
+          <section class="sq-mid-col" aria-label="课程列表">
+            <div class="sq-mid-head">
+              <div class="sq-mid-title-bar">
+                <button type="button" id="banks-tree-show" class="qs-btn qs-btn--ghost qs-btn--sm" title="展开学院与专业目录" ${treeCollapsed ? "" : "hidden"}>
+                  ${iconSvg("layers", 14)}
+                </button>
+                <span id="sq-mid-title" class="sq-mid-title">全部课程</span>
+                <button type="button" id="banks-join-by-code" class="qs-btn qs-btn--ghost qs-btn--sm" title="输入课程编号（如 SE001）或题库编号（如 SE001-1）快速加入">+ 按号加入</button>
+              </div>
+            </div>
+            <div id="sq-course-list" class="sq-course-list"></div>
+          </section>
+
+          <div class="sq-resizer" data-sq-resize="mid" role="separator" aria-orientation="vertical" title="左右拖动调整课程列表宽度（双击恢复默认比例）"></div>
+
+          <section class="sq-detail-col" aria-label="课程详情与题库">
+            <div class="sq-detail-topbar">
+              <div id="sq-detail-meta" class="sq-detail-meta"></div>
+              <div class="sq-global-search-wrap">
+                <span class="sq-global-search-ico" aria-hidden="true">${iconSvg("search", 13)}</span>
+                <input id="banks-kw" class="sq-global-search-input" type="search" value="${escapeHtml(keyword)}" placeholder="搜学院、课程或编号…" aria-label="统一搜索题库广场" autocomplete="off">
+                <div id="sq-search-pop" class="sq-search-pop" hidden></div>
+              </div>
+              <div id="sq-detail-ops" class="sq-detail-topbar-ops"></div>
+            </div>
+            <div id="sq-course-detail" class="sq-detail-content"></div>
+          </section>
         </div>
       </div>
-      ${renderSubjectOverviewHtml(curSubject, scopeBanks)}
     `;
-
-    const mainPaneHtml = renderPaneHtml({
-      className: "banks-main-pane",
-      headClass: curSubject ? "qs-pane-head--stack" : "",
-      headHtml: centerHeadHtml,
-      bodyId: "banks-scroll-body",
-      bodyClass: "banks-scroll-body"
-    });
-    const duoEl = container.querySelector(".banks-duo");
-    if (duoEl) {
-      duoEl.innerHTML = mainPaneHtml;
-    } else {
-      container.innerHTML = `
-        <div class="view-frame banks-view-frame">
-          <div id="banks-status-slot">${renderBanksCompactStripHtml({ banks, upcomingExams, examNotices, isAdmin })}</div>
-          <div class="banks-duo">${mainPaneHtml}</div>
-        </div>
-      `;
-    }
-    pickerOpen = false;
-    pickerKw = "";
-    renderListArea();
+    applySplitPcts();
+    renderTreeSlot();
+    renderCoursesAndDetail();
   };
+
+  const handleToggleCourseJoin = async (subjectId, currentlyEnrolled) => {
+    if (!isLoggedIn) {
+      showToast("登录后即可整门加入「我的学习」", "info");
+      return onRequireUserLogin?.();
+    }
+    try {
+      if (currentlyEnrolled) {
+        await apiRequest(`/api/user/courses/${encodeURIComponent(subjectId)}`, { method: "DELETE" });
+        enrolledState.set(subjectId, { enrolled: false, enrollSource: "" });
+        showToast("已退出该课程（历史刷题进度已保留）", "ok");
+      } else {
+        const res = await apiRequest("/api/user/courses", {
+          method: "POST",
+          body: JSON.stringify({ subjectId })
+        });
+        enrolledState.set(subjectId, { enrolled: true, enrollSource: "direct" });
+        showToast(`已整门加入「${res?.subject?.name || "课程"}」`, "ok");
+      }
+      renderCoursesAndDetail();
+      void onRefreshBanksDataOnly?.();
+    } catch (err) {
+      showToast(err.message || "操作失败", "bad");
+    }
+  };
+
+  const handleJoinByCode = () => openJoinByCodeDialog({
+    allCourses,
+    enrolledState,
+    isLoggedIn,
+    onRequireUserLogin,
+    onSelectTarget: (cid, bid) => {
+      selectedCourseId = cid;
+      selectedBankIds = new Set([bid]);
+      lastBankAnchorId = bid;
+      renderCoursesAndDetail();
+    },
+    onRefreshBanks
+  });
 
   const handleBankAction = async (action, bankId, modeOverride = "") => {
     const currentBank = banks.find((b) => b.id === bankId);
-    onSelectBank(bankId); currentActiveId = bankId;
-    if (action === "practice") return onNavigate("practice", { mode: modeOverride || "order" });
+    if (action === "toggle-join-bank") {
+      if (!isLoggedIn) {
+        showToast("登录后即可单独加入「我的学习」", "info");
+        return onRequireUserLogin?.();
+      }
+      const joined = toggleJoinedBankId(bankId);
+      showToast(joined ? `已单独加入题库「${currentBank?.name || "题库"}」` : "已移出我的学习", "ok");
+      renderCoursesAndDetail();
+      return;
+    }
+    onSelectBank(bankId);
+    if (action === "practice") return onNavigate("practice", { bankId, mode: modeOverride || "order" });
     if (action === "manage") return onNavigate("manage");
     if (action === "export-xlsx" || action === "export-json") {
       if (!isLoggedIn) { showToast("请先登录账号后再导出题库", "bad"); return onRequireUserLogin(); }
@@ -264,35 +281,7 @@ export const renderBanksView = (container, ctx) => {
     }
     if (action === "print") {
       if (!isLoggedIn) { showToast("请先登录账号后再打印或导出试卷", "bad"); return onRequireUserLogin(); }
-      try {
-        const res = await fetchBankQuestionsSafe(bankId);
-        const form = await openFormDialog({
-          title: "打印 / 导出试卷",
-          fields: [
-            {
-              name: "layout",
-              label: "导出排版模式",
-              type: "select",
-              value: "blank_appendix",
-              options: [
-                { value: "blank_appendix", label: "空白练习卷 + 独立答案附录页（推荐）" },
-                { value: "inline", label: "讲义模式（随题附参考答案与解析）" },
-                { value: "blank", label: "纯空白练习卷（隐藏答案）" }
-              ]
-            }
-          ],
-          submitText: "生成打印页"
-        });
-        if (form) {
-          printQuestionsDocument(
-            res.bank?.name || "试卷导出",
-            res.questions || [],
-            form.layout === "inline",
-            { answerAppendix: form.layout === "blank_appendix" }
-          );
-        }
-      } catch (err) { showToast(err.message, "bad"); }
-      return;
+      return openPrintBankDialog(bankId);
     }
     if (action === "config") return openBankConfigModal({ bank: currentBank, subjects, onSaved: onRefreshBanks });
     if (action === "delete") {
@@ -303,27 +292,12 @@ export const renderBanksView = (container, ctx) => {
   };
 
   const handleAdminMenuAction = async (value) => {
-    const defSubId = activeSubjectId && activeSubjectId !== "__none__" ? activeSubjectId : "";
-    if (value === "new-subject") {
-      return openSubjectModal({
-        defaultTerm: activeTerm === "ALL" ? "" : activeTerm,
-        onSaved: async (sub) => { activeSubjectId = sub.id; storageSet(ACTIVE_SUBJECT_KEY, activeSubjectId); await onRefreshBanks(); }
-      });
-    }
-    if (value === "edit-subject") return openSubjectModal({ subject: subjects.find((s) => s.id === activeSubjectId), onSaved: onRefreshBanks });
-    if (value === "subject-managers") return openSubjectManagersModal({ subject: subjects.find((s) => s.id === activeSubjectId), onSaved: onRefreshBanks });
-    if (value === "del-subject") {
-      const ok = await openConfirmDialog({ title: "删除科目", message: "确定删除该科目吗？仅解绑归类关系，旗下题库与试题不会丢失。", confirmText: "确认删除", danger: true });
-      if (!ok) return;
-      try {
-        await apiRequest(`/api/subjects/${encodeURIComponent(activeSubjectId)}`, { method: "DELETE" });
-        activeSubjectId = ""; storageSet(ACTIVE_SUBJECT_KEY, "");
-        showToast("科目已删除", "ok"); await onRefreshBanks();
-      } catch (err) { showToast(err.message, "bad"); }
-      return;
-    }
-    if (value === "new-bank") return openBankCreateModal({ subjects, defaultSubjectId: defSubId, onCreated: async (b) => { onSelectBank(b.id); await onRefreshBanks(); } });
-    if (value === "merge-bank") return openBankMergeModal({ banks, subjects, defaultSubjectId: defSubId, onMerged: async (b) => { onSelectBank(b.id); await onRefreshBanks(); } });
+    const curSub = subjects.find((s) => s.id === selectedCourseId) || null;
+    if (value === "new-subject") return openSubjectModal({ onSaved: onRefreshBanks });
+    if (value === "edit-subject") return openSubjectModal({ subject: curSub || subjects[0], onSaved: onRefreshBanks });
+    if (value === "subject-managers") return openSubjectManagersModal({ subject: curSub || subjects[0], onSaved: onRefreshBanks });
+    if (value === "new-bank") return openBankCreateModal({ subjects, defaultSubjectId: curSub?.id || "", onCreated: async (b) => { onSelectBank(b.id); await onRefreshBanks(); } });
+    if (value === "merge-bank") return openBankMergeModal({ banks, subjects, defaultSubjectId: curSub?.id || "", onMerged: async (b) => { onSelectBank(b.id); await onRefreshBanks(); } });
     if (value === "go-import") return onNavigate("import");
   };
 
@@ -338,108 +312,87 @@ export const renderBanksView = (container, ctx) => {
     }
   });
 
-  bindFloatingDismiss({
-    isOpen: () => pickerOpen,
-    getPopover: () => container.querySelector("#sub-picker-pop"),
-    isInside: (t) => Boolean(t instanceof Element && t.closest(".sub-picker-wrap")),
-    onClose: () => setPickerOpen(false),
-    scroll: false,
-    resize: false,
-    signal
-  });
-
   let banksKwTimer = null;
-  let pickerKwTimer = null;
-  signal.addEventListener("abort", () => { clearTimeout(banksKwTimer); clearTimeout(pickerKwTimer); }, { once: true });
+  signal.addEventListener("abort", () => { clearTimeout(banksKwTimer); }, { once: true });
   container.addEventListener("input", (e) => {
     if (e.target.id === "banks-kw") {
       keyword = e.target.value;
       clearTimeout(banksKwTimer);
-      banksKwTimer = setTimeout(() => { if (!signal.aborted) renderListArea(); }, 120);
-    }
-    if (e.target.id === "sub-picker-kw") {
-      pickerKw = e.target.value;
-      clearTimeout(pickerKwTimer);
-      pickerKwTimer = setTimeout(() => { if (!signal.aborted) refreshPickerList(); }, 100);
+      banksKwTimer = setTimeout(() => { if (!signal.aborted) renderSearchPop(); }, 80);
     }
   }, { signal });
-
-  container.addEventListener("dblclick", (e) => {
-    const sel = e.target.closest("[data-select-bank]");
-    if (!sel) return;
-    const bank = banks.find((b) => b.id === sel.dataset.selectBank);
-    if (!bank) return;
-    handleBankAction("practice", bank.id, (bank.category || "theory") === "notes" ? "recite" : "order");
+  container.addEventListener("focusin", (e) => {
+    if (e.target.id === "banks-kw" && keyword.trim()) renderSearchPop();
+  }, { signal });
+  document.addEventListener("click", (e) => {
+    if (!(e.target instanceof Element) || !e.target.closest(".sq-global-search-wrap")) closeSearchPop();
   }, { signal });
 
   container.addEventListener("click", (e) => {
-    if (e.target.closest("#sub-picker-btn")) { setPickerOpen(!pickerOpen); return; }
-    if (e.target.closest("#sub-picker-clear")) {
-      activeTerm = "ALL"; activeSubjectId = "";
-      storageSet(ACTIVE_TERM_KEY, "ALL"); storageSet(ACTIVE_SUBJECT_KEY, "");
-      return render();
-    }
-    const termBtn = e.target.closest("[data-picker-term]");
-    if (termBtn) {
-      activeTerm = termBtn.dataset.pickerTerm || "ALL";
-      activeSubjectId = "";
-      storageSet(ACTIVE_TERM_KEY, activeTerm);
-      storageSet(ACTIVE_SUBJECT_KEY, "");
-      render();
-      setPickerOpen(true);
+    const pickBtn = e.target.closest("[data-sq-pick]");
+    if (pickBtn) {
+      locateSearchResult(searchResults[Number(pickBtn.dataset.sqPick)]);
       return;
     }
-    const pickerAct = e.target.closest("[data-picker-action]");
-    if (pickerAct) { setPickerOpen(false); return handleAdminMenuAction(pickerAct.dataset.pickerAction); }
-    const tickerExam = e.target.closest("[data-ticker-exam]");
-    if (tickerExam) return onNavigate("exams", { examId: tickerExam.dataset.tickerExam });
-    const tickerNotice = e.target.closest("[data-ticker-notice]");
-    if (tickerNotice) {
-      const item = examNotices[Number(tickerNotice.dataset.tickerNotice)];
-      if (item) {
-        const msg = [item.timeText, item.duration, item.note].filter(Boolean).join("\n");
-        openConfirmDialog({ title: item.title || "考试安排详情", message: msg || "暂无更多说明", confirmText: "我知道了", cancelText: "" });
-      }
-      return;
-    }
-    if (e.target.closest("#banks-all-notices")) return openAllNoticesDialog(upcomingExams, examNotices, onNavigate);
-    if (e.target.closest("#banks-go-exams")) return onNavigate("exams");
-    if (e.target.closest("#btn-edit-exam-notices")) return onNavigate("system");
-    if (e.target.closest("#btn-back-all-subjects")) { activeSubjectId = ""; storageSet(ACTIVE_SUBJECT_KEY, ""); return render(); }
-    const enterEl = e.target.closest("[data-enter-subject]");
-    if (enterEl) { activeSubjectId = enterEl.dataset.enterSubject; storageSet(ACTIVE_SUBJECT_KEY, activeSubjectId); return render(); }
-    const subBtn = e.target.closest("button[data-subject-id]");
-    if (subBtn) { activeSubjectId = subBtn.dataset.subjectId; storageSet(ACTIVE_SUBJECT_KEY, activeSubjectId); return render(); }
+    if (e.target.closest("#banks-join-by-code")) return handleJoinByCode();
 
-    const catBtn = e.target.closest("button[data-cat-filter]");
-    if (catBtn) {
-      activeCategory = catBtn.dataset.catFilter;
-      container.querySelectorAll("button[data-cat-filter]").forEach((b) => {
-        const on = b.dataset.catFilter === activeCategory;
-        b.classList.toggle("is-active", on);
-        b.setAttribute("aria-selected", on ? "true" : "false");
-      });
-      return renderListArea();
+    if (e.target.closest("#banks-tree-hide") || e.target.closest("#banks-tree-show")) {
+      treeCollapsed = !treeCollapsed;
+      storageSet(TREE_COLLAPSED_KEY, treeCollapsed ? "1" : "0");
+      const layout = container.querySelector(".banks-square-layout");
+      const aside = container.querySelector(".banks-tree-aside");
+      const leftResizer = container.querySelector('[data-sq-resize="left"]');
+      const showBtn = container.querySelector("#banks-tree-show");
+      layout?.classList.toggle("is-tree-collapsed", treeCollapsed);
+      if (aside) aside.hidden = treeCollapsed;
+      if (leftResizer) leftResizer.hidden = treeCollapsed;
+      if (showBtn) showBtn.hidden = !treeCollapsed;
+      return;
     }
-    const modeBtn = e.target.closest("button[data-view-mode]");
-    if (modeBtn) {
-      viewMode = modeBtn.dataset.viewMode === "grid" ? "grid" : "list";
-      storageSet(VIEW_MODE_KEY, viewMode);
-      container.querySelectorAll("button[data-view-mode]").forEach((b) => {
-        const on = b.dataset.viewMode === viewMode;
-        b.classList.toggle("is-active", on);
-        b.setAttribute("aria-selected", on ? "true" : "false");
-      });
-      return renderListArea();
+
+    if (e.target.closest("#banks-tree-toggle-all")) {
+      const expandableKeys = catalogTree.filter((c) => c.majors.length > 0).map((c) => c.nodeKey);
+      const allOpen = expandableKeys.length > 0 && expandableKeys.every((k) => expandedTreeSet.has(k));
+      expandedTreeSet.clear();
+      if (!allOpen) expandableKeys.forEach((k) => expandedTreeSet.add(k));
+      renderTreeSlot();
+      return;
     }
-    const reviewBtn = e.target.closest("[data-review-bank]");
-    if (reviewBtn?.dataset.reviewBank) {
-      return handleBankAction("practice", reviewBtn.dataset.reviewBank, "review");
+
+    const treeToggle = e.target.closest("[data-tree-toggle]");
+    if (treeToggle) {
+      const k = treeToggle.dataset.treeToggle;
+      if (expandedTreeSet.has(k)) expandedTreeSet.delete(k);
+      else expandedTreeSet.add(k);
+      renderTreeSlot();
+      return;
     }
-    const startBtn = e.target.closest("#wb-start-btn");
-    if (startBtn && currentActiveId) { onSelectBank(currentActiveId); return onNavigate("practice", { mode: startBtn.dataset.startMode || "order" }); }
-    const wbTile = e.target.closest("[data-wb-mode]");
-    if (wbTile && currentActiveId) { onSelectBank(currentActiveId); return onNavigate("practice", { mode: wbTile.dataset.wbMode }); }
+
+    const treeSelect = e.target.closest("[data-tree-select]");
+    if (treeSelect) {
+      const next = treeSelect.dataset.treeSelect || "all";
+      if (next.startsWith("college:")) {
+        if (activeNode === next && expandedTreeSet.has(next)) expandedTreeSet.delete(next);
+        else expandedTreeSet.add(next);
+      }
+      activeNode = next;
+      storageSet(TREE_NODE_KEY, activeNode);
+      renderTreeSlot();
+      renderCoursesAndDetail();
+      return;
+    }
+
+    const courseSel = e.target.closest("[data-select-course]");
+    if (courseSel) {
+      selectedCourseId = courseSel.dataset.selectCourse || "";
+      renderCoursesAndDetail();
+      return;
+    }
+
+    const joinBtn = e.target.closest("[data-course-join]");
+    if (joinBtn) {
+      return handleToggleCourseJoin(joinBtn.dataset.courseJoin, joinBtn.dataset.enrolled === "1");
+    }
 
     const actionEl = e.target.closest("[data-action]");
     if (actionEl) {
@@ -448,34 +401,89 @@ export const renderBanksView = (container, ctx) => {
       if (bid) handleBankAction(actionEl.dataset.action, bid, actionEl.dataset.mode || "");
       return;
     }
-    const selectEl = e.target.closest("[data-select-bank]");
-    if (selectEl) {
-      const nextId = selectEl.dataset.selectBank;
-      if (nextId === currentActiveId) return;
-      currentActiveId = nextId;
-      onSelectBank(currentActiveId);
-      closeAll();
-      const listWrap = container.querySelector("#banks-scroll-body");
-      if (listWrap) {
-        listWrap.querySelectorAll("[data-bank-id]").forEach((el) => {
-          const hit = el.dataset.bankId === currentActiveId;
-          const btn = el.querySelector('button[data-action="practice"]');
-          el.classList.toggle(el.classList.contains("bank-card") ? "selected" : "is-selected", hit);
-          btn?.classList.toggle("qs-btn--primary", hit);
-          btn?.classList.toggle("qs-btn--soft", !hit);
-        });
+
+    const batchBtn = e.target.closest("[data-batch-banks]");
+    if (batchBtn) {
+      const op = batchBtn.dataset.batchBanks;
+      if (op === "clear") {
+        const keep = lastBankAnchorId || [...selectedBankIds][0] || "";
+        selectedBankIds = keep ? new Set([keep]) : new Set();
+        renderCoursesAndDetail();
         return;
       }
-      render();
+      if (!isLoggedIn) {
+        showToast("登录后即可批量管理「我的学习」", "info");
+        return onRequireUserLogin?.();
+      }
+      const settings = getGlobalSettings();
+      const set = new Set(settings.joinedBankIds || []);
+      const targets = [...selectedBankIds];
+      if (op === "join") {
+        for (const id of targets) set.add(id);
+        saveGlobalSettings({ ...settings, joinedBankIds: [...set] });
+        showToast(`已批量加入 ${targets.length} 套题库到「我的学习」`, "ok");
+      } else if (op === "remove") {
+        for (const id of targets) set.delete(id);
+        saveGlobalSettings({ ...settings, joinedBankIds: [...set] });
+        showToast(`已批量移出 ${targets.length} 套题库`, "ok");
+      }
+      renderCoursesAndDetail();
+      return;
+    }
+
+    // 点击题库行仅选中：普通单击单选、⌘/Ctrl 逐个多选、Shift 区间连选
+    const bankRow = e.target.closest("[data-select-bank]");
+    if (bankRow && !e.target.closest("button")) {
+      const bid = bankRow.dataset.selectBank;
+      if (!bid) return;
+      if (e.metaKey || e.ctrlKey) {
+        if (selectedBankIds.has(bid)) {
+          if (selectedBankIds.size > 1) selectedBankIds.delete(bid);
+        } else {
+          selectedBankIds.add(bid);
+        }
+        lastBankAnchorId = bid;
+      } else if (e.shiftKey && lastBankAnchorId && currentRenderedCourse?.banks?.length) {
+        const ids = currentRenderedCourse.banks.map((b) => b.id);
+        const a = ids.indexOf(lastBankAnchorId);
+        const b = ids.indexOf(bid);
+        if (a !== -1 && b !== -1) {
+          const [lo, hi] = a <= b ? [a, b] : [b, a];
+          selectedBankIds = new Set(ids.slice(lo, hi + 1));
+        } else {
+          selectedBankIds = new Set([bid]);
+        }
+      } else {
+        selectedBankIds = new Set([bid]);
+        lastBankAnchorId = bid;
+      }
+      onSelectBank(bid);
+      renderCoursesAndDetail();
     }
   }, { signal });
 
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && document.activeElement?.id === "banks-kw" && searchResults.length) {
+      e.preventDefault();
+      locateSearchResult(searchResults[0]);
+      return;
+    }
+    if (e.key === "Escape") {
+      closeSearchPop();
+      if (selectedBankIds.size > 1) {
+        const keep = lastBankAnchorId || [...selectedBankIds][0] || "";
+        selectedBankIds = keep ? new Set([keep]) : new Set();
+        renderCoursesAndDetail();
+      }
+    }
+  }, { signal });
+
+  bindSquareSplitResizers(container, {
+    signal,
+    getState: () => ({ leftPct, midPct, treeCollapsed }),
+    setState: (next) => { leftPct = next.leftPct; midPct = next.midPct; },
+    onApply: applySplitPcts
+  });
+
   render();
-  if (isLoggedIn && !cachedExamsRes) {
-    apiRequest("/api/exams", { signal }).then((res) => {
-      if (signal.aborted) return;
-      upcomingExams = pickUpcomingExams(res.exams);
-      if (upcomingExams.length) renderStatusStripSlot();
-    }).catch(() => {});
-  }
 };

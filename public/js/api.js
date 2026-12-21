@@ -13,6 +13,7 @@ export {
   getCloudUser,
   getFeaturePolicy,
   getGlobalSettings,
+  getJoinedBankIds,
   getLocalAiConfig,
   getLocalDailyStats,
   recordStudyTime,
@@ -20,7 +21,8 @@ export {
   saveBankPracticeState,
   saveGlobalSettings,
   saveLocalAiConfig,
-  setCloudSession
+  setCloudSession,
+  toggleJoinedBankId
 } from "./core/progress-sync.js";
 
 export const BANK_CATEGORIES = {

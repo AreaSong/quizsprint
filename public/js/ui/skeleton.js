@@ -361,7 +361,6 @@ export const renderRouteSkeletonHtml = (route = "banks", params = {}) => {
     case "security": inner = renderAdminTableSkeleton(5); break;
     case "todo": inner = renderTodoSkeleton(); break;
     case "messages": inner = renderMessagesSkeleton(); break;
-    case "home":
     case "about": inner = renderAboutSkeleton(); break;
     default: inner = renderBanksSkeleton(); break;
   }

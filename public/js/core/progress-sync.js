@@ -98,8 +98,23 @@ export const getGlobalSettings = () => {
   else if (s.eggMode === "quiet") s.eggMode = "visual";
   s.autoPopupUpdates = Boolean(s.autoPopupUpdates);
   s.reducedMotion = Boolean(s.reducedMotion);
+  s.joinedBankIds = Array.isArray(s.joinedBankIds) ? s.joinedBankIds.filter((id) => typeof id === "string" && id.trim()) : [];
   if (s.showAnalysis === undefined) s.showAnalysis = true;
   return s;
+};
+
+export const getJoinedBankIds = () => [...getGlobalSettings().joinedBankIds];
+
+export const toggleJoinedBankId = (bankId) => {
+  const id = String(bankId || "").trim();
+  if (!id) return false;
+  const settings = getGlobalSettings();
+  const set = new Set(settings.joinedBankIds || []);
+  const joined = !set.has(id);
+  if (joined) set.add(id);
+  else set.delete(id);
+  saveGlobalSettings({ ...settings, joinedBankIds: [...set] });
+  return joined;
 };
 
 export const saveGlobalSettings = (next, opts = {}) => {

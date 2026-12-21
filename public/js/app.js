@@ -336,7 +336,7 @@ const doLogout = async () => {
   await refreshBanks(true);
   showToast("已退出账号");
   const authOnlyRoutes = new Set(["account", "learning", "stats", "ranking", "messages", "todo", ...ADMIN_ROUTES]);
-  if (authOnlyRoutes.has(appState.route)) navigate("home");
+  if (authOnlyRoutes.has(appState.route)) navigate("banks");
   else renderCurrentView();
 };
 
@@ -376,9 +376,8 @@ bindFloatingDismiss({
   scroll: false, resize: false
 });
 const goHomeEl = document.getElementById("go-home");
-const resolveDefaultRoute = () => ((appState.isAdmin || getCloudUser()) ? "banks" : "home");
-goHomeEl.addEventListener("click", () => navigate(resolveDefaultRoute()));
-goHomeEl.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate(resolveDefaultRoute()); } });
+goHomeEl.addEventListener("click", () => navigate("banks"));
+goHomeEl.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate("banks"); } });
 focusBackBtn?.addEventListener("click", () => navigate(focusBackTarget));
 document.getElementById("appearance-btn")?.addEventListener("click", (e) => {
   e.stopPropagation();
@@ -394,14 +393,13 @@ const { openAccountModal } = initAuthModal({
     await refreshAuth(true); await refreshBanks(true);
     showToast(appState.isAdmin ? "管理员登录成功" : "登录成功，已启用云端同步", "ok");
     if (!(await maybeAutoResumeActiveExam(navigate))) {
-      if (appState.route === "home") await navigate("banks");
-      else renderCurrentView();
+      renderCurrentView();
       checkUnreadUpdates(); prefetchActiveBank();
     }
   }
 });
 
-const syncRouteFromHash = () => { const { route, params } = parseHashLocation(location.hash, VALID_ROUTES, resolveDefaultRoute()); navigate(route, params, { fromHash: true }); };
+const syncRouteFromHash = () => { const { route, params } = parseHashLocation(location.hash, VALID_ROUTES, "banks"); navigate(route, params, { fromHash: true }); };
 
 const bootstrap = async () => {
   window.addEventListener("qs-auth-session-changed", () => location.reload());
@@ -425,8 +423,7 @@ const bootstrap = async () => {
     void import("./features/easter/easter-eggs.js").then((m) => m.initEasterEggs({ onSkinsUnlocked: () => refreshAppearanceMenu(appearanceMenu), onApplyTheme: () => applyAppearance(true, appearanceMenu) })).catch(() => {});
   }, 300);
 
-  const bootFallback = document.documentElement.dataset.bootLoggedIn === "1" ? "banks" : "home";
-  const { route: initialRoute } = parseHashLocation(location.hash, VALID_ROUTES, bootFallback);
+  const { route: initialRoute } = parseHashLocation(location.hash, VALID_ROUTES, "banks");
   // 首屏视图模块按需加载与 /api/bootstrap 单次聚合请求完全并行，彻底消除 4 级串行启动瀑布
   const preloadView = (VIEW_LOADERS[initialRoute] || VIEW_LOADERS.banks)().catch(() => {});
   const bootTask = fetchBootstrapPayload(async () => {

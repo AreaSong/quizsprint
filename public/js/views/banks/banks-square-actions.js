@@ -1,0 +1,265 @@
+import {
+  apiRequest,
+  fetchBankQuestionsSafe,
+  getGlobalSettings,
+  getJoinedBankIds,
+  printQuestionsDocument,
+  saveGlobalSettings,
+  showToast,
+  toggleJoinedBankId
+} from "../../api.js";
+import { openFormDialog } from "../../ui/dialog.js";
+
+/** 将科目与题库组装为按课程聚合的列表（含兜底综合项） */
+export const buildCourseItems = (subjects = [], banks = []) => {
+  const bySub = new Map();
+  for (const b of banks) {
+    const sid = b.subjectId || "__none__";
+    if (!bySub.has(sid)) bySub.set(sid, []);
+    bySub.get(sid).push(b);
+  }
+  const courses = [];
+  for (const s of subjects) {
+    const subBanks = bySub.get(s.id) || [];
+    if (!subBanks.length) continue;
+    courses.push({
+      id: s.id,
+      name: s.name || "未命名课程",
+      code: s.code || "",
+      description: s.description || "",
+      collegeId: s.collegeId || "",
+      collegeName: s.collegeName || "",
+      collegeCode: s.collegeCode || "",
+      majorId: s.majorId || "",
+      majorName: s.majorName || "",
+      majorCode: s.majorCode || "",
+      enrolled: Boolean(s.enrolled),
+      enrollSource: s.enrollSource || "",
+      isFallback: false,
+      banks: subBanks
+    });
+  }
+  const orphanBanks = bySub.get("__none__") || [];
+  if (orphanBanks.length) {
+    courses.push({
+      id: "__none__",
+      name: "综合与未归类题库",
+      code: "MISC",
+      description: "尚未归属特定课程的公共题库",
+      collegeId: "",
+      collegeName: "",
+      collegeCode: "",
+      majorId: "",
+      majorName: "",
+      majorCode: "",
+      enrolled: false,
+      enrollSource: "",
+      isFallback: true,
+      banks: orphanBanks
+    });
+  }
+  return courses;
+};
+
+/** 绑定三栏百分比拖拽分割柄与双击复位 */
+export const bindSquareSplitResizers = (container, { signal, getState, setState, onApply }) => {
+  container.addEventListener("dblclick", (e) => {
+    const handle = e.target.closest("[data-sq-resize]");
+    if (!handle) return;
+    const st = getState();
+    const next = handle.dataset.sqResize === "left"
+      ? { leftPct: 16, midPct: st.midPct }
+      : { leftPct: st.leftPct, midPct: 20 };
+    setState(next);
+    onApply();
+    saveGlobalSettings({ ...getGlobalSettings(), squareLeftPct: Math.round(next.leftPct), squareMidPct: Math.round(next.midPct) });
+    showToast("已恢复默认分栏比例");
+  }, { signal });
+
+  container.addEventListener("pointerdown", (e) => {
+    const handle = e.target.closest("[data-sq-resize]");
+    if (!handle) return;
+    const layout = container.querySelector(".banks-square-layout");
+    const totalW = layout?.getBoundingClientRect().width || 0;
+    if (totalW < 640) return;
+    e.preventDefault();
+    const kind = handle.dataset.sqResize;
+    const startX = e.clientX;
+    const init = getState();
+    const startVal = kind === "left" ? init.leftPct : init.midPct;
+    handle.classList.add("is-dragging");
+    document.body.classList.add("is-sq-resizing");
+    handle.setPointerCapture?.(e.pointerId);
+
+    const onMove = (ev) => {
+      const cur = getState();
+      const deltaPct = ((ev.clientX - startX) / totalW) * 100;
+      if (kind === "left") {
+        const maxLeft = Math.min(32, 65 - cur.midPct);
+        setState({ leftPct: Math.round(Math.min(maxLeft, Math.max(12, startVal + deltaPct)) * 10) / 10, midPct: cur.midPct });
+      } else {
+        const maxMid = Math.min(38, 65 - (cur.treeCollapsed ? 0 : cur.leftPct));
+        setState({ leftPct: cur.leftPct, midPct: Math.round(Math.min(maxMid, Math.max(15, startVal + deltaPct)) * 10) / 10 });
+      }
+      onApply();
+    };
+    const onUp = () => {
+      const fin = getState();
+      handle.classList.remove("is-dragging");
+      document.body.classList.remove("is-sq-resizing");
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      saveGlobalSettings({ ...getGlobalSettings(), squareLeftPct: Math.round(fin.leftPct), squareMidPct: Math.round(fin.midPct) });
+    };
+    window.addEventListener("pointermove", onMove, { signal });
+    window.addEventListener("pointerup", onUp, { signal });
+  }, { signal });
+};
+
+/** 弹窗按课程编号（如 SE001）或题库编号（如 SE001-1）加入学习 */
+export const openJoinByCodeDialog = async ({ allCourses, enrolledState, isLoggedIn, onRequireUserLogin, onSelectTarget, onRefreshBanks }) => {
+  if (!isLoggedIn) {
+    showToast("请先登录后再通过编号加入", "info");
+    return onRequireUserLogin?.();
+  }
+  const form = await openFormDialog({
+    title: "按编号加入学习",
+    description: "支持输入课程编号整门加入（如 SE001、408-DS），或输入题库编号单独加入单套题库（如 SE001-1、AI002-2）。",
+    fields: [{ name: "code", label: "课程或题库编号", placeholder: "例如：SE001 或 SE001-1", required: true }],
+    submitText: "立即加入"
+  });
+  const rawCode = String(form?.code || "").trim();
+  if (!rawCode) return;
+  const bankMatch = rawCode.match(/^(.+)-(\d+)$/);
+  if (bankMatch) {
+    const targetCourse = allCourses.find((c) => c.code && c.code.toLowerCase() === bankMatch[1].toLowerCase());
+    const targetBank = targetCourse?.banks?.[Number(bankMatch[2]) - 1];
+    if (targetBank) {
+      const already = getJoinedBankIds().includes(targetBank.id);
+      if (!already) toggleJoinedBankId(targetBank.id);
+      onSelectTarget?.(targetCourse.id, targetBank.id);
+      showToast(already ? `「${targetBank.name}」已在我的学习中` : `已单独加入题库「${targetBank.name}」`, "ok");
+      return;
+    }
+  }
+  try {
+    const res = await apiRequest("/api/user/courses", { method: "POST", body: JSON.stringify({ code: rawCode }) });
+    if (res?.subject?.id) enrolledState.set(res.subject.id, { enrolled: true, enrollSource: "direct" });
+    showToast(`已整门加入课程「${res?.subject?.name || rawCode}」`, "ok");
+    await onRefreshBanks();
+  } catch (err) {
+    showToast(err.message || "加入失败，请核对编号", "bad");
+  }
+};
+
+/** 统一跨级搜索（匹配学院/专业、课程与具体题库编号，返回可直接三栏定位的结果） */
+export const searchSquareCatalog = (query, { catalogTree = [], allCourses = [] }) => {
+  const kw = String(query || "").trim().toLowerCase();
+  if (!kw) return [];
+  const results = [];
+
+  for (const col of catalogTree) {
+    if (`${col.name} ${col.code}`.toLowerCase().includes(kw)) {
+      results.push({
+        kind: "college",
+        code: col.code || "学院",
+        title: col.name,
+        sub: `学院/方向 · ${col.courseCount} 门课`,
+        collegeKey: col.nodeKey,
+        nodeKey: col.nodeKey
+      });
+    }
+    for (const maj of col.majors) {
+      if (`${maj.name} ${maj.code} ${col.name}`.toLowerCase().includes(kw)) {
+        results.push({
+          kind: "major",
+          code: maj.code || "专业",
+          title: maj.name,
+          sub: `${col.name} · ${maj.courseCount} 门课`,
+          collegeKey: col.nodeKey,
+          nodeKey: maj.nodeKey
+        });
+      }
+    }
+  }
+
+  for (const c of allCourses) {
+    const cKey = c.collegeName ? (c.collegeId || c.collegeName) : "__public__";
+    const collegeKey = `college:${cKey}`;
+    const nodeKey = c.majorName ? `major:${cKey}::${c.majorId || c.majorName}` : collegeKey;
+    const orgLabel = [c.collegeName, c.majorName].filter(Boolean).join(" / ") || "公共与通识";
+    if (`${c.name} ${c.code} ${c.description} ${orgLabel}`.toLowerCase().includes(kw)) {
+      results.push({
+        kind: "course",
+        code: c.code || "课程",
+        title: c.name,
+        sub: `${orgLabel} · ${c.banks.length} 套题库`,
+        collegeKey,
+        nodeKey,
+        courseId: c.id
+      });
+    }
+    c.banks.forEach((b, idx) => {
+      const bCode = c.code ? `${c.code}-${idx + 1}` : `#${idx + 1}`;
+      if (`${bCode} ${b.name} ${b.description || ""}`.toLowerCase().includes(kw)) {
+        results.push({
+          kind: "bank",
+          code: bCode,
+          title: b.name,
+          sub: `${c.name} · ${Number(b.questionCount || 0)} 题`,
+          collegeKey,
+          nodeKey,
+          courseId: c.id,
+          bankId: b.id
+        });
+      }
+    });
+  }
+
+  return results.slice(0, 14);
+};
+
+const KIND_LABELS = { college: "学院", major: "专业", course: "课程", bank: "题库" };
+
+export const renderSearchResultsHtml = (results, kw, escapeHtml) => {
+  if (!results.length) {
+    return `<div class="sq-search-empty muted-text">未找到与「${escapeHtml(kw)}」相关的学院、课程或题库</div>`;
+  }
+  return results.map((r, i) => `
+    <button type="button" class="sq-search-item" data-sq-pick="${i}">
+      <span class="sq-search-code">${escapeHtml(r.code)}</span>
+      <div class="sq-search-text">
+        <strong>${escapeHtml(r.title)}</strong>
+        <span>${escapeHtml(r.sub)}</span>
+      </div>
+      <span class="sq-search-kind">${KIND_LABELS[r.kind] || ""}</span>
+    </button>
+  `).join("");
+};
+
+/** 打开打印/导出试卷弹窗并输出 */
+export const openPrintBankDialog = async (bankId) => {
+  try {
+    const res = await fetchBankQuestionsSafe(bankId);
+    const form = await openFormDialog({
+      title: "打印 / 导出试卷",
+      fields: [{
+        name: "layout",
+        label: "导出排版模式",
+        type: "select",
+        value: "blank_appendix",
+        options: [
+          { value: "blank_appendix", label: "空白练习卷 + 独立答案附录页（推荐）" },
+          { value: "inline", label: "讲义模式（随题附参考答案与解析）" },
+          { value: "blank", label: "纯空白练习卷（隐藏答案）" }
+        ]
+      }],
+      submitText: "生成打印页"
+    });
+    if (form) {
+      printQuestionsDocument(res.bank?.name || "试卷导出", res.questions || [], form.layout === "inline", { answerAppendix: form.layout === "blank_appendix" });
+    }
+  } catch (err) {
+    showToast(err.message, "bad");
+  }
+};
