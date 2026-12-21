@@ -41,6 +41,7 @@ export const buildUsersShellHtml = (regPolicy, isSuperAdmin, activeTab = "accoun
       ${renderTabsHtml({ items: tabs, activeValue: activeTab, dataAttr: "tab", btnClass: "js-usr-tab", ariaLabel: "组织与学员子模块切换" })}
       <div class="row-gap" style="gap:8px;flex:none;flex-wrap:wrap;">
         <div id="usr-stats" class="row-gap" style="gap:5px;flex-wrap:wrap;"></div>
+        <div id="usr-tab-toolbar" class="row-gap" style="gap:6px;flex-wrap:wrap;" hidden></div>
         ${inlineActions}
       </div>
     </div>

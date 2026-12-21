@@ -149,8 +149,8 @@ const renderOrgRowsHtml = (ordered) => {
   }).join("");
 };
 
-/** 挂载「组织架构（学院 → 专业 → 年级 → 班级 + 多级管理员 + 无限画布架构图）」面板 */
-export const mountOrgPanel = async (host, { onOrgChanged, signal, preloadedUnits = null, isSuperAdmin: preloadedSuper = false } = {}) => {
+/** 挂载「组织架构（学校 → 学院 → 专业 → 年级 → 班级 + 多级管理员 + 无限画布架构图）」面板 */
+export const mountOrgPanel = async (host, { onOrgChanged, signal, toolbarHost = null, preloadedUnits = null, isSuperAdmin: preloadedSuper = false } = {}) => {
   if (!host) return;
   let units = Array.isArray(preloadedUnits) ? preloadedUnits : [];
   let isSuperAdmin = Boolean(preloadedSuper);
@@ -320,38 +320,46 @@ export const mountOrgPanel = async (host, { onOrgChanged, signal, preloadedUnits
   const render = () => {
     const counts = { school: 0, college: 0, major: 0, grade: 0, class: 0 };
     for (const u of units) counts[u.type] = (counts[u.type] || 0) + 1;
-    host.innerHTML = `
-      <div class="sec-bar-card row-gap" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:10px;">
-        <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-          ${renderSegmentedHtml({
-            items: [{ value: "list", label: "列表" }, { value: "graph", label: "架构图" }],
-            activeValue: displayMode, dataAttr: "view", btnClass: "js-org-view", ariaLabel: "组织架构展示模式"
-          })}
-          ${counts.school ? `<span class="qs-tag qs-tag--accent">学校 ${counts.school}</span>` : ""}
-          <span class="qs-tag qs-tag--warn">学院 ${counts.college}</span>
-          <span class="qs-tag">专业 ${counts.major}</span>
-          <span class="qs-tag">年级 ${counts.grade}</span>
-          <span class="qs-tag qs-tag--ok">班级 ${counts.class}</span>
-        </div>
-        <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-          ${(isSuperAdmin || units.some((u) => u.inScope && u.canCreateChild)) ? '<button type="button" id="org-batch-btn" class="qs-btn qs-btn--secondary qs-btn--sm">+ 批量建树</button>' : ""}
-          ${isSuperAdmin ? `
-            <button type="button" id="org-add-school" class="qs-btn qs-btn--ghost qs-btn--sm">+ 新建学校</button>
-            <button type="button" id="org-add-root-class" class="qs-btn qs-btn--ghost qs-btn--sm">+ 独立班级</button>
-            <button type="button" id="org-add-college" class="qs-btn qs-btn--primary qs-btn--sm">+ 新建学院</button>
-          ` : ""}
-          <button type="button" id="org-scoped-keys-btn" class="qs-btn qs-btn--ghost qs-btn--sm" title="管理分级组织 API Key">API Key</button>
-        </div>
+    const barInnerHtml = `
+      <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+        ${renderSegmentedHtml({
+          items: [{ value: "list", label: "列表" }, { value: "graph", label: "架构图" }],
+          activeValue: displayMode, dataAttr: "view", btnClass: "js-org-view", ariaLabel: "组织架构展示模式"
+        })}
+        ${counts.school ? `<span class="qs-tag qs-tag--accent">学校 ${counts.school}</span>` : ""}
+        <span class="qs-tag qs-tag--warn">学院 ${counts.college}</span>
+        <span class="qs-tag">专业 ${counts.major}</span>
+        ${counts.grade ? `<span class="qs-tag">年级 ${counts.grade}</span>` : ""}
+        ${counts.class ? `<span class="qs-tag qs-tag--ok">班级 ${counts.class}</span>` : ""}
       </div>
-      <div id="org-content-slot" style="flex:1;min-height:0;display:flex;flex-direction:column;"></div>
+      <div class="row-gap" style="gap:5px;flex-wrap:wrap;">
+        ${(isSuperAdmin || units.some((u) => u.inScope && u.canCreateChild)) ? '<button type="button" id="org-batch-btn" class="qs-btn qs-btn--secondary qs-btn--sm">+ 批量建树</button>' : ""}
+        ${isSuperAdmin ? `
+          <button type="button" id="org-add-school" class="qs-btn qs-btn--ghost qs-btn--sm">+ 新建学校</button>
+          <button type="button" id="org-add-root-class" class="qs-btn qs-btn--ghost qs-btn--sm">+ 独立班级</button>
+          <button type="button" id="org-add-college" class="qs-btn qs-btn--primary qs-btn--sm">+ 新建学院</button>
+        ` : ""}
+        <button type="button" id="org-scoped-keys-btn" class="qs-btn qs-btn--ghost qs-btn--sm" title="管理分级组织 API Key">API Key</button>
+      </div>
     `;
+    const barRoot = toolbarHost || host;
+    if (toolbarHost) {
+      toolbarHost.innerHTML = barInnerHtml;
+      toolbarHost.hidden = false;
+      host.innerHTML = '<div id="org-content-slot" style="flex:1;min-height:0;display:flex;flex-direction:column;"></div>';
+    } else {
+      host.innerHTML = `
+        <div class="sec-bar-card row-gap" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:10px;">${barInnerHtml}</div>
+        <div id="org-content-slot" style="flex:1;min-height:0;display:flex;flex-direction:column;"></div>
+      `;
+    }
 
-    host.querySelectorAll(".js-org-view").forEach((btn) => btn.addEventListener("click", () => {
+    barRoot.querySelectorAll(".js-org-view").forEach((btn) => btn.addEventListener("click", () => {
       const next = btn.dataset.view === "graph" ? "graph" : "list";
       if (next === displayMode) return;
       displayMode = next;
       storageSet("qs_org_view_mode", displayMode);
-      host.querySelectorAll(".js-org-view").forEach((b) => {
+      barRoot.querySelectorAll(".js-org-view").forEach((b) => {
         const on = (b.dataset.view || "") === displayMode;
         b.classList.toggle("is-active", on);
         b.setAttribute("aria-selected", on ? "true" : "false");
@@ -359,11 +367,11 @@ export const mountOrgPanel = async (host, { onOrgChanged, signal, preloadedUnits
       renderContent();
     }));
 
-    host.querySelector("#org-add-school")?.addEventListener("click", () => createNode({ title: "新建学校（多校顶层）", type: "school" }));
-    host.querySelector("#org-add-college")?.addEventListener("click", () => createNode({ title: "新建学院", type: "college" }));
-    host.querySelector("#org-add-root-class")?.addEventListener("click", () => createNode({ title: "新建独立班级（暂不归属学院）", type: "class" }));
-    host.querySelector("#org-batch-btn")?.addEventListener("click", () => openOrgBatchModal({ units, isSuperAdmin, onCreated: async () => { await reload(); await onOrgChanged?.(); } }));
-    host.querySelector("#org-scoped-keys-btn")?.addEventListener("click", () => openScopedKeysModal(units));
+    barRoot.querySelector("#org-add-school")?.addEventListener("click", () => createNode({ title: "新建学校（多校顶层）", type: "school" }));
+    barRoot.querySelector("#org-add-college")?.addEventListener("click", () => createNode({ title: "新建学院", type: "college" }));
+    barRoot.querySelector("#org-add-root-class")?.addEventListener("click", () => createNode({ title: "新建独立班级（暂不归属学院）", type: "class" }));
+    barRoot.querySelector("#org-batch-btn")?.addEventListener("click", () => openOrgBatchModal({ units, isSuperAdmin, onCreated: async () => { await reload(); await onOrgChanged?.(); } }));
+    barRoot.querySelector("#org-scoped-keys-btn")?.addEventListener("click", () => openScopedKeysModal(units));
     renderContent();
   };
 

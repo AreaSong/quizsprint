@@ -115,12 +115,13 @@ export const mountOrgGraphView = (host, { units = [], isSuperAdmin = false, stat
   const fitView = (animate = false) => {
     const rect = stage.getBoundingClientRect();
     if (!rect.width || !rect.height || !lastLayout.width) return;
-    const padX = 64; const padY = 68;
+    const padX = 48; const topPad = 68; const botPad = 64;
     const sx = (rect.width - padX * 2) / Math.max(1, lastLayout.width);
-    const sy = (rect.height - padY * 2) / Math.max(1, lastLayout.height);
-    state.scale = Math.max(0.32, Math.min(1.12, Math.min(sx, sy)));
+    const sy = (rect.height - topPad - botPad) / Math.max(1, lastLayout.height);
+    state.scale = Math.max(0.24, Math.min(1.08, Math.min(sx, sy)));
     state.panX = (rect.width - lastLayout.width * state.scale) / 2;
-    state.panY = Math.max(54, (rect.height - lastLayout.height * state.scale) / 2);
+    const availH = rect.height - topPad - botPad;
+    state.panY = topPad + Math.max(0, (availH - lastLayout.height * state.scale) / 2);
     state.hasCamera = true;
     applyTransform(animate);
   };
@@ -488,9 +489,7 @@ export const mountOrgGraphView = (host, { units = [], isSuperAdmin = false, stat
   window.addEventListener("resize", onResize, { signal });
 
   renderGraph(false);
-  if (!state.hasCamera) {
-    requestAnimationFrame(() => { if (!signal.aborted) fitView(false); });
-  }
+  if (!state.hasCamera) requestAnimationFrame(() => requestAnimationFrame(() => { if (!signal.aborted) fitView(false); }));
   return () => {
     clearTimeout(animTimer);
     document.body.classList.remove("org-graph-fs-lock");

@@ -124,13 +124,13 @@ export const renderUsersView = async (container, ctx) => {
     onCleanup(() => { adminSubbarActions.innerHTML = ""; adminSubbarActions.hidden = false; });
   }
   const actionHost = hasSubbarSlot ? adminSubbarActions : stage;
+  const statsEl = stage.querySelector("#usr-stats"); const tabToolbarEl = stage.querySelector("#usr-tab-toolbar");
   const syncTabChrome = (tab) => {
     const isAcct = tab === "accounts";
     if (statsEl) statsEl.hidden = !isAcct;
+    if (tabToolbarEl) { tabToolbarEl.hidden = tab !== "orgs"; if (tab !== "orgs") tabToolbarEl.innerHTML = ""; }
     if (hasSubbarSlot) adminSubbarActions.hidden = !isAcct;
   };
-
-  const statsEl = stage.querySelector("#usr-stats");
   const tbodyEl = stage.querySelector("#usr-tbody");
   const orgFilterEl = stage.querySelector("#usr-org-filter");
   const batchBarEl = stage.querySelector("#usr-batch-bar");
@@ -206,17 +206,12 @@ export const renderUsersView = async (container, ctx) => {
 
   const tabMount = {
     orgs: (el, tabSignal, preloadedOrgs = null) => mountOrgPanel(el, {
-      signal: tabSignal,
-      preloadedUnits: preloadedOrgs,
-      isSuperAdmin: isAdmin,
+      signal: tabSignal, toolbarHost: tabToolbarEl, preloadedUnits: preloadedOrgs, isSuperAdmin: isAdmin,
       onOrgChanged: async () => { await loadUsers(); if (!signal.aborted) { accountsLoaded = true; syncOrgFilterMount(); renderListPart(); } }
     }),
     invites: (el, tabSignal, preloadedOrgs = null) => mountSecurityInvitesPanel(el, {
-      isSuperAdmin: isAdmin,
-      regPolicy,
-      preloadedUnits: preloadedOrgs,
-      onRegPolicyChanged: (nextPol) => { regPolicy = nextPol; syncRegChip(); },
-      signal: tabSignal
+      isSuperAdmin: isAdmin, regPolicy, preloadedUnits: preloadedOrgs,
+      onRegPolicyChanged: (nextPol) => { regPolicy = nextPol; syncRegChip(); }, signal: tabSignal
     })
   };
 
