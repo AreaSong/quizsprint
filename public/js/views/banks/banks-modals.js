@@ -12,11 +12,23 @@ const buildSubjectOptions = (subjects) => [
   }))
 ];
 
+const loadCatalogOptionsForSubject = async () => {
+  const res = await apiRequest("/api/catalog", { silent: true }).catch(() => ({ nodes: [] }));
+  const nodes = Array.isArray(res?.nodes) ? res.nodes : [];
+  return [
+    { value: "", label: "公共与通识（不挂专项分类，前缀 PUB）" },
+    ...nodes.map((n) => ({
+      value: n.id,
+      label: `${n.level === 2 ? "　└ " : ""}${n.chainedCode ? `[${n.chainedCode}] ` : ""}${n.pathLabel || n.name}`
+    }))
+  ];
+};
+
 const loadOrgOptionsForSubject = async () => {
   const res = await apiRequest("/api/admin/orgs", { silent: true }).catch(() => apiRequest("/api/orgs", { silent: true }).catch(() => ({ units: [] })));
   const units = Array.isArray(res?.units) ? res.units : [];
   return [
-    { value: "", label: "全站公共课（不绑组织，自动前缀 PUB）" },
+    { value: "", label: "不绑定行政班级（普通公开课留空即可）" },
     ...units.map((u) => ({
       value: u.id,
       label: `${u.code ? `[${u.code}] ` : ""}${u.pathLabel || u.name}`
@@ -24,33 +36,54 @@ const loadOrgOptionsForSubject = async () => {
   ];
 };
 
-export const openSubjectModal = async ({ subject = null, defaultTerm = "", onSaved }) => {
+export const openSubjectModal = async ({ subject = null, defaultTerm = "", defaultCatalogNodeId = "", onSaved }) => {
   const isEdit = Boolean(subject);
-  const orgOptions = isEdit ? [] : await loadOrgOptionsForSubject();
+  const [catalogOptions, orgOptions] = await Promise.all([
+    loadCatalogOptionsForSubject(),
+    isEdit ? Promise.resolve([]) : loadOrgOptionsForSubject()
+  ]);
   const fields = [
-    { name: "name", label: "科目 / 课程名称", required: true, value: subject?.name || "", placeholder: "如：中国近现代史纲要 / 软件工程导论" },
+    { name: "name", label: "课程名称", required: true, value: subject?.name || "", placeholder: "如：操作系统原理 / 408 数据结构统考真题" },
+    {
+      name: "catalogNodeId",
+      label: "广场目录分类（用于题库广场左侧树分类与自动生成链式编号）",
+      type: "select",
+      value: isEdit ? (subject?.catalogNodeId || "") : defaultCatalogNodeId,
+      options: catalogOptions
+    },
+    {
+      name: "visibility",
+      label: "可见范围",
+      type: "select",
+      value: subject?.visibility === "org" ? "org" : "public",
+      options: [
+        { value: "public", label: "广场公开（所有同学与访客可见并可自助加入）" },
+        { value: "org", label: "仅限所属组织/班级可见（需在组织架构绑定课程包或邀请码加入）" }
+      ]
+    },
     ...(!isEdit && orgOptions.length > 1 ? [{
       name: "orgId",
-      label: "归属专业 / 学院（留空为全站公共课；选中后自动加入该专业课程包）",
+      label: "同步加入行政班级课程包（可选，仅班级专属课需要选）",
       type: "select",
       value: "",
       options: orgOptions
     }] : []),
     {
       name: "code",
-      label: "学科号（留空按专业组织号自动生成如 SE001，公共课自动生成 PUB001）",
+      label: "课程编号（留空自动生成链式编号如 CS-SE-001，公共课如 PUB001）",
       value: subject?.code || "",
-      placeholder: "留空自动分配，或手动输入教务课号如 SE201 / MARX101"
+      placeholder: "留空自动分配，或手动输入如 CS-SE-001 / KY-408-001"
     },
+    ...(isEdit ? [{ name: "regenerateCode", type: "checkbox", label: "保存时按所选分类重新生成链式编号", value: false }] : []),
     { name: "term", label: "所属学期 / 年份（可选）", value: subject ? subject.term : defaultTerm, placeholder: "如：2026 春 / 2025-2026 第一学期" },
     { name: "examDate", label: "考试日期（可选，用于倒计时）", type: "date", value: subject?.examDate || "" },
-    { name: "description", label: "科目备注（可选）", value: subject?.description || "" }
+    { name: "description", label: "课程简介（可选）", value: subject?.description || "" }
   ];
   const form = await openFormDialog({
-    title: isEdit ? "编辑科目" : "新建科目",
-    description: "按学期和科目归类理论、实践与真题题库；公共课与专业课自动按不同前缀分配唯一学科号。",
+    title: isEdit ? "编辑课程" : "新建课程",
+    description: "课程归类在独立「广场目录分类」中，与学生行政组织树解耦；默认对广场公开，也可设为仅限指定班级可见。",
     fields,
-    submitText: isEdit ? "保存修改" : "创建科目"
+    submitText: isEdit ? "保存修改" : "创建课程"
   });
   if (!form || !form.name.trim()) return;
   try {
@@ -59,15 +92,18 @@ export const openSubjectModal = async ({ subject = null, defaultTerm = "", onSav
       method: isEdit ? "PUT" : "POST",
       body: JSON.stringify({
         name: form.name.trim(),
+        catalogNodeId: form.catalogNodeId || "",
+        visibility: form.visibility === "org" ? "org" : "public",
         code: (form.code || "").trim(),
+        ...(isEdit && form.regenerateCode ? { regenerateCode: true } : {}),
         term: form.term.trim(),
         examDate: form.examDate.trim(),
         description: form.description.trim(),
         ...(!isEdit && form.orgId ? { orgId: form.orgId } : {})
       })
     });
-    const codeTip = res.subject?.code ? `（学科号 ${res.subject.code}）` : "";
-    showToast(isEdit ? `科目已更新${codeTip}` : `科目已创建${codeTip}`, "ok");
+    const codeTip = res.subject?.code ? `（课程号 ${res.subject.code}）` : "";
+    showToast(isEdit ? `课程已更新${codeTip}` : `课程已创建${codeTip}`, "ok");
     await onSaved?.(res.subject);
   } catch (err) {
     showToast(err.message, "bad");

@@ -7,6 +7,7 @@ import { iconSvg } from "../../ui/icons.js";
 import { bindActionMenus, renderActionMenuHtml } from "../../ui/menu.js";
 import { renderEmptyStateHtml, renderSegmentedHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
+import { hydrateLearningRailCounts, renderLearningTopHeadHtml } from "../stats/learning-hub-bar.js";
 import { openCreateExamModal, openEditExamModal, openMySubmissionsModal, openSubmissionsModal } from "./exam-modals.js";
 import { openWatermarkRevealDialog } from "./watermark-scanner-modal.js";
 import { cleanupActiveExamRoom, renderExamRoom } from "./exam-room-view.js";
@@ -186,35 +187,46 @@ export const renderExamsView = async (container, ctx) => {
     ariaLabel: "切换考试视图"
   });
 
-  const headHtml = `
-    <div class="ex-toolbar">
-      <div class="ex-tb-left">
-        <div class="banks-cat-tabs" role="tablist" aria-label="按考试状态筛选">
-          ${statusTabs.map((t) => `
-            <button type="button" class="banks-cat-tab ${statusFilter === t.key ? "is-active" : ""}" role="tab" aria-selected="${statusFilter === t.key ? "true" : "false"}" data-ex-status="${t.key}">
-              ${t.label}${t.cnt > 0 ? `<span class="ex-tab-cnt">${t.cnt}</span>` : ""}
-            </button>
-          `).join("")}
+  const rightActionsHtml = `
+    <button type="button" id="ex-my-subs-btn" class="qs-btn qs-btn--secondary qs-btn--sm">${iconSvg("list", 14)}<span>我的成绩单</span></button>
+    ${canCreate ? `<button type="button" id="ex-wm-reveal-btn" class="qs-btn qs-btn--ghost qs-btn--sm" title="上传或粘贴任意考场截图（含极小空白截图），自动扫描解码隐藏的账号、主机与时间">${iconSvg("eye", 14)}<span>暗水印扫描</span></button>` : ""}
+    ${canCreate ? `<button type="button" id="ex-create-btn" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("plus", 14)}<span>发起新考试</span></button>` : ""}
+  `;
+  const headHtml = renderLearningTopHeadHtml({ activeKey: "myExams", rightHtml: rightActionsHtml, navSlotId: "ex-learn-hub-slot" });
+  const subbarHtml = `
+    <div class="learn-subbar">
+      <div class="ex-toolbar">
+        <div class="ex-tb-left">
+          <div class="banks-cat-tabs" role="tablist" aria-label="按考试状态筛选">
+            ${statusTabs.map((t) => `
+              <button type="button" class="banks-cat-tab ${statusFilter === t.key ? "is-active" : ""}" role="tab" aria-selected="${statusFilter === t.key ? "true" : "false"}" data-ex-status="${t.key}">
+                ${t.label}${t.cnt > 0 ? `<span class="ex-tab-cnt">${t.cnt}</span>` : ""}
+              </button>
+            `).join("")}
+          </div>
+        </div>
+        <div class="ex-tb-right">
+          <input id="ex-kw" class="banks-filter-input" type="search" placeholder="搜索考试名称或题库...">
+          ${viewSegHtml}
         </div>
       </div>
-      <div class="ex-tb-right">
-        <input id="ex-kw" class="banks-filter-input" type="search" placeholder="搜索考试名称或题库...">
-        ${viewSegHtml}
-        <button type="button" id="ex-my-subs-btn" class="qs-btn qs-btn--secondary qs-btn--sm">${iconSvg("list", 14)}<span>我的成绩单</span></button>
-        ${canCreate ? `<button type="button" id="ex-wm-reveal-btn" class="qs-btn qs-btn--ghost qs-btn--sm" title="上传或粘贴任意考场截图（含极小空白截图），自动扫描解码隐藏的账号、主机与时间">${iconSvg("eye", 14)}<span>暗水印扫描</span></button>` : ""}
-        ${canCreate ? `<button type="button" id="ex-create-btn" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("plus", 14)}<span>发起新考试</span></button>` : ""}
-      </div>
     </div>
+    <div id="ex-list-body" class="ex-list-scroll-body"></div>
   `;
 
   container.innerHTML = `
-    ${renderPaneHtml({
-      className: "exams-main-pane",
-      headHtml,
-      bodyId: "ex-list-body"
-    })}
+    <div class="view-frame">
+      ${renderPaneHtml({
+        className: "exams-main-pane",
+        headClass: "learn-pane-head",
+        headHtml,
+        bodyClass: "qs-pane-body--flush",
+        bodyHtml: subbarHtml
+      })}
+    </div>
     <div id="ex-modal" class="modal-backdrop" hidden></div>
   `;
+  void hydrateLearningRailCounts(container, signal);
 
   const renderExamList = () => {
     const bodyEl = container.querySelector("#ex-list-body");

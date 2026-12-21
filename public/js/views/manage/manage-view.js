@@ -8,6 +8,7 @@ import { renderPaneHtml } from "../../ui/surfaces.js";
 import { buildManageShellHtml, buildManageSubbarActionsHtml, buildQuestionListHtml, computeManageMetrics, filterManageQuestions, renderManageDetailBodyHtml } from "./manage-helpers.js";
 import { openBankQualityModal } from "./manage-quality-modal.js";
 import { openQuestionEditorModal } from "./question-editor-modal.js";
+import { renderCatalogManagePanel } from "./catalog-manage-panel.js";
 
 const renderNoBankHtml = () => renderPaneHtml({
   bodyHtml: renderEmptyStateHtml({
@@ -20,7 +21,14 @@ const renderNoBankHtml = () => renderPaneHtml({
 
 export const renderManageView = async (container, ctx) => {
   const { signal, onCleanup } = mountViewScope("manage");
-  const { activeBankId, banks, isAdmin, managedSubjectIds = [], onRequireLogin, onSelectBank, adminSubbarActions } = ctx;
+  const { activeBankId, banks, isAdmin, managedSubjectIds = [], onRequireLogin, onSelectBank, adminSubbarActions, routeParams } = ctx;
+  if (routeParams?.tab === "catalog" && isAdmin) {
+    if (adminSubbarActions) adminSubbarActions.innerHTML = "";
+    return renderCatalogManagePanel(container, ctx, {
+      signal,
+      onSwitchToQuestions: () => ctx.onNavigate?.("manage")
+    });
+  }
   const bank = banks.find((b) => b.id === activeBankId) || banks[0];
   if (!bank) return void (container.innerHTML = renderNoBankHtml());
   const canEditBank = Boolean(isAdmin || (bank.subjectId && managedSubjectIds.includes(bank.subjectId)));
@@ -46,6 +54,7 @@ export const renderManageView = async (container, ctx) => {
   }
   const actionHost = hasSubbarSlot ? adminSubbarActions : container;
 
+  actionHost.querySelector("#btn-open-catalog")?.addEventListener("click", () => ctx.onNavigate?.("manage", { tab: "catalog" }), { signal });
   const chapterSel = container.querySelector("#f-chapter");
   const typeSel = container.querySelector("#f-type");
   const qualitySel = container.querySelector("#f-quality");

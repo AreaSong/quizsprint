@@ -4,10 +4,10 @@ import {
 } from "../../api.js";
 import { sessionSet } from "../../core/storage.js";
 import { mountViewScope } from "../../core/view-host.js";
+import { iconSvg } from "../../ui/icons.js";
 import { buildCourseItems } from "../banks/banks-square-actions.js";
 
 const PENDING_LOCATE_KEY = "qs_banks_pending_locate";
-const COVER_THEMES = ["cover-blue", "cover-violet", "cover-teal", "cover-amber"];
 
 const SAMPLE_QUESTIONS = [
   {
@@ -61,6 +61,21 @@ const pickTrendingCourses = (allCourses = [], limit = 4) => {
     if (picked.length >= limit) break;
   }
   return picked;
+};
+
+const buildLocatePayload = (c) => {
+  const cKey = c.collegeName ? (c.collegeId || c.collegeName) : "__public__";
+  const collegeKey = `college:${cKey}`;
+  const nodeKey = c.majorName ? `major:${cKey}::${c.majorId || c.majorName}` : collegeKey;
+  return { collegeKey, nodeKey, courseId: c.id };
+};
+
+const matchCourseByQuery = (courses, raw) => {
+  const q = String(raw || "").trim().toLowerCase();
+  if (!q) return null;
+  const exactCode = courses.find((c) => String(c.code || "").toLowerCase() === q);
+  if (exactCode) return exactCode;
+  return courses.find((c) => String(c.name || "").toLowerCase().includes(q) || String(c.code || "").toLowerCase().includes(q)) || null;
 };
 
 const renderTryCardHtml = (qIdx, pickedIdx) => {
@@ -119,26 +134,33 @@ export const renderHomeView = (container, ctx) => {
   let tryIdx = 0;
   let tryPicked = null;
 
+  const COURSE_ICONS = ["book", "layers", "note", "sliders"];
+  const hotTagsHtml = trending.map((c) => {
+    const loc = buildLocatePayload(c);
+    const shortName = String(c.name || "").replace(/[（(][^）)]*[）)]/g, "").trim().slice(0, 8) || c.name;
+    return `<button type="button" class="home-hot-link" data-home-course="${escapeHtml(loc.courseId)}" data-home-node="${escapeHtml(loc.nodeKey)}" data-home-college="${escapeHtml(loc.collegeKey)}">${escapeHtml(shortName)}</button>`;
+  }).join("");
+
   const trendingHtml = trending.map((c, idx) => {
     const totalQ = c.banks.reduce((s, b) => s + Number(b.questionCount || 0), 0);
     const orgLabel = c.majorName || c.collegeName || "公共与通识";
-    const cKey = c.collegeName ? (c.collegeId || c.collegeName) : "__public__";
-    const collegeKey = `college:${cKey}`;
-    const nodeKey = c.majorName ? `major:${cKey}::${c.majorId || c.majorName}` : collegeKey;
+    const loc = buildLocatePayload(c);
     const desc = String(c.description || "").trim() || "顺序刷题、背重点、错题自动收录";
+    const ico = COURSE_ICONS[idx % COURSE_ICONS.length];
     return `
-      <button type="button" class="home-trend-card" data-home-course="${escapeHtml(c.id)}" data-home-node="${escapeHtml(nodeKey)}" data-home-college="${escapeHtml(collegeKey)}">
-        <div class="home-trend-cover ${COVER_THEMES[idx % COVER_THEMES.length]}">
-          <div class="home-trend-cover-top">
-            <span class="home-trend-pill">${escapeHtml(orgLabel)}</span>
-            <span class="home-trend-code">${escapeHtml(c.code || "")}</span>
+      <button type="button" class="home-course-card" data-home-course="${escapeHtml(loc.courseId)}" data-home-node="${escapeHtml(loc.nodeKey)}" data-home-college="${escapeHtml(loc.collegeKey)}">
+        <div class="home-course-head">
+          <span class="home-course-ico" aria-hidden="true">${iconSvg(ico, 16)}</span>
+          <div class="home-course-head-meta">
+            <span class="home-course-org">${escapeHtml(orgLabel)}</span>
+            <span class="home-course-code">${escapeHtml(c.code || "")}</span>
           </div>
-          <strong class="home-trend-cover-title">${escapeHtml(c.name)}</strong>
-          <span class="home-trend-cover-meta">${c.banks.length} 套题库 · ${totalQ} 题</span>
         </div>
-        <div class="home-trend-body">
-          <p class="home-trend-desc">${escapeHtml(desc)}</p>
-          <span class="home-trend-cta">进去看看 →</span>
+        <strong class="home-course-title">${escapeHtml(c.name)}</strong>
+        <p class="home-course-desc">${escapeHtml(desc)}</p>
+        <div class="home-course-foot">
+          <span class="home-course-meta">${c.banks.length} 套题库 · ${totalQ} 题</span>
+          <span class="home-course-go">开始练习 →</span>
         </div>
       </button>
     `;
@@ -147,40 +169,26 @@ export const renderHomeView = (container, ctx) => {
   container.innerHTML = `
     <div class="home-view-scroll">
       <section class="home-banner">
-        <div class="home-banner-bg" aria-hidden="true"></div>
         <div class="home-banner-inner">
           <div class="home-banner-copy">
-            <div class="home-eyebrow">
-              <span class="home-eyebrow-dot" aria-hidden="true"></span>
-              <span>在线刷题 · 背重点 · 错题复习</span>
-            </div>
-            <h1 class="home-banner-title">
-              高效刷题，<span class="home-title-accent">考前更稳</span>
-            </h1>
+            <h1 class="home-banner-title">找课程、搜原题，打开就刷</h1>
             <p class="home-banner-lead">
-              覆盖专业课、考研 408、四六级与职业资格。按课程整门加入，做过的错题和笔记自动同步，考前复习更有条理。
+              已整理 ${allCourses.length} 门课程、${totalQuestions} 道试题，支持按课程整门加入、错题复习与背重点。
             </p>
-            <div class="home-banner-cta">
-              <button type="button" class="qs-btn qs-btn--primary home-cta-primary" data-home-route="banks">浏览题库广场 →</button>
-              ${isLoggedIn
-                ? `<button type="button" id="home-secondary-btn" class="qs-btn qs-btn--secondary home-cta-sub">${resumeBank ? "继续上次刷题" : "进入我的学习"}</button>`
-                : `<button type="button" id="home-secondary-btn" class="qs-btn qs-btn--secondary home-cta-sub">登录保存进度</button>`}
+            <form id="home-search-form" class="home-search-box" novalidate>
+              <span class="home-search-ico" aria-hidden="true">${iconSvg("search", 16)}</span>
+              <input id="home-search-input" class="home-search-input" type="search" placeholder="输入课程名、编号（如 CS-SE-001）或题目关键词..." autocomplete="off" />
+              <button type="submit" class="qs-btn qs-btn--primary home-search-btn">搜索</button>
+            </form>
+            <div class="home-hot-row">
+              <span class="home-hot-label">常搜：</span>
+              ${hotTagsHtml}
             </div>
-            <div class="home-hero-metrics" aria-label="题库规模">
-              <div class="home-metric-item">
-                <strong>${allCourses.length}</strong>
-                <span>门在线课程</span>
-              </div>
-              <span class="home-metric-div" aria-hidden="true"></span>
-              <div class="home-metric-item">
-                <strong>${banks.length}</strong>
-                <span>套专项题库</span>
-              </div>
-              <span class="home-metric-div" aria-hidden="true"></span>
-              <div class="home-metric-item">
-                <strong>${totalQuestions}</strong>
-                <span>道精选试题</span>
-              </div>
+            <div class="home-banner-cta">
+              <button type="button" class="qs-btn qs-btn--secondary home-cta-btn" data-home-route="banks">浏览全部题库</button>
+              ${isLoggedIn
+                ? `<button type="button" id="home-secondary-btn" class="qs-btn qs-btn--ghost home-cta-btn">${resumeBank ? "继续上次刷题 →" : "进入我的学习 →"}</button>`
+                : `<button type="button" id="home-secondary-btn" class="qs-btn qs-btn--ghost home-cta-btn">登录保存进度 →</button>`}
             </div>
           </div>
 
@@ -193,11 +201,8 @@ export const renderHomeView = (container, ctx) => {
       <div class="home-below-wrap">
         <section class="home-trend-section">
           <div class="home-sec-head">
-            <div class="home-trend-title-wrap">
-              <span class="home-trend-dot" aria-hidden="true"></span>
-              <h2>热门课程</h2>
-            </div>
-            <button type="button" class="home-more-btn" data-home-route="banks">看全部 ${allCourses.length} 门课 →</button>
+            <h2>热门课程</h2>
+            <button type="button" class="home-more-btn" data-home-route="banks">全部 ${allCourses.length} 门课 →</button>
           </div>
           <div class="home-trend-grid">${trendingHtml}</div>
         </section>
@@ -209,6 +214,31 @@ export const renderHomeView = (container, ctx) => {
     const el = container.querySelector("#home-try-card");
     if (el) el.innerHTML = renderTryCardHtml(tryIdx, tryPicked);
   };
+
+  const openCourseInSquare = (loc) => {
+    sessionSet(PENDING_LOCATE_KEY, JSON.stringify(loc));
+    onNavigate("banks");
+  };
+
+  const searchForm = container.querySelector("#home-search-form");
+  const searchInput = container.querySelector("#home-search-input");
+  const runHomeSearch = () => {
+    const q = String(searchInput?.value || "").trim();
+    if (!q) return onNavigate("banks");
+    const hit = matchCourseByQuery(allCourses, q);
+    if (hit) return openCourseInSquare(buildLocatePayload(hit));
+    onNavigate("search", { query: q });
+  };
+  searchForm?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    runHomeSearch();
+  }, { signal });
+  searchInput?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.isComposing) {
+      e.preventDefault();
+      runHomeSearch();
+    }
+  }, { signal });
 
   container.addEventListener("click", (e) => {
     const optBtn = e.target.closest("[data-try-opt]");
@@ -239,14 +269,13 @@ export const renderHomeView = (container, ctx) => {
       return onNavigate("learning");
     }
 
-    const courseCard = e.target.closest("[data-home-course]");
-    if (courseCard) {
-      sessionSet(PENDING_LOCATE_KEY, JSON.stringify({
-        collegeKey: courseCard.dataset.homeCollege,
-        nodeKey: courseCard.dataset.homeNode,
-        courseId: courseCard.dataset.homeCourse
-      }));
-      onNavigate("banks");
+    const courseEl = e.target.closest("[data-home-course]");
+    if (courseEl) {
+      openCourseInSquare({
+        collegeKey: courseEl.dataset.homeCollege,
+        nodeKey: courseEl.dataset.homeNode,
+        courseId: courseEl.dataset.homeCourse
+      });
     }
   }, { signal });
 };

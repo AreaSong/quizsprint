@@ -169,7 +169,7 @@ const preSyncRouteFromHash = () => {
   const { route: r, params } = parseHashLocation(location.hash, VALID_ROUTES);
   appMain.classList.toggle("practice-full", r === "practice");
   document.querySelectorAll("[data-route]").forEach((btn) => btn.classList.toggle("active", btn.dataset.route === r));
-  const inLearningHub = ["learning", "stats", "ranking"].includes(r);
+  const inLearningHub = ["learning", "exams", "stats", "ranking"].includes(r);
   document.getElementById("learning-nav-btn")?.classList.toggle("active", inLearningHub);
   document.getElementById("mobile-learning-tab")?.classList.toggle("active", inLearningHub);
   if (!appMain.children.length) {
@@ -209,7 +209,7 @@ const navigate = async (route, params = {}, { fromHash = false } = {}) => {
     }
   }
   document.querySelectorAll("[data-route]").forEach((btn) => btn.classList.toggle("active", btn.dataset.route === nextRoute));
-  const inLearningHub = ["learning", "stats", "ranking"].includes(nextRoute);
+  const inLearningHub = ["learning", "exams", "stats", "ranking"].includes(nextRoute);
   document.getElementById("learning-nav-btn")?.classList.toggle("active", inLearningHub);
   document.getElementById("mobile-learning-tab")?.classList.toggle("active", inLearningHub);
   window.dispatchEvent(new CustomEvent("qs:route-changed", { detail: { route: nextRoute, params } }));

@@ -17,25 +17,21 @@ import {
   formatFullQuestionCopyText, highlightText, renderStructuredAnswerHtml, toSummaryPlainText
 } from "../manage/search-helpers.js";
 import { downloadLearningMarkdown, LEARNING_TAB_TITLES as TAB_TITLES, renderLearningHubBarHtml, renderLearningTagBarHtml, renderLearningTopHeadHtml, setLearningCountsCache, syncLearningUrlTab, syncTagsIntoLearningData, toPrintableLearningQuestions as toPrintableQuestions } from "./learning-hub-bar.js";
+import { handleLearningCoursesClick, renderLearningCoursesActionsHtml, renderLearningCoursesPanelHtml } from "./learning-courses-panel.js";
 import { openQuestionTagsModal, renderQuestionTagChipsHtml } from "../practice/practice-tags.js";
 
 const itemKey = (it) => `${it.bankId}\0${it.questionId}`;
 const shortTypeLabel = (type) => (TYPE_LABELS[type] || "其他").replace("选择题", "").replace("交互实验题", "实验题");
 
-const renderGuestHtml = (activeTab = "wrong") => `
-  <div class="view-frame">
-    ${renderPaneHtml({
-      headClass: "learn-pane-head",
-      headHtml: renderLearningTopHeadHtml({ activeKey: activeTab }),
-      bodyHtml: renderEmptyStateHtml({
-        icon: "book",
-        title: "登录后查看「我的学习」",
-        desc: "跨题库汇总你的错题本、收藏夹与个人笔记，随时定位薄弱点并继续复习。",
-        actionHtml: '<button type="button" id="learn-go-login" class="qs-btn qs-btn--primary qs-btn--sm">立即登录</button>'
-      })
-    })}
-  </div>
-`;
+const renderGuestHtml = (activeTab = "courses") => `<div class="view-frame">${renderPaneHtml({
+  headClass: "learn-pane-head",
+  headHtml: renderLearningTopHeadHtml({ activeKey: activeTab }),
+  bodyHtml: renderEmptyStateHtml({
+    icon: "book", title: "登录后查看「我的学习」",
+    desc: "汇总你加入的课程、在线考试、错题本、收藏夹与个人笔记，随时继续复习。",
+    actionHtml: '<button type="button" id="learn-go-login" class="qs-btn qs-btn--primary qs-btn--sm">立即登录</button>'
+  })
+})}</div>`;
 
 const renderExpandedBodyHtml = (item, tab, keyword) => {
   const key = itemKey(item);
@@ -152,7 +148,7 @@ const renderItemRowHtml = (item, tab, editingKey, selectedKeys, keyword, autoOpe
 export const renderLearningView = async (container, ctx = {}) => {
   const { signal, onCleanup } = mountViewScope("learning");
   const user = getCloudUser();
-  let activeTab = ["review", "wrong", "favorite", "tags", "notes"].includes(ctx.routeParams?.tab) ? ctx.routeParams.tab : "wrong";
+  let activeTab = ["courses", "review", "wrong", "favorite", "tags", "notes"].includes(ctx.routeParams?.tab) ? ctx.routeParams.tab : "courses";
   if (!user) {
     container.innerHTML = renderGuestHtml(activeTab);
     container.querySelector("#learn-go-login")?.addEventListener("click", () => ctx.onRequireUserLogin?.(), { signal });
@@ -269,30 +265,20 @@ export const renderLearningView = async (container, ctx = {}) => {
       if (!btn) return;
       e.stopPropagation();
       const next = btn.dataset.learningTab;
-      if (next && next !== activeTab) {
-        activeTab = next;
-        editingKey = "";
-        allExpanded = false;
-        selectedKeys.clear();
-        syncLearningUrlTab("learning", activeTab);
-        renderDynamicSlots();
-        triggerOneShotAnimation(container.querySelector(".qs-pane-body"), "qs-subpanel-in", { timeoutMs: 160 });
-      }
+      if (!next || next === activeTab) return;
+      activeTab = next; editingKey = ""; allExpanded = false; selectedKeys.clear();
+      syncLearningUrlTab("learning", activeTab);
+      renderDynamicSlots();
+      triggerOneShotAnimation(container.querySelector(".qs-pane-body"), "qs-subpanel-in", { timeoutMs: 160 });
     }, { signal });
     container.querySelector("#learn-tagbar-slot")?.addEventListener("click", (e) => {
       const btn = e.target.closest(".js-learn-tag-filter");
       if (!btn) return;
-      tagFilter = btn.dataset.tag || "";
-      selectedKeys.clear();
-      renderDynamicSlots();
+      tagFilter = btn.dataset.tag || ""; selectedKeys.clear(); renderDynamicSlots();
     }, { signal });
     container.querySelector("#learn-bank-filter")?.addEventListener("change", (e) => { bankFilter = e.target.value; selectedKeys.clear(); renderDynamicSlots(); }, { signal });
     container.querySelector("#learn-type-filter")?.addEventListener("change", (e) => { typeFilter = e.target.value; selectedKeys.clear(); renderDynamicSlots(); }, { signal });
-    container.querySelector("#learn-kw")?.addEventListener("input", (e) => {
-      keyword = e.target.value;
-      clearTimeout(kwTimer);
-      kwTimer = setTimeout(renderDynamicSlots, 120);
-    }, { signal });
+    container.querySelector("#learn-kw")?.addEventListener("input", (e) => { keyword = e.target.value; clearTimeout(kwTimer); kwTimer = setTimeout(renderDynamicSlots, 120); }, { signal });
     onCleanup(() => clearTimeout(kwTimer));
     bindActionMenus(container, {
       signal,
@@ -389,6 +375,7 @@ export const renderLearningView = async (container, ctx = {}) => {
       }
     }, { signal });
     container.querySelector("#learn-actions-slot")?.addEventListener("click", (e) => {
+      if (activeTab === "courses") { void handleLearningCoursesClick(e, ctx, renderDynamicSlots); return; }
       if (!e.target.closest("#learn-batch-practice")) return;
       if (bankFilter && activeTab !== "notes" && !typeFilter && !keyword.trim()) {
         ctx.onSelectBank?.(bankFilter);
@@ -411,6 +398,7 @@ export const renderLearningView = async (container, ctx = {}) => {
       syncBatchFooter();
     }, { signal });
     listSlot.addEventListener("click", (e) => {
+      if (activeTab === "courses") { void handleLearningCoursesClick(e, ctx, renderDynamicSlots); return; }
       if (e.target.closest(".js-learn-chk")) { e.stopPropagation(); return; }
       const goBtn = e.target.closest(".js-learn-go");
       if (goBtn) { e.stopPropagation(); ctx.onSelectBank?.(goBtn.dataset.bank); ctx.onNavigate?.("practice", { mode: goBtn.dataset.mode, targetQid: goBtn.dataset.qid }); return; }
@@ -448,16 +436,26 @@ export const renderLearningView = async (container, ctx = {}) => {
   };
 
   const renderDynamicSlots = () => {
+    setLearningCountsCache(user.id, data.counts);
+    const hubSlot = container.querySelector("#learn-hub-slot");
+    if (hubSlot) hubSlot.innerHTML = renderLearningHubBarHtml(activeTab, data.counts);
+    const subbarEl = container.querySelector(".learn-subbar");
+    const tagSlot = container.querySelector("#learn-tagbar-slot");
+    const footEl = container.querySelector("#learn-batch-slot");
+    if (activeTab === "courses") {
+      if (subbarEl) subbarEl.hidden = true;
+      if (tagSlot) tagSlot.innerHTML = "";
+      if (footEl) { footEl.hidden = true; footEl.innerHTML = ""; }
+      container.querySelector("#learn-actions-slot").innerHTML = renderLearningCoursesActionsHtml();
+      container.querySelector("#learn-list-slot").innerHTML = renderLearningCoursesPanelHtml(ctx);
+      return;
+    }
+    if (subbarEl) subbarEl.hidden = false;
     const rawList = getRawListForTab();
     const filtered = getFiltered();
     currentFiltered = filtered;
     currentByKey = new Map(filtered.map((it) => [itemKey(it), it]));
     const playable = filtered.filter((it) => !it.locked);
-
-    setLearningCountsCache(user.id, data.counts);
-    const hubSlot = container.querySelector("#learn-hub-slot");
-    if (hubSlot) hubSlot.innerHTML = renderLearningHubBarHtml(activeTab, data.counts);
-    const tagSlot = container.querySelector("#learn-tagbar-slot");
     if (tagSlot) tagSlot.innerHTML = (activeTab === "tags" || activeTab === "favorite") ? renderLearningTagBarHtml(data.tagSummary, tagFilter) : "";
     container.querySelector("#learn-bank-filter").innerHTML = `<option value="">全部题库 (${rawList.length})</option>${(data.banksMeta || []).map((b) => `<option value="${escapeHtml(b.id)}" ${bankFilter === b.id ? "selected" : ""}>${escapeHtml(b.subjectName)} · ${escapeHtml(b.name)}</option>`).join("")}`;
 

@@ -13,8 +13,9 @@ const buildAdminMenuItems = (curSubject) => {
     { value: "go-import", label: "批量导题", icon: "layers" },
     { value: "merge-bank", label: "合并题库", icon: "shuffle" },
     { type: "sep" },
-    { type: "group", label: "科目管理" },
-    { value: "new-subject", label: "新建科目", icon: "book" }
+    { type: "group", label: "课程与目录" },
+    { value: "manage-catalog", label: "管理分类目录", icon: "layers" },
+    { value: "new-subject", label: "新建课程", icon: "book" }
   ];
   if (curSubject) {
     items.push(

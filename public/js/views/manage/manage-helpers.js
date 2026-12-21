@@ -91,6 +91,7 @@ export const buildManageSubbarActionsHtml = (bank, banks, isAdmin) => {
     ]
   }) : "";
   return `
+    ${isAdmin ? `<button id="btn-open-catalog" type="button" class="qs-btn qs-btn--secondary qs-btn--sm">${iconSvg("layers", 14)}<span>课程与目录</span></button>` : ""}
     <select id="m-bank-select" class="manage-select-bank" aria-label="切换管理题库">
       ${buildBankOptionsHtml(banks, bank.id, { showCount: true })}
     </select>

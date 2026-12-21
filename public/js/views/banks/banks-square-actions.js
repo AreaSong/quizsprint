@@ -299,6 +299,7 @@ export const dispatchSquareBankAction = async ({ action, bankId, modeOverride = 
 /** 管理员下拉菜单操作分发 */
 export const dispatchSquareAdminAction = async ({ value, selectedCourseId, banks, subjects, onSelectBank, onNavigate, onRefreshBanks }) => {
   const curSub = subjects.find((s) => s.id === selectedCourseId) || null;
+  if (value === "manage-catalog") return onNavigate("manage", { tab: "catalog" });
   if (value === "new-subject") return openSubjectModal({ onSaved: onRefreshBanks });
   if (value === "edit-subject") return openSubjectModal({ subject: curSub || subjects[0], onSaved: onRefreshBanks });
   if (value === "subject-managers") return openSubjectManagersModal({ subject: curSub || subjects[0], onSaved: onRefreshBanks });

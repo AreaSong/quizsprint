@@ -2,7 +2,7 @@ import { apiRequest, escapeHtml, getCloudUser, LETTERS, TYPE_LABELS } from "../.
 import { buildHashForRoute } from "../../core/router-helper.js";
 import { shanghaiToday } from "../../core/shanghai-time.js";
 
-export const LEARNING_TAB_TITLES = { review: "今日待复习", wrong: "错题本", favorite: "收藏夹", tags: "标签题本", notes: "个人笔记" };
+export const LEARNING_TAB_TITLES = { courses: "我的课程", review: "今日待复习", wrong: "错题本", favorite: "收藏夹", tags: "标签题本", notes: "个人笔记" };
 
 /** 导出当前筛选的错题/收藏/笔记为 Markdown 讲义 */
 export const downloadLearningMarkdown = (tab, items) => {
@@ -43,9 +43,8 @@ export const toPrintableLearningQuestions = (items) => items.map((it) => ({
 
 const TOP_GROUPS = [
   [
-    { id: "overview", label: "总览", attr: 'data-stats-tab="overview"', extraClass: "stats-tab-btn" },
-    { id: "banks", label: "掌握分析", attr: 'data-stats-tab="banks"', extraClass: "stats-tab-btn" },
-    { id: "exams", label: "考试走势", attr: 'data-stats-tab="exams"', extraClass: "stats-tab-btn" }
+    { id: "courses", label: "我的课程", attr: 'data-learning-tab="courses"' },
+    { id: "myExams", label: "我的考试", attr: 'data-route="exams"' }
   ],
   [
     { id: "review", label: "今日待复习", attr: 'data-learning-tab="review"', countKey: "review" },
@@ -55,6 +54,9 @@ const TOP_GROUPS = [
     { id: "notes", label: "我的笔记", attr: 'data-learning-tab="notes"', countKey: "notes" }
   ],
   [
+    { id: "overview", label: "学情总览", attr: 'data-stats-tab="overview"', extraClass: "stats-tab-btn" },
+    { id: "banks", label: "掌握分析", attr: 'data-stats-tab="banks"', extraClass: "stats-tab-btn" },
+    { id: "exams", label: "考试走势", attr: 'data-stats-tab="exams"', extraClass: "stats-tab-btn" },
     { id: "ranking", label: "排行榜", attr: 'data-route="ranking"' }
   ]
 ];
