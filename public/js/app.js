@@ -28,6 +28,7 @@ let routeRenderSeq = 0;
 const appMain = document.getElementById("app-main");
 const topAdminBtn = document.getElementById("top-admin-btn");
 const adminSubbar = document.getElementById("admin-subbar");
+const adminSidebar = document.getElementById("admin-sidebar");
 const adminSubbarActions = document.getElementById("admin-subbar-actions");
 const focusBarLeft = document.getElementById("focus-bar-left");
 const focusTitleEl = document.getElementById("focus-title");
@@ -147,15 +148,18 @@ const setFocusMode = (enabled, label = "", backRoute = "banks") => {
 const syncShellMode = (nextRoute, params = {}) => {
   const loggedIn = Boolean(appState.isAdmin || getCloudUser());
   syncTopbarNavigation({ loggedIn, route: nextRoute, siteInfo: appState.siteInfo, isAdmin: appState.isAdmin });
+  const inAdminShell = Boolean(appState.canAccessAdmin && ADMIN_ROUTES.has(nextRoute));
+  document.body.classList.toggle("qs-admin-shell", inAdminShell);
+  if (adminSidebar) adminSidebar.hidden = !inAdminShell;
   if (adminSubbar) {
-    adminSubbar.hidden = !(appState.canAccessAdmin && ADMIN_ROUTES.has(nextRoute));
+    adminSubbar.hidden = !inAdminShell;
     syncAdminSubbarMode({
       adminSubbar,
-      canAccessAdmin: appState.canAccessAdmin,
+      adminSidebar,
       isAdmin: appState.isAdmin,
       isOrgManager: appState.isOrgManager,
       nextRoute,
-      onModeToggled: () => syncShellMode(appState.route, appState.routeParams)
+      routeParams: params
     });
   }
   if (topAdminBtn) topAdminBtn.classList.toggle("active", ADMIN_ROUTES.has(nextRoute));

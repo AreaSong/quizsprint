@@ -36,6 +36,7 @@
   <link rel="stylesheet" href="/css/easter.css">
   <link rel="stylesheet" href="/css/home.css">
   <link rel="stylesheet" href="/css/about.css">
+  <link rel="stylesheet" href="/css/account.css">
   <link rel="stylesheet" href="/css/docs.css">
   <link rel="stylesheet" href="/css/todo-float.css">
   <link rel="stylesheet" href="/css/todo-workspace.css">
@@ -119,40 +120,67 @@
       </div>
     </header>
 
-    <nav id="admin-subbar" class="admin-subbar" aria-label="管理后台" hidden>
-      <div class="admin-subbar-inner">
-        <div class="admin-subbar-left row-gap">
-          <button type="button" data-route="manage" data-super-only="1" class="admin-sub-btn">试题管理</button>
-          <button type="button" data-route="import" data-super-only="1" class="admin-sub-btn">批量导题</button>
-          <button type="button" data-route="exams" data-super-only="1" class="admin-sub-btn">考试管理</button>
-          <button type="button" data-route="system" data-super-only="1" class="admin-sub-btn">站点设置</button>
-          <div class="admin-more-wrap" data-super-only="1">
-            <button type="button" id="admin-more-btn" class="admin-sub-btn admin-more-btn" aria-haspopup="menu" aria-expanded="false">更多 ▾</button>
-            <div id="admin-more-menu" class="dropdown-menu admin-more-menu" role="menu" hidden>
-              <button type="button" data-route="users" class="dropdown-item">组织与学员</button>
-              <button type="button" data-route="security" class="dropdown-item">安全中心</button>
-              <button type="button" data-route="todo" class="dropdown-item">项目规划</button>
-            </div>
+    <div class="app-body-frame">
+      <aside id="admin-sidebar" class="admin-sidebar" aria-label="管理后台导航" hidden>
+        <div class="admin-side-brand">
+          <strong>管理后台</strong>
+          <span class="admin-side-role" id="admin-side-role">超级管理员</span>
+        </div>
+        <nav class="admin-side-nav">
+          <div class="admin-side-group" data-super-only="1">
+            <span class="admin-side-grp-lbl">教务与内容</span>
+            <button type="button" data-admin-catalog="1" class="admin-side-btn">课程与目录</button>
+            <button type="button" data-route="manage" class="admin-side-btn">试题管理</button>
+            <button type="button" data-route="import" class="admin-side-btn">批量导题</button>
+            <button type="button" data-route="exams" class="admin-side-btn">考试管理</button>
           </div>
-          <button type="button" data-route="users" data-scoped-only="1" class="admin-sub-btn" hidden>组织与学员</button>
-          <button type="button" data-route="exams" data-scoped-only="1" class="admin-sub-btn" hidden>考试管理</button>
+          <div class="admin-side-group" data-super-only="1">
+            <span class="admin-side-grp-lbl">组织与学员</span>
+            <button type="button" data-route="users" class="admin-side-btn">组织与学员</button>
+          </div>
+          <div class="admin-side-group" data-super-only="1">
+            <span class="admin-side-grp-lbl">安全与系统</span>
+            <button type="button" data-route="security" class="admin-side-btn">安全中心</button>
+            <button type="button" data-route="system" class="admin-side-btn">站点设置</button>
+            <button type="button" data-route="todo" class="admin-side-btn">项目规划</button>
+          </div>
+          <div class="admin-side-group" data-scoped-only="1" hidden>
+            <span class="admin-side-grp-lbl">班组管理</span>
+            <button type="button" data-route="users" class="admin-side-btn">组织与学员</button>
+            <button type="button" data-route="exams" class="admin-side-btn">考试管理</button>
+          </div>
+        </nav>
+        <div class="admin-side-foot">
+          <button type="button" class="admin-side-back" data-route="banks">← 返回前台学习</button>
         </div>
-        <div class="admin-subbar-center">
-          <button type="button" class="admin-back-btn" data-route="banks" title="切换回学习空间">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
-            <span>返回题库</span>
-          </button>
+      </aside>
+
+      <div class="app-content-col">
+        <nav id="admin-subbar" class="admin-subbar" aria-label="后台工具栏" hidden>
+          <div class="admin-subbar-inner">
+            <div class="admin-subbar-left row-gap admin-mobile-only-nav">
+              <button type="button" data-admin-catalog="1" data-super-only="1" class="admin-sub-btn">课程目录</button>
+              <button type="button" data-route="manage" data-super-only="1" class="admin-sub-btn">试题管理</button>
+              <button type="button" data-route="import" data-super-only="1" class="admin-sub-btn">批量导题</button>
+              <button type="button" data-route="exams" data-super-only="1" class="admin-sub-btn">考试管理</button>
+              <button type="button" data-route="users" data-super-only="1" class="admin-sub-btn">组织与学员</button>
+              <button type="button" data-route="security" data-super-only="1" class="admin-sub-btn">安全中心</button>
+              <button type="button" data-route="system" data-super-only="1" class="admin-sub-btn">站点设置</button>
+              <button type="button" data-route="users" data-scoped-only="1" class="admin-sub-btn" hidden>组织与学员</button>
+              <button type="button" data-route="exams" data-scoped-only="1" class="admin-sub-btn" hidden>考试管理</button>
+            </div>
+            <div id="admin-subbar-actions" class="admin-subbar-right"></div>
+          </div>
+        </nav>
+
+        <div id="site-announcement-bar" class="announcement-bar" hidden>
+          <span id="site-announcement-text"></span>
+          <button type="button" id="site-announcement-close" class="btn ghost tiny" title="关闭公告" aria-label="关闭公告">×</button>
         </div>
-        <div id="admin-subbar-actions" class="admin-subbar-right"></div>
+
+        <main id="app-main" class="app-main"></main>
       </div>
-    </nav>
-
-    <div id="site-announcement-bar" class="announcement-bar" hidden>
-      <span id="site-announcement-text"></span>
-      <button type="button" id="site-announcement-close" class="btn ghost tiny" title="关闭公告" aria-label="关闭公告">×</button>
     </div>
-
-    <main id="app-main" class="app-main"></main>
 
     <footer class="app-footer">
       <span id="site-footer-note">© 2026 QuizSprint · AreaSong</span>

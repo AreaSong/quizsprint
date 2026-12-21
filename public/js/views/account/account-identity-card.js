@@ -17,7 +17,7 @@ export const renderIdentitySectionHtml = (user, ctx = {}) => {
   const canEditStu = Boolean(!stuNo || ctx.isAdmin);
   return `
     <div class="acct-section" id="acct-identity-section">
-      <span class="acct-group-lbl">班级与课程</span>
+      <span class="acct-group-lbl">身份与班级</span>
       <div class="acct-row">
         <div class="acct-row-text">
           <strong>加入班级 / 课程</strong>
@@ -35,7 +35,7 @@ export const renderIdentitySectionHtml = (user, ctx = {}) => {
           </div>
         </div>
         <div class="acct-row-ctrl">
-          ${canEditStu ? `<button type="button" id="acct-bind-stuno" class="qs-btn qs-btn--ghost qs-btn--sm">${stuNo ? "修改" : "绑定"}</button>` : '<span class="qs-tag qs-tag--ok">已锁定</span>'}
+          ${canEditStu ? `<button type="button" id="acct-bind-stuno" class="qs-btn qs-btn--secondary qs-btn--sm">${stuNo ? "修改" : "绑定"}</button>` : '<span class="qs-tag qs-tag--ok">已锁定</span>'}
         </div>
       </div>
       <div id="acct-courses-slot"></div>
@@ -88,9 +88,9 @@ const renderPermissionItemsHtml = ({ incomingInvites = [], myApplications = [] }
 };
 
 const renderCoursesSummaryHtml = ({ org = null, inheritedCourses = [], directCourses = [] }) => {
-  if (!org && !inheritedCourses.length && !directCourses.length) return "";
+  if (!org && !directCourses.length) return "";
   return `
-    <div class="auth-bind-list" style="margin-top:10px;">
+    <div class="auth-bind-list" style="margin-top:8px;">
       ${org ? `
         <div class="auth-bind-item">
           <div class="auth-bind-main">
@@ -103,19 +103,15 @@ const renderCoursesSummaryHtml = ({ org = null, inheritedCourses = [], directCou
           <button type="button" id="acct-leave-org" class="qs-btn qs-btn--danger-ghost qs-btn--sm">退出班级</button>
         </div>
       ` : ""}
-      ${directCourses.map((c) => `
+      ${directCourses.length ? `
         <div class="auth-bind-item">
           <div class="auth-bind-main">
-            <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-              <strong>${escapeHtml(c.name)}</strong>
-              <span class="qs-tag">独立选修课程</span>
-              ${c.alsoInherited ? '<span class="qs-tag qs-tag--ok">同时由班级继承</span>' : ""}
-            </div>
-            <span class="muted-text">退出课程仅收回入口，历史刷题进度、错题与笔记将完整保留。</span>
+            <strong>已自选加入 ${directCourses.length} 门课程</strong>
+            <span class="muted-text">课程进度查看、继续刷题与退课已统一收归至「我的学习 → 我的课程」。</span>
           </div>
-          <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-leave-course" data-sid="${escapeHtml(c.id)}" data-name="${escapeHtml(c.name)}">退出课程</button>
+          <button type="button" id="acct-go-my-courses" class="qs-btn qs-btn--ghost qs-btn--sm">去我的学习管理 →</button>
         </div>
-      `).join("")}
+      ` : ""}
     </div>
   `;
 };
@@ -146,24 +142,9 @@ export const bindIdentitySection = (container, user, ctx, signal) => {
           await reloadCourses();
         } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
       }, { signal });
-      coursesSlot.querySelectorAll(".js-leave-course").forEach((btn) => {
-        btn.addEventListener("click", async () => {
-          const ok = await openConfirmDialog({
-            title: `退出课程「${btn.dataset.name}」`,
-            message: "退出后将不再显示该独立选修课程，但已完成的刷题记录、错题与笔记将完整保留。确定退出吗？",
-            confirmText: "确认退出课程",
-            danger: true
-          });
-          if (!ok || signal.aborted) return;
-          try {
-            await apiRequest(`/api/user/courses/${encodeURIComponent(btn.dataset.sid)}`, { method: "DELETE" });
-            clearApiCache();
-            showToast(`已退出课程「${btn.dataset.name}」`, "ok");
-            await ctx.onAuthChanged?.();
-            await reloadCourses();
-          } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
-        }, { signal });
-      });
+      coursesSlot.querySelector("#acct-go-my-courses")?.addEventListener("click", () => {
+        ctx.onNavigate?.("learning", { tab: "courses" });
+      }, { signal });
     } catch { /* ignore */ }
   };
 

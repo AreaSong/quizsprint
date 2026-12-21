@@ -6,8 +6,6 @@ import { notifyPopoverOpen } from "../../ui/surfaces.js";
 import { openTodoFloatDirect, renderAvatarCircle } from "./site-shell.js";
 import { syncUpdateRedDots } from "./update-notice.js";
 
-const ADMIN_MORE_ROUTES = new Set(["users", "security", "todo"]);
-
 /** 同步顶栏登录态标记（固定 5 主 Tab 不跳动，仅右侧按身份变化） */
 export const syncTopbarNavigation = ({ loggedIn }) => {
   document.body.classList.toggle("qs-guest-mode", !loggedIn);
@@ -15,16 +13,23 @@ export const syncTopbarNavigation = ({ loggedIn }) => {
   if (todoBtn) todoBtn.hidden = true;
 };
 
-/** 同步管理后台子栏（高频 4 项平铺 + 更多下拉收纳低频项） */
-export const syncAdminSubbarMode = ({ adminSubbar, isAdmin, isOrgManager, nextRoute }) => {
-  if (!adminSubbar) return;
-  adminSubbar.querySelectorAll("[data-super-only]").forEach((el) => { el.hidden = !isAdmin; });
-  adminSubbar.querySelectorAll("[data-scoped-only]").forEach((el) => { el.hidden = isAdmin || !isOrgManager; });
-  const moreBtn = adminSubbar.querySelector("#admin-more-btn");
-  if (moreBtn) moreBtn.classList.toggle("active", ADMIN_MORE_ROUTES.has(nextRoute));
+/** 同步管理后台左侧分组导航与移动端工具栏（彻底取消「更多」折叠下拉） */
+export const syncAdminSubbarMode = ({ adminSubbar, adminSidebar, isAdmin, isOrgManager, nextRoute, routeParams = {} }) => {
+  const inCatalog = nextRoute === "manage" && routeParams?.tab === "catalog";
+  const applyScope = (root) => {
+    if (!root) return;
+    root.querySelectorAll("[data-super-only]").forEach((el) => { el.hidden = !isAdmin; });
+    root.querySelectorAll("[data-scoped-only]").forEach((el) => { el.hidden = isAdmin || !isOrgManager; });
+    root.querySelectorAll("[data-admin-catalog]").forEach((el) => el.classList.toggle("active", inCatalog));
+    root.querySelectorAll('[data-route="manage"]').forEach((el) => el.classList.toggle("active", nextRoute === "manage" && !inCatalog));
+  };
+  applyScope(adminSubbar);
+  applyScope(adminSidebar);
+  const roleEl = document.getElementById("admin-side-role");
+  if (roleEl) roleEl.textContent = isAdmin ? "超级管理员" : "分级管理员";
 };
 
-/** 顶栏快捷键与后台「更多」下拉交互 */
+/** 顶栏快捷键与后台「课程与目录」直达交互 */
 export const initTopbarEnhancements = ({ onNavigate }) => {
   window.addEventListener("keydown", (e) => {
     if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -35,25 +40,10 @@ export const initTopbarEnhancements = ({ onNavigate }) => {
     onNavigate("search");
   });
 
-  const moreBtn = document.getElementById("admin-more-btn");
-  const moreMenu = document.getElementById("admin-more-menu");
-  if (!moreBtn || !moreMenu) return;
-  let open = false;
-  const setOpen = (next) => {
-    open = Boolean(next);
-    moreBtn.setAttribute("aria-expanded", open ? "true" : "false");
-    if (open) { notifyPopoverOpen(moreMenu, moreBtn); showAnimated(moreMenu); }
-    else animateOutAndHide(moreMenu, { timeoutMs: 120 });
-  };
-  moreBtn.addEventListener("click", (e) => { e.stopPropagation(); setOpen(!open); });
-  moreMenu.addEventListener("click", () => setOpen(false));
-  bindFloatingDismiss({
-    isOpen: () => open,
-    getPopover: () => moreMenu,
-    getAnchor: () => moreBtn,
-    onClose: () => setOpen(false),
-    scroll: false,
-    resize: false
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("[data-admin-catalog]")) {
+      onNavigate("manage", { tab: "catalog" });
+    }
   });
 };
 

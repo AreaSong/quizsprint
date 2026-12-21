@@ -30,8 +30,8 @@ const renderPasskeysHtml = (passkeys, supported) => {
             <span class="muted-text">添加于 ${escapeHtml(fmtShort(k.createdAt))} · 最近使用：${escapeHtml(fmtShort(k.lastUsedAt))}</span>
           </div>
           <div class="row-gap" style="gap:6px;">
-            <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-pk-rename" data-id="${escapeHtml(k.id)}" data-name="${escapeHtml(k.name || "")}">重命名</button>
-            <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-pk-del" data-id="${escapeHtml(k.id)}" data-name="${escapeHtml(k.name || "通行密钥")}">删除</button>
+            <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-pk-rename" data-id="${escapeHtml(k.id)}" data-name="${escapeHtml(k.name || "")}">重命名</button>
+            <button type="button" class="qs-btn qs-btn--sm acct-danger-btn js-pk-del" data-id="${escapeHtml(k.id)}" data-name="${escapeHtml(k.name || "通行密钥")}">删除</button>
           </div>
         </div>
       `).join("")}</div>`
@@ -86,7 +86,7 @@ const renderOAuthBindingsHtml = (providers, bindings) => {
           ? `已绑定：${escapeHtml(b.providerName || b.providerUsername || b.providerEmail || b.providerUid)} · 最近登录：${escapeHtml(fmtShort(b.lastUsedAt))}`
           : "未绑定";
         const actionBtn = b
-          ? `<button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-oa-unbind" data-provider="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}">解绑</button>`
+          ? `<button type="button" class="qs-btn qs-btn--sm acct-danger-btn js-oa-unbind" data-provider="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}">解绑</button>`
           : `<button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-oa-bind" data-provider="${escapeHtml(p.id)}">立即绑定</button>`;
         return `
           <div class="auth-bind-item">

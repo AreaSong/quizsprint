@@ -70,7 +70,7 @@ export const renderSecurityTabHtml = (user, ctx = {}) => {
     <div class="acct-section" id="acct-passkey-section"></div>
     <div class="acct-section" id="acct-oauth-section"></div>
     <div class="acct-section" id="acct-pat-section" hidden></div>
-    <div class="acct-section">
+    <div class="acct-section acct-span-full">
       <div class="acct-sec-head">
         <div>
           <span class="acct-group-lbl">当前在线会话 <span id="acct-ses-count"></span></span>
@@ -84,7 +84,7 @@ export const renderSecurityTabHtml = (user, ctx = {}) => {
       </div>
       <div id="acct-ses-slot" class="muted-text" style="font-size:0.8125rem;">正在加载在线设备...</div>
     </div>
-    <div class="acct-section">
+    <div class="acct-section acct-span-full">
       <div class="acct-sec-head">
         <div>
           <span class="acct-group-lbl">近期登录记录 <span id="acct-log-total"></span></span>

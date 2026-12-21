@@ -153,7 +153,7 @@ export const renderDataTabHtml = (ctx = {}) => {
           <span class="muted-text">查看在线刷题、背题与主观题自评的全键盘快捷操作说明。</span>
         </div>
         <div class="acct-row-ctrl">
-          <button type="button" id="acct-shortcuts" class="qs-btn qs-btn--ghost qs-btn--sm">查看快捷键</button>
+          <button type="button" id="acct-shortcuts" class="qs-btn qs-btn--secondary qs-btn--sm">查看快捷键</button>
         </div>
       </div>
     </div>
@@ -171,12 +171,12 @@ export const renderDataTabHtml = (ctx = {}) => {
         </div>
         <div class="acct-row-ctrl">
           ${transferMode !== "off" ? '<button type="button" id="acct-exp" class="qs-btn qs-btn--secondary qs-btn--sm">导出进度</button>' : ""}
-          ${transferMode === "self_signed" ? '<button type="button" id="acct-imp" class="qs-btn qs-btn--ghost qs-btn--sm">导入进度</button>' : ""}
+          ${transferMode === "self_signed" ? '<button type="button" id="acct-imp" class="qs-btn qs-btn--secondary qs-btn--sm">导入进度</button>' : ""}
         </div>
       </div>
     </div>
 
-    <div class="acct-section acct-danger-section">
+    <div class="acct-section acct-danger-section acct-span-full">
       <span class="acct-group-lbl">重置与本地维护</span>
       ${hasBanks ? `
         <div class="acct-row">
@@ -188,7 +188,7 @@ export const renderDataTabHtml = (ctx = {}) => {
             <span class="muted-text">${canBankReset ? "清空指定题库的作答、错题与斩题记录以重新二刷（可选择保留收藏与笔记）。" : "管理员已关闭当前组织的题库进度重置权限。"}</span>
           </div>
           <div class="acct-row-ctrl">
-            ${canBankReset ? '<button type="button" id="acct-reset-bank" class="qs-btn qs-btn--danger-ghost qs-btn--sm">选择题库重置</button>' : ""}
+            ${canBankReset ? '<button type="button" id="acct-reset-bank" class="qs-btn qs-btn--sm acct-danger-btn">选择题库重置</button>' : ""}
           </div>
         </div>
       ` : ""}
@@ -198,8 +198,8 @@ export const renderDataTabHtml = (ctx = {}) => {
           <span class="muted-text">清理本地临时缓存或将刷题与外观偏好还原为默认值，不会删除云端学习数据。</span>
         </div>
         <div class="acct-row-ctrl">
-          <button type="button" id="acct-clear-cache" class="qs-btn qs-btn--ghost qs-btn--sm">清理本地缓存</button>
-          <button type="button" id="acct-reset-prefs" class="qs-btn qs-btn--danger-ghost qs-btn--sm">恢复默认偏好</button>
+          <button type="button" id="acct-clear-cache" class="qs-btn qs-btn--secondary qs-btn--sm">清理本地缓存</button>
+          <button type="button" id="acct-reset-prefs" class="qs-btn qs-btn--sm acct-danger-btn">恢复默认偏好</button>
         </div>
       </div>
     </div>
