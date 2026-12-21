@@ -139,13 +139,5 @@ export const renderCatalogTreeHtml = ({ treeList = [], totalCourses = 0, activeN
     `;
   }).join("");
 
-  return `
-    <button type="button" class="cat-tree-row cat-tree-all ${activeNode === "all" ? "is-active" : ""}" data-tree-select="all">
-      <span class="cat-tree-ico" aria-hidden="true">${iconSvg("layers", 14)}</span>
-      <span class="cat-tree-lbl">全部学院</span>
-      <span class="cat-tree-cnt">${totalCourses}</span>
-    </button>
-    <div class="cat-tree-divider" aria-hidden="true"></div>
-    ${groupsHtml}
-  `;
+  return groupsHtml || '<div class="cat-tree-empty muted-text">暂无学院与方向</div>';
 };

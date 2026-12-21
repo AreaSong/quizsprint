@@ -6,7 +6,7 @@
     const validT = { light: 1, bay: 1, leaf: 1, coral: 1, emerald: 1, plum: 1, brick: 1, citrus: 1, peacock: 1, mist: 1, paper: 1, sage: 1, midnight: 1, "deep-emerald": 1, dark: 1, chalkboard: 1, terminal: 1, gilded: 1 };
     const validA = { theme: 1, indigo: 1, cyan: 1, emerald: 1, amber: 1, rose: 1, violet: 1, crimson: 1, slate: 1, custom: 1 };
     const darkT = { dark: 1, midnight: 1, "deep-emerald": 1, chalkboard: 1, terminal: 1, gilded: 1 };
-    const validR = { banks: 1, practice: 1, exams: 1, search: 1, learning: 1, stats: 1, ranking: 1, account: 1, about: 1, docs: 1, legal: 1, todo: 1, messages: 1, manage: 1, import: 1, users: 1, security: 1, system: 1 };
+    const validR = { home: 1, banks: 1, practice: 1, exams: 1, search: 1, learning: 1, stats: 1, ranking: 1, account: 1, about: 1, docs: 1, legal: 1, todo: 1, messages: 1, manage: 1, import: 1, users: 1, security: 1, system: 1 };
     const adminR = { manage: 1, import: 1, users: 1, security: 1, system: 1 };
     const learnR = { learning: 1, stats: 1, ranking: 1 };
     const prefT = s && s.theme;
@@ -46,7 +46,7 @@
     const isPracticeExam = /[?&]mode=exam(?:&|$)/.test(rawHash);
     const routePart = isExamRoom ? "exams" : rawHash.split("?")[0];
     const loggedIn = Boolean(hint && hint.loggedIn);
-    const bootRoute = validR[routePart] ? routePart : "banks";
+    const bootRoute = validR[routePart] ? routePart : "home";
     const bootImm = bootRoute === "practice" && Boolean(s && s.immersive) && loggedIn && !isPracticeExam;
     const bootAsideCollapsed = bootRoute === "practice" && Boolean(s && s.asideCollapsed);
     root.dataset.bootRoute = bootRoute;
@@ -102,7 +102,7 @@
       if (bootRoute === "account") {
         return `<section class="qs-sk-pane"><div class="qs-sk-pane-head"><div class="qs-sk-row">${b("84px", "30px")}${b("84px", "30px")}${b("84px", "30px")}</div>${b("112px", "14px", "qs-sk-hide-sm")}</div><div class="qs-sk-pane-body"><div class="qs-sk-account-wrap"><div class="qs-sk-card qs-sk-row qs-sk-row--between"><div class="qs-sk-row" style="gap:14px;">${b("56px", "56px", "qs-sk--circle")}<div class="qs-sk-col" style="gap:7px;">${b("136px", "19px")}${b("180px", "13px")}</div></div><div class="qs-sk-row qs-sk-hide-sm">${b("78px", "30px")}${b("78px", "30px")}</div></div><div class="qs-sk-card qs-sk-col" style="gap:14px;">${b("132px", "15px")}${rep(5, () => `<div class="qs-sk-row qs-sk-row--between"><div class="qs-sk-col" style="flex:1;gap:5px;">${b("34%", "14px")}${b("60%", "12px")}</div>${b("64px", "28px", "qs-sk--pill")}</div>`)}</div></div></div></section>`;
       }
-      if (bootRoute === "about") {
+      if (bootRoute === "home" || bootRoute === "about") {
         return `<section class="qs-sk-pane"><div class="qs-sk-pane-body" style="gap:16px;"><div class="qs-sk-card qs-sk-col" style="gap:10px;padding:24px;">${b("36%", "28px")}${b("68%", "15px")}${b("48%", "15px")}</div><div class="qs-sk-cards-grid">${rep(3, () => `<div class="qs-sk-card qs-sk-col" style="gap:8px;">${b("34px", "34px")}${b("58%", "17px")}${b("88%", "13px")}${b("72%", "13px")}</div>`)}</div></div></section>`;
       }
       if (bootRoute === "import" || bootRoute === "system") {

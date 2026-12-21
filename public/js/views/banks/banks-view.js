@@ -1,17 +1,13 @@
 import {
   apiRequest,
-  downloadBankFileSafe,
   escapeHtml,
   getGlobalSettings,
   getJoinedBankIds,
-  saveGlobalSettings,
-  showToast,
-  toggleJoinedBankId
+  showToast
 } from "../../api.js";
-import { storageGet, storageSet } from "../../core/storage.js";
+import { sessionGet, sessionRemove, storageGet, storageSet } from "../../core/storage.js";
 import { mountViewScope } from "../../core/view-host.js";
 import { renderIconBtnHtml } from "../../ui/controls.js";
-import { openConfirmDialog } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { bindActionMenus } from "../../ui/menu.js";
 import {
@@ -20,20 +16,22 @@ import {
   matchCourseToCatalogNode,
   renderCatalogTreeHtml
 } from "./banks-catalog-tree.js";
-import { openBankConfigModal, openBankCreateModal, openBankMergeModal, openSubjectManagersModal, openSubjectModal } from "./banks-modals.js";
 import { renderCourseDetailHtml, renderCourseListColHtml, renderCourseTopbarParts } from "./banks-renderers.js";
 import { renderBanksAdminMenuHtml } from "./banks-sidebars.js";
 import {
+  applyBatchJoinedBanks,
   bindSquareSplitResizers,
   buildCourseItems,
+  dispatchSquareAdminAction,
+  dispatchSquareBankAction,
   openJoinByCodeDialog,
-  openPrintBankDialog,
   renderSearchResultsHtml,
   searchSquareCatalog
 } from "./banks-square-actions.js";
 
 const TREE_NODE_KEY = "qs_banks_tree_node";
 const TREE_COLLAPSED_KEY = "qs_banks_tree_collapsed";
+const PENDING_LOCATE_KEY = "qs_banks_pending_locate";
 
 export const renderBanksView = (container, ctx) => {
   const { signal } = mountViewScope("banks");
@@ -43,12 +41,20 @@ export const renderBanksView = (container, ctx) => {
   const allCourses = buildCourseItems(subjects, banks);
   const enrolledState = new Map(allCourses.map((c) => [c.id, { enrolled: c.enrolled, enrollSource: c.enrollSource }]));
 
-  let activeNode = storageGet(TREE_NODE_KEY) || "all";
+  let pendingLocate = null;
+  try {
+    const raw = sessionGet(PENDING_LOCATE_KEY);
+    if (raw) { pendingLocate = JSON.parse(raw); sessionRemove(PENDING_LOCATE_KEY); }
+  } catch { /* ignore */ }
+
+  const defaultNode = catalogTree[0]?.nodeKey || "all";
+  let activeNode = pendingLocate?.nodeKey || storageGet(TREE_NODE_KEY) || defaultNode;
   const validCrumbs = getCatalogBreadcrumb(activeNode, catalogTree);
-  if (activeNode !== "all" && validCrumbs.length <= 1) activeNode = "all";
+  if (activeNode === "home" || activeNode === "all" || validCrumbs.length <= 1) activeNode = defaultNode;
 
   const expandedTreeSet = new Set();
-  for (const seg of validCrumbs) {
+  if (pendingLocate?.collegeKey) expandedTreeSet.add(pendingLocate.collegeKey);
+  for (const seg of getCatalogBreadcrumb(activeNode, catalogTree)) {
     if (seg.key !== "all") expandedTreeSet.add(seg.key);
   }
   if (!expandedTreeSet.size && catalogTree[0]) expandedTreeSet.add(catalogTree[0].nodeKey);
@@ -58,9 +64,9 @@ export const renderBanksView = (container, ctx) => {
   let midPct = Math.min(38, Math.max(15, Number(initSettings.squareMidPct || 20)));
   let treeCollapsed = storageGet(TREE_COLLAPSED_KEY) === "1";
   let keyword = "";
-  let selectedCourseId = allCourses[0]?.id || "";
-  let selectedBankIds = new Set(activeBankId ? [activeBankId] : []);
-  let lastBankAnchorId = activeBankId || "";
+  let selectedCourseId = pendingLocate?.courseId || allCourses[0]?.id || "";
+  let selectedBankIds = new Set(pendingLocate?.bankId ? [pendingLocate.bankId] : (activeBankId ? [activeBankId] : []));
+  let lastBankAnchorId = pendingLocate?.bankId || activeBankId || "";
   let currentRenderedCourse = null;
 
   const applySplitPcts = () => {
@@ -259,47 +265,14 @@ export const renderBanksView = (container, ctx) => {
     onRefreshBanks
   });
 
-  const handleBankAction = async (action, bankId, modeOverride = "") => {
-    const currentBank = banks.find((b) => b.id === bankId);
-    if (action === "toggle-join-bank") {
-      if (!isLoggedIn) {
-        showToast("登录后即可单独加入「我的学习」", "info");
-        return onRequireUserLogin?.();
-      }
-      const joined = toggleJoinedBankId(bankId);
-      showToast(joined ? `已单独加入题库「${currentBank?.name || "题库"}」` : "已移出我的学习", "ok");
-      renderCoursesAndDetail();
-      return;
-    }
-    onSelectBank(bankId);
-    if (action === "practice") return onNavigate("practice", { bankId, mode: modeOverride || "order" });
-    if (action === "manage") return onNavigate("manage");
-    if (action === "export-xlsx" || action === "export-json") {
-      if (!isLoggedIn) { showToast("请先登录账号后再导出题库", "bad"); return onRequireUserLogin(); }
-      try { await downloadBankFileSafe(currentBank, action === "export-xlsx" ? "xlsx" : "json"); } catch (err) { showToast(err.message, "bad"); }
-      return;
-    }
-    if (action === "print") {
-      if (!isLoggedIn) { showToast("请先登录账号后再打印或导出试卷", "bad"); return onRequireUserLogin(); }
-      return openPrintBankDialog(bankId);
-    }
-    if (action === "config") return openBankConfigModal({ bank: currentBank, subjects, onSaved: onRefreshBanks });
-    if (action === "delete") {
-      const ok = await openConfirmDialog({ title: "删除题库", message: "确定删除该题库及其全部试题吗？此操作不可撤销！", confirmText: "确认删除", danger: true });
-      if (!ok) return;
-      try { await apiRequest(`/api/banks/${encodeURIComponent(bankId)}`, { method: "DELETE" }); showToast("题库已删除", "ok"); await onRefreshBanks(); } catch (err) { showToast(err.message, "bad"); }
-    }
-  };
+  const handleBankAction = (action, bankId, modeOverride = "") => dispatchSquareBankAction({
+    action, bankId, modeOverride, banks, subjects, isLoggedIn, onSelectBank, onNavigate, onRequireUserLogin, onRefreshBanks,
+    onAfterJoin: renderCoursesAndDetail
+  });
 
-  const handleAdminMenuAction = async (value) => {
-    const curSub = subjects.find((s) => s.id === selectedCourseId) || null;
-    if (value === "new-subject") return openSubjectModal({ onSaved: onRefreshBanks });
-    if (value === "edit-subject") return openSubjectModal({ subject: curSub || subjects[0], onSaved: onRefreshBanks });
-    if (value === "subject-managers") return openSubjectManagersModal({ subject: curSub || subjects[0], onSaved: onRefreshBanks });
-    if (value === "new-bank") return openBankCreateModal({ subjects, defaultSubjectId: curSub?.id || "", onCreated: async (b) => { onSelectBank(b.id); await onRefreshBanks(); } });
-    if (value === "merge-bank") return openBankMergeModal({ banks, subjects, defaultSubjectId: curSub?.id || "", onMerged: async (b) => { onSelectBank(b.id); await onRefreshBanks(); } });
-    if (value === "go-import") return onNavigate("import");
-  };
+  const handleAdminMenuAction = (value) => dispatchSquareAdminAction({
+    value, selectedCourseId, banks, subjects, onSelectBank, onNavigate, onRefreshBanks
+  });
 
   const { closeAll } = bindActionMenus(container, {
     signal,
@@ -408,27 +381,11 @@ export const renderBanksView = (container, ctx) => {
       if (op === "clear") {
         const keep = lastBankAnchorId || [...selectedBankIds][0] || "";
         selectedBankIds = keep ? new Set([keep]) : new Set();
-        renderCoursesAndDetail();
-        return;
+        return renderCoursesAndDetail();
       }
-      if (!isLoggedIn) {
-        showToast("登录后即可批量管理「我的学习」", "info");
-        return onRequireUserLogin?.();
-      }
-      const settings = getGlobalSettings();
-      const set = new Set(settings.joinedBankIds || []);
-      const targets = [...selectedBankIds];
-      if (op === "join") {
-        for (const id of targets) set.add(id);
-        saveGlobalSettings({ ...settings, joinedBankIds: [...set] });
-        showToast(`已批量加入 ${targets.length} 套题库到「我的学习」`, "ok");
-      } else if (op === "remove") {
-        for (const id of targets) set.delete(id);
-        saveGlobalSettings({ ...settings, joinedBankIds: [...set] });
-        showToast(`已批量移出 ${targets.length} 套题库`, "ok");
-      }
-      renderCoursesAndDetail();
-      return;
+      if (!isLoggedIn) { showToast("登录后即可批量管理「我的学习」", "info"); return onRequireUserLogin?.(); }
+      applyBatchJoinedBanks(op, [...selectedBankIds]);
+      return renderCoursesAndDetail();
     }
 
     // 点击题库行仅选中：普通单击单选、⌘/Ctrl 逐个多选、Shift 区间连选

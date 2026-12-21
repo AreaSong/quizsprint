@@ -336,7 +336,7 @@ const doLogout = async () => {
   await refreshBanks(true);
   showToast("已退出账号");
   const authOnlyRoutes = new Set(["account", "learning", "stats", "ranking", "messages", "todo", ...ADMIN_ROUTES]);
-  if (authOnlyRoutes.has(appState.route)) navigate("banks");
+  if (authOnlyRoutes.has(appState.route)) navigate("home");
   else renderCurrentView();
 };
 
@@ -376,8 +376,8 @@ bindFloatingDismiss({
   scroll: false, resize: false
 });
 const goHomeEl = document.getElementById("go-home");
-goHomeEl.addEventListener("click", () => navigate("banks"));
-goHomeEl.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate("banks"); } });
+goHomeEl.addEventListener("click", () => navigate("home"));
+goHomeEl.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate("home"); } });
 focusBackBtn?.addEventListener("click", () => navigate(focusBackTarget));
 document.getElementById("appearance-btn")?.addEventListener("click", (e) => {
   e.stopPropagation();
@@ -399,7 +399,7 @@ const { openAccountModal } = initAuthModal({
   }
 });
 
-const syncRouteFromHash = () => { const { route, params } = parseHashLocation(location.hash, VALID_ROUTES, "banks"); navigate(route, params, { fromHash: true }); };
+const syncRouteFromHash = () => { const { route, params } = parseHashLocation(location.hash, VALID_ROUTES, "home"); navigate(route, params, { fromHash: true }); };
 
 const bootstrap = async () => {
   window.addEventListener("qs-auth-session-changed", () => location.reload());
@@ -423,7 +423,7 @@ const bootstrap = async () => {
     void import("./features/easter/easter-eggs.js").then((m) => m.initEasterEggs({ onSkinsUnlocked: () => refreshAppearanceMenu(appearanceMenu), onApplyTheme: () => applyAppearance(true, appearanceMenu) })).catch(() => {});
   }, 300);
 
-  const { route: initialRoute } = parseHashLocation(location.hash, VALID_ROUTES, "banks");
+  const { route: initialRoute } = parseHashLocation(location.hash, VALID_ROUTES, "home");
   // 首屏视图模块按需加载与 /api/bootstrap 单次聚合请求完全并行，彻底消除 4 级串行启动瀑布
   const preloadView = (VIEW_LOADERS[initialRoute] || VIEW_LOADERS.banks)().catch(() => {});
   const bootTask = fetchBootstrapPayload(async () => {

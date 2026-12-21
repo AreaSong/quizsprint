@@ -1,5 +1,6 @@
 import {
   apiRequest,
+  downloadBankFileSafe,
   fetchBankQuestionsSafe,
   getGlobalSettings,
   getJoinedBankIds,
@@ -8,7 +9,8 @@ import {
   showToast,
   toggleJoinedBankId
 } from "../../api.js";
-import { openFormDialog } from "../../ui/dialog.js";
+import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+import { openBankConfigModal, openBankCreateModal, openBankMergeModal, openSubjectManagersModal, openSubjectModal } from "./banks-modals.js";
 
 /** 将科目与题库组装为按课程聚合的列表（含兜底综合项） */
 export const buildCourseItems = (subjects = [], banks = []) => {
@@ -262,4 +264,57 @@ export const openPrintBankDialog = async (bankId) => {
   } catch (err) {
     showToast(err.message, "bad");
   }
+};
+
+/** 题库单条操作分发（刷题/加入/导出/打印/设置/删除） */
+export const dispatchSquareBankAction = async ({ action, bankId, modeOverride = "", banks, subjects, isLoggedIn, onSelectBank, onNavigate, onRequireUserLogin, onRefreshBanks, onAfterJoin }) => {
+  const currentBank = banks.find((b) => b.id === bankId);
+  if (action === "toggle-join-bank") {
+    if (!isLoggedIn) { showToast("登录后即可单独加入「我的学习」", "info"); return onRequireUserLogin?.(); }
+    const joined = toggleJoinedBankId(bankId);
+    showToast(joined ? `已单独加入题库「${currentBank?.name || "题库"}」` : "已移出我的学习", "ok");
+    onAfterJoin?.();
+    return;
+  }
+  onSelectBank(bankId);
+  if (action === "practice") return onNavigate("practice", { bankId, mode: modeOverride || "order" });
+  if (action === "manage") return onNavigate("manage");
+  if (action === "export-xlsx" || action === "export-json") {
+    if (!isLoggedIn) { showToast("请先登录账号后再导出题库", "bad"); return onRequireUserLogin(); }
+    try { await downloadBankFileSafe(currentBank, action === "export-xlsx" ? "xlsx" : "json"); } catch (err) { showToast(err.message, "bad"); }
+    return;
+  }
+  if (action === "print") {
+    if (!isLoggedIn) { showToast("请先登录账号后再打印或导出试卷", "bad"); return onRequireUserLogin(); }
+    return openPrintBankDialog(bankId);
+  }
+  if (action === "config") return openBankConfigModal({ bank: currentBank, subjects, onSaved: onRefreshBanks });
+  if (action === "delete") {
+    const ok = await openConfirmDialog({ title: "删除题库", message: "确定删除该题库及其全部试题吗？此操作不可撤销！", confirmText: "确认删除", danger: true });
+    if (!ok) return;
+    try { await apiRequest(`/api/banks/${encodeURIComponent(bankId)}`, { method: "DELETE" }); showToast("题库已删除", "ok"); await onRefreshBanks(); } catch (err) { showToast(err.message, "bad"); }
+  }
+};
+
+/** 管理员下拉菜单操作分发 */
+export const dispatchSquareAdminAction = async ({ value, selectedCourseId, banks, subjects, onSelectBank, onNavigate, onRefreshBanks }) => {
+  const curSub = subjects.find((s) => s.id === selectedCourseId) || null;
+  if (value === "new-subject") return openSubjectModal({ onSaved: onRefreshBanks });
+  if (value === "edit-subject") return openSubjectModal({ subject: curSub || subjects[0], onSaved: onRefreshBanks });
+  if (value === "subject-managers") return openSubjectManagersModal({ subject: curSub || subjects[0], onSaved: onRefreshBanks });
+  if (value === "new-bank") return openBankCreateModal({ subjects, defaultSubjectId: curSub?.id || "", onCreated: async (b) => { onSelectBank(b.id); await onRefreshBanks(); } });
+  if (value === "merge-bank") return openBankMergeModal({ banks, subjects, defaultSubjectId: curSub?.id || "", onMerged: async (b) => { onSelectBank(b.id); await onRefreshBanks(); } });
+  if (value === "go-import") return onNavigate("import");
+};
+
+/** 批量加入或移出「我的学习」题库 */
+export const applyBatchJoinedBanks = (op, targetIds = []) => {
+  const settings = getGlobalSettings();
+  const set = new Set(settings.joinedBankIds || []);
+  for (const id of targetIds) {
+    if (op === "join") set.add(id);
+    else set.delete(id);
+  }
+  saveGlobalSettings({ ...settings, joinedBankIds: [...set] });
+  showToast(op === "join" ? `已批量加入 ${targetIds.length} 套题库到「我的学习」` : `已批量移出 ${targetIds.length} 套题库`, "ok");
 };
