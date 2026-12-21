@@ -397,10 +397,11 @@ body.focus-mode .announcement-bar, body.immersive-mode .announcement-bar, body.e
   font-weight: 600;
   cursor: pointer;
   text-align: center;
-  contain: layout style paint;
+  contain: layout style;
 }
-.sheet-cell:hover:not(.current):not(.ok):not(.bad) { border-color: var(--line-strong); background: var(--surface-soft); }
-.sheet-cell.current { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.sheet-cell:hover:not(.current):not(.ok):not(.bad):not(.answered) { border-color: var(--line-strong); background: var(--surface-soft); }
+.sheet-cell.answered { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); color: var(--accent-fg); }
+.sheet-cell.current { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--accent); }
 .sheet-cell.ok { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
 .sheet-cell.bad { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); }
 .sheet-settings { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }

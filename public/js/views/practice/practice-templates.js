@@ -2,7 +2,8 @@ import { escapeHtml, LETTERS, parseMatchPair, TYPE_LABELS } from "../../api.js";
 import { renderDisclosureHtml, renderIconBtnHtml } from "../../ui/controls.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderInlineMarkdown, renderRichMarkdown } from "../../ui/markdown.js";
-import { buildPracticeSettingsFieldsHtml } from "./practice-toolbar.js";
+import { renderEmptyStateHtml } from "../../ui/primitives.js";
+import { buildPracticeModeGridHtml, buildPracticeSettingsFieldsHtml } from "./practice-toolbar.js";
 import { renderQuestionTagChipsHtml } from "./practice-tags.js";
 import {
   buildMatchQuestionHtml,
@@ -38,8 +39,18 @@ export const normText = (v) => String(v || "").trim().toLowerCase()
   .replace(/\s+/g, " ");
 export const isMultiChoice = (q) => q.type === "1" || q.type === "5";
 
+const expandChoiceExpected = (q) => {
+  const raw = (q?.answers || []).map(normText).filter(Boolean);
+  if (!["0", "1", "3", "5"].includes(String(q?.type)) || !Array.isArray(q?.options) || !q.options.length) return raw;
+  return raw.map((a) => {
+    const idx = a.length === 1 ? LETTERS.indexOf(a.toUpperCase()) : -1;
+    return idx >= 0 && q.options[idx] !== undefined ? normText(q.options[idx]) : a;
+  });
+};
+const stripDupOptPrefix = (opt) => String(opt || "").replace(/^\s*[A-I][.、．:：]\s*/i, "");
+
 export const isAnswerCorrect = (q, userSelected) => {
-  const expected = (q.answers || []).map(normText).filter(Boolean);
+  const expected = expandChoiceExpected(q);
   const actual = (Array.isArray(userSelected) ? userSelected : [userSelected]).map(normText).filter(Boolean);
   if (!expected.length || !actual.length) return false;
   if (q.type === "2" || q.type === "7") return expected.length === actual.length && expected.every((ans, idx) => ans === actual[idx]);
@@ -56,7 +67,7 @@ export const buildInteractionHtml = ({ q, opts, record, multiDraft, showAnswerNo
   if (isMatchType(q)) return buildMatchQuestionHtml({ q, state: matchState, record, showAnswerNow, maskAns, reciteClean });
   const isChoice = ["0", "1", "3", "5"].includes(String(q.type));
   if (isChoice && opts.length) {
-    const expectedSet = new Set((q.answers || []).map(normText));
+    const expectedSet = new Set(expandChoiceExpected(q));
     const activeSelected = reciteClean ? [] : (multiDraft.size ? [...multiDraft] : (record?.selected || []));
     const userSet = new Set(activeSelected.map(normText));
     return `
@@ -70,19 +81,11 @@ export const buildInteractionHtml = ({ q, opts, record, multiDraft, showAnswerNo
           } else if (userSet.has(normOpt)) {
             cls += " selected";
           }
-          return `
-            <button type="button" class="${cls}" data-opt="${escapeHtml(opt)}">
-              <span class="opt-key">${LETTERS[idx] || idx + 1}</span>
-              <span>${renderInlineMarkdown(opt)}</span>
-            </button>
-          `;
+          const displayOpt = stripDupOptPrefix(opt) || opt;
+          return `<button type="button" class="${cls}" data-opt="${escapeHtml(opt)}"><span class="opt-key">${LETTERS[idx] || idx + 1}</span><span>${renderInlineMarkdown(displayOpt)}</span></button>`;
         }).join("")}
       </div>
-      ${isMultiChoice(q) && !showAnswerNow ? `
-        <div style="margin-top:14px;">
-          <button type="button" id="btn-confirm-multi" class="qs-btn qs-btn--primary">确认${q.type === "5" ? "不定项" : "多选"}答案 (Enter)</button>
-        </div>
-      ` : ""}
+      ${isMultiChoice(q) && !showAnswerNow ? `<div style="margin-top:14px;"><button type="button" id="btn-confirm-multi" class="qs-btn qs-btn--primary">确认${q.type === "5" ? "不定项" : "多选"}答案 (Enter)</button></div>` : ""}
     `;
   }
   const val = reciteClean ? "" : ((record?.selected || []).join(" | ") || (!showAnswerNow ? String(essayDraft || "") : ""));
@@ -135,7 +138,7 @@ export const buildInteractionHtml = ({ q, opts, record, multiDraft, showAnswerNo
 
 export const resolveChoiceAnswerLetters = (q, opts = []) => {
   if (!["0", "1", "5"].includes(String(q?.type)) || !Array.isArray(opts) || !opts.length) return [];
-  const expectedSet = new Set((q.answers || []).map(normText).filter(Boolean));
+  const expectedSet = new Set(expandChoiceExpected(q));
   const letters = [];
   opts.forEach((opt, idx) => {
     if (expectedSet.has(normText(opt))) letters.push(LETTERS[idx] || String(idx + 1));
@@ -154,9 +157,11 @@ const renderAnswerContentHtml = (q, opts = []) => {
       return `<div><strong>${escapeHtml(p.left)}</strong> <span class="muted-text">→</span> <span style="color:var(--ok);font-weight:600;">${escapeHtml(p.right)}</span></div>`;
     }).join("")}</div></div>`;
   }
-  if (isSubjectiveType(q) || String(q.type) === "9") {
-    return `<div class="md-content recite-ans-body">${renderRichMarkdown(ansList.join("\n\n"))}</div>`;
+  if (String(q.type) === "9") {
+    const humanAns = ansList.filter((a) => !/^\s*\{[\s\S]*\}\s*$/m.test(String(a || "").trim()));
+    return humanAns.length ? `<div class="md-content recite-ans-body">${renderRichMarkdown(humanAns.join("\n\n"))}</div>` : "";
   }
+  if (isSubjectiveType(q)) return `<div class="md-content recite-ans-body">${renderRichMarkdown(ansList.join("\n\n"))}</div>`;
   const letters = resolveChoiceAnswerLetters(q, opts);
   const displayAns = letters.length ? letters.join("、") : ansList.join(" | ");
   return `<strong style="color:var(--ok);">答案：${escapeHtml(displayAns)}</strong>`;
@@ -195,11 +200,13 @@ export const buildAnswerPanelHtml = ({ q, opts = [], record, showAnswerNow, bank
   ` : "";
   const hasExtraInfo = Boolean(analysisText) || Boolean(ansImgsHtml);
   // 填空/排序/配对在背题模式上方原控件已直接展示完整答案，下方仅按需展示解析或配图；选择题下方始终保留紧凑「答案：A、B、C」
-  const omitReciteInlineAns = isReciteClean && !isRichAns && !isChoiceWithOpts;
+  const isLabType = String(q.type) === "9";
+  const hasLabHumanAns = isLabType && (q.answers || []).some((a) => !/^\s*\{[\s\S]*\}\s*$/.test(String(a || "").trim()));
+  const omitReciteInlineAns = (isReciteClean && !isRichAns && !isChoiceWithOpts) || (isLabType && !hasLabHumanAns);
   const omitRepeatDragAns = isDragAns && (!record || record.correct === true);
-  if (omitReciteInlineAns && !hasExtraInfo && !inFuzzy) return "";
+  if (omitReciteInlineAns && !hasExtraInfo && !inFuzzy && !(isLabType && !isReciteClean && !examSession)) return "";
   if (omitRepeatDragAns && !hasExtraInfo && !showResultBadge && !inFuzzy) return "";
-  const showSelfEval = !examSession && !isReciteClean && (isRichAns || record?.correct === false || inFuzzy);
+  const showSelfEval = !examSession && (isRichAns || Boolean(reciteMode));
   const selfEvalHtml = showSelfEval ? `
     <div class="flashcard-bar" role="group" aria-label="掌握程度自评">
       <span class="flashcard-lbl">自评</span>
@@ -234,16 +241,24 @@ export const buildAnswerPanelHtml = ({ q, opts = [], record, showAnswerNow, bank
   `;
 };
 
-export const buildSheetInnerHtml = ({ list, currentIndex, activeRecords, examSession, settings, mode, bankState, includeSettings = false }) => {
-  let correctCount = 0;
-  let wrongCount = 0;
+const buildSheetStatsHtml = (list, activeRecords, inExamPending) => {
+  if (inExamPending) {
+    let ans = 0;
+    for (let i = 0; i < list.length; i += 1) if (activeRecords[list[i].id]) ans += 1;
+    return `<span class="is-ans">已答 ${ans}</span><span class="muted-text">未答 ${list.length - ans}</span>`;
+  }
+  let ok = 0; let bad = 0;
   for (let i = 0; i < list.length; i += 1) {
     const rec = activeRecords[list[i].id];
-    if (rec?.correct === true) correctCount += 1;
-    else if (rec?.correct === false) wrongCount += 1;
+    if (rec?.correct === true) ok += 1;
+    else if (rec?.correct === false) bad += 1;
   }
-  const doneCount = correctCount + wrongCount;
-  const rate = doneCount ? Math.round((correctCount / doneCount) * 100) : 0;
+  const rate = ok + bad ? Math.round((ok / (ok + bad)) * 100) : 0;
+  return `<span class="is-ok">对 ${ok}</span><span class="is-bad">错 ${bad}</span><span class="muted-text">正确率 ${rate}%</span>`;
+};
+
+export const buildSheetInnerHtml = ({ list, currentIndex, activeRecords, examSession, settings, mode, bankState, dueReviewCount = 0, includeSettings = false }) => {
+  const inExamPending = Boolean(examSession && !examSession.submitted);
   const wrongLen = !examSession ? (bankState?.wrongIds || []).length : 0;
   const favLen = !examSession ? (bankState?.favoriteIds || []).length : 0;
   const masterLen = !examSession ? (bankState?.masteredIds || []).length : 0;
@@ -251,14 +266,9 @@ export const buildSheetInnerHtml = ({ list, currentIndex, activeRecords, examSes
   return `
     <div class="sheet-wrap">
       <div class="sheet-summary">
-        <div class="sheet-stats">
-          <span class="is-ok">对 ${correctCount}</span>
-          <span class="is-bad">错 ${wrongCount}</span>
-          <span class="muted-text">正确率 ${rate}%</span>
-        </div>
+        <div class="sheet-stats">${buildSheetStatsHtml(list, activeRecords, inExamPending)}</div>
         <div class="sheet-legend" aria-hidden="true">
-          <span><i class="is-ok"></i>对</span>
-          <span><i class="is-bad"></i>错</span>
+          ${inExamPending ? '<span><i class="is-ans"></i>已答</span>' : '<span><i class="is-ok"></i>对</span><span><i class="is-bad"></i>错</span>'}
           <span><i class="is-cur"></i>当前</span>
         </div>
       </div>
@@ -273,14 +283,13 @@ export const buildSheetInnerHtml = ({ list, currentIndex, activeRecords, examSes
         }).join("")}
       </div>
       ${mode === "wrong" && list.length ? `<button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-export-wrong" style="width:100%;justify-content:center;flex:none;">导出 / 打印错题本</button>` : ""}
-      ${examSession ? "" : `
-        <div class="sheet-foot-actions">
-          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm p-danger-btn js-reset-progress">清空进度</button>
-          ${wrongLen ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm p-danger-btn js-clear-wrong">清错题 (${wrongLen})</button>` : ""}
-          ${favLen ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm p-danger-btn js-clear-fav">清收藏 (${favLen})</button>` : ""}
-          ${masterLen ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm p-danger-btn js-clear-mastered">清斩题 (${masterLen})</button>` : ""}
-        </div>
-      `}
+      ${inExamPending ? "" : buildPracticeModeGridHtml({ mode, bankState, dueReviewCount })}
+      <div class="sheet-foot-actions${mode === "exam" || examSession ? " is-hidden" : ""}"${mode === "exam" || examSession ? ' aria-hidden="true"' : ""}>
+        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm p-danger-btn js-reset-progress">清空进度</button>
+        ${wrongLen ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm p-danger-btn js-clear-wrong">清错题 (${wrongLen})</button>` : ""}
+        ${favLen ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm p-danger-btn js-clear-fav">清收藏 (${favLen})</button>` : ""}
+        ${masterLen ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm p-danger-btn js-clear-mastered">清斩题 (${masterLen})</button>` : ""}
+      </div>
       ${includeSettings ? renderDisclosureHtml({
         className: "sheet-settings",
         summary: "练习偏好设置",
@@ -299,31 +308,21 @@ export const patchPracticeSheetDom = (bodyEl, { list, currentIndex, activeRecord
   if (qChanged) curCell?.scrollIntoView({ block: "nearest" });
   if (!fullSync) return;
 
+  const inExamPending = Boolean(examSession && !examSession.submitted);
   const syncCell = (cell, rec) => {
     if (!cell) return;
-    cell.classList.toggle("ok", Boolean(rec && (!examSession || examSession.submitted) && rec.correct === true));
-    cell.classList.toggle("bad", Boolean(rec && (!examSession || examSession.submitted) && rec.correct === false));
-    cell.classList.toggle("answered", Boolean(rec && examSession && !examSession.submitted));
+    cell.classList.toggle("ok", Boolean(rec && !inExamPending && rec.correct === true));
+    cell.classList.toggle("bad", Boolean(rec && !inExamPending && rec.correct === false));
+    cell.classList.toggle("answered", Boolean(rec && inExamPending));
   };
-  let correctCount = 0;
-  let wrongCount = 0;
-  for (let i = 0; i < list.length; i += 1) {
-    const rec = activeRecords[list[i].id];
-    if (rec?.correct === true) correctCount += 1;
-    else if (rec?.correct === false) wrongCount += 1;
-  }
   if (changedIdx >= 0 && changedIdx < list.length) {
     syncCell(bodyEl.querySelector(`.sheet-cell[data-jump="${changedIdx}"]`), activeRecords[list[changedIdx].id]);
   } else {
     const cells = bodyEl.querySelectorAll(".sheet-grid .sheet-cell");
     for (let i = 0; i < list.length; i += 1) syncCell(cells[i], activeRecords[list[i].id]);
   }
-  const doneCount = correctCount + wrongCount;
-  const rate = doneCount ? Math.round((correctCount / doneCount) * 100) : 0;
   const statsEl = bodyEl.querySelector(".sheet-stats");
-  if (statsEl) {
-    statsEl.innerHTML = `<span class="is-ok">对 ${correctCount}</span><span class="is-bad">错 ${wrongCount}</span><span class="muted-text">正确率 ${rate}%</span>`;
-  }
+  if (statsEl) statsEl.innerHTML = buildSheetStatsHtml(list, activeRecords, inExamPending);
   if (!examSession && bankState) {
     const setTxt = (sel, lbl, n) => { const el = bodyEl.querySelector(sel); if (el) el.textContent = `${lbl} (${n})`; };
     setTxt(".js-clear-wrong", "清错题", (bankState.wrongIds || []).length);
@@ -397,16 +396,16 @@ export const buildImmersiveBarHtml = (bankName, currentIndex, total, settings, i
 `;
 };
 
-export { buildPracticeModeBarHtml as buildModeBarHtml } from "./practice-toolbar.js";
+export { buildPracticeEmptyHtml, buildPracticeModeBarHtml as buildModeBarHtml } from "./practice-toolbar.js";
 
 export const buildPracticeShellHtml = () => `
   <div class="practice-shell">
     <div id="p-modebar-slot"></div>
     <div id="p-immbar-slot"></div>
     <div id="p-examres-slot"></div>
-    <div id="p-empty-slot" class="panel" hidden><p class="muted-text" style="margin:0;">当前模式下暂无题目（比如错题本/收藏夹/所选章节为空）。</p></div>
     <div class="practice-layout">
       <section class="question-box">
+        <div id="p-empty-slot" class="qs-empty-stage" hidden></div>
         <div id="p-q-head" class="row-gap q-head" style="justify-content:space-between;"></div>
         <div id="p-q-body" class="q-body-scroll"></div>
         <div class="aside-quick-dock" aria-label="快捷展开辅助栏">
@@ -450,7 +449,7 @@ export const buildPracticeShellHtml = () => `
 
 export const buildQuestionHeadHtml = ({
   q, currentIndex, total, examSession, scoreVal, streakBadge,
-  isFav, isMastered, qTags = [], inWrong = false, canRedo = false, canCopyAns = false, canAi = true
+  isFav, isMastered, qTags = [], inWrong = false, canRedo = false, canCopyAns = false, canAi = true, subFilterHtml = ""
 }) => `
   <div class="row-gap" style="gap:7px;">
     <span class="type-pill" data-qtype="${escapeHtml(q.type)}">${TYPE_LABELS[q.type] || "其他"}</span>
@@ -461,6 +460,7 @@ export const buildQuestionHeadHtml = ({
     <span class="q-index-lbl">第 ${currentIndex + 1} 题<span class="mobile-only-inline"> / ${total}</span></span>
   </div>
   <div class="row-gap q-head-actions" style="gap:3px;">
+    ${subFilterHtml ? `<span class="q-head-sub-filter">${subFilterHtml}</span><span class="qs-bar-sep" aria-hidden="true"></span>` : ""}
     ${inWrong ? `<button type="button" id="btn-rm-wrong" class="qs-btn qs-btn--ghost qs-btn--sm" title="移出错题本" aria-label="移出错题"><span>移出错题</span></button>` : ""}
     ${canRedo ? renderIconBtnHtml({ id: "btn-redo-q", icon: "rotate", title: "重做本题" }) : ""}
     ${canCopyAns ? renderIconBtnHtml({ id: "btn-copy-ans", icon: "copy", title: "复制参考答案" }) : ""}
@@ -479,20 +479,6 @@ export const buildQuestionBodyHtml = ({ q, opts, record, multiDraft, showAnswerN
   ${buildAnswerPanelHtml({ q, opts, record, showAnswerNow, bankState, examSession, reciteMode, reciteMask, showAnalysis, bankCategory })}
 `;
 
-export const buildPracticeLoginHtml = () => `
-  <div class="panel" style="max-width:520px;margin:28px auto;text-align:center;">
-    <h2 style="margin-top:0;">请先登录账号</h2>
-    <p class="muted-text">访客模式下仅支持浏览题库与搜题看题；登录账号后即可开启顺序/随机刷题、章节练习、背题模式、笔记与模拟考试。</p>
-    <button id="p-go-login" class="btn primary">立即登录</button>
-  </div>
-`;
+export const buildPracticeLoginHtml = () => `<div class="qs-empty-stage">${renderEmptyStateHtml({ icon: "lock", title: "登录后开始在线刷题", desc: "登录账号后即可开启顺序/随机刷题、章节专项、背题模式、笔记与模拟考试。", actionHtml: '<button type="button" id="p-go-login" class="qs-btn qs-btn--primary qs-btn--sm">立即登录</button>' })}</div>`;
 
-export const buildExamBannerHtml = (examRes, examSession, total) => examRes
-  ? `<div class="answer-box row-gap" style="margin-bottom:14px;border-color:var(--accent);justify-content:space-between;">
-      <div><strong>模拟考试成绩：${examRes.score} / ${examSession.totalScore} 分</strong>（答对 ${examRes.correctCount} / ${total}，及格线 ${examSession.passScore} 分）</div>
-      <div class="row-gap">
-        <button type="button" id="btn-exam-only-wrong" class="btn ghost tiny">${examSession.onlyWrong ? "查看全部题目" : "只看错题"}</button>
-        <button type="button" id="btn-exam-retake" class="btn primary tiny">再考一次</button>
-      </div>
-    </div>`
-  : "";
+export const buildExamBannerHtml = () => "";

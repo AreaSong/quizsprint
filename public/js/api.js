@@ -34,23 +34,27 @@ export const BANK_CATEGORIES = {
 };
 
 export const buildBankOptionsHtml = (banks, selectedId = "", opts = {}) => {
-  const { includeAllLabel = "", prefix = "", showCount = false } = opts;
+  const { includeAllLabel = "", prefix = "", showCount = false, pinnedIds = null } = opts;
+  const pinSet = pinnedIds instanceof Set ? pinnedIds : (Array.isArray(pinnedIds) ? new Set(pinnedIds) : null);
+  const pinnedBanks = [];
   const groupOrder = [];
   const groups = new Map();
   for (const b of banks || []) {
-    const key = b.subjectName ? `${b.term ? `[${b.term}] ` : ""}${b.subjectName}` : "未分类题库";
+    if (pinSet && pinSet.has(b.id)) { pinnedBanks.push(b); continue; }
+    const key = b.subjectName || "未分类题库";
     if (!groups.has(key)) { groups.set(key, []); groupOrder.push(key); }
     groups.get(key).push(b);
   }
-  const useOptgroup = groupOrder.length > 1 || (groupOrder.length === 1 && groupOrder[0] !== "未分类题库");
+  const useOptgroup = pinnedBanks.length > 0 || groupOrder.length > 1 || (groupOrder.length === 1 && groupOrder[0] !== "未分类题库");
   const optHtml = (b) => {
     const countPart = showCount ? ` (${b.questionCount || 0})` : "";
     return `<option value="${escapeHtml(b.id)}" ${b.id === selectedId ? "selected" : ""}>${escapeHtml(`${prefix}${b.name}${countPart}`)}</option>`;
   };
-  const body = useOptgroup
+  const pinnedHtml = pinnedBanks.length ? `<optgroup label="我的在练题库">${pinnedBanks.map(optHtml).join("")}</optgroup>` : "";
+  const restHtml = useOptgroup
     ? groupOrder.map((g) => `<optgroup label="${escapeHtml(g)}">${groups.get(g).map(optHtml).join("")}</optgroup>`).join("")
     : (banks || []).map(optHtml).join("");
-  return (includeAllLabel ? `<option value="">${escapeHtml(includeAllLabel)}</option>` : "") + body;
+  return (includeAllLabel ? `<option value="">${escapeHtml(includeAllLabel)}</option>` : "") + pinnedHtml + restHtml;
 };
 
 export const TYPE_LABELS = {

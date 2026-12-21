@@ -112,16 +112,16 @@ select:focus-visible { outline: none; }
   85% { transform: translate3d(-1.5px, 0, 0); }
 }
 @keyframes qEnterNext {
-  from { opacity: 0.22; transform: translate3d(12px, 0, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
+  from { opacity: 0.88; }
+  to { opacity: 1; }
 }
 @keyframes qEnterPrev {
-  from { opacity: 0.22; transform: translate3d(-12px, 0, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
+  from { opacity: 0.88; }
+  to { opacity: 1; }
 }
 @keyframes qEnterFade {
-  from { opacity: 0.3; transform: translate3d(0, 4px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
+  from { opacity: 0.88; }
+  to { opacity: 1; }
 }
 @keyframes qsSpringPop {
   0% { transform: scale(1); }

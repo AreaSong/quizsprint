@@ -345,6 +345,8 @@ body.immersive-mode .options-list.is-mask-hidden .option-item.correct { backgrou
 .p-settings-head { padding: 10px 14px; border-bottom: 1px solid var(--qs-surface-border); font-size: 0.8125rem; color: var(--ink); }
 .p-settings-body { padding: 8px 14px 10px; display: flex; flex-direction: column; gap: 2px; }
 .p-set-sel { height: 28px; padding: 0 8px; font-size: 0.75rem; border-radius: 6px; }
+.q-head-sub-filter .qs-select-trigger { height: 28px; min-height: 28px; padding: 0 24px 0 8px; font-size: 0.7813rem; border-color: transparent; background: transparent; color: var(--ink); }
+.sheet-foot-actions.is-hidden { visibility: hidden; pointer-events: none; }
 .sheet-foot-actions {
   flex: none;
   display: flex;
@@ -393,13 +395,15 @@ body.immersive-mode .options-list.is-mask-hidden .option-item.correct { backgrou
 .sheet-stats { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .sheet-stats .is-ok { color: var(--ok); }
 .sheet-stats .is-bad { color: var(--bad); }
+.sheet-stats .is-ans { color: var(--accent-fg); }
 .sheet-legend { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.6875rem; }
 .sheet-legend span { display: inline-flex; align-items: center; gap: 4px; }
 .sheet-legend i { width: 7px; height: 7px; border-radius: 2px; display: inline-block; }
 .sheet-legend i.is-ok { background: var(--ok); }
 .sheet-legend i.is-bad { background: var(--bad); }
-.sheet-legend i.is-cur { border: 1.5px solid var(--accent); background: var(--accent-soft); }
-.sheet-wrap > .sheet-grid { flex: 1 1 auto; min-height: 0; padding: 2px 2px 4px; }
+.sheet-legend i.is-ans { background: color-mix(in srgb, var(--accent) 26%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); }
+.sheet-legend i.is-cur { background: var(--accent); }
+.sheet-wrap > .sheet-grid { flex: 1 1 auto; min-height: 0; padding: 5px 5px 6px; }
 
 .answer-box { padding: 20px 24px 18px; border-radius: 14px; background: color-mix(in srgb, var(--surface-soft) 52%, var(--surface)); border-color: color-mix(in srgb, var(--qs-surface-border) 68%, transparent); }
 .answer-box.is-ok { border-color: color-mix(in srgb, var(--ok) 26%, var(--qs-surface-border)); }
@@ -431,14 +435,14 @@ body.immersive-mode .options-list.is-mask-hidden .option-item.correct { backgrou
   .practice-toolbar .toolbar-sub-select { min-width: 0; max-width: 140px; }
 }
 
-.exam-setup-card { max-width: 600px; margin: 6px auto; height: auto; }
-.exam-setup-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.exam-mode-opt {
-  display: flex; align-items: center; gap: 8px; padding: 10px 12px;
-  border-radius: 9px; border: 1px solid var(--qs-surface-border); background: var(--surface-soft);
-  font-size: 0.8438rem; font-weight: 600; color: var(--ink); cursor: pointer;
-}
+.exam-setup-flat { max-width: 780px; margin: 0 auto; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 20px; }
+.exam-setup-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.exam-setup-title { margin: 0; display: inline-flex; align-items: center; gap: 8px; font-size: 1.0625rem; font-weight: 700; color: var(--ink); }
+.exam-setup-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.exam-mode-opt { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface-soft); font-size: 0.8438rem; font-weight: 600; color: var(--ink); cursor: pointer; }
 .exam-mode-opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-fg); }
+.exam-fields-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+.exam-history-flat { max-width: 780px; margin: 0 auto; padding: 20px 16px 12px; border-top: 1px solid var(--line); }
 
 /* 顶栏进度快捷唤起答题卡 & 收起辅助栏时的全宽画布居中阅读与右侧轻浮耳 */
 .p-bar-prog-btn {

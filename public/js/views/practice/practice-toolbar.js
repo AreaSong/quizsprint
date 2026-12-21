@@ -1,9 +1,10 @@
-import { buildBankOptionsHtml, escapeHtml, showToast, TYPE_LABELS } from "../../api.js";
+import { buildBankOptionsHtml, escapeHtml, getBankPracticeState, getJoinedBankIds, showToast, TYPE_LABELS } from "../../api.js";
 import { renderSwitchHtml } from "../../ui/controls.js";
 import { closeStaticModal } from "../../ui/dialog.js";
 import { bindFloatingDismiss } from "../../ui/floating.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderActionMenuHtml } from "../../ui/menu.js";
+import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { animateOutAndHide, showAnimated, triggerOneShotAnimation } from "../../ui/motion.js";
 import { notifyPopoverOpen } from "../../ui/surfaces.js";
 
@@ -23,7 +24,14 @@ const PRACTICE_MODES = [
 export const buildPracticeSettingsFieldsHtml = ({ settings, examSession, selectClass = "p-set-sel", selectStyle = "" }) => {
   const selAttr = selectStyle ? ` style="${escapeHtml(selectStyle)}"` : "";
   const selCls = selectClass ? ` ${escapeHtml(selectClass)}` : "";
+  const curFontScale = Number(settings.practiceFontScale || 1);
   return `
+    <div class="switch-row">
+      <span>刷题字号（仅本题区）</span>
+      <select class="js-sw-pfont${selCls}"${selAttr}>
+        ${[[0.9, "紧凑 (90%)"], [1, "标准 (100%)"], [1.15, "偏大 (115%)"], [1.3, "大号 (130%)"], [1.45, "超大 (145%)"]].map(([v, lbl]) => `<option value="${v}" ${Math.abs(curFontScale - v) < 0.01 ? "selected" : ""}>${lbl}</option>`).join("")}
+      </select>
+    </div>
     ${renderSwitchHtml({ label: "背题模式（直出答案）", inputClass: "js-sw-recite", checked: Boolean(settings.reciteMode), variant: "row" })}
     ${renderSwitchHtml({ label: "背题遮罩自测（Space 翻卡）", inputClass: "js-sw-recite-mask", checked: Boolean(settings.reciteMask), variant: "row" })}
     ${renderSwitchHtml({ label: "显示答案解析", inputClass: "js-sw-analysis", checked: settings.showAnalysis !== false, variant: "row" })}
@@ -59,9 +67,21 @@ const buildPracticeSettingsPopHtml = ({ settings, examSession }) => `
   </div>
 `;
 
+const filterMyPracticeBanks = (banks = [], subjects = [], currentBankId = "") => {
+  const enrolledSubIds = new Set((subjects || []).filter((s) => s.enrolled && !s.isFallback).map((s) => s.id));
+  const joinedBankSet = new Set(getJoinedBankIds());
+  return (banks || []).filter((b) => {
+    if (b.id === currentBankId) return true;
+    if (joinedBankSet.has(b.id)) return true;
+    if (b.subjectId && enrolledSubIds.has(b.subjectId)) return true;
+    const st = getBankPracticeState(b.id);
+    return Object.keys(st?.records || {}).length > 0;
+  });
+};
+
 export const buildPracticeModeBarHtml = ({
-  bank, banks = [], mode, bankState, dueReviewCount = 0,
-  typeFilter, chapterFilter, chapterStats, tagFilter = "", tagStats = [], examSession,
+  bank, banks = [], subjects = [], mode, bankState, dueReviewCount = 0,
+  typeFilter, chapterFilter, chapterStats, tagFilter = "", tagStats = [], examSession, examRes = null,
   settings, progress = {}
 }) => {
   const modeMeta = {
@@ -73,22 +93,33 @@ export const buildPracticeModeBarHtml = ({
   const curMode = PRACTICE_MODES.find((m) => m.id === mode) || { id: mode, label: "专项练习", icon: "play" };
   const curCnt = modeMeta[mode];
   const triggerLabel = curCnt !== undefined ? `${curMode.label} (${curCnt})` : curMode.label;
-  const modeItems = PRACTICE_MODES.map((m) => ({
+  const toMenuItem = (m) => ({
     value: m.id,
     label: m.label,
     icon: m.icon,
     active: mode === m.id,
-    meta: modeMeta[m.id] !== undefined ? `${modeMeta[m.id]} 题` : ""
-  }));
+    meta: modeMeta[m.id] > 0 ? `${modeMeta[m.id]} 题` : ""
+  });
+  const modeItems = [
+    { type: "group", label: "常规刷题" },
+    ...PRACTICE_MODES.slice(0, 4).map(toMenuItem),
+    { type: "sep" },
+    { type: "group", label: "本库复习" },
+    ...PRACTICE_MODES.slice(4, 8).map(toMenuItem),
+    { type: "sep" },
+    { type: "group", label: "自测模拟" },
+    ...PRACTICE_MODES.slice(8).map(toMenuItem)
+  ];
+  const myBanks = filterMyPracticeBanks(banks, subjects, bank.id);
   const pct = progress.total ? Math.round(((progress.current + 1) / progress.total) * 100) : 0;
   const progText = progress.total ? `${progress.current + 1} / ${progress.total}` : "0 / 0";
 
   return `
     <div class="qs-bar practice-toolbar">
       <div class="qs-bar-start">
-        ${banks.length > 1 ? `
-          <select id="p-bank-select" class="bank-select-inline" aria-label="切换刷题题库">
-            ${buildBankOptionsHtml(banks, bank.id, { showCount: true })}
+        ${myBanks.length > 1 ? `
+          <select id="p-bank-select" class="bank-select-inline" aria-label="切换我的在练题库">
+            ${buildBankOptionsHtml(myBanks, bank.id, { showCount: true })}
           </select>
         ` : `<span class="toolbar-bank-name">${iconSvg("book", 15)}<span>${escapeHtml(bank.name)}</span></span>`}
         <span class="qs-bar-sep" aria-hidden="true"></span>
@@ -96,40 +127,30 @@ export const buildPracticeModeBarHtml = ({
           menuId: "practice-mode",
           label: triggerLabel,
           icon: curMode.icon,
-          variant: "secondary",
+          variant: "ghost",
           size: "sm",
           align: "left",
           items: modeItems
         })}
-        ${mode === "type" ? `
-          <select id="p-type-filter" class="toolbar-sub-select">
-            <option value="">全部题型</option>
-            ${Object.entries(TYPE_LABELS).map(([k, v]) => `<option value="${k}" ${typeFilter === k ? "selected" : ""}>${v}</option>`).join("")}
-          </select>
-        ` : ""}
-        ${mode === "chapter" ? `
-          <select id="p-chapter-filter" class="toolbar-sub-select">
-            <option value="">全部章节 (${chapterStats.reduce((s, c) => s + c.total, 0)} 题)</option>
-            ${chapterStats.map((c) => `<option value="${escapeHtml(c.name)}" ${chapterFilter === c.name ? "selected" : ""}>${escapeHtml(c.name)} (${c.done}/${c.total})</option>`).join("")}
-          </select>
-        ` : ""}
-        ${(mode === "tag" || (mode === "favorite" && tagStats.length > 0)) ? `
-          <select id="p-tag-filter" class="toolbar-sub-select" aria-label="按标签筛选">
-            <option value="">${mode === "tag" ? "全部已标题目" : "全部收藏"}</option>
-            ${tagStats.map((t) => `<option value="${escapeHtml(t.tag)}" ${tagFilter === t.tag ? "selected" : ""}>#${escapeHtml(t.tag)} (${t.count})</option>`).join("")}
-          </select>
-        ` : ""}
+        ${(() => {
+          const sub = buildSubFilterSelectHtml({ mode, typeFilter, chapterFilter, chapterStats, tagFilter, tagStats, inHead: false });
+          return sub ? `<span class="p-bar-sub-filter">${sub}</span>` : "";
+        })()}
       </div>
       <div class="qs-bar-mid">
-        ${examSession ? `
+        ${examSession && examSession.submitted && examRes ? `
+          <span class="qs-tag ${examRes.score >= examSession.passScore ? "qs-tag--ok" : "qs-tag--bad"}" title="答对 ${examRes.correctCount} / ${examRes.totalCount} 题 · 及格线 ${examSession.passScore} 分">成绩 ${examRes.score}/${examSession.totalScore} 分 · ${examRes.score >= examSession.passScore ? "及格" : "未及格"}</span>
+          <button type="button" id="p-bar-prog-text" class="p-bar-prog-btn" title="点击打开答题卡">${progText}</button>
+          <button type="button" id="btn-exam-only-wrong" class="qs-btn qs-btn--sm ${examSession.onlyWrong ? "qs-btn--soft" : "qs-btn--ghost"}">${examSession.onlyWrong ? "查看全部" : "只看错题"}</button>
+          <button type="button" id="btn-exam-retake" class="qs-btn qs-btn--primary qs-btn--sm">再考一次</button>
+        ` : examSession ? `
           <span class="qs-tag qs-tag--warn">剩余 <span id="exam-clock">${String(Math.floor(examSession.remainSec / 60)).padStart(2, "0")}:${String(examSession.remainSec % 60).padStart(2, "0")}</span></span>
           <button type="button" id="p-bar-prog-text" class="p-bar-prog-btn" title="点击打开答题卡">${progText}</button>
-          ${examSession.submitted ? "" : '<button type="button" id="btn-submit-exam" class="qs-btn qs-btn--primary qs-btn--sm">交卷评分</button>'}
+          <button type="button" id="btn-submit-exam" class="qs-btn qs-btn--primary qs-btn--sm">交卷评分</button>
         ` : `
           <div class="qs-bar-progress">
             <button type="button" id="p-bar-prog-text" class="p-bar-prog-btn" title="点击打开答题卡">${progText}</button>
             <div class="qs-bar-progress-track"><span id="p-bar-prog-fill" class="qs-bar-progress-fill" style="width:${pct}%"></span></div>
-            <span class="muted-text" style="white-space:nowrap;"><b id="p-bar-stat-ok" style="color:var(--ok);">对 ${progress.ok || 0}</b> · <b id="p-bar-stat-bad" style="color:var(--bad);">错 ${progress.bad || 0}</b></span>
           </div>
         `}
       </div>
@@ -139,10 +160,10 @@ export const buildPracticeModeBarHtml = ({
           <button type="button" id="btn-quick-recite" class="qs-btn qs-btn--sm ${settings.reciteMode ? "qs-btn--soft" : "qs-btn--ghost"}" title="开启或关闭背题直出答案 (R)" aria-label="背题模式">${iconSvg("eye", 14)}<span>背题</span></button>
           <span class="qs-bar-sep desktop-only-btn" aria-hidden="true"></span>
         `}
-        <button type="button" id="btn-toggle-aside" class="qs-btn qs-btn--ghost qs-btn--sm desktop-only-btn" title="${settings.asideCollapsed ? "展开右侧辅助栏" : "收起右侧辅助栏"}">${iconSvg("sidebar", 14)}<span>辅助栏</span></button>
-        <button type="button" id="btn-toggle-immersive" class="qs-btn qs-btn--ghost qs-btn--sm" title="全屏沉浸作答" aria-label="沉浸模式">${iconSvg("maximize", 14)}<span>沉浸</span></button>
+        <button type="button" id="btn-toggle-aside" class="qs-btn qs-btn--ghost qs-btn--icon qs-btn--sm desktop-only-btn" title="${settings.asideCollapsed ? "展开右侧辅助栏" : "收起右侧辅助栏"}" aria-label="${settings.asideCollapsed ? "展开右侧辅助栏" : "收起右侧辅助栏"}">${iconSvg("sidebar", 15)}</button>
+        <button type="button" id="btn-toggle-immersive" class="qs-btn qs-btn--ghost qs-btn--icon qs-btn--sm" title="全屏沉浸作答" aria-label="全屏沉浸作答">${iconSvg("maximize", 15)}</button>
         <div class="p-settings-wrap">
-          <button type="button" id="btn-p-settings" class="qs-btn qs-btn--ghost qs-btn--sm" aria-haspopup="dialog" aria-expanded="false" title="练习偏好设置">${iconSvg("settings", 14)}<span class="desktop-only-lbl">偏好</span></button>
+          <button type="button" id="btn-p-settings" class="qs-btn qs-btn--ghost qs-btn--icon qs-btn--sm" aria-haspopup="dialog" aria-expanded="false" title="练习偏好设置" aria-label="练习偏好设置">${iconSvg("settings", 15)}</button>
           ${buildPracticeSettingsPopHtml({ settings, examSession })}
         </div>
       </div>
@@ -298,6 +319,73 @@ export const bindPracticeBarEvents = (container, handlers, { keepSettingsOpen = 
   }
 };
 
+const EMPTY_MODE_COPY = {
+  review: ["check", "今天没有待复习的题目", "做错或标记模糊的题目会按艾宾浩斯遗忘曲线提醒你回炉复习。"],
+  wrong: ["check", "本题库暂时没有错题", "答错的题目会自动收录到这里，方便考前集中消灭。"],
+  favorite: ["star", "还没有收藏本题库的题目", "刷题时按 F 或点右上角「收藏」，重点难点随时回看。"],
+  tag: ["book", "还没有给题目打标签", "刷题时点击右上角「标签」，可自定义必考、易错等分类。"],
+  random: ["check", "未斩题目已全部刷完", "本题库其余题目均已斩题，可切回顺序练习或重置已斩题。"]
+};
+
+const SHEET_MODE_ITEMS = [
+  ["order", "顺序"], ["chapter", "章节"], ["random", "随机"],
+  ["type", "题型"], ["review", "待复习"], ["wrong", "错题"],
+  ["favorite", "收藏"], ["tag", "标签"], ["exam", "模拟考"]
+];
+
+export const buildSubFilterSelectHtml = ({ mode, typeFilter = "", typeCounts = null, chapterFilter = "", chapterStats = [], tagFilter = "", tagStats = [], inHead = false } = {}) => {
+  if (mode === "type") {
+    const entries = Object.entries(TYPE_LABELS).filter(([k]) => !typeCounts || (typeCounts[k] || 0) > 0);
+    return `<select ${inHead ? 'class="q-head-sub-select js-qhead-type-filter"' : 'id="p-type-filter" class="toolbar-sub-select"'} aria-label="按题型筛选">
+      <option value="">全部题型</option>
+      ${entries.map(([k, v]) => `<option value="${k}" ${typeFilter === k ? "selected" : ""}>${v}${typeCounts ? ` (${typeCounts[k]})` : ""}</option>`).join("")}
+    </select>`;
+  }
+  if (mode === "chapter") {
+    return `<select ${inHead ? 'class="q-head-sub-select js-qhead-chapter-filter"' : 'id="p-chapter-filter" class="toolbar-sub-select"'} aria-label="按章节筛选">
+      <option value="">全部章节 (${chapterStats.reduce((s, c) => s + c.total, 0)} 题)</option>
+      ${chapterStats.map((c) => `<option value="${escapeHtml(c.name)}" ${chapterFilter === c.name ? "selected" : ""}>${escapeHtml(c.name)} (${c.done}/${c.total})</option>`).join("")}
+    </select>`;
+  }
+  if ((mode === "tag" || mode === "favorite") && tagStats.length > 0) {
+    return `<select ${inHead ? 'class="q-head-sub-select js-qhead-tag-filter"' : 'id="p-tag-filter" class="toolbar-sub-select"'} aria-label="按标签筛选">
+      <option value="">${mode === "tag" ? "全部已标题目" : "全部收藏"}</option>
+      ${tagStats.map((t) => `<option value="${escapeHtml(t.tag)}" ${tagFilter === t.tag ? "selected" : ""}>#${escapeHtml(t.tag)} (${t.count})</option>`).join("")}
+    </select>`;
+  }
+  return "";
+};
+
+export const buildPracticeModeGridHtml = ({ mode, bankState, dueReviewCount = 0 } = {}) => {
+  const counts = {
+    review: dueReviewCount,
+    wrong: (bankState?.wrongIds || []).length,
+    favorite: (bankState?.favoriteIds || []).length,
+    tag: Object.keys(bankState?.questionTags || {}).length
+  };
+  return `
+    <div class="sheet-mode-box">
+      <div class="sheet-mode-lbl">练习模式</div>
+      <div class="sheet-mode-grid">
+        ${SHEET_MODE_ITEMS.map(([id, label]) => {
+          const cnt = counts[id];
+          return `<button type="button" class="sheet-mode-btn${mode === id ? " is-active" : ""}" data-sheet-mode="${id}"><span>${label}</span>${cnt > 0 ? `<small>${cnt}</small>` : ""}</button>`;
+        }).join("")}
+      </div>
+    </div>
+  `;
+};
+
+export const buildPracticeEmptyHtml = (mode) => {
+  const [icon, title, desc] = EMPTY_MODE_COPY[mode] || ["search", "当前筛选条件下暂无题目", "可切换其他章节、题型，或一键切回顺序练习查看全部题目。"];
+  return renderEmptyStateHtml({
+    icon,
+    title,
+    desc,
+    actionHtml: '<button type="button" id="p-empty-reset-mode" class="qs-btn qs-btn--primary qs-btn--sm">切回顺序练习</button>'
+  });
+};
+
 export const calcPracticeBarProgress = (list, currentIndex, activeRecords) => {
   const recMap = activeRecords && typeof activeRecords === "object" ? activeRecords : {};
   let ok = 0;
@@ -315,7 +403,7 @@ export const computeModeBarKey = ({ bankId, mode, typeFilter, chapterFilter, tag
   (bankState.wrongIds || []).length, (bankState.favoriteIds || []).length, (bankState.masteredIds || []).length, Object.keys(bankState.questionTags || {}).length,
   settings.reciteMode, settings.reciteMask, settings.showAnalysis !== false, settings.shuffleOptions, settings.strategy, settings.wrongClearStreak,
   settings.asideCollapsed, settings.immersive,
-  Boolean(examSession), Boolean(examSession?.submitted), chapterProg
+  Boolean(examSession), Boolean(examSession?.submitted), Boolean(examSession?.onlyWrong), chapterProg
 ].join("|");
 
 const Q_ENTER_CLASSES = ["is-q-enter-next", "is-q-enter-prev", "is-q-enter-fade"];

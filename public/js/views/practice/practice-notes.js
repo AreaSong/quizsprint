@@ -1,5 +1,5 @@
 import { LETTERS, saveBankPracticeState, showToast } from "../../api.js";
-import { closeStaticModal, openStaticModal } from "../../ui/dialog.js";
+import { closeStaticModal, openConfirmDialog, openStaticModal } from "../../ui/dialog.js";
 import { notifyPracticeAnswer, resetPracticeEggStreak } from "../../features/easter/easter-eggs.js";
 import { buildNoteHistoryItemsHtml } from "./practice-templates.js";
 
@@ -29,21 +29,14 @@ export const createNotesController = ({ container, bankId, bankState, resolveSto
     container.querySelectorAll(".js-note-history-wrap").forEach((el) => { el.innerHTML = html; });
   };
 
-  const removeNote = (targetQid) => {
+  const removeNote = async (targetQid) => {
+    if (!(await openConfirmDialog({ title: "删除笔记", message: "确定删除这条笔记吗？删除后无法恢复。", confirmText: "确认删除", danger: true }))) return;
     if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
     if (pending?.qid === targetQid) pending = null;
     const { bid, st } = getTarget(targetQid);
-    st.notes = st.notes || {};
-    delete st.notes[targetQid];
-    saveBankPracticeState(bid, st);
-    if (targetQid === currentQid) {
-      ["#aside-note-input", "#modal-note-input"].forEach((sel) => {
-        const el = container.querySelector(sel);
-        if (el) el.value = "";
-      });
-    }
-    syncUi("已删除");
-    showToast("已删除笔记", "ok");
+    st.notes = st.notes || {}; delete st.notes[targetQid]; saveBankPracticeState(bid, st);
+    if (targetQid === currentQid) ["#aside-note-input", "#modal-note-input"].forEach((sel) => { const el = container.querySelector(sel); if (el) el.value = ""; });
+    syncUi("已删除"); showToast("已删除笔记", "ok");
   };
 
   const flush = () => {

@@ -12,10 +12,11 @@ const round1 = (n) => Math.round(Number(n || 0) * 10) / 10;
 const mockDraftKey = (bankId) => `qs_mock_draft_${bankId}`;
 
 export const saveMockDraft = (bankId, session, fullList) => {
-  if (!bankId || !session || session.submitted) return;
+  if (!bankId || !session) return;
   storageSetJson(mockDraftKey(bankId), {
     qIds: fullList.map((q) => q.id), answers: session.answers, scoreMap: session.scoreMap,
-    totalScore: session.totalScore, passScore: session.passScore, remainSec: session.remainSec, savedAt: Date.now()
+    totalScore: session.totalScore, passScore: session.passScore, remainSec: session.remainSec,
+    submitted: Boolean(session.submitted), onlyWrong: Boolean(session.onlyWrong), savedAt: Date.now()
   });
 };
 
@@ -29,8 +30,8 @@ export const loadMockDraft = (bankId, allQuestions) => {
     list,
     session: {
       answers: raw.answers || {}, scoreMap: raw.scoreMap || {}, totalScore: Number(raw.totalScore || 100),
-      passScore: Number(raw.passScore || 60), remainSec: Math.max(10, Number(raw.remainSec || 600)),
-      submitted: false, onlyWrong: false
+      passScore: Number(raw.passScore || 60), remainSec: Math.max(0, Number(raw.remainSec || 600)),
+      submitted: Boolean(raw.submitted), onlyWrong: Boolean(raw.onlyWrong)
     }
   };
 };
@@ -72,12 +73,15 @@ const buildExamSetupHtml = (bankName, allQuestions) => {
     `).join("");
 
   return `
-    <div class="qs-pane exam-setup-card">
-      <div class="qs-pane-head">
-        <h2 class="qs-pane-title">${iconSvg("clock", 16)}<span>${escapeHtml(bankName)} · 模拟考试配置</span></h2>
+    <div class="exam-setup-flat">
+      <div class="exam-setup-head">
+        <div>
+          <h2 class="exam-setup-title">${iconSvg("clock", 17)}<span>模拟考试配置</span></h2>
+          <p class="muted-text" style="margin:4px 0 0;font-size:0.8125rem;">${escapeHtml(bankName)} · 共 ${allQuestions.length} 题可选</p>
+        </div>
         <button type="button" id="ex-cancel" class="qs-btn qs-btn--ghost qs-btn--sm">返回练习</button>
       </div>
-      <form id="exam-setup-form" class="qs-pane-body stack-form">
+      <form id="exam-setup-form" class="stack-form" style="gap:16px;">
         ${renderRadioGroupHtml({
           name: "ex-mode",
           value: "quick",
@@ -90,20 +94,20 @@ const buildExamSetupHtml = (bankName, allQuestions) => {
             { value: "byType", label: "按题型抽题设分" }
           ]
         })}
-        <div id="ex-quick-box">
-          <label><span>抽取题数（最多 ${allQuestions.length} 题，总分 100 分）</span>
-            <input id="ex-count" type="number" min="1" max="${allQuestions.length}" value="${Math.min(20, allQuestions.length)}">
-          </label>
-        </div>
-        <div id="ex-type-box" class="stack-form" style="padding:12px;background:var(--surface-soft);border:1px solid var(--qs-surface-border);border-radius:10px;" hidden>
+        <div id="ex-type-box" class="stack-form" style="padding:14px 16px;background:var(--surface-soft);border:1px solid var(--line);border-radius:10px;" hidden>
           ${typeRows}
           <div class="muted-text">当前卷面总分：<strong id="ex-total-preview">0</strong> 分</div>
         </div>
-        <div class="row-gap">
-          <label style="flex:1;"><span>考试时长（分钟）</span><input id="ex-mins" type="number" min="1" max="240" value="30" required></label>
-          <label style="flex:1;"><span>及格分数线</span><input id="ex-pass" type="number" min="1" value="60" required></label>
+        <div class="exam-fields-row">
+          <div id="ex-quick-box">
+            <label><span>抽取题数（最多 ${allQuestions.length} 题，满分 100）</span>
+              <input id="ex-count" type="number" min="1" max="${allQuestions.length}" value="${Math.min(20, allQuestions.length)}">
+            </label>
+          </div>
+          <label><span>考试时长（分钟）</span><input id="ex-mins" type="number" min="1" max="240" value="30" required></label>
+          <label><span>及格分数线</span><input id="ex-pass" type="number" min="1" value="60" required></label>
         </div>
-        <div class="row-gap" style="justify-content:flex-end;padding-top:6px;">
+        <div class="row-gap" style="justify-content:flex-end;padding-top:4px;">
           <button type="submit" class="qs-btn qs-btn--primary">${iconSvg("play", 14)}<span>开始模拟考试</span></button>
         </div>
       </form>
@@ -114,8 +118,8 @@ const buildExamSetupHtml = (bankName, allQuestions) => {
 const buildMockHistoryHtml = (history = []) => {
   if (!Array.isArray(history) || !history.length) return "";
   return `
-    <div class="panel" style="max-width:760px;margin:14px auto 0;padding:12px 14px;">
-      <div class="row-gap" style="justify-content:space-between;margin-bottom:8px;">
+    <section class="exam-history-flat">
+      <div class="row-gap" style="justify-content:space-between;margin-bottom:10px;">
         <strong style="font-size:0.9rem;">近期模拟考记录（最近 ${Math.min(8, history.length)} 次）</strong>
         <span class="muted-text" style="font-size:0.75rem;">自动随账号云端同步</span>
       </div>
@@ -143,7 +147,7 @@ const buildMockHistoryHtml = (history = []) => {
           </tbody>
         </table>
       </div>
-    </div>
+    </section>
   `;
 };
 
@@ -217,8 +221,9 @@ export const submitMockExam = async ({ bank, bankState, session, fullList, autoT
     });
     if (!ok) return;
   }
-  stopTimer(); clearMockDraft(bank.id);
+  stopTimer();
   session.submitted = true;
+  saveMockDraft(bank.id, session, fullList);
   const wrongSet = new Set(bankState.wrongIds || []);
   const thisWrongIds = [];
   let answeredCnt = 0; let correctCnt = 0;
@@ -248,9 +253,16 @@ export const submitMockExam = async ({ bank, bankState, session, fullList, autoT
   onDone?.();
 };
 
-export const bindPracticeSheetScope = ({ scope, container, bank, bankState, settings, getMode, getList, onJump, onResetProgress, onListCleared, onSettingsChanged, onStrategyChanged }) => {
+export const bindPracticeSheetScope = ({ scope, container, bank, bankState, settings, getMode, getList, onJump, onModeChange, onResetProgress, onListCleared, onSettingsChanged, onStrategyChanged }) => {
   if (!scope) return;
   const sheetModal = container.querySelector("#sheet-modal");
+  scope.querySelector(".sheet-mode-grid")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-sheet-mode]");
+    if (!btn) return;
+    btn.blur();
+    if (sheetModal) closeStaticModal(sheetModal);
+    onModeChange?.(btn.dataset.sheetMode);
+  });
   scope.querySelector(".sheet-grid")?.addEventListener("click", (e) => {
     const btn = e.target.closest("button[data-jump]");
     if (!btn) return;
@@ -279,6 +291,7 @@ export const bindPracticeSheetScope = ({ scope, container, bank, bankState, sett
       if (rerender) onSettingsChanged(key);
     });
   };
+  bindSetting(".js-sw-pfont", "practiceFontScale", (t) => Number(t.value || 1));
   bindSetting(".js-sw-recite", "reciteMode", (t) => t.checked);
   bindSetting(".js-sw-recite-mask", "reciteMask", (t) => t.checked);
   bindSetting(".js-sw-analysis", "showAnalysis", (t) => t.checked);

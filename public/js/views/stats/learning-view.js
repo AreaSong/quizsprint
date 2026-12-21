@@ -428,9 +428,12 @@ export const renderLearningView = async (container, ctx = {}) => {
       if (delNote) {
         e.stopPropagation();
         const { bank, qid } = delNote.dataset;
-        updateBankStateItem(bank, (st) => { if (st.notes) delete st.notes[qid]; }, "已删除笔记");
-        data.noteItems = data.noteItems.filter((x) => !(x.bankId === bank && x.questionId === qid));
-        data.counts.notes = data.noteItems.length; renderDynamicSlots();
+        void openConfirmDialog({ title: "删除笔记", message: "确定删除这条个人笔记吗？删除后无法恢复。", confirmText: "确认删除", danger: true }).then((ok) => {
+          if (!ok || signal.aborted) return;
+          updateBankStateItem(bank, (st) => { if (st.notes) delete st.notes[qid]; }, "已删除笔记");
+          data.noteItems = data.noteItems.filter((x) => !(x.bankId === bank && x.questionId === qid));
+          data.counts.notes = data.noteItems.length; renderDynamicSlots();
+        });
       }
     }, { signal });
   };
@@ -481,11 +484,11 @@ export const renderLearningView = async (container, ctx = {}) => {
     syncBatchFooter();
     container.querySelector("#learn-list-slot").innerHTML = filtered.length
       ? `<div class="search-list">${filtered.map((it) => renderItemRowHtml(it, activeTab, editingKey, selectedKeys, keyword, allExpanded)).join("")}</div>`
-      : `<div style="padding:24px;">${renderEmptyStateHtml({
+      : renderEmptyStateHtml({
         icon: "check",
         title: "暂无符合条件的记录",
         desc: activeTab === "wrong" ? "当前没有待巩固错题，继续保持！" : (activeTab === "favorite" ? "刷题时点击右上角「收藏」即可收录重点题目。" : (activeTab === "tags" ? "刷题时点击右上角「标签」即可为题目打上必考、易错或自定义标签。" : "刷题时在右侧「笔记」面板记录的内容会自动汇总到这里。"))
-      })}</div>`;
+      });
   };
 
   mountShell();

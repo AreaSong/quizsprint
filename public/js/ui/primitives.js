@@ -95,10 +95,10 @@ export const renderStatStripHtml = (items = []) => {
  * @returns {string} HTML 字符串
  */
 export const renderEmptyStateHtml = ({ icon = "book", title = "暂无内容", desc = "", actionHtml = "" } = {}) => `
-  <div class="qs-panel empty-state" style="margin:18px auto;">
+  <div class="empty-state">
     <div class="empty-state-icon">${iconSvg(icon, 20)}</div>
-    <strong style="font-size:0.875rem;">${escapeHtml(title)}</strong>
-    ${desc ? `<p class="muted-text" style="margin:0;">${escapeHtml(desc)}</p>` : ""}
-    ${actionHtml ? `<div style="margin-top:8px;">${actionHtml}</div>` : ""}
+    <strong class="empty-state-title">${escapeHtml(title)}</strong>
+    ${desc ? `<p class="empty-state-desc muted-text">${escapeHtml(desc)}</p>` : ""}
+    ${actionHtml ? `<div class="empty-state-action">${actionHtml}</div>` : ""}
   </div>
 `;

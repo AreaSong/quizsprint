@@ -154,6 +154,46 @@ const populateSelectMenu = (menu, sel, items) => {
   });
 };
 
+const attachMenuSearch = (menu, items) => {
+  const wrap = document.createElement("div");
+  wrap.className = "qs-select-search-wrap";
+  const inp = document.createElement("input");
+  inp.type = "search";
+  inp.className = "qs-select-search";
+  inp.placeholder = "输入关键词筛选...";
+  inp.setAttribute("aria-label", "筛选下拉选项");
+  wrap.appendChild(inp);
+  menu.prepend(wrap);
+  const groups = [...menu.querySelectorAll(".qs-select-group")];
+  const emptyTip = document.createElement("div");
+  emptyTip.className = "qs-select-empty";
+  emptyTip.textContent = "无匹配项";
+  emptyTip.hidden = true;
+  menu.appendChild(emptyTip);
+  inp.addEventListener("input", () => {
+    const q = inp.value.trim().toLowerCase();
+    let visCount = 0;
+    for (const it of items) {
+      const grpTxt = it.opt.parentElement?.tagName === "OPTGROUP" ? (it.opt.parentElement.label || "") : "";
+      const hit = !q || `${it.opt.textContent} ${grpTxt}`.toLowerCase().includes(q);
+      it.el.hidden = !hit;
+      if (hit) visCount += 1;
+    }
+    for (const g of groups) {
+      let sib = g.nextElementSibling;
+      let any = false;
+      while (sib && !sib.classList.contains("qs-select-group") && !sib.classList.contains("qs-select-empty")) {
+        if (!sib.hidden) { any = true; break; }
+        sib = sib.nextElementSibling;
+      }
+      g.hidden = !any;
+    }
+    emptyTip.hidden = visCount > 0;
+  });
+  wrap.addEventListener("click", (e) => e.stopPropagation());
+  setTimeout(() => { if (document.body.contains(inp)) inp.focus({ preventScroll: true }); }, 20);
+};
+
 const openMenu = (sel, btn) => {
   if (activeState?.sel === sel) return closeMenu();
   closeMenu();
@@ -164,6 +204,7 @@ const openMenu = (sel, btn) => {
   menu.setAttribute("role", "listbox");
   const items = [];
   populateSelectMenu(menu, sel, items);
+  if (sel.dataset.searchable !== "0" && (sel.dataset.searchable === "1" || sel.options.length >= 25)) attachMenuSearch(menu, items);
 
   notifyPopoverOpen(menu, btn);
   document.body.appendChild(menu);
@@ -185,6 +226,8 @@ const handleMenuKeydown = (e) => {
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); closeMenu({ restoreFocus: true }); }
     return;
   }
+  const inSearch = e.target?.classList?.contains?.("qs-select-search");
+  if (inSearch && (e.key === " " || e.key === "Home" || e.key === "End")) return;
   if (e.key === "ArrowDown") {
     e.preventDefault(); e.stopPropagation();
     activeState.activeIdx = (activeState.activeIdx + 1) % items.length;
@@ -203,7 +246,7 @@ const handleMenuKeydown = (e) => {
     syncActiveOption();
   } else if (e.key === "Enter" || e.key === " ") {
     e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-    const cur = items[activeState.activeIdx];
+    const cur = inSearch ? items.find((it) => !it.el.hidden) : items[activeState.activeIdx];
     if (cur) commitOption(sel, cur.opt);
   }
 };

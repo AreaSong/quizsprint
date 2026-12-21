@@ -136,17 +136,20 @@ export const openConfirmDialog = ({
     const backdrop = document.createElement("div");
     backdrop.className = "modal-backdrop";
     backdrop.innerHTML = `
-      <div class="modal-card modal-shell" style="max-width:432px;">
-        <div class="modal-head">
-          <h3>${escapeHtml(title)}</h3>
-          <button type="button" class="qs-modal-close js-dlg-dismiss" title="关闭 (Esc)" aria-label="关闭弹窗">${iconSvg("x", 16)}</button>
+      <div class="modal-card modal-shell qs-confirm-card" style="max-width:416px;">
+        <div class="qs-confirm-main">
+          <span class="qs-confirm-ico ${danger ? "is-danger" : "is-info"}" aria-hidden="true">${iconSvg(danger ? "alert" : "check", 18)}</span>
+          <div class="qs-confirm-body">
+            <div class="qs-confirm-head">
+              <h3>${escapeHtml(title)}</h3>
+              <button type="button" class="qs-modal-close js-dlg-dismiss" title="关闭 (Esc)" aria-label="关闭弹窗">${iconSvg("x", 15)}</button>
+            </div>
+            ${message ? `<p class="qs-confirm-msg">${escapeHtml(message)}</p>` : ""}
+          </div>
         </div>
-        <div class="modal-body">
-          ${message ? `<p class="muted-text" style="margin:0;line-height:1.68;white-space:pre-wrap;">${escapeHtml(message)}</p>` : ""}
-        </div>
-        <div class="modal-foot" style="justify-content:flex-end;">
-          ${cancelText ? `<button type="button" class="btn ghost js-dlg-no">${escapeHtml(cancelText)}</button>` : ""}
-          <button type="button" class="btn ${danger ? "danger" : "primary"} js-dlg-yes">${escapeHtml(confirmText)}</button>
+        <div class="qs-confirm-foot">
+          ${cancelText ? `<button type="button" class="qs-btn qs-btn--secondary qs-confirm-btn js-dlg-no">${escapeHtml(cancelText)}</button>` : ""}
+          <button type="button" class="qs-btn qs-confirm-btn ${danger ? "qs-confirm-danger" : "qs-btn--primary"} js-dlg-yes">${escapeHtml(confirmText)}</button>
         </div>
       </div>
     `;

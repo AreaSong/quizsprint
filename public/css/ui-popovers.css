@@ -170,3 +170,44 @@
   border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
   color: inherit; opacity: 0.9;
 }
+
+.qs-select-search-wrap {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 6px 6px 4px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.qs-select-search {
+  width: 100%;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.78rem;
+  outline: none;
+}
+.qs-select-search:focus { border-color: var(--accent); }
+.qs-select-empty { padding: 14px 10px; text-align: center; font-size: 0.78rem; color: var(--muted); }
+
+/* 现代一体化确认弹窗（左状态圆标 + 清晰主次实心按钮） */
+.qs-confirm-card { padding: 22px 22px 18px !important; border-radius: 14px !important; gap: 18px; }
+.qs-confirm-main { display: flex; align-items: flex-start; gap: 14px; }
+.qs-confirm-ico {
+  flex: none; width: 38px; height: 38px; border-radius: 10px;
+  display: inline-flex; align-items: center; justify-content: center; margin-top: 1px;
+}
+.qs-confirm-ico.is-danger { background: color-mix(in srgb, var(--bad, #ef4444) 14%, transparent); color: var(--bad, #ef4444); }
+.qs-confirm-ico.is-info { background: var(--accent-soft); color: var(--accent-fg); }
+.qs-confirm-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.qs-confirm-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.qs-confirm-head h3 { font-size: 0.98rem; font-weight: 700; margin: 0; color: var(--ink); }
+.qs-confirm-msg { margin: 0; font-size: 0.83rem; line-height: 1.62; color: var(--muted); white-space: pre-wrap; }
+.qs-confirm-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.qs-confirm-btn { height: 34px; padding: 0 16px; border-radius: 8px; font-size: 0.83rem; font-weight: 600; }
+.qs-confirm-danger { background: #dc2626 !important; border: 1px solid #dc2626 !important; color: #ffffff !important; }
+.qs-confirm-danger:hover { background: #b91c1c !important; border-color: #b91c1c !important; }
