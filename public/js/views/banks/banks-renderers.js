@@ -183,23 +183,73 @@ export const renderBankTagsHtml = (bank, { hideSubject = false } = {}) => {
   return `${catTag}${subTag}`;
 };
 
+/** 顶部极简合并状态条（替代厚重的考试跑马灯与待复习大横幅，保留 #banks-upcoming-exams #banks-go-exams 契约） */
+export const renderBanksCompactStripHtml = ({ banks = [], upcomingExams = [], examNotices = [], isAdmin = false }) => {
+  const now = Date.now();
+  let totalDue = 0;
+  let topDueBank = null;
+  for (const b of banks) {
+    const due = Math.min(Number(b.questionCount || 0), countDueReviewFromState(getBankPracticeState(b.id), now));
+    if (due > 0) {
+      totalDue += due;
+      if (!topDueBank || due > topDueBank.due) topDueBank = { id: b.id, name: b.name, due };
+    }
+  }
+  const activeNotices = examNotices.filter((n) => {
+    const m = String(n.timeText || "").match(/\b(\d{4}-\d{2}-\d{2})\b/);
+    return formatExamCountdown(m?.[1] || "")?.text !== "考试已过";
+  });
+  const totalExamCount = upcomingExams.length + activeNotices.length;
+  if (!totalDue && !totalExamCount) return "";
+
+  const leftHtml = totalDue
+    ? `
+      <div class="banks-strip-left">
+        <span class="banks-strip-dot" aria-hidden="true"></span>
+        <span class="banks-strip-text">今日待复习 <strong>${totalDue}</strong> 题</span>
+        <button type="button" class="qs-btn qs-btn--soft qs-btn--sm" data-review-bank="${escapeHtml(topDueBank.id)}">
+          ${iconSvg("play", 12)}<span>立即复习</span>
+        </button>
+      </div>
+    `
+    : `<div class="banks-strip-left"><span class="banks-strip-text muted-text">近期考试动态</span></div>`;
+
+  const rightParts = [];
+  const leadExam = upcomingExams[0] || null;
+  const leadTitle = leadExam?.title || activeNotices[0]?.title || "";
+  if (leadTitle) {
+    rightParts.push(`<span class="banks-strip-exam" title="${escapeHtml(leadTitle)}">${iconSvg("bell", 13)}<span>${escapeHtml(leadTitle)}</span></span>`);
+  }
+  if (totalExamCount > 1) {
+    rightParts.push(`<button type="button" id="banks-all-notices" class="qs-btn qs-btn--ghost qs-btn--sm" title="查看全部考试动态与考期日程">日程 (${totalExamCount})</button>`);
+  }
+  if (upcomingExams.length) {
+    rightParts.push('<button type="button" id="banks-go-exams" class="qs-btn qs-btn--ghost qs-btn--sm">考场 →</button>');
+  }
+  if (isAdmin && totalExamCount > 0) {
+    rightParts.push(renderIconBtnHtml({ id: "btn-edit-exam-notices", icon: "settings", title: "编辑考试安排" }));
+  }
+  return `
+    <div id="banks-due-review-bar" class="banks-status-strip">
+      ${leftHtml}
+      <div id="banks-upcoming-exams" class="banks-strip-right">${rightParts.join("")}</div>
+    </div>
+  `;
+};
+
 export const renderSubjectOverviewHtml = (subject, subjectBanks) => {
   if (!subject) return "";
   const total = subjectBanks.reduce((s, b) => s + Number(b.questionCount || 0), 0);
   const done = subjectBanks.reduce((s, b) => s + getBankStats(b).done, 0);
   const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
   const cd = formatExamCountdown(subject.examDate);
-  const notesCount = subjectBanks.filter((b) => (b.category || "theory") === "notes").length;
-  const quizCount = subjectBanks.length - notesCount;
-  const modText = notesCount && quizCount ? `刷题库 ${quizCount} · 课本重点 ${notesCount}` : `${subjectBanks.length} 个模块`;
   return `
     <div class="subject-inline-summary">
       <div class="subject-inline-left">
-        <button type="button" id="btn-back-all-subjects" class="qs-btn qs-btn--ghost qs-btn--sm">${iconSvg("chevronLeft", 13)}<span>全部</span></button>
-        <strong class="subject-inline-name">${escapeHtml(subject.name)}</strong>
+        <button type="button" id="btn-back-all-subjects" class="qs-btn qs-btn--ghost qs-btn--sm">${iconSvg("chevronLeft", 13)}<span>全部科目</span></button>
         ${subject.term ? `<span class="qs-tag">${escapeHtml(subject.term)}</span>` : ""}
         ${cd ? `<span class="qs-tag qs-tag--${cd.tone || "accent"}">${escapeHtml(cd.fullText)}</span>` : ""}
-        <span class="muted-text subject-inline-meta">${modText} · ${total} 题 · 已练 ${done}</span>
+        <span class="muted-text subject-inline-meta">已练 ${done} / ${total} 题</span>
       </div>
       <div class="subject-ov-prog">
         <div class="wb-track" style="flex:1;"><span style="width:${pct}%"></span></div>
@@ -212,9 +262,16 @@ export const renderSubjectOverviewHtml = (subject, subjectBanks) => {
 const renderBankMoreMenuHtml = (bank, isAdmin) => {
   const bid = bank.id;
   const items = [
-    { value: "practice-order", label: "顺序刷题", icon: "play", data: { "bank-id": bid } },
-    { value: "practice-recite", label: "背题模式", icon: "eye", data: { "bank-id": bid } },
-    { value: "practice-exam", label: "模拟考试", icon: "clock", data: { "bank-id": bid } },
+    { type: "group", label: "更多刷题模式" },
+    { value: "practice-chapter", label: "章节练习", icon: "layers", data: { "bank-id": bid } },
+    { value: "practice-random", label: "随机练习", icon: "shuffle", data: { "bank-id": bid } },
+    { value: "practice-type", label: "题型专项", icon: "sliders", data: { "bank-id": bid } },
+    { value: "practice-exam", label: "模拟自测", icon: "clock", data: { "bank-id": bid } },
+    { type: "sep" },
+    { type: "group", label: "本题库复习" },
+    { value: "practice-review", label: "到期复习", icon: "rotate", data: { "bank-id": bid } },
+    { value: "practice-wrong", label: "本题库错题", icon: "alert", data: { "bank-id": bid } },
+    { value: "practice-favorite", label: "本题库收藏", icon: "star", data: { "bank-id": bid } },
     { type: "sep" },
     { value: "manage", label: isAdmin ? "管理试题" : "查看试题", icon: "list", data: { "bank-id": bid } },
     { value: "print", label: "打印 / 导出 PDF", icon: "book", data: { "bank-id": bid } },
@@ -236,7 +293,7 @@ const renderBankMoreMenuHtml = (bank, isAdmin) => {
     variant: "ghost",
     size: "sm",
     align: "right",
-    title: "更多操作",
+    title: "更多模式与操作",
     items
   });
 };
@@ -252,7 +309,9 @@ const buildBankMetaLine = (bank, st) => {
 const renderBankItemHtml = (bank, viewMode, { st, isCurrent, isAdmin, hideSubject }) => {
   const isNotes = (bank.category || "theory") === "notes";
   const primaryMode = isNotes ? "recite" : "order";
-  const primaryText = isNotes ? "背题" : "刷题";
+  const primaryText = isNotes ? (st.done > 0 ? "继续背题" : "开始背题") : (st.done > 0 ? "继续刷题" : "开始刷题");
+  const altMode = isNotes ? "order" : "recite";
+  const altText = isNotes ? "刷题" : "背题";
   const tagsHtml = renderBankTagsHtml(bank, { hideSubject });
   const moreMenu = renderBankMoreMenuHtml(bank, isAdmin);
 
@@ -261,27 +320,28 @@ const renderBankItemHtml = (bank, viewMode, { st, isCurrent, isAdmin, hideSubjec
       <div class="bank-card ${isCurrent ? "selected" : ""}" data-bank-id="${escapeHtml(bank.id)}">
         <div>
           <div class="bank-card-head">
-            <div class="row-gap" style="flex:1;min-width:0;flex-wrap:nowrap;cursor:pointer;" data-select-bank="${escapeHtml(bank.id)}">
+            <div class="row-gap" style="flex:1;min-width:0;flex-wrap:nowrap;cursor:pointer;" data-select-bank="${escapeHtml(bank.id)}" title="双击直接${primaryText}">
               <span class="bank-cover-sm ${isNotes ? "is-notes" : ""}">${iconSvg(isNotes ? "eye" : "book", 16)}</span>
               <div style="min-width:0;">
                 <h3 class="bank-card-title">${bank.locked ? iconSvg("lock", 13) : ""}<span>${escapeHtml(bank.name)}</span></h3>
                 <div class="row-gap" style="margin-top:5px;gap:5px;">${tagsHtml}</div>
-                <div class="bank-card-meta">${buildBankMetaLine(bank, st)}</div>
               </div>
             </div>
             ${moreMenu}
           </div>
+          <div class="bank-card-meta" style="margin-top:10px;">${buildBankMetaLine(bank, st)}</div>
           <div class="row-gap" style="margin-top:12px;"><div class="wb-track" style="flex:1;"><span style="width:${st.pct}%"></span></div><span class="bank-pct-num">${st.pct}%</span></div>
         </div>
-        <div class="row-gap">
-          <button type="button" class="qs-btn ${isCurrent ? "qs-btn--primary" : "qs-btn--secondary"} qs-btn--sm" style="flex:1;" data-action="practice" data-mode="${primaryMode}">${primaryText}</button>
+        <div class="row-gap" style="gap:8px;margin-top:4px;">
+          <button type="button" class="qs-btn ${isCurrent ? "qs-btn--primary" : "qs-btn--soft"} qs-btn--sm" style="flex:1;" data-action="practice" data-mode="${primaryMode}">${primaryText}</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-action="practice" data-mode="${altMode}">${altText}</button>
         </div>
       </div>
     `;
   }
   return `
     <div class="qs-row banks-list-row ${isCurrent ? "is-selected" : ""}" data-bank-id="${escapeHtml(bank.id)}">
-      <div class="qs-row-main" data-select-bank="${escapeHtml(bank.id)}" title="单击预览，双击直接${primaryText}">
+      <div class="qs-row-main" data-select-bank="${escapeHtml(bank.id)}" title="双击直接${primaryText}">
         <span class="bank-cover-sm ${isNotes ? "is-notes" : ""}">${iconSvg(isNotes ? "eye" : "book", 16)}</span>
         <div class="qs-row-body">
           <div class="qs-row-title">${bank.locked ? iconSvg("lock", 13) : ""}<span>${escapeHtml(bank.name)}</span>${tagsHtml}</div>
@@ -290,7 +350,8 @@ const renderBankItemHtml = (bank, viewMode, { st, isCurrent, isAdmin, hideSubjec
       </div>
       <div class="qs-row-right">
         <div class="bank-row-prog"><div class="wb-track" style="flex:1;"><span style="width:${st.pct}%"></span></div><span class="bank-pct-num">${st.pct}%</span></div>
-        <button type="button" class="qs-btn ${isCurrent ? "qs-btn--soft" : "qs-btn--ghost"} qs-btn--sm" data-action="practice" data-mode="${primaryMode}">${primaryText}</button>
+        <button type="button" class="qs-btn ${isCurrent ? "qs-btn--primary" : "qs-btn--soft"} qs-btn--sm" data-action="practice" data-mode="${primaryMode}">${primaryText}</button>
+        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-action="practice" data-mode="${altMode}">${altText}</button>
         ${moreMenu}
       </div>
     </div>

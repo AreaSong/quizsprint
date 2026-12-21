@@ -1,5 +1,6 @@
 /** 全站视图按需懒加载注册表与路由元信息（单一事实源） */
 export const VIEW_LOADERS = {
+  home: () => import("../views/home/home-view.js").then((m) => m.renderHomeView),
   banks: () => import("../views/banks/banks-view.js").then((m) => m.renderBanksView),
   practice: () => import("../views/practice/practice-view.js").then((m) => m.renderPracticeView),
   exams: () => import("../views/exams/exams-view.js").then((m) => m.renderExamsView),
@@ -20,7 +21,7 @@ export const VIEW_LOADERS = {
 };
 
 export const ROUTE_TITLES = {
-  banks: "题库中心", practice: "在线刷题", exams: "在线考试", search: "搜题中心",
+  home: "首页", banks: "题库中心", practice: "在线刷题", exams: "在线考试", search: "搜题中心",
   learning: "我的学习", stats: "学习统计", ranking: "学习排行榜", account: "个人中心",
   about: "关于我们", docs: "使用文档", todo: "项目规划", messages: "站内消息",
   manage: "试题管理", import: "批量导题", users: "组织与学员", security: "安全中心", system: "系统与维护"

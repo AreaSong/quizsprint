@@ -165,7 +165,7 @@ const scheduleGracefulRestart = () => {
   setTimeout(() => {
     let exited = false;
     const finish = () => { if (exited) return; exited = true; try { closeAllDbs(); } catch { /* ignore */ } process.exit(0); };
-    try { stopAutoBackup(); stopUpdateProbe(); stopTelemetryPersist(); } catch { /* ignore */ }
+    try { stopAutoBackup(); stopUpdateProbe(); stopRemoteTodoSync(); stopTelemetryPersist(); stopHostMetrics(); stopWebBenchmark(); } catch { /* ignore */ }
     server.closeIdleConnections?.();
     server.close(finish);
     setTimeout(finish, 1500);

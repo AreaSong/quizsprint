@@ -94,13 +94,14 @@ const buildSearchViewShell = (banks, initialPageSize) => {
 
 export const renderSearchView = async (container, ctx) => {
   const { signal, onCleanup } = mountViewScope("search");
-  const { banks, isLoggedIn, isAdmin, onRequireUserLogin, onRefreshBanks, onSelectBank, onNavigate } = ctx;
+  const { banks, isLoggedIn, isAdmin, routeParams, onRequireUserLogin, onRefreshBanks, onSelectBank, onNavigate } = ctx;
+  const initialQuery = String(routeParams?.query || "").trim();
   let pageSize = loadPageSize();
   // 首屏先等待首轮搜题接口返回再挂载真实壳层，避免同步清空 app.js 路由专属骨架屏
   let initialData = null;
   let initialErr = null;
   try {
-    const initParams = new URLSearchParams({ q: "", bankId: "", type: "", page: "1", pageSize: String(pageSize) });
+    const initParams = new URLSearchParams({ q: initialQuery, bankId: "", type: "", page: "1", pageSize: String(pageSize) });
     initialData = await apiRequest(`/api/search?${initParams.toString()}`, { signal });
   } catch (err) {
     if (signal.aborted) return;
@@ -111,6 +112,7 @@ export const renderSearchView = async (container, ctx) => {
 
   const editModal = container.querySelector("#search-edit-modal");
   const inputEl = container.querySelector("#search-input");
+  if (inputEl && initialQuery) inputEl.value = initialQuery;
   const clearBtn = container.querySelector("#search-clear-btn");
   const slashKbd = container.querySelector("#search-slash-kbd");
   const bankEl = container.querySelector("#search-bank");

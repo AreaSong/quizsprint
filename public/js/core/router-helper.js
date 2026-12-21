@@ -1,19 +1,22 @@
 import { showToast } from "../api.js";
 
 /** 解析查询式 Hash 深链接（兼容 #exam=xxx 与 #practice?bank=b1&mode=wrong&q=q1） */
-export const parseHashLocation = (hashStr, validRoutes) => {
+export const parseHashLocation = (hashStr, validRoutes, fallbackRoute = "banks") => {
   const raw = String(hashStr || "").replace(/^#/, "");
   if (raw.startsWith("exam=")) {
     return { route: "exams", params: { examId: decodeURIComponent(raw.slice(5).split("&")[0]) } };
   }
   const [routePart, queryPart = ""] = raw.split("?");
-  const route = validRoutes.has(routePart) ? routePart : "banks";
+  const route = validRoutes.has(routePart) ? routePart : fallbackRoute;
   const params = {};
   if (queryPart) {
     const sp = new URLSearchParams(queryPart);
     if (sp.get("bank")) params.bankId = sp.get("bank");
     if (sp.get("mode")) params.mode = sp.get("mode");
-    if (sp.get("q")) params.targetQid = sp.get("q");
+    if (sp.get("q")) {
+      if (route === "search") params.query = sp.get("q");
+      else params.targetQid = sp.get("q");
+    }
     if (sp.get("chapter")) params.chapterFilter = sp.get("chapter");
     if (sp.get("type")) params.typeFilter = sp.get("type");
     if (sp.get("tab")) params.tab = sp.get("tab");
@@ -32,6 +35,8 @@ export const buildHashForRoute = (route, params = {}) => {
     if (params.targetQid) sp.set("q", params.targetQid);
     if (params.chapterFilter) sp.set("chapter", params.chapterFilter);
     if (params.typeFilter) sp.set("type", params.typeFilter);
+  } else if (route === "search" && params.query) {
+    sp.set("q", params.query);
   } else if (["learning", "stats", "ranking", "account", "users", "security", "system"].includes(route) && params.tab) {
     sp.set("tab", params.tab);
   } else if (route === "docs" && params.doc) {

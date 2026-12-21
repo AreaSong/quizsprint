@@ -18,17 +18,15 @@ import { renderSegmentedHtml } from "../../ui/primitives.js";
 import { notifyPopoverOpen, renderPaneHtml } from "../../ui/surfaces.js";
 import { openBankConfigModal, openBankCreateModal, openBankMergeModal, openSubjectManagersModal, openSubjectModal } from "./banks-modals.js";
 import {
-  renderBanksTickerHtml,
+  renderBanksCompactStripHtml,
   renderCategoryTabsHtml,
-  renderDueReviewBannerHtml,
   renderGroupedBanksHtml,
   renderSubjectOverviewHtml
 } from "./banks-renderers.js";
 import {
   renderBanksAdminMenuHtml,
   renderSubjectPickerHtml,
-  renderSubjectPickerListHtml,
-  renderWorkbenchHtml
+  renderSubjectPickerListHtml
 } from "./banks-sidebars.js";
 
 const VIEW_MODE_KEY = "qs_banks_view_mode";
@@ -122,7 +120,7 @@ export const renderBanksView = (container, ctx) => {
   let activeCategory = "";
   let currentActiveId = banks.some((b) => b.id === activeBankId) ? activeBankId : (banks[0]?.id || "");
   let keyword = "";
-  let viewMode = storageGet(VIEW_MODE_KEY) === "grid" ? "grid" : "list";
+  let viewMode = storageGet(VIEW_MODE_KEY) === "list" ? "list" : "grid";
   const pickUpcomingExams = (list) => {
     const now = Date.now();
     return (list || []).filter((ex) => {
@@ -133,9 +131,9 @@ export const renderBanksView = (container, ctx) => {
   const cachedExamsRes = isLoggedIn ? peekApiCache("/api/exams") : null;
   let upcomingExams = cachedExamsRes ? pickUpcomingExams(cachedExamsRes.exams) : [];
 
-  const renderTickerSlot = () => {
-    const slot = container.querySelector("#banks-upcoming-exams");
-    if (slot) slot.innerHTML = renderBanksTickerHtml({ upcomingExams, examNotices, isAdmin });
+  const renderStatusStripSlot = () => {
+    const slot = container.querySelector("#banks-status-slot");
+    if (slot) slot.innerHTML = renderBanksCompactStripHtml({ banks, upcomingExams, examNotices, isAdmin });
   };
 
   const getFilteredState = () => {
@@ -207,8 +205,8 @@ export const renderBanksView = (container, ctx) => {
     const showPicker = subjects.length > 0 || terms.length > 0 || isAdmin;
     const viewSegHtml = renderSegmentedHtml({
       items: [
-        { value: "list", label: "横条", icon: "list" },
-        { value: "grid", label: "卡片", icon: "grid" }
+        { value: "grid", label: "卡片", icon: "grid" },
+        { value: "list", label: "横条", icon: "list" }
       ],
       activeValue: viewMode,
       dataAttr: "view-mode",
@@ -231,27 +229,21 @@ export const renderBanksView = (container, ctx) => {
       ${renderSubjectOverviewHtml(curSubject, scopeBanks)}
     `;
 
-    const duoHtml = `
-      ${renderPaneHtml({
-        className: "banks-main-pane",
-        headClass: curSubject ? "qs-pane-head--stack" : "",
-        headHtml: centerHeadHtml,
-        bodyId: "banks-scroll-body",
-        bodyClass: "banks-scroll-body"
-      })}
-      <aside id="banks-workbench-slot" class="banks-side-col">
-        ${renderWorkbenchHtml(curBank, isAdmin)}
-      </aside>
-    `;
+    const mainPaneHtml = renderPaneHtml({
+      className: "banks-main-pane",
+      headClass: curSubject ? "qs-pane-head--stack" : "",
+      headHtml: centerHeadHtml,
+      bodyId: "banks-scroll-body",
+      bodyClass: "banks-scroll-body"
+    });
     const duoEl = container.querySelector(".banks-duo");
     if (duoEl) {
-      duoEl.innerHTML = duoHtml;
+      duoEl.innerHTML = mainPaneHtml;
     } else {
       container.innerHTML = `
         <div class="view-frame banks-view-frame">
-          <div id="banks-upcoming-exams">${renderBanksTickerHtml({ upcomingExams, examNotices, isAdmin })}</div>
-          ${renderDueReviewBannerHtml(banks)}
-          <div class="banks-duo">${duoHtml}</div>
+          <div id="banks-status-slot">${renderBanksCompactStripHtml({ banks, upcomingExams, examNotices, isAdmin })}</div>
+          <div class="banks-duo">${mainPaneHtml}</div>
         </div>
       `;
     }
@@ -463,22 +455,14 @@ export const renderBanksView = (container, ctx) => {
       currentActiveId = nextId;
       onSelectBank(currentActiveId);
       closeAll();
-      const wbSlot = container.querySelector("#banks-workbench-slot");
       const listWrap = container.querySelector("#banks-scroll-body");
-      if (wbSlot && listWrap) {
-        wbSlot.innerHTML = renderWorkbenchHtml(banks.find((b) => b.id === currentActiveId) || null, isAdmin);
+      if (listWrap) {
         listWrap.querySelectorAll("[data-bank-id]").forEach((el) => {
           const hit = el.dataset.bankId === currentActiveId;
           const btn = el.querySelector('button[data-action="practice"]');
-          if (el.classList.contains("bank-card")) {
-            el.classList.toggle("selected", hit);
-            btn?.classList.toggle("qs-btn--primary", hit);
-            btn?.classList.toggle("qs-btn--secondary", !hit);
-          } else {
-            el.classList.toggle("is-selected", hit);
-            btn?.classList.toggle("qs-btn--soft", hit);
-            btn?.classList.toggle("qs-btn--ghost", !hit);
-          }
+          el.classList.toggle(el.classList.contains("bank-card") ? "selected" : "is-selected", hit);
+          btn?.classList.toggle("qs-btn--primary", hit);
+          btn?.classList.toggle("qs-btn--soft", !hit);
         });
         return;
       }
@@ -491,7 +475,7 @@ export const renderBanksView = (container, ctx) => {
     apiRequest("/api/exams", { signal }).then((res) => {
       if (signal.aborted) return;
       upcomingExams = pickUpcomingExams(res.exams);
-      if (upcomingExams.length) renderTickerSlot();
+      if (upcomingExams.length) renderStatusStripSlot();
     }).catch(() => {});
   }
 };

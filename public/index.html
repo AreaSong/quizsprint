@@ -33,6 +33,7 @@
   <link rel="stylesheet" href="/css/security-ops.css">
   <link rel="stylesheet" href="/css/org-graph.css">
   <link rel="stylesheet" href="/css/easter.css">
+  <link rel="stylesheet" href="/css/home.css">
   <link rel="stylesheet" href="/css/about.css">
   <link rel="stylesheet" href="/css/docs.css">
   <link rel="stylesheet" href="/css/todo-float.css">
@@ -46,65 +47,71 @@
   <div class="app-shell">
     <header class="app-topbar">
       <div class="topbar-inner">
-        <div class="topbar-left">
-          <div class="brand-logo" id="go-home" role="button" tabindex="0" title="返回题库首页">
-            <span class="brand-icon" aria-hidden="true">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" class="quizsprint-logo" role="img" aria-label="QuizSprint">
-                <defs>
-                  <linearGradient id="qs-logo-background" x1="0%" y1="65%" x2="100%" y2="25%">
-                    <stop offset="0%" stop-color="#2b5ce6" style="stop-color:var(--qs-logo-start,#2b5ce6)"/>
-                    <stop offset="100%" stop-color="#6366f1" style="stop-color:var(--qs-logo-end,#6366f1)"/>
-                  </linearGradient>
-                  <radialGradient id="qs-logo-highlight" cx="0%" cy="100%" r="76%">
-                    <stop offset="0%" stop-color="#ffffff" stop-opacity=".18"/>
-                    <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
-                  </radialGradient>
-                  <linearGradient id="qs-logo-speed" x1="0%" y1="50%" x2="100%" y2="50%">
-                    <stop offset="0%" stop-color="#ffffff" style="stop-color:var(--qs-logo-foreground,#ffffff)" stop-opacity=".10"/>
-                    <stop offset="80%" stop-color="#ffffff" style="stop-color:var(--qs-logo-foreground,#ffffff)" stop-opacity="1"/>
-                  </linearGradient>
-                </defs>
-                <rect width="256" height="256" rx="71" fill="url(#qs-logo-background)"/>
-                <rect width="256" height="256" rx="71" fill="url(#qs-logo-highlight)"/>
-                <path fill="#ffffff" style="fill:var(--qs-logo-foreground,#ffffff)" d="M202 124 C204 80 169 43.5 124.5 43.5 C80.5 43.5 44.5 79.5 44.5 124 C44.5 148.5 55.8 169.5 75 184 C76 185 77.2 184.8 79 184.3 L126 169.5 Q128 168.7 129.3 170.5 L151.7 199 Q156 203.8 160.4 198.6 L234 115.2 L159.8 158.7 Q158.1 160 156.5 158.1 L144.7 144.5 Q141.1 139.9 136 142.8 L98.6 162.8 Q97.4 163.4 96 162.5 C82.3 153.8 74.5 139.5 74.5 123 C74.5 94.9 96.9 73 124.5 73 C152.3 73 173 94.8 173 122 C173 130.7 171 137.9 167 144 Z"/>
-                <path fill="url(#qs-logo-speed)" d="M49 201.4 Q47 202.1 47.1 203.5 Q47.3 205.2 51.5 204.7 L117.5 197.6 Q120.2 197.4 122 194.8 L125.1 190.5 Q129 184.3 122 185.3 Z"/>
-                <path fill="url(#qs-logo-speed)" d="M68 214.9 Q65 215.8 66.4 218 Q67.1 219.1 70.5 218.6 L104.9 215.2 Q107.4 214.9 109.2 212.4 L111.9 208.5 Q114.1 204.5 109 205.7 Z"/>
-              </svg>
-            </span>
-            <span class="brand-text">
-              <strong id="site-brand-name">QuizSprint</strong>
-              <span id="site-brand-sub">Question Bank</span>
-            </span>
+        <div class="topbar-main-zone">
+          <div class="topbar-left">
+            <div class="brand-logo" id="go-home" role="button" tabindex="0" title="返回首页">
+              <span class="brand-icon" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" class="quizsprint-logo" role="img" aria-label="QuizSprint">
+                  <defs>
+                    <linearGradient id="qs-logo-background" x1="0%" y1="65%" x2="100%" y2="25%">
+                      <stop offset="0%" stop-color="#2b5ce6" style="stop-color:var(--qs-logo-start,#2b5ce6)"/>
+                      <stop offset="100%" stop-color="#6366f1" style="stop-color:var(--qs-logo-end,#6366f1)"/>
+                    </linearGradient>
+                    <radialGradient id="qs-logo-highlight" cx="0%" cy="100%" r="76%">
+                      <stop offset="0%" stop-color="#ffffff" stop-opacity=".18"/>
+                      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+                    </radialGradient>
+                    <linearGradient id="qs-logo-speed" x1="0%" y1="50%" x2="100%" y2="50%">
+                      <stop offset="0%" stop-color="#ffffff" style="stop-color:var(--qs-logo-foreground,#ffffff)" stop-opacity=".10"/>
+                      <stop offset="80%" stop-color="#ffffff" style="stop-color:var(--qs-logo-foreground,#ffffff)" stop-opacity="1"/>
+                    </linearGradient>
+                  </defs>
+                  <rect width="256" height="256" rx="71" fill="url(#qs-logo-background)"/>
+                  <rect width="256" height="256" rx="71" fill="url(#qs-logo-highlight)"/>
+                  <path fill="#ffffff" style="fill:var(--qs-logo-foreground,#ffffff)" d="M202 124 C204 80 169 43.5 124.5 43.5 C80.5 43.5 44.5 79.5 44.5 124 C44.5 148.5 55.8 169.5 75 184 C76 185 77.2 184.8 79 184.3 L126 169.5 Q128 168.7 129.3 170.5 L151.7 199 Q156 203.8 160.4 198.6 L234 115.2 L159.8 158.7 Q158.1 160 156.5 158.1 L144.7 144.5 Q141.1 139.9 136 142.8 L98.6 162.8 Q97.4 163.4 96 162.5 C82.3 153.8 74.5 139.5 74.5 123 C74.5 94.9 96.9 73 124.5 73 C152.3 73 173 94.8 173 122 C173 130.7 171 137.9 167 144 Z"/>
+                  <path fill="url(#qs-logo-speed)" d="M49 201.4 Q47 202.1 47.1 203.5 Q47.3 205.2 51.5 204.7 L117.5 197.6 Q120.2 197.4 122 194.8 L125.1 190.5 Q129 184.3 122 185.3 Z"/>
+                  <path fill="url(#qs-logo-speed)" d="M68 214.9 Q65 215.8 66.4 218 Q67.1 219.1 70.5 218.6 L104.9 215.2 Q107.4 214.9 109.2 212.4 L111.9 208.5 Q114.1 204.5 109 205.7 Z"/>
+                </svg>
+              </span>
+              <span class="brand-text">
+                <strong id="site-brand-name">QuizSprint</strong>
+                <span id="site-brand-sub">Question Bank</span>
+              </span>
+            </div>
+            <div id="focus-bar-left" class="focus-bar-left" hidden>
+              <button type="button" id="focus-back-btn" class="btn ghost tiny">← 返回</button>
+              <span id="focus-title" class="focus-title">在线刷题</span>
+            </div>
           </div>
-          <div id="focus-bar-left" class="focus-bar-left" hidden>
-            <button type="button" id="focus-back-btn" class="btn ghost tiny">← 返回</button>
-            <span id="focus-title" class="focus-title">在线刷题</span>
+
+          <div class="topbar-center">
+            <nav class="top-nav" id="top-nav" aria-label="主导航">
+              <button type="button" data-route="home" class="top-nav-btn">首页</button>
+              <button type="button" data-route="banks" class="top-nav-btn">题库广场</button>
+              <button type="button" data-route="practice" class="top-nav-btn">在线刷题</button>
+              <button type="button" data-route="search" class="top-nav-btn">搜索试题</button>
+              <button type="button" id="learning-nav-btn" data-route="learning" class="top-nav-btn">我的学习</button>
+            </nav>
+          </div>
+
+          <div class="topbar-main-end">
+            <button type="button" id="top-todo-btn" class="topbar-icon-btn topbar-todo-btn" title="项目规划与待办浮窗（仅超管 · Alt+T）" aria-label="项目规划" hidden>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              <span id="top-todo-badge" class="topbar-icon-badge" hidden>0</span>
+            </button>
+            <button type="button" id="top-admin-btn" data-route="manage" class="topbar-link-btn" title="进入管理后台" hidden>后台</button>
           </div>
         </div>
 
-        <nav class="top-nav" id="top-nav" aria-label="主导航">
-          <button type="button" data-route="banks" class="top-nav-btn">题库中心</button>
-          <button type="button" data-route="practice" class="top-nav-btn">在线刷题</button>
-          <button type="button" data-route="exams" class="top-nav-btn">在线考试</button>
-          <button type="button" data-route="search" class="top-nav-btn">搜题中心</button>
-          <button type="button" id="learning-nav-btn" data-route="stats" class="top-nav-btn">学习中心</button>
-        </nav>
+        <span id="topbar-admin-sep" class="topbar-sep" aria-hidden="true" hidden></span>
 
         <div class="topbar-right">
-          <button type="button" id="top-todo-btn" class="topbar-todo-btn" title="项目规划与待办浮窗（仅超管 · Alt+T）" hidden>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-            <span class="topbar-todo-lbl">规划</span>
-            <span id="top-todo-badge" class="topbar-todo-badge" hidden>0</span>
+          <button type="button" id="top-msg-btn" class="topbar-icon-btn" title="站内消息与私信中心" aria-label="站内消息" aria-haspopup="dialog" aria-expanded="false" hidden>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span id="top-msg-badge" class="topbar-icon-badge" hidden>0</span>
           </button>
-          <button type="button" id="top-admin-btn" data-route="manage" class="topbar-admin-btn" hidden>管理后台</button>
-          <button type="button" id="top-msg-btn" class="topbar-todo-btn" title="站内消息与私信中心" aria-haspopup="dialog" aria-expanded="false" hidden>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-            <span class="topbar-todo-lbl">消息</span>
-            <span id="top-msg-badge" class="topbar-todo-badge" hidden>0</span>
-          </button>
-          <button type="button" id="appearance-btn" class="appearance-trigger" title="双色主题与阅读排版">
-            <span class="accent-swatch" aria-hidden="true"></span>
-            <span>外观</span>
+          <button type="button" id="appearance-btn" class="topbar-icon-btn appearance-trigger" title="主题外观与阅读排版" aria-label="主题外观">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
           </button>
           <div id="user-menu-wrap" class="user-menu-wrap"></div>
         </div>
@@ -116,15 +123,23 @@
         <div class="admin-subbar-left row-gap">
           <button type="button" data-route="manage" data-super-only="1" class="admin-sub-btn">试题管理</button>
           <button type="button" data-route="import" data-super-only="1" class="admin-sub-btn">批量导题</button>
-          <button type="button" data-route="users" class="admin-sub-btn">组织与学员</button>
-          <button type="button" data-route="security" data-super-only="1" class="admin-sub-btn">安全中心</button>
+          <button type="button" data-route="exams" data-super-only="1" class="admin-sub-btn">考试管理</button>
+          <button type="button" data-route="system" data-super-only="1" class="admin-sub-btn">站点设置</button>
+          <div class="admin-more-wrap" data-super-only="1">
+            <button type="button" id="admin-more-btn" class="admin-sub-btn admin-more-btn" aria-haspopup="menu" aria-expanded="false">更多 ▾</button>
+            <div id="admin-more-menu" class="dropdown-menu admin-more-menu" role="menu" hidden>
+              <button type="button" data-route="users" class="dropdown-item">组织与学员</button>
+              <button type="button" data-route="security" class="dropdown-item">安全中心</button>
+              <button type="button" data-route="todo" class="dropdown-item">项目规划</button>
+            </div>
+          </div>
+          <button type="button" data-route="users" data-scoped-only="1" class="admin-sub-btn" hidden>组织与学员</button>
           <button type="button" data-route="exams" data-scoped-only="1" class="admin-sub-btn" hidden>考试管理</button>
-          <button type="button" data-route="system" data-super-only="1" class="admin-sub-btn">系统与维护</button>
         </div>
         <div class="admin-subbar-center">
           <button type="button" class="admin-back-btn" data-route="banks" title="切换回学习空间">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
-            <span>返回学习空间</span>
+            <span>返回题库</span>
           </button>
         </div>
         <div id="admin-subbar-actions" class="admin-subbar-right"></div>

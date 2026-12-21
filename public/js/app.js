@@ -1,5 +1,5 @@
 import { initAuthModal } from "./features/shell/auth-modal.js";
-import { apiRequest, escapeHtml, fetchBankQuestionsSafe, getCloudUser, getFeaturePolicy, getGlobalSettings, getLocalAiConfig, setApiSessionIdentity, setCloudSession, showToast } from "./api.js";
+import { apiRequest, escapeHtml, fetchBankQuestionsSafe, getCloudUser, getGlobalSettings, setApiSessionIdentity, setCloudSession, showToast } from "./api.js";
 import { applyAppearance, closeAppearanceDrawer, cycleTheme, initAppearanceControl, openAppearanceDrawer, refreshAppearanceMenu } from "./features/appearance/appearance.js";
 import { initClientTelemetry, syncRouteSecurityWatermark } from "./core/client-telemetry.js";
 import { initClientRum } from "./core/client-rum.js";
@@ -10,7 +10,8 @@ import { initNativeControlEnhancers } from "./ui/native-controls.js";
 import { applyContentReveal, crossFadeOutSkeleton, mountRouteSkeleton } from "./ui/skeleton.js";
 import { notifyPopoverOpen, scrollActiveTabsIntoView } from "./ui/surfaces.js";
 import { buildHashForRoute, initGlobalHelpers, parseHashLocation } from "./core/router-helper.js";
-import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, openChangelogModal, renderAvatarCircle } from "./features/shell/site-shell.js";
+import { applySiteInfo, ensureForceChangePasswordModal, maybeOpenSetupWizard, openChangelogModal } from "./features/shell/site-shell.js";
+import { initTopbarEnhancements, renderTopbarUserMenu, syncAdminSubbarMode, syncTopbarNavigation } from "./features/shell/topbar-shell.js";
 import { initServiceUnavailableMonitor, maybeRenderMaintenanceGate } from "./features/shell/service-status-overlay.js";
 import { createAdminUpdateWatcher, initSystemAndDisclaimerModals } from "./features/shell/system-modal.js";
 import { maybeShowUnreadUpdatesModal, syncUpdateRedDots } from "./features/shell/update-notice.js";
@@ -50,68 +51,18 @@ const syncBankSelection = () => {
   }
 };
 
-const renderUserMenu = () => {
-  const user = getCloudUser();
-  const loggedIn = Boolean(user || appState.isAdmin);
-  const hasAiKey = Boolean(getLocalAiConfig().apiKey);
-  if (topAdminBtn) {
-    topAdminBtn.hidden = !appState.canAccessAdmin;
-    topAdminBtn.dataset.route = appState.isAdmin ? "manage" : "users";
-  }
-
-  if (!loggedIn) {
-    userMenuWrap.innerHTML = `
-      <div class="row-gap">
-        <button type="button" class="btn ghost tiny js-open-ai-cfg">${hasAiKey ? "AI 已配置" : "AI 设置"}</button>
-        <button type="button" id="user-login-btn" class="btn primary tiny">账号登录</button>
-      </div>
-    `;
-    userMenuWrap.querySelector("#user-login-btn").addEventListener("click", () => openAccountModal(false));
-    userMenuWrap.querySelector(".js-open-ai-cfg").addEventListener("click", openAiModal);
-    return;
-  }
-
-  const displayName = user ? (user.nickname || user.username) : "管理员";
-  const canAi = appState.isAdmin || getFeaturePolicy().allowUserAi !== false;
-  userMenuWrap.innerHTML = `
-    <button type="button" id="user-avatar-btn" class="avatar-btn">
-      ${renderAvatarCircle(user, { fallbackName: displayName })}
-      <span>${escapeHtml(displayName)}${appState.isAdmin ? " · 超管" : (appState.isOrgManager ? " · 分级管理" : "")}</span>
-      <span class="muted-text">▾</span>
-    </button>
-    <div id="user-dropdown" class="dropdown-menu" ${userDropdownOpen ? "" : "hidden"}>
-      ${user ? `<button type="button" class="dropdown-item js-menu-account">个人中心</button>` : ""}
-      ${canAi ? `<button type="button" class="dropdown-item js-menu-ai">${hasAiKey ? "AI 设置（已配置）" : "AI 设置"}</button>` : ""}
-      <button type="button" class="dropdown-item" data-route="docs">帮助文档</button>
-      <button type="button" class="dropdown-item mobile-only-menu-item js-menu-eggs">彩蛋图鉴</button>
-      <div class="dropdown-sep mobile-only-menu-item"></div>
-      <button type="button" class="dropdown-item mobile-only-menu-item js-open-changelog">版本与更新日志</button>
-      <button type="button" class="dropdown-item mobile-only-menu-item js-menu-diag">问题诊断</button>
-      <button type="button" class="dropdown-item mobile-only-menu-item" data-route="about">关于我们</button>
-      <div class="dropdown-sep"></div>
-      <button type="button" class="dropdown-item danger js-menu-logout">退出登录</button>
-    </div>
-  `;
-
-  const setUserDropdown = (open) => {
-    userDropdownOpen = Boolean(open);
-    const dd = document.getElementById("user-dropdown");
-    if (userDropdownOpen) { notifyPopoverOpen(dd, document.getElementById("user-avatar-btn")); showAnimated(dd); }
-    else animateOutAndHide(dd, { timeoutMs: 120 });
-  };
-
-  userMenuWrap.querySelector("#user-avatar-btn").addEventListener("click", (e) => {
-    e.stopPropagation();
-    setUserDropdown(!userDropdownOpen);
-  });
-  userMenuWrap.querySelector(".js-menu-account")?.addEventListener("click", () => { setUserDropdown(false); navigate("account"); });
-  userMenuWrap.querySelector(".js-menu-ai")?.addEventListener("click", () => { setUserDropdown(false); openAiModal(); });
-  userMenuWrap.querySelector(".js-menu-eggs")?.addEventListener("click", () => { setUserDropdown(false); void import("./features/easter/easter-catalog.js").then((m) => m.openEasterCatalogModal()); });
-  userMenuWrap.querySelector(".js-open-changelog")?.addEventListener("click", () => setUserDropdown(false));
-  userMenuWrap.querySelector(".js-menu-diag")?.addEventListener("click", () => { setUserDropdown(false); openDiagnosticsLazy(); });
-  userMenuWrap.querySelector(".js-menu-logout").addEventListener("click", doLogout);
-  syncUpdateRedDots(appState.siteInfo, getCloudUser());
-};
+const renderUserMenu = () => renderTopbarUserMenu({
+  userMenuWrap,
+  topAdminBtn,
+  appState,
+  getDropdownOpen: () => userDropdownOpen,
+  setDropdownOpen: (v) => { userDropdownOpen = Boolean(v); },
+  onOpenAccount: (adminOnly) => openAccountModal(adminOnly),
+  onOpenAi: openAiModal,
+  onNavigate: navigate,
+  onOpenDiagnostics: openDiagnosticsLazy,
+  onLogout: doLogout
+});
 
 const refreshBanks = async (fresh = false) => {
   const [bankData, subData] = await Promise.all([
@@ -195,10 +146,17 @@ const setFocusMode = (enabled, label = "", backRoute = "banks") => {
 
 const syncShellMode = (nextRoute, params = {}) => {
   const loggedIn = Boolean(appState.isAdmin || getCloudUser());
+  syncTopbarNavigation({ loggedIn, route: nextRoute, siteInfo: appState.siteInfo, isAdmin: appState.isAdmin });
   if (adminSubbar) {
     adminSubbar.hidden = !(appState.canAccessAdmin && ADMIN_ROUTES.has(nextRoute));
-    adminSubbar.querySelectorAll("[data-super-only]").forEach((el) => { el.hidden = !appState.isAdmin; });
-    adminSubbar.querySelectorAll("[data-scoped-only]").forEach((el) => { el.hidden = appState.isAdmin || !appState.isOrgManager; });
+    syncAdminSubbarMode({
+      adminSubbar,
+      canAccessAdmin: appState.canAccessAdmin,
+      isAdmin: appState.isAdmin,
+      isOrgManager: appState.isOrgManager,
+      nextRoute,
+      onModeToggled: () => syncShellMode(appState.route, appState.routeParams)
+    });
   }
   if (topAdminBtn) topAdminBtn.classList.toggle("active", ADMIN_ROUTES.has(nextRoute));
   if (nextRoute === "exams" && params.examId && loggedIn) setFocusMode(true, "在线考场", "exams");
@@ -377,7 +335,9 @@ const doLogout = async () => {
   await refreshAuth(true);
   await refreshBanks(true);
   showToast("已退出账号");
-  renderCurrentView();
+  const authOnlyRoutes = new Set(["account", "learning", "stats", "ranking", "messages", "todo", ...ADMIN_ROUTES]);
+  if (authOnlyRoutes.has(appState.route)) navigate("home");
+  else renderCurrentView();
 };
 
 let aiModalCtrl = null;
@@ -416,8 +376,9 @@ bindFloatingDismiss({
   scroll: false, resize: false
 });
 const goHomeEl = document.getElementById("go-home");
-goHomeEl.addEventListener("click", () => navigate("banks"));
-goHomeEl.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate("banks"); } });
+const resolveDefaultRoute = () => ((appState.isAdmin || getCloudUser()) ? "banks" : "home");
+goHomeEl.addEventListener("click", () => navigate(resolveDefaultRoute()));
+goHomeEl.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigate(resolveDefaultRoute()); } });
 focusBackBtn?.addEventListener("click", () => navigate(focusBackTarget));
 document.getElementById("appearance-btn")?.addEventListener("click", (e) => {
   e.stopPropagation();
@@ -432,15 +393,19 @@ const { openAccountModal } = initAuthModal({
   onAfterLogin: async () => {
     await refreshAuth(true); await refreshBanks(true);
     showToast(appState.isAdmin ? "管理员登录成功" : "登录成功，已启用云端同步", "ok");
-    if (!(await maybeAutoResumeActiveExam(navigate))) { renderCurrentView(); checkUnreadUpdates(); prefetchActiveBank(); }
+    if (!(await maybeAutoResumeActiveExam(navigate))) {
+      if (appState.route === "home") await navigate("banks");
+      else renderCurrentView();
+      checkUnreadUpdates(); prefetchActiveBank();
+    }
   }
 });
 
-const syncRouteFromHash = () => { const { route, params } = parseHashLocation(location.hash, VALID_ROUTES); navigate(route, params, { fromHash: true }); };
+const syncRouteFromHash = () => { const { route, params } = parseHashLocation(location.hash, VALID_ROUTES, resolveDefaultRoute()); navigate(route, params, { fromHash: true }); };
 
 const bootstrap = async () => {
   window.addEventListener("qs-auth-session-changed", () => location.reload());
-  initClientTelemetry(); initClientRum(); startSessionHeartbeat(); initSystemAndDisclaimerModals(); initGlobalModalDismiss(); initGlobalHelpers(); initNativeControlEnhancers();
+  initClientTelemetry(); initClientRum(); startSessionHeartbeat(); initSystemAndDisclaimerModals(); initGlobalModalDismiss(); initGlobalHelpers(); initNativeControlEnhancers(); initTopbarEnhancements({ onNavigate: navigate });
   initServiceUnavailableMonitor({
     getState: () => appState,
     onMaintenanceTriggered: (d) => {
@@ -460,7 +425,8 @@ const bootstrap = async () => {
     void import("./features/easter/easter-eggs.js").then((m) => m.initEasterEggs({ onSkinsUnlocked: () => refreshAppearanceMenu(appearanceMenu), onApplyTheme: () => applyAppearance(true, appearanceMenu) })).catch(() => {});
   }, 300);
 
-  const { route: initialRoute } = parseHashLocation(location.hash, VALID_ROUTES);
+  const bootFallback = document.documentElement.dataset.bootLoggedIn === "1" ? "banks" : "home";
+  const { route: initialRoute } = parseHashLocation(location.hash, VALID_ROUTES, bootFallback);
   // 首屏视图模块按需加载与 /api/bootstrap 单次聚合请求完全并行，彻底消除 4 级串行启动瀑布
   const preloadView = (VIEW_LOADERS[initialRoute] || VIEW_LOADERS.banks)().catch(() => {});
   const bootTask = fetchBootstrapPayload(async () => {

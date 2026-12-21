@@ -1,12 +1,37 @@
 /* 题库中心：宽两栏通高工作台（合并单行顶栏 & 复合选科浮层 + 右侧清爽工作台） */
 
 .banks-view-frame { gap: var(--qs-gap-sm); }
+.banks-status-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 7px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--qs-surface-border);
+  background: color-mix(in srgb, var(--surface) 92%, var(--surface-soft));
+}
+.banks-strip-left,
+.banks-strip-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.banks-strip-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--warn, #f59e0b); flex: none; }
+.banks-strip-text { font-size: 0.82rem; color: var(--ink); }
+.banks-strip-text strong { color: var(--accent-fg); font-variant-numeric: tabular-nums; }
+.banks-strip-exam {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  max-width: 300px;
+}
+.banks-strip-exam > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .banks-duo {
   flex: 1;
   min-height: 0;
   width: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--qs-gap-md);
   align-items: stretch;
   overflow: visible;
@@ -435,14 +460,10 @@
 .exam-notice-edit-row input { min-width: 0; }
 
 /* 响应式：中屏微调，窄屏/移动优雅折为单列无溢出 */
-@media (max-width: 1200px) {
-  .banks-duo { grid-template-columns: minmax(0, 1fr) 312px; }
-}
 @media (max-width: 960px) {
   .banks-view-frame { overflow-y: auto; overflow-x: hidden; }
   .banks-duo { grid-template-columns: minmax(0, 1fr); flex: none; }
-  .banks-main-pane,
-  .banks-side-col { height: auto; }
+  .banks-main-pane { height: auto; }
   .banks-scroll-body { flex: none; height: auto; overflow: visible; padding-bottom: 16px; }
 }
 @media (max-width: 640px) {

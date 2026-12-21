@@ -69,7 +69,7 @@ const syncTopTodoButton = () => {
     todoFloatMod?.closeTodoFloat();
     return;
   }
-  btn.hidden = false;
+  btn.hidden = true;
   const openCount = countOpenTodos(latestSiteInfo?.todo || "");
   if (badge) {
     badge.hidden = openCount <= 0;
@@ -87,6 +87,8 @@ const triggerTodoFloatToggle = (opts) => {
     .catch(() => {})
     .finally(() => { todoTogglePending = false; });
 };
+
+export const openTodoFloatDirect = () => triggerTodoFloatToggle();
 
 const ensureTodoShellBindings = () => {
   if (todoShellBound) return;
