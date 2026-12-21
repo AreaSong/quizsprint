@@ -352,6 +352,7 @@ export const renderRouteSkeletonHtml = (route = "banks", params = {}) => {
     case "stats": inner = renderStatsSkeleton(); break;
     case "ranking": inner = renderRankingSkeleton(); break;
     case "account": inner = renderAccountSkeleton(); break;
+    case "legal":
     case "docs": inner = renderDocsSkeleton(); break;
     case "manage": inner = renderListHubSkeleton(7); break;
     case "import":

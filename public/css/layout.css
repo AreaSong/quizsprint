@@ -25,7 +25,7 @@
   flex: none;
 }
 .brand-text strong { display: block; font-size: 1.0625rem; font-weight: 800; letter-spacing: -0.025em; line-height: 1.15; color: var(--ink); }
-.brand-text span { display: block; font-size: 0.7rem; letter-spacing: 0.03em; color: var(--muted); }
+.brand-text span { display: none; }
 .side-label {
   font-size: 0.6875rem;
   font-weight: 700;
@@ -196,6 +196,8 @@ body.focus-mode .announcement-bar, body.immersive-mode .announcement-bar, body.e
   transition: background-color 0.14s ease, color 0.14s ease;
 }
 .avatar-btn:hover { background: var(--surface-soft); }
+.avatar-btn:focus { outline: none; }
+.avatar-btn:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
 .avatar-circle {
   width: 26px;
   height: 26px;

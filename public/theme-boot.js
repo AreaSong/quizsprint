@@ -6,7 +6,7 @@
     const validT = { light: 1, bay: 1, leaf: 1, coral: 1, emerald: 1, plum: 1, brick: 1, citrus: 1, peacock: 1, mist: 1, paper: 1, sage: 1, midnight: 1, "deep-emerald": 1, dark: 1, chalkboard: 1, terminal: 1, gilded: 1 };
     const validA = { theme: 1, indigo: 1, cyan: 1, emerald: 1, amber: 1, rose: 1, violet: 1, crimson: 1, slate: 1, custom: 1 };
     const darkT = { dark: 1, midnight: 1, "deep-emerald": 1, chalkboard: 1, terminal: 1, gilded: 1 };
-    const validR = { home: 1, banks: 1, practice: 1, exams: 1, search: 1, learning: 1, stats: 1, ranking: 1, account: 1, about: 1, docs: 1, todo: 1, messages: 1, manage: 1, import: 1, users: 1, security: 1, system: 1 };
+    const validR = { home: 1, banks: 1, practice: 1, exams: 1, search: 1, learning: 1, stats: 1, ranking: 1, account: 1, about: 1, docs: 1, legal: 1, todo: 1, messages: 1, manage: 1, import: 1, users: 1, security: 1, system: 1 };
     const adminR = { manage: 1, import: 1, users: 1, security: 1, system: 1 };
     const learnR = { learning: 1, stats: 1, ranking: 1 };
     const prefT = s && s.theme;
@@ -87,7 +87,7 @@
           : `<div class="qs-sk-col" style="gap:10px;">${rep(5, (i) => `<div class="qs-sk-list-row"><div class="qs-sk-row" style="flex:1;">${b("64px", "22px", "qs-sk--pill")}<div class="qs-sk-col" style="flex:1;gap:5px;">${b(`${52 + (i % 3) * 12}%`, "16px")}${b("38%", "12px")}</div></div>${b("86px", "30px")}</div>`)}</div>`;
         return `<section class="qs-sk-pane"><div class="qs-sk-pane-head"><div class="qs-sk-row">${b("120px", "20px")}${b("160px", "30px", "qs-sk--pill")}</div><div class="qs-sk-row qs-sk-hide-sm">${b("92px", "30px")}${b("92px", "30px")}</div></div><div class="qs-sk-pane-body">${exBody}</div></section>`;
       }
-      if (bootRoute === "docs") {
+      if (bootRoute === "docs" || bootRoute === "legal") {
         return `<div class="qs-sk-docs"><aside class="qs-sk-pane qs-sk-hide-md"><div class="qs-sk-pane-head">${b("100%", "32px")}</div><div class="qs-sk-pane-body" style="gap:9px;">${rep(7, (i) => b(`${68 + (i % 3) * 10}%`, "24px"))}</div></aside><section class="qs-sk-pane"><div class="qs-sk-pane-head">${b("180px", "14px")}${b("90px", "24px", "qs-sk--pill")}</div><div class="qs-sk-pane-body" style="gap:12px;">${b("52%", "28px")}${b("78%", "15px")}${b("94%", "14px")}${b("100%", "150px")}${b("88%", "14px")}</div></section><aside class="qs-sk-pane qs-sk-docs-toc qs-sk-hide-md"><div class="qs-sk-pane-head">${b("72px", "14px")}</div><div class="qs-sk-pane-body" style="gap:9px;">${rep(6, (i) => b(`${78 - i * 6}%`, "14px"))}</div></aside></div>`;
       }
       if (bootRoute === "stats") {

@@ -259,7 +259,7 @@ const renderCurrentView = () => {
   if (adminSubbarActions) adminSubbarActions.innerHTML = "";
   const seq = ++routeRenderSeq;
   if (maybeRenderMaintenanceGate(appMain, appState, { onAdminLogin: () => openAccountModal(true), onRecovered: async () => { await refreshAuth(true); await refreshBanks(true); renderCurrentView(); } })) return;
-  if (appState.siteInfo?.siteConfig?.allowGuestBrowse === false && !ctx.isLoggedIn && appState.route !== "about" && appState.route !== "docs") {
+  if (appState.siteInfo?.siteConfig?.allowGuestBrowse === false && !ctx.isLoggedIn && !["about", "docs", "legal"].includes(appState.route)) {
     appMain.innerHTML = `<div class="panel empty-state"><strong style="font-size:1rem;">站点已开启仅登录访问</strong><p class="muted-text" style="margin:0;">管理员关闭了访客浏览，请先登录账号后查看题库与练习。</p><button type="button" id="guest-go-login" class="btn primary tiny">立即登录</button></div>`;
     appMain.querySelector("#guest-go-login")?.addEventListener("click", () => openAccountModal(false));
     return;

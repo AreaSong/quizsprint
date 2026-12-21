@@ -37,7 +37,7 @@ export const buildHashForRoute = (route, params = {}) => {
     if (params.typeFilter) sp.set("type", params.typeFilter);
   } else if (route === "search" && params.query) {
     sp.set("q", params.query);
-  } else if (["learning", "stats", "ranking", "account", "users", "security", "system"].includes(route) && params.tab) {
+  } else if (["learning", "stats", "ranking", "account", "legal", "users", "security", "system"].includes(route) && params.tab) {
     sp.set("tab", params.tab);
   } else if (route === "docs" && params.doc) {
     sp.set("doc", params.doc);

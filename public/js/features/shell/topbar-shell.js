@@ -1,5 +1,6 @@
 import { escapeHtml, getCloudUser, getFeaturePolicy, getLocalAiConfig } from "../../api.js";
 import { bindFloatingDismiss } from "../../ui/floating.js";
+import { iconSvg } from "../../ui/icons.js";
 import { animateOutAndHide, showAnimated } from "../../ui/motion.js";
 import { notifyPopoverOpen } from "../../ui/surfaces.js";
 import { openTodoFloatDirect, renderAvatarCircle } from "./site-shell.js";
@@ -87,25 +88,16 @@ export const renderTopbarUserMenu = ({
       <span class="avatar-name">${escapeHtml(displayName)}</span>
       <span class="muted-text">▾</span>
     </button>
-    <div id="user-dropdown" class="dropdown-menu" ${getDropdownOpen() ? "" : "hidden"}>
+    <div id="user-dropdown" class="dropdown-menu user-dropdown-compact" ${getDropdownOpen() ? "" : "hidden"}>
       <div class="dropdown-user-head">
         <strong>${escapeHtml(displayName)}</strong>
         <span class="muted-text">${escapeHtml(roleLabel)}</span>
       </div>
       <div class="dropdown-sep"></div>
-      ${user ? `<button type="button" class="dropdown-item js-menu-account">个人中心</button>` : ""}
-      ${canAi ? `<button type="button" class="dropdown-item js-menu-ai">${hasAiKey ? "AI 设置（已配置）" : "AI 设置"}</button>` : ""}
-      ${appState.isAdmin ? `<button type="button" class="dropdown-item js-menu-todo">项目规划 (Alt+T)</button>` : ""}
-      <button type="button" class="dropdown-item" data-route="exams">在线考试</button>
-      <button type="button" class="dropdown-item" data-route="home">产品首页</button>
-      <button type="button" class="dropdown-item" data-route="docs">帮助文档</button>
-      <button type="button" class="dropdown-item mobile-only-menu-item js-menu-eggs">彩蛋图鉴</button>
-      <div class="dropdown-sep mobile-only-menu-item"></div>
-      <button type="button" class="dropdown-item mobile-only-menu-item js-open-changelog">版本与更新日志</button>
-      <button type="button" class="dropdown-item mobile-only-menu-item js-menu-diag">问题诊断</button>
-      <button type="button" class="dropdown-item mobile-only-menu-item" data-route="about">关于我们</button>
+      ${user ? `<button type="button" class="dropdown-item dd-item-row js-menu-account"><span class="dd-ico">${iconSvg("user", 15)}</span><span>个人中心</span></button>` : ""}
+      ${canAi ? `<button type="button" class="dropdown-item dd-item-row js-menu-ai"><span class="dd-ico">${iconSvg("sparkles", 15)}</span><span>AI 设置</span>${hasAiKey ? '<span class="dd-ai-dot" title="已配置本地 AI 密钥" aria-label="已配置"></span>' : ""}</button>` : ""}
       <div class="dropdown-sep"></div>
-      <button type="button" class="dropdown-item danger js-menu-logout">退出登录</button>
+      <button type="button" class="dropdown-item dd-item-row danger js-menu-logout"><span class="dd-ico">${iconSvg("logout", 15)}</span><span>退出登录</span></button>
     </div>
   `;
 

@@ -5,18 +5,26 @@ import { closeStaticModal, openStaticModal } from "../../ui/dialog.js";
 const NOTIFIED_HASH_KEY = "qs_notified_update_hash";
 const POLL_INTERVAL_MS = 120_000;
 
-/** 绑定全局页脚与注册框中的免责声明弹窗交互 */
+/** 绑定全局页脚与注册框中的合规协议整页跳转交互 */
 export const initSystemAndDisclaimerModals = () => {
   const disclaimerModal = document.getElementById("disclaimer-modal");
-  if (!disclaimerModal) return;
   document.addEventListener("click", (e) => {
+    const legalBtn = e.target.closest("[data-legal-tab]");
+    if (legalBtn) {
+      e.preventDefault();
+      const tab = legalBtn.dataset.legalTab || "terms";
+      window.location.hash = `#legal?tab=${encodeURIComponent(tab)}`;
+      return;
+    }
     if (e.target.closest(".js-open-disclaimer")) {
       e.preventDefault();
-      openStaticModal(disclaimerModal);
+      window.open(`${window.location.origin}/#legal?tab=legal`, "_blank", "noopener");
     }
   });
-  document.getElementById("disclaimer-close")?.addEventListener("click", () => closeStaticModal(disclaimerModal));
-  document.getElementById("disclaimer-ok")?.addEventListener("click", () => closeStaticModal(disclaimerModal));
+  if (disclaimerModal) {
+    document.getElementById("disclaimer-close")?.addEventListener("click", () => closeStaticModal(disclaimerModal));
+    document.getElementById("disclaimer-ok")?.addEventListener("click", () => closeStaticModal(disclaimerModal));
+  }
 };
 
 const syncNavBadge = (btn, count) => {
