@@ -264,6 +264,10 @@
 
 /* 搜题中心（主搜索条 + 聚焦历史下拉浮层 + 结构化展开答案卡） */
 .search-main-pane .qs-pane-head { overflow: visible; }
+.search-main-pane .qs-pane-body { padding: 0; }
+.search-main-pane #search-egg-box:not([hidden]),
+.search-main-pane .search-smart-tip:not([hidden]),
+.search-main-pane .search-ai-card:not([hidden]) { margin: 12px 16px 0; }
 .search-bar-main { display: flex; align-items: center; gap: 8px; width: 100%; flex-wrap: wrap; }
 .search-input-wrap { position: relative; flex: 1; min-width: 240px; display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 8px 0 11px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line-strong); transition: border-color .15s ease, box-shadow .15s ease; }
 .search-input-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
@@ -289,9 +293,9 @@
 .search-psize-wrap select,
 .search-psize-wrap .qs-select-trigger { height: 28px; padding: 0 6px; font-size: 0.7813rem; border-radius: 7px; }
 .search-smart-tip { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 12px; margin-bottom: 10px; border-radius: 10px; font-size: 0.8125rem; background: var(--accent-soft); color: var(--accent-fg); border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); }
-.search-list { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
-.search-item { border-top: 1px solid var(--line); }
-.search-item:first-child { border-top: 0; }
+.search-list { background: transparent; }
+.search-item { border-bottom: 1px solid var(--line); }
+.search-item:last-child { border-bottom: 0; }
 .search-item[open] { background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
 .search-item[open] > .search-summary { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); box-shadow: inset 3px 0 0 var(--accent), inset 0 1px 0 color-mix(in srgb, var(--accent) 42%, transparent); }
 .search-item[open] > .search-detail-body { box-shadow: inset 3px 0 0 var(--accent), inset 0 -1px 0 color-mix(in srgb, var(--accent) 42%, transparent); }

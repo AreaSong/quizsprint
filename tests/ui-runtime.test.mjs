@@ -453,7 +453,6 @@ test("全仓业务弹窗与灯箱收口回归：全部动态与持久弹窗均�
     "public/js/labs/se-lab-modal.js",
     "public/js/views/account/about-view.js",
     "public/js/views/account/account-data.js",
-    "public/js/views/banks/banks-view.js",
     "public/js/views/exams/exam-modals.js",
     "public/js/views/exams/exam-room-view.js",
     "public/js/views/exams/exam-submissions-modal.js",

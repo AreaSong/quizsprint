@@ -333,8 +333,8 @@ test("全仓原生控件二次深度收口契约：隐藏原生节点无障碍�
 
   assert.match(read("public/css/ui-controls.css"), /\.qs-toggle:has\(\.is-invalid\) \.qs-toggle-track/);
   assert.match(read("public/css/appearance-drawer.css"), /\.accent-wheel-ring:focus-visible\s*\{[^}]*box-shadow:/);
-  assert.match(read("public/js/views/account/account-view.js"), /renderSwitchHtml\(\{\s*id:\s*"acct-goal-enabled"[^}]*title:/);
-  assert.match(read("public/js/views/account/account-view.js"), /id="acct-goal-q"[^>]*aria-label=/);
+  assert.match(read("public/js/views/account/account-prefs.js"), /renderSwitchHtml\(\{\s*id:\s*"acct-goal-enabled"[^}]*title:/);
+  assert.match(read("public/js/views/account/account-prefs.js"), /id="acct-goal-q"[^>]*aria-label=/);
   assert.match(read("public/js/views/manage/manage-helpers.js"), /renderCheckboxHtml\(\{[^}]*row-chk manage-chk[^}]*ariaLabel:\s*"选中此题"/);
   assert.match(read("public/js/views/todo/todo-inspector.js"), /renderCheckboxHtml\(\{[^}]*js-qti-sub-chk[^}]*ariaLabel:/);
   assert.match(read("public/js/views/users/users-helpers.js"), /renderCheckboxHtml\(\{[^}]*id:\s*"usr-check-all"[^}]*title:\s*"全选当前页"/);

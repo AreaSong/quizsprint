@@ -45,7 +45,7 @@ const buildSearchViewShell = (banks, initialPageSize) => {
   const headHtml = `
     <div class="search-bar-main">
       <div class="search-filter-selects">
-        <select id="search-bank" aria-label="按题库筛选">${buildBankOptionsHtml(banks, "", { includeAllLabel: "全部题库" })}</select>
+        <select id="search-bank" data-searchable="1" aria-label="按题库筛选">${buildBankOptionsHtml(banks, "", { includeAllLabel: "全部题库" })}</select>
         <select id="search-type" aria-label="按题型筛选">
           <option value="">全部题型</option>
           ${Object.entries(TYPE_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}
@@ -53,13 +53,13 @@ const buildSearchViewShell = (banks, initialPageSize) => {
       </div>
       <div class="search-input-wrap">
         <span class="search-input-ico" aria-hidden="true">${iconSvg("search", 15)}</span>
-        <input id="search-input" type="search" placeholder="搜题干、选项、解析（空格多词组合），或粘贴整道题..." autocomplete="off">
+        <input id="search-input" type="search" placeholder="搜题干、选项、解析，或粘贴整道题..." autocomplete="off">
         <kbd id="search-slash-kbd" class="search-kbd-hint" title="按 / 快速聚焦">/</kbd>
         ${renderIconBtnHtml({ id: "search-clear-btn", symbol: "×", title: "清空搜索词 (Esc)", attrs: { hidden: true } })}
+        ${renderIconBtnHtml({ id: "search-paste-btn", icon: "copy", iconSize: 13, title: "粘贴剪贴板并提纯搜题" })}
         <div id="search-hist-pop" class="search-hist-pop" hidden></div>
       </div>
       <div class="search-bar-btns">
-        <button id="search-paste-btn" type="button" class="qs-btn qs-btn--secondary qs-btn--sm" title="读取剪贴板并自动提纯题干搜索">${iconSvg("copy", 13)}<span>粘贴即搜</span></button>
         <button id="search-submit-btn" type="button" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("search", 13)}<span>搜索</span></button>
         <button id="search-ai-btn" type="button" class="qs-btn qs-btn--soft qs-btn--sm">${iconSvg("sparkles", 13)}<span>AI 搜题</span></button>
       </div>

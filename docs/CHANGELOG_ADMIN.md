@@ -7,6 +7,10 @@
 ## [1.0.0-beta.1] - 2026-12-17 01:29:10
 
 ### 公测里程碑与版本阶段体系
+- **[2026-12-22 02:38:00] 全站桌面端架构重塑、独立公共课程目录与刷题/搜题/个人中心精修**：
+  - **独立公共课程目录解耦行政组织**：`db.mjs` 新增 `catalog_nodes` 表及 `subjects.catalog_node_id` / `subjects.visibility` 列；新增 `catalog-store.mjs` 与 `catalog-routes.mjs`（同步 `route-catalog.mjs` 与 `audit-logs-panel.js` 审计动作）；[仅管理] 新增后台「课程与目录」管理面板 `catalog-manage-panel.js`，实现公开广场学院/专业目录与学生行政组织架构彻底解耦及全套 CRUD。
+  - **顶栏、首页、题库广场与后台侧栏重塑**：顶栏收敛为五大前台主入口（`首页 / 题库广场 / 在线刷题 / 搜索试题 / 我的学习`）；新增极简实用型 `home-view.js`（统一搜索 + 零抖动随手试一题 + 4 门精选课程）；`banks-view.js` 升级为三栏可拖拽百分比工作台（统一搜索三栏自动定位、连锁编号与多选批量加入）；`learning-courses-panel.js` 与 `exams-view.js` 在「我的学习」统一承接课程与考试；[仅管理] 管理后台移除「更多」下拉，升级为分组式左侧常驻侧栏（教务与内容 / 组织与学员 / 安全与系统）。
+  - **个人中心、在线刷题、搜题与单源头 UI 组件升级**：`account-view.js` / `account-prefs.js` 重构为全宽四分区工作台；`practice-view.js` / `practice-toolbar.js` / `practice-templates.js` / `practice-exam.js` 精简顶栏、新增刷题区独立字号（`--p-font-scale`）、在练题库过滤、右下角 3×3 模式网格、题目顶栏子筛选、模拟考交卷前隐藏对错并高亮 `.sheet-cell.answered`、交卷成绩融入顶栏并持久化复盘状态、零位移切题与客观题隐藏冗余自评；`search-view.js` / `search-helpers.js` 去内框并修复重复选项前缀、合并多选字母高亮与实验题 JSON 泄露；`dialog.js` / `primitives.js` / `nice-select.js` 统一现代化确认弹窗、无框居中空状态与长列表按需搜索（`>= 25` 项或 `data-searchable="1"`）。
 - **[2026-12-20 21:45:00] [仅管理] 可选五级多校组织架构升级与组织页签工具栏去串台**：
   - [仅管理] `org-store.mjs` 与 `org-picker.js` 将 `ORG_TYPES` 平滑扩展为 `["school", "college", "major", "grade", "class"]`（完全向后兼容 4 级路径与旧 JSON），支持新建学校节点、将学院归属到指定学校及五级 JSON 嵌套树批量建树。
   - [仅管理] `users-view.js` 新增 `syncTabChrome` 按当前子页签动态显隐顶部账号按钮与统计胶囊，消除「组织架构」下双蓝色主按钮打架与信息串台；`org-panel.js`、`org-graph-layout.js`、`org-graph-overlays.js` 同步支持 `school` 层级样式、卡片展示组织代码徽标与更紧凑的工具栏排序。

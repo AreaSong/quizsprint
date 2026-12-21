@@ -39,8 +39,8 @@ const getLinkTargets = (line) => {
 };
 
 const SPA_ROUTES = new Set([
-  "banks", "practice", "exams", "search", "learning", "stats", "ranking",
-  "account", "about", "docs", "manage", "import", "users", "security", "system"
+  "home", "banks", "practice", "exams", "search", "learning", "stats", "ranking",
+  "account", "about", "docs", "legal", "todo", "messages", "manage", "import", "users", "security", "system"
 ]);
 
 const loadManualSlugs = (root) => {

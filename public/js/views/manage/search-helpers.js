@@ -42,8 +42,29 @@ export const toSummaryPlainText = (title) => {
   return hadTable && !base.includes("[含表格]") ? `${base} [含表格]` : base;
 };
 
-export const toAnswerPreviewText = (ansList) => {
-  const raw = ansList.join(" / ");
+const isLabJsonStr = (s) => /^\s*\{[\s\S]*\}\s*$/.test(String(s || "").trim());
+const stripOptPrefix = (opt, idx) => {
+  const letter = LETTERS[idx] || "";
+  const s = String(opt ?? "").trim();
+  return letter ? s.replace(new RegExp(`^${letter}\\s*[.、．:：)）]\\s*`, "i"), "") : s;
+};
+const expandAnsTokens = (ansList) => {
+  const out = new Set();
+  for (const raw of ansList) {
+    const s = String(raw || "").trim();
+    if (!s) continue;
+    out.add(s);
+    const up = s.toUpperCase();
+    if (/^[A-I]{2,}$/.test(up)) for (const ch of up) out.add(ch);
+    else if (/^[A-I]$/.test(up)) out.add(up);
+  }
+  return out;
+};
+
+export const toAnswerPreviewText = (ansList, type = "") => {
+  const list = String(type) === "9" ? ansList.filter((a) => !isLabJsonStr(a)) : ansList;
+  if (!list.length) return String(type) === "9" ? "交互实验" : "";
+  const raw = list.join(" / ");
   const lines = raw.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const firstMeaningful = lines.find((l) => !/^```[a-zA-Z0-9_+-]*$/.test(l)) || "";
   const cleaned = firstMeaningful.replace(/^```[a-zA-Z0-9_+-]*/, "").replace(/[#`*]/g, "").trim();
@@ -92,7 +113,9 @@ export const renderStructuredAnswerHtml = (item, ansList, q) => {
     `).join("")}</div>`;
   }
   if (t === "4" || t === "6" || t === "9") {
-    return `<div class="md-content">${renderRichMarkdown(ansList.join("\n\n"))}</div>`;
+    const clean = t === "9" ? ansList.filter((a) => !isLabJsonStr(a)) : ansList;
+    if (!clean.length) return '<span class="muted-text">交互式画布题，点击「去刷此题」可进行实操演练</span>';
+    return `<div class="md-content">${renderRichMarkdown(clean.join("\n\n"))}</div>`;
   }
   return `<div class="search-ans-inline">${highlightText(ansList.join(" / "), q)}</div>`;
 };
@@ -101,16 +124,17 @@ const isQuestionFavorited = (bankId, qid) => Boolean(getBankPracticeState(bankId
 
 export const renderSearchItemHtml = (item, q, idx, { isAdmin, isLoggedIn, autoOpen, hideBankTag }) => {
   const ansList = (item.answers || []).map((a) => String(a).trim()).filter(Boolean);
-  const ansSet = new Set(ansList);
-  const ansText = ansList.join(" / ");
-  const previewText = toAnswerPreviewText(ansList);
+  const ansSet = expandAnsTokens(ansList);
+  const ansText = (String(item.type) === "9" ? ansList.filter((a) => !isLabJsonStr(a)) : ansList).join(" / ");
+  const previewText = toAnswerPreviewText(ansList, item.type);
   const fav = isLoggedIn && isQuestionFavorited(item.bankId, item.id);
   const t = String(item.type);
   const optsHtml = t === "9"
-    ? `<div class="search-opt"><span>🧪 交互实验：${escapeHtml(describeLabSpec(item))}</span></div>`
+    ? `<div class="search-opt"><span>交互实验：${escapeHtml(describeLabSpec(item))}</span></div>`
     : (t === "3" ? "" : (item.options || []).map((opt, oi) => {
-      const isCorrect = ansSet.has(String(opt).trim()) || ansSet.has(LETTERS[oi]);
-      return `<div class="search-opt ${isCorrect ? "is-correct" : ""}"><span>${LETTERS[oi] || oi + 1}. ${highlightText(opt, q)}</span>${isCorrect ? `<span>${iconSvg("check", 14)}</span>` : ""}</div>`;
+      const cleanOpt = stripOptPrefix(opt, oi);
+      const isCorrect = ansSet.has(String(opt).trim()) || ansSet.has(cleanOpt) || ansSet.has(LETTERS[oi]);
+      return `<div class="search-opt ${isCorrect ? "is-correct" : ""}"><span>${LETTERS[oi] || oi + 1}. ${highlightText(cleanOpt, q)}</span>${isCorrect ? `<span>${iconSvg("check", 14)}</span>` : ""}</div>`;
     }).join(""));
   const inlineAns = ansList.length > 0 && !["4", "6", "7", "8", "9"].includes(t) && !(t === "2" && ansList.length > 1);
 

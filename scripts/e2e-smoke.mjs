@@ -366,16 +366,16 @@ const run = async () => {
     assert.deepEqual(switchedSession, {
       oldResult: "AbortError", newStatus: 403, username: "e2e_stu1", authNotice: "credentials-changed", bankUnlockCleared: true
     });
-    await cdp.evalJs(`location.hash = "#banks"; location.reload();`);
+    await cdp.evalJs(`location.hash = "#exams"; location.reload();`);
 
-    // 4. 学员首页应展示在线考试提醒条，排行页支持学院/班级级联筛选
-    await cdp.waitSelector("#banks-upcoming-exams #banks-go-exams");
-    const stripText = await cdp.evalJs(`document.querySelector("#banks-upcoming-exams").innerText`);
-    assert.ok(stripText.includes("软件24级1班期中测试"));
+    // 4. 学员「我的考试」页应展示已发布考试，排行页支持学院/班级级联筛选
+    await cdp.waitSelector("#ex-list-body [data-eid]");
+    const examListText = await cdp.evalJs(`document.querySelector("#ex-list-body").innerText`);
+    assert.ok(examListText.includes("软件24级1班期中测试"));
 
     await cdp.evalJs(`location.hash = "#ranking"`);
     await cdp.waitSelector(".js-org-lvl");
-    await cdp.evalJs(`location.hash = "#account"`);
+    await cdp.evalJs(`location.hash = "#account?tab=prefs"`);
     await cdp.waitSelector("#acct-open-eggs");
 
     // 4.5 验证偏好设置与 15 枚收藏家彩蛋云端同步：写入云端后清空 localStorage 刷新，应自动恢复主题与「传奇收藏家」

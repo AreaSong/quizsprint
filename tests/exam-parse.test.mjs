@@ -229,9 +229,19 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
   assert.ok(recitePanel.includes('aria-label="重点内容"'));
   assert.equal(recitePanel.includes("ans-rich-label"), false);
   assert.ok(recitePanel.includes("ans-analysis is-inline"));
-  assert.equal(recitePanel.includes("掌握程度自评"), false);
+  assert.equal(recitePanel.includes("掌握程度自评"), true);
   assert.equal(recitePanel.includes("答案与解析"), false);
   assert.equal(recitePanel.includes("btn-jump-note"), false);
+  const objWrongPanel = buildAnswerPanelHtml({
+    q: { id: "q5", type: "0", options: ["选项A", "选项B"], answers: ["A"], analysis: "" },
+    opts: ["选项A", "选项B"],
+    record: { selected: ["B"], correct: false },
+    showAnswerNow: true,
+    bankState: {},
+    examSession: null,
+    reciteMode: false
+  });
+  assert.equal(objWrongPanel.includes("掌握程度自评"), false);
 
   const headHtml = buildQuestionHeadHtml({
     q: { id: "q4", type: "4", chapter: "第一章" },
@@ -373,7 +383,7 @@ test("不定项选择与简答题前端模板及计分逻辑正常", () => {
     reciteMode: false
   });
   assert.ok(choiceWrongPanel.includes("回答错误"));
-  assert.ok(choiceWrongPanel.includes("掌握程度自评"));
+  assert.equal(choiceWrongPanel.includes("掌握程度自评"), false);
 
   const modeBarReciteHtml = buildModeBarHtml({
     bank: { id: "b1", name: "测试题库" },
