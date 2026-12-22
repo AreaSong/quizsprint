@@ -1,69 +1,107 @@
-/* 我的学习 -> 我的课程与题库进度面板 */
-.lc-wrap {
-  padding: 16px var(--qs-pane-px) 24px;
+/* 我的学习 -> 左侧 5 项一级导航 + 右侧主工作台 */
+.learn-ws-frame {
+  display: grid;
+  grid-template-columns: 204px minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+.learn-sidebar {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  padding: 14px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--qs-surface-border);
+  background: var(--surface);
+  overflow-y: auto;
+}
+.learn-side-group { display: flex; flex-direction: column; gap: 3px; }
+.learn-side-group-lbl {
+  padding: 2px 10px 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+.learn-side-nav { display: flex; flex-direction: column; gap: 2px; }
+.learn-side-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8438rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.learn-side-btn:hover { background: var(--surface-soft); color: var(--ink); }
+.learn-side-btn.is-active { background: var(--accent-soft); color: var(--accent-fg); font-weight: 600; }
+.learn-side-ico { display: inline-flex; align-items: center; flex: none; opacity: 0.88; }
+.learn-side-lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.learn-side-badge {
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.learn-side-badge:empty { display: none; }
+.learn-side-btn.is-active .learn-side-badge { color: var(--accent-fg); }
+.learn-ws-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.learn-ws-main > .qs-pane { flex: 1; min-height: 0; }
+.learn-pane-heading { display: inline-flex; align-items: baseline; gap: 10px; min-width: 0; padding: 8px 0; }
+.learn-pane-title { margin: 0; font-size: 0.9688rem; font-weight: 700; color: var(--ink); }
+.learn-pane-sub { font-size: 0.7813rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+@media (max-width: 960px) {
+  .learn-ws-frame { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .learn-sidebar { flex-direction: row; gap: 4px; padding: 8px; overflow-x: auto; overflow-y: hidden; }
+  .learn-side-group { flex-direction: row; align-items: center; gap: 4px; flex: none; }
+  .learn-side-group-lbl { display: none; }
+  .learn-side-nav { flex-direction: row; gap: 4px; }
+  .learn-side-btn { width: auto; height: 32px; padding: 0 10px; flex: none; font-size: 0.8125rem; }
+}
+
+/* 我的学习 -> 我的课程与题库进度面板（无框平铺分组列表） */
+.lc-wrap {
+  padding: 0 0 12px;
+  display: flex;
+  flex-direction: column;
 }
 .lc-empty-wrap { padding: 32px 20px; }
 
-.lc-summary-bar {
+.lc-course-list {
   display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 12px 16px;
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--surface-soft) 50%, var(--surface));
-  flex-wrap: wrap;
+  flex-direction: column;
 }
-.lc-sum-item { display: inline-flex; align-items: baseline; gap: 6px; }
-.lc-sum-item strong {
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-.lc-sum-item span { font-size: 0.78rem; color: var(--muted); }
-.lc-sum-sep { width: 1px; height: 16px; background: var(--line); }
-
-.lc-course-list { display: flex; flex-direction: column; gap: 12px; }
 .lc-course-card {
-  border-radius: 10px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  overflow: hidden;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
 }
+.lc-course-card:last-child { border-bottom: 0; }
 .lc-course-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--surface-soft) 42%, var(--surface));
+  padding: 10px var(--qs-pane-px);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  background: color-mix(in srgb, var(--surface-soft) 36%, transparent);
   flex-wrap: wrap;
 }
-.lc-course-head-left { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.lc-course-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.lc-course-title { margin: 0; font-size: 0.96rem; font-weight: 700; color: var(--ink); }
-.lc-course-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.72rem;
-  color: var(--muted);
-}
-.lc-source-pill {
-  font-size: 0.68rem;
-  font-weight: 600;
-  padding: 1px 7px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--muted);
-}
-.lc-course-path { font-size: 0.75rem; color: var(--muted); }
+.lc-course-head-left { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lc-course-title { margin: 0; font-size: 0.875rem; font-weight: 700; color: var(--ink); }
 .lc-course-head-right { display: flex; align-items: center; gap: 10px; flex: none; }
-.lc-course-stat { font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lc-course-stat { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 .lc-bank-list { display: flex; flex-direction: column; }
 .lc-bank-row {
@@ -71,8 +109,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 12px 16px;
-  border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  padding: 12px var(--qs-pane-px);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 45%, transparent);
   transition: background-color 0.12s ease;
 }
 .lc-bank-row:last-child { border-bottom: 0; }
@@ -107,8 +145,8 @@
 
 .lc-bank-progress-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .lc-progress-track {
-  width: 140px;
-  height: 6px;
+  width: 96px;
+  height: 5px;
   border-radius: 999px;
   background: var(--surface-soft);
   overflow: hidden;

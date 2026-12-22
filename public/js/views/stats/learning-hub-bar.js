@@ -1,6 +1,8 @@
 import { apiRequest, escapeHtml, getCloudUser, LETTERS, TYPE_LABELS } from "../../api.js";
 import { buildHashForRoute } from "../../core/router-helper.js";
 import { shanghaiToday } from "../../core/shanghai-time.js";
+import { iconSvg } from "../../ui/icons.js";
+import { renderPaneHtml } from "../../ui/surfaces.js";
 
 export const LEARNING_TAB_TITLES = { courses: "我的课程", review: "今日待复习", wrong: "错题本", favorite: "收藏夹", tags: "标签题本", notes: "个人笔记" };
 
@@ -41,25 +43,48 @@ export const toPrintableLearningQuestions = (items) => items.map((it) => ({
   answerImages: it.locked ? [] : (it.answerImages || [])
 }));
 
-const TOP_GROUPS = [
-  [
-    { id: "courses", label: "我的课程", attr: 'data-learning-tab="courses"' },
-    { id: "myExams", label: "我的考试", attr: 'data-route="exams"' }
-  ],
-  [
-    { id: "review", label: "今日待复习", attr: 'data-learning-tab="review"', countKey: "review" },
-    { id: "wrong", label: "错题本", attr: 'data-learning-tab="wrong"', countKey: "wrong" },
-    { id: "favorite", label: "收藏夹", attr: 'data-learning-tab="favorite"', countKey: "favorite" },
-    { id: "tags", label: "标签题本", attr: 'data-learning-tab="tags"', countKey: "tagged" },
-    { id: "notes", label: "我的笔记", attr: 'data-learning-tab="notes"', countKey: "notes" }
-  ],
-  [
-    { id: "overview", label: "学情总览", attr: 'data-stats-tab="overview"', extraClass: "stats-tab-btn" },
-    { id: "banks", label: "掌握分析", attr: 'data-stats-tab="banks"', extraClass: "stats-tab-btn" },
-    { id: "exams", label: "考试走势", attr: 'data-stats-tab="exams"', extraClass: "stats-tab-btn" },
-    { id: "ranking", label: "排行榜", attr: 'data-route="ranking"' }
-  ]
+const SIDEBAR_GROUPS = [
+  {
+    title: "学习",
+    items: [
+      { id: "courses", label: "我的课程", icon: "book", attr: 'data-learning-tab="courses"' },
+      { id: "myExams", label: "我的考试", icon: "clock", attr: 'data-route="exams"' }
+    ]
+  },
+  {
+    title: "我的题本",
+    items: [
+      { id: "review", label: "今日待复习", icon: "rotate", attr: 'data-learning-tab="review"', countKey: "review" },
+      { id: "wrong", label: "错题本", icon: "alert", attr: 'data-learning-tab="wrong"', countKey: "wrong" },
+      { id: "favorite", label: "收藏夹", icon: "star", attr: 'data-learning-tab="favorite"', countKey: "favorite" },
+      { id: "tags", label: "标签题本", icon: "list", attr: 'data-learning-tab="tags"', countKey: "tagged" },
+      { id: "notes", label: "我的笔记", icon: "note", attr: 'data-learning-tab="notes"', countKey: "notes" }
+    ]
+  },
+  {
+    title: "学情与榜单",
+    items: [
+      { id: "overview", label: "学情总览", icon: "chart", attr: 'data-stats-tab="overview"', extraClass: "stats-tab-btn" },
+      { id: "banks", label: "掌握分析", icon: "layers", attr: 'data-stats-tab="banks"', extraClass: "stats-tab-btn" },
+      { id: "exams", label: "考试走势", icon: "sliders", attr: 'data-stats-tab="exams"', extraClass: "stats-tab-btn" },
+      { id: "ranking", label: "排行榜", icon: "trophy", attr: 'data-route="ranking"' }
+    ]
+  }
 ];
+
+const PAGE_TITLES = {
+  courses: "我的课程",
+  myExams: "我的考试",
+  review: "今日待复习",
+  wrong: "错题本",
+  favorite: "收藏夹",
+  tags: "标签题本",
+  notes: "我的笔记",
+  overview: "学情总览",
+  banks: "掌握分析",
+  exams: "考试走势",
+  ranking: "排行榜"
+};
 
 let cachedCounts = { userId: "", ts: 0, counts: null };
 
@@ -83,33 +108,70 @@ export const getLearningCountsCache = (userId) => {
   return cachedCounts.counts;
 };
 
-/** 渲染「学习中心」统一单行下划线主导航条（3｜3｜1 结构：个人学情 / 我的题单 / 全班榜单） */
-export const renderLearningHubBarHtml = (activeKey = "overview", counts = null) => {
+/** 渲染「我的学习」统一左侧 204px 三组直达导航（与个人中心、管理后台共享同一工作台规范） */
+export const renderLearningSidebarHtml = (activeKey = "courses", counts = null) => {
   const normalizedKey = activeKey === "types" ? "banks" : activeKey;
   const user = getCloudUser();
   const effectiveCounts = counts || getLearningCountsCache(user?.id);
-  const groupsHtml = TOP_GROUPS.map((group) =>
-    group.map((item) => {
-      const cnt = item.countKey && effectiveCounts && typeof effectiveCounts[item.countKey] === "number"
-        ? effectiveCounts[item.countKey]
-        : null;
-      const isAct = normalizedKey === item.id;
-      return `
-        <button type="button" class="learn-top-tab ${item.extraClass || ""} ${isAct ? "is-active active" : ""}" ${item.attr} ${isAct ? 'aria-current="page"' : ""}>
-          <span>${item.label}</span>
-          ${item.countKey ? `<span class="learn-top-cnt" data-rail-cnt="${item.countKey}">${cnt !== null && cnt > 0 ? cnt : ""}</span>` : ""}
-        </button>
-      `;
-    }).join("")
-  ).join('<span class="learn-top-sep" aria-hidden="true"></span>');
-
-  return `<nav class="learn-top-tabs" aria-label="学习中心导航">${groupsHtml}</nav>`;
+  return SIDEBAR_GROUPS.map((group) => `
+    <div class="learn-side-group">
+      <div class="learn-side-group-lbl">${group.title}</div>
+      <nav class="learn-side-nav" aria-label="${group.title}">
+        ${group.items.map((item) => {
+          const isAct = normalizedKey === item.id;
+          const cnt = item.countKey && effectiveCounts && typeof effectiveCounts[item.countKey] === "number"
+            ? effectiveCounts[item.countKey]
+            : null;
+          return `
+            <button type="button" class="learn-side-btn ${item.extraClass || ""} ${isAct ? "is-active" : ""}" ${item.attr} ${isAct ? 'aria-current="page"' : ""}>
+              <span class="learn-side-ico" aria-hidden="true">${iconSvg(item.icon, 15)}</span>
+              <span class="learn-side-lbl">${item.label}</span>
+              ${item.countKey ? `<span class="learn-side-badge" data-rail-cnt="${item.countKey}">${cnt !== null && cnt > 0 ? cnt : ""}</span>` : ""}
+            </button>
+          `;
+        }).join("")}
+      </nav>
+    </div>
+  `).join("");
 };
 
-/** 构建学习中心统一顶栏（左侧 8 项单行下划线主导航 + 右侧当前页操作区） */
+/** 渲染右侧内容区顶栏左侧：单层简洁标题（不再叠二级 Tab） */
+export const renderLearningHubBarHtml = (activeKey = "overview") => {
+  const normalizedKey = activeKey === "types" ? "banks" : activeKey;
+  return `
+    <div class="learn-pane-heading">
+      <h2 class="learn-pane-title">${PAGE_TITLES[normalizedKey] || "我的学习"}</h2>
+      ${normalizedKey === "courses" ? '<span id="learn-courses-summary" class="learn-pane-sub"></span>' : ""}
+    </div>
+  `;
+};
+
+/** 构建学习中心右侧主面板顶栏 */
 export const renderLearningTopHeadHtml = ({ activeKey = "overview", counts = null, rightHtml = "", navSlotId = "learn-hub-slot" } = {}) => `
   <div id="${navSlotId}" class="learn-top-nav-slot">${renderLearningHubBarHtml(activeKey, counts)}</div>
   ${rightHtml ? `<div class="learn-top-right">${rightHtml}</div>` : ""}
+`;
+
+/** 统一包装「左侧 5 项一级导航 + 右侧主面板」学习工作台骨架 */
+export const renderLearningWorkspaceHtml = ({
+  activeKey = "courses", counts = null, paneClass = "", headHtml = "",
+  bodyClass = "", bodyHtml = "", footId = "", footHtml = "", extraHtml = ""
+} = {}) => `
+  <div class="view-frame learn-ws-frame">
+    <aside id="learn-sidebar-slot" class="learn-sidebar" aria-label="我的学习导航">${renderLearningSidebarHtml(activeKey, counts)}</aside>
+    <div class="learn-ws-main">
+      ${renderPaneHtml({
+        className: paneClass,
+        headClass: "learn-pane-head",
+        headHtml,
+        bodyClass,
+        bodyHtml,
+        footId,
+        footHtml
+      })}
+    </div>
+  </div>
+  ${extraHtml}
 `;
 
 /** 同步当前子页签到 URL Hash（不触发 hashchange 重载，刷新或分享链接可精准留在当前子页） */
@@ -161,10 +223,11 @@ export const hydrateLearningRailCounts = async (container, signal) => {
     const res = await apiRequest("/api/user/learning-items", { silent: true });
     if (signal?.aborted || !res?.counts) return;
     setLearningCountsCache(user.id, res.counts);
-    ["review", "wrong", "favorite", "notes"].forEach((k) => {
-      const el = container.querySelector(`[data-rail-cnt="${k}"]`);
-      const v = Number(res.counts[k] || 0);
-      if (el) el.textContent = v > 0 ? String(v) : "";
+    ["review", "wrong", "favorite", "tagged", "notes"].forEach((k) => {
+      container.querySelectorAll(`[data-rail-cnt="${k}"]`).forEach((el) => {
+        const v = Number(res.counts[k] || 0);
+        el.textContent = v > 0 ? String(v) : "";
+      });
     });
   } catch { /* 静默忽略计数预热失败 */ }
 };

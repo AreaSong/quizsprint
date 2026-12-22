@@ -16,22 +16,22 @@ import { renderPaneHtml } from "../../ui/surfaces.js";
 import {
   formatFullQuestionCopyText, highlightText, renderStructuredAnswerHtml, toSummaryPlainText
 } from "../manage/search-helpers.js";
-import { downloadLearningMarkdown, LEARNING_TAB_TITLES as TAB_TITLES, renderLearningHubBarHtml, renderLearningTagBarHtml, renderLearningTopHeadHtml, setLearningCountsCache, syncLearningUrlTab, syncTagsIntoLearningData, toPrintableLearningQuestions as toPrintableQuestions } from "./learning-hub-bar.js";
-import { handleLearningCoursesClick, renderLearningCoursesActionsHtml, renderLearningCoursesPanelHtml } from "./learning-courses-panel.js";
+import { downloadLearningMarkdown, LEARNING_TAB_TITLES as TAB_TITLES, renderLearningHubBarHtml, renderLearningSidebarHtml, renderLearningTagBarHtml, renderLearningTopHeadHtml, renderLearningWorkspaceHtml, setLearningCountsCache, syncLearningUrlTab, syncTagsIntoLearningData, toPrintableLearningQuestions as toPrintableQuestions } from "./learning-hub-bar.js";
+import { getLearningCoursesSummaryText, handleLearningCoursesClick, renderLearningCoursesActionsHtml, renderLearningCoursesPanelHtml } from "./learning-courses-panel.js";
 import { openQuestionTagsModal, renderQuestionTagChipsHtml } from "../practice/practice-tags.js";
 
 const itemKey = (it) => `${it.bankId}\0${it.questionId}`;
 const shortTypeLabel = (type) => (TYPE_LABELS[type] || "其他").replace("选择题", "").replace("交互实验题", "实验题");
 
-const renderGuestHtml = (activeTab = "courses") => `<div class="view-frame">${renderPaneHtml({
-  headClass: "learn-pane-head",
+const renderGuestHtml = (activeTab = "courses") => renderLearningWorkspaceHtml({
+  activeKey: activeTab,
   headHtml: renderLearningTopHeadHtml({ activeKey: activeTab }),
   bodyHtml: renderEmptyStateHtml({
     icon: "book", title: "登录后查看「我的学习」",
     desc: "汇总你加入的课程、在线考试、错题本、收藏夹与个人笔记，随时继续复习。",
     actionHtml: '<button type="button" id="learn-go-login" class="qs-btn qs-btn--primary qs-btn--sm">立即登录</button>'
   })
-})}</div>`;
+});
 
 const renderExpandedBodyHtml = (item, tab, keyword) => {
   const key = itemKey(item);
@@ -248,19 +248,16 @@ export const renderLearningView = async (container, ctx = {}) => {
       <div id="learn-tagbar-slot"></div>
       <div id="learn-list-slot"></div>
     `;
-    container.innerHTML = `
-      <div class="view-frame">
-        ${renderPaneHtml({
-          headClass: "learn-pane-head",
-          headHtml,
-          bodyClass: "qs-pane-body--flush",
-          bodyHtml,
-          footId: "learn-batch-slot",
-          footHtml: ""
-        })}
-      </div>
-    `;
-    container.querySelector("#learn-hub-slot")?.addEventListener("click", (e) => {
+    container.innerHTML = renderLearningWorkspaceHtml({
+      activeKey: activeTab,
+      counts: data.counts,
+      headHtml,
+      bodyClass: "qs-pane-body--flush",
+      bodyHtml,
+      footId: "learn-batch-slot",
+      footHtml: ""
+    });
+    container.querySelector(".learn-ws-frame")?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-learning-tab]");
       if (!btn) return;
       e.stopPropagation();
@@ -440,6 +437,8 @@ export const renderLearningView = async (container, ctx = {}) => {
 
   const renderDynamicSlots = () => {
     setLearningCountsCache(user.id, data.counts);
+    const sideSlot = container.querySelector("#learn-sidebar-slot");
+    if (sideSlot) sideSlot.innerHTML = renderLearningSidebarHtml(activeTab, data.counts);
     const hubSlot = container.querySelector("#learn-hub-slot");
     if (hubSlot) hubSlot.innerHTML = renderLearningHubBarHtml(activeTab, data.counts);
     const subbarEl = container.querySelector(".learn-subbar");
@@ -449,6 +448,8 @@ export const renderLearningView = async (container, ctx = {}) => {
       if (subbarEl) subbarEl.hidden = true;
       if (tagSlot) tagSlot.innerHTML = "";
       if (footEl) { footEl.hidden = true; footEl.innerHTML = ""; }
+      const sumEl = container.querySelector("#learn-courses-summary");
+      if (sumEl) sumEl.textContent = getLearningCoursesSummaryText(ctx);
       container.querySelector("#learn-actions-slot").innerHTML = renderLearningCoursesActionsHtml();
       container.querySelector("#learn-list-slot").innerHTML = renderLearningCoursesPanelHtml(ctx);
       return;

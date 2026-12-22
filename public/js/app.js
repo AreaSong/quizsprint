@@ -24,6 +24,16 @@ import { startSessionHeartbeat } from "./core/session-heartbeat.js";
 import { buildRouteSkeletonParams, clearBootDatasetAttrs, fetchBootstrapPayload, hydrateBootstrapState, maybeAutoResumeActiveExam, saveShellBootHint, scheduleIdleTask } from "./core/bootstrap-client.js";
 
 let routeRenderSeq = 0;
+const navHistory = [];
+let currentTrackedHash = "";
+let poppingHistory = false;
+const topBackBtn = document.getElementById("top-back-btn");
+const syncTopBackBtn = () => {
+  if (!topBackBtn) return;
+  const canBack = navHistory.length > 0;
+  topBackBtn.disabled = !canBack;
+  topBackBtn.title = canBack ? "返回上一页" : "暂无上一页记录";
+};
 
 const appMain = document.getElementById("app-main");
 const topAdminBtn = document.getElementById("top-admin-btn");
@@ -148,6 +158,14 @@ const setFocusMode = (enabled, label = "", backRoute = "banks") => {
 const syncShellMode = (nextRoute, params = {}) => {
   const loggedIn = Boolean(appState.isAdmin || getCloudUser());
   syncTopbarNavigation({ loggedIn, route: nextRoute, siteInfo: appState.siteInfo, isAdmin: appState.isAdmin });
+  const curHash = location.hash || buildHashForRoute(nextRoute, params);
+  if (!poppingHistory && currentTrackedHash && currentTrackedHash !== curHash) {
+    navHistory.push(currentTrackedHash);
+    if (navHistory.length > 30) navHistory.shift();
+  }
+  poppingHistory = false;
+  currentTrackedHash = curHash;
+  syncTopBackBtn();
   const inAdminShell = Boolean(appState.canAccessAdmin && ADMIN_ROUTES.has(nextRoute));
   document.body.classList.toggle("qs-admin-shell", inAdminShell);
   if (adminSidebar) adminSidebar.hidden = !inAdminShell;
@@ -162,7 +180,7 @@ const syncShellMode = (nextRoute, params = {}) => {
       routeParams: params
     });
   }
-  if (topAdminBtn) topAdminBtn.classList.toggle("active", ADMIN_ROUTES.has(nextRoute));
+  if (topAdminBtn) topAdminBtn.classList.toggle("active", inAdminShell);
   if (nextRoute === "exams" && params.examId && loggedIn) setFocusMode(true, "在线考场", "exams");
   else setFocusMode(false);
 };
@@ -357,6 +375,15 @@ const openDiagnosticsLazy = () => { void import("./features/shell/diagnostics.js
 const closeUserDropdown = () => { userDropdownOpen = false; animateOutAndHide(document.getElementById("user-dropdown"), { timeoutMs: 120 }); };
 
 document.addEventListener("click", (e) => {
+  if (e.target.closest("#top-back-btn")) {
+    const prevHash = navHistory.pop();
+    if (!prevHash) return;
+    closeUserDropdown(); closeAppearanceDrawer(appearanceMenu);
+    poppingHistory = true;
+    syncTopBackBtn();
+    const { route: prevR, params: prevP } = parseHashLocation(prevHash, VALID_ROUTES);
+    return navigate(prevR, prevP);
+  }
   const stabBtn = e.target.closest("[data-stats-tab]");
   if (stabBtn) { closeUserDropdown(); return navigate("stats", { tab: stabBtn.dataset.statsTab }); }
   const ltabBtn = e.target.closest("[data-learning-tab]");

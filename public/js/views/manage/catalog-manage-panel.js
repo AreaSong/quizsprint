@@ -191,9 +191,8 @@ export const renderCatalogManagePanel = async (container, ctx, { signal, onSwitc
         ${renderPaneHtml({
           headClass: "cat-mgr-pane-head",
           headHtml: `
-            <div class="cat-mgr-tabs">
-              <button type="button" class="learn-top-tab" id="cat-back-questions">试题管理</button>
-              <button type="button" class="learn-top-tab is-active" aria-current="page">课程与目录</button>
+            <div class="learn-pane-heading">
+              <h2 class="learn-pane-title">课程与目录</h2>
             </div>
             <div class="row-gap" style="gap:8px;">
               <button type="button" id="cat-add-root" class="qs-btn qs-btn--secondary qs-btn--sm">${iconSvg("plus", 13)}<span>新建一级分类</span></button>

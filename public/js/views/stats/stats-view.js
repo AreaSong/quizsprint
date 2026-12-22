@@ -4,7 +4,7 @@ import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { triggerOneShotAnimation } from "../../ui/motion.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
-import { hydrateLearningRailCounts, renderLearningTopHeadHtml, syncLearningUrlTab } from "./learning-hub-bar.js";
+import { hydrateLearningRailCounts, renderLearningTopHeadHtml, renderLearningWorkspaceHtml, syncLearningUrlTab } from "./learning-hub-bar.js";
 import { openMySubmissionsModal } from "../exams/exam-submissions-modal.js";
 import {
   formatDaySummary,
@@ -182,16 +182,12 @@ export const renderStatsView = async (container, ctx = {}) => {
           : "")
     ) : "";
     const headHtml = renderLearningTopHeadHtml({ activeKey: activeTab, rightHtml, navSlotId: "learn-rail-slot" });
-    container.innerHTML = `
-      <div class="view-frame">
-        ${renderPaneHtml({
-          headClass: "learn-pane-head",
-          headHtml,
-          bodyHtml: renderTabBody(slice, activeIdx)
-        })}
-      </div>
-      <div id="stats-modal" class="modal-backdrop" hidden></div>
-    `;
+    container.innerHTML = renderLearningWorkspaceHtml({
+      activeKey: activeTab,
+      headHtml,
+      bodyHtml: renderTabBody(slice, activeIdx),
+      extraHtml: '<div id="stats-modal" class="modal-backdrop" hidden></div>'
+    });
     bindPageEvents(slice);
     if (preserveScroll && prevScroll > 0) {
       const vs = container.querySelector(".qs-pane-body");
@@ -280,7 +276,7 @@ export const renderStatsView = async (container, ctx = {}) => {
 
   const bindPageEvents = (slice) => {
     const modal = container.querySelector("#stats-modal");
-    container.querySelector("#learn-rail-slot")?.addEventListener("click", (e) => {
+    container.querySelector(".learn-ws-frame")?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-stats-tab]");
       if (!btn) return;
       e.stopPropagation();

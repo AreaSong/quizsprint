@@ -8,7 +8,7 @@ import { mountCascadeOrgFilter } from "../../ui/org-picker.js";
 import { renderAvatarCircle } from "../../features/shell/site-shell.js";
 import { renderEmptyStateHtml, renderSegmentedHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
-import { hydrateLearningRailCounts, renderLearningTopHeadHtml, syncLearningUrlTab } from "./learning-hub-bar.js";
+import { hydrateLearningRailCounts, renderLearningTopHeadHtml, renderLearningWorkspaceHtml, syncLearningUrlTab } from "./learning-hub-bar.js";
 import { formatDuration } from "./stats-charts.js";
 import { renderHotWrongSectionHtml } from "./stats-tabs.js";
 
@@ -386,16 +386,12 @@ export const renderRankingView = async (container, ctx = {}) => {
       </div>
     </div>
   `;
-  container.innerHTML = `
-    <div class="view-frame">
-      ${renderPaneHtml({
-        headClass: "learn-pane-head",
-        headHtml,
-        bodyClass: "qs-pane-body--flush",
-        bodyHtml: `${filterBarHtml}<div id="rank-strip-slot"></div><div id="rank-table-slot"></div>`
-      })}
-    </div>
-  `;
+  container.innerHTML = renderLearningWorkspaceHtml({
+    activeKey: "ranking",
+    headHtml,
+    bodyClass: "qs-pane-body--flush",
+    bodyHtml: `${filterBarHtml}<div id="rank-strip-slot"></div><div id="rank-table-slot"></div>`
+  });
 
   updateBodyOnly();
   hydrateLearningRailCounts(container, signal);

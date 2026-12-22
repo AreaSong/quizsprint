@@ -7,7 +7,7 @@ import { iconSvg } from "../../ui/icons.js";
 import { bindActionMenus, renderActionMenuHtml } from "../../ui/menu.js";
 import { renderEmptyStateHtml, renderSegmentedHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
-import { hydrateLearningRailCounts, renderLearningTopHeadHtml } from "../stats/learning-hub-bar.js";
+import { hydrateLearningRailCounts, renderLearningTopHeadHtml, renderLearningWorkspaceHtml } from "../stats/learning-hub-bar.js";
 import { openCreateExamModal, openEditExamModal, openMySubmissionsModal, openSubmissionsModal } from "./exam-modals.js";
 import { openWatermarkRevealDialog } from "./watermark-scanner-modal.js";
 import { cleanupActiveExamRoom, renderExamRoom } from "./exam-room-view.js";
@@ -214,18 +214,14 @@ export const renderExamsView = async (container, ctx) => {
     <div id="ex-list-body" class="ex-list-scroll-body"></div>
   `;
 
-  container.innerHTML = `
-    <div class="view-frame">
-      ${renderPaneHtml({
-        className: "exams-main-pane",
-        headClass: "learn-pane-head",
-        headHtml,
-        bodyClass: "qs-pane-body--flush",
-        bodyHtml: subbarHtml
-      })}
-    </div>
-    <div id="ex-modal" class="modal-backdrop" hidden></div>
-  `;
+  container.innerHTML = renderLearningWorkspaceHtml({
+    activeKey: "myExams",
+    paneClass: "exams-main-pane",
+    headHtml,
+    bodyClass: "qs-pane-body--flush",
+    bodyHtml: subbarHtml,
+    extraHtml: '<div id="ex-modal" class="modal-backdrop" hidden></div>'
+  });
   void hydrateLearningRailCounts(container, signal);
 
   const renderExamList = () => {
