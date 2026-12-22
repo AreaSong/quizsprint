@@ -10,6 +10,7 @@ import {
 import { resolveEffectiveTheme } from "../../features/appearance/appearance.js";
 import { findThemeMeta, FONT_SCALES } from "../../features/appearance/theme-presets.js";
 import { getEggSnapshot, openEasterCatalogModal } from "../../features/easter/easter-catalog.js";
+import { syncUpdateRedDots } from "../../features/shell/update-notice.js";
 import { renderSegmentedHtml, renderSwitchHtml } from "../../ui/index.js";
 
 const EGG_MODES = [["full", "完整"], ["visual", "静默"], ["off", "关闭"]];
@@ -87,9 +88,17 @@ export const renderPrefsTabHtml = (user, ctx = {}) => {
         </div>
       </div>
       ${renderSwitchHtml({
+        id: "acct-update-dot",
+        label: "系统更新红点提示",
+        desc: "默认关闭；开启后，有新版本或题库更新时在页脚版本号旁显示红点提醒。",
+        checked: Boolean(s.showUpdateDot),
+        variant: "row",
+        className: "acct-pref-row"
+      })}
+      ${renderSwitchHtml({
         id: "acct-auto-updates",
         label: "有版本或题目更新时自动弹出提示",
-        desc: "默认关闭（仅页脚版本号红点提醒）；开启后有新内容会自动弹窗。",
+        desc: "默认关闭；开启后，有新版本或题库更新时自动弹出更新公告。",
         checked: Boolean(s.autoPopupUpdates),
         variant: "row",
         className: "acct-pref-row"
@@ -196,6 +205,11 @@ export const bindPrefsTab = (container, ctx, signal, preloadedGoal, onGoalSaved)
   container.querySelector("#acct-open-appearance")?.addEventListener("click", (e) => { e.stopPropagation(); ctx.onToggleTheme?.(); }, { signal });
   container.querySelector("#acct-auto-next")?.addEventListener("change", (e) => patchSetting({ autoNext: Boolean(e.target.checked) }, e.target.checked ? "已开启答对自动下一题" : "已关闭答对自动下一题"), { signal });
   container.querySelector("#acct-shuffle-opts")?.addEventListener("change", (e) => patchSetting({ shuffleOptions: Boolean(e.target.checked) }, e.target.checked ? "已开启默认乱序选项" : "已关闭默认乱序选项"), { signal });
+  container.querySelector("#acct-update-dot")?.addEventListener("change", (e) => {
+    const on = Boolean(e.target.checked);
+    patchSetting({ showUpdateDot: on }, on ? "已开启系统更新红点提示" : "已关闭系统更新红点提示");
+    syncUpdateRedDots();
+  }, { signal });
   container.querySelector("#acct-auto-updates")?.addEventListener("change", (e) => patchSetting({ autoPopupUpdates: Boolean(e.target.checked) }, e.target.checked ? "已开启自动更新提示" : "已关闭自动更新提示"), { signal });
   container.querySelector("#acct-hide")?.addEventListener("change", async (e) => {
     const next = Boolean(e.target.checked);

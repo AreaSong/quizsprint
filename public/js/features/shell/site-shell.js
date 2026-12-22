@@ -174,8 +174,8 @@ export const applySiteInfo = (info, isAdmin, { preloadedUnread } = {}) => {
   } else if (msgPopoverMod) {
     msgPopoverMod.syncTopMessageBell(info);
   } else {
-    const msgBtn = document.getElementById("top-msg-btn");
-    if (msgBtn) msgBtn.hidden = true;
+    const msgBadge = document.getElementById("top-msg-badge");
+    if (msgBadge) msgBadge.hidden = true;
   }
 };
 

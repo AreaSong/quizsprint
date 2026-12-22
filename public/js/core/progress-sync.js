@@ -87,6 +87,7 @@ export const getGlobalSettings = () => {
     wrongClearStreak: 1,
     eggMode: "full",
     autoPopupUpdates: false,
+    showUpdateDot: false,
     reducedMotion: false
   });
   if (!s.theme) s.theme = s.eyeCare ? "paper" : "light";
@@ -97,6 +98,7 @@ export const getGlobalSettings = () => {
   if (!s.eggMode) s.eggMode = "full";
   else if (s.eggMode === "quiet") s.eggMode = "visual";
   s.autoPopupUpdates = Boolean(s.autoPopupUpdates);
+  s.showUpdateDot = Boolean(s.showUpdateDot);
   s.reducedMotion = Boolean(s.reducedMotion);
   s.joinedBankIds = Array.isArray(s.joinedBankIds) ? s.joinedBankIds.filter((id) => typeof id === "string" && id.trim()) : [];
   if (s.showAnalysis === undefined) s.showAnalysis = true;

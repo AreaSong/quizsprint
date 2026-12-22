@@ -269,25 +269,37 @@
   .qs-admin-shell .app-main { padding-left: 14px; }
 }
 #top-admin-btn {
-  width: 54px;
-  min-width: 54px;
-  height: 30px;
+  width: 56px;
+  min-width: 56px;
+  height: 34px;
   padding: 0;
+  border-radius: 9px;
   justify-content: center;
-  margin-right: 4px;
+  margin-right: 0;
   box-sizing: border-box;
   flex: none;
 }
 .topbar-back-btn {
-  width: 30px;
-  min-width: 30px;
-  height: 30px;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
   padding: 0;
-  margin-right: 4px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-soft);
+  color: var(--ink);
+  border-radius: 9px;
+  margin-right: 0;
   flex: none;
 }
+.topbar-back-btn:hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--line-strong));
+  background: var(--surface-hover);
+}
 .topbar-back-btn:disabled {
-  opacity: 0.32;
+  opacity: 0.42;
+  border-color: var(--line);
+  background: transparent;
+  color: var(--muted);
   cursor: default;
   pointer-events: none;
 }

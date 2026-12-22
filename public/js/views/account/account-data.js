@@ -11,6 +11,7 @@ import {
 } from "../../api.js";
 import { sessionRemovePrefix } from "../../core/storage.js";
 import { applyAppearance } from "../../features/appearance/appearance.js";
+import { syncUpdateRedDots } from "../../features/shell/update-notice.js";
 import { exportMyProgressJson, triggerImportMyProgress } from "../../features/shell/site-shell.js";
 import { renderSwitchHtml } from "../../ui/controls.js";
 import { bindModalBackdropClose, openConfirmDialog, openStaticModal } from "../../ui/dialog.js";
@@ -269,9 +270,11 @@ export const bindDataTab = (container, ctx, signal) => {
       wrongClearStreak: 1,
       eggMode: "full",
       autoPopupUpdates: false,
+      showUpdateDot: false,
       reducedMotion: false
     });
     applyAppearance(false);
+    syncUpdateRedDots();
     showToast("已恢复默认偏好设置", "ok");
   }, { signal });
 };

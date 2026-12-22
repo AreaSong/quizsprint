@@ -258,7 +258,7 @@ export const openChangelogModal = async (info, isAdmin = false, { audience = "ad
     const s = getGlobalSettings();
     s.autoPopupUpdates = Boolean(e.target.checked);
     saveGlobalSettings(s);
-    showToast(s.autoPopupUpdates ? "已开启：有新更新时将自动弹出提示" : "已关闭：有新更新时仅显示红点提醒", "ok");
+    showToast(s.autoPopupUpdates ? "已开启：有新更新时将自动弹出提示" : "已关闭：不再自动弹出更新公告", "ok");
   }, { signal: modalSig });
 
   window.addEventListener("keydown", (e) => {

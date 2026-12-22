@@ -3,7 +3,7 @@ import { applyServerEggsSnapshot, clearCloudEggsOnLogout, readEggStore } from ".
 
 const PREF_SYNC_KEYS = [
   "theme", "accent", "customHue", "customSat", "ambient", "fontScale", "density", "eggMode", "reducedMotion",
-  "autoPopupUpdates", "reciteMode", "reciteMask", "showAnalysis", "autoNext", "shuffleOptions", "strategy",
+  "autoPopupUpdates", "showUpdateDot", "reciteMode", "reciteMask", "showAnalysis", "autoNext", "shuffleOptions", "strategy",
   "wrongClearStreak", "immersive", "asideCollapsed", "notesCollapsed", "asideWidth", "notesWidth", "joinedBankIds", "squareLeftPct", "squareMidPct"
 ];
 

@@ -31,8 +31,8 @@
 .topbar-admin-btn { padding: 0 11px; color: var(--muted); }
 .topbar-admin-btn:hover { border-color: var(--line-strong); color: var(--ink); background: var(--surface-soft); }
 .topbar-admin-btn.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-fg); }
-.appearance-trigger { padding: 0 11px 0 8px; }
-.appearance-trigger:hover { border-color: var(--accent); background: var(--surface-soft); }
+.appearance-trigger { width: 34px; height: 34px; padding: 0; border-color: transparent; background: transparent; border-radius: 9px; justify-content: center; color: var(--muted); }
+.appearance-trigger:hover { border-color: transparent; background: var(--surface-soft); color: var(--ink); }
 
 /* 轻盈外观浮窗（自适应内容高度，无全屏遮罩，方便实时预览全站配色） */
 .appearance-popover {
@@ -274,7 +274,12 @@
 
 /* 未读更新红点、更新弹窗开关与头像展示 */
 .has-unread-dot { position: relative; }
-#app-version-btn.has-unread-dot { padding-right: 15px; }
+#app-version-btn.has-unread-dot::after {
+  top: 2px;
+  right: -8px;
+  width: 6px;
+  height: 6px;
+}
 .has-unread-dot::after {
   content: "";
   position: absolute;

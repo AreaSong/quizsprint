@@ -59,12 +59,10 @@ export const renderTopbarUserMenu = ({
   const user = getCloudUser();
   const loggedIn = Boolean(user || appState.isAdmin);
   const hasAiKey = Boolean(getLocalAiConfig().apiKey);
-  const adminSep = document.getElementById("topbar-admin-sep");
   if (topAdminBtn) {
     topAdminBtn.hidden = !appState.canAccessAdmin;
     topAdminBtn.dataset.route = appState.isAdmin ? "manage" : "users";
   }
-  if (adminSep) adminSep.hidden = !appState.canAccessAdmin;
 
   if (!loggedIn) {
     userMenuWrap.innerHTML = `<button type="button" id="user-login-btn" class="btn primary tiny topbar-login-btn">登录 / 注册</button>`;
@@ -77,7 +75,7 @@ export const renderTopbarUserMenu = ({
   const roleLabel = appState.isAdmin ? "超级管理员" : (appState.isOrgManager ? "分级管理员" : (appState.isSubjectManager ? "学科管理员" : "注册学员"));
   const canAi = appState.isAdmin || getFeaturePolicy().allowUserAi !== false;
   userMenuWrap.innerHTML = `
-    <button type="button" id="user-avatar-btn" class="avatar-btn">
+    <button type="button" id="user-avatar-btn" class="avatar-btn" title="${escapeHtml(displayName)}">
       ${renderAvatarCircle(user, { fallbackName: displayName })}
       <span class="avatar-name">${escapeHtml(displayName)}</span>
       <span class="muted-text">▾</span>

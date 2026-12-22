@@ -223,7 +223,7 @@ export const syncTopMessageBell = (siteInfo = null, { preloadedUnread = null } =
   const btn = document.getElementById("top-msg-btn");
   if (!btn) return;
   const user = getCloudUser();
-  btn.hidden = !user;
+  btn.hidden = false;
   if (!user) {
     closePanel();
     cachedItems = [];
@@ -236,6 +236,7 @@ export const syncTopMessageBell = (siteInfo = null, { preloadedUnread = null } =
   if (!bound) {
     bound = true;
     btn.addEventListener("click", (e) => {
+      if (!getCloudUser()) return;
       e.stopPropagation();
       openPanel(btn);
     });

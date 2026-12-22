@@ -72,7 +72,8 @@ const canShowUpdatesFor = (siteInfo, user) => {
 export const syncUpdateRedDots = (siteInfo = cachedSiteInfo, user = cachedUser) => {
   if (siteInfo) cachedSiteInfo = siteInfo;
   if (user !== undefined) cachedUser = user;
-  const count = canShowUpdatesFor(cachedSiteInfo, cachedUser)
+  const dotEnabled = Boolean(getGlobalSettings().showUpdateDot);
+  const count = dotEnabled && canShowUpdatesFor(cachedSiteInfo, cachedUser)
     ? getUnreadUpdates(cachedSiteInfo, cachedUser).length
     : 0;
   const hasUnread = count > 0;

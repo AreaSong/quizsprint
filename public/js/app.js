@@ -375,6 +375,11 @@ const openDiagnosticsLazy = () => { void import("./features/shell/diagnostics.js
 const closeUserDropdown = () => { userDropdownOpen = false; animateOutAndHide(document.getElementById("user-dropdown"), { timeoutMs: 120 }); };
 
 document.addEventListener("click", (e) => {
+  if (e.target.closest("#top-msg-btn") && !getCloudUser()) {
+    e.stopPropagation();
+    showToast("请先登录账号查看站内消息", "info");
+    return openAccountModal(false);
+  }
   if (e.target.closest("#top-back-btn")) {
     const prevHash = navHistory.pop();
     if (!prevHash) return;
