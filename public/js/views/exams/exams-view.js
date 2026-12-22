@@ -192,7 +192,10 @@ export const renderExamsView = async (container, ctx) => {
     ${canCreate ? `<button type="button" id="ex-wm-reveal-btn" class="qs-btn qs-btn--ghost qs-btn--sm" title="上传或粘贴任意考场截图（含极小空白截图），自动扫描解码隐藏的账号、主机与时间">${iconSvg("eye", 14)}<span>暗水印扫描</span></button>` : ""}
     ${canCreate ? `<button type="button" id="ex-create-btn" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("plus", 14)}<span>发起新考试</span></button>` : ""}
   `;
-  const headHtml = renderLearningTopHeadHtml({ activeKey: "myExams", rightHtml: rightActionsHtml, navSlotId: "ex-learn-hub-slot" });
+  const inAdminView = Boolean(routeParams?.admin === "1" && (isAdmin || canCreate));
+  const headHtml = inAdminView
+    ? `<div class="learn-pane-heading"><h2 class="learn-pane-title">考试管理</h2></div><div class="learn-top-right">${rightActionsHtml}</div>`
+    : renderLearningTopHeadHtml({ activeKey: "myExams", rightHtml: rightActionsHtml, navSlotId: "ex-learn-hub-slot" });
   const subbarHtml = `
     <div class="learn-subbar">
       <div class="ex-toolbar">
@@ -214,15 +217,17 @@ export const renderExamsView = async (container, ctx) => {
     <div id="ex-list-body" class="ex-list-scroll-body"></div>
   `;
 
-  container.innerHTML = renderLearningWorkspaceHtml({
-    activeKey: "myExams",
-    paneClass: "exams-main-pane",
-    headHtml,
-    bodyClass: "qs-pane-body--flush",
-    bodyHtml: subbarHtml,
-    extraHtml: '<div id="ex-modal" class="modal-backdrop" hidden></div>'
-  });
-  void hydrateLearningRailCounts(container, signal);
+  container.innerHTML = inAdminView
+    ? `<div class="view-frame">${renderPaneHtml({ className: "exams-main-pane", headClass: "learn-pane-head", headHtml, bodyClass: "qs-pane-body--flush", bodyHtml: subbarHtml })}</div><div id="ex-modal" class="modal-backdrop" hidden></div>`
+    : renderLearningWorkspaceHtml({
+      activeKey: "myExams",
+      paneClass: "exams-main-pane",
+      headHtml,
+      bodyClass: "qs-pane-body--flush",
+      bodyHtml: subbarHtml,
+      extraHtml: '<div id="ex-modal" class="modal-backdrop" hidden></div>'
+    });
+  if (!inAdminView) void hydrateLearningRailCounts(container, signal);
 
   const renderExamList = () => {
     const bodyEl = container.querySelector("#ex-list-body");

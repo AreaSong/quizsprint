@@ -16,11 +16,13 @@ export const syncTopbarNavigation = ({ loggedIn }) => {
 /** 同步管理后台左侧分组导航与移动端工具栏（彻底取消「更多」折叠下拉） */
 export const syncAdminSubbarMode = ({ adminSubbar, adminSidebar, isAdmin, isOrgManager, nextRoute, routeParams = {} }) => {
   const inCatalog = nextRoute === "manage" && routeParams?.tab === "catalog";
+  const inAdminExams = nextRoute === "exams" && routeParams?.admin === "1";
   const applyScope = (root) => {
     if (!root) return;
     root.querySelectorAll("[data-super-only]").forEach((el) => { el.hidden = !isAdmin; });
     root.querySelectorAll("[data-scoped-only]").forEach((el) => { el.hidden = isAdmin || !isOrgManager; });
     root.querySelectorAll("[data-admin-catalog]").forEach((el) => el.classList.toggle("active", inCatalog));
+    root.querySelectorAll("[data-admin-exams]").forEach((el) => el.classList.toggle("active", inAdminExams));
     root.querySelectorAll('[data-route="manage"]').forEach((el) => el.classList.toggle("active", nextRoute === "manage" && !inCatalog));
   };
   applyScope(adminSubbar);
@@ -43,6 +45,8 @@ export const initTopbarEnhancements = ({ onNavigate }) => {
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-admin-catalog]")) {
       onNavigate("manage", { tab: "catalog" });
+    } else if (e.target.closest("[data-admin-exams]")) {
+      onNavigate("exams", { admin: "1" });
     }
   });
 };

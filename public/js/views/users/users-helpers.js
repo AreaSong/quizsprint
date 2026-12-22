@@ -35,7 +35,7 @@ export const buildUsersShellHtml = (regPolicy, isSuperAdmin, activeTab = "accoun
     { value: "orgs", label: "组织架构" },
     { value: "invites", label: isSuperAdmin ? "邀请码与门禁" : "邀请码" }
   ];
-  const inlineActions = useSubbarSlot ? "" : `<div class="row-gap" style="gap:6px;flex:none;">${buildUsersSubbarActionsHtml()}</div>`;
+  const inlineActions = useSubbarSlot ? "" : `<div id="usr-inline-actions" class="row-gap" style="gap:6px;flex:none;">${buildUsersSubbarActionsHtml()}</div>`;
   const headHtml = `
     <div class="users-head-row">
       ${renderTabsHtml({ items: tabs, activeValue: activeTab, dataAttr: "tab", btnClass: "js-usr-tab", ariaLabel: "组织与学员子模块切换" })}

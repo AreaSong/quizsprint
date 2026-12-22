@@ -125,11 +125,13 @@ export const renderUsersView = async (container, ctx) => {
   }
   const actionHost = hasSubbarSlot ? adminSubbarActions : stage;
   const statsEl = stage.querySelector("#usr-stats"); const tabToolbarEl = stage.querySelector("#usr-tab-toolbar");
+  const inlineActEl = stage.querySelector("#usr-inline-actions");
   const syncTabChrome = (tab) => {
     const isAcct = tab === "accounts";
     if (statsEl) statsEl.hidden = !isAcct;
     if (tabToolbarEl) { tabToolbarEl.hidden = tab !== "orgs"; if (tab !== "orgs") tabToolbarEl.innerHTML = ""; }
     if (hasSubbarSlot) adminSubbarActions.hidden = !isAcct;
+    if (inlineActEl) inlineActEl.hidden = !isAcct;
   };
   const tbodyEl = stage.querySelector("#usr-tbody");
   const orgFilterEl = stage.querySelector("#usr-org-filter");
