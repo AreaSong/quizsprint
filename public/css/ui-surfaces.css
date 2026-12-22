@@ -43,8 +43,9 @@
 }
 .qs-pane-title {
   margin: 0;
-  font-size: 0.9688rem;
+  font-size: var(--qs-text-title);
   font-weight: 700;
+  letter-spacing: var(--qs-tracking-tight);
   color: var(--ink);
   display: inline-flex;
   align-items: center;

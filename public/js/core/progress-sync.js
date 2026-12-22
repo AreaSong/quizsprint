@@ -89,7 +89,7 @@ export const getGlobalSettings = () => {
     autoPopupUpdates: false,
     reducedMotion: false
   });
-  if (!s.theme) s.theme = s.eyeCare ? "paper" : "bay";
+  if (!s.theme) s.theme = s.eyeCare ? "paper" : "light";
   if (!s.accent) s.accent = "theme";
   if (!s.ambient) s.ambient = "soft";
   if (!s.fontScale) s.fontScale = "normal";

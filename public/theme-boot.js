@@ -11,8 +11,8 @@
     const learnR = { learning: 1, stats: 1, ranking: 1 };
     const prefT = s && s.theme;
     const t = prefT === "auto"
-      ? (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "midnight" : "bay")
-      : (validT[prefT] ? prefT : (s && s.eyeCare ? "paper" : "bay"));
+      ? (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+      : (validT[prefT] ? prefT : (s && s.eyeCare ? "paper" : "light"));
     const a = s && validA[s.accent] ? s.accent : "theme";
     const amb = s && s.ambient === "flat" ? "flat" : "soft";
     const fs = s && (s.fontScale === "compact" || s.fontScale === "large") ? s.fontScale : "normal";

@@ -8,8 +8,8 @@ export const DUO_THEME_GROUPS = [
     id: "light-duo",
     label: "浅色与书房双色",
     items: [
+      { id: "light", label: "纸墨素白", desc: "温润纸白 × 炭墨蓝", left: "#2563EB", right: "#F7F6F3", dark: false },
       { id: "bay", label: "晴空奶油", desc: "海湾蓝 × 奶油米", left: "#0092DD", right: "#FFFCB9", dark: false },
-      { id: "light", label: "素净明亮", desc: "靛青蓝 × 纯净白", left: "#2B5CE6", right: "#F8F9FA", dark: false },
       { id: "leaf", label: "新叶米纸", desc: "新叶绿 × 暖米白", left: "#67B970", right: "#FCFFE7", dark: false },
       { id: "coral", label: "冰川珊瑚", desc: "珊瑚红 × 冰川蓝", left: "#EC5268", right: "#90D7FE", dark: false },
       { id: "emerald", label: "向日翡翠", desc: "翡翠绿 × 暖阳黄", left: "#057E5A", right: "#FFD535", dark: false },
@@ -23,9 +23,9 @@ export const DUO_THEME_GROUPS = [
     id: "dark-duo",
     label: "护眼深色",
     items: [
+      { id: "dark", label: "温润炭灰", desc: "炭灰纸感 × 柔米白", left: "#1E1E1D", right: "#7EB2FF", dark: true },
       { id: "midnight", label: "深海靛蓝", desc: "深海蓝 × 柔天青", left: "#0B1220", right: "#38BDF8", dark: true },
-      { id: "deep-emerald", label: "暗夜翡翠", desc: "深墨绿 × 翡翠青", left: "#0C1715", right: "#22B88E", dark: true },
-      { id: "dark", label: "极夜石墨", desc: "纯炭黑 × 清澈蓝", left: "#090A0D", right: "#3B82F6", dark: true }
+      { id: "deep-emerald", label: "暗夜翡翠", desc: "深墨绿 × 翡翠青", left: "#0C1715", right: "#22B88E", dark: true }
     ]
   }
 ];

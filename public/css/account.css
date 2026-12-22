@@ -64,8 +64,8 @@
 }
 .acct-content-wrap { width: 100%; display: flex; flex-direction: column; gap: 16px; }
 .acct-page-head { display: flex; flex-direction: column; gap: 3px; }
-.acct-page-head h2 { margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--ink); }
-.acct-page-head p { margin: 0; font-size: 0.78rem; color: var(--muted); }
+.acct-page-head h2 { margin: 0; font-size: var(--qs-text-title); font-weight: 700; letter-spacing: var(--qs-tracking-tight); color: var(--ink); }
+.acct-page-head p { margin: 0; font-size: var(--qs-text-meta); color: var(--muted); }
 
 /* 右侧自适应双列卡片网格（宽表格与告警条自动跨两列） */
 .acct-pane-body {

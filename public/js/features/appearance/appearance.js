@@ -19,9 +19,9 @@ const liveWheelState = { hue: DEFAULT_CUSTOM_HUE, sat: DEFAULT_CUSTOM_SAT };
 
 export const resolveEffectiveTheme = (pref) => {
   if (pref === "auto") {
-    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "midnight" : "bay";
+    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
   }
-  return THEME_IDS.includes(pref) ? pref : "bay";
+  return THEME_IDS.includes(pref) ? pref : "light";
 };
 
 const normalizeAccent = (raw) => (ACCENT_IDS.has(raw) ? raw : "theme");
@@ -130,7 +130,7 @@ const buildPopoverInnerHtml = () => {
 
 const syncMenuHighlight = (hostEl, s) => {
   if (!hostEl) return;
-  const themePref = s.theme || "bay";
+  const themePref = s.theme || "light";
   const effMeta = findThemeMeta(resolveEffectiveTheme(themePref));
   const accent = normalizeAccent(s.accent);
   const ambient = s.ambient === "flat" ? "flat" : "soft";
