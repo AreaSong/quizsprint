@@ -53,6 +53,7 @@ const AUDIT_ACTIONS = {
   "login_logs.clear": ["清空登录轨迹日志", "danger"],
   "maintenance.clean_orphans": ["清理孤儿附件文件", "warn"],
   "message.admin_send": ["群发站内管理通知", "ok"],
+  "user.avatars_reset_all": ["重置全员头像", "warn"],
   "org.batch_create": ["批量建树组织", "ok"],
   "org.create": ["新建组织节点", "ok"],
   "org.delete": ["删除组织节点", "danger"],

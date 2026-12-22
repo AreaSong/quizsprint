@@ -13,13 +13,7 @@ import { mountOrgPanel } from "./org-panel.js";
 import { mountSecurityInvitesPanel } from "./security-invites-panel.js";
 import { openUserHistoryModal } from "./user-history-modal.js";
 import { openBatchCreateUsersModal, renderAccountsReceiptModal } from "./users-batch-modal.js";
-import {
-  buildRegGateChipHtml,
-  buildUsersRowsHtml,
-  buildUsersShellHtml,
-  buildUsersSubbarActionsHtml,
-  openBatchSubjectsModal
-} from "./users-helpers.js";
+import { bindResetAllAvatarsBtn, buildRegGateChipHtml, buildUsersRowsHtml, buildUsersShellHtml, buildUsersSubbarActionsHtml, openBatchSubjectsModal } from "./users-helpers.js";
 
 const showResetReceipt = (res) => {
   const { backdrop, close } = createModalBackdrop();
@@ -120,7 +114,7 @@ export const renderUsersView = async (container, ctx) => {
   const stage = document.createElement("div");
   stage.innerHTML = buildUsersShellHtml(regPolicy, isAdmin, activeTab, hasSubbarSlot);
   if (hasSubbarSlot) {
-    adminSubbarActions.innerHTML = buildUsersSubbarActionsHtml();
+    adminSubbarActions.innerHTML = buildUsersSubbarActionsHtml(isAdmin);
     onCleanup(() => { adminSubbarActions.innerHTML = ""; adminSubbarActions.hidden = false; });
   }
   const actionHost = hasSubbarSlot ? adminSubbarActions : stage;
@@ -362,6 +356,7 @@ export const renderUsersView = async (container, ctx) => {
     } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
   }, { signal });
 
+  bindResetAllAvatarsBtn(actionHost, { onDone: async () => { await loadUsers(); if (!signal.aborted) renderListPart(); await ctx.onAuthChanged?.(); }, signal });
   actionHost.querySelector("#usr-batch-btn")?.addEventListener("click", () => openBatchCreateUsersModal({
     isSuperAdmin: isAdmin, orgUnits,
     onCreated: async () => { await loadUsers(); if (!signal.aborted) { syncOrgFilterMount(); renderListPart(); } }

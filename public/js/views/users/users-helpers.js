@@ -1,7 +1,7 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { renderCheckboxHtml } from "../../ui/controls.js";
-import { openFormDialog } from "../../ui/dialog.js";
+import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderActionMenuHtml } from "../../ui/menu.js";
 import { renderPaneHtml, renderTabsHtml } from "../../ui/surfaces.js";
@@ -13,10 +13,31 @@ export const REG_MODE_LABELS = {
   closed: "仅管理员开号"
 };
 
-export const buildUsersSubbarActionsHtml = () => `
+export const buildUsersSubbarActionsHtml = (isSuperAdmin = false) => `
+  ${isSuperAdmin ? '<button id="usr-reset-avatars-btn" type="button" class="qs-btn qs-btn--secondary qs-btn--sm" title="将全站所有用户自定义头像恢复为默认主题色头像并清理旧文件">重置全员头像</button>' : ""}
   <button id="usr-batch-btn" type="button" class="qs-btn qs-btn--secondary qs-btn--sm">批量开号 / 花名册</button>
   <button id="usr-add-btn" type="button" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("plus", 14)}<span>新建账号</span></button>
 `;
+
+export const bindResetAllAvatarsBtn = (root, { onDone, signal } = {}) => {
+  root?.querySelector("#usr-reset-avatars-btn")?.addEventListener("click", async () => {
+    const ok = await openConfirmDialog({
+      title: "重置全员头像",
+      message: "确定将全站所有用户（含管理员）的自定义头像恢复为默认主题色字母头像，并永久删除已上传的旧头像文件吗？",
+      confirmText: "确认全部重置",
+      danger: true
+    });
+    if (!ok || signal?.aborted) return;
+    try {
+      const res = await apiRequest("/api/admin/users/avatars/reset-all", { method: "POST", signal });
+      if (signal?.aborted) return;
+      showToast(res.msg || `已重置 ${res.clearedUsers || 0} 名用户头像`, "ok");
+      await onDone?.(res);
+    } catch (err) {
+      if (!signal?.aborted) showToast(err.message, "bad");
+    }
+  }, { signal });
+};
 
 export const buildRegGateChipHtml = (regPolicy) => {
   const mode = regPolicy?.mode || "open";
@@ -35,7 +56,7 @@ export const buildUsersShellHtml = (regPolicy, isSuperAdmin, activeTab = "accoun
     { value: "orgs", label: "组织架构" },
     { value: "invites", label: isSuperAdmin ? "邀请码与门禁" : "邀请码" }
   ];
-  const inlineActions = useSubbarSlot ? "" : `<div id="usr-inline-actions" class="row-gap" style="gap:6px;flex:none;">${buildUsersSubbarActionsHtml()}</div>`;
+  const inlineActions = useSubbarSlot ? "" : `<div id="usr-inline-actions" class="row-gap" style="gap:6px;flex:none;">${buildUsersSubbarActionsHtml(isSuperAdmin)}</div>`;
   const headHtml = `
     <div class="users-head-row">
       ${renderTabsHtml({ items: tabs, activeValue: activeTab, dataAttr: "tab", btnClass: "js-usr-tab", ariaLabel: "组织与学员子模块切换" })}

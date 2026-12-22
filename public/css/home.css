@@ -139,22 +139,21 @@
   flex: 1 0 auto;
   display: flex;
   align-items: center;
-  border-bottom: 1px solid var(--line);
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--accent) 7%, var(--surface)) 0%,
-    color-mix(in srgb, var(--surface) 88%, var(--bg)) 100%
+  background: radial-gradient(
+    ellipse 80% 70% at 30% 0%,
+    color-mix(in srgb, var(--accent) 7%, transparent) 0%,
+    transparent 72%
   );
 }
 .home-banner-inner {
   width: 100%;
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
-  padding: 28px 28px;
+  padding: 28px 32px;
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
   align-items: center;
-  gap: 48px;
+  gap: 52px;
 }
 .home-banner-copy { display: flex; flex-direction: column; gap: 14px; }
 .home-banner-title {
@@ -232,6 +231,9 @@
 
 .home-banner-cta { display: flex; align-items: center; gap: 10px; margin-top: 4px; flex-wrap: wrap; }
 .home-cta-btn { height: 36px; padding: 0 14px; border-radius: 8px; font-size: 0.84rem; font-weight: 600; }
+.home-resume-btn { display: inline-flex; align-items: center; gap: 5px; max-width: 380px; }
+.home-resume-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.home-resume-prog { font-size: 0.76rem; color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
 
 /* 右侧素净「随手试一题」卡片 */
 .home-try-card {
@@ -245,7 +247,8 @@
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
 }
 .home-try-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.home-try-head-left { display: flex; align-items: center; gap: 8px; }
+.home-try-head-left, .home-try-head-right { display: flex; align-items: center; gap: 8px; }
+.home-try-idx { font-size: 0.72rem; color: var(--muted); opacity: 0.65; font-variant-numeric: tabular-nums; }
 .home-try-badge {
   font-size: 0.72rem;
   font-weight: 600;
@@ -267,6 +270,7 @@
   cursor: pointer;
 }
 .home-try-next:hover { color: var(--ink); }
+.home-try-next.is-ready { color: var(--accent-fg); font-weight: 600; }
 .home-try-q {
   margin: 0;
   min-height: 2.2em;
@@ -325,7 +329,7 @@
 .home-try-mark { flex: none; width: 16px; text-align: center; font-size: 0.82rem; font-weight: 800; line-height: 1; color: var(--ok, #10b981); }
 .home-try-mark.is-bad { color: var(--bad, #ef4444); }
 .home-try-tip {
-  height: 46px;
+  height: 44px;
   display: flex;
   align-items: center;
   font-size: 0.77rem;
@@ -335,8 +339,17 @@
   background: var(--surface-soft);
   color: var(--muted);
   overflow: hidden;
+  transition: background-color 0.14s ease, color 0.14s ease;
 }
-.home-try-tip.is-idle { opacity: 0.78; }
+.home-try-tip.is-idle {
+  background: transparent;
+  padding: 6px 2px 0;
+  border-radius: 0;
+  border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  opacity: 0.75;
+}
+.home-try-tip.is-right { background: color-mix(in srgb, var(--ok, #10b981) 12%, var(--surface)); color: var(--ink); }
+.home-try-tip.is-wrong { background: color-mix(in srgb, var(--bad, #ef4444) 10%, var(--surface)); color: var(--ink); }
 .home-try-tip strong { flex: none; color: var(--ink); margin-right: 4px; }
 .home-try-tip span {
   display: -webkit-box;
@@ -348,13 +361,14 @@
 /* 下半区：统一素色热门课程 4 列 */
 .home-below-wrap {
   width: 100%;
-  max-width: 1200px;
+  max-width: 1280px;
   margin: 0 auto;
-  padding: 22px 28px 26px;
+  padding: 18px 32px 26px;
   flex: none;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
 }
 .home-trend-section { display: flex; flex-direction: column; gap: 12px; }
 .home-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -383,21 +397,26 @@
   border-color: color-mix(in srgb, var(--accent) 52%, var(--line));
   box-shadow: 0 8px 20px -12px color-mix(in srgb, var(--accent) 28%, rgba(0, 0, 0, 0.16));
 }
-.home-course-head { display: flex; align-items: center; gap: 10px; }
+.home-course-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .home-course-ico {
   flex: none;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
   background: var(--accent-soft);
   color: var(--accent-fg);
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
-.home-course-head-meta { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 1px; }
-.home-course-org { font-size: 0.74rem; font-weight: 600; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-course-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.68rem; color: var(--muted); opacity: 0.78; }
+.home-course-org { flex: 1; min-width: 0; font-size: 0.76rem; font-weight: 600; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-course-code {
+  flex: none;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.68rem;
+  color: var(--muted);
+  opacity: 0.75;
+}
 .home-course-title { font-size: 0.96rem; font-weight: 700; line-height: 1.35; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-course-desc {
   margin: 0;
@@ -422,7 +441,7 @@
 }
 .home-course-meta { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .home-course-go { font-size: 0.76rem; font-weight: 600; color: var(--muted); transition: color 0.14s ease; }
-.home-course-card:hover .home-course-go { color: var(--accent-fg); }
+.home-course-go.is-joined, .home-course-card:hover .home-course-go { color: var(--accent-fg); }
 
 @media (min-width: 1081px) and (min-height: 700px) {
   .home-view-scroll { overflow: hidden; }
