@@ -82,6 +82,7 @@ export const buildManageSubbarActionsHtml = (bank, banks, isAdmin) => {
     items: [
       { value: "quality-check", label: "题库质量一键体检", icon: "shield" },
       { value: "dedup", label: "一键智能去重", icon: "layers" },
+      { value: "merge-bank", label: "合并多个题库", icon: "shuffle" },
       { value: "ai-fill", label: "AI 补全缺失解析", icon: "sparkles" },
       { type: "sep" },
       { value: "export-xlsx", label: "导出本题库 Excel", icon: "book" },

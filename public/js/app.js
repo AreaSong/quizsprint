@@ -70,6 +70,11 @@ const renderUserMenu = () => renderTopbarUserMenu({
   setDropdownOpen: (v) => { userDropdownOpen = Boolean(v); },
   onOpenAccount: (adminOnly) => openAccountModal(adminOnly),
   onOpenAi: openAiModal,
+  onJoinByCode: async () => {
+    const { buildCourseItems, openJoinByCodeDialog } = await import("./views/banks/banks-square-actions.js");
+    const allCourses = buildCourseItems(appState.subjects || [], appState.banks || []);
+    openJoinByCodeDialog({ allCourses, isLoggedIn: Boolean(appState.isAdmin || getCloudUser()), onRequireUserLogin: () => openAccountModal(false), onRefreshBanks: async () => { await refreshBanks(true); renderCurrentView(); } });
+  },
   onNavigate: navigate,
   onOpenDiagnostics: openDiagnosticsLazy,
   onLogout: doLogout

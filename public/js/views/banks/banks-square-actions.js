@@ -271,13 +271,35 @@ export const dispatchSquareBankAction = async ({ action, bankId, modeOverride = 
   const currentBank = banks.find((b) => b.id === bankId);
   if (action === "toggle-join-bank") {
     if (!isLoggedIn) { showToast("登录后即可单独加入「我的学习」", "info"); return onRequireUserLogin?.(); }
-    const joined = toggleJoinedBankId(bankId);
-    showToast(joined ? `已单独加入题库「${currentBank?.name || "题库"}」` : "已移出我的学习", "ok");
+    const bName = currentBank?.name || "该题库";
+    const isJoined = getJoinedBankIds().includes(bankId);
+    if (isJoined) {
+      const ok = await openConfirmDialog({
+        title: "移出我的学习",
+        message: `确定将「${bName}」移出「我的学习」吗？历史刷题记录与错题本会继续保留。`,
+        confirmText: "确认移出",
+        danger: true
+      });
+      if (!ok) return;
+      toggleJoinedBankId(bankId);
+      showToast(`已移出「${bName}」（历史进度已保留）`, "ok");
+      onAfterJoin?.();
+      return;
+    }
+    toggleJoinedBankId(bankId);
+    showToast(`已单独加入题库「${bName}」`, "ok");
     onAfterJoin?.();
     return;
   }
   onSelectBank(bankId);
-  if (action === "practice") return onNavigate("practice", { bankId, mode: modeOverride || "order" });
+  if (action === "practice") {
+    const parentSub = subjects?.find((s) => s.id === currentBank?.subjectId);
+    if (isLoggedIn && !parentSub?.enrolled && !getJoinedBankIds().includes(bankId)) {
+      toggleJoinedBankId(bankId);
+      showToast(`已自动加入「${currentBank?.name || "该题库"}」至我的学习`, "ok");
+    }
+    return onNavigate("practice", { bankId, mode: modeOverride || "order" });
+  }
   if (action === "manage") return onNavigate("manage");
   if (action === "export-xlsx" || action === "export-json") {
     if (!isLoggedIn) { showToast("请先登录账号后再导出题库", "bad"); return onRequireUserLogin(); }
@@ -318,4 +340,57 @@ export const applyBatchJoinedBanks = (op, targetIds = []) => {
   }
   saveGlobalSettings({ ...settings, joinedBankIds: [...set] });
   showToast(op === "join" ? `已批量加入 ${targetIds.length} 套题库到「我的学习」` : `已批量移出 ${targetIds.length} 套题库`, "ok");
+};
+
+/** 通用单选 / ⌘Ctrl 多选 / Shift 区间连选计算 */
+export const computeNextMultiSelection = (prevSet, { id, anchorId = "", orderedIds = [], meta = false, shift = false }) => {
+  const next = new Set(prevSet);
+  let nextAnchor = anchorId;
+  if (meta) {
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    nextAnchor = id;
+  } else if (shift && anchorId && orderedIds.length) {
+    const a = orderedIds.indexOf(anchorId);
+    const b = orderedIds.indexOf(id);
+    if (a !== -1 && b !== -1) {
+      const [lo, hi] = a <= b ? [a, b] : [b, a];
+      return { selected: new Set(orderedIds.slice(lo, hi + 1)), anchor: anchorId };
+    }
+    return { selected: new Set([id]), anchor: id };
+  } else {
+    if (next.size === 1 && next.has(id)) next.clear();
+    else return { selected: new Set([id]), anchor: id };
+    nextAnchor = id;
+  }
+  return { selected: next, anchor: nextAnchor };
+};
+
+/** 学院总览批量加入或退出多门课程 */
+export const applyBatchCourses = async (op, targetIds = [], { allCourses = [], enrolledState, signal } = {}) => {
+  const targets = targetIds
+    .map((id) => allCourses.find((c) => c.id === id))
+    .filter((c) => c && !c.isFallback);
+  if (!targets.length) return false;
+  if (op === "remove") {
+    const enrolled = targets.filter((c) => (enrolledState.get(c.id)?.enrolled ?? c.enrolled) && (enrolledState.get(c.id)?.enrollSource ?? c.enrollSource) !== "inherited");
+    if (!enrolled.length) { showToast("选中的课程中暂无可退出的已加课程", "info"); return false; }
+    const ok = await openConfirmDialog({
+      title: "批量退出课程",
+      message: `确定将选中的 ${enrolled.length} 门课程移出「我的学习」吗？历史刷题记录与错题本会继续保留。`,
+      confirmText: `确认退出 (${enrolled.length})`,
+      danger: true
+    });
+    if (!ok || signal?.aborted) return false;
+    await Promise.all(enrolled.map((c) => apiRequest(`/api/user/courses/${encodeURIComponent(c.id)}`, { method: "DELETE" })));
+    enrolled.forEach((c) => enrolledState.set(c.id, { enrolled: false, enrollSource: "" }));
+    showToast(`已批量退出 ${enrolled.length} 门课程（历史进度已保留）`, "ok");
+    return true;
+  }
+  const todo = targets.filter((c) => !(enrolledState.get(c.id)?.enrolled ?? c.enrolled));
+  if (!todo.length) { showToast("选中的课程均已加入", "ok"); return false; }
+  await Promise.all(todo.map((c) => apiRequest("/api/user/courses", { method: "POST", body: JSON.stringify({ subjectId: c.id }) })));
+  todo.forEach((c) => enrolledState.set(c.id, { enrolled: true, enrollSource: "direct" }));
+  showToast(`已批量加入 ${todo.length} 门课程到「我的学习」`, "ok");
+  return true;
 };

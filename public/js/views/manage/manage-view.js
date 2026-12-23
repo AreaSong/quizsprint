@@ -357,6 +357,14 @@ export const renderManageView = async (container, ctx) => {
       if (menuId !== "manage-tools") return;
       if (value === "quality-check") runQualityCheck();
       else if (value === "dedup") runDedupAuto();
+      else if (value === "merge-bank") {
+        import("../banks/banks-modals.js").then(({ openBankMergeModal }) => openBankMergeModal({
+          banks,
+          subjects: ctx.subjects || [],
+          defaultSubjectId: bank.subjectId || "",
+          onMerged: async (b) => { if (b?.id) onSelectBank?.(b.id); await ctx.onRefreshBanks?.(); }
+        }));
+      }
       else if (value === "ai-fill") runAiFillAna();
       else if (value === "export-xlsx") downloadBankFileSafe(bank, "xlsx").catch((err) => showToast(err.message, "bad"));
       else if (value === "export-json") downloadBankFileSafe(bank, "json").catch((err) => showToast(err.message, "bad"));

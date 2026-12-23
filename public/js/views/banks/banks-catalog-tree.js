@@ -31,8 +31,8 @@ const getOrCreateMajor = (college, key, name, code) => {
   return college.majors.get(key);
 };
 
-/** 构建「学院 → 专业」两级展开目录树 */
-export const buildCatalogTree = (subjects = [], banks = []) => {
+/** 构建「学院 → 专业」两级展开目录树（可选按 allowedCourseIds 过滤仅展示已加课程所属学院与专业） */
+export const buildCatalogTree = (subjects = [], banks = [], allowedCourseIds = null) => {
   const banksBySub = new Map();
   for (const b of banks) {
     const sid = b.subjectId || "__none__";
@@ -44,6 +44,7 @@ export const buildCatalogTree = (subjects = [], banks = []) => {
 
   for (const s of subjects) {
     if (!(banksBySub.get(s.id) > 0)) continue;
+    if (allowedCourseIds && !allowedCourseIds.has(s.id)) continue;
     totalCourses += 1;
     const hasCollege = Boolean(s.collegeName);
     const cKey = hasCollege ? (s.collegeId || s.collegeName) : PUBLIC_COLLEGE_KEY;
@@ -58,7 +59,7 @@ export const buildCatalogTree = (subjects = [], banks = []) => {
     }
   }
 
-  if (banksBySub.get("__none__") > 0) {
+  if (banksBySub.get("__none__") > 0 && (!allowedCourseIds || allowedCourseIds.has("__none__"))) {
     totalCourses += 1;
     const col = getOrCreateCollege(colleges, PUBLIC_COLLEGE_KEY, "公共与通识", "PUB", true);
     col.courseCount += 1;
@@ -90,6 +91,7 @@ export const matchCourseToCatalogNode = (course, activeNode) => {
 /** 计算当前选中节点的面包屑路径 */
 export const getCatalogBreadcrumb = (activeNode, treeList = []) => {
   if (!activeNode || activeNode === "all") return [{ key: "all", label: "全部课程" }];
+  if (activeNode === "joined") return [{ key: "all", label: "全部课程" }, { key: "joined", label: "已加课程" }];
   for (const col of treeList) {
     if (col.nodeKey === activeNode) {
       return [{ key: "all", label: "全部课程" }, { key: col.nodeKey, label: col.name }];
@@ -107,8 +109,18 @@ export const getCatalogBreadcrumb = (activeNode, treeList = []) => {
   return [{ key: "all", label: "全部课程" }];
 };
 
-/** 渲染左侧「学院 → 专业」树形目录（中文左缘严格齐平，一二级清晰层级，编号轻置右侧） */
-export const renderCatalogTreeHtml = ({ treeList = [], totalCourses = 0, activeNode = "all", expandedSet = new Set() }) => {
+/** 渲染左侧「学院 → 专业」树形目录（中文左缘严格齐平，一二级清晰层级；顶部「已加课程」点击切换仅看已加/全部） */
+export const renderCatalogTreeHtml = ({ treeList = [], activeNode = "all", expandedSet = new Set(), isJoinedScope = false, joinedCount = null }) => {
+  const joinedRowHtml = joinedCount !== null
+    ? `
+      <button type="button" class="cat-tree-row is-depth-0 cat-tree-all ${isJoinedScope ? "is-active" : ""}" data-sq-scope-toggle="1" aria-pressed="${isJoinedScope ? "true" : "false"}" title="${isJoinedScope ? "当前仅看已加课程，再次点击恢复全部" : "点击仅看我已加入或在学的课程与所属学院"}">
+        <span class="cat-tree-ico" aria-hidden="true">${iconSvg("book", 13)}</span>
+        <span class="cat-tree-lbl">已加课程</span>
+        <span class="cat-tree-cnt">${joinedCount}</span>
+      </button>
+      <div class="cat-tree-divider" aria-hidden="true"></div>
+    `
+    : "";
   const groupsHtml = treeList.map((col) => {
     const hasChildren = col.majors.length > 0;
     const isOpen = hasChildren && expandedSet.has(col.nodeKey);
@@ -125,7 +137,7 @@ export const renderCatalogTreeHtml = ({ treeList = [], totalCourses = 0, activeN
 
     return `
       <div class="cat-tree-group">
-        <div class="cat-tree-row is-depth-0 ${activeNode === col.nodeKey ? "is-active" : ""} ${hasActiveChild ? "is-ancestor" : ""}">
+        <div class="cat-tree-row is-depth-0 ${activeNode === col.nodeKey ? "is-active" : ""} ${hasActiveChild ? "is-ancestor" : ""}" data-tree-select="${escapeHtml(col.nodeKey)}">
           ${hasChildren
             ? `<button type="button" class="cat-tree-toggle ${isOpen ? "is-open" : ""}" data-tree-toggle="${escapeHtml(col.nodeKey)}" aria-label="展开或收起${escapeHtml(col.name)}">${iconSvg("chevronRight", 13)}</button>`
             : '<span class="cat-tree-spacer" aria-hidden="true"></span>'}
@@ -139,5 +151,5 @@ export const renderCatalogTreeHtml = ({ treeList = [], totalCourses = 0, activeN
     `;
   }).join("");
 
-  return groupsHtml || '<div class="cat-tree-empty muted-text">暂无学院与方向</div>';
+  return (joinedRowHtml + (groupsHtml || `<div class="cat-tree-empty muted-text">${isJoinedScope ? "暂无已加课程" : "暂无学院与方向"}</div>`));
 };

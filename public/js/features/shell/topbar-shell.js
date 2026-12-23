@@ -54,7 +54,7 @@ export const initTopbarEnhancements = ({ onNavigate }) => {
 /** 渲染顶栏右侧用户菜单并同步双态导航 */
 export const renderTopbarUserMenu = ({
   userMenuWrap, topAdminBtn, appState, getDropdownOpen, setDropdownOpen,
-  onOpenAccount, onOpenAi, onNavigate, onOpenDiagnostics, onLogout
+  onOpenAccount, onOpenAi, onJoinByCode, onNavigate, onOpenDiagnostics, onLogout
 }) => {
   const user = getCloudUser();
   const loggedIn = Boolean(user || appState.isAdmin);
@@ -87,6 +87,7 @@ export const renderTopbarUserMenu = ({
       </div>
       <div class="dropdown-sep"></div>
       ${user ? `<button type="button" class="dropdown-item dd-item-row js-menu-account"><span class="dd-ico">${iconSvg("user", 15)}</span><span>个人中心</span></button>` : ""}
+      ${user ? `<button type="button" class="dropdown-item dd-item-row js-menu-join-code"><span class="dd-ico">${iconSvg("plus", 15)}</span><span>按号加入</span></button>` : ""}
       ${canAi ? `<button type="button" class="dropdown-item dd-item-row js-menu-ai"><span class="dd-ico">${iconSvg("sparkles", 15)}</span><span>AI 设置</span>${hasAiKey ? '<span class="dd-ai-dot" title="已配置本地 AI 密钥" aria-label="已配置"></span>' : ""}</button>` : ""}
       <div class="dropdown-sep"></div>
       <button type="button" class="dropdown-item dd-item-row danger js-menu-logout"><span class="dd-ico">${iconSvg("logout", 15)}</span><span>退出登录</span></button>
@@ -105,6 +106,7 @@ export const renderTopbarUserMenu = ({
     toggleMenu(!getDropdownOpen());
   });
   userMenuWrap.querySelector(".js-menu-account")?.addEventListener("click", () => { toggleMenu(false); onNavigate("account"); });
+  userMenuWrap.querySelector(".js-menu-join-code")?.addEventListener("click", () => { toggleMenu(false); onJoinByCode?.(); });
   userMenuWrap.querySelector(".js-menu-ai")?.addEventListener("click", () => { toggleMenu(false); onOpenAi(); });
   userMenuWrap.querySelector(".js-menu-todo")?.addEventListener("click", () => { toggleMenu(false); openTodoFloatDirect(); });
   userMenuWrap.querySelector(".js-menu-eggs")?.addEventListener("click", () => { toggleMenu(false); void import("../easter/easter-catalog.js").then((m) => m.openEasterCatalogModal()); });

@@ -5,10 +5,10 @@ import { openFormDialog } from "../../ui/dialog.js";
 const CATEGORY_OPTIONS = Object.entries(BANK_CATEGORIES).map(([value, label]) => ({ value, label }));
 
 const buildSubjectOptions = (subjects) => [
-  { value: "", label: "暂不归类（未分类）" },
+  { value: "", label: "暂不归类（公共与通识）" },
   ...(subjects || []).map((s) => ({
     value: s.id,
-    label: s.term ? `[${s.term}] ${s.name}` : s.name
+    label: s.code ? `[${s.code}] ${s.name}` : s.name
   }))
 ];
 
@@ -142,7 +142,7 @@ export const openBankCreateModal = async ({ subjects, defaultSubjectId = "", onC
 export const openBankConfigModal = async ({ bank, subjects, onSaved }) => {
   const fields = [
     { name: "name", label: "题库名称", value: bank?.name || "", required: true },
-    { name: "subjectId", label: "所属科目", type: "select", value: bank?.subjectId || "", options: buildSubjectOptions(subjects) },
+    { name: "subjectId", label: "归属课程", type: "select", value: bank?.subjectId || "", options: buildSubjectOptions(subjects) },
     { name: "category", label: "题库性质", type: "select", value: bank?.category || "theory", options: CATEGORY_OPTIONS },
     { name: "description", label: "题库简介（可选）", value: bank?.description || "" },
     { name: "password", label: "访问密码（留空表示不修改）", type: "password", placeholder: bank?.locked ? "输入新密码以修改，留空保持原密码" : "输入密码以加密，留空公开" }
@@ -178,13 +178,19 @@ export const openBankConfigModal = async ({ bank, subjects, onSaved }) => {
 
 export const openBankMergeModal = async ({ banks, subjects, defaultSubjectId = "", onMerged }) => {
   if (banks.length < 2) return showToast("至少需要 2 个题库才能合并", "bad");
+  const curSub = defaultSubjectId ? (subjects || []).find((s) => s.id === defaultSubjectId) : null;
+  const scopedBanks = curSub ? banks.filter((b) => b.subjectId === curSub.id) : [];
+  const listBanks = scopedBanks.length >= 2 ? scopedBanks : banks;
+  const listLabel = scopedBanks.length >= 2
+    ? `选择「${curSub.name}」下要合并的题库（至少 2 个）`
+    : "选择要合并的题库（至少 2 个）";
   const form = await openFormDialog({
     title: "合并多个题库",
-    description: "将所选题库去重合并为一个新题库（原题库保留不受影响）。",
+    description: "将所选题库的题目去重合并，生成 1 套新题库放到指定课程下（原题库保留不受影响）。",
     fields: [
-      { name: "sourceIds", label: "选择要合并的题库（至少 2 个）", type: "checkboxes", options: banks.map((b) => ({ value: b.id, label: `${b.name} (${b.questionCount || 0} 题)` })) },
-      { name: "targetName", label: "合并后的新题库名称", value: "合并综合题库", required: true },
-      { name: "subjectId", label: "归属科目", type: "select", value: defaultSubjectId, options: buildSubjectOptions(subjects) },
+      { name: "sourceIds", label: listLabel, type: "checkboxes", options: listBanks.map((b) => ({ value: b.id, label: `${b.name} (${b.questionCount || 0} 题)` })) },
+      { name: "targetName", label: "合并后的新题库名称", value: curSub ? `${curSub.name} · 综合合集` : "合并综合题库", required: true },
+      { name: "subjectId", label: "归属课程", type: "select", value: defaultSubjectId, options: buildSubjectOptions(subjects) },
       { name: "category", label: "题库性质", type: "select", value: "comprehensive", options: CATEGORY_OPTIONS }
     ],
     submitText: "开始合并"
