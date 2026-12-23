@@ -1,4 +1,4 @@
-import { buildBankOptionsHtml, escapeHtml, getBankPracticeState, getJoinedBankIds, showToast, TYPE_LABELS } from "../../api.js";
+import { buildBankOptionsHtml, escapeHtml, getJoinedBankIds, showToast, TYPE_LABELS } from "../../api.js";
 import { renderSwitchHtml } from "../../ui/controls.js";
 import { closeStaticModal } from "../../ui/dialog.js";
 import { bindFloatingDismiss } from "../../ui/floating.js";
@@ -70,13 +70,9 @@ const buildPracticeSettingsPopHtml = ({ settings, examSession }) => `
 const filterMyPracticeBanks = (banks = [], subjects = [], currentBankId = "") => {
   const enrolledSubIds = new Set((subjects || []).filter((s) => s.enrolled && !s.isFallback).map((s) => s.id));
   const joinedBankSet = new Set(getJoinedBankIds());
-  return (banks || []).filter((b) => {
-    if (b.id === currentBankId) return true;
-    if (joinedBankSet.has(b.id)) return true;
-    if (b.subjectId && enrolledSubIds.has(b.subjectId)) return true;
-    const st = getBankPracticeState(b.id);
-    return Object.keys(st?.records || {}).length > 0;
-  });
+  return (banks || []).filter((b) => (
+    b.id === currentBankId || joinedBankSet.has(b.id) || (b.subjectId && enrolledSubIds.has(b.subjectId))
+  ));
 };
 
 export const buildPracticeModeBarHtml = ({
@@ -118,20 +114,22 @@ export const buildPracticeModeBarHtml = ({
     <div class="qs-bar practice-toolbar">
       <div class="qs-bar-start">
         ${myBanks.length > 1 ? `
-          <select id="p-bank-select" class="bank-select-inline" aria-label="切换我的在练题库">
+          <select id="p-bank-select" class="bank-select-inline" aria-label="切换我的在练题库"${myBanks.length >= 10 ? ' data-searchable="1"' : ""}>
             ${buildBankOptionsHtml(myBanks, bank.id, { showCount: true })}
           </select>
         ` : `<span class="toolbar-bank-name">${iconSvg("book", 15)}<span>${escapeHtml(bank.name)}</span></span>`}
-        <span class="qs-bar-sep" aria-hidden="true"></span>
-        ${renderActionMenuHtml({
-          menuId: "practice-mode",
-          label: triggerLabel,
-          icon: curMode.icon,
-          variant: "ghost",
-          size: "sm",
-          align: "left",
-          items: modeItems
-        })}
+        <span class="p-bar-mode-wrap${settings.asideCollapsed ? "" : " is-aside-open"}">
+          <span class="qs-bar-sep" aria-hidden="true"></span>
+          ${renderActionMenuHtml({
+            menuId: "practice-mode",
+            label: triggerLabel,
+            icon: curMode.icon,
+            variant: "ghost",
+            size: "sm",
+            align: "left",
+            items: modeItems
+          })}
+        </span>
         ${(() => {
           const sub = buildSubFilterSelectHtml({ mode, typeFilter, chapterFilter, chapterStats, tagFilter, tagStats, inHead: false });
           return sub ? `<span class="p-bar-sub-filter">${sub}</span>` : "";

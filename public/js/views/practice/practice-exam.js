@@ -253,7 +253,29 @@ export const submitMockExam = async ({ bank, bankState, session, fullList, autoT
   onDone?.();
 };
 
-export const bindPracticeSheetScope = ({ scope, container, bank, bankState, settings, getMode, getList, onJump, onModeChange, onResetProgress, onListCleared, onSettingsChanged, onStrategyChanged }) => {
+export const handlePracticeSheetCleanAction = async (value, { bank, bankState, mode, onResetProgress, onListCleared }) => {
+  if (value === "reset-progress") {
+    if (!(await openConfirmDialog({ title: "清空刷题记录", message: "确定清空本题库的刷题记录吗？清空后错题与已做统计需重新积累。", confirmText: "确认清空", danger: true }))) return;
+    onResetProgress?.();
+    return;
+  }
+  const map = {
+    "clear-wrong": ["wrongIds", "清空错题本", "确定清空本题库错题本标记吗？（不影响已完成记录）", "已清空错题本"],
+    "clear-fav": ["favoriteIds", "清空收藏夹", "确定清空本题库全部收藏标记吗？", "已清空收藏夹"],
+    "clear-mastered": ["masteredIds", "清空已斩题", "确定恢复全部已斩题以便重新练习吗？", "已重置斩题标记"]
+  };
+  const cfg = map[value];
+  if (!cfg) return;
+  const [field, title, message, toastMsg] = cfg;
+  if (!(await openConfirmDialog({ title, message, confirmText: "确认清空", danger: true }))) return;
+  bankState[field] = [];
+  if (field === "wrongIds") bankState.wrongStreaks = {};
+  saveBankPracticeState(bank.id, bankState);
+  onListCleared?.(field, mode);
+  showToast(toastMsg, "ok");
+};
+
+export const bindPracticeSheetScope = ({ scope, container, settings, onJump, onModeChange, onSettingsChanged, onStrategyChanged }) => {
   if (!scope) return;
   const sheetModal = container.querySelector("#sheet-modal");
   scope.querySelector(".sheet-mode-grid")?.addEventListener("click", (e) => {
@@ -269,21 +291,6 @@ export const bindPracticeSheetScope = ({ scope, container, bank, bankState, sett
     onJump(Number(btn.dataset.jump));
     if (sheetModal) closeStaticModal(sheetModal);
   });
-  scope.querySelector(".js-reset-progress")?.addEventListener("click", async () => {
-    if (!(await openConfirmDialog({ title: "清空刷题记录", message: "确定清空本题库的刷题记录吗？清空后错题与已做统计需重新积累。", confirmText: "确认清空", danger: true }))) return;
-    onResetProgress();
-  });
-  const clearBankList = async (field, title, message, toastMsg) => {
-    if (!(await openConfirmDialog({ title, message, confirmText: "确认清空", danger: true }))) return;
-    bankState[field] = [];
-    if (field === "wrongIds") bankState.wrongStreaks = {};
-    saveBankPracticeState(bank.id, bankState);
-    onListCleared(field, getMode());
-    showToast(toastMsg, "ok");
-  };
-  scope.querySelector(".js-clear-wrong")?.addEventListener("click", () => clearBankList("wrongIds", "清空错题本", "确定清空本题库错题本标记吗？（不影响已完成记录）", "已清空错题本"));
-  scope.querySelector(".js-clear-fav")?.addEventListener("click", () => clearBankList("favoriteIds", "清空收藏夹", "确定清空本题库全部收藏标记吗？", "已清空收藏夹"));
-  scope.querySelector(".js-clear-mastered")?.addEventListener("click", () => clearBankList("masteredIds", "清空已斩题", "确定恢复全部已斩题以便重新练习吗？", "已重置斩题标记"));
   const bindSetting = (sel, key, parse, rerender = true) => {
     scope.querySelector(sel)?.addEventListener("change", (e) => {
       settings[key] = parse(e.target);

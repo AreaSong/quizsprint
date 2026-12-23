@@ -47,7 +47,8 @@ export const buildBankOptionsHtml = (banks, selectedId = "", opts = {}) => {
   }
   const useOptgroup = pinnedBanks.length > 0 || groupOrder.length > 1 || (groupOrder.length === 1 && groupOrder[0] !== "未分类题库");
   const optHtml = (b) => {
-    const countPart = showCount ? ` (${b.questionCount || 0})` : "";
+    const hasCount = /[（(]\s*\d+\s*题\s*[）)]\s*$/.test(String(b.name || ""));
+    const countPart = showCount && !hasCount ? ` (${b.questionCount || 0})` : "";
     return `<option value="${escapeHtml(b.id)}" ${b.id === selectedId ? "selected" : ""}>${escapeHtml(`${prefix}${b.name}${countPart}`)}</option>`;
   };
   const pinnedHtml = pinnedBanks.length ? `<optgroup label="我的在练题库">${pinnedBanks.map(optHtml).join("")}</optgroup>` : "";

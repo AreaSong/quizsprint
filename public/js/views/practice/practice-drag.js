@@ -48,7 +48,7 @@ export const buildOrderQuestionHtml = ({ q, items, record, showAnswerNow, maskAn
   const active = showAnswerNow && !reciteClean && record?.selected?.length ? record.selected : (showAnswerNow ? q.answers : items);
   const expected = q.answers || [];
   return `
-    <div class="muted-text" style="font-size:0.7813rem;">拖动下列卡片调整为正确顺序，或使用右侧上下箭头微调</div>
+    ${showAnswerNow ? "" : '<div class="muted-text" style="font-size:0.7813rem;">拖动下列卡片调整为正确顺序，或使用右侧上下箭头微调</div>'}
     <div class="order-list${maskAns ? " recite-blur-mask" : ""}" id="order-list" title="${maskAns ? "点击或按 Space 揭晓答案" : ""}">
       ${active.map((text, idx) => {
         const cls = showAnswerNow ? (normText(text) === normText(expected[idx]) ? "is-ok" : "is-bad") : "";
@@ -86,7 +86,7 @@ export const buildMatchQuestionHtml = ({ q, state, record, showAnswerNow, maskAn
   const allFilled = pairs.length > 0 && pairs.every((p) => Boolean(activeAssign[p.left]));
 
   return `
-    <div class="muted-text" style="font-size:0.7813rem;">将下方选项拖入对应右侧槽位（也可先点选选项再点击槽位，点已填槽位可撤回）</div>
+    ${showAnswerNow ? "" : '<div class="muted-text" style="font-size:0.7813rem;">将下方选项拖入对应右侧槽位（也可先点选选项再点击槽位，点已填槽位可撤回）</div>'}
     <div class="match-board${maskAns ? " recite-blur-mask" : ""}" title="${maskAns ? "点击或按 Space 揭晓答案" : ""}">
       ${pairs.map((p) => {
         const val = activeAssign[p.left] || "";

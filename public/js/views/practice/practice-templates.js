@@ -1,6 +1,7 @@
 import { escapeHtml, LETTERS, parseMatchPair, TYPE_LABELS } from "../../api.js";
 import { renderDisclosureHtml, renderIconBtnHtml } from "../../ui/controls.js";
 import { iconSvg } from "../../ui/icons.js";
+import { renderActionMenuHtml } from "../../ui/menu.js";
 import { renderInlineMarkdown, renderRichMarkdown } from "../../ui/markdown.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { buildPracticeModeGridHtml, buildPracticeSettingsFieldsHtml } from "./practice-toolbar.js";
@@ -180,7 +181,7 @@ const buildAnalysisHtml = (rawAnalysis) => {
   return `<div class="ans-analysis"><span class="ans-analysis-tag">解析</span><div class="md-content ans-analysis-rich">${renderRichMarkdown(text)}</div></div>`;
 };
 
-export const buildAnswerPanelHtml = ({ q, opts = [], record, showAnswerNow, bankState, examSession, reciteMode = false, reciteMask = false, showAnalysis = true, bankCategory = "" }) => {
+export const buildAnswerPanelHtml = ({ q, opts = [], record, showAnswerNow, bankState, examSession, mode = "order", reciteMode = false, reciteMask = false, showAnalysis = true, bankCategory = "" }) => {
   if (!showAnswerNow) return "";
   const isSubj = isSubjectiveType(q);
   const isRichAns = isSubj || String(q.type) === "9";
@@ -204,9 +205,9 @@ export const buildAnswerPanelHtml = ({ q, opts = [], record, showAnswerNow, bank
   const hasLabHumanAns = isLabType && (q.answers || []).some((a) => !/^\s*\{[\s\S]*\}\s*$/.test(String(a || "").trim()));
   const omitReciteInlineAns = (isReciteClean && !isRichAns && !isChoiceWithOpts) || (isLabType && !hasLabHumanAns);
   const omitRepeatDragAns = isDragAns && (!record || record.correct === true);
-  if (omitReciteInlineAns && !hasExtraInfo && !inFuzzy && !(isLabType && !isReciteClean && !examSession)) return "";
-  if (omitRepeatDragAns && !hasExtraInfo && !showResultBadge && !inFuzzy) return "";
-  const showSelfEval = !examSession && (isRichAns || Boolean(reciteMode));
+  const showSelfEval = !examSession && (isRichAns || mode === "review");
+  if (omitReciteInlineAns && !hasExtraInfo && !inFuzzy && !showSelfEval && !(isLabType && !isReciteClean && !examSession)) return "";
+  if (omitRepeatDragAns && !hasExtraInfo && !showResultBadge && !inFuzzy && !showSelfEval) return "";
   const selfEvalHtml = showSelfEval ? `
     <div class="flashcard-bar" role="group" aria-label="掌握程度自评">
       <span class="flashcard-lbl">自评</span>
@@ -226,7 +227,7 @@ export const buildAnswerPanelHtml = ({ q, opts = [], record, showAnswerNow, bank
         <div class="ans-head">
           <div class="ans-head-left">
             ${showResultBadge ? `<span class="badge ${record.correct ? "ok" : "bad"}">${record.correct ? "✓ 回答正确" : "✕ 回答错误"}</span>` : ""}
-            ${!isRichHeader && !omitReciteInlineAns ? `<span class="ans-inline-val${maskCls}" title="${maskCls ? "点击或按 Space 显示答案" : ""}">${renderAnswerContentHtml(q, opts)}</span>` : (!omitReciteInlineAns ? `<strong class="ans-rich-label">${richLabel}</strong>` : "")}
+            ${!isRichHeader && !omitReciteInlineAns ? `<span class="ans-inline-val${maskCls}" title="${maskCls ? "点击或按 Space 显示答案" : ""}">${renderAnswerContentHtml(q, opts)}</span>` : (!omitReciteInlineAns && !showResultBadge ? `<strong class="ans-rich-label">${richLabel}</strong>` : "")}
             ${inFuzzy ? `<span class="badge warn">待复习</span>` : ""}
           </div>
         </div>
@@ -253,12 +254,13 @@ const buildSheetStatsHtml = (list, activeRecords, inExamPending) => {
     if (rec?.correct === true) ok += 1;
     else if (rec?.correct === false) bad += 1;
   }
-  const rate = ok + bad ? Math.round((ok / (ok + bad)) * 100) : 0;
-  return `<span class="is-ok">对 ${ok}</span><span class="is-bad">错 ${bad}</span><span class="muted-text">正确率 ${rate}%</span>`;
+  const rateText = ok + bad ? `${Math.round((ok / (ok + bad)) * 100)}%` : "—";
+  return `<span class="is-ok">对 ${ok}</span><span class="is-bad">错 ${bad}</span><span class="muted-text">正确率 ${rateText}</span>`;
 };
 
 export const buildSheetInnerHtml = ({ list, currentIndex, activeRecords, examSession, settings, mode, bankState, dueReviewCount = 0, includeSettings = false }) => {
   const inExamPending = Boolean(examSession && !examSession.submitted);
+  const doneLen = !examSession ? Object.keys(bankState?.records || {}).length : 0;
   const wrongLen = !examSession ? (bankState?.wrongIds || []).length : 0;
   const favLen = !examSession ? (bankState?.favoriteIds || []).length : 0;
   const masterLen = !examSession ? (bankState?.masteredIds || []).length : 0;
@@ -285,10 +287,21 @@ export const buildSheetInnerHtml = ({ list, currentIndex, activeRecords, examSes
       ${mode === "wrong" && list.length ? `<button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-export-wrong" style="width:100%;justify-content:center;flex:none;">导出 / 打印错题本</button>` : ""}
       ${inExamPending ? "" : buildPracticeModeGridHtml({ mode, bankState, dueReviewCount })}
       <div class="sheet-foot-actions${mode === "exam" || examSession ? " is-hidden" : ""}"${mode === "exam" || examSession ? ' aria-hidden="true"' : ""}>
-        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm p-danger-btn js-reset-progress">清空进度</button>
-        ${wrongLen ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm p-danger-btn js-clear-wrong">清错题 (${wrongLen})</button>` : ""}
-        ${favLen ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm p-danger-btn js-clear-fav">清收藏 (${favLen})</button>` : ""}
-        ${masterLen ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm p-danger-btn js-clear-mastered">清斩题 (${masterLen})</button>` : ""}
+        ${renderActionMenuHtml({
+          menuId: "sheet-clean",
+          label: "清理本库数据",
+          icon: "trash",
+          variant: "ghost",
+          size: "sm",
+          align: "right",
+          items: [
+            { value: "reset-progress", label: "清空刷题进度", icon: "rotate", meta: doneLen ? `${doneLen} 题` : "", danger: true },
+            ...(wrongLen || favLen || masterLen ? [{ type: "sep" }] : []),
+            ...(wrongLen ? [{ value: "clear-wrong", label: "清空错题本", icon: "alert", meta: `${wrongLen} 题`, danger: true }] : []),
+            ...(favLen ? [{ value: "clear-fav", label: "清空收藏夹", icon: "star", meta: `${favLen} 题`, danger: true }] : []),
+            ...(masterLen ? [{ value: "clear-mastered", label: "重置已斩题", icon: "check", meta: `${masterLen} 题`, danger: true }] : [])
+          ]
+        })}
       </div>
       ${includeSettings ? renderDisclosureHtml({
         className: "sheet-settings",
@@ -323,51 +336,9 @@ export const patchPracticeSheetDom = (bodyEl, { list, currentIndex, activeRecord
   }
   const statsEl = bodyEl.querySelector(".sheet-stats");
   if (statsEl) statsEl.innerHTML = buildSheetStatsHtml(list, activeRecords, inExamPending);
-  if (!examSession && bankState) {
-    const setTxt = (sel, lbl, n) => { const el = bodyEl.querySelector(sel); if (el) el.textContent = `${lbl} (${n})`; };
-    setTxt(".js-clear-wrong", "清错题", (bankState.wrongIds || []).length);
-    setTxt(".js-clear-fav", "清收藏", (bankState.favoriteIds || []).length);
-    setTxt(".js-clear-mastered", "清斩题", (bankState.masteredIds || []).length);
-  }
 };
 
-export const buildNoteHistoryItemsHtml = (list, notesMap = {}) => {
-  const notedEntries = list
-    .map((item, idx) => ({ item, idx, note: notesMap[item.id] }))
-    .filter((entry) => entry.note && entry.note.trim());
-  return {
-    count: notedEntries.length,
-    html: notedEntries.map((entry) => `
-      <div class="row-gap" style="gap:4px;align-items:stretch;flex-wrap:nowrap;">
-        <button type="button" class="note-history-item" style="flex:1;min-width:0;" data-jump="${entry.idx}">
-          <div style="font-weight:600;color:var(--accent-fg);">第 ${entry.idx + 1} 题 · ${escapeHtml(entry.item.title.slice(0, 16))}</div>
-          <div class="muted-text" style="margin-top:2px;">${escapeHtml(entry.note.slice(0, 36))}</div>
-        </button>
-        <button type="button" class="btn ghost-danger tiny js-del-note" data-del-note="${escapeHtml(entry.item.id)}" title="删除此笔记" aria-label="删除此笔记" style="padding:0 6px;flex:none;">×</button>
-      </div>
-    `).join("") || '<p class="muted-text" style="margin:4px 0;font-size:0.75rem;">暂无历史笔记</p>'
-  };
-};
-
-export const buildNotesPanelHtml = (list, q, bankState, inputId = "aside-note-input") => {
-  const notesMap = bankState.notes || {};
-  const { count, html } = buildNoteHistoryItemsHtml(list, notesMap);
-
-  return `
-    <div class="notes-panel-body">
-      <div class="row-gap" style="justify-content:space-between;flex:none;">
-        <span class="row-gap" style="gap:6px;">${iconSvg("note", 14)}<strong>本题笔记</strong></span>
-        <div class="row-gap" style="gap:6px;">
-          <button type="button" class="btn ghost tiny js-clear-cur-note" style="padding:1px 7px;" ${notesMap[q.id]?.trim() ? "" : "hidden"}>清空</button>
-          <span class="muted-text js-note-status" style="font-size:0.75rem;">自动保存</span>
-        </div>
-      </div>
-      <textarea id="${inputId}" class="note-textarea" placeholder="在此记录解题思路、记忆口诀或易错点（停笔自动保存）...">${escapeHtml(notesMap[q.id] || "")}</textarea>
-      <div style="flex:none;font-size:0.8125rem;"><strong>本卷已记 (<span class="js-note-history-count">${count}</span>)</strong></div>
-      <div class="note-history-list js-note-history-wrap">${html}</div>
-    </div>
-  `;
-};
+export { buildNoteHistoryItemsHtml, buildNotesPanelHtml } from "./practice-note-items.js";
 
 export const buildImmersiveBarHtml = (bankName, currentIndex, total, settings, isFs = false) => {
   const pct = total ? Math.round(((currentIndex + 1) / total) * 100) : 0;
@@ -466,17 +437,17 @@ export const buildQuestionHeadHtml = ({
     ${canCopyAns ? renderIconBtnHtml({ id: "btn-copy-ans", icon: "copy", title: "复制参考答案" }) : ""}
     ${renderIconBtnHtml({ icon: "link", className: "js-copy-qlink", title: "复制本题分享链接", ariaLabel: "复制本题链接" })}
     <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-fav-btn ${isFav ? "is-fav-active" : ""}" title="收藏 (F)" aria-label="${isFav ? "取消收藏" : "收藏"}">${iconSvg("star", 14)}<span>${isFav ? "已收藏" : "收藏"}</span></button>
-    <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-tag-btn ${qTags.length ? "is-fav-active" : ""}" title="给本题打标签（预设或自定义）" aria-label="题目标签"><span>${qTags.length ? `标签 (${qTags.length})` : "标签"}</span></button>
+    <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-tag-btn ${qTags.length ? "is-fav-active" : ""}" title="给本题打标签（预设或自定义）" aria-label="题目标签">${iconSvg("tag", 14)}<span>${qTags.length ? `标签 ${qTags.length}` : "标签"}</span></button>
     <button type="button" id="btn-master" class="qs-btn qs-btn--ghost qs-btn--sm ${isMastered ? "is-master-active" : ""}" title="斩题 (M)" aria-label="${isMastered ? "取消斩题" : "斩题"}">${iconSvg("check", 14)}<span>${isMastered ? "已斩题" : "斩题"}</span></button>
     ${canAi ? `<button type="button" id="btn-ai-explain" class="qs-btn qs-btn--ghost qs-btn--sm" title="AI 详细解析 (I)" aria-label="AI 解析">${iconSvg("sparkles", 14)}<span>AI 解析</span></button>` : ""}
   </div>
 `;
 
-export const buildQuestionBodyHtml = ({ q, opts, record, multiDraft, showAnswerNow, bankState, examSession, orderItems, matchState, reciteMode = false, reciteMask = false, showAnalysis = true, bankCategory = "", essayDraft = "" }) => `
+export const buildQuestionBodyHtml = ({ q, opts, record, multiDraft, showAnswerNow, bankState, examSession, mode = "order", orderItems, matchState, reciteMode = false, reciteMask = false, showAnalysis = true, bankCategory = "", essayDraft = "" }) => `
   <div class="q-title md-content">${renderRichMarkdown(q.title)}</div>
   ${(q.images || []).length ? `<div class="row-gap" style="margin-bottom:12px;">${q.images.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="试题配图" decoding="async" style="max-width:100%;max-height:300px;">`).join("")}</div>` : ""}
   ${buildInteractionHtml({ q, opts, record, multiDraft, showAnswerNow, examSession, orderItems, matchState, essayDraft, reciteMode, reciteMask })}
-  ${buildAnswerPanelHtml({ q, opts, record, showAnswerNow, bankState, examSession, reciteMode, reciteMask, showAnalysis, bankCategory })}
+  ${buildAnswerPanelHtml({ q, opts, record, showAnswerNow, bankState, examSession, mode, reciteMode, reciteMask, showAnalysis, bankCategory })}
 `;
 
 export const buildPracticeLoginHtml = () => `<div class="qs-empty-stage">${renderEmptyStateHtml({ icon: "lock", title: "登录后开始在线刷题", desc: "登录账号后即可开启顺序/随机刷题、章节专项、背题模式、笔记与模拟考试。", actionHtml: '<button type="button" id="p-go-login" class="qs-btn qs-btn--primary qs-btn--sm">立即登录</button>' })}</div>`;

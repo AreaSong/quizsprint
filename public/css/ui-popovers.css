@@ -44,7 +44,8 @@
 .qs-date-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 2. 全站单源头自定义下拉选单（qs-select） */
-.qs-select-menu { position: fixed; right: auto; z-index: var(--qs-z-select, 1320); max-height: 280px; overflow-y: auto; }
+.qs-select-menu { position: fixed; right: auto; z-index: var(--qs-z-select, 1320); max-height: 296px; display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.qs-select-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px; position: relative; }
 .qs-select-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .qs-select-option span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qs-select-option.is-active { background: var(--surface-soft); }
@@ -172,10 +173,8 @@
 }
 
 .qs-select-search-wrap {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  padding: 6px 6px 4px;
+  flex: none;
+  padding: 6px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
@@ -191,7 +190,7 @@
   font-size: 0.78rem;
   outline: none;
 }
-.qs-select-search:focus { border-color: var(--accent); }
+.qs-select-search:focus { border-color: var(--accent); box-shadow: none; }
 .qs-select-empty { padding: 14px 10px; text-align: center; font-size: 0.78rem; color: var(--muted); }
 
 /* 现代一体化确认弹窗（左状态圆标 + 清晰主次实心按钮） */

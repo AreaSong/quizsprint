@@ -19,6 +19,7 @@ export const parseHashLocation = (hashStr, validRoutes, fallbackRoute = "banks")
     }
     if (sp.get("chapter")) params.chapterFilter = sp.get("chapter");
     if (sp.get("type")) params.typeFilter = sp.get("type");
+    if (sp.get("tag")) params.tagFilter = sp.get("tag");
     if (sp.get("tab")) params.tab = sp.get("tab");
     if (sp.get("doc")) params.doc = sp.get("doc");
     if (sp.get("admin")) params.admin = sp.get("admin");
@@ -36,6 +37,7 @@ export const buildHashForRoute = (route, params = {}) => {
     if (params.targetQid) sp.set("q", params.targetQid);
     if (params.chapterFilter) sp.set("chapter", params.chapterFilter);
     if (params.typeFilter) sp.set("type", params.typeFilter);
+    if (params.tagFilter) sp.set("tag", params.tagFilter);
   } else if (route === "search" && params.query) {
     sp.set("q", params.query);
   } else if (["learning", "stats", "ranking", "account", "legal", "manage", "users", "security", "system"].includes(route) && params.tab) {

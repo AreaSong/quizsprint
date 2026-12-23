@@ -68,16 +68,18 @@ const positionMenu = (btn, menu) => {
   const { width: vw } = getViewportRect();
   const pad = 10;
   const minW = Math.min(Math.max(Math.round(rect.width), 148), vw - pad * 2);
+  const maxW = Math.min(360, vw - pad * 2);
   menu.style.minWidth = `${minW}px`;
-  menu.style.maxWidth = `${Math.min(360, vw - pad * 2)}px`;
-  const naturalH = Math.min(280, menu.scrollHeight || 180);
-  const popW = Math.max(minW, menu.offsetWidth || minW);
+  menu.style.maxWidth = `${maxW}px`;
+  const popW = Math.min(maxW, Math.max(minW, Math.ceil(menu.offsetWidth || minW)));
+  menu.style.width = `${popW}px`;
+  const naturalH = Math.min(296, menu.scrollHeight || 180);
   const pos = computeFloatingPos(rect, { width: popW, height: naturalH }, {
     placement: "bottom",
     align: "start",
     gap: 6,
     pad,
-    maxHeight: 280,
+    maxHeight: 296,
     minHeight: 96
   });
   menu.style.maxHeight = `${pos.maxHeight}px`;
@@ -86,11 +88,23 @@ const positionMenu = (btn, menu) => {
   applyFloatingMotion(menu, pos, { align: "start" });
 };
 
-const syncActiveOption = () => {
+const scrollOptionIntoList = (listEl, el, { center = false } = {}) => {
+  if (!listEl || !el) return;
+  const top = el.offsetTop;
+  const bottom = top + el.offsetHeight;
+  if (center) {
+    listEl.scrollTop = Math.max(0, top - Math.round((listEl.clientHeight - el.offsetHeight) / 2));
+    return;
+  }
+  if (top < listEl.scrollTop) listEl.scrollTop = top;
+  else if (bottom > listEl.scrollTop + listEl.clientHeight) listEl.scrollTop = bottom - listEl.clientHeight;
+};
+
+const syncActiveOption = ({ scroll = false, center = false } = {}) => {
   if (!activeState) return;
-  const { items, activeIdx } = activeState;
+  const { items, activeIdx, listEl } = activeState;
   items.forEach((it, idx) => it.el.classList.toggle("is-active", idx === activeIdx));
-  items[activeIdx]?.el.scrollIntoView({ block: "nearest" });
+  if (scroll) scrollOptionIntoList(listEl, items[activeIdx]?.el, { center });
 };
 
 const commitOption = (sel, opt) => {
@@ -125,7 +139,7 @@ const appendSelectOption = (menu, sel, items, opt, groupDisabled = false) => {
     const idx = items.length;
     items.push({ el: item, opt });
     item.addEventListener("mouseenter", () => {
-      if (activeState) { activeState.activeIdx = idx; syncActiveOption(); }
+      if (activeState) { activeState.activeIdx = idx; syncActiveOption({ scroll: false }); }
     });
   }
   item.addEventListener("click", (e) => {
@@ -154,7 +168,7 @@ const populateSelectMenu = (menu, sel, items) => {
   });
 };
 
-const attachMenuSearch = (menu, items) => {
+const attachMenuSearch = (menu, listEl, items) => {
   const wrap = document.createElement("div");
   wrap.className = "qs-select-search-wrap";
   const inp = document.createElement("input");
@@ -164,12 +178,12 @@ const attachMenuSearch = (menu, items) => {
   inp.setAttribute("aria-label", "筛选下拉选项");
   wrap.appendChild(inp);
   menu.prepend(wrap);
-  const groups = [...menu.querySelectorAll(".qs-select-group")];
+  const groups = [...listEl.querySelectorAll(".qs-select-group")];
   const emptyTip = document.createElement("div");
   emptyTip.className = "qs-select-empty";
   emptyTip.textContent = "无匹配项";
   emptyTip.hidden = true;
-  menu.appendChild(emptyTip);
+  listEl.appendChild(emptyTip);
   inp.addEventListener("input", () => {
     const q = inp.value.trim().toLowerCase();
     let visCount = 0;
@@ -189,9 +203,10 @@ const attachMenuSearch = (menu, items) => {
       g.hidden = !any;
     }
     emptyTip.hidden = visCount > 0;
+    listEl.scrollTop = 0;
   });
   wrap.addEventListener("click", (e) => e.stopPropagation());
-  setTimeout(() => { if (document.body.contains(inp)) inp.focus({ preventScroll: true }); }, 20);
+  requestAnimationFrame(() => { if (document.body.contains(inp)) inp.focus({ preventScroll: true }); });
 };
 
 const openMenu = (sel, btn) => {
@@ -202,18 +217,21 @@ const openMenu = (sel, btn) => {
   const menu = document.createElement("div");
   menu.className = "dropdown-menu qs-select-menu";
   menu.setAttribute("role", "listbox");
+  const listEl = document.createElement("div");
+  listEl.className = "qs-select-list";
   const items = [];
-  populateSelectMenu(menu, sel, items);
-  if (sel.dataset.searchable !== "0" && (sel.dataset.searchable === "1" || sel.options.length >= 25)) attachMenuSearch(menu, items);
+  populateSelectMenu(listEl, sel, items);
+  menu.appendChild(listEl);
+  if (sel.dataset.searchable !== "0" && (sel.dataset.searchable === "1" || sel.options.length >= 25)) attachMenuSearch(menu, listEl, items);
 
   notifyPopoverOpen(menu, btn);
   document.body.appendChild(menu);
   const selIdx = items.findIndex((it) => it.opt.selected);
-  activeState = { sel, btn, menu, items, activeIdx: selIdx >= 0 ? selIdx : 0 };
+  activeState = { sel, btn, menu, listEl, items, activeIdx: selIdx >= 0 ? selIdx : 0 };
   btn.setAttribute("aria-expanded", "true");
   syncTrigger(sel);
   positionMenu(btn, menu);
-  syncActiveOption();
+  syncActiveOption({ scroll: true, center: true });
 };
 
 const handleMenuKeydown = (e) => {
@@ -231,19 +249,19 @@ const handleMenuKeydown = (e) => {
   if (e.key === "ArrowDown") {
     e.preventDefault(); e.stopPropagation();
     activeState.activeIdx = (activeState.activeIdx + 1) % items.length;
-    syncActiveOption();
+    syncActiveOption({ scroll: true });
   } else if (e.key === "ArrowUp") {
     e.preventDefault(); e.stopPropagation();
     activeState.activeIdx = (activeState.activeIdx - 1 + items.length) % items.length;
-    syncActiveOption();
+    syncActiveOption({ scroll: true });
   } else if (e.key === "Home") {
     e.preventDefault(); e.stopPropagation();
     activeState.activeIdx = 0;
-    syncActiveOption();
+    syncActiveOption({ scroll: true });
   } else if (e.key === "End") {
     e.preventDefault(); e.stopPropagation();
     activeState.activeIdx = items.length - 1;
-    syncActiveOption();
+    syncActiveOption({ scroll: true });
   } else if (e.key === "Enter" || e.key === " ") {
     e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
     const cur = inSearch ? items.find((it) => !it.el.hidden) : items[activeState.activeIdx];
