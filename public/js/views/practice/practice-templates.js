@@ -181,7 +181,7 @@ const buildAnalysisHtml = (rawAnalysis) => {
   return `<div class="ans-analysis"><span class="ans-analysis-tag">解析</span><div class="md-content ans-analysis-rich">${renderRichMarkdown(text)}</div></div>`;
 };
 
-export const buildAnswerPanelHtml = ({ q, opts = [], record, showAnswerNow, bankState, examSession, mode = "order", reciteMode = false, reciteMask = false, showAnalysis = true, bankCategory = "" }) => {
+export const buildAnswerPanelHtml = ({ q, opts = [], record, showAnswerNow, bankState, examSession, mode = "order", returnTab = "", reciteMode = false, reciteMask = false, showAnalysis = true, bankCategory = "" }) => {
   if (!showAnswerNow) return "";
   const isSubj = isSubjectiveType(q);
   const isRichAns = isSubj || String(q.type) === "9";
@@ -205,7 +205,7 @@ export const buildAnswerPanelHtml = ({ q, opts = [], record, showAnswerNow, bank
   const hasLabHumanAns = isLabType && (q.answers || []).some((a) => !/^\s*\{[\s\S]*\}\s*$/.test(String(a || "").trim()));
   const omitReciteInlineAns = (isReciteClean && !isRichAns && !isChoiceWithOpts) || (isLabType && !hasLabHumanAns);
   const omitRepeatDragAns = isDragAns && (!record || record.correct === true);
-  const showSelfEval = !examSession && (isRichAns || mode === "review");
+  const showSelfEval = !examSession && (isRichAns || mode === "review" || (mode === "crossMix" && returnTab === "review"));
   if (omitReciteInlineAns && !hasExtraInfo && !inFuzzy && !showSelfEval && !(isLabType && !isReciteClean && !examSession)) return "";
   if (omitRepeatDragAns && !hasExtraInfo && !showResultBadge && !inFuzzy && !showSelfEval) return "";
   const selfEvalHtml = showSelfEval ? `
@@ -443,11 +443,11 @@ export const buildQuestionHeadHtml = ({
   </div>
 `;
 
-export const buildQuestionBodyHtml = ({ q, opts, record, multiDraft, showAnswerNow, bankState, examSession, mode = "order", orderItems, matchState, reciteMode = false, reciteMask = false, showAnalysis = true, bankCategory = "", essayDraft = "" }) => `
+export const buildQuestionBodyHtml = ({ q, opts, record, multiDraft, showAnswerNow, bankState, examSession, mode = "order", returnTab = "", orderItems, matchState, reciteMode = false, reciteMask = false, showAnalysis = true, bankCategory = "", essayDraft = "" }) => `
   <div class="q-title md-content">${renderRichMarkdown(q.title)}</div>
   ${(q.images || []).length ? `<div class="row-gap" style="margin-bottom:12px;">${q.images.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="试题配图" decoding="async" style="max-width:100%;max-height:300px;">`).join("")}</div>` : ""}
   ${buildInteractionHtml({ q, opts, record, multiDraft, showAnswerNow, examSession, orderItems, matchState, essayDraft, reciteMode, reciteMask })}
-  ${buildAnswerPanelHtml({ q, opts, record, showAnswerNow, bankState, examSession, mode, reciteMode, reciteMask, showAnalysis, bankCategory })}
+  ${buildAnswerPanelHtml({ q, opts, record, showAnswerNow, bankState, examSession, mode, returnTab, reciteMode, reciteMask, showAnalysis, bankCategory })}
 `;
 
 export const buildPracticeLoginHtml = () => `<div class="qs-empty-stage">${renderEmptyStateHtml({ icon: "lock", title: "登录后开始在线刷题", desc: "登录账号后即可开启顺序/随机刷题、章节专项、背题模式、笔记与模拟考试。", actionHtml: '<button type="button" id="p-go-login" class="qs-btn qs-btn--primary qs-btn--sm">立即登录</button>' })}</div>`;

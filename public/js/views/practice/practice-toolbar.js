@@ -78,7 +78,7 @@ const filterMyPracticeBanks = (banks = [], subjects = [], currentBankId = "") =>
 export const buildPracticeModeBarHtml = ({
   bank, banks = [], subjects = [], mode, bankState, dueReviewCount = 0,
   typeFilter, chapterFilter, chapterStats, tagFilter = "", tagStats = [], examSession, examRes = null,
-  settings, progress = {}
+  settings, progress = {}, customTitle = "", returnTab = ""
 }) => {
   const modeMeta = {
     review: dueReviewCount,
@@ -107,17 +107,22 @@ export const buildPracticeModeBarHtml = ({
     ...PRACTICE_MODES.slice(8).map(toMenuItem)
   ];
   const myBanks = filterMyPracticeBanks(banks, subjects, bank.id);
+  const isCrossMix = mode === "crossMix" && Boolean(customTitle);
   const pct = progress.total ? Math.round(((progress.current + 1) / progress.total) * 100) : 0;
   const progText = progress.total ? `${progress.current + 1} / ${progress.total}` : "0 / 0";
 
   return `
     <div class="qs-bar practice-toolbar">
       <div class="qs-bar-start">
-        ${myBanks.length > 1 ? `
+        ${isCrossMix ? `
+          <button type="button" id="p-cross-back" class="qs-btn qs-btn--ghost qs-btn--sm" title="返回「${escapeHtml(customTitle)}」">← 返回</button>
+          <span class="qs-bar-sep" aria-hidden="true"></span>
+          <span class="toolbar-bank-name">${iconSvg(returnTab === "review" ? "rotate" : "layers", 15)}<span>${escapeHtml(customTitle)}</span></span>
+        ` : (myBanks.length > 1 ? `
           <select id="p-bank-select" class="bank-select-inline" aria-label="切换我的在练题库"${myBanks.length >= 10 ? ' data-searchable="1"' : ""}>
             ${buildBankOptionsHtml(myBanks, bank.id, { showCount: true })}
           </select>
-        ` : `<span class="toolbar-bank-name">${iconSvg("book", 15)}<span>${escapeHtml(bank.name)}</span></span>`}
+        ` : `<span class="toolbar-bank-name">${iconSvg("book", 15)}<span>${escapeHtml(bank.name)}</span></span>`)}
         <span class="p-bar-mode-wrap${settings.asideCollapsed ? "" : " is-aside-open"}">
           <span class="qs-bar-sep" aria-hidden="true"></span>
           ${renderActionMenuHtml({
@@ -294,6 +299,7 @@ export const bindPracticeSettingsDismiss = (container, signal) => {
 };
 
 export const bindPracticeBarEvents = (container, handlers, { keepSettingsOpen = false } = {}) => {
+  container.querySelector("#p-cross-back")?.addEventListener("click", () => handlers.onCrossBack?.());
   container.querySelector("#p-bank-select")?.addEventListener("change", (e) => handlers.onBankChange(e.target.value));
   container.querySelector("#p-type-filter")?.addEventListener("change", (e) => handlers.onTypeChange(e.target.value));
   container.querySelector("#p-chapter-filter")?.addEventListener("change", (e) => handlers.onChapterChange(e.target.value));

@@ -303,6 +303,7 @@ export const renderPracticeView = async (container, ctx) => {
   };
 
   const bindBarEvents = (keepSettingsOpen = false) => bindPracticeBarEvents(container, {
+    onCrossBack: () => { flushPendingNote(); ctx.onNavigate?.("learning", { tab: routeParams.returnTab || "review" }); },
     onBankChange: (nextId) => { flushPendingNote(); ctx.onSelectBank?.(nextId); renderPracticeView(container, { ...ctx, activeBankId: nextId, routeParams: { mode } }); },
     onTypeChange: (val) => { flushPendingNote(); typeFilter = val; buildList(); renderMain(); },
     onChapterChange: (val) => { flushPendingNote(); chapterFilter = val; buildList(); renderMain(); },
@@ -427,7 +428,7 @@ export const renderPracticeView = async (container, ctx) => {
     lastBodyKey = bodyKey;
     if (document.activeElement instanceof HTMLElement && qBodyEl.contains(document.activeElement)) document.activeElement.blur();
     qBodyEl.classList.toggle("is-just-answered", isJustAns);
-    qBodyEl.innerHTML = buildQuestionBodyHtml({ q, opts, record: rec, multiDraft, showAnswerNow, bankState: st, examSession, mode, reciteMode: settings.reciteMode, reciteMask: Boolean(settings.reciteMask), showAnalysis: settings.showAnalysis !== false, bankCategory: bank.category, orderItems: isOrderType(q) ? getOrderItems(q) : [], matchState: isMatchType(q) ? getMatchState(q) : null, essayDraft: essayCtrl.getDraft(q.id) });
+    qBodyEl.innerHTML = buildQuestionBodyHtml({ q, opts, record: rec, multiDraft, showAnswerNow, bankState: st, examSession, mode, returnTab: routeParams.returnTab || "", reciteMode: settings.reciteMode, reciteMask: Boolean(settings.reciteMask), showAnalysis: settings.showAnalysis !== false, bankCategory: bank.category, orderItems: isOrderType(q) ? getOrderItems(q) : [], matchState: isMatchType(q) ? getMatchState(q) : null, essayDraft: essayCtrl.getDraft(q.id) });
     if (wasMounted && qChanged) { animatePracticeQuestionEnter(qBodyEl, navDir); navDir = 0; }
     return true;
   };
@@ -454,7 +455,7 @@ export const renderPracticeView = async (container, ctx) => {
       const chapterStats = mode === "chapter" ? computeChapterStats(allQuestions, bankState.records || {}) : [];
       const tagStats = (mode === "tag" || mode === "favorite") ? collectBankTagStats(allQuestions, bankState) : [];
       const examRes = examSession?.submitted ? { ...calcExamScore(), totalCount: fullExamList.length || list.length } : null;
-      container.querySelector("#p-modebar-slot").innerHTML = buildModeBarHtml({ bank, banks, subjects, mode, bankState, dueReviewCount, typeFilter, chapterFilter, chapterStats, tagFilter, tagStats, examSession, examRes, settings, progress: prog });
+      container.querySelector("#p-modebar-slot").innerHTML = buildModeBarHtml({ bank, banks, subjects, mode, bankState, dueReviewCount, typeFilter, chapterFilter, chapterStats, tagFilter, tagStats, examSession, examRes, settings, progress: prog, customTitle: routeParams.customTitle || "", returnTab: routeParams.returnTab || "" });
       bindBarEvents(keepPop); lastModeBarKey = modeBarKey;
     } else syncPracticeBarProgress(container, prog);
 

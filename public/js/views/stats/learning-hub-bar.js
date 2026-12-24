@@ -1,4 +1,5 @@
 import { apiRequest, escapeHtml, getCloudUser, LETTERS, TYPE_LABELS } from "../../api.js";
+import { describeLabSpec } from "../../labs/lab-grader.js";
 import { buildHashForRoute } from "../../core/router-helper.js";
 import { shanghaiToday } from "../../core/shanghai-time.js";
 import { iconSvg } from "../../ui/icons.js";
@@ -7,6 +8,18 @@ import { renderPaneHtml } from "../../ui/surfaces.js";
 export const LEARNING_TAB_TITLES = { courses: "我的课程", review: "今日待复习", wrong: "错题本", favorite: "收藏夹", tags: "标签题本", notes: "个人笔记" };
 
 /** 导出当前筛选的错题/收藏/笔记为 Markdown 讲义 */
+const stripOptLetter = (opt, letter) => String(opt ?? "").trim().replace(new RegExp(`^${letter}\\s*[.、．:：)）]\\s*`, "i"), "");
+
+const pushMdField = (lines, label, raw) => {
+  const txt = String(raw || "").trim();
+  if (!txt) return;
+  if (/[\r\n]|```/.test(txt)) {
+    lines.push("", `**${label}：**`, "", txt, "");
+  } else {
+    lines.push(`- ${label}：${txt}`);
+  }
+};
+
 export const downloadLearningMarkdown = (tab, items) => {
   const label = LEARNING_TAB_TITLES[tab] || "学习记录";
   const lines = [`# QuizSprint ${label}（共 ${items.length} 条）\n`];
@@ -16,12 +29,19 @@ export const downloadLearningMarkdown = (tab, items) => {
     if (it.locked) lines.push("- 详情：该题库当前未解锁，完整选项与答案请在验证访问密码后查看。");
     else {
       if (Array.isArray(it.options) && it.options.length && !["3", "9"].includes(String(it.type))) {
-        it.options.forEach((o, i) => lines.push(`  - ${LETTERS[i] || i + 1}. ${o}`));
+        it.options.forEach((o, i) => {
+          const letter = LETTERS[i] || String(i + 1);
+          lines.push(`  - ${letter}. ${stripOptLetter(o, letter)}`);
+        });
       }
-      if (Array.isArray(it.answers) && it.answers.length) lines.push(`- 参考答案：${it.answers.join(" | ")}`);
-      if (it.analysis) lines.push(`- 解析：${it.analysis}`);
+      if (String(it.type) === "9") {
+        lines.push(`- 交互实验说明：${describeLabSpec(it)}`);
+      } else if (Array.isArray(it.answers) && it.answers.length) {
+        pushMdField(lines, "参考答案", it.answers.join(" | "));
+      }
+      if (it.analysis) pushMdField(lines, "解析", it.analysis);
     }
-    if (it.note) lines.push(`- 我的笔记：${it.note}`);
+    if (it.note) pushMdField(lines, "我的笔记", it.note);
     lines.push("");
   });
   const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
@@ -138,7 +158,11 @@ export const renderLearningSidebarHtml = (activeKey = "courses", counts = null) 
 /** 渲染右侧内容区顶栏左侧：单层简洁标题（不再叠二级 Tab） */
 export const renderLearningHubBarHtml = (activeKey = "overview") => {
   const normalizedKey = activeKey === "types" ? "banks" : activeKey;
-  const subId = normalizedKey === "courses" ? "learn-courses-summary" : (normalizedKey === "myExams" ? "learn-exams-summary" : "");
+  const subId = normalizedKey === "courses"
+    ? "learn-courses-summary"
+    : (normalizedKey === "myExams"
+      ? "learn-exams-summary"
+      : (["review", "wrong", "favorite", "tags", "notes"].includes(normalizedKey) ? "learn-pane-summary" : ""));
   return `
     <div class="learn-pane-heading">
       <h2 class="learn-pane-title">${PAGE_TITLES[normalizedKey] || "我的学习"}</h2>
