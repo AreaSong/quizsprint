@@ -34,7 +34,7 @@ const ensureDrawer = () => {
       </div>
       <div id="aid-log" class="aid-log"></div>
       <div class="aid-input-row">
-        <textarea id="aid-input" class="input" rows="2" placeholder="输入你的追问（Ctrl+Enter 发送）..."></textarea>
+        <textarea id="aid-input" class="input" rows="2" placeholder="输入你的追问（Enter 发送，Shift+Enter 换行）..."></textarea>
         <div class="row-gap" style="flex-direction:column;">
           <button type="button" id="aid-send" class="btn primary tiny">发送</button>
           <button type="button" id="aid-stop" class="btn danger tiny" hidden>停止</button>
@@ -69,7 +69,7 @@ const ensureDrawer = () => {
     sendPrompt(txt);
   });
   drawerEl.querySelector("#aid-input").addEventListener("keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       drawerEl.querySelector("#aid-send").click();
     }

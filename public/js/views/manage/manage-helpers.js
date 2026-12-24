@@ -5,7 +5,7 @@ import { iconSvg } from "../../ui/icons.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
 import { renderActionMenuHtml } from "../../ui/menu.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
-import { highlightText, renderStructuredAnswerHtml, toAnswerPreviewText, toSummaryPlainText } from "./search-helpers.js";
+import { formatQuestionShortCode, highlightText, renderStructuredAnswerHtml, toAnswerPreviewText, toSummaryPlainText } from "./search-helpers.js";
 
 export const normalizeQuestionKey = (t) => String(t || "").replace(/[\s\p{P}]/gu, "").toLowerCase();
 
@@ -59,7 +59,7 @@ export const filterManageQuestions = (questions, state, dupMap, metrics = null) 
     if (tokens.length) {
       let hay = hayById?.get(q.id);
       if (hay === undefined) {
-        hay = `#${seq} ${q.title} ${(q.options || []).join(" ")} ${(q.answers || []).join(" ")} ${q.analysis || ""} ${q.chapter || ""}`.toLowerCase();
+        hay = `#${seq} ${formatQuestionShortCode(q.id)} ${q.id} ${q.title} ${(q.options || []).join(" ")} ${(q.answers || []).join(" ")} ${q.analysis || ""} ${q.chapter || ""}`.toLowerCase();
         hayById?.set(q.id, hay);
       }
       if (!tokens.every((tk) => hay.includes(tk))) continue;
@@ -247,8 +247,10 @@ export const buildQuestionListHtml = (pageEntries, selectedIds, isAdmin, keyword
     const typeShort = fullTypeLabel.replace("选择题", "").replace("交互实验题", "实验题");
     const ansList = (q.answers || []).map((a) => String(a).trim()).filter(Boolean);
     const previewText = toAnswerPreviewText(ansList);
+    const qCode = formatQuestionShortCode(q.id);
     const metaParts = [
       `#${seq}`,
+      qCode ? `<button type="button" class="search-meta-link js-copy-qcode" data-qcode="${escapeHtml(qCode)}" title="点击复制专属题号">${escapeHtml(qCode)}</button>` : "",
       q.chapter ? escapeHtml(q.chapter) : "未分章节",
       escapeHtml(q.difficulty || "中等"),
       totalStemImgs ? `图 ${totalStemImgs}` : "",

@@ -7,6 +7,14 @@
 ## [1.0.0-beta.1] - 2026-12-17 01:29:10
 
 ### 公测里程碑与版本阶段体系
+- **[2026-12-23 20:28:21] 桌面端二期逐页精修（顶栏/底栏、首页、题库广场与在线刷题）及单题多笔记、全员头像重置**：
+  - **顶栏、底栏与偏好同步**：`layout.css` 恢复 `.avatar-circle` 主题强调色联动；`user-eggs.mjs`、`progress-sync.js`、`user-sync.js`、`update-notice.js` 与 `account-prefs.js` 新增云端同步偏好 `showUpdateDot`（默认 `false` 隐藏红点，支持按需开启）；`topbar-shell.js` 头像下拉新增懒加载「按号加入」入口；页脚精简为 36px 固定高度并重排右侧法务/文档/关于链接分组。
+  - [仅管理] **超管「重置全员头像」接口与账号管理入口**：`admin-crud-routes.mjs` 新增 `POST /api/admin/users/avatars/reset-all`（`requireSuperAdminMw`，同步 `route-catalog.mjs` 与 `audit-logs-panel.js` 审计动作 `user.avatars_reset_all`），`user-eggs.mjs` 的 `resetAllUserAvatars` 清空全部用户自定义头像字段并安全回收 `uploadsDir` 下头像文件；`users-helpers.js` / `users-view.js` 账号管理页签新增带危险二次确认的「重置全员头像」按钮。
+  - **首页与题库广场三栏逐级工作台**：`home-view.js` / `home.css` 支持热词直搜、精确继续题库与 8 题跨科「随手试一题」；`banks-view.js` / `banks-renderers.js` / `banks-catalog-tree.js` / `banks-square-actions.js` 落地学院总览单行列表、专业/课程逐级下钻、滚屏渐显吸顶栏、360ms 双击入课、`⌘/Ctrl` 与 `Shift` 多选批量加入、订阅与历史进度解耦及点击刷题自动入课；前台 `#banks` 纯化为纯订购广场，[仅管理] 「合并多个题库」迁移至「管理后台 → 试题管理 → 题库工具」（`manage-helpers.js` / `manage-view.js`）并收窄作用域至当前课程；修复 `invite-workflow-routes.mjs` 与 `catalog-routes.mjs` 3 处 `rc.readJsonBody` 拼写导致的 HTTP 500。
+  - **在线刷题零抖动精修、多条笔记、胶囊标签与全站下拉底座修复**：
+    - `practice-toolbar.js`、`practice-templates.js`、`practice-exam.js`、`practice-view.js`、`practice-drag.js`、`views.css` 与 `practice-extra.css`：顶栏题库仅过滤当前订阅/在练题库（`>= 10` 开启搜索）、桌面展开辅助栏时隐藏重复模式下拉、题头 `收藏/标签/斩题/AI 解析` 锁定固定像素宽度与等高 `44px` 题头、3×3 模式按钮统一字重、底栏收口为单行固定高度「清理本库数据 ▾」菜单（补齐 `icons.js` `tag`/`trash` 图标）、未作答显示 `正确率 —`、自评收敛至主观题与 `review` 模式、排序/配对题锁定后隐藏拖动提示、复制本题链接与地址栏完整同步 `mode/chapter/type/tag` 上下文。
+    - 新增 `practice-note-items.js` 升级单题多条独立笔记（`\n\n---\n\n` 向后兼容存储，支持点击回填编辑与单条删除），`progress-guard.mjs` 将单题 `MAX_NOTE_LEN` 由 2000 提至 8000；`practice-view.js` 经 `storage.js`（`sessionGet`/`sessionSet`）记忆右侧辅助栏页签，刷新不再跳回答题卡。
+    - `practice-tags.js` 重构为 `renderModalShellHtml` 横向胶囊多选弹窗（支持回车即时添加、0px 无对勾色块高亮与自定义标签二次确认彻底删除）；`nice-select.js` 与 `ui-popovers.css` 拆分固定搜索头与独立滚动 `.qs-select-list`、悬停禁用 `scrollIntoView` 并锁定弹层宽度，根治全站可搜索下拉的跳动问题；`api.js` 避免题库名重复拼接题数。
 - **[2026-12-22 02:38:00] 全站桌面端架构重塑、独立公共课程目录与刷题/搜题/个人中心精修**：
   - **独立公共课程目录解耦行政组织**：`db.mjs` 新增 `catalog_nodes` 表及 `subjects.catalog_node_id` / `subjects.visibility` 列；新增 `catalog-store.mjs` 与 `catalog-routes.mjs`（同步 `route-catalog.mjs` 与 `audit-logs-panel.js` 审计动作）；[仅管理] 新增后台「课程与目录」管理面板 `catalog-manage-panel.js`，实现公开广场学院/专业目录与学生行政组织架构彻底解耦及全套 CRUD。
   - **顶栏、首页、题库广场与后台侧栏重塑**：顶栏收敛为五大前台主入口（`首页 / 题库广场 / 在线刷题 / 搜索试题 / 我的学习`）；新增极简实用型 `home-view.js`（统一搜索 + 零抖动随手试一题 + 4 门精选课程）；`banks-view.js` 升级为三栏可拖拽百分比工作台（统一搜索三栏自动定位、连锁编号与多选批量加入）；`learning-courses-panel.js` 与 `exams-view.js` 在「我的学习」统一承接课程与考试；[仅管理] 管理后台移除「更多」下拉，升级为分组式左侧常驻侧栏（教务与内容 / 组织与学员 / 安全与系统）。

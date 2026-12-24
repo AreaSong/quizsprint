@@ -1,51 +1,25 @@
 import { openQuestionAiDrawer } from "../../features/ai/ai-drawer.js";
-import { aiRequest, apiRequest, buildBankOptionsHtml, escapeHtml, getBankPracticeState, saveBankPracticeState, showToast, TYPE_LABELS } from "../../api.js";
-import { storageGet, storageGetJson, storageSet, storageSetJson } from "../../core/storage.js";
+import { aiRequest, apiRequest, buildBankOptionsHtml, escapeHtml, getBankPracticeState, getJoinedBankIds, saveBankPracticeState, showToast, TYPE_LABELS } from "../../api.js";
+import { buildHashForRoute } from "../../core/router-helper.js";
 import { mountViewScope } from "../../core/view-host.js";
 import { renderIconBtnHtml } from "../../ui/controls.js";
-import { openConfirmDialog } from "../../ui/dialog.js";
 import { bindFloatingDismiss } from "../../ui/floating.js";
 import { renderSearchEasterCard } from "../../features/easter/easter-eggs.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
 import { animateOutAndHide, showAnimated } from "../../ui/motion.js";
 import { startStudyTracker } from "../../features/shell/study-tracker.js";
-import { renderEmptyStateHtml } from "../../ui/primitives.js";
 import { notifyPopoverOpen, renderPaneHtml } from "../../ui/surfaces.js";
-import { openQuestionEditorModal } from "./question-editor-modal.js";
-import { extractCoreQuestionQuery, formatFullQuestionCopyText, renderPagerHtml, renderSearchItemHtml } from "./search-helpers.js";
+import { cleanPastedQuestionQuery, clearSearchHistory, extractCoreQuestionQuery, extractQuestionCode, formatFullQuestionCopyText, loadPageSize, loadSearchHistory, PAGE_SIZE_OPTIONS, pushSearchHistory, removeSearchHistory, renderEmptySearchHtml, renderPagerHtml, renderSearchDetailPaneHtml, renderSearchRowHtml, savePageSize } from "./search-helpers.js";
 
-const HISTORY_KEY = "qs_search_history_v1";
-const PAGE_SIZE_KEY = "qs_search_page_size_v1";
-const PAGE_SIZE_OPTIONS = [20, 40, 80, 100, 200];
-const loadPageSize = () => {
-  const n = Number(storageGet(PAGE_SIZE_KEY) || 40);
-  return PAGE_SIZE_OPTIONS.includes(n) ? n : 40;
-};
-const loadSearchHistory = () => {
-  const a = storageGetJson(HISTORY_KEY, []);
-  return Array.isArray(a) ? a.slice(0, 8) : [];
-};
-const pushSearchHistory = (kw) => {
-  const clean = String(kw || "").trim().slice(0, 80);
-  if (!clean) return;
-  storageSetJson(HISTORY_KEY, [clean, ...loadSearchHistory().filter((x) => x !== clean)].slice(0, 8));
-};
-const removeSearchHistory = (kw) => { storageSetJson(HISTORY_KEY, loadSearchHistory().filter((x) => x !== kw)); };
-const clearSearchHistory = () => { storageSetJson(HISTORY_KEY, []); };
-
-const renderEmptySearchHtml = (q) => renderEmptyStateHtml({
-  icon: "search",
-  title: q ? "未在题库中匹配到相关题目" : "当前筛选条件下暂无题目",
-  desc: q ? "可尝试用空格拆成 2～3 个核心词（如「进程 死锁」），或直接交给 AI 解答。" : "可切换题库、题型或输入关键词开始跨库搜题。",
-  actionHtml: q ? `<button type="button" id="search-empty-ai" class="qs-btn qs-btn--soft qs-btn--sm">${iconSvg("sparkles", 14)}<span>交给 AI 解答</span></button>` : ""
-});
-
-const buildSearchViewShell = (banks, initialPageSize) => {
+const buildSearchViewShell = (banks, subjects, initialPageSize) => {
+  const enrolledSubIds = new Set((subjects || []).filter((s) => s.enrolled && !s.isFallback).map((s) => s.id));
+  const joinedSet = new Set(getJoinedBankIds());
+  const pinnedIds = new Set((banks || []).filter((b) => joinedSet.has(b.id) || (b.subjectId && enrolledSubIds.has(b.subjectId))).map((b) => b.id));
   const headHtml = `
     <div class="search-bar-main">
       <div class="search-filter-selects">
-        <select id="search-bank" data-searchable="1" aria-label="按题库筛选">${buildBankOptionsHtml(banks, "", { includeAllLabel: "全部题库" })}</select>
+        <select id="search-bank" data-searchable="1" aria-label="按题库筛选">${buildBankOptionsHtml(banks, "", { includeAllLabel: "全部题库", pinnedIds })}</select>
         <select id="search-type" aria-label="按题型筛选">
           <option value="">全部题型</option>
           ${Object.entries(TYPE_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}
@@ -56,18 +30,19 @@ const buildSearchViewShell = (banks, initialPageSize) => {
         <input id="search-input" type="search" placeholder="搜题干、选项、解析，或粘贴整道题..." autocomplete="off">
         <kbd id="search-slash-kbd" class="search-kbd-hint" title="按 / 快速聚焦">/</kbd>
         ${renderIconBtnHtml({ id: "search-clear-btn", symbol: "×", title: "清空搜索词 (Esc)", attrs: { hidden: true } })}
-        ${renderIconBtnHtml({ id: "search-paste-btn", icon: "copy", iconSize: 13, title: "粘贴剪贴板并提纯搜题" })}
+        ${renderIconBtnHtml({ id: "search-paste-btn", icon: "clipboard", iconSize: 13, title: "粘贴剪贴板并提纯搜题" })}
         <div id="search-hist-pop" class="search-hist-pop" hidden></div>
       </div>
       <div class="search-bar-btns">
-        <button id="search-submit-btn" type="button" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("search", 13)}<span>搜索</span></button>
-        <button id="search-ai-btn" type="button" class="qs-btn qs-btn--soft qs-btn--sm">${iconSvg("sparkles", 13)}<span>AI 搜题</span></button>
+        <button id="search-submit-btn" type="button" class="qs-btn qs-btn--primary">${iconSvg("search", 14)}<span>搜索</span></button>
+        <button id="search-ai-btn" type="button" class="qs-btn qs-btn--soft">${iconSvg("sparkles", 14)}<span>AI 搜题</span></button>
       </div>
     </div>
   `;
   const footHtml = `
-    <div class="row-gap" style="gap:10px;flex-wrap:wrap;">
-      <span id="search-meta" class="muted-text" style="font-size:0.7813rem;"></span>
+    <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
+      <span id="search-meta" class="muted-text" style="font-size:0.7813rem;font-variant-numeric:tabular-nums;"></span>
+      <button id="search-reset-filters" type="button" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>重置筛选</button>
       <label class="search-psize-wrap">
         <span class="muted-text" style="font-size:0.75rem;">每页</span>
         <select id="search-page-size" aria-label="每页显示条数">
@@ -75,26 +50,29 @@ const buildSearchViewShell = (banks, initialPageSize) => {
         </select>
       </label>
     </div>
-    <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-      <div id="search-pager" class="row-gap" style="gap:4px;"></div>
-      <button id="search-toggle-all" type="button" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>全部展开</button>
-    </div>
+    <div id="search-pager" class="row-gap" style="gap:4px;"></div>
   `;
   return `
-    ${renderPaneHtml({
-      className: "search-main-pane",
-      headClass: "qs-pane-head--stack",
-      headHtml,
-      bodyHtml: '<div id="search-egg-box" hidden></div><div id="search-smart-tip" class="search-smart-tip" hidden></div><div id="search-ai-box" class="search-ai-card" hidden></div><div id="search-results"></div>',
-      footHtml
-    })}
-    <div id="search-edit-modal" class="modal-backdrop" hidden></div>
+    <div class="search-workbench">
+      <div class="search-topbar">${headHtml}</div>
+      <div id="search-egg-box" hidden></div>
+      <div id="search-smart-tip" class="search-smart-tip" hidden></div>
+      <div id="search-ai-box" class="search-ai-card" hidden></div>
+      <div class="search-split-grid">
+        ${renderPaneHtml({
+          className: "search-list-pane",
+          bodyHtml: '<div id="search-results" role="listbox" aria-label="搜题结果列表"></div>',
+          footHtml
+        })}
+        <section id="search-detail-pane" class="qs-pane search-detail-pane" aria-label="试题详情预览"></section>
+      </div>
+    </div>
   `;
 };
 
 export const renderSearchView = async (container, ctx) => {
   const { signal, onCleanup } = mountViewScope("search");
-  const { banks, isLoggedIn, isAdmin, routeParams, onRequireUserLogin, onRefreshBanks, onSelectBank, onNavigate } = ctx;
+  const { banks, subjects = [], isLoggedIn, routeParams, onRequireUserLogin, onSelectBank, onNavigate } = ctx;
   const initialQuery = String(routeParams?.query || "").trim();
   let pageSize = loadPageSize();
   // 首屏先等待首轮搜题接口返回再挂载真实壳层，避免同步清空 app.js 路由专属骨架屏
@@ -108,9 +86,8 @@ export const renderSearchView = async (container, ctx) => {
     initialErr = err;
   }
   if (signal.aborted) return;
-  container.innerHTML = buildSearchViewShell(banks, pageSize);
+  container.innerHTML = buildSearchViewShell(banks, subjects, pageSize);
 
-  const editModal = container.querySelector("#search-edit-modal");
   const inputEl = container.querySelector("#search-input");
   if (inputEl && initialQuery) inputEl.value = initialQuery;
   const clearBtn = container.querySelector("#search-clear-btn");
@@ -118,18 +95,22 @@ export const renderSearchView = async (container, ctx) => {
   const bankEl = container.querySelector("#search-bank");
   const typeEl = container.querySelector("#search-type");
   const pageSizeEl = container.querySelector("#search-page-size");
-  const paneBodyEl = container.querySelector(".qs-pane-body");
+  const paneBodyEl = container.querySelector(".search-list-pane .qs-pane-body");
   const metaEl = container.querySelector("#search-meta");
+  const resetFiltersBtn = container.querySelector("#search-reset-filters");
   const pagerEl = container.querySelector("#search-pager");
   const histPopEl = container.querySelector("#search-hist-pop");
   const inputWrapEl = container.querySelector(".search-input-wrap");
-  const toggleAllBtn = container.querySelector("#search-toggle-all");
   const eggBox = container.querySelector("#search-egg-box");
   const smartTip = container.querySelector("#search-smart-tip");
   const aiBox = container.querySelector("#search-ai-box");
   const listEl = container.querySelector("#search-results");
+  const detailPaneEl = container.querySelector("#search-detail-pane");
+  const wbEl = container.querySelector(".search-workbench");
 
   let currentItems = [];
+  let currentUsedQ = "";
+  let selectedIdx = -1;
   let page = 1;
   let debounceTimer = null;
   let searchSeq = 0;
@@ -180,9 +161,21 @@ export const renderSearchView = async (container, ctx) => {
     renderHistory(true);
   };
 
-  const syncToggleLabel = () => {
-    const items = [...listEl.querySelectorAll(".search-item")];
-    toggleAllBtn.textContent = items.length > 0 && items.every((d) => d.open) ? "全部收起" : "全部展开";
+  const selectItem = (idx, { scrollIntoView = false } = {}) => {
+    if (!currentItems.length) {
+      selectedIdx = -1;
+      if (detailPaneEl) detailPaneEl.innerHTML = renderSearchDetailPaneHtml(null, "", -1, { isLoggedIn: Boolean(isLoggedIn) });
+      return;
+    }
+    const nextIdx = Math.max(0, Math.min(currentItems.length - 1, Number(idx) || 0));
+    selectedIdx = nextIdx;
+    listEl.querySelectorAll(".search-row-card").forEach((el, i) => {
+      const on = i === nextIdx;
+      el.classList.toggle("is-active", on);
+      el.setAttribute("aria-selected", on ? "true" : "false");
+      if (on && scrollIntoView) el.scrollIntoView({ block: "nearest" });
+    });
+    if (detailPaneEl) detailPaneEl.innerHTML = renderSearchDetailPaneHtml(currentItems[nextIdx], currentUsedQ, nextIdx, { isLoggedIn: Boolean(isLoggedIn) });
   };
 
   const fetchSearch = (qVal) => {
@@ -194,6 +187,10 @@ export const renderSearchView = async (container, ctx) => {
     if (resetPage) page = 1;
     const seq = ++searchSeq;
     const rawQ = inputEl.value.trim();
+    if (resetFiltersBtn) resetFiltersBtn.hidden = !bankEl.value && !typeEl.value;
+    if (typeof history?.replaceState === "function" && location.hash.startsWith("#search")) {
+      history.replaceState(null, "", buildHashForRoute("search", { query: rawQ }));
+    }
     syncInputDecor();
     renderSearchEasterCard(eggBox, rawQ);
     if (recordHistory && rawQ) { pushSearchHistory(rawQ); renderHistory(); }
@@ -221,9 +218,10 @@ export const renderSearchView = async (container, ctx) => {
       }
 
       currentItems = items;
+      currentUsedQ = usedQ;
       const total = Number(data.total || currentItems.length);
       const totalPages = Math.max(1, Math.ceil(total / pageSize));
-      metaEl.textContent = `共找到 ${total} 条匹配试题（第 ${page} / ${totalPages} 页）`;
+      metaEl.textContent = `共 ${total} 题 · 第 ${page}/${totalPages} 页`;
       pagerEl.innerHTML = renderPagerHtml(page, totalPages);
       const goPage = (p) => { page = Math.max(1, Math.min(totalPages, p)); if (paneBodyEl) paneBodyEl.scrollTop = 0; runSearch(); };
       pagerEl.querySelector("#sp-prev")?.addEventListener("click", () => { if (page > 1) goPage(page - 1); }, { signal });
@@ -232,14 +230,14 @@ export const renderSearchView = async (container, ctx) => {
         const target = Number(b.dataset.page);
         if (target && target !== page) goPage(target);
       }, { signal }));
-      toggleAllBtn.hidden = currentItems.length === 0;
-      if (!currentItems.length) { listEl.innerHTML = renderEmptySearchHtml(rawQ); return; }
-      const autoExpandFirst = Boolean(usedQ) && currentItems.length <= 3;
+      if (!currentItems.length) {
+        listEl.innerHTML = renderEmptySearchHtml(rawQ);
+        selectItem(-1);
+        return;
+      }
       const hideBankTag = Boolean(bankEl.value);
-      listEl.innerHTML = `<div class="search-list">${currentItems.map((it, idx) => renderSearchItemHtml(it, usedQ, idx, {
-        isAdmin: Boolean(isAdmin), isLoggedIn: Boolean(isLoggedIn), autoOpen: autoExpandFirst && idx === 0, hideBankTag
-      })).join("")}</div>`;
-      syncToggleLabel();
+      listEl.innerHTML = `<div class="search-list">${currentItems.map((it, idx) => renderSearchRowHtml(it, usedQ, idx, { active: idx === 0, hideBankTag })).join("")}</div>`;
+      selectItem(0);
     } catch (err) {
       if (!signal.aborted && seq === searchSeq) showToast(err.message, "bad");
     }
@@ -288,25 +286,63 @@ export const renderSearchView = async (container, ctx) => {
   pageSizeEl?.addEventListener("change", () => {
     const next = Number(pageSizeEl.value || 40);
     pageSize = PAGE_SIZE_OPTIONS.includes(next) ? next : 40;
-    storageSet(PAGE_SIZE_KEY, String(pageSize));
+    savePageSize(pageSize);
     if (paneBodyEl) paneBodyEl.scrollTop = 0;
     runSearch({ resetPage: true });
+  }, { signal });
+  resetFiltersBtn?.addEventListener("click", () => {
+    bankEl.value = "";
+    typeEl.value = "";
+    if (paneBodyEl) paneBodyEl.scrollTop = 0;
+    runSearch({ resetPage: true });
+  }, { signal });
+  const applyPastedQuery = (raw) => {
+    const qCode = extractQuestionCode(raw);
+    if (qCode) {
+      bankEl.value = "";
+      typeEl.value = "";
+      inputEl.value = qCode;
+      hideHistPop();
+      showToast(`已识别专属题号 ${qCode}，精准定位原题`, "ok");
+      runSearch({ resetPage: true, recordHistory: true });
+      return true;
+    }
+    const cleaned = cleanPastedQuestionQuery(raw);
+    if (!cleaned) return false;
+    inputEl.value = cleaned;
+    hideHistPop();
+    if (cleaned !== raw.trim()) showToast("已自动提纯题干并搜题", "ok");
+    runSearch({ resetPage: true, recordHistory: true });
+    return true;
+  };
+  inputEl.addEventListener("paste", (e) => {
+    const raw = e.clipboardData?.getData("text/plain") || "";
+    const qCode = extractQuestionCode(raw);
+    if (!qCode && !/[\r\n]/.test(raw) && !/(?:参考答案|解析)\s*[:：]/.test(raw)) return;
+    e.preventDefault();
+    applyPastedQuery(raw);
   }, { signal });
   inputEl.addEventListener("input", () => { if (inputEl.value.trim()) hideHistPop(); else maybeOpenHistPop(); scheduleSearch(); }, { signal });
   inputEl.addEventListener("click", maybeOpenHistPop, { signal });
   inputEl.addEventListener("keydown", (e) => {
     const rows = histPopEl.hidden ? [] : [...histPopEl.querySelectorAll(".js-search-hist")];
-    if (e.key === "ArrowDown" && !inputEl.value.trim()) {
-      e.preventDefault();
-      if (histPopEl.hidden) { maybeOpenHistPop(); return; }
-      if (rows.length) { histActiveIdx = (histActiveIdx + 1) % rows.length; syncHistActive(); }
-      return;
+    if (e.key === "ArrowDown") {
+      if (!inputEl.value.trim()) {
+        e.preventDefault();
+        if (histPopEl.hidden) { maybeOpenHistPop(); return; }
+        if (rows.length) { histActiveIdx = (histActiveIdx + 1) % rows.length; syncHistActive(); }
+        return;
+      }
+      if (histPopEl.hidden && currentItems.length) { e.preventDefault(); selectItem(selectedIdx + 1, { scrollIntoView: true }); return; }
     }
-    if (e.key === "ArrowUp" && !histPopEl.hidden && rows.length) {
-      e.preventDefault();
-      histActiveIdx = histActiveIdx <= 0 ? rows.length - 1 : histActiveIdx - 1;
-      syncHistActive();
-      return;
+    if (e.key === "ArrowUp") {
+      if (!histPopEl.hidden && rows.length) {
+        e.preventDefault();
+        histActiveIdx = histActiveIdx <= 0 ? rows.length - 1 : histActiveIdx - 1;
+        syncHistActive();
+        return;
+      }
+      if (histPopEl.hidden && currentItems.length) { e.preventDefault(); selectItem(selectedIdx - 1, { scrollIntoView: true }); return; }
     }
     if (e.key === "Enter") {
       if (!histPopEl.hidden && histActiveIdx >= 0 && rows[histActiveIdx]) {
@@ -349,40 +385,42 @@ export const renderSearchView = async (container, ctx) => {
     resize: false,
     signal
   });
-  toggleAllBtn.addEventListener("click", () => {
-    const items = [...listEl.querySelectorAll(".search-item")];
-    const shouldOpen = !items.every((d) => d.open);
-    items.forEach((d) => { d.open = shouldOpen; });
-    syncToggleLabel();
-  }, { signal });
-  container.querySelector("#search-paste-btn").addEventListener("click", async () => {
-    try {
-      const txt = (await navigator.clipboard.readText()).trim();
-      if (!txt) return showToast("剪贴板为空");
-      inputEl.value = txt; hideHistPop();
-      runSearch({ resetPage: true, recordHistory: true });
-    } catch {
-      inputEl.value = ""; inputEl.focus();
-      showToast("浏览器未授权读取剪贴板，请直接 Ctrl/Cmd+V 粘贴");
-    }
-  }, { signal });
-
   document.addEventListener("keydown", (e) => {
-    if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
     const tag = e.target?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
     if (document.querySelector(".modal-backdrop:not([hidden]):not(.modal-closing)")) return;
-    e.preventDefault();
-    inputEl.focus();
-    inputEl.select();
+    if (e.key === "/") {
+      e.preventDefault();
+      inputEl.focus();
+      inputEl.select();
+    } else if (e.key === "ArrowDown" && currentItems.length) {
+      e.preventDefault();
+      selectItem(selectedIdx + 1, { scrollIntoView: true });
+    } else if (e.key === "ArrowUp" && currentItems.length) {
+      e.preventDefault();
+      selectItem(selectedIdx - 1, { scrollIntoView: true });
+    }
   }, { signal });
 
-  listEl.addEventListener("click", async (e) => {
+  wbEl?.addEventListener("click", async (e) => {
     const filterBankBtn = e.target.closest(".js-filter-bank");
     if (filterBankBtn) {
       e.preventDefault(); e.stopPropagation();
       const bid = filterBankBtn.dataset.bankId || "";
       if (bid && bankEl.value !== bid) { bankEl.value = bid; runSearch({ resetPage: true }); }
+      return;
+    }
+    const copyCodeBtn = e.target.closest(".js-copy-qcode");
+    if (copyCodeBtn) {
+      e.preventDefault(); e.stopPropagation();
+      const code = copyCodeBtn.dataset.qcode || "";
+      if (code) navigator.clipboard?.writeText(code).then(() => showToast(`已复制题号 ${code}`, "ok")).catch(() => {});
+      return;
+    }
+    const rowCard = e.target.closest(".search-row-card[data-select-idx]");
+    if (rowCard) {
+      selectItem(Number(rowCard.dataset.selectIdx));
       return;
     }
     const copyBtn = e.target.closest(".js-copy-ans");
@@ -416,7 +454,7 @@ export const renderSearchView = async (container, ctx) => {
       favBtn.classList.toggle("qs-btn--soft", !has);
       favBtn.classList.toggle("qs-btn--ghost", has);
       const sp = favBtn.querySelector("span");
-      if (sp) sp.textContent = has ? "加入收藏" : "已收藏";
+      if (sp) sp.textContent = has ? "收藏" : "已收藏";
       showToast(has ? "已取消收藏" : "已加入收藏夹", "ok");
       return;
     }
@@ -426,29 +464,19 @@ export const renderSearchView = async (container, ctx) => {
       if (item) openQuestionAiDrawer(item);
       return;
     }
-    const editBtn = e.target.closest(".js-search-edit");
-    if (editBtn) {
-      const item = currentItems[Number(editBtn.dataset.idx)];
-      if (item && editModal) openQuestionEditorModal(editModal, { bankId: item.bankId, item, onSaved: async () => { await onRefreshBanks?.(); await runSearch(); } });
-      return;
-    }
-    const delBtn = e.target.closest(".js-search-del");
-    if (delBtn) {
-      const item = currentItems[Number(delBtn.dataset.idx)];
-      if (!item) return;
-      if (!(await openConfirmDialog({ title: "删除试题", message: `确定从「${item.bankName || "题库"}」中永久删除该试题吗？`, confirmText: "确认删除", danger: true }))) return;
-      try {
-        await apiRequest(`/api/banks/${encodeURIComponent(item.bankId)}/questions/${encodeURIComponent(item.id)}`, { method: "DELETE" });
-        showToast("已删除试题", "ok");
-        await onRefreshBanks?.();
-        await runSearch();
-      } catch (err) { showToast(err.message, "bad"); }
-      return;
-    }
     if (e.target.closest("#search-empty-ai")) runAiSolve();
   }, { signal });
 
-  listEl.addEventListener("toggle", syncToggleLabel, { capture: true, signal });
+  container.querySelector("#search-paste-btn").addEventListener("click", async () => {
+    try {
+      const txt = (await navigator.clipboard.readText()).trim();
+      if (!txt) return showToast("剪贴板为空");
+      if (!applyPastedQuery(txt)) { inputEl.value = txt; hideHistPop(); runSearch({ resetPage: true, recordHistory: true }); }
+    } catch {
+      inputEl.value = ""; inputEl.focus();
+      showToast("浏览器未授权读取剪贴板，请直接 Ctrl/Cmd+V 粘贴");
+    }
+  }, { signal });
   const tracker = startStudyTracker({ container, isAlive: () => !signal.aborted && (!location.hash.startsWith("#") || location.hash.startsWith("#search")), getMode: () => "search", getBankId: () => bankEl.value || "" });
   onCleanup(() => { if (debounceTimer) clearTimeout(debounceTimer); tracker.stop(); });
 

@@ -398,6 +398,14 @@ export const renderManageView = async (container, ctx) => {
       return openQuestionEditorModal(modal, { bankId: bank.id, item: null, chapters: getBankChapters(), onSaved: reloadQuestions, viewSignal: signal });
     }
     if (e.target.closest("#m-empty-reset")) return resetBtn?.click();
+    const copyCodeBtn = e.target.closest(".js-copy-qcode");
+    if (copyCodeBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const code = copyCodeBtn.dataset.qcode || "";
+      if (code) navigator.clipboard?.writeText(code).then(() => showToast(`已复制题号 ${code}`, "ok")).catch(() => {});
+      return;
+    }
     if (e.target.closest(".manage-chk-hit")) {
       e.stopPropagation();
       return;
