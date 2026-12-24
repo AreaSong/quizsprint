@@ -57,7 +57,7 @@ const SIDEBAR_GROUPS = [
       { id: "review", label: "今日待复习", icon: "rotate", attr: 'data-learning-tab="review"', countKey: "review" },
       { id: "wrong", label: "错题本", icon: "alert", attr: 'data-learning-tab="wrong"', countKey: "wrong" },
       { id: "favorite", label: "收藏夹", icon: "star", attr: 'data-learning-tab="favorite"', countKey: "favorite" },
-      { id: "tags", label: "标签题本", icon: "list", attr: 'data-learning-tab="tags"', countKey: "tagged" },
+      { id: "tags", label: "标签题本", icon: "tag", attr: 'data-learning-tab="tags"', countKey: "tagged" },
       { id: "notes", label: "我的笔记", icon: "note", attr: 'data-learning-tab="notes"', countKey: "notes" }
     ]
   },

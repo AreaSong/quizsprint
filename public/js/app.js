@@ -271,7 +271,7 @@ const renderCurrentView = () => {
     onNavigate: navigate,
     setFocusMode,
     onRefreshBanks: async () => { await refreshBanks(true); renderCurrentView(); },
-    onRefreshBanksDataOnly: async () => { await refreshBanks(true); },
+    onRefreshBanksDataOnly: async () => { await refreshBanks(true); return { banks: appState.banks, subjects: appState.subjects }; },
     onAuthChanged: async () => { await refreshAuth(); renderCurrentView(); },
     onSiteUpdated: (cfg) => { if (appState.siteInfo) { appState.siteInfo.siteConfig = cfg; applySiteInfo(appState.siteInfo); } },
     onRequireLogin: () => openAccountModal(true),

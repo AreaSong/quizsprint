@@ -17,7 +17,7 @@ import {
   formatFullQuestionCopyText, highlightText, renderStructuredAnswerHtml, toSummaryPlainText
 } from "../manage/search-helpers.js";
 import { downloadLearningMarkdown, LEARNING_TAB_TITLES as TAB_TITLES, renderLearningHubBarHtml, renderLearningSidebarHtml, renderLearningTagBarHtml, renderLearningTopHeadHtml, renderLearningWorkspaceHtml, setLearningCountsCache, syncLearningUrlTab, syncTagsIntoLearningData, toPrintableLearningQuestions as toPrintableQuestions } from "./learning-hub-bar.js";
-import { getLearningCoursesSummaryText, handleLearningCoursesClick, renderLearningCoursesActionsHtml, renderLearningCoursesPanelHtml } from "./learning-courses-panel.js";
+import { filterLearningCoursesDom, getLearningCoursesSummaryText, handleLearningCoursesClick, renderLearningCoursesActionsHtml, renderLearningCoursesPanelHtml } from "./learning-courses-panel.js";
 import { openQuestionTagsModal, renderQuestionTagChipsHtml } from "../practice/practice-tags.js";
 
 const itemKey = (it) => `${it.bankId}\0${it.questionId}`;
@@ -52,23 +52,31 @@ const renderExpandedBodyHtml = (item, tab, keyword) => {
   const hasRichTitle = /!\[[^\]]*\]\(\/uploads\/[a-zA-Z0-9._-]+\)|\n|\|[^|]+\|[^|]+\||`[^`]+`|```/.test(rawTitle);
   const ansList = (item.answers || []).map((a) => String(a).trim()).filter(Boolean);
   const ansSet = new Set(ansList);
+  for (const a of ansList) { const u = a.toUpperCase(); if (/^[A-I]{2,}$/.test(u)) for (const c of u) ansSet.add(c); else if (/^[A-I]$/.test(u)) ansSet.add(u); }
+  const matchedLetters = [];
   const optsHtml = t === "9"
-    ? `<div class="search-opt"><span>🧪 交互实验：${escapeHtml(describeLabSpec(item))}</span></div>`
+    ? `<div class="search-opt"><span>交互实验：${escapeHtml(describeLabSpec(item))}</span></div>`
     : (t === "3" ? "" : (item.options || []).map((opt, oi) => {
-      const ok = ansSet.has(String(opt).trim()) || ansSet.has(LETTERS[oi]);
-      return `<div class="search-opt ${ok ? "is-correct" : ""}"><span>${LETTERS[oi] || oi + 1}. ${highlightText(opt, keyword)}</span>${ok ? `<span>${iconSvg("check", 14)}</span>` : ""}</div>`;
+      const letter = LETTERS[oi] || String(oi + 1);
+      const cleanOpt = String(opt ?? "").trim().replace(new RegExp(`^${letter}\\s*[.、．:：)）]\\s*`, "i"), "");
+      const ok = ansSet.has(String(opt).trim()) || ansSet.has(cleanOpt) || ansSet.has(letter);
+      if (ok) matchedLetters.push(letter);
+      return `<div class="search-opt ${ok ? "is-correct" : ""}"><span>${letter}. ${highlightText(cleanOpt, keyword)}</span>${ok ? `<span>${iconSvg("check", 14)}</span>` : ""}</div>`;
     }).join(""));
   const inlineAns = ansList.length > 0 && !["4", "6", "7", "8", "9"].includes(t) && !(t === "2" && ansList.length > 1);
+  const compactChoiceAns = inlineAns && ["0", "1", "5"].includes(t) && matchedLetters.length > 0 ? matchedLetters.join("、") : "";
+  const rawAna = String(item.analysis || "").trim();
+  const isInlineAna = Boolean(rawAna && rawAna.length <= 120 && !/[\r\n]|```|^#{1,6}\s|\|.*\|/m.test(rawAna));
   return `
     <div class="search-detail-body">
       ${hasRichTitle ? `<div class="md-content search-full-title">${renderRichMarkdown(rawTitle)}</div>` : ""}
       ${(item.images || []).length ? `<div class="row-gap" style="flex-wrap:wrap;">${item.images.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="试题配图" loading="lazy" decoding="async" style="max-width:220px;max-height:140px;">`).join("")}</div>` : ""}
       ${optsHtml ? `<div class="search-opts-wrap">${optsHtml}</div>` : ""}
       ${inlineAns
-        ? `<div class="search-plain-row"><strong class="search-plain-lbl">参考答案：</strong><span>${highlightText(ansList.join(" / "), keyword)}</span></div>`
+        ? `<div class="search-plain-row"><strong class="search-plain-lbl">参考答案：</strong><span>${compactChoiceAns ? escapeHtml(compactChoiceAns) : highlightText(ansList.join(" / "), keyword)}</span></div>`
         : `<div class="search-plain-block"><strong class="search-plain-lbl">参考答案：</strong>${renderStructuredAnswerHtml(item, ansList, keyword)}</div>`}
       ${(item.answerImages || []).length ? `<div class="row-gap" style="flex-wrap:wrap;">${item.answerImages.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="参考答案配图" loading="lazy" decoding="async" style="max-width:260px;max-height:180px;">`).join("")}</div>` : ""}
-      ${item.analysis ? `<div class="search-plain-ana"><span class="search-ana-lbl">解析：</span><div class="md-content">${renderRichMarkdown(item.analysis)}</div></div>` : ""}
+      ${rawAna ? `<div class="search-plain-ana${isInlineAna ? " is-inline" : ""}"><span class="search-ana-lbl">解析：</span>${isInlineAna ? `<span>${highlightText(rawAna, keyword)}</span>` : `<div class="md-content">${renderRichMarkdown(rawAna)}</div>`}</div>` : ""}
       <div class="search-item-foot">
         <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
           <button type="button" class="qs-btn qs-btn--primary qs-btn--sm js-learn-go" data-bank="${escapeHtml(item.bankId)}" data-mode="${mode}" data-qid="${escapeHtml(item.questionId)}">${iconSvg("play", 13)}<span>${goLabel}</span></button>
@@ -101,11 +109,8 @@ const renderItemRowHtml = (item, tab, editingKey, selectedKeys, keyword, autoOpe
         : `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-learn-edit-note" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}" title="编辑笔记">编辑</button>`));
   const noteBlock = tab === "notes" ? (isEditing ? `
     <div class="learn-note-bar stack-form">
-      <textarea class="learning-note-editor" id="learn-note-ta">${escapeHtml(item.note || "")}</textarea>
-      <div class="row-gap" style="justify-content:flex-end;gap:6px;">
-        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-learn-cancel-note">取消</button>
-        <button type="button" class="qs-btn qs-btn--primary qs-btn--sm js-learn-save-note" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}">保存笔记</button>
-      </div>
+      <textarea class="learning-note-editor" id="learn-note-ta" placeholder="支持多条笔记（空行加 --- 分隔）...">${escapeHtml(item.note || "")}</textarea>
+      <div class="row-gap" style="justify-content:space-between;gap:6px;"><span class="muted-text" style="font-size:0.72rem;">多条笔记可用空行 + --- 分隔</span><div class="row-gap" style="gap:6px;"><button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-learn-cancel-note">取消</button><button type="button" class="qs-btn qs-btn--primary qs-btn--sm js-learn-save-note" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}">保存笔记</button></div></div>
     </div>
   ` : `<div class="learn-note-bar"><div class="learn-note-quote md-content">${renderRichMarkdown(item.note || "")}</div></div>`) : "";
 
@@ -114,13 +119,7 @@ const renderItemRowHtml = (item, tab, editingKey, selectedKeys, keyword, autoOpe
       <details class="search-item learn-row" data-key="${escapeHtml(key)}" ${autoOpen ? "open" : ""}>
         <summary class="search-summary">
           <div class="search-sum-main">
-            ${renderCheckboxHtml({
-              bare: true,
-              inputClass: "learn-row-chk js-learn-chk",
-              checked,
-              ariaLabel: "选中该题",
-              attrs: { "data-key": key }
-            })}
+            ${renderCheckboxHtml({ bare: true, inputClass: "learn-row-chk js-learn-chk", checked, ariaLabel: "选中该题", attrs: { "data-key": key } })}
             <span class="type-pill search-type-col" data-qtype="${escapeHtml(item.type)}" title="${escapeHtml(TYPE_LABELS[item.type] || "其他")}">${shortTypeLabel(item.type)}</span>
             <div class="search-title-col">
               <span class="search-q-title" title="${escapeHtml(titleText)}">${highlightText(titleText, keyword)}</span>
@@ -371,7 +370,10 @@ export const renderLearningView = async (container, ctx = {}) => {
         if (btn) btn.textContent = allExpanded ? "全部收起" : "全部展开";
       }
     }, { signal });
-    container.querySelector("#learn-actions-slot")?.addEventListener("click", (e) => {
+    const actionsSlot = container.querySelector("#learn-actions-slot");
+    actionsSlot?.addEventListener("input", (e) => { if (activeTab === "courses" && e.target.matches("#lc-filter-input")) filterLearningCoursesDom(container, e.target.value); }, { signal });
+    actionsSlot?.addEventListener("keydown", (e) => { if (e.key === "Escape" && activeTab === "courses" && e.target.matches("#lc-filter-input") && e.target.value) { e.target.value = ""; filterLearningCoursesDom(container, ""); } }, { signal });
+    actionsSlot?.addEventListener("click", (e) => {
       if (activeTab === "courses") { void handleLearningCoursesClick(e, ctx, renderDynamicSlots); return; }
       if (!e.target.closest("#learn-batch-practice")) return;
       if (bankFilter && activeTab !== "notes" && !typeFilter && !keyword.trim()) {
@@ -406,9 +408,9 @@ export const renderLearningView = async (container, ctx = {}) => {
       const tagBtn = e.target.closest(".js-learn-edit-tags");
       if (tagBtn) { e.stopPropagation(); const it = currentByKey.get(tagBtn.dataset.key); if (it) { const st = getBankPracticeState(it.bankId); openQuestionTagsModal({ qid: it.questionId, bankState: st, onSaved: (nextTags) => { saveBankPracticeState(it.bankId, st); syncTagsIntoLearningData(data, it, nextTags); renderDynamicSlots(); } }); } return; }
       const rmWrong = e.target.closest(".js-learn-rm-wrong");
-      if (rmWrong) { e.stopPropagation(); const { bank, qid } = rmWrong.dataset; updateBankStateItem(bank, (st) => { st.wrongIds = (st.wrongIds || []).filter((id) => id !== qid); delete st.wrongStreaks?.[qid]; }, "已移出错题本"); data.wrongItems = data.wrongItems.filter((x) => !(x.bankId === bank && x.questionId === qid)); data.counts.wrong = data.wrongItems.length; renderDynamicSlots(); return; }
+      if (rmWrong) { e.stopPropagation(); const { bank, qid } = rmWrong.dataset; void openConfirmDialog({ title: "移出错题本", message: "确定将本题移出错题本吗？（不影响历史做题统计）", confirmText: "确认移出", danger: true }).then((ok) => { if (!ok || signal.aborted) return; updateBankStateItem(bank, (st) => { st.wrongIds = (st.wrongIds || []).filter((id) => id !== qid); delete st.wrongStreaks?.[qid]; }, "已移出错题本"); data.wrongItems = data.wrongItems.filter((x) => !(x.bankId === bank && x.questionId === qid)); data.counts.wrong = data.wrongItems.length; renderDynamicSlots(); }); return; }
       const rmFav = e.target.closest(".js-learn-rm-fav");
-      if (rmFav) { e.stopPropagation(); const { bank, qid } = rmFav.dataset; updateBankStateItem(bank, (st) => { st.favoriteIds = (st.favoriteIds || []).filter((id) => id !== qid); }, "已取消收藏"); data.favoriteItems = data.favoriteItems.filter((x) => !(x.bankId === bank && x.questionId === qid)); data.counts.favorite = data.favoriteItems.length; renderDynamicSlots(); return; }
+      if (rmFav) { e.stopPropagation(); const { bank, qid } = rmFav.dataset; void openConfirmDialog({ title: "取消收藏", message: "确定将本题移出收藏夹吗？", confirmText: "确认移出", danger: true }).then((ok) => { if (!ok || signal.aborted) return; updateBankStateItem(bank, (st) => { st.favoriteIds = (st.favoriteIds || []).filter((id) => id !== qid); }, "已取消收藏"); data.favoriteItems = data.favoriteItems.filter((x) => !(x.bankId === bank && x.questionId === qid)); data.counts.favorite = data.favoriteItems.length; renderDynamicSlots(); }); return; }
       const editNote = e.target.closest(".js-learn-edit-note");
       if (editNote) { e.stopPropagation(); editingKey = `${editNote.dataset.bank}\0${editNote.dataset.qid}`; renderDynamicSlots(); container.querySelector("#learn-note-ta")?.focus(); return; }
       if (e.target.closest(".js-learn-cancel-note")) { editingKey = ""; renderDynamicSlots(); return; }
@@ -441,7 +443,7 @@ export const renderLearningView = async (container, ctx = {}) => {
     if (sideSlot) sideSlot.innerHTML = renderLearningSidebarHtml(activeTab, data.counts);
     const hubSlot = container.querySelector("#learn-hub-slot");
     if (hubSlot) hubSlot.innerHTML = renderLearningHubBarHtml(activeTab, data.counts);
-    const subbarEl = container.querySelector(".learn-subbar");
+    const subbarEl = container.querySelector(".learn-subbar:not(.lc-subbar)");
     const tagSlot = container.querySelector("#learn-tagbar-slot");
     const footEl = container.querySelector("#learn-batch-slot");
     if (activeTab === "courses") {
@@ -450,15 +452,15 @@ export const renderLearningView = async (container, ctx = {}) => {
       if (footEl) { footEl.hidden = true; footEl.innerHTML = ""; }
       const sumEl = container.querySelector("#learn-courses-summary");
       if (sumEl) sumEl.textContent = getLearningCoursesSummaryText(ctx);
-      container.querySelector("#learn-actions-slot").innerHTML = renderLearningCoursesActionsHtml();
+      container.querySelector("#learn-actions-slot").innerHTML = renderLearningCoursesActionsHtml(ctx);
       container.querySelector("#learn-list-slot").innerHTML = renderLearningCoursesPanelHtml(ctx);
       return;
     }
     if (subbarEl) subbarEl.hidden = false;
     const rawList = getRawListForTab();
-    const filtered = getFiltered();
-    currentFiltered = filtered;
-    currentByKey = new Map(filtered.map((it) => [itemKey(it), it]));
+    currentFiltered = getFiltered();
+    currentByKey = new Map(currentFiltered.map((it) => [itemKey(it), it]));
+    const filtered = currentFiltered;
     const playable = filtered.filter((it) => !it.locked);
     if (tagSlot) tagSlot.innerHTML = (activeTab === "tags" || activeTab === "favorite") ? renderLearningTagBarHtml(data.tagSummary, tagFilter) : "";
     container.querySelector("#learn-bank-filter").innerHTML = `<option value="">全部题库 (${rawList.length})</option>${(data.banksMeta || []).map((b) => `<option value="${escapeHtml(b.id)}" ${bankFilter === b.id ? "selected" : ""}>${escapeHtml(b.subjectName)} · ${escapeHtml(b.name)}</option>`).join("")}`;

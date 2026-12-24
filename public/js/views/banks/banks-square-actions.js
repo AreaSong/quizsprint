@@ -1,6 +1,7 @@
 import {
   apiRequest,
   downloadBankFileSafe,
+  escapeHtml,
   fetchBankQuestionsSafe,
   getGlobalSettings,
   getJoinedBankIds,
@@ -10,6 +11,7 @@ import {
   toggleJoinedBankId
 } from "../../api.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+export { openJoinByCodeDialog } from "./join-code-modal.js";
 import { openBankConfigModal, openBankCreateModal, openBankMergeModal, openSubjectManagersModal, openSubjectModal } from "./banks-modals.js";
 
 /** 将科目与题库组装为按课程聚合的列表（含兜底综合项） */
@@ -116,42 +118,6 @@ export const bindSquareSplitResizers = (container, { signal, getState, setState,
     window.addEventListener("pointermove", onMove, { signal });
     window.addEventListener("pointerup", onUp, { signal });
   }, { signal });
-};
-
-/** 弹窗按课程编号（如 SE001）或题库编号（如 SE001-1）加入学习 */
-export const openJoinByCodeDialog = async ({ allCourses, enrolledState, isLoggedIn, onRequireUserLogin, onSelectTarget, onRefreshBanks }) => {
-  if (!isLoggedIn) {
-    showToast("请先登录后再通过编号加入", "info");
-    return onRequireUserLogin?.();
-  }
-  const form = await openFormDialog({
-    title: "按编号加入学习",
-    description: "支持输入课程编号整门加入（如 SE001、408-DS），或输入题库编号单独加入单套题库（如 SE001-1、AI002-2）。",
-    fields: [{ name: "code", label: "课程或题库编号", placeholder: "例如：SE001 或 SE001-1", required: true }],
-    submitText: "立即加入"
-  });
-  const rawCode = String(form?.code || "").trim();
-  if (!rawCode) return;
-  const bankMatch = rawCode.match(/^(.+)-(\d+)$/);
-  if (bankMatch) {
-    const targetCourse = allCourses.find((c) => c.code && c.code.toLowerCase() === bankMatch[1].toLowerCase());
-    const targetBank = targetCourse?.banks?.[Number(bankMatch[2]) - 1];
-    if (targetBank) {
-      const already = getJoinedBankIds().includes(targetBank.id);
-      if (!already) toggleJoinedBankId(targetBank.id);
-      onSelectTarget?.(targetCourse.id, targetBank.id);
-      showToast(already ? `「${targetBank.name}」已在我的学习中` : `已单独加入题库「${targetBank.name}」`, "ok");
-      return;
-    }
-  }
-  try {
-    const res = await apiRequest("/api/user/courses", { method: "POST", body: JSON.stringify({ code: rawCode }) });
-    if (res?.subject?.id) enrolledState.set(res.subject.id, { enrolled: true, enrollSource: "direct" });
-    showToast(`已整门加入课程「${res?.subject?.name || rawCode}」`, "ok");
-    await onRefreshBanks();
-  } catch (err) {
-    showToast(err.message || "加入失败，请核对编号", "bad");
-  }
 };
 
 /** 统一跨级搜索（匹配学院/专业、课程与具体题库编号，返回可直接三栏定位的结果） */
