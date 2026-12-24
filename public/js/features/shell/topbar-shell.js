@@ -17,12 +17,14 @@ export const syncTopbarNavigation = ({ loggedIn }) => {
 export const syncAdminSubbarMode = ({ adminSubbar, adminSidebar, isAdmin, isOrgManager, nextRoute, routeParams = {} }) => {
   const inCatalog = nextRoute === "manage" && routeParams?.tab === "catalog";
   const inAdminExams = nextRoute === "exams" && routeParams?.admin === "1";
+  const inAdminRanking = nextRoute === "ranking" && routeParams?.admin === "1";
   const applyScope = (root) => {
     if (!root) return;
     root.querySelectorAll("[data-super-only]").forEach((el) => { el.hidden = !isAdmin; });
     root.querySelectorAll("[data-scoped-only]").forEach((el) => { el.hidden = isAdmin || !isOrgManager; });
     root.querySelectorAll("[data-admin-catalog]").forEach((el) => el.classList.toggle("active", inCatalog));
     root.querySelectorAll("[data-admin-exams]").forEach((el) => el.classList.toggle("active", inAdminExams));
+    root.querySelectorAll("[data-admin-ranking]").forEach((el) => el.classList.toggle("active", inAdminRanking));
     root.querySelectorAll('[data-route="manage"]').forEach((el) => el.classList.toggle("active", nextRoute === "manage" && !inCatalog));
   };
   applyScope(adminSubbar);
@@ -47,6 +49,8 @@ export const initTopbarEnhancements = ({ onNavigate }) => {
       onNavigate("manage", { tab: "catalog" });
     } else if (e.target.closest("[data-admin-exams]")) {
       onNavigate("exams", { admin: "1" });
+    } else if (e.target.closest("[data-admin-ranking]")) {
+      onNavigate("ranking", { admin: "1" });
     }
   });
 };

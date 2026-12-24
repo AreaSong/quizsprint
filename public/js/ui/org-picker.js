@@ -123,48 +123,51 @@ const renderCascadeLevelSelect = (lvl, placeholder, list, curVal, extra = "") =>
 const resolveCascadeLists = (units, childrenMap, state) => {
   const getChildren = (type, pid) => (childrenMap.get(pid) || []).filter((ch) => ch.type === type);
   const roots = childrenMap.get("") || [];
-  const colleges = roots.filter((u) => u.type === "college");
-  const majors = state.college ? getChildren("major", state.college) : units.filter((u) => u.type === "major" && !u.parentId);
-  const gradeParent = state.major || state.college;
-  const grades = gradeParent ? getChildren("grade", gradeParent) : units.filter((u) => u.type === "grade" && !u.parentId);
-  const classParent = state.grade || state.major || state.college;
-  const classes = classParent ? getChildren("class", classParent) : roots.filter((u) => u.type !== "college");
-  return { colleges, majors, grades, classes };
+  const schools = roots.filter((u) => u.type === "school");
+  const colleges = state.school ? getChildren("college", state.school) : roots.filter((u) => u.type === "college");
+  const majorParent = state.college || state.school;
+  const majors = majorParent ? getChildren("major", majorParent) : roots.filter((u) => u.type === "major");
+  const gradeParent = state.major || state.college || state.school;
+  const grades = gradeParent ? getChildren("grade", gradeParent) : roots.filter((u) => u.type === "grade");
+  const classParent = state.grade || state.major || state.college || state.school;
+  const classes = classParent ? getChildren("class", classParent) : roots.filter((u) => u.type === "class");
+  return { schools, colleges, majors, grades, classes };
 };
 
 /**
- * 挂载四级级联组织筛选条（学院 → 专业 → 年级 → 班级），支持从任意层级筛选并自动接入 `nice-select.js`。
+ * 挂载五级级联组织筛选条（学校 → 学院 → 专业 → 年级 → 班级），支持从任意层级筛选并自动接入 `nice-select.js`。
  *
  * @param {Element|null} host - 挂载容器
  * @param {Array<object>} [units=[]] - 组织节点数组
  * @param {object} [opts]
  * @param {string} [opts.value=""] - 初始选中组织 ID（或 `"__NONE__"` 表示未分配）
- * @param {boolean} [opts.includeUnassigned=false] - 是否在学院级插入「未分配组织/班级」选项
+ * @param {boolean} [opts.includeUnassigned=false] - 是否在顶层插入「未分配组织/班级」选项
  * @param {(orgId: string) => void} [opts.onChange] - 层级变更回调（传入最深层级组织 ID）
  * @returns {{ getValue: () => string, setValue: (id: string) => void }} 控制器句柄
  */
 export const mountCascadeOrgFilter = (host, units = [], { value = "", includeUnassigned = false, onChange } = {}) => {
   if (!host) return { getValue: () => "", setValue: () => {} };
   const { byId, childrenMap } = buildOrgHierarchy(units);
-  const state = { college: "", major: "", grade: "", class: "", special: "" };
+  const state = { school: "", college: "", major: "", grade: "", class: "", special: "" };
   const syncStateFromId = (orgId) => {
-    state.college = ""; state.major = ""; state.grade = ""; state.class = ""; state.special = "";
+    state.school = ""; state.college = ""; state.major = ""; state.grade = ""; state.class = ""; state.special = "";
     if (orgId === "__NONE__") { state.special = "__NONE__"; return; }
-    const node = byId.get(String(orgId || ""));
-    if (!node) return;
-    if (node.collegeId) state.college = node.collegeId;
-    if (node.majorId) state.major = node.majorId;
-    if (node.gradeId) state.grade = node.gradeId;
-    if (node.classId) state.class = node.classId;
+    let cur = byId.get(String(orgId || ""));
+    while (cur) {
+      if (cur.type && state[cur.type] !== undefined) state[cur.type] = cur.id;
+      cur = cur.parentId ? byId.get(String(cur.parentId)) : null;
+    }
   };
   syncStateFromId(value);
-  const getDeepest = () => state.special || state.class || state.grade || state.major || state.college || "";
+  const getDeepest = () => state.special || state.class || state.grade || state.major || state.college || state.school || "";
 
   const render = () => {
-    const { colleges, majors, grades, classes } = resolveCascadeLists(units, childrenMap, state);
+    const { schools, colleges, majors, grades, classes } = resolveCascadeLists(units, childrenMap, state);
     const noneOpt = includeUnassigned ? `<option value="__NONE__" ${state.special === "__NONE__" ? "selected" : ""}>未分配组织/班级</option>` : "";
+    const noneOnSchool = Boolean(schools.length);
     host.innerHTML = `<div class="cascade-org-bar">
-      ${colleges.length || includeUnassigned ? renderCascadeLevelSelect("college", "全部学院", colleges, state.college || state.special, noneOpt) : ""}
+      ${schools.length ? renderCascadeLevelSelect("school", "全部学校", schools, state.school || (noneOnSchool ? state.special : ""), noneOnSchool ? noneOpt : "") : ""}
+      ${colleges.length || (!noneOnSchool && includeUnassigned) ? renderCascadeLevelSelect("college", "全部学院", colleges, state.college || (!noneOnSchool ? state.special : ""), !noneOnSchool ? noneOpt : "") : ""}
       ${majors.length ? renderCascadeLevelSelect("major", "全部专业", majors, state.major) : ""}
       ${grades.length ? renderCascadeLevelSelect("grade", "全部年级", grades, state.grade) : ""}
       ${classes.length ? renderCascadeLevelSelect("class", "全部班级", classes, state.class) : ""}
@@ -176,6 +179,7 @@ export const mountCascadeOrgFilter = (host, units = [], { value = "", includeUna
       else {
         state.special = "";
         state[lvl] = val;
+        if (lvl === "school") { state.college = ""; state.major = ""; state.grade = ""; state.class = ""; }
         if (lvl === "college") { state.major = ""; state.grade = ""; state.class = ""; }
         if (lvl === "major") { state.grade = ""; state.class = ""; }
         if (lvl === "grade") { state.class = ""; }

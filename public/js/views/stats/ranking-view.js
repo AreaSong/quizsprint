@@ -52,11 +52,10 @@ const renderCollectorBadgeHtml = (badge) => {
   return `<span class="egg-rank-pill is-${escapeHtml(badge.tier)}" title="彩蛋收集进度 ${badge.unlockedCount}/${badge.totalCount}">${escapeHtml(badge.icon)} ${escapeHtml(badge.label)}</span>`;
 };
 
-const renderMyRankStrip = (sorted, user, period, sortBy = "composite", adminSummary = null) => {
-  const excluded = adminSummary?.excludedUsers || [];
-  const adminNote = adminSummary
-    ? `<span class="muted-text" style="font-size:0.75rem;font-variant-numeric:tabular-nums;">全班 ${adminSummary.totalUsers || 0} 人 · 本周活跃 ${adminSummary.activeWeek || 0} · 累计 ${adminSummary.totalAnswered || 0} 题 / ${formatDuration(adminSummary.totalSeconds || 0)}</span>`
-    : "";
+const COMPOSITE_FORMULA_TIP = "综合分 = 刷题数×2 + 有效学时(秒)÷30 + 斩题数×3 + 考试均分";
+
+const renderMyRankStrip = (sorted, user, period, sortBy = "composite", adminSummary = null, showManage = false) => {
+  const excluded = showManage ? (adminSummary?.excludedUsers || []) : [];
   const excludedHtml = excluded.length ? `
     <div class="rank-excluded-strip">
       <span class="muted-text" style="font-size:0.75rem;">已移出榜单：</span>
@@ -67,10 +66,7 @@ const renderMyRankStrip = (sorted, user, period, sortBy = "composite", adminSumm
   if (!user) {
     return `
       <div class="rank-strip">
-        <div class="row-gap" style="gap:10px;flex-wrap:wrap;">
-          <span class="muted-text">访客浏览模式 · 开启隐身的同学已自动匿名</span>
-          ${adminNote}
-        </div>
+        <span class="muted-text">访客浏览模式 · 开启隐身的同学已自动匿名</span>
         <button type="button" id="rank-go-login" class="qs-btn qs-btn--primary qs-btn--sm">登录参与排名</button>
       </div>
       ${excludedHtml}
@@ -82,16 +78,16 @@ const renderMyRankStrip = (sorted, user, period, sortBy = "composite", adminSumm
   const periodLbl = period === "today" ? "今日" : (period === "week" ? "近 7 天" : "累计");
   const gapHint = buildGapHint(me, prev, idx, sortBy);
   const myBadge = me?.collectorBadge || getEggSnapshot().collector;
+  const myName = me?.nickname || user.nickname || user.username;
 
   return `
     <div class="rank-strip is-logged">
       <div class="row-gap" style="gap:8px;flex-wrap:wrap;min-width:0;">
         ${me ? `<span class="qs-tag qs-tag--ok">我的排名 #${idx + 1}</span>` : '<span class="qs-tag qs-tag--warn">暂未上榜</span>'}
-        <strong style="font-size:0.8438rem;">${escapeHtml(me?.nickname || user.nickname || user.username)}</strong>
+        <strong class="rk-name-txt" style="font-size:0.8438rem;" title="${escapeHtml(myName)}">${escapeHtml(myName)}</strong>
         ${renderCollectorBadgeHtml(myBadge)}
         ${user.hideLeaderboard ? '<span class="qs-tag qs-tag--warn">已隐身</span>' : ""}
-        ${me ? `<span class="muted-text" style="font-size:0.7813rem;font-variant-numeric:tabular-nums;">${periodLbl} ${me.totalAnswered} 题 (${me.rate}%) · ${formatDuration(me.totalSeconds)} · 活跃 ${me.activeDays} 天${gapHint ? ` · ${gapHint}` : ""}</span>` : ""}
-        ${adminNote ? `<span class="muted-text" style="opacity:0.45;">|</span>${adminNote}` : ""}
+        ${me ? `<span class="muted-text" style="font-size:0.7813rem;font-variant-numeric:tabular-nums;">${periodLbl} ${me.totalAnswered} 题 (${me.rate}%) · ${formatDuration(me.totalSeconds)} · 活跃 ${me.activeDays} 天${gapHint ? ` · <span title="${COMPOSITE_FORMULA_TIP}" style="border-bottom:1px dotted var(--line);cursor:help;">${escapeHtml(gapHint)}</span>` : ""}</span>` : ""}
       </div>
       <div class="row-gap" style="gap:6px;flex:none;">
         <button type="button" id="rank-toggle-hide" class="qs-btn qs-btn--sm ${user.hideLeaderboard ? "qs-btn--soft" : "qs-btn--ghost"}">${user.hideLeaderboard ? "取消隐身" : "匿名上榜"}</button>
@@ -102,7 +98,8 @@ const renderMyRankStrip = (sorted, user, period, sortBy = "composite", adminSumm
 };
 
 export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = false, sortBy = "composite", sortDir = "desc", query = "", canManage = false }) => {
-  const descSorted = sortLeaderboard(rows, sortBy);
+  const activeRows = rows.filter((u) => Number(u.totalAnswered || 0) > 0 || Number(u.totalSeconds || 0) > 0 || Number(u.examCount || 0) > 0);
+  const descSorted = sortLeaderboard(activeRows, sortBy);
   if (!descSorted.length) {
     return `<div style="padding:24px;">${renderEmptyStateHtml({ icon: "trophy", title: "暂无排行榜数据", desc: "当前周期还没有同学产生刷题或学时记录。" })}</div>`;
   }
@@ -111,7 +108,7 @@ export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = f
     const isMe = Boolean(user?.id && u.id === user.id);
     const masked = !revealNames && u.hideLeaderboard && !isMe;
     const name = masked ? anonRankName(anonIdx++) : u.nickname;
-    const showUsername = !masked && u.username && u.username !== name;
+    const showUsername = Boolean(canManage && revealNames && !masked && u.username && u.username !== name);
     return { u, rank: idx + 1, isMe, masked, name, showUsername };
   });
   const kw = String(query || "").trim().toLowerCase();
@@ -151,21 +148,23 @@ export const renderRankingTableHtml = ({ rows = [], user = null, revealNames = f
           ${displayRows.map(({ u, rank, isMe, masked, name, showUsername }) => {
             const modeDetail = `刷题 ${formatDuration(u.practiceSeconds)} · 背题 ${formatDuration(u.reciteSeconds)} · 考试 ${formatDuration(u.examSeconds)} · 搜题 ${formatDuration(u.searchSeconds)}`;
             const hasSubTime = u.practiceSeconds > 0 || u.reciteSeconds > 0;
+            const cScore = compositeScore(u);
+            const rankTip = `综合分 ${cScore}（${COMPOSITE_FORMULA_TIP}）`;
             const rankBadge = rank <= 3
-              ? `<span class="rk-medal is-${rank}">#${rank}</span>`
-              : `<span class="muted-text" style="font-weight:600;padding-left:6px;">#${rank}</span>`;
+              ? `<span class="rk-medal is-${rank}" title="${rankTip}">#${rank}</span>`
+              : `<span class="muted-text" style="font-weight:600;padding-left:6px;cursor:help;" title="${rankTip}">#${rank}</span>`;
             return `
               <tr class="${isMe ? "is-me-row" : ""}">
                 <td data-label="排名">${rankBadge}</td>
                 <td data-label="同学">
-                  <div class="row-gap" style="gap:7px;">
+                  <div class="row-gap" style="gap:6px;flex-wrap:nowrap;">
                     ${renderAvatarCircle({ nickname: name, avatar: masked ? "" : u.avatar }, { size: 22, fallbackName: name, lazy: true })}
-                    <strong>${escapeHtml(name)}</strong>
-                    ${showUsername ? `<span class="muted-text" style="font-size:0.75rem;font-variant-numeric:tabular-nums;">(${escapeHtml(u.username)})</span>` : ""}
+                    <strong class="rk-name-txt" title="${escapeHtml(name)}">${escapeHtml(name)}</strong>
+                    ${showUsername ? `<span class="muted-text" style="font-size:0.74rem;font-variant-numeric:tabular-nums;white-space:nowrap;">(${escapeHtml(u.username)})</span>` : ""}
                     ${!masked ? renderCollectorBadgeHtml(u.collectorBadge) : ""}
                     ${u.groupName ? `<span class="qs-tag" title="${escapeHtml(u.orgPath || u.groupName)}">${escapeHtml(u.groupName)}</span>` : ""}
                     ${isMe ? '<span class="qs-tag qs-tag--accent">我</span>' : ""}
-                    ${revealNames && u.hideLeaderboard ? '<span class="qs-tag">隐</span>' : ""}
+                    ${canManage && revealNames && u.hideLeaderboard ? '<span class="qs-tag qs-tag--warn">已隐身</span>' : ""}
                   </div>
                 </td>
                 <td data-label="刷题量" class="${sortBy === "answered" ? "is-sort-col" : ""}" style="font-variant-numeric:tabular-nums;">${u.totalAnswered > 0 ? `<strong>${u.totalAnswered} 题</strong>` : '<span class="muted-text">0 题</span>'}</td>
@@ -195,6 +194,7 @@ export const renderRankingView = async (container, ctx = {}) => {
   const user = getCloudUser();
   const isSuper = Boolean(ctx.isAdmin || user?.userRole === "admin");
   const isAdmin = Boolean(isSuper || ctx.isOrgManager);
+  const inAdminView = Boolean(ctx.routeParams?.admin === "1" && isAdmin);
   let rankMode = ctx.routeParams?.tab === "hot" ? "hot" : "board";
   let period = "all";
   let sortBy = "composite";
@@ -202,7 +202,7 @@ export const renderRankingView = async (container, ctx = {}) => {
   let searchQuery = "";
   let orgFilter = "";
   let orgs = [];
-  let revealNames = isAdmin && readRankReveal();
+  let revealNames = inAdminView && readRankReveal();
   let rows = [];
   let adminSummary = null;
   let hotList = [];
@@ -302,10 +302,12 @@ export const renderRankingView = async (container, ctx = {}) => {
   const updateBodyOnly = () => {
     const isHot = rankMode === "hot";
     container.querySelectorAll(".js-board-only").forEach((el) => { el.hidden = isHot; });
+    const revBtn = container.querySelector("#rank-reveal-btn");
+    if (revBtn) revBtn.hidden = isHot || !inAdminView;
     const hotRightEl = container.querySelector("#rank-hot-right");
     const stripEl = container.querySelector("#rank-strip-slot");
     const tableEl = container.querySelector("#rank-table-slot");
-    const countEl = container.querySelector("#rank-total-count");
+    const sumEl = container.querySelector("#learn-ranking-summary");
     if (isHot) {
       const bankMap = new Map();
       hotList.forEach((it) => { if (!bankMap.has(it.bankId)) bankMap.set(it.bankId, it.bankName); });
@@ -318,21 +320,25 @@ export const renderRankingView = async (container, ctx = {}) => {
               ${[...bankMap.entries()].map(([id, name]) => `<option value="${escapeHtml(id)}" ${id === selectedHotBank ? "selected" : ""}>${escapeHtml(name)}</option>`).join("")}
             </select>
           ` : ""}
-          ${isSuper && hotList.length ? '<button type="button" id="stats-hot-clear" class="qs-btn qs-btn--danger-ghost qs-btn--sm">重置错题榜</button>' : ""}
+          ${isSuper && inAdminView && hotList.length ? '<button type="button" id="stats-hot-clear" class="qs-btn qs-btn--danger-ghost qs-btn--sm">重置错题榜</button>' : ""}
           ${hotList.length ? `<button type="button" id="stats-hot-start" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("play", 13)}<span>专项攻克</span></button>` : ""}
         `;
       }
       if (stripEl) stripEl.innerHTML = "";
-      if (countEl) countEl.textContent = `Top ${hotList.length}`;
-      if (tableEl) tableEl.innerHTML = `<div class="rank-hot-body">${renderHotWrongSectionHtml(hotList, selectedHotBank, isSuper, true, { hideHeader: true })}</div>`;
+      if (sumEl) sumEl.textContent = hotList.length ? `Top ${hotList.length} 道高频易错题` : "暂无高频错题";
+      if (tableEl) tableEl.innerHTML = `<div class="rank-hot-body">${renderHotWrongSectionHtml(hotList, selectedHotBank, isSuper && inAdminView, true, { hideHeader: true })}</div>`;
       bindHotWrongEvents();
       return;
     }
     if (hotRightEl) { hotRightEl.hidden = true; hotRightEl.innerHTML = ""; }
-    const sorted = sortLeaderboard(rows, sortBy);
-    if (stripEl) stripEl.innerHTML = renderMyRankStrip(sorted, user, period, sortBy, isAdmin ? adminSummary : null);
-    if (tableEl) tableEl.innerHTML = renderRankingTableHtml({ rows, user, revealNames, sortBy, sortDir, query: searchQuery, canManage: isAdmin });
-    if (countEl) countEl.textContent = `${sorted.length} 人`;
+    const activeRows = rows.filter((u) => Number(u.totalAnswered || 0) > 0 || Number(u.totalSeconds || 0) > 0 || Number(u.examCount || 0) > 0);
+    const sorted = sortLeaderboard(activeRows, sortBy);
+    if (stripEl) stripEl.innerHTML = renderMyRankStrip(sorted, user, period, sortBy, inAdminView ? adminSummary : null, inAdminView);
+    if (tableEl) tableEl.innerHTML = renderRankingTableHtml({ rows: activeRows, user, revealNames: inAdminView && revealNames, sortBy, sortDir, query: searchQuery, canManage: inAdminView });
+    if (sumEl) {
+      const act = adminSummary?.activeWeek ? ` · 本周活跃 ${adminSummary.activeWeek}` : "";
+      sumEl.textContent = `${sorted.length} 人上榜${act}`;
+    }
     container.querySelector("#rank-go-login")?.addEventListener("click", () => ctx.onRequireUserLogin?.(), { signal });
     container.querySelectorAll(".js-rk-th-sort").forEach((b) => b.addEventListener("click", () => applySortBy(b.dataset.sort), { signal }));
     container.querySelector("#rank-toggle-hide")?.addEventListener("click", async () => {
@@ -351,50 +357,50 @@ export const renderRankingView = async (container, ctx = {}) => {
     container.querySelectorAll(".js-rk-restore").forEach((b) => b.addEventListener("click", () => toggleExclude(b.dataset.uid, b.dataset.name, false), { signal }));
   };
 
-  const modeSegHtml = renderSegmentedHtml({
-    items: [{ value: "board", label: "学习排行" }, { value: "hot", label: "全班易错榜" }],
-    activeValue: rankMode,
-    dataAttr: "rmode",
-    ariaLabel: "公共榜单切换"
-  });
+  const modeSegHtml = `
+    <div class="stats-micro-tabs" role="tablist" aria-label="公共榜单切换">
+      <button type="button" class="stats-micro-btn ${rankMode === "board" ? "is-active" : ""}" data-rmode="board" aria-selected="${rankMode === "board"}">学习排行</button>
+      <button type="button" class="stats-micro-btn ${rankMode === "hot" ? "is-active" : ""}" data-rmode="hot" aria-selected="${rankMode === "hot"}">全班易错榜</button>
+    </div>
+  `;
   const periodSegHtml = renderSegmentedHtml({
     items: PERIODS.map(([k, lbl]) => ({ value: k, label: lbl })),
     activeValue: period,
     dataAttr: "period",
     ariaLabel: "统计周期"
   });
-  const headHtml = renderLearningTopHeadHtml({
-    activeKey: "ranking",
-    rightHtml: isAdmin
-      ? `<button type="button" id="rank-reveal-btn" class="qs-btn qs-btn--sm js-board-only ${revealNames ? "qs-btn--soft" : "qs-btn--ghost"}" title="切换管理员榜单姓名视图">${iconSvg(revealNames ? "eye" : "eyeOff", 14)}<span>${revealNames ? "显示真名" : "预览匿名"}</span></button>`
-      : ""
-  });
+  const rightHtml = `
+    <div class="row-gap" style="gap:8px;">
+      ${modeSegHtml}
+      ${inAdminView ? `<button type="button" id="rank-reveal-btn" class="qs-btn qs-btn--sm ${revealNames ? "qs-btn--soft" : "qs-btn--ghost"}" title="切换管理员榜单姓名视图">${iconSvg(revealNames ? "eye" : "eyeOff", 14)}<span>${revealNames ? "显示真名" : "预览匿名"}</span></button>` : ""}
+    </div>
+  `;
+  const headHtml = inAdminView
+    ? `<div class="learn-pane-heading"><h2 class="learn-pane-title">榜单管理</h2><span id="learn-ranking-summary" class="learn-pane-sub"></span></div><div class="learn-top-right">${rightHtml}</div>`
+    : renderLearningTopHeadHtml({ activeKey: "ranking", rightHtml });
   const filterBarHtml = `
     <div class="learn-subbar rk-subbar">
       <div class="row-gap" style="justify-content:space-between;width:100%;gap:8px;flex-wrap:wrap;">
         <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-          ${modeSegHtml}
           <span class="js-board-only">${periodSegHtml}</span>
           <div id="rank-org-filter"></div>
-          <span id="rank-total-count" class="qs-tag"></span>
         </div>
         <div class="learn-search-wrap rk-search-wrap js-board-only">
           <span class="learn-search-ico" aria-hidden="true">${iconSvg("search", 13)}</span>
-          <input id="rank-search-input" type="search" value="${escapeHtml(searchQuery)}" placeholder="搜同学昵称 / 账号...">
+          <input id="rank-search-input" type="text" value="${escapeHtml(searchQuery)}" placeholder="${inAdminView ? "搜同学昵称 / 账号 / 班级..." : "搜同学昵称 / 班级..."}" autocomplete="off">
+          <button type="button" id="rank-search-clear" class="rk-search-clear" title="清空搜索" aria-label="清空搜索" ${searchQuery ? "" : "hidden"}>×</button>
         </div>
         <div id="rank-hot-right" class="row-gap" style="gap:6px;flex-wrap:wrap;" hidden></div>
       </div>
     </div>
   `;
-  container.innerHTML = renderLearningWorkspaceHtml({
-    activeKey: "ranking",
-    headHtml,
-    bodyClass: "qs-pane-body--flush",
-    bodyHtml: `${filterBarHtml}<div id="rank-strip-slot"></div><div id="rank-table-slot"></div>`
-  });
+  const bodyHtml = `${filterBarHtml}<div id="rank-strip-slot"></div><div id="rank-table-slot"></div>`;
+  container.innerHTML = inAdminView
+    ? `<div class="view-frame">${renderPaneHtml({ headClass: "learn-pane-head", headHtml, bodyClass: "qs-pane-body--flush", bodyHtml })}</div>`
+    : renderLearningWorkspaceHtml({ activeKey: "ranking", headHtml, bodyClass: "qs-pane-body--flush", bodyHtml });
 
   updateBodyOnly();
-  hydrateLearningRailCounts(container, signal);
+  if (!inAdminView) hydrateLearningRailCounts(container, signal);
   mountCascadeOrgFilter(container.querySelector("#rank-org-filter"), orgs, {
     value: orgFilter,
     onChange: async (nextOrg) => {
@@ -409,7 +415,7 @@ export const renderRankingView = async (container, ctx = {}) => {
     const next = b.dataset.rmode || "board";
     if (next === rankMode) return;
     rankMode = next;
-    syncLearningUrlTab("ranking", rankMode === "hot" ? "hot" : "");
+    if (!inAdminView) syncLearningUrlTab("ranking", rankMode === "hot" ? "hot" : "");
     container.querySelectorAll("button[data-rmode]").forEach((x) => { const on = x.dataset.rmode === rankMode; x.classList.toggle("is-active", on); x.setAttribute("aria-selected", on ? "true" : "false"); });
     if (rankMode === "hot" && !hotLoaded) await fetchHotWrong();
     if (!signal.aborted) updateBodyOnly();
@@ -422,20 +428,24 @@ export const renderRankingView = async (container, ctx = {}) => {
   }, { signal }));
   let rankSearchTimer = null;
   onCleanup(() => { if (rankSearchTimer) clearTimeout(rankSearchTimer); });
-  container.querySelector("#rank-search-input")?.addEventListener("input", (e) => {
-    searchQuery = e.target.value;
+  const searchInp = container.querySelector("#rank-search-input");
+  const clearBtn = container.querySelector("#rank-search-clear");
+  const syncSearch = (val, immediate = false) => {
+    searchQuery = val;
+    if (clearBtn) clearBtn.hidden = !val;
     if (rankSearchTimer) clearTimeout(rankSearchTimer);
-    rankSearchTimer = setTimeout(() => {
-      rankSearchTimer = null;
-      if (!signal.aborted) updateBodyOnly();
-    }, 120);
-  }, { signal });
+    if (immediate) { rankSearchTimer = null; if (!signal.aborted) updateBodyOnly(); return; }
+    rankSearchTimer = setTimeout(() => { rankSearchTimer = null; if (!signal.aborted) updateBodyOnly(); }, 120);
+  };
+  searchInp?.addEventListener("input", (e) => syncSearch(e.target.value), { signal });
+  searchInp?.addEventListener("keydown", (e) => { if (e.key === "Escape" && searchInp.value) { searchInp.value = ""; syncSearch("", true); } }, { signal });
+  clearBtn?.addEventListener("click", () => { if (searchInp) { searchInp.value = ""; searchInp.focus(); } syncSearch("", true); }, { signal });
   container.querySelector("#rank-reveal-btn")?.addEventListener("click", () => {
     revealNames = !revealNames;
     writeRankReveal(revealNames);
     const btn = container.querySelector("#rank-reveal-btn");
     if (btn) {
-      btn.className = `qs-btn qs-btn--sm js-board-only ${revealNames ? "qs-btn--soft" : "qs-btn--ghost"}`;
+      btn.className = `qs-btn qs-btn--sm ${revealNames ? "qs-btn--soft" : "qs-btn--ghost"}`;
       btn.innerHTML = `${iconSvg(revealNames ? "eye" : "eyeOff", 14)}<span>${revealNames ? "显示真名" : "预览匿名"}</span>`;
     }
     updateBodyOnly();

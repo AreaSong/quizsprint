@@ -171,7 +171,7 @@ const syncShellMode = (nextRoute, params = {}) => {
   poppingHistory = false;
   currentTrackedHash = curHash;
   syncTopBackBtn();
-  const inAdminShell = Boolean(appState.canAccessAdmin && (ADMIN_ROUTES.has(nextRoute) || (nextRoute === "exams" && params.admin === "1") || nextRoute === "todo"));
+  const inAdminShell = Boolean(appState.canAccessAdmin && (ADMIN_ROUTES.has(nextRoute) || ((nextRoute === "exams" || nextRoute === "ranking") && params.admin === "1") || nextRoute === "todo"));
   document.body.classList.toggle("qs-admin-shell", inAdminShell);
   if (adminSidebar) adminSidebar.hidden = !inAdminShell;
   if (adminSubbar) {
@@ -236,7 +236,7 @@ const navigate = async (route, params = {}, { fromHash = false } = {}) => {
     }
   }
   document.querySelectorAll("[data-route]").forEach((btn) => btn.classList.toggle("active", btn.dataset.route === nextRoute));
-  const inLearningHub = ["learning", "stats", "ranking"].includes(nextRoute) || (nextRoute === "exams" && params.admin !== "1");
+  const inLearningHub = ["learning", "stats"].includes(nextRoute) || ((nextRoute === "exams" || nextRoute === "ranking") && params.admin !== "1");
   document.getElementById("learning-nav-btn")?.classList.toggle("active", inLearningHub);
   document.getElementById("mobile-learning-tab")?.classList.toggle("active", inLearningHub);
   window.dispatchEvent(new CustomEvent("qs:route-changed", { detail: { route: nextRoute, params } }));
