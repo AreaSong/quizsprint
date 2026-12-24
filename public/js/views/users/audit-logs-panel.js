@@ -1,7 +1,13 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
-import { formatShanghaiDateTime, shanghaiNowParts } from "../../core/shanghai-time.js";
+import { reportClientExport } from "../../api-ext.js";
+import { formatShanghaiDateTime, formatShanghaiIso, shanghaiNowParts } from "../../core/shanghai-time.js";
 import { attachSearchSuggest } from "../../ui/search-suggest.js";
 import { buildAuditSuggestItems } from "./security-search-helpers.js";
+
+const formatAuditPreciseTime = (input) => {
+  const iso = formatShanghaiIso(input);
+  return iso ? `${iso.slice(0, 10)} ${iso.slice(11, 23)}` : (formatShanghaiDateTime(input) || "-");
+};
 
 const AUDIT_ACTIONS = {
   "apikey.rotate": ["轮换系统 API Key", "warn"],
@@ -44,6 +50,16 @@ const AUDIT_ACTIONS = {
   "exam.grade_question": ["按题批阅评分", "normal"],
   "exam.grant_retake": ["准予考生重新补考", "warn"],
   "exam.submissions_clear": ["清空考试交卷记录", "danger"],
+  "export.audit_csv": ["导出操作审计日志 CSV", "warn"],
+  "export.bank_json": ["导出题库 JSON", "normal"],
+  "export.bank_xlsx": ["导出题库 Excel", "normal"],
+  "export.exam_csv": ["导出考场成绩单 CSV", "warn"],
+  "export.exam_xlsx": ["导出考场成绩矩阵 Excel", "warn"],
+  "export.legal_pdf": ["下载法务合规 PDF", "normal"],
+  "export.progress_json": ["导出个人学习进度备份", "normal"],
+  "export.study_md": ["导出复习讲义 Markdown", "normal"],
+  "export.study_print": ["打印/导出复习讲义 PDF", "normal"],
+  "export.submissions_xlsx": ["导出个人成绩单 Excel", "normal"],
   "feedback.clear": ["清空用户反馈", "danger"],
   "feedback.delete": ["删除单条反馈", "danger"],
   "invite.create": ["新建班级邀请码", "ok"],
@@ -133,6 +149,7 @@ const ACTION_GROUPS = [
   { value: "session", label: "在线会话", prefixes: ["session."] },
   { value: "bank", label: "题库与试题", prefixes: ["bank.", "question.", "wrong_stats."] },
   { value: "exam", label: "考试管理", prefixes: ["exam."] },
+  { value: "export", label: "数据导出留痕", prefixes: ["export."] },
   { value: "system", label: "系统与灾备", prefixes: ["system.", "site.", "service.", "backup.", "db.", "apikey.", "feedback.", "content_update.", "todo.", "maintenance.", "message."] }
 ];
 
@@ -172,7 +189,7 @@ const renderAuditRowsHtml = (logs, totalAll) => {
     const rowCls = level === "danger" ? "ll-row is-fail" : (level === "warn" ? "ll-row is-risk" : "");
     return `
       <tr class="${rowCls}" style="cursor:default;">
-        <td data-label="时间" class="muted-text" style="white-space:nowrap;">${escapeHtml(formatShanghaiDateTime(l.createdAt) || "-")}</td>
+        <td data-label="时间" class="muted-text" style="white-space:nowrap;font-variant-numeric:tabular-nums;" title="东八区精确到毫秒：${escapeHtml(formatAuditPreciseTime(l.createdAt))}">${escapeHtml(formatAuditPreciseTime(l.createdAt))}</td>
         <td data-label="操作人">
           <button type="button" class="ll-pick-link js-aud-pick" data-q="${escapeHtml(l.actor || "")}" title="点击筛选此操作人">${escapeHtml(l.actor || "admin")}</button>
         </td>
@@ -196,7 +213,7 @@ const exportAuditCsv = (rows) => {
   const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   const csv = [
     "时间,操作人,动作名称,动作编码,对象,详情,IP",
-    ...rows.map((l) => [formatShanghaiDateTime(l.createdAt), l.actor, describeAuditAction(l.action).label, l.action, l.target, l.detail, l.ip].map(esc).join(","))
+    ...rows.map((l) => [`${formatAuditPreciseTime(l.createdAt)}\t`, l.actor, describeAuditAction(l.action).label, l.action, l.target, l.detail, l.ip].map(esc).join(","))
   ].join("\n");
   const { date, time } = shanghaiNowParts();
   const stamp = `${date}-${time.replace(/:/g, "")}`;
@@ -206,6 +223,7 @@ const exportAuditCsv = (rows) => {
   a.download = `quizsprint-audit-logs-${stamp}.csv`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  reportClientExport("export.audit_csv", "操作审计日志", `导出审计日志 CSV · 共 ${rows.length} 条`);
   showToast(`已导出 ${rows.length} 条审计日志`, "ok");
 };
 
@@ -228,7 +246,7 @@ export const mountAuditLogsPanel = async (host, { signal } = {}) => {
     </div>
     <div class="admin-table-wrap view-scroll" style="flex:1;min-height:0;">
       <table class="data-table mobile-card-table ll-fixed-table" style="margin-top:0;">
-        <thead><tr><th style="width:160px;">时间</th><th style="width:15%;">操作人</th><th style="width:16%;">动作</th><th style="width:20%;">对象</th><th>详情</th><th style="width:120px;">IP</th></tr></thead>
+        <thead><tr><th style="width:186px;">时间（精确到毫秒）</th><th style="width:15%;">操作人</th><th style="width:16%;">动作</th><th style="width:19%;">对象</th><th>详情</th><th style="width:118px;">IP</th></tr></thead>
         <tbody id="aud-tbody"><tr><td colspan="6" class="muted-text">加载中...</td></tr></tbody>
       </table>
     </div>
@@ -256,7 +274,9 @@ export const mountAuditLogsPanel = async (host, { signal } = {}) => {
     });
     const dangerCnt = base.filter((l) => describeAuditAction(l.action).level === "danger").length;
     const warnCnt = base.filter((l) => describeAuditAction(l.action).level === "warn").length;
+    const exportCnt = base.filter((l) => String(l.action || "").startsWith("export.")).length;
     visibleLogs = base.filter((l) => {
+      if (riskFilter === "export") return String(l.action || "").startsWith("export.");
       const lv = describeAuditAction(l.action).level;
       if (riskFilter === "danger") return lv === "danger";
       if (riskFilter === "warn") return lv === "warn";
@@ -266,6 +286,7 @@ export const mountAuditLogsPanel = async (host, { signal } = {}) => {
       <button type="button" class="ll-stat-btn ${riskFilter === "all" ? "is-active" : ""}" data-rf="all">全部 ${base.length}</button>
       <button type="button" class="ll-stat-btn ${dangerCnt ? "is-bad" : ""} ${riskFilter === "danger" ? "is-active" : ""}" data-rf="danger">高危删除 ${dangerCnt}</button>
       <button type="button" class="ll-stat-btn ${warnCnt ? "is-warn" : ""} ${riskFilter === "warn" ? "is-active" : ""}" data-rf="warn">策略变更 ${warnCnt}</button>
+      <button type="button" class="ll-stat-btn ${riskFilter === "export" ? "is-active" : ""}" data-rf="export">数据导出 ${exportCnt}</button>
       ${exactAction ? `<span class="qs-tag">已锁定：${escapeHtml(describeAuditAction(exactAction).label)}</span>` : ""}
     `;
     resetBtn.hidden = !(kw || groupSel.value || exactAction);

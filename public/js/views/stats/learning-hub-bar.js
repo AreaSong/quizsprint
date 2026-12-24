@@ -1,4 +1,5 @@
 import { apiRequest, escapeHtml, getCloudUser, LETTERS, TYPE_LABELS } from "../../api.js";
+import { reportClientExport } from "../../api-ext.js";
 import { describeLabSpec } from "../../labs/lab-grader.js";
 import { buildHashForRoute } from "../../core/router-helper.js";
 import { shanghaiToday } from "../../core/shanghai-time.js";
@@ -51,6 +52,7 @@ export const downloadLearningMarkdown = (tab, items) => {
   a.download = `QuizSprint-${label}-${shanghaiToday()}.md`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  reportClientExport("export.study_md", label, `导出 Markdown 讲义 · 共 ${items.length} 条`);
 };
 
 /** 转为打印/重做卷格式 */

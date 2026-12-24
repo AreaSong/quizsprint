@@ -1,4 +1,5 @@
 import { aiRequest, apiRequest, escapeHtml, showToast, TYPE_LABELS } from "../../api.js";
+import { reportClientExport } from "../../api-ext.js";
 import { renderCheckChipHtml } from "../../ui/controls.js";
 import { bindModalBackdropClose, openConfirmDialog, openStaticModal } from "../../ui/dialog.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
@@ -11,11 +12,14 @@ const downloadCsvFile = (filename, header, rows) => {
   const a = document.createElement("a"); const url = URL.createObjectURL(new Blob([`\uFEFF${[header, ...rows].map((r) => r.map(safeCell).join(",")).join("\n")}`], { type: "text/csv;charset=utf-8;" }));
   a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1500);
 };
-export const exportSubmissionsCsv = (examTitle, subs) => downloadCsvFile(`${examTitle}-成绩单.csv`, ["姓名", "学号", "所属组织/班级", "得分", "是否及格", "阅卷状态", "答对题数", "总题数", "切屏次数", "用时(秒)", "交卷IP", "归属地", "终端设备", "异常标记", "交卷时间"], subs.map((s) => [
-  s.studentName, s.studentNo, s.orgPath || s.groupName || "", s.score, s.passed ? "及格" : "不及格",
-  s.manualGraded ? "已阅卷" : "待阅卷", s.correctCount, s.totalCount, s.tabSwitches, s.usedSeconds,
-  s.submitIp || "", s.ipLocation || "", s.deviceSummary || "", (s.riskFlags || []).join("|"), `${formatShanghaiDateTime(s.submittedAt) || s.submittedAt || ""}\t`
-]));
+export const exportSubmissionsCsv = (examTitle, subs) => {
+  reportClientExport("export.exam_csv", examTitle, `导出考场成绩单 CSV · 共 ${(subs || []).length} 条`);
+  return downloadCsvFile(`${examTitle}-成绩单.csv`, ["姓名", "学号", "所属组织/班级", "得分", "是否及格", "阅卷状态", "答对题数", "总题数", "切屏次数", "用时(秒)", "交卷IP", "归属地", "终端设备", "异常标记", "交卷时间"], subs.map((s) => [
+    s.studentName, s.studentNo, s.orgPath || s.groupName || "", s.score, s.passed ? "及格" : "不及格",
+    s.manualGraded ? "已阅卷" : "待阅卷", s.correctCount, s.totalCount, s.tabSwitches, s.usedSeconds,
+    s.submitIp || "", s.ipLocation || "", s.deviceSummary || "", (s.riskFlags || []).join("|"), `${formatShanghaiDateTime(s.submittedAt) || s.submittedAt || ""}\t`
+  ]));
+};
 
 const formatDetailAnswer = (d) => {
   const list = Array.isArray(d.selected) ? d.selected : (d.selected ? [String(d.selected)] : []);

@@ -159,6 +159,7 @@ export const printQuestionsDocumentRich = (title, questions, withAnswers = true,
     ${appendixHtml}
   </body></html>`;
   document.getElementById("qs-print-frame")?.remove();
+  reportClientExport("export.study_print", title, `打印/导出复习讲义 PDF · 共 ${list.length} 题${modeSuffix}`);
   const frame = document.createElement("iframe");
   frame.id = "qs-print-frame";
   frame.setAttribute("aria-hidden", "true");
@@ -176,4 +177,22 @@ export const printQuestionsDocumentRich = (title, questions, withAnswers = true,
     try { fwin?.focus(); fwin?.print(); } catch { showToast("调起打印失败，请稍后重试", "bad"); }
     setTimeout(cleanup, 60000);
   }, 260);
+};
+
+/** 异步静默上报前端本地导出行为至后端审计日志（不阻塞下载与打印） */
+export const reportClientExport = (action, target = "", detail = "") => {
+  if (!action || typeof fetch !== "function") return;
+  try {
+    fetch("/api/user/export-audit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      keepalive: true,
+      body: JSON.stringify({
+        action: String(action).slice(0, 64),
+        target: String(target || "").slice(0, 120),
+        detail: String(detail || "").slice(0, 240)
+      })
+    }).catch(() => {});
+  } catch { /* 静默忽略 */ }
 };

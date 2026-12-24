@@ -33,11 +33,21 @@ const parseInlineRuns = (text) => {
   return runs.length ? runs : [{ text: clean, bold: false }];
 };
 
+const TABLE_SEP_RE = /^\|[\s:-]+(?:\|[\s:-]+)+\|?$/;
+
 const parseMarkdownBlocks = (markdown) => {
   const blocks = [];
   for (const rawLine of String(markdown || "").split(/\r?\n/)) {
     const line = rawLine.trim();
-    if (!line || line.startsWith("# ")) continue;
+    if (!line || line.startsWith("# ") || TABLE_SEP_RE.test(line)) continue;
+    if (line.startsWith("|") && line.endsWith("|")) {
+      const cells = line.slice(1, -1).split("|").map((c) => c.trim()).filter(Boolean);
+      if (cells.length) {
+        const formatted = cells.length > 1 ? `**${cells[0]}**：${cells.slice(1).join(" ｜ ")}` : cells[0];
+        blocks.push({ type: "li", runs: parseInlineRuns(formatted) });
+      }
+      continue;
+    }
     if (line.startsWith("## ")) {
       blocks.push({ type: "h2", text: line.slice(3).replace(/\*\*/g, "").trim() });
     } else if (line.startsWith("### ")) {

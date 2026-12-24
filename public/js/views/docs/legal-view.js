@@ -1,13 +1,14 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
+import { reportClientExport } from "../../api-ext.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { mountViewScope } from "../../core/view-host.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
 import { downloadLegalPdf } from "./legal-pdf.js";
 
 const LEGAL_DOCS = [
-  { id: "terms", label: "用户服务协议", updated: "2026-12-21", effective: "2026-12-21", version: "v2026.12" },
-  { id: "privacy", label: "隐私政策", updated: "2026-12-21", effective: "2026-12-21", version: "v2026.12" },
-  { id: "legal", label: "法律声明与免责", updated: "2026-12-21", effective: "2026-12-21", version: "v2026.12" }
+  { id: "terms", label: "用户服务协议", updated: "2026-12-25", effective: "2026-12-25", version: "v2026.12" },
+  { id: "privacy", label: "隐私政策", updated: "2026-12-25", effective: "2026-12-25", version: "v2026.12" },
+  { id: "legal", label: "法律声明与免责", updated: "2026-12-25", effective: "2026-12-25", version: "v2026.12" }
 ];
 
 const legalCache = new Map();
@@ -55,6 +56,7 @@ const triggerLegalPdfDownload = ({ meta, brand, markdown }) => {
   const sourceUrl = `${window.location.origin}/#legal?tab=${encodeURIComponent(meta.id)}`;
   try {
     downloadLegalPdf({ meta, brand, markdown, exporter, exportTime, sourceUrl });
+    reportClientExport("export.legal_pdf", `${brand} ${meta.label}`, `下载法务合规 PDF · 版本 ${meta.updated}`);
     showToast(`已开始下载 ${brand}_${meta.label}_${meta.updated}.pdf`, "ok");
   } catch (err) {
     showToast(`PDF 生成失败：${err?.message || "请重试"}`, "bad");
