@@ -4,11 +4,11 @@ import { renderVersionStageBadgeHtml } from "../../core/version-stage.js";
 import { mountViewScope } from "../../core/view-host.js";
 import { openDiagnosticsModal } from "../../features/shell/diagnostics.js";
 import { openChangelogModal } from "../../features/shell/site-shell.js";
-import { bindModalBackdropClose, openStaticModal } from "../../ui/dialog.js";
+import { bindModalBackdropClose, enhanceModalBackdrop, openStaticModal } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderSegmentedHtml } from "../../ui/primitives.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
-import { mountAboutPublicRoadmap } from "./about-roadmap.js";
+import { fetchPublicWishlist, mountAboutWishlistPage } from "./about-roadmap.js";
 
 const DEFAULT_ABOUT_INTRO =
   "建立这个网站的初心很简单：把大家平时整理的笔记、题库与复习心得收集到一起，打破资料零散难找的壁垒，让每一位同学都能随时刷题、查漏补缺——一起用、一起学习、一起进步。";
@@ -64,8 +64,8 @@ const PILLARS = [
   {
     icon: "lock",
     title: "隐私优先与账号安全守护",
-    desc: "个人 AI 密钥仅存当前浏览器本地不上传服务器；支持离线扫码 2FA、在线设备一键下线与带防篡改签名的本账号备份。登录与会话仅记录 IP 与浏览器标准公开终端特征用于异常登录风控与考场防作弊审计，仅管理员可见。",
-    tags: ["离线扫码 2FA", "防篡改签名", "设备管控"],
+    desc: "个人 AI 密钥仅存本机浏览器不上传；支持通行密钥免密、离线扫码 2FA、在线设备管控、防篡改签名备份与导出审计留痕。",
+    tags: ["通行密钥 / 2FA", "防篡改签名", "导出留痕"],
     actionLabel: "安全设置",
     route: "account",
     routeParams: { tab: "security" }
@@ -152,17 +152,18 @@ const openFeedbackModal = (modalEl, { user, isAdmin, guestBlocked, ctx, viewSign
   });
 
   modalEl.innerHTML = `
-    <div class="modal-card about-fb-modal-card ${user ? "has-history" : ""}">
-      <div class="about-fb-head">
+    <div class="modal-card modal-shell about-fb-modal-card ${user ? "has-history" : ""}" data-modal-maximizable="0">
+      <div class="modal-head">
         <div>
-          <h3 style="margin:0;font-size:1rem;color:var(--ink);">联系管理员与反馈</h3>
+          <h3>联系管理员与反馈</h3>
           <div class="muted-text" style="font-size:0.76rem;margin-top:2px;">错题纠错、题库需求或使用建议；如遇报错可附带脱敏诊断日志</div>
         </div>
-        <div class="row-gap" style="gap:6px;">
+        <div class="modal-head-actions">
           <button type="button" id="about-open-diag-btn" class="qs-btn qs-btn--secondary qs-btn--sm">问题诊断上报</button>
-          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-close-fb">关闭</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-close-fb" data-modal-close>关闭</button>
         </div>
       </div>
+      <div class="modal-body">
       ${guestBlocked ? `
         <div class="qs-subpanel row-gap" style="justify-content:space-between;margin-top:14px;">
           <span class="muted-text" style="font-size:0.8125rem;">当前站点仅限登录用户发送站内反馈，登录后即可向管理员留言。</span>
@@ -195,8 +196,10 @@ const openFeedbackModal = (modalEl, { user, isAdmin, guestBlocked, ctx, viewSign
           ${user ? '<div id="about-my-fb-box" class="about-fb-history"><div class="muted-text" style="font-size:0.8rem;">正在加载历史反馈...</div></div>' : ""}
         </div>
       `}
+      </div>
     </div>
   `;
+  enhanceModalBackdrop(modalEl);
   openStaticModal(modalEl);
 
   const close = bindModalBackdropClose(modalEl, () => { mc.abort(); modalEl.hidden = true; modalEl.innerHTML = ""; }, { signal: viewSignal });
@@ -265,6 +268,33 @@ export const renderAboutView = (container, ctx) => {
   const introText = String(cfg.aboutIntro || "").trim() || DEFAULT_ABOUT_INTRO;
   const user = getCloudUser();
   const guestBlocked = cfg.allowGuestBrowse === false && !user && !ctx.isAdmin;
+  if (String(ctx.routeParams?.tab || "") === "wishlist") {
+    const headHtml = `
+      <div class="row-gap" style="gap:10px;">
+        <button type="button" id="about-wl-back" class="qs-btn qs-btn--ghost qs-btn--sm">← 返回关于我们</button>
+        <h2 class="learn-pane-title" style="margin:0;">功能心愿单</h2>
+        <span class="muted-text" style="font-size:0.78rem;">登录同学可点 ▲ 助力优先开发</span>
+      </div>
+      <div class="row-gap" style="gap:6px;">
+        <button type="button" id="about-open-fb" class="qs-btn qs-btn--primary qs-btn--sm">提新想法</button>
+      </div>
+    `;
+    container.innerHTML = `
+      ${renderPaneHtml({ headClass: "learn-pane-head", headHtml, bodyHtml: '<div id="about-wishlist-slot"></div>', bodyClass: "about-page-body" })}
+      <div id="about-fb-modal" class="modal-backdrop" hidden></div>
+    `;
+    container.querySelector("#about-wl-back")?.addEventListener("click", () => ctx.onNavigate?.("about", {}), { signal });
+    container.querySelector("#about-open-fb")?.addEventListener("click", () => {
+      openFeedbackModal(container.querySelector("#about-fb-modal"), { user, isAdmin: Boolean(ctx.isAdmin), guestBlocked, ctx, viewSignal: signal });
+    }, { signal });
+    mountAboutWishlistPage({
+      slotEl: container.querySelector("#about-wishlist-slot"),
+      isLoggedIn: Boolean(user),
+      onRequireLogin: () => ctx.onRequireUserLogin?.(),
+      signal
+    });
+    return;
+  }
   const banks = Array.isArray(ctx.banks) ? ctx.banks : [];
   const subjects = Array.isArray(ctx.subjects) ? ctx.subjects : [];
   const totalQuestions = banks.reduce((sum, b) => sum + Number(b.questionCount || 0), 0);
@@ -301,7 +331,7 @@ export const renderAboutView = (container, ctx) => {
             <button type="button" id="about-open-fb" class="qs-btn qs-btn--primary qs-btn--sm">联系与反馈</button>
             <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm" data-route="docs">使用文档</button>
             <button type="button" id="about-open-log" class="qs-btn qs-btn--ghost qs-btn--sm">查看更新日志</button>
-            ${ctx.isAdmin ? '<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-route="system">编辑站点简介</button>' : ""}
+            <button type="button" id="about-open-wishlist" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>功能心愿单</button>
           </div>
         </div>
         <div class="about-hero-stats" aria-label="平台概况">
@@ -329,29 +359,35 @@ export const renderAboutView = (container, ctx) => {
         </div>
       </section>
 
-      <section class="about-sec" id="about-roadmap-slot" hidden></section>
-
-      <section class="about-sec" id="about-disclaimer">
-        <div class="row-between" style="gap:8px;flex-wrap:wrap;">
-          <span class="acct-group-lbl">版权声明与使用规范</span>
-          <span class="qs-tag">All Rights Reserved · 禁止分发与商用</span>
+      <section class="about-disclaimer-box" id="about-disclaimer" aria-label="版权声明与使用规范">
+        <div class="about-disclaimer-head">
+          <div class="row-gap" style="gap:7px;">
+            <span class="about-disclaimer-ico" aria-hidden="true">${iconSvg("shield", 14)}</span>
+            <strong style="font-size:0.8125rem;color:var(--ink);">版权声明与使用规范</strong>
+            <span class="muted-text" style="font-size:0.74rem;">All Rights Reserved · 禁止分发与商用</span>
+          </div>
+          <div class="row-gap" style="gap:4px;flex-wrap:wrap;">
+            <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-about-legal" data-ltab="terms">用户服务协议</button>
+            <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-about-legal" data-ltab="privacy">隐私政策</button>
+            <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-about-legal" data-ltab="legal">法律声明与免责</button>
+          </div>
         </div>
-        <div class="about-disclaimer-grid">
-          <div class="about-disclaimer-item">
-            <strong>1. 使用定位</strong>
+        <div class="about-disclaimer-strip">
+          <div class="about-disclaimer-cell">
+            <strong>01 · 使用定位</strong>
             本平台（${escapeHtml(name)}）及配套脚本仅供创作者本人及经授权的内部同学用于日常笔记整理、刷题与复习交流。
           </div>
-          <div class="about-disclaimer-item">
-            <strong>2. 版权与非分发声明</strong>
-            本软件保留所有权利（All Rights Reserved）。未经作者书面许可，严禁任何形式的复制、二次分发、镜像传播、商业盈利或用于正式考试作弊。
+          <div class="about-disclaimer-cell">
+            <strong>02 · 版权与非分发声明</strong>
+            本软件保留所有权利（All Rights Reserved）。未经书面许可，严禁复制、二次分发、商业盈利或用于正式考试作弊。
           </div>
-          <div class="about-disclaimer-item">
-            <strong>3. 内容免责</strong>
-            系统本身不内置也不提供任何第三方受版权保护的真题或商业题库；所有试题与笔记均由使用者自行整理维护，合规责任自负。
+          <div class="about-disclaimer-cell">
+            <strong>03 · 内容免责</strong>
+            系统本身不内置也不提供任何第三方受版权保护的真题或商业题库；所有试题与笔记均由维护者自行整理，合规责任自负。
           </div>
-          <div class="about-disclaimer-item">
-            <strong>4. 隐私与本地优先</strong>
-            个人 AI 大模型 API Key 仅保存于当前浏览器本地，服务端不会留存或透传个人密钥；账号学习进度备份附带防篡改签名，仅限本账号恢复。
+          <div class="about-disclaimer-cell">
+            <strong>04 · 隐私与本地优先</strong>
+            个人 AI 密钥仅存本机浏览器不上传；全站导出执行毫秒级审计留痕，学习进度备份附带防篡改签名且仅限本账号恢复。
           </div>
         </div>
       </section>
@@ -364,13 +400,15 @@ export const renderAboutView = (container, ctx) => {
   `;
 
   const modalEl = container.querySelector("#about-fb-modal");
-  mountAboutPublicRoadmap({
-    slotEl: container.querySelector("#about-roadmap-slot"),
-    isLoggedIn: Boolean(user),
-    onRequireLogin: () => ctx.onRequireUserLogin?.(),
-    signal
-  });
+  const wlBtn = container.querySelector("#about-open-wishlist");
+  wlBtn?.addEventListener("click", () => ctx.onNavigate?.("about", { tab: "wishlist" }), { signal });
+  fetchPublicWishlist(signal).then(({ enabled, items }) => {
+    if (signal.aborted || !wlBtn || !enabled || !items.length) return;
+    wlBtn.hidden = false;
+    wlBtn.textContent = `功能心愿单 (${items.length})`;
+  }).catch(() => {});
   container.querySelector("#about-open-log")?.addEventListener("click", () => openChangelogModal(info, ctx.isAdmin), { signal });
+  container.querySelectorAll(".js-about-legal").forEach((b) => b.addEventListener("click", () => ctx.onNavigate?.("legal", { tab: b.dataset.ltab || "terms" }), { signal }));
   container.querySelector("#about-open-fb")?.addEventListener("click", () => {
     openFeedbackModal(modalEl, { user, isAdmin: Boolean(ctx.isAdmin), guestBlocked, ctx, viewSignal: signal });
   }, { signal });

@@ -295,7 +295,7 @@
 .cl-todo-box.is-review { border-color: #38bdf8; background: color-mix(in srgb, #38bdf8 14%, transparent); color: #38bdf8; }
 .cl-todo-doing-tag { padding: 1px 6px; border-radius: 999px; font-size: 0.66rem; font-weight: 700; color: var(--accent-fg); border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent); background: var(--accent-soft); }
 .cl-todo-review-tag { padding: 1px 6px; border-radius: 999px; font-size: 0.66rem; font-weight: 700; color: #38bdf8; border: 1px solid color-mix(in srgb, #38bdf8 42%, transparent); background: color-mix(in srgb, #38bdf8 12%, transparent); }
-.about-roadmap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
+.about-roadmap-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .about-rm-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-soft); }
 .about-rm-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .about-rm-title { font-size: 0.88rem; color: var(--ink); }
@@ -306,6 +306,7 @@
 
 @media (max-width: 1080px) {
   .qti-tools-grid { grid-template-columns: 1fr; }
+  .about-roadmap-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 960px) {
   .qtp-resizer.is-insp { display: none; }
@@ -327,5 +328,5 @@
   .qtb-col-strip { flex-direction: row; justify-content: flex-start; padding: 4px 8px; }
   .qtb-strip-lbl { writing-mode: horizontal-tb; letter-spacing: 0; }
   .qtb-col-body { overflow: visible; }
-  .qti-two-col, .qti-gh-cols { grid-template-columns: 1fr; }
+  .qti-two-col, .qti-gh-cols, .about-roadmap-grid { grid-template-columns: 1fr; }
 }
