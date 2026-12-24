@@ -4,6 +4,7 @@ import { renderCheckboxHtml } from "../../ui/controls.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
 import { highlightText, renderStructuredAnswerHtml, toSummaryPlainText } from "../manage/search-helpers.js";
+import { parseQuestionNotes } from "../practice/practice-note-items.js";
 import { renderQuestionTagChipsHtml } from "../practice/practice-tags.js";
 
 export const itemKey = (it) => `${it.bankId}::${it.questionId}`;
@@ -52,7 +53,7 @@ export const renderExpandedBodyHtml = (item, tab, keyword) => {
         ? `<div class="search-plain-row"><strong class="search-plain-lbl">参考答案：</strong><span>${compactChoiceAns ? escapeHtml(compactChoiceAns) : highlightText(ansList.join(" / "), keyword)}</span></div>`
         : `<div class="search-plain-block"><strong class="search-plain-lbl">参考答案：</strong>${renderStructuredAnswerHtml(item, ansList, keyword)}</div>`}
       ${(item.answerImages || []).length ? `<div class="row-gap" style="flex-wrap:wrap;">${item.answerImages.map((src) => `<img class="q-img" src="${escapeHtml(src)}" alt="参考答案配图" loading="lazy" decoding="async" style="max-width:260px;max-height:180px;">`).join("")}</div>` : ""}
-      ${rawAna ? `<div class="search-plain-ana${isInlineAna ? " is-inline" : ""}"><span class="search-ana-lbl">解析：</span>${isInlineAna ? `<span>${highlightText(rawAna, keyword)}</span>` : `<div class="md-content">${renderRichMarkdown(rawAna)}</div>`}</div>` : ""}
+      ${rawAna ? `<div class="search-plain-ana${isInlineAna ? " is-inline" : ""}"><span class="search-ana-lbl">解析：</span>${isInlineAna ? (keyword.trim() ? `<span>${highlightText(rawAna, keyword)}</span>` : `<div class="md-content learn-inline-md">${renderRichMarkdown(rawAna)}</div>`) : `<div class="md-content">${renderRichMarkdown(rawAna)}</div>`}</div>` : ""}
       <div class="search-item-foot">
         <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
           <button type="button" class="qs-btn qs-btn--primary qs-btn--sm js-learn-go" data-bank="${escapeHtml(item.bankId)}" data-mode="${mode}" data-qid="${escapeHtml(item.questionId)}">${iconSvg("play", 13)}<span>${goLabel}</span></button>
@@ -71,9 +72,64 @@ export const renderExpandedBodyHtml = (item, tab, keyword) => {
   `;
 };
 
-export const renderItemRowHtml = (item, tab, editingKey, selectedKeys, keyword, autoOpen) => {
+const renderNoteCardHtml = (item, editingKey, selectedKeys, keyword, autoOpen) => {
   const key = itemKey(item);
-  const isEditing = tab === "notes" && editingKey === key;
+  const isEditing = editingKey === key;
+  const checked = selectedKeys.has(key);
+  const titleText = toSummaryPlainText(item.title);
+  const metaParts = [escapeHtml(item.bankName), item.chapter ? escapeHtml(item.chapter) : ""].filter(Boolean);
+  const noteEntries = parseQuestionNotes(item.note);
+
+  return `
+    <article class="learn-row-wrap note-card-wrap${checked ? " is-selected" : ""}" data-row-key="${escapeHtml(key)}">
+      <header class="note-card-head">
+        <div class="note-card-meta">
+          <span class="note-card-chk">${renderCheckboxHtml({ bare: true, inputClass: "learn-row-chk js-learn-chk", checked, ariaLabel: "选中该笔记", attrs: { "data-key": key } })}</span>
+          <span class="note-card-bank">${metaParts.join(' <span class="search-meta-dot" aria-hidden="true">·</span> ')}</span>
+          ${renderQuestionTagChipsHtml(item.tags)}
+        </div>
+        <div class="note-card-ops">
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--icon qs-btn--sm js-learn-copy-note" data-key="${escapeHtml(key)}" title="复制笔记内容" aria-label="复制笔记内容">${iconSvg("copy", 13)}</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-learn-edit-note" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}">编辑</button>
+          <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-learn-del-note" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}">删除</button>
+        </div>
+      </header>
+      <div class="note-card-body">
+        ${isEditing ? `
+          <div class="stack-form" style="gap:8px;">
+            <textarea class="learning-note-editor" id="learn-note-ta" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}" placeholder="支持多条笔记（空行加 --- 分隔）...">${escapeHtml(item.note || "")}</textarea>
+            <div class="row-gap" style="justify-content:space-between;gap:8px;">
+              <span class="muted-text" style="font-size:0.74rem;">⌘/Ctrl + Enter 保存 · Esc 取消 · 多条可用空行 + --- 分隔</span>
+              <div class="row-gap" style="gap:6px;">
+                <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-learn-cancel-note">取消</button>
+                <button type="button" class="qs-btn qs-btn--primary qs-btn--sm js-learn-save-note" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}">保存笔记</button>
+              </div>
+            </div>
+          </div>
+        ` : `<div class="note-card-entries">${noteEntries.map((entry, ni) => `
+          <div class="note-card-entry js-learn-dbl-edit-note" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}" title="双击编辑笔记">
+            ${noteEntries.length > 1 ? `<span class="learn-note-idx">#${ni + 1}</span>` : ""}
+            <div class="md-content note-card-md">${renderRichMarkdown(entry)}</div>
+          </div>
+        `).join("")}</div>`}
+      </div>
+      <details class="learn-row note-source-details" data-key="${escapeHtml(key)}" ${autoOpen ? "open" : ""}>
+        <summary class="note-source-summary">
+          <div class="note-source-left">
+            <span class="type-pill search-type-col" data-qtype="${escapeHtml(item.type)}" title="${escapeHtml(TYPE_LABELS[item.type] || "其他")}">${shortTypeLabel(item.type)}</span>
+            <span class="note-source-title" title="${escapeHtml(titleText)}">${highlightText(titleText, keyword)}</span>
+          </div>
+          <span class="note-source-toggle"><span>原题</span><span class="search-chevron">${iconSvg("chevronRight", 13)}</span></span>
+        </summary>
+        ${autoOpen ? renderExpandedBodyHtml(item, "notes", keyword) : '<div class="learn-detail-lazy"></div>'}
+      </details>
+    </article>
+  `;
+};
+
+export const renderItemRowHtml = (item, tab, editingKey, selectedKeys, keyword, autoOpen) => {
+  if (tab === "notes") return renderNoteCardHtml(item, editingKey, selectedKeys, keyword, autoOpen);
+  const key = itemKey(item);
   const checked = selectedKeys.has(key);
   const titleText = toSummaryPlainText(item.title);
   const metaParts = [escapeHtml(item.bankName), item.chapter ? escapeHtml(item.chapter) : ""].filter(Boolean);
@@ -83,18 +139,10 @@ export const renderItemRowHtml = (item, tab, editingKey, selectedKeys, keyword, 
       ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-learn-rm-wrong" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}" title="移出错题本">移出</button>`
       : (tab === "favorite"
         ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-learn-rm-fav" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}" title="取消收藏">取消收藏</button>`
-        : (tab === "tags"
-          ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-learn-edit-tags" data-key="${escapeHtml(key)}" title="编辑标签">改标签</button>`
-          : `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-learn-edit-note" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}" title="编辑笔记">编辑</button>`)));
+        : `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-learn-edit-tags" data-key="${escapeHtml(key)}" title="编辑标签">改标签</button>`));
   const reviewTag = tab === "review"
     ? (item.srsStatus === "fuzzy" ? '<span class="qs-tag qs-tag--warn">模糊待巩固</span>' : '<span class="qs-tag">到期复习</span>')
     : "";
-  const noteBlock = tab === "notes" ? (isEditing ? `
-    <div class="learn-note-bar stack-form">
-      <textarea class="learning-note-editor" id="learn-note-ta" placeholder="支持多条笔记（空行加 --- 分隔）...">${escapeHtml(item.note || "")}</textarea>
-      <div class="row-gap" style="justify-content:space-between;gap:6px;"><span class="muted-text" style="font-size:0.72rem;">多条笔记可用空行 + --- 分隔</span><div class="row-gap" style="gap:6px;"><button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-learn-cancel-note">取消</button><button type="button" class="qs-btn qs-btn--primary qs-btn--sm js-learn-save-note" data-bank="${escapeHtml(item.bankId)}" data-qid="${escapeHtml(item.questionId)}">保存笔记</button></div></div>
-    </div>
-  ` : `<div class="learn-note-bar"><div class="learn-note-quote md-content">${renderRichMarkdown(item.note || "")}</div></div>`) : "";
 
   return `
     <div class="learn-row-wrap ${checked ? "is-selected" : ""}" data-row-key="${escapeHtml(key)}">
@@ -121,7 +169,6 @@ export const renderItemRowHtml = (item, tab, editingKey, selectedKeys, keyword, 
         </summary>
         ${autoOpen ? renderExpandedBodyHtml(item, tab, keyword) : '<div class="learn-detail-lazy"></div>'}
       </details>
-      ${noteBlock}
     </div>
   `;
 };

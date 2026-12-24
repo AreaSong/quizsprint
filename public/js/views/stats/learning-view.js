@@ -292,11 +292,25 @@ export const renderLearningView = async (container, ctx = {}) => {
       chk.closest(".learn-row-wrap")?.classList.toggle("is-selected", chk.checked);
       syncBatchFooter();
     }, { signal });
+    listSlot.addEventListener("keydown", (e) => {
+      if (e.target.id !== "learn-note-ta") return;
+      if (e.key === "Escape") { e.preventDefault(); editingKey = ""; renderDynamicSlots(); }
+      else if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); listSlot.querySelector(".js-learn-save-note")?.click(); }
+    }, { signal });
+    listSlot.addEventListener("dblclick", (e) => {
+      const dbl = e.target.closest(".js-learn-dbl-edit-note");
+      if (!dbl) return;
+      editingKey = itemKey({ bankId: dbl.dataset.bank, questionId: dbl.dataset.qid });
+      renderDynamicSlots();
+      container.querySelector("#learn-note-ta")?.focus();
+    }, { signal });
     listSlot.addEventListener("click", (e) => {
       if (activeTab === "courses") { void handleLearningCoursesClick(e, ctx, renderDynamicSlots); return; }
       if (e.target.closest(".js-learn-chk")) { e.stopPropagation(); return; }
       const goBtn = e.target.closest(".js-learn-go");
       if (goBtn) { e.stopPropagation(); ctx.onSelectBank?.(goBtn.dataset.bank); ctx.onNavigate?.("practice", { mode: goBtn.dataset.mode, targetQid: goBtn.dataset.qid }); return; }
+      const cpNoteBtn = e.target.closest(".js-learn-copy-note");
+      if (cpNoteBtn) { e.stopPropagation(); const it = currentByKey.get(cpNoteBtn.dataset.key); if (it?.note) navigator.clipboard?.writeText(String(it.note).trim()).then(() => showToast("已复制笔记内容", "ok")); return; }
       const cpBtn = e.target.closest(".js-learn-copy");
       if (cpBtn) { e.stopPropagation(); const it = currentByKey.get(cpBtn.dataset.key); if (it) navigator.clipboard?.writeText(formatFullQuestionCopyText(it)).then(() => showToast("已复制整道题目与答案", "ok")); return; }
       const aiBtn = e.target.closest(".js-learn-ai");
@@ -387,7 +401,7 @@ export const renderLearningView = async (container, ctx = {}) => {
     `;
     syncBatchFooter();
     container.querySelector("#learn-list-slot").innerHTML = filtered.length
-      ? `<div class="search-list">${filtered.map((it) => renderItemRowHtml(it, activeTab, editingKey, selectedKeys, keyword, allExpanded)).join("")}</div>`
+      ? `<div class="${activeTab === "notes" ? "note-cards-list" : "search-list"}">${filtered.map((it) => renderItemRowHtml(it, activeTab, editingKey, selectedKeys, keyword, allExpanded)).join("")}</div>`
       : renderEmptyStateHtml({
         icon: "check",
         title: "暂无符合条件的记录",
