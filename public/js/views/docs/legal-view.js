@@ -12,6 +12,29 @@ const LEGAL_DOCS = [
 
 const legalCache = new Map();
 
+/** 保留法务文档原始 h1/h2/h3 语义层级（避免被题干专用 renderRichMarkdown 统一降级为 h4 导致目录与字阶失效） */
+const renderLegalMarkdown = (md = "") => {
+  const chunks = [];
+  let buf = [];
+  const flush = () => {
+    if (!buf.length) return;
+    chunks.push(renderRichMarkdown(buf.join("\n")));
+    buf = [];
+  };
+  for (const line of String(md || "").split(/\r?\n/)) {
+    const m = line.trim().match(/^(#{1,3})\s+(.+)$/);
+    if (m) {
+      flush();
+      const lvl = m[1].length;
+      chunks.push(`<h${lvl}>${escapeHtml(m[2].trim())}</h${lvl}>`);
+    } else {
+      buf.push(line);
+    }
+  }
+  flush();
+  return chunks.join("");
+};
+
 const fetchLegalDoc = async (docId, signal) => {
   if (legalCache.has(docId)) return legalCache.get(docId);
   const res = await apiRequest(`/api/site/legal/${encodeURIComponent(docId)}`, { signal, silent: true });
@@ -63,7 +86,7 @@ export const renderLegalView = async (container, ctx) => {
   });
 
   const buildArticleHtml = (data) => (data?.markdown
-    ? renderRichMarkdown(data.markdown)
+    ? renderLegalMarkdown(data.markdown)
     : `<p class="muted-text">协议加载失败：${escapeHtml(data?.error || "请稍后重试")}</p>`);
 
   const brand = currentDocData?.brand || fallbackBrand;
@@ -98,6 +121,21 @@ export const renderLegalView = async (container, ctx) => {
     </div>
   `;
 
+  const syncActiveToc = () => {
+    const scrollEl = container.querySelector("#legal-article-scroll");
+    const headings = [...container.querySelectorAll("#legal-article-body h2[id]")];
+    if (!scrollEl || !headings.length) return;
+    const top = scrollEl.scrollTop + 48;
+    let activeId = headings[0].id;
+    for (const h of headings) {
+      if (h.offsetTop <= top) activeId = h.id;
+      else break;
+    }
+    container.querySelectorAll("[data-scroll-sec]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.scrollSec === activeId);
+    });
+  };
+
   const syncToc = () => {
     const bodyEl = container.querySelector("#legal-article-body");
     const tocEl = container.querySelector("#legal-toc");
@@ -109,11 +147,13 @@ export const renderLegalView = async (container, ctx) => {
     tocEl.innerHTML = `
       <div class="legal-toc-title">本页章节</div>
       ${headings.map((h, idx) => `
-        <button type="button" class="legal-toc-item" data-scroll-sec="legal-sec-${idx + 1}">${escapeHtml(h.textContent || "")}</button>
+        <button type="button" class="legal-toc-item ${idx === 0 ? "is-active" : ""}" data-scroll-sec="legal-sec-${idx + 1}" title="${escapeHtml(h.textContent || "")}">${escapeHtml(h.textContent || "")}</button>
       `).join("")}
     `;
+    syncActiveToc();
   };
   syncToc();
+  container.querySelector("#legal-article-scroll")?.addEventListener("scroll", syncActiveToc, { signal, passive: true });
 
   const switchLegalDocInPlace = async (nextId) => {
     const nextMeta = LEGAL_DOCS.find((d) => d.id === nextId);
