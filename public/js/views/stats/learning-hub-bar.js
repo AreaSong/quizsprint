@@ -162,7 +162,9 @@ export const renderLearningHubBarHtml = (activeKey = "overview") => {
     ? "learn-courses-summary"
     : (normalizedKey === "myExams"
       ? "learn-exams-summary"
-      : (["review", "wrong", "favorite", "tags", "notes"].includes(normalizedKey) ? "learn-pane-summary" : ""));
+      : (normalizedKey === "banks"
+        ? "learn-mastery-summary"
+        : (["review", "wrong", "favorite", "tags", "notes"].includes(normalizedKey) ? "learn-pane-summary" : "")));
   return `
     <div class="learn-pane-heading">
       <h2 class="learn-pane-title">${PAGE_TITLES[normalizedKey] || "我的学习"}</h2>

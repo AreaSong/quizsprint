@@ -1,7 +1,8 @@
 import { escapeHtml } from "../../api.js";
 import { formatShanghaiDateTime, shanghaiDayOfWeek } from "../../core/shanghai-time.js";
 import { iconSvg } from "../../ui/icons.js";
-export { renderBankMasteryTabHtml, renderExamTrendTabHtml, renderTypeMasteryHtml } from "./stats-tabs.js";
+import { renderEmptyStateHtml } from "../../ui/primitives.js";
+export { renderBankMasteryTabHtml, renderExamTrendTabHtml } from "./stats-tabs.js";
 
 export const formatDuration = (sec) => {
   const s = Math.max(0, Math.round(Number(sec || 0)));
@@ -27,28 +28,13 @@ export const formatDaySummary = (d) => {
   return `${d.date} · 刷 ${ans} 题 · 对 ${cor} 题 (${rate}%)${dur}${parts.length ? ` [${parts.join(" / ")}]` : ""}`;
 };
 
-const fillColorClass = (pct) => (pct >= 80 ? "ok" : (pct >= 60 ? "" : (pct > 0 ? "bad" : "")));
+const fillColorClass = (pct, hasData = true) => (!hasData ? "" : (pct >= 80 ? "ok" : (pct >= 60 ? "" : "bad")));
 
 export const renderDailyGoalBarHtml = (dailyGoal = {}, todayBucket = {}, { canClearStats = false } = {}) => {
-  const ans = Number(todayBucket.answered || 0);
-  const mins = Math.floor(Number(todayBucket.seconds || 0) / 60);
-  const clearBtn = canClearStats ? '<button type="button" id="stats-reset-daily" class="qs-btn qs-btn--ghost qs-btn--sm">清空学情</button>' : "";
-  if (!dailyGoal?.enabled) {
-    return `
-      <div class="row-gap" style="gap:6px;">
-        <button type="button" id="stats-edit-goal" class="qs-btn qs-btn--ghost qs-btn--sm">${iconSvg("plus", 13)}<span>设定每日目标</span></button>
-        ${clearBtn}
-      </div>
-    `;
-  }
-  const qTarget = Math.max(1, Number(dailyGoal.questions || 30));
-  const mTarget = Math.max(1, Number(dailyGoal.minutes || 30));
-  const doneAll = ans >= qTarget && mins >= mTarget;
+  const clearBtn = canClearStats ? '<button type="button" id="stats-reset-daily" class="qs-btn qs-btn--danger-ghost qs-btn--sm">清空学情</button>' : "";
   return `
     <div class="row-gap" style="gap:6px;">
-      <button type="button" id="stats-edit-goal" class="qs-btn ${doneAll ? "qs-btn--soft" : "qs-btn--ghost"} qs-btn--sm" title="点击调整每日学习目标">
-        <span>今日目标 ${ans}/${qTarget} 题 · ${mins}/${mTarget} 分${doneAll ? " ✓" : ""}</span>
-      </button>
+      <button type="button" id="stats-edit-goal" class="qs-btn qs-btn--ghost qs-btn--sm" title="调整每日刷题与学时目标">${iconSvg("sliders", 13)}<span>${dailyGoal?.enabled ? "设定目标" : "开启每日目标"}</span></button>
       ${clearBtn}
     </div>
   `;
@@ -63,7 +49,7 @@ export const renderGoalWidgetHtml = (dailyGoal = {}, todayBucket = {}) => {
   const qPct = Math.min(100, Math.round((ans / qTarget) * 100));
   const mPct = Math.min(100, Math.round((mins / mTarget) * 100));
   return `
-    <div class="stats-aside-block">
+    <div class="stats-bento-card stats-aside-block">
       <div class="stats-block-head">
         <span class="stats-block-title">今日目标达成</span>
         ${qPct >= 100 && mPct >= 100 ? '<span class="qs-tag qs-tag--ok">已达标</span>' : `<span class="muted-text" style="font-size:0.72rem;">刷题 ${qPct}% · 学时 ${mPct}%</span>`}
@@ -96,7 +82,7 @@ export const renderTimeBreakdownHtml = (timeSummary = {}, scope = "month") => {
   const denom = Math.max(1, modeSum || totalSec);
   const scopes = [["today", "今日"], ["week", "7天"], ["month", "30天"], ["allTime", "累计"]];
   return `
-    <div class="stats-aside-block">
+    <div class="stats-bento-card stats-aside-block">
       <div class="stats-block-head">
         <span class="stats-block-title">学时场景分布</span>
         <div class="stats-micro-tabs" role="tablist" aria-label="学时周期">
@@ -130,17 +116,20 @@ export const renderTimeBreakdownHtml = (timeSummary = {}, scope = "month") => {
 export const renderWeaknessOverviewHtml = (bankMastery = [], typeMastery = []) => {
   const practicedBanks = [...bankMastery].filter((b) => b.done > 0 || b.wrongCount > 0)
     .sort((a, b) => a.accuracy - b.accuracy || b.wrongCount - a.wrongCount)
-    .slice(0, 4);
+    .slice(0, 2);
   const practicedTypes = typeMastery.filter((t) => t.done > 0).sort((a, b) => a.accuracy - b.accuracy);
   const weakestType = practicedTypes[0] || null;
   return `
-    <div class="stats-aside-block">
+    <div class="stats-bento-card stats-aside-block">
       <div class="stats-block-head">
-        <span class="stats-block-title">题库与薄弱速览</span>
-        <button type="button" class="stats-link-btn js-goto-stab" data-target="banks">全部科目 →</button>
+        <span class="stats-block-title">薄弱项速览</span>
+        <div class="row-gap" style="gap:10px;">
+          ${weakestType ? `<button type="button" class="stats-link-btn js-stat-type" data-type="${escapeHtml(weakestType.type)}" style="color:var(--bad);">薄弱题型：${escapeHtml(weakestType.label)} ${weakestType.accuracy}% →</button>` : ""}
+          <button type="button" class="stats-link-btn js-goto-stab" data-target="banks">全部科目 →</button>
+        </div>
       </div>
       ${practicedBanks.length ? `
-        <div class="stats-mini-bars">
+        <div class="stats-weak-grid">
           ${practicedBanks.map((b) => `
             <button type="button" class="stats-bank-mini is-clickable js-goto-bank" data-bank="${escapeHtml(b.bankId)}" title="点击查看「${escapeHtml(b.bankName)}」章节明细">
               <div class="stats-mini-meta">
@@ -150,28 +139,22 @@ export const renderWeaknessOverviewHtml = (bankMastery = [], typeMastery = []) =
                   <span class="muted-text">· ${b.done}/${b.total}</span>
                 </span>
               </div>
-              <div class="progress-track is-thin"><div class="progress-fill ${fillColorClass(b.accuracy)}" style="width:${b.coverage}%;"></div></div>
+              <div class="progress-track is-thin"><div class="progress-fill ${fillColorClass(b.accuracy, b.done > 0)}" style="width:${b.coverage}%;"></div></div>
             </button>
           `).join("")}
         </div>
-      ` : '<div class="muted-text" style="font-size:0.7813rem;padding:4px 0;">开始刷题后，这里会展示各题库掌握度与薄弱章节。</div>'}
-      ${weakestType ? `
-        <div class="stats-weak-chip">
-          <span>薄弱题型：<strong>${escapeHtml(weakestType.label)}</strong>（${weakestType.accuracy}% · 错 ${weakestType.wrongCount}）</span>
-          <button type="button" class="stats-link-btn js-stat-type" data-type="${escapeHtml(weakestType.type)}">去练 →</button>
-        </div>
-      ` : ""}
+      ` : '<div class="muted-text" style="font-size:0.7813rem;padding:4px 0;">开始刷题后，这里会展示最薄弱的题库与题型。</div>'}
     </div>
   `;
 };
 
 export const renderRecentExamsOverviewHtml = (examTrend = []) => {
   if (!examTrend.length) return "";
-  const recent = [...examTrend].reverse().slice(0, 3);
+  const recent = [...examTrend].reverse().slice(0, 2);
   return `
-    <div class="stats-aside-block">
+    <div class="stats-bento-card stats-aside-block">
       <div class="stats-block-head">
-        <span class="stats-block-title">最近考试速览</span>
+        <span class="stats-block-title">最近考试</span>
         <button type="button" class="stats-link-btn js-goto-stab" data-target="exams">全部 ${examTrend.length} 场 →</button>
       </div>
       <div class="stats-recent-exams">
@@ -181,8 +164,8 @@ export const renderRecentExamsOverviewHtml = (examTrend = []) => {
             <button type="button" class="stats-exam-mini js-stat-exam-detail" data-sid="${escapeHtml(e.submissionId)}" title="点击查看答卷明细">
               <span class="stats-exam-mini-main">
                 <strong class="stats-bank-name">${escapeHtml(e.title)}</strong>
-                <span class="muted-text" style="font-size:0.71rem;">${escapeHtml(dt)} · 对 ${e.correctCount}/${e.totalCount} 题</span>
               </span>
+              <span class="muted-text" style="font-size:0.71rem;flex:none;">${escapeHtml(dt)}</span>
               <span class="qs-tag ${e.passed ? "qs-tag--ok" : "qs-tag--bad"}" style="flex:none;">${e.score}/${e.totalScore} 分</span>
             </button>
           `;
@@ -221,8 +204,8 @@ export const renderHeatmapCardHtml = (heatmapDays = [], timeSummary = {}) => {
     return r >= 0.7 ? "l4" : (r >= 0.4 ? "l3" : (r >= 0.15 ? "l2" : "l1"));
   };
   return `
-    <div class="stats-chart-block">
-      <div class="stats-block-head" style="margin-bottom:10px;">
+    <div class="stats-bento-card stats-hm-card">
+      <div class="stats-block-head" style="margin-bottom:8px;">
         <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
           <span class="stats-block-title">近 180 天学习热力图</span>
           <span class="muted-text" style="font-size:0.75rem;font-variant-numeric:tabular-nums;">活跃 ${activeDays.length} 天 · 连续 ${timeSummary?.currentStreakDays || 0} 天 · 最长 ${timeSummary?.bestStreakDays || 0} 天${activeAvgSec ? ` · 活跃日均 ${formatDuration(activeAvgSec)}` : ""}</span>
@@ -248,7 +231,7 @@ export const renderHeatmapCardHtml = (heatmapDays = [], timeSummary = {}) => {
           </div>
         </div>
       </div>
-      <div id="hm-day-tip" class="muted-text" style="font-size:0.75rem;margin-top:8px;font-variant-numeric:tabular-nums;">悬停或点击方格查看当日刷题量与学习时长</div>
+      <div id="hm-day-tip" class="muted-text" style="font-size:0.72rem;height:18px;line-height:18px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;">${escapeHtml(formatDaySummary(heatmapDays[heatmapDays.length - 1]))}</div>
     </div>
   `;
 };
@@ -257,7 +240,7 @@ export const renderDualTrendSvgHtml = (days, rangeDays, activeIdx, metric = "ans
   const slice = days.slice(-rangeDays);
   if (!slice.length) return '<p class="muted-text">暂无趋势数据</p>';
   const W = 960;
-  const H = 156;
+  const H = 168;
   const padL = 34;
   const padR = metric === "seconds" ? 8 : 34;
   const padT = 10;
@@ -271,12 +254,20 @@ export const renderDualTrendSvgHtml = (days, rangeDays, activeIdx, metric = "ans
   const xAt = (i) => padL + i * step + step / 2;
   const yAcc = (rate) => padT + plotH - (Math.max(0, Math.min(100, rate)) / 100) * plotH;
 
-  const linePts = metric === "seconds" ? [] : slice.map((d, i) => {
-    const ans = Number(d.answered || 0);
-    const rate = ans ? Math.round((Number(d.correct || 0) / ans) * 100) : null;
-    return rate === null ? null : { i, x: xAt(i), y: yAcc(rate), rate };
-  }).filter(Boolean);
-  const poly = linePts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+  const linePts = [];
+  let linePathD = "";
+  let prevHasData = false;
+  if (metric !== "seconds") {
+    slice.forEach((d, i) => {
+      const ans = Number(d.answered || 0);
+      if (!ans) { prevHasData = false; return; }
+      const rate = Math.round((Number(d.correct || 0) / ans) * 100);
+      const pt = { i, x: xAt(i), y: yAcc(rate), rate };
+      linePts.push(pt);
+      linePathD += `${prevHasData ? " L" : " M"}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
+      prevHasData = true;
+    });
+  }
   const tickCount = Math.min(5, slice.length);
   const xLabels = [...new Set(Array.from({ length: tickCount }, (_, k) => Math.round((k * (slice.length - 1)) / Math.max(1, tickCount - 1))))];
 
@@ -298,9 +289,106 @@ export const renderDualTrendSvgHtml = (days, rangeDays, activeIdx, metric = "ans
         const isAct = i === activeIdx;
         return `<rect class="dual-bar js-dual-col ${v ? "has-val" : ""} ${isAct ? "is-active" : ""}" data-idx="${i}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3" aria-label="${escapeHtml(formatDaySummary(d))}"></rect>`;
       }).join("")}
-      ${linePts.length > 1 ? `<polyline fill="none" stroke="var(--ok)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${poly}" />` : ""}
+      ${linePathD ? `<path fill="none" stroke="var(--ok)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="${linePathD.trim()}" />` : ""}
       ${linePts.map((p) => `<circle class="dual-dot js-dual-col ${p.i === activeIdx ? "is-active" : ""}" data-idx="${p.i}" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${p.i === activeIdx ? 4.2 : 2.8}" />`).join("")}
       ${xLabels.map((idx) => `<text x="${xAt(idx).toFixed(1)}" y="${H - 4}" text-anchor="middle" font-size="10.5" fill="var(--muted)">${escapeHtml(slice[idx]?.date?.slice(5) || "")}</text>`).join("")}
     </svg>
+  `;
+};
+
+const OBJECTIVE_TYPES = new Set(["0", "1", "2", "3", "5"]);
+
+const typeToneOf = (done, acc) => {
+  if (!done) return { cls: "", color: "var(--muted)" };
+  if (acc < 60) return { cls: "bad", color: "var(--bad)" };
+  if (acc < 80) return { cls: "warn", color: "var(--warn)" };
+  return { cls: "ok", color: "var(--ok)" };
+};
+
+const sumTypeGroup = (list) => {
+  const done = list.reduce((s, t) => s + Number(t.done || 0), 0);
+  const total = list.reduce((s, t) => s + Number(t.total || 0), 0);
+  const correct = list.reduce((s, t) => s + Number(t.correct || 0), 0);
+  const acc = done ? Math.round((correct / done) * 100) : null;
+  return { done, total, acc };
+};
+
+const renderTypeCleanRowHtml = (t) => {
+  const tone = typeToneOf(t.done, t.accuracy);
+  const barW = !t.done ? 0 : (t.accuracy > 0 ? t.accuracy : 5);
+  return `
+    <button type="button" class="type-clean-row ${t.done ? "" : "is-idle"} js-stat-type" data-type="${escapeHtml(t.type)}" data-bank="${escapeHtml(t.targetBankId || "")}" title="点击开始「${escapeHtml(t.label)}」专项练习">
+      <div class="type-clean-top">
+        <span class="type-clean-name">${escapeHtml(t.label)}</span>
+        <span class="type-clean-nums">
+          <span class="muted-text">已做 ${t.done}/${t.total}${t.wrongCount ? ` · 错 ${t.wrongCount}` : ""}</span>
+          <strong style="color:${tone.color};min-width:38px;text-align:right;">${t.done ? `${t.accuracy}%` : "未刷"}</strong>
+        </span>
+      </div>
+      <div class="progress-track is-thin"><div class="progress-fill ${tone.cls}" style="width:${barW}%;"></div></div>
+    </button>
+  `;
+};
+
+export const renderTypeMasteryHtml = (typeMastery = []) => {
+  if (!typeMastery.length) {
+    return renderEmptyStateHtml({
+      icon: "book",
+      title: "暂无已练题型数据",
+      desc: "开始刷题后，这里会自动按题型汇总你在已练题库中的掌握度与薄弱项。"
+    });
+  }
+  const objective = typeMastery.filter((t) => OBJECTIVE_TYPES.has(String(t.type)));
+  const subjective = typeMastery.filter((t) => !OBJECTIVE_TYPES.has(String(t.type)));
+  const objSum = sumTypeGroup(objective);
+  const subSum = sumTypeGroup(subjective);
+  const objTone = typeToneOf(objSum.done, objSum.acc ?? 0);
+  const subTone = typeToneOf(subSum.done, subSum.acc ?? 0);
+  const weakTypes = typeMastery.filter((t) => t.done > 0 && t.accuracy < 80).sort((a, b) => a.accuracy - b.accuracy || b.wrongCount - a.wrongCount).slice(0, 3);
+
+  return `
+    <div class="mastery-diag-grid">
+      <div class="stats-bento-card mastery-diag-card">
+        <div class="stats-block-head" style="margin-bottom:4px;">
+          <span class="stats-block-title">题型结构对比</span>
+          <span class="muted-text" style="font-size:0.72rem;">统计口径：已练题库</span>
+        </div>
+        <div class="stats-bars">
+          <div class="stats-bar-item">
+            <div class="stats-bar-top"><span>客观题型 <span class="muted-text" style="font-size:0.72rem;">(${objSum.done}/${objSum.total})</span></span><strong style="color:${objTone.color};">${objSum.acc === null ? "—" : `${objSum.acc}%`}</strong></div>
+            <div class="progress-track is-thin"><div class="progress-fill ${objTone.cls}" style="width:${objSum.acc ?? 0}%;"></div></div>
+          </div>
+          <div class="stats-bar-item">
+            <div class="stats-bar-top"><span>主观与交互 <span class="muted-text" style="font-size:0.72rem;">(${subSum.done}/${subSum.total})</span></span><strong style="color:${subTone.color};">${subSum.acc === null ? "—" : `${subSum.acc}%`}</strong></div>
+            <div class="progress-track is-thin"><div class="progress-fill ${subTone.cls}" style="width:${subSum.acc ?? 0}%;"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="stats-bento-card mastery-diag-card">
+        <div class="stats-block-head" style="margin-bottom:4px;">
+          <span class="stats-block-title">待加强题型</span>
+          <span class="muted-text" style="font-size:0.72rem;">${weakTypes.length ? "点击右侧直达专项练习" : "已练题型均达 80%+"}</span>
+        </div>
+        ${weakTypes.length ? `<div class="mastery-weak-list">${weakTypes.map((t) => {
+          const tn = typeToneOf(t.done, t.accuracy);
+          return `<div class="mastery-weak-row">
+            <span class="mastery-weak-name"><strong>${escapeHtml(t.label)}</strong><span class="muted-text"> · 已做 ${t.done}/${t.total}</span></span>
+            <span class="mastery-weak-stat">${t.wrongCount ? `错 ${t.wrongCount} · ` : ""}<strong style="color:${tn.color};">${t.accuracy}%</strong></span>
+            <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-stat-type" data-type="${escapeHtml(t.type)}" data-bank="${escapeHtml(t.targetBankId || "")}">去练</button>
+          </div>`;
+        }).join("")}</div>`
+        : `<div class="muted-text" style="font-size:0.78rem;padding:8px 0;">已练题型正确率均在 80% 以上，可点击下方任意题型继续巩固。</div>`}
+      </div>
+    </div>
+    <div class="types-2col">
+      <div class="types-2col-pane">
+        <div class="types-group-lbl">客观题型</div>
+        <div class="type-clean-list">${objective.map(renderTypeCleanRowHtml).join("") || '<span class="muted-text" style="font-size:0.78rem;">暂无客观题型</span>'}</div>
+      </div>
+      <div class="types-2col-pane is-right">
+        <div class="types-group-lbl">主观与交互题型</div>
+        <div class="type-clean-list">${subjective.map(renderTypeCleanRowHtml).join("") || '<span class="muted-text" style="font-size:0.78rem;">暂无主观与交互题型</span>'}</div>
+      </div>
+    </div>
   `;
 };

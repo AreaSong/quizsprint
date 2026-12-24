@@ -11,7 +11,7 @@ export const formatExamShortCode = (examId = "") => {
   return clean ? `EX-${clean}` : "";
 };
 
-const downloadCsvFile = (filename, header, rows) => {
+export const downloadCsvFile = (filename, header, rows) => {
   const safeCell = (c) => { const s = String(c ?? ""); return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replaceAll('"', '""')}"`; };
   const a = document.createElement("a");
   const url = URL.createObjectURL(new Blob([`\uFEFF${[header, ...rows].map((r) => r.map(safeCell).join(",")).join("\n")}`], { type: "text/csv;charset=utf-8;" }));
@@ -177,7 +177,7 @@ export const openMySubmissionsModal = async (modal, targetSubmissionId = "") => 
       <div class="modal-head">
         <div class="row-gap" style="gap:10px;min-width:0;flex-wrap:wrap;"><h3>我的考试成绩单 (${subs.length})</h3>${subs.length ? `<span class="muted-text" style="font-size:0.78rem;font-variant-numeric:tabular-nums;">平均 ${avg} 分 · 最高 ${best} 分 · 及格率 ${passRate}%</span>` : ""}</div>
         <div class="row-gap" style="gap:6px;">
-          ${exportable.length ? '<button id="my-sub-export" type="button" class="qs-btn qs-btn--secondary qs-btn--sm">导出 CSV</button>' : ""}
+          ${exportable.length ? '<button id="my-sub-export" type="button" class="qs-btn qs-btn--secondary qs-btn--sm">导出 Excel</button>' : ""}
           <button id="my-sub-close" type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-modal-close>关闭</button>
         </div>
       </div>
@@ -204,8 +204,10 @@ export const openMySubmissionsModal = async (modal, targetSubmissionId = "") => 
     modal.querySelector("#my-sub-close")?.addEventListener("click", closeModal);
     modal.querySelector("#my-sub-export")?.addEventListener("click", () => {
       const skipped = subs.length - exportable.length;
-      downloadCsvFile(`我的考试成绩单_${shanghaiToday()}.csv`, ["考试编号", "考试名称", "得分", "满分", "是否及格", "阅卷状态", "交卷时间"], exportable.map((s) => [formatExamShortCode(s.examId), s.examTitle, s.score, s.totalScore, s.passed ? "及格" : "不及格", s.manualGraded ? "已阅卷" : "待阅卷", `${formatShanghaiDateTime(s.submittedAt) || s.submittedAt || ""}\t`]));
-      showToast(skipped ? `已导出 ${exportable.length} 条成绩（跳过 ${skipped} 场禁止导出的保密考试）` : "成绩单 CSV 已导出", "ok");
+      const a = document.createElement("a");
+      a.href = "/api/user/submissions/export.xlsx";
+      a.click();
+      showToast(skipped ? `正在导出 ${exportable.length} 条成绩 Excel（跳过 ${skipped} 场保密考试）` : "正在导出成绩单 Excel (.xlsx)", "ok");
     });
     modal.querySelectorAll(".js-my-copy-code").forEach((b) => b.addEventListener("click", () => {
       const code = b.dataset.code || "";

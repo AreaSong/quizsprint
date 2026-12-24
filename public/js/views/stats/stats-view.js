@@ -1,4 +1,4 @@
-import { apiRequest, escapeHtml, getCloudUser, getLocalDailyStats, replaceLocalBankCache, showToast } from "../../api.js";
+import { apiRequest, escapeHtml, getCloudUser, getLocalDailyStats, showToast } from "../../api.js";
 import { mountViewScope } from "../../core/view-host.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
 import { renderEmptyStateHtml } from "../../ui/primitives.js";
@@ -43,10 +43,10 @@ const renderCompactKpiStripHtml = ({ summary, timeSummary, examTrend, bankMaster
         <div class="stats-kpi-val is-accent">${formatDuration(m.seconds || 0)}</div>
         <div class="stats-kpi-sub">今日 ${formatDuration(t.seconds || 0)} · 近 7 天 ${formatDuration(w.seconds || 0)}</div>
       </div>
-      <div class="stats-kpi-cell">
+      <div id="stats-go-banks-tab" class="stats-kpi-cell is-clickable" title="点击查看科目与题型掌握分析">
         <span class="stats-kpi-lbl">综合正确率</span>
-        <div class="stats-kpi-val is-ok">${summary.rate30}%</div>
-        <div class="stats-kpi-sub">对 ${summary.correct30}/${summary.total30} · 斩题 ${totalMastered} · 错题 ${totalWrong}</div>
+        <div class="stats-kpi-val is-ok">${summary.total30 ? `${summary.rate30}%` : "—"}</div>
+        <div class="stats-kpi-sub">对 ${summary.correct30}/${summary.total30} · 斩题 ${totalMastered} · 错题 ${totalWrong} →</div>
       </div>
       <div id="stats-go-exams-tab" class="stats-kpi-cell is-clickable" title="点击查看考试成绩走势">
         <span class="stats-kpi-lbl">正式考试表现</span>
@@ -97,13 +97,17 @@ export const renderStatsView = async (container, ctx = {}) => {
   let rangeDays = 30;
   let trendMetric = (total30 < 5 && Number(detail.timeSummary?.month?.seconds || 0) >= 120) ? "seconds" : "answered";
   let timeScope = "month";
-  let bankSort = "weak";
+  let bankSort = "accuracy";
+  let bankSortDir = "asc";
   let bankSubject = "";
+  let bankTier = "all";
+  const practicedMastery = (detail.bankMastery || []).filter((b) => b.done > 0 || b.wrongCount > 0);
   let examLimit = (detail.examTrend || []).length > 10 ? "10" : "all";
   let examFilter = "all";
   let examTitleFilter = "";
-  const masteryAll = detail.bankMastery || [];
-  const expandedBanks = new Set(masteryAll.length <= 3 ? masteryAll.map((b) => b.bankId) : (masteryAll[0] ? [masteryAll[0].bankId] : []));
+  let examSort = "time";
+  let examSortDir = "desc";
+  const expandedBanks = new Set();
 
   const renderTrendCardInner = (slice, activeIdx) => `
     <div class="stats-block-head" style="margin-bottom:6px;">
@@ -140,24 +144,28 @@ export const renderStatsView = async (container, ctx = {}) => {
         `
       });
     }
-    if (activeTab === "banks") return renderBankMasteryTabHtml(detail.bankMastery || [], expandedBanks, { sortBy: bankSort, subjectFilter: bankSubject });
+    if (activeTab === "banks") {
+      return renderBankMasteryTabHtml(practicedMastery, expandedBanks, { sortBy: bankSort, sortDir: bankSortDir, subjectFilter: bankSubject, tierFilter: bankTier });
+    }
     if (activeTab === "types") return renderTypeMasteryHtml(detail.typeMastery || []);
-    if (activeTab === "exams") return renderExamTrendTabHtml(detail.examTrend || [], user, { limit: examLimit, filter: examFilter, examTitle: examTitleFilter });
+    if (activeTab === "exams") return renderExamTrendTabHtml(detail.examTrend || [], user, { limit: examLimit, filter: examFilter, examTitle: examTitleFilter, sortBy: examSort, sortDir: examSortDir });
 
+    const goalHtml = user ? renderGoalWidgetHtml(detail.dailyGoal, detail.timeSummary?.today) : "";
+    const recentExamsHtml = renderRecentExamsOverviewHtml(detail.examTrend || []);
     return `
       <div class="stats-overview-layout">
         ${renderCompactKpiStripHtml({ summary, timeSummary: detail.timeSummary, examTrend: detail.examTrend || [], bankMastery: detail.bankMastery || [] })}
         <div class="stats-bento">
-          <div class="stats-bento-main">
-            <div id="stats-trend-slot" class="stats-chart-block">${renderTrendCardInner(slice, activeIdx)}</div>
-            ${renderHeatmapCardHtml(detail.heatmapDays || [], detail.timeSummary)}
-          </div>
-          <aside class="stats-bento-aside">
-            <div id="stats-time-slot">${renderTimeBreakdownHtml(detail.timeSummary, timeScope)}</div>
-            <div id="stats-goal-widget">${user ? renderGoalWidgetHtml(detail.dailyGoal, detail.timeSummary?.today) : ""}</div>
-            ${renderWeaknessOverviewHtml(detail.bankMastery || [], detail.typeMastery || [])}
-            ${renderRecentExamsOverviewHtml(detail.examTrend || [])}
-          </aside>
+          <div id="stats-trend-slot" class="stats-bento-card stats-trend-card">${renderTrendCardInner(slice, activeIdx)}</div>
+          <div id="stats-time-slot">${renderTimeBreakdownHtml(detail.timeSummary, timeScope)}</div>
+        </div>
+        <div class="stats-bento${goalHtml ? "" : " is-single"}">
+          ${renderHeatmapCardHtml(detail.heatmapDays || [], detail.timeSummary)}
+          ${goalHtml ? `<div id="stats-goal-widget">${goalHtml}</div>` : '<div id="stats-goal-widget" hidden></div>'}
+        </div>
+        <div class="stats-bento${recentExamsHtml ? "" : " is-single"}">
+          ${renderWeaknessOverviewHtml(detail.bankMastery || [], detail.typeMastery || [])}
+          ${recentExamsHtml}
         </div>
       </div>
     `;
@@ -174,12 +182,21 @@ export const renderStatsView = async (container, ctx = {}) => {
     const prevScroll = preserveScroll ? (container.querySelector(".qs-pane-body")?.scrollTop || 0) : 0;
     const slice = days.slice(-rangeDays);
     const activeIdx = Math.max(0, slice.length - 1);
+    const masterySegHtml = (activeTab === "banks" || activeTab === "types") ? `
+      <div class="stats-micro-tabs" role="tablist" aria-label="掌握分析维度">
+        <button type="button" class="stats-micro-btn js-goto-stab ${activeTab === "banks" ? "is-active" : ""}" data-target="banks">按科目与章节</button>
+        <button type="button" class="stats-micro-btn js-goto-stab ${activeTab === "types" ? "is-active" : ""}" data-target="types">按题型</button>
+      </div>
+    ` : "";
+    const curMasteryList = practicedMastery;
     const rightHtml = showPersonal ? (
       activeTab === "overview" && user
         ? `<div id="stats-goal-slot">${renderDailyGoalBarHtml(detail.dailyGoal, detail.timeSummary?.today, { canClearStats: Boolean(detail.allowUserClearStats) })}</div>`
-        : (activeTab === "banks" && (detail.bankMastery || []).length
-          ? `<button type="button" id="stats-toggle-all-ch" class="qs-btn qs-btn--ghost qs-btn--sm">${expandedBanks.size ? "收起全部章节" : "展开全部章节"}</button>`
-          : "")
+        : ((activeTab === "banks" || activeTab === "types")
+          ? `<div class="row-gap" style="gap:8px;">${masterySegHtml}${activeTab === "banks" && curMasteryList.length ? `<button type="button" id="stats-toggle-all-ch" class="qs-btn qs-btn--ghost qs-btn--sm">${expandedBanks.size ? "收起全部章节" : "展开全部章节"}</button>` : ""}</div>`
+          : (activeTab === "exams" && (detail.examTrend || []).length
+            ? '<button type="button" id="stats-export-exams-csv" class="qs-btn qs-btn--ghost qs-btn--sm">导出成绩 Excel</button>'
+            : ""))
     ) : "";
     const headHtml = renderLearningTopHeadHtml({ activeKey: activeTab, rightHtml, navSlotId: "learn-rail-slot" });
     container.innerHTML = renderLearningWorkspaceHtml({
@@ -188,6 +205,13 @@ export const renderStatsView = async (container, ctx = {}) => {
       bodyHtml: renderTabBody(slice, activeIdx),
       extraHtml: '<div id="stats-modal" class="modal-backdrop" hidden></div>'
     });
+    const mSumEl = container.querySelector("#learn-mastery-summary");
+    if (mSumEl && activeTab === "banks" && curMasteryList.length) {
+      mSumEl.textContent = `共 ${curMasteryList.length} 套已练题库`;
+    } else if (mSumEl && activeTab === "types" && (detail.typeMastery || []).length) {
+      const practicedTypes = detail.typeMastery.filter((t) => t.done > 0).length;
+      mSumEl.textContent = `已覆盖 ${practicedTypes}/${detail.typeMastery.length} 种题型`;
+    }
     bindPageEvents(slice);
     if (preserveScroll && prevScroll > 0) {
       const vs = container.querySelector(".qs-pane-body");
@@ -285,7 +309,7 @@ export const renderStatsView = async (container, ctx = {}) => {
     }, { signal });
     container.querySelector("#stats-toggle-all-ch")?.addEventListener("click", () => {
       if (expandedBanks.size) expandedBanks.clear();
-      else (detail.bankMastery || []).forEach((b) => expandedBanks.add(b.bankId));
+      else practicedMastery.forEach((b) => expandedBanks.add(b.bankId));
       renderPage(true);
     }, { signal });
     container.querySelectorAll(".js-goto-stab").forEach((b) => b.addEventListener("click", () => setActiveTab(b.dataset.target || "banks"), { signal }));
@@ -295,11 +319,32 @@ export const renderStatsView = async (container, ctx = {}) => {
     }, { signal }));
     container.querySelector("#stats-guest-ranking")?.addEventListener("click", () => onNavigate?.("ranking"), { signal });
     container.querySelector("#stats-guest-login")?.addEventListener("click", () => onRequireUserLogin?.(), { signal });
+    container.querySelector("#stats-go-banks-tab")?.addEventListener("click", () => setActiveTab("banks"), { signal });
     container.querySelector("#stats-go-exams-tab")?.addEventListener("click", () => setActiveTab("exams"), { signal });
     container.querySelectorAll(".js-stat-exam-detail").forEach((b) => b.addEventListener("click", () => openMySubmissionsModal(modal, b.dataset.sid).catch((err) => showToast(err.message, "bad")), { signal }));
     container.querySelector("#stats-exam-title")?.addEventListener("change", (e) => { examTitleFilter = e.target.value; renderPage(true); }, { signal });
     container.querySelectorAll(".js-exam-limit").forEach((b) => b.addEventListener("click", () => { examLimit = b.dataset.elimit || "all"; renderPage(true); }, { signal }));
     container.querySelectorAll(".js-exam-filter").forEach((b) => b.addEventListener("click", () => { examFilter = b.dataset.efilter || "all"; renderPage(true); }, { signal }));
+    container.querySelectorAll(".js-exam-sort").forEach((b) => b.addEventListener("click", () => {
+      const next = b.dataset.esort || "time";
+      if (examSort === next) examSortDir = examSortDir === "asc" ? "desc" : "asc";
+      else { examSort = next; examSortDir = "desc"; }
+      renderPage(true);
+    }, { signal }));
+    container.querySelectorAll(".js-copy-ex-code").forEach((b) => b.addEventListener("click", async () => {
+      const code = b.dataset.code || "";
+      if (!code) return;
+      try { await navigator.clipboard.writeText(code); showToast(`已复制考试编号 ${code}`, "ok"); } catch { showToast(`考试编号：${code}`, "ok"); }
+    }, { signal }));
+    container.querySelector("#stats-export-exams-csv")?.addEventListener("click", () => {
+      const qs = new URLSearchParams();
+      if (examFilter && examFilter !== "all") qs.set("filter", examFilter);
+      if (examTitleFilter) qs.set("examTitle", examTitleFilter);
+      const a = document.createElement("a");
+      a.href = `/api/user/submissions/export.xlsx${qs.toString() ? `?${qs.toString()}` : ""}`;
+      a.click();
+      showToast("正在导出考试成绩单 Excel (.xlsx)", "ok");
+    }, { signal });
     const examTip = container.querySelector("#exam-chart-detail span");
     const examDots = [...container.querySelectorAll(".js-exam-dot")];
     examDots.forEach((g) => {
@@ -311,7 +356,10 @@ export const renderStatsView = async (container, ctx = {}) => {
           x.querySelector(".exam-dot")?.setAttribute("r", hit ? "5" : "3.6");
         });
       }, { signal });
-      g.addEventListener("click", () => openMySubmissionsModal(modal, g.dataset.sid).catch((err) => showToast(err.message, "bad")), { signal });
+      g.addEventListener("click", () => {
+        if (g.dataset.hidden === "1") { showToast("该场考试仅展示总分，不开放查看答卷", "warn"); return; }
+        openMySubmissionsModal(modal, g.dataset.sid).catch((err) => showToast(err.message, "bad"));
+      }, { signal });
     });
 
     const hmTip = container.querySelector("#hm-day-tip");
@@ -328,32 +376,25 @@ export const renderStatsView = async (container, ctx = {}) => {
     bindTimeBreakdownEvents();
 
     container.querySelector("#stats-bank-subject")?.addEventListener("change", (e) => { bankSubject = e.target.value; renderPage(true); }, { signal });
-    container.querySelectorAll(".js-bank-sort").forEach((b) => b.addEventListener("click", () => { bankSort = b.dataset.bsort || "weak"; renderPage(true); }, { signal }));
+    container.querySelectorAll(".js-bank-tier").forEach((b) => b.addEventListener("click", () => {
+      const next = b.dataset.btier || "all";
+      bankTier = bankTier === next && next !== "all" ? "all" : next;
+      renderPage(true);
+    }, { signal }));
+    container.querySelectorAll(".js-bank-sort").forEach((b) => b.addEventListener("click", () => {
+      const next = b.dataset.bsort || "accuracy";
+      if (bankSort === next) {
+        bankSortDir = bankSortDir === "asc" ? "desc" : "asc";
+      } else {
+        bankSort = next;
+        bankSortDir = next === "accuracy" ? "asc" : "desc";
+      }
+      renderPage(true);
+    }, { signal }));
     container.querySelectorAll(".js-toggle-chapters").forEach((b) => b.addEventListener("click", () => {
       const id = b.dataset.bank;
       if (expandedBanks.has(id)) expandedBanks.delete(id); else expandedBanks.add(id);
       renderPage(true);
-    }, { signal }));
-    container.querySelectorAll(".js-stat-reset-bank").forEach((b) => b.addEventListener("click", async () => {
-      const fields = [
-        { name: "keepNotes", label: "保留本题库的全部笔记", type: "checkbox", value: true },
-        { name: "keepFavorites", label: "保留本题库的全部收藏", type: "checkbox", value: true }
-      ];
-      if (detail.allowUserClearStats) fields.push({ name: "resetStudyTime", label: "同时清零本题库的投入学时", type: "checkbox", value: false });
-      const form = await openFormDialog({
-        title: `重置题库进度 · ${b.dataset.name}`,
-        description: "将清空本题库的已作答记录、错题标记与已斩题标记以便重新刷题：",
-        fields,
-        submitText: "确认重置"
-      });
-      if (!form || signal.aborted) return;
-      try {
-        const res = await apiRequest(`/api/user/banks/${encodeURIComponent(b.dataset.bank)}/reset`, { method: "POST", body: JSON.stringify(form) });
-        if (signal.aborted) return;
-        if (res.bankData) replaceLocalBankCache(b.dataset.bank, res.bankData);
-        showToast("已重置该题库学习进度", "ok");
-        renderStatsView(container, { ...ctx, routeParams: { tab: "banks" } });
-      } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
     }, { signal }));
     container.querySelectorAll(".js-stat-practice").forEach((b) => b.addEventListener("click", () => {
       onSelectBank?.(b.dataset.bank);
@@ -365,7 +406,7 @@ export const renderStatsView = async (container, ctx = {}) => {
     }, { signal }));
     container.querySelectorAll(".js-stat-type").forEach((b) => b.addEventListener("click", () => {
       const sortedBanks = [...(detail.bankMastery || [])].filter((x) => !x.locked && x.total > 0).sort((a, b2) => b2.done - a.done || b2.total - a.total);
-      const targetBank = sortedBanks[0]?.bankId || activeBankId || "";
+      const targetBank = b.dataset.bank || sortedBanks[0]?.bankId || activeBankId || "";
       if (targetBank) onSelectBank?.(targetBank);
       onNavigate?.("practice", { mode: "type", typeFilter: b.dataset.type });
     }, { signal }));
