@@ -7,6 +7,18 @@
 ## [1.0.0-beta.1] - 2026-12-17 01:29:10
 
 ### 公测里程碑与版本阶段体系
+- **[2026-12-25 00:17:00] 桌面端二期全套精修收官（「搜索试题」与「我的学习」全 10 子页、考后三档保密、原生 `.xlsx` 成绩单与前后台彻底分离）**：
+  - **搜题中心 Master-Detail 与题目短编号**：`search-view.js` 升级为左右分栏详情工作台，支持 `QS-XXXXXXXX` 题目短编号一键复制与检索。
+  - **我的考试前后台彻底分离、三档考后保密与原生 Excel 导出**：
+    - `security-schema.mjs`、`exam-security.mjs`、`exam-list.mjs`、`exam-store.mjs` 与 `exam-modals.js` 新增幂等字段 `review_policy`（`full` / `hide_answer` / `score_only`）与 `allow_student_export`（默认 `1`）；`score_only` 后端物理剥离 `details` 并标 `reviewHidden: true`；编辑考试展示 `EX-XXXXXXXX` 短编号并在保存后精准提示变更摘要。
+    - `exams-view.js` 严格按 `inAdminView` 隔离学生前台与后台「考试管理」；拆出 `exam-my-submissions.js` 落地固定 `880px` 成绩单弹窗与宽屏双栏复盘工作台（答题卡高亮闪烁、只看错题/只看待阅分筛）；`exam-room-helpers.js` / `exam-room-view.js` 完善未开考/已结束入场拦截。
+    - 新增 `GET /api/user/submissions/export.xlsx`（`ai-exam-routes.mjs`、`exam-analytics.mjs`、`route-catalog.mjs`），基于 `xlsx` 自动按中英文字符宽计算列宽并分列输出数值与文本，根治 CSV 打开窄列截断与 `6/8` 误解析为日期的问题。
+  - **五大题本修复与「我的笔记」Note-First 重构**：拆出 `learning-list-rows.js`，修复 `itemKey` 使用 `U+0000` 导致 HTML 属性变 `U+FFFD` 无法展开的隐性缺陷（改为 `::`）；修复 `api-ext.js` 打印/PDF 重复选项前缀、长代码块断页、`about:blank`（改隐藏 `<iframe>` 原地打印）与 Markdown 代码围栏吞题问题；跨库刷题传入 `customTitle` / `returnTab` 在 `practice-toolbar.js` 显示专属返回顶栏；「我的笔记」重构为独立圆角笔记卡片与双击原地编辑。
+  - **学情总览、掌握分析、考试走势与排行榜全面重构**：
+    - `stats-view.js` / `stats-charts.js` / `stats.css` 将「学情总览」收敛为一屏零滚动 4 行 Bento 仪表盘（折线跨空白天断开、180 天热力图固定单行底栏零抖动、薄弱项/最近考试定长 2 项），「清空学情」受后台 `allowUserClearStats` 门禁控制（默认关闭）。
+    - `stats-tabs.js` / `stats-detail.mjs` 将「掌握分析」重构为顶部诊断带（掌握分布可点筛选 + 跨库薄弱章节 Top 3）+ 四维升降序排序 + 紧凑单行章节清单；「按题型」统一为已练题库分母口径、统一色阶与按错题/题量匹配 `targetBankId` 精准跳库。
+    - 「考试走势」卡片化折线图、X 轴改东八区日期、同步 `reviewPolicy` 保密策略、支持列头排序与原生 `.xlsx` 导出。
+  - [仅管理] **后台「榜单管理」独立入口与五级组织级联修复**：前台 `#ranking` 移除全部管理操作，后台左侧导航新增「榜单管理」（`#ranking?admin=1`，`index.html`、`app.js`、`topbar-shell.js`）承接真名视图、屏蔽/恢复上榜与错题榜治理；前台新增吸顶表头、隐藏公开登录账号、过滤 0 活跃空账号与综合分公式提示；修复公共组件 `org-picker.js` 五级级联筛选将 `school` 节点误落入「全部班级」的缺陷。
 - **[2026-12-23 20:28:21] 桌面端二期逐页精修（顶栏/底栏、首页、题库广场与在线刷题）及单题多笔记、全员头像重置**：
   - **顶栏、底栏与偏好同步**：`layout.css` 恢复 `.avatar-circle` 主题强调色联动；`user-eggs.mjs`、`progress-sync.js`、`user-sync.js`、`update-notice.js` 与 `account-prefs.js` 新增云端同步偏好 `showUpdateDot`（默认 `false` 隐藏红点，支持按需开启）；`topbar-shell.js` 头像下拉新增懒加载「按号加入」入口；页脚精简为 36px 固定高度并重排右侧法务/文档/关于链接分组。
   - [仅管理] **超管「重置全员头像」接口与账号管理入口**：`admin-crud-routes.mjs` 新增 `POST /api/admin/users/avatars/reset-all`（`requireSuperAdminMw`，同步 `route-catalog.mjs` 与 `audit-logs-panel.js` 审计动作 `user.avatars_reset_all`），`user-eggs.mjs` 的 `resetAllUserAvatars` 清空全部用户自定义头像字段并安全回收 `uploadsDir` 下头像文件；`users-helpers.js` / `users-view.js` 账号管理页签新增带危险二次确认的「重置全员头像」按钮。

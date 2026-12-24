@@ -108,14 +108,14 @@
         {
           "slug": "user/online-exams",
           "title": "在线考试与考场规则",
-          "summary": "全屏沉浸作答、单题/整卷切换、防切屏提醒、多端接管与我的成绩单。",
+          "summary": "全屏沉浸作答、单题/整卷切换、防切屏与多端管控、三档考后保密、宽屏复盘与原生 Excel 成绩单。",
           "file": "user/online-exams.md",
           "role": "public"
         },
         {
           "slug": "user/search-and-learning",
           "title": "搜题中心、学习中心与个人中心",
-          "summary": "多词联合搜题、180 天热力图、8 维排行榜与个人中心 3 页签设置。",
+          "summary": "左右双栏搜题与短编号、五大题本与笔记卡片、一屏学情总览、诊断式掌握分析、考试走势与排行榜。",
           "file": "user/search-and-learning.md",
           "role": "public"
         },
@@ -143,8 +143,8 @@
         },
         {
           "slug": "admin/exam-governance",
-          "title": "在线考务、阅卷与防作弊治理",
-          "summary": "组卷策略、多端互斥管控、空白纸质卷打印、三标签阅卷与高频错题分析。",
+          "title": "在线考务、阅卷与榜单治理",
+          "summary": "组卷策略、三档考后保密与防导出、多端互斥管控、三标签阅卷、高频错题分析与后台榜单管理。",
           "file": "admin/exam-governance.md",
           "role": "scoped_admin"
         },
