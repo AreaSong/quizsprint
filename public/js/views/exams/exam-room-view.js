@@ -112,9 +112,9 @@ export const renderExamRoom = async (container, examId, code = "", ctx = {}) => 
   }
 
   container.innerHTML = renderExamJoinHtml(exam, defaultName, defaultNo);
-  container.querySelector("#er-join-back")?.addEventListener("click", goBackExams, { signal });
+  container.querySelectorAll("#er-join-back, .js-er-join-back").forEach((b) => b.addEventListener("click", goBackExams, { signal }));
 
-  container.querySelector("#join-exam-form").addEventListener("submit", async (e) => {
+  container.querySelector("#join-exam-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const studentName = container.querySelector("#stu-name").value.trim();
     const studentNo = container.querySelector("#stu-no").value.trim();

@@ -54,12 +54,31 @@ export const exitExamFullscreen = () => {
   } catch {}
 };
 
-export const renderExamJoinHtml = (exam, defaultName, defaultNo) => `
+const parseJoinMs = (v) => {
+  const s = String(v || "").trim();
+  if (!s) return NaN;
+  const iso = s.includes("T") ? s : s.replace(" ", "T");
+  return Date.parse(iso.includes("+") || iso.endsWith("Z") ? iso : `${iso}+08:00`);
+};
+
+export const renderExamJoinHtml = (exam, defaultName, defaultNo) => {
+  const now = Date.now();
+  const startMs = parseJoinMs(exam.startTime);
+  const endMs = parseJoinMs(exam.endTime);
+  const isUpcoming = !Number.isNaN(startMs) && now < startMs;
+  const isEnded = !Number.isNaN(endMs) && now > endMs;
+  const startText = exam.startTime ? (formatShanghaiDateTime(exam.startTime) || exam.startTime).slice(0, 16) : "";
+  const endText = exam.endTime ? (formatShanghaiDateTime(exam.endTime) || exam.endTime).slice(0, 16) : "";
+  const closedBanner = isEnded
+    ? `本场考试已于 ${endText || "截止时间"} 结束，无法继续开考。`
+    : (isUpcoming ? `本场考试尚未开放，预计将于 ${startText || "开考时间"} 开始。` : "");
+
+  return `
   <div class="view-scroll">
     <div class="qs-pane er-join-card">
       <div class="qs-pane-head">
         <h2 class="qs-pane-title">${iconSvg("clock", 16)}<span>${escapeHtml(exam.title)}</span></h2>
-        <button type="button" id="er-join-back" class="qs-btn qs-btn--ghost qs-btn--sm">返回考试中心</button>
+        <button type="button" id="er-join-back" class="qs-btn qs-btn--ghost qs-btn--sm">返回我的考试</button>
       </div>
       <div class="qs-pane-body stack-form" style="gap:14px;">
         <div class="er-join-specs">
@@ -68,21 +87,27 @@ export const renderExamJoinHtml = (exam, defaultName, defaultNo) => `
           <div class="er-spec-cell"><span>满分 / 及格</span><strong>${exam.totalScore || 100} / ${exam.passScore}</strong></div>
           <div class="er-spec-cell"><span>切屏限制</span><strong>${exam.maxTabSwitches > 0 ? `最多 ${exam.maxTabSwitches} 次` : "不限"}</strong></div>
         </div>
-        <div class="er-join-notice">
-          ${iconSvg("alert", 14)}
-          <span>${exam.requireFullscreen
-            ? "本场考试已开启「强制全屏作答」：中途退出全屏将立即遮蔽考卷并计入切屏次数；同时全程启用防外泄双层安全水印与云端草稿自动同步。"
-            : `开考后将自动进入全屏沉浸考场（支持随时切换「整卷阅读」），并全程启用防外泄双层安全水印${exam.disableCopy ? "与防复制保护" : ""}，作答草稿自动同步云端。`}</span>
-        </div>
-        <form id="join-exam-form" class="stack-form">
-          <label><span>考生姓名</span><input id="stu-name" required value="${escapeHtml(defaultName)}" placeholder="请输入真实姓名"></label>
-          <label><span>学号 / 工号（可选）</span><input id="stu-no" value="${escapeHtml(defaultNo)}" placeholder="可选"></label>
-          <button type="submit" class="qs-btn qs-btn--primary" style="width:100%;justify-content:center;height:40px;font-weight:700;">${iconSvg("play", 14)}<span>进入全屏考场 · 开始答题</span></button>
-        </form>
+        ${closedBanner ? `
+          <div class="er-join-notice">${iconSvg("alert", 14)}<span>${escapeHtml(closedBanner)}</span></div>
+          <button type="button" class="qs-btn qs-btn--secondary js-er-join-back" style="width:100%;justify-content:center;height:38px;">返回我的考试</button>
+        ` : `
+          <div class="er-join-notice">
+            ${iconSvg("alert", 14)}
+            <span>${exam.requireFullscreen
+              ? "本场考试已开启「强制全屏作答」：中途退出全屏将立即遮蔽考卷并计入切屏次数；同时全程启用防外泄双层安全水印与云端草稿自动同步。"
+              : `开考后将自动进入全屏沉浸考场（支持随时切换「整卷阅读」），并全程启用防外泄双层安全水印${exam.disableCopy ? "与防复制保护" : ""}，作答草稿自动同步云端。`}</span>
+          </div>
+          <form id="join-exam-form" class="stack-form">
+            <label><span>考生姓名</span><input id="stu-name" required value="${escapeHtml(defaultName)}" placeholder="请输入真实姓名"></label>
+            <label><span>学号 / 工号（可选）</span><input id="stu-no" value="${escapeHtml(defaultNo)}" placeholder="可选"></label>
+            <button type="submit" class="qs-btn qs-btn--primary" style="width:100%;justify-content:center;height:40px;font-weight:700;">${iconSvg("play", 14)}<span>进入全屏考场 · 开始答题</span></button>
+          </form>
+        `}
       </div>
     </div>
   </div>
 `;
+};
 
 export const renderExamImmersiveBarHtml = ({ exam, student, viewMode, currentIndex, total, tabSwitches, isFullscreen }) => {
   const pct = total ? Math.round(((currentIndex + 1) / total) * 100) : 0;
@@ -304,7 +329,7 @@ export const renderSubmitResultView = (container, exam, sub, fallbackScore, onBa
             </div>
           </div>
           <div class="er-review-list">
-            ${list.map((d, i) => `
+            ${sub.reviewHidden ? '<div class="muted-text" style="text-align:center;padding:28px 16px;">本场考试已设为仅展示总分，不公开试卷明细与解析。</div>' : (list.map((d, i) => `
               <div class="er-review-item ${d.correct ? "is-ok" : (d.needManual ? "is-warn" : "is-bad")}">
                 <div class="row-gap" style="justify-content:space-between;align-items:flex-start;gap:10px;">
                   <div class="md-content" style="flex:1;"><strong>${i + 1}. </strong>${renderRichMarkdown(d.title)}</div>
@@ -322,7 +347,7 @@ export const renderSubmitResultView = (container, exam, sub, fallbackScore, onBa
                 ${!d.answerHidden && d.analysis ? `<div class="recite-analysis-sep"><strong class="recite-analysis-label">解析</strong><div class="md-content" style="margin-top:4px;">${renderRichMarkdown(d.analysis)}</div></div>` : ""}
                 ${d.comment ? `<div class="qs-tag qs-tag--warn" style="margin-top:8px;">教师评语：${escapeHtml(d.comment)}</div>` : ""}
               </div>
-            `).join("") || '<p class="muted-text" style="text-align:center;padding:24px 0;">本场考试无错题，太棒了！</p>'}
+            `).join("") || '<p class="muted-text" style="text-align:center;padding:24px 0;">本场考试无错题，太棒了！</p>')}
           </div>
         </div>
       </div>

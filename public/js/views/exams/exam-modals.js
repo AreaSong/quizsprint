@@ -3,7 +3,33 @@ import { renderCheckboxHtml, renderRadioGroupHtml, renderSwitchHtml } from "../.
 import { bindModalBackdropClose, openStaticModal } from "../../ui/dialog.js";
 import { fetchOrgsTree, mountOrgTreeMultiPicker } from "../../ui/org-picker.js";
 import { isoToShanghaiWall, shanghaiWallToIso } from "../../core/shanghai-time.js";
+import { formatExamShortCode } from "./exam-my-submissions.js";
 export { exportSubmissionsCsv, openMySubmissionsModal, openSubmissionsModal } from "./exam-submissions-modal.js";
+
+const REVIEW_POLICY_LABELS = { full: "公开试卷与答案", hide_answer: "隐藏答案解析", score_only: "仅展示总分（不公开试卷）" };
+const DEVICE_MODE_LABELS = { single_kick: "单端接管", lock_first: "锁死首台设备", multi: "允许多端" };
+
+const describeExamChanges = (oldEx, next) => {
+  const diffs = [];
+  if (next.title !== String(oldEx.title || "")) diffs.push("考试名称");
+  if (next.durationMinutes !== Number(oldEx.durationMinutes)) diffs.push(`时长 → ${next.durationMinutes} 分钟`);
+  if (next.passScore !== Number(oldEx.passScore)) diffs.push(`及格分 → ${next.passScore}`);
+  if (next.maxAttempts !== Number(oldEx.maxAttempts || 0)) diffs.push(`限考次数 → ${next.maxAttempts || "不限"}`);
+  if (next.startTime !== String(oldEx.startTime || "") || next.endTime !== String(oldEx.endTime || "")) diffs.push("开放时间窗");
+  if (next.accessCode !== String(oldEx.accessCode || "")) diffs.push(next.accessCode ? "更新考试密码" : "取消考试密码");
+  if (next.maxTabSwitches !== Number(oldEx.maxTabSwitches)) diffs.push(`切屏限制 → ${next.maxTabSwitches} 次`);
+  const oldPolicy = oldEx.reviewPolicy || (oldEx.showAnswerAfterSubmit === false ? "hide_answer" : "full");
+  if (next.reviewPolicy !== oldPolicy) diffs.push(`考后可见性 → ${REVIEW_POLICY_LABELS[next.reviewPolicy] || next.reviewPolicy}`);
+  if (next.allowStudentExport !== (oldEx.allowStudentExport !== false)) diffs.push(next.allowStudentExport ? "允许导出成绩" : "禁止导出成绩");
+  if (next.deviceMode !== (oldEx.deviceMode || "single_kick")) diffs.push(`多端策略 → ${DEVICE_MODE_LABELS[next.deviceMode] || next.deviceMode}`);
+  if (next.requireFullscreen !== Boolean(oldEx.requireFullscreen)) diffs.push(next.requireFullscreen ? "开启强制全屏" : "关闭强制全屏");
+  if (next.enableWatermark !== Boolean(oldEx.enableWatermark)) diffs.push(next.enableWatermark ? "开启明示水印" : "关闭明示水印");
+  if (next.disableCopy !== Boolean(oldEx.disableCopy)) diffs.push(next.disableCopy ? "开启禁复制" : "关闭禁复制");
+  if (next.multiPartialScore !== Boolean(oldEx.multiPartialScore) || next.fillPartialScore !== Boolean(oldEx.fillPartialScore)) diffs.push("判分规则");
+  if (next.allowedIps !== (oldEx.allowedIps || []).join(", ")) diffs.push("IP 网段限制");
+  if (JSON.stringify([...(next.targetOrgIds || [])].sort()) !== JSON.stringify([...(oldEx.targetOrgIds || [])].sort())) diffs.push("参考范围");
+  return diffs;
+};
 
 const round1 = (n) => Math.round(Number(n || 0) * 10) / 10;
 const localInputToIso = shanghaiWallToIso;
@@ -22,10 +48,23 @@ const renderDeviceModeSelectHtml = (id, current = "single_kick") => {
   `;
 };
 
+const renderReviewPolicySelectHtml = (id, current = "full") => {
+  const val = current === "hide_answer" || current === "score_only" ? current : "full";
+  return `
+    <label><span>考后试卷与答案可见性</span>
+      <select id="${id}">
+        <option value="full" ${val === "full" ? "selected" : ""}>公开试卷与参考答案（可复盘 / 问 AI / 加错题本）</option>
+        <option value="hide_answer" ${val === "hide_answer" ? "selected" : ""}>仅看试卷与得分（隐藏参考答案与解析）</option>
+        <option value="score_only" ${val === "score_only" ? "selected" : ""}>仅展示总分（禁止查看试卷明细 · 保密考试）</option>
+      </select>
+    </label>
+  `;
+};
+
 const renderSwitchGridHtml = (prefix, opts = {}) => {
   const items = [
     [`${prefix}nocopy`, "禁止复制题目文本", opts.disableCopy !== false],
-    [`${prefix}show-ans`, "交卷后公开参考答案", opts.showAnswerAfterSubmit !== false],
+    [`${prefix}allow-exp`, "允许学生导出本场成绩", opts.allowStudentExport !== false],
     [`${prefix}mpart`, "多选/不定项漏选按比例分", Boolean(opts.multiPartialScore ?? true)],
     [`${prefix}fpart`, "填空题按空平均得分", Boolean(opts.fillPartialScore ?? true)],
     [`${prefix}pconly`, "仅限 PC 桌面端参加", Boolean(opts.pcOnly)],
@@ -92,6 +131,7 @@ const renderCreateExamShell = (banks, activeBankId) => `
         </div>
         <label><span>限定允许的 IP / CIDR 网段（可选，逗号分隔，如 192.168.1.0/24）</span><input id="ex-ips" placeholder="留空不限网络环境"></label>
         ${renderDeviceModeSelectHtml("ex-devmode", "single_kick")}
+        ${renderReviewPolicySelectHtml("ex-review-policy", "full")}
         <div class="exam-section-title">防作弊与判分策略</div>
         ${renderSwitchGridHtml("ex-")}
       </div>
@@ -145,9 +185,11 @@ const collectCreateExamPayload = (modal, { isManual, selectedIds, manualScores, 
     enableWatermark: Boolean(modal.querySelector("#ex-wm")?.checked),
     requireFullscreen: Boolean(modal.querySelector("#ex-fs")?.checked),
     deviceMode: modal.querySelector("#ex-devmode")?.value || "single_kick",
+    reviewPolicy: modal.querySelector("#ex-review-policy")?.value || "full",
+    allowStudentExport: modal.querySelector("#ex-allow-exp")?.checked !== false,
     maxTabSwitches: Number(modal.querySelector("#ex-tab").value),
     disableCopy: modal.querySelector("#ex-nocopy").checked,
-    showAnswerAfterSubmit: modal.querySelector("#ex-show-ans").checked,
+    showAnswerAfterSubmit: (modal.querySelector("#ex-review-policy")?.value || "full") === "full",
     multiPartialScore: modal.querySelector("#ex-mpart").checked,
     fillPartialScore: modal.querySelector("#ex-fpart").checked
   };
@@ -305,9 +347,11 @@ export const openCreateExamModal = async (modal, { banks, activeBankId, onCreate
   await loadBankPool();
 };
 
-const renderEditExamBody = (exam) => `
+const renderEditExamBody = (exam) => {
+  const exCode = formatExamShortCode(exam.id);
+  return `
   <div class="modal-card modal-shell" style="max-width:600px;">
-    <div class="modal-head"><h3>编辑考试设置</h3><button id="ex-e-close" type="button" class="btn ghost tiny" data-modal-close>关闭</button></div>
+    <div class="modal-head"><div class="row-gap" style="gap:8px;"><h3>编辑考试设置</h3>${exCode ? `<span class="ex-code-badge" style="cursor:default;">${escapeHtml(exCode)}</span>` : ""}</div><button id="ex-e-close" type="button" class="btn ghost tiny" data-modal-close>关闭</button></div>
     <form id="ex-e-form">
       <div class="modal-body stack-form">
         <p class="muted-text" style="margin:0;">固定试卷共 ${exam.questionCount || 0} 题（满分 ${exam.totalScore || 100} 分），调整规则不影响已抽题目与历史成绩。</p>
@@ -331,9 +375,10 @@ const renderEditExamBody = (exam) => `
         </div>
         <label><span>限定允许的 IP / CIDR 网段（可选，逗号分隔）</span><input id="ex-e-ips" value="${escapeHtml((exam.allowedIps || []).join(", "))}" placeholder="留空不限网络环境"></label>
         ${renderDeviceModeSelectHtml("ex-e-devmode", exam.deviceMode)}
+        ${renderReviewPolicySelectHtml("ex-e-review-policy", exam.reviewPolicy || (exam.showAnswerAfterSubmit === false ? "hide_answer" : "full"))}
         ${renderSwitchGridHtml("ex-e-", {
           disableCopy: Boolean(exam.disableCopy),
-          showAnswerAfterSubmit: exam.showAnswerAfterSubmit !== false,
+          allowStudentExport: exam.allowStudentExport !== false,
           multiPartialScore: Boolean(exam.multiPartialScore),
           fillPartialScore: Boolean(exam.fillPartialScore),
           pcOnly: Array.isArray(exam.allowedDevices) && exam.allowedDevices.length === 1 && exam.allowedDevices[0] === "pc",
@@ -351,6 +396,7 @@ const renderEditExamBody = (exam) => `
     </form>
   </div>
 `;
+};
 
 export const openEditExamModal = (modal, { exam, onUpdated, signal }) => {
   openStaticModal(modal);
@@ -385,16 +431,21 @@ export const openEditExamModal = (modal, { exam, onUpdated, signal }) => {
       enableWatermark: Boolean(modal.querySelector("#ex-e-wm")?.checked),
       requireFullscreen: Boolean(modal.querySelector("#ex-e-fs")?.checked),
       deviceMode: modal.querySelector("#ex-e-devmode")?.value || "single_kick",
+      reviewPolicy: modal.querySelector("#ex-e-review-policy")?.value || "full",
+      allowStudentExport: modal.querySelector("#ex-e-allow-exp")?.checked !== false,
       maxTabSwitches: Number(modal.querySelector("#ex-e-tab").value),
       disableCopy: modal.querySelector("#ex-e-nocopy").checked,
-      showAnswerAfterSubmit: modal.querySelector("#ex-e-show-ans").checked,
+      showAnswerAfterSubmit: (modal.querySelector("#ex-e-review-policy")?.value || "full") === "full",
       multiPartialScore: modal.querySelector("#ex-e-mpart").checked,
       fillPartialScore: modal.querySelector("#ex-e-fpart").checked
     };
     try {
       await apiRequest(`/api/exams/${encodeURIComponent(exam.id)}`, { method: "PUT", body: JSON.stringify(payload) });
       closeModal();
-      showToast("考试设置已更新", "ok");
+      const diffs = describeExamChanges(exam, payload);
+      const exCode = formatExamShortCode(exam.id);
+      const tag = exCode ? `[${exCode}] ` : "";
+      showToast(diffs.length ? `已更新 ${tag}${diffs.slice(0, 3).join("、")}${diffs.length > 3 ? ` 等 ${diffs.length} 项` : ""}` : `已保存 ${tag}（未检测到设置变更）`, "ok");
       onUpdated?.();
     } catch (err) {
       showToast(err.message, "bad");

@@ -1,34 +1,21 @@
-import { openQuestionAiDrawer } from "../../features/ai/ai-drawer.js";
-import { aiRequest, apiRequest, escapeHtml, replaceLocalBankCache, showToast, TYPE_LABELS } from "../../api.js";
+import { aiRequest, apiRequest, escapeHtml, showToast, TYPE_LABELS } from "../../api.js";
 import { renderCheckChipHtml } from "../../ui/controls.js";
 import { bindModalBackdropClose, openConfirmDialog, openStaticModal } from "../../ui/dialog.js";
 import { renderRichMarkdown } from "../../ui/markdown.js";
 import { attachSearchSuggest } from "../../ui/search-suggest.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
+export { openMySubmissionsModal } from "./exam-my-submissions.js";
 
-export const exportSubmissionsCsv = (examTitle, subs) => {
-  const header = ["姓名", "学号", "所属组织/班级", "得分", "是否及格", "阅卷状态", "答对题数", "总题数", "切屏次数", "用时(秒)", "交卷IP", "归属地", "终端设备", "异常标记", "交卷时间"];
-  const rows = subs.map((s) => [
-    s.studentName, s.studentNo, s.orgPath || s.groupName || "", s.score, s.passed ? "及格" : "不及格",
-    s.manualGraded ? "已阅卷" : "待阅卷", s.correctCount, s.totalCount,
-    s.tabSwitches, s.usedSeconds, s.submitIp || "", s.ipLocation || "",
-    s.deviceSummary || "", (s.riskFlags || []).join("|"),
-    formatShanghaiDateTime(s.submittedAt) || s.submittedAt
-  ]);
-  const safeCsvCell = (c) => {
-    const s = String(c ?? "");
-    const guarded = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-    return `"${guarded.replaceAll('"', '""')}"`;
-  };
-  const csv = [header, ...rows].map((r) => r.map(safeCsvCell).join(",")).join("\n");
-  const blob = new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8;" });
-  const a = document.createElement("a");
-  const url = URL.createObjectURL(blob);
-  a.href = url;
-  a.download = `${examTitle}-成绩单.csv`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1500);
+const downloadCsvFile = (filename, header, rows) => {
+  const safeCell = (c) => { const s = String(c ?? ""); return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replaceAll('"', '""')}"`; };
+  const a = document.createElement("a"); const url = URL.createObjectURL(new Blob([`\uFEFF${[header, ...rows].map((r) => r.map(safeCell).join(",")).join("\n")}`], { type: "text/csv;charset=utf-8;" }));
+  a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1500);
 };
+export const exportSubmissionsCsv = (examTitle, subs) => downloadCsvFile(`${examTitle}-成绩单.csv`, ["姓名", "学号", "所属组织/班级", "得分", "是否及格", "阅卷状态", "答对题数", "总题数", "切屏次数", "用时(秒)", "交卷IP", "归属地", "终端设备", "异常标记", "交卷时间"], subs.map((s) => [
+  s.studentName, s.studentNo, s.orgPath || s.groupName || "", s.score, s.passed ? "及格" : "不及格",
+  s.manualGraded ? "已阅卷" : "待阅卷", s.correctCount, s.totalCount, s.tabSwitches, s.usedSeconds,
+  s.submitIp || "", s.ipLocation || "", s.deviceSummary || "", (s.riskFlags || []).join("|"), `${formatShanghaiDateTime(s.submittedAt) || s.submittedAt || ""}\t`
+]));
 
 const formatDetailAnswer = (d) => {
   const list = Array.isArray(d.selected) ? d.selected : (d.selected ? [String(d.selected)] : []);
@@ -401,93 +388,4 @@ export const openSubmissionsModal = async (modal, { exam, onUpdated, signal }) =
     }));
   };
   await reload();
-};
-
-const renderMySubmissionDetail = (modal, sub, onBack) => {
-  let onlyWrong = false;
-  const draw = () => {
-    const list = onlyWrong ? (sub.details || []).filter((d) => !d.correct) : (sub.details || []);
-    const wrongCnt = (sub.details || []).filter((d) => !d.correct).length;
-    mountModalCard(modal, 760, `
-        <div class="modal-head">
-          <h3>${escapeHtml(sub.examTitle)} · 得分 ${sub.score}/${sub.totalScore}</h3>
-          <div class="row-gap">
-            ${wrongCnt > 0 && sub.bankId ? `<button id="my-sub-sync-wrong" type="button" class="btn soft-active tiny">加入错题本 (${wrongCnt})</button>` : ""}
-            ${wrongCnt > 0 ? `<button id="my-sub-only-wrong" type="button" class="btn ghost tiny">${onlyWrong ? "看全部" : "只看错题"}</button>` : ""}
-            <button id="my-sub-back" type="button" class="btn ghost tiny">← 返回列表</button>
-            <button id="my-sub-detail-close" type="button" class="btn ghost tiny" data-modal-close>关闭</button>
-          </div>
-        </div>
-        <div class="modal-body stack-form">
-          ${list.map((d, idx) => `
-            <div class="panel" style="padding:10px;background:var(--surface-soft);">
-              <div class="row-gap" style="justify-content:space-between;align-items:flex-start;">
-                <div class="md-content" style="flex:1;"><strong>${idx + 1}. </strong>${renderRichMarkdown(d.title)}</div>
-                <div class="row-gap">
-                  <span class="badge">${d.earnedScore ?? 0} / ${d.maxScore ?? "-"} 分</span>
-                  <span class="badge ${d.correct ? "ok" : "bad"}">${d.correct ? "正确" : (d.needManual ? "待阅卷" : "错误")}</span>
-                  ${d.answerHidden ? "" : `<button type="button" class="btn ghost tiny js-my-sub-ai" data-idx="${idx}">问 AI</button>`}
-                </div>
-              </div>
-              <div class="muted-text" style="margin-top:4px;">你的答案：${escapeHtml(formatDetailAnswer(d))}${d.answerHidden ? " · 暂不公开参考答案" : `<br><span style="color:var(--ok);">参考答案：${escapeHtml((d.expected || []).join(" | "))}</span>`}</div>
-              ${!d.answerHidden && d.analysis ? `<div class="muted-text" style="margin-top:4px;padding-top:4px;border-top:1px dashed var(--line);"><strong>解析：</strong><div class="md-content">${renderRichMarkdown(d.analysis)}</div></div>` : ""}
-              ${d.comment ? `<div class="badge warn" style="margin-top:6px;">教师评语：${escapeHtml(d.comment)}</div>` : ""}
-            </div>
-          `).join("") || '<p class="muted-text">没有错题！</p>'}
-        </div>`);
-    modal.querySelector("#my-sub-back").addEventListener("click", onBack);
-    modal.querySelector("#my-sub-only-wrong")?.addEventListener("click", () => { onlyWrong = !onlyWrong; draw(); });
-    modal.querySelector("#my-sub-sync-wrong")?.addEventListener("click", async () => {
-      try {
-        const res = await apiRequest(`/api/user/submissions/${encodeURIComponent(sub.id)}/sync-wrong`, { method: "POST" });
-        const prog = await apiRequest("/api/user/progress", { fresh: true }).catch(() => null);
-        if (prog?.progress?.banks?.[sub.bankId]) replaceLocalBankCache(sub.bankId, prog.progress.banks[sub.bankId]);
-        showToast(res.added ? `已新增 ${res.added} 道错题至错题本` : "本场错题均已在错题本中", "ok");
-      } catch (err) { showToast(err.message, "bad"); }
-    });
-    modal.querySelectorAll(".js-my-sub-ai").forEach((b) => b.addEventListener("click", () => {
-      const d = list[Number(b.dataset.idx)];
-      if (d) openQuestionAiDrawer({ title: d.title, options: d.options || [], answers: d.expected || [], analysis: d.analysis || "", userSelected: d.selected || [] });
-    }));
-  };
-  draw();
-};
-
-export const openMySubmissionsModal = async (modal, targetSubmissionId = "") => {
-  const res = await apiRequest("/api/user/submissions", { fresh: true });
-  const subs = res.submissions || [];
-  const closeModal = bindModalBackdropClose(modal, () => { modal.hidden = true; });
-  const renderMyList = () => {
-    if (modal.hidden || modal.classList.contains("modal-closing")) openStaticModal(modal);
-    mountModalCard(modal, 720, `
-        <div class="modal-head"><h3>我的考试成绩单 (${subs.length})</h3><button id="my-sub-close" type="button" class="btn ghost tiny" data-modal-close>关闭</button></div>
-        <div class="modal-body">
-          <div class="table-wrap">
-            <table class="data-table mobile-card-table" style="margin-top:0;">
-              <thead><tr><th>考试名称</th><th>得分/满分</th><th>状态</th><th>交卷时间</th><th>操作</th></tr></thead>
-              <tbody>
-                ${subs.map((s) => `
-                  <tr>
-                    <td data-label="考试名称">${escapeHtml(s.examTitle)}</td>
-                    <td data-label="得分/满分"><strong>${s.score}</strong> / ${s.totalScore}</td>
-                    <td data-label="状态"><span class="badge ${s.passed ? "ok" : "bad"}">${s.passed ? "及格" : "不及格"}</span>${s.manualGraded ? "" : ' <span class="badge warn">待阅卷</span>'}</td>
-                    <td data-label="交卷时间" class="muted-text">${escapeHtml(formatShanghaiDateTime(s.submittedAt) || "-")}</td>
-                    <td data-label="操作" class="mobile-card-actions"><button class="btn ghost tiny js-my-detail" data-sid="${escapeHtml(s.id)}">详情</button></td>
-                  </tr>
-                `).join("") || '<tr><td colspan="5" class="muted-text">你还没有参加过在线考试。</td></tr>'}
-              </tbody>
-            </table>
-          </div>
-        </div>`);
-    modal.querySelector("#my-sub-close").addEventListener("click", closeModal);
-    modal.querySelectorAll(".js-my-detail").forEach((b) => b.addEventListener("click", () => {
-      const sub = subs.find((x) => x.id === b.dataset.sid);
-      if (sub) renderMySubmissionDetail(modal, sub, renderMyList);
-    }));
-  };
-  if (targetSubmissionId) {
-    const hit = subs.find((x) => x.id === targetSubmissionId);
-    if (hit) { openStaticModal(modal); return renderMySubmissionDetail(modal, hit, renderMyList); }
-  }
-  renderMyList();
 };

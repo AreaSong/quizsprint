@@ -138,10 +138,11 @@ export const renderLearningSidebarHtml = (activeKey = "courses", counts = null) 
 /** 渲染右侧内容区顶栏左侧：单层简洁标题（不再叠二级 Tab） */
 export const renderLearningHubBarHtml = (activeKey = "overview") => {
   const normalizedKey = activeKey === "types" ? "banks" : activeKey;
+  const subId = normalizedKey === "courses" ? "learn-courses-summary" : (normalizedKey === "myExams" ? "learn-exams-summary" : "");
   return `
     <div class="learn-pane-heading">
       <h2 class="learn-pane-title">${PAGE_TITLES[normalizedKey] || "我的学习"}</h2>
-      ${normalizedKey === "courses" ? '<span id="learn-courses-summary" class="learn-pane-sub"></span>' : ""}
+      ${subId ? `<span id="${subId}" class="learn-pane-sub"></span>` : ""}
     </div>
   `;
 };

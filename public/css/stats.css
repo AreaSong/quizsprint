@@ -471,3 +471,30 @@
 }
 
 /* 自定义下拉选单（qs-select）单源头样式已迁入 ui-popovers.css */
+
+/* 考试短编号徽标与答卷详情宽屏双栏复盘工作台 */
+.ex-code-badge { appearance: none; border: 1px solid var(--line); background: var(--surface-soft); color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.69rem; font-weight: 600; padding: 1px 6px; border-radius: 5px; line-height: 1.45; cursor: pointer; flex: none; transition: border-color 0.14s ease, color 0.14s ease; }
+button.ex-code-badge:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); color: var(--accent-fg); }
+.sub-detail-body { padding: 0 !important; overflow: hidden !important; display: flex; flex-direction: column; min-height: 0; }
+.sub-detail-layout { display: grid; grid-template-columns: minmax(0, 1fr) 268px; grid-template-rows: minmax(0, 1fr); flex: 1; min-height: 0; height: 80vh; max-height: 80vh; }
+.modal-card.is-maximized .sub-detail-layout { height: 100%; max-height: none; }
+.sub-detail-main { min-height: 0; height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+.sub-detail-aside { min-height: 0; height: 100%; border-left: 1px solid var(--line); background: color-mix(in srgb, var(--surface-soft) 45%, var(--surface)); padding: 14px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+.sub-score-hero { padding: 14px 12px; border-radius: 10px; border: 1px solid var(--qs-surface-border); background: var(--surface); text-align: center; display: flex; flex-direction: column; gap: 6px; }
+.sub-score-num { font-size: 1.75rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--ink); }
+.sub-score-hero.is-ok .sub-score-num { color: var(--ok); }
+.sub-score-hero.is-bad .sub-score-num { color: var(--bad); }
+.sub-score-num small { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+.sub-score-meta { font-size: 0.76rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sub-sheet-box { display: flex; flex-direction: column; gap: 8px; }
+.sub-sheet-head { display: flex; align-items: center; justify-content: space-between; font-size: 0.75rem; font-weight: 600; color: var(--ink); }
+.sub-sheet-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.sub-sheet-dot { appearance: none; height: 30px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-size: 0.76rem; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; transition: transform 0.1s ease, border-color 0.14s ease; }
+.sub-sheet-dot:hover { transform: translateY(-1px); border-color: var(--accent); }
+.sub-sheet-dot.is-ok { background: color-mix(in srgb, var(--ok) 14%, var(--surface)); border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); color: var(--ok); }
+.sub-sheet-dot.is-bad { background: color-mix(in srgb, var(--bad) 14%, var(--surface)); border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); color: var(--bad); }
+.sub-sheet-dot.is-warn { background: color-mix(in srgb, var(--warn) 14%, var(--surface)); border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); color: var(--warn); }
+.sub-aside-ops { margin-top: auto; display: flex; flex-direction: column; gap: 7px; padding-top: 8px; border-top: 1px solid var(--line); }
+.sub-q-ana.is-inline .md-content { flex: 1; min-width: 0; } .sub-q-ana.is-inline .md-content > p { margin: 0; }
+.sub-q-card.is-flash { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent); transition: border-color 0.25s ease, box-shadow 0.25s ease; }
+@media (max-width: 820px) { .sub-detail-layout { grid-template-columns: 1fr; max-height: 78vh; } .sub-detail-aside { border-left: 0; border-top: 1px solid var(--line); } }
