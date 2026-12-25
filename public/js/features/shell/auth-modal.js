@@ -23,9 +23,9 @@ const evalPwdStrength = (pwd) => {
   if (/[a-z]/.test(s) && /[A-Z]/.test(s)) score++;
   if (/\d/.test(s)) score++;
   if (/[^a-zA-Z0-9]/.test(s)) score++;
-  if (s.length < 6 || score <= 1) return { lvl: 1, text: "强度：弱（建议 ≥ 8 位并混合字母数字）" };
-  if (score <= 3) return { lvl: 2, text: "强度：中" };
-  return { lvl: 3, text: "强度：强" };
+  if (s.length < 6 || score <= 1) return { lvl: 1, text: "弱" };
+  if (score <= 3) return { lvl: 2, text: "中" };
+  return { lvl: 3, text: "强" };
 };
 
 export const initAuthModal = ({ userModal, onAfterLogin }) => {
@@ -43,6 +43,8 @@ export const initAuthModal = ({ userModal, onAfterLogin }) => {
   const pass2EyeBtn = document.getElementById("u-pass2-eye");
   const strengthBox = document.getElementById("u-pwd-strength");
   const strengthTxt = document.getElementById("u-pwd-strength-txt");
+  const pass2Err = document.getElementById("u-pass2-err");
+  const regExtraRow = document.getElementById("u-reg-extra-row");
   const forgotBtn = document.getElementById("u-forgot-btn");
   const forgotTip = document.getElementById("u-forgot-tip");
   const agreeSlot = document.getElementById("u-reg-agree-slot");
@@ -68,22 +70,54 @@ export const initAuthModal = ({ userModal, onAfterLogin }) => {
     agreeSlot.innerHTML = `
       <div class="auth-agree-row">
         ${renderCheckboxHtml({ bare: true, id: "u-agree-chk", checked: false, ariaLabel: "同意用户协议与隐私政策" })}
-        <label for="u-agree-chk" style="cursor:pointer;">我已阅读并同意 <a href="#legal?tab=terms" class="js-auth-legal" data-legal="terms">《用户协议》</a> 与 <a href="#legal?tab=privacy" class="js-auth-legal" data-legal="privacy">《隐私政策》</a></label>
+        <span class="auth-agree-text" id="u-agree-text">我已阅读并同意 <a href="#legal?tab=terms" class="js-auth-legal" data-legal="terms">《用户协议》</a> 与 <a href="#legal?tab=privacy" class="js-auth-legal" data-legal="privacy">《隐私政策》</a></span>
       </div>
     `;
+    agreeSlot.querySelector("#u-agree-text")?.addEventListener("click", (ev) => {
+      if (ev.target.closest("a")) return;
+      const chk = document.getElementById("u-agree-chk");
+      if (chk) chk.checked = !chk.checked;
+    });
     agreeSlot.querySelectorAll(".js-auth-legal").forEach((a) => a.addEventListener("click", () => closeStaticModal(userModal)));
   }
 
+  const updatePass2Mismatch = () => {
+    if (!pass2Err) return;
+    const p1 = passInput?.value || "";
+    const p2 = pass2Input?.value || "";
+    if (!userRegisterMode || !p2) {
+      pass2Err.textContent = "";
+      pass2Err.classList.remove("is-ok");
+      return;
+    }
+    const ok = p1 === p2;
+    pass2Err.textContent = ok ? "密码一致 ✓" : "两次密码不一致";
+    pass2Err.classList.toggle("is-ok", ok);
+  };
   const updateStrength = () => {
     if (!strengthBox || !strengthTxt) return;
     const pwd = passInput?.value || "";
-    if (!userRegisterMode || !pwd) { strengthBox.hidden = true; return; }
+    strengthBox.hidden = !userRegisterMode;
+    if (!userRegisterMode || !pwd) {
+      strengthBox.classList.remove("is-visible");
+      strengthBox.dataset.lvl = "0";
+      return;
+    }
     const st = evalPwdStrength(pwd);
-    strengthBox.hidden = false;
     strengthBox.dataset.lvl = String(st.lvl);
     strengthTxt.textContent = st.text;
+    strengthBox.classList.add("is-visible");
   };
-  passInput?.addEventListener("input", updateStrength);
+  passInput?.addEventListener("input", () => { updateStrength(); updatePass2Mismatch(); });
+  pass2Input?.addEventListener("input", updatePass2Mismatch);
+  document.getElementById("u-totp")?.addEventListener("input", (e) => {
+    const digits = e.target.value.replace(/\D+/g, "").slice(0, 6);
+    if (e.target.value !== digits) e.target.value = digits;
+  });
+  document.getElementById("u-name")?.addEventListener("input", () => {
+    const tw = document.getElementById("u-totp-wrap");
+    if (tw && !tw.hidden) { tw.hidden = true; const ti = document.getElementById("u-totp"); if (ti) ti.value = ""; }
+  });
 
   forgotBtn?.addEventListener("click", () => {
     if (forgotTip) forgotTip.hidden = !forgotTip.hidden;
@@ -167,22 +201,24 @@ export const initAuthModal = ({ userModal, onAfterLogin }) => {
     if (forgotTip) forgotTip.hidden = true;
     document.getElementById("u-pass2-wrap").hidden = !userRegisterMode;
     if (pass2Input) pass2Input.required = userRegisterMode;
-    document.getElementById("u-nick-wrap").hidden = !userRegisterMode;
+    if (regExtraRow) regExtraRow.hidden = !userRegisterMode;
 
     const showInvite = userRegisterMode && (regMode === "invite" || regMode === "open");
     const needInvite = userRegisterMode && regMode === "invite";
     document.getElementById("u-invite-wrap").hidden = !showInvite;
+    if (regExtraRow) regExtraRow.classList.toggle("is-single", userRegisterMode && !showInvite);
     const invLbl = document.getElementById("u-invite-lbl");
     const invInput = document.getElementById("u-invite");
     if (invLbl) invLbl.textContent = needInvite ? "注册邀请码（必填）" : "班级邀请码（选填）";
     if (invInput) {
       invInput.required = needInvite;
-      invInput.placeholder = needInvite ? "请向管理员获取注册邀请码" : "如有班级邀请码可填入，注册即自动入班";
+      invInput.placeholder = needInvite ? "输入管理员邀请码" : "选填，自动入班";
     }
     document.getElementById("u-reg-closed-tip").hidden = !regClosed;
     if (agreeSlot) agreeSlot.hidden = !userRegisterMode;
     document.getElementById("u-submit-btn").textContent = userRegisterMode ? "注册并登录" : "登录";
     updateStrength();
+    updatePass2Mismatch();
     void renderAltAuth();
   };
 
@@ -220,10 +256,16 @@ export const initAuthModal = ({ userModal, onAfterLogin }) => {
     if (submitBtn?.disabled) return;
     const username = document.getElementById("u-name").value.trim();
     const password = passInput?.value || "";
+    if (!username) { document.getElementById("u-name")?.focus(); return showToast("请输入用户名", "bad"); }
+    if (!password) { passInput?.focus(); return showToast("请输入密码", "bad"); }
     if (userRegisterMode) {
       if (password !== (pass2Input?.value || "")) {
         pass2Input?.focus();
         return showToast("两次输入的密码不一致，请核对", "bad");
+      }
+      if ((appState.registrationMode || "open") === "invite" && !document.getElementById("u-invite")?.value.trim()) {
+        document.getElementById("u-invite")?.focus();
+        return showToast("请输入管理员提供的注册邀请码", "bad");
       }
       if (!document.getElementById("u-agree-chk")?.checked) {
         return showToast("请先阅读并勾选同意《用户协议》与《隐私政策》", "bad");

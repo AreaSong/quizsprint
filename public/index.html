@@ -232,7 +232,7 @@
         <p id="user-modal-desc" class="muted-text auth-modal-desc">同步你的刷题进度、错题本与个人学习档案</p>
         <button id="user-close" type="button" class="qs-btn qs-btn--ghost qs-btn--sm auth-modal-close" data-modal-close>关闭</button>
       </div>
-      <form id="user-form" class="stack-form" style="gap:11px;">
+      <form id="user-form" class="stack-form" style="gap:11px;" novalidate>
         <label>
           <span>用户名</span>
           <input id="u-name" autocomplete="username" required placeholder="请输入用户名">
@@ -241,31 +241,36 @@
           <span class="auth-lbl-row">
             <span>密码</span>
             <button type="button" id="u-forgot-btn" class="auth-link-btn">忘记密码？</button>
+            <span id="u-pwd-strength" class="auth-pwd-strength" hidden>
+              <span class="auth-pwd-bar"><i></i><i></i><i></i></span>
+              <span id="u-pwd-strength-txt">弱</span>
+            </span>
           </span>
           <div class="auth-pwd-wrap">
             <input id="u-pass" type="password" autocomplete="current-password" required placeholder="请输入密码（至少 4 位）">
             <button type="button" id="u-pass-eye" class="qs-btn qs-btn--ghost qs-btn--sm auth-eye-btn" title="显示/隐藏密码" aria-label="显示或隐藏密码"></button>
           </div>
-          <div id="u-pwd-strength" class="auth-pwd-strength" hidden>
-            <span class="auth-pwd-bar"><i></i><i></i><i></i></span>
-            <span id="u-pwd-strength-txt" class="muted-text">强度：弱</span>
-          </div>
         </label>
         <label id="u-pass2-wrap" hidden>
-          <span>确认密码</span>
+          <span class="auth-lbl-row">
+            <span>确认密码</span>
+            <span id="u-pass2-err" class="auth-field-err"></span>
+          </span>
           <div class="auth-pwd-wrap">
             <input id="u-pass2" type="password" autocomplete="new-password" placeholder="请再次输入密码以防输错">
             <button type="button" id="u-pass2-eye" class="qs-btn qs-btn--ghost qs-btn--sm auth-eye-btn" title="显示/隐藏确认密码" aria-label="显示或隐藏确认密码"></button>
           </div>
         </label>
-        <label id="u-nick-wrap" hidden>
-          <span>昵称（选填）</span>
-          <input id="u-nick" autocomplete="nickname" placeholder="排行榜与学习档案展示昵称">
-        </label>
-        <label id="u-invite-wrap" hidden>
-          <span id="u-invite-lbl">班级邀请码（选填）</span>
-          <input id="u-invite" placeholder="有班级邀请码可填入自动入班">
-        </label>
+        <div id="u-reg-extra-row" class="auth-two-col" hidden>
+          <label id="u-nick-wrap">
+            <span>昵称（选填）</span>
+            <input id="u-nick" autocomplete="nickname" placeholder="排行榜展示昵称">
+          </label>
+          <label id="u-invite-wrap">
+            <span id="u-invite-lbl">班级邀请码（选填）</span>
+            <input id="u-invite" placeholder="选填，自动入班">
+          </label>
+        </div>
         <label id="u-totp-wrap" hidden>
           <span>两步验证（2FA · 6 位动态码）</span>
           <input id="u-totp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="text-align:center;letter-spacing:0.26em;font-weight:600;font-variant-numeric:tabular-nums;">
