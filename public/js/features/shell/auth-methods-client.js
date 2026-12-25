@@ -133,12 +133,20 @@ const PROVIDER_BADGE = {
   oidc: "SSO"
 };
 
+const PROVIDER_ICON_SVG = {
+  qq: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c-3.3 0-5.4 2.4-5.4 6.2 0 .9.1 1.7.3 2.3-1 1.1-1.9 2.7-1.9 4 0 .8.4 1.1.9.9.4-.1.8-.5 1.1-1 .4 1.2 1.1 2.1 2 2.7-.8.4-1.3.9-1.3 1.4 0 .7 1 1.2 2.4 1.2.9 0 1.6-.2 1.9-.6.3.4 1 .6 1.9.6 1.4 0 2.4-.5 2.4-1.2 0-.5-.5-1-1.3-1.4.9-.6 1.6-1.5 2-2.7.3.5.7.9 1.1 1 .5.2.9-.1.9-.9 0-1.3-.9-2.9-1.9-4 .2-.6.3-1.4.3-2.3C17.4 5.4 15.3 3 12 3z"/></svg>',
+  github: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>',
+  microsoft: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.2"/></svg>',
+  oidc: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>'
+};
+
 export const renderOAuthButtonsHtml = (providers = []) => providers.map((p) => {
   const id = String(p.id || "");
-  const badge = PROVIDER_BADGE[id] || "OA";
-  return `<button type="button" class="qs-btn qs-btn--secondary qs-btn--sm auth-oauth-btn js-oauth-login" data-provider="${escapeHtml(id)}">
-    <span class="auth-oauth-badge auth-oauth-badge--${escapeHtml(id)}">${escapeHtml(badge)}</span>
-    <span>${escapeHtml(p.name || id)}</span>
+  const name = String(p.name || id);
+  const ico = PROVIDER_ICON_SVG[id] || PROVIDER_ICON_SVG.oidc;
+  const tip = `使用 ${name} 快捷登录`;
+  return `<button type="button" class="qs-btn qs-btn--secondary auth-oauth-btn js-oauth-login" data-provider="${escapeHtml(id)}" title="${escapeHtml(tip)}" aria-label="${escapeHtml(tip)}">
+    <span class="auth-oauth-ico auth-oauth-ico--${escapeHtml(id)}">${ico}</span>
   </button>`;
 }).join("");
 

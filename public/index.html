@@ -225,26 +225,61 @@
   <div id="appearance-menu" class="appearance-popover" role="dialog" aria-label="外观与调色" hidden></div>
 
   <div id="user-modal" class="modal-backdrop" hidden>
-    <div class="modal-card">
-      <div class="modal-head">
-        <h3 id="user-modal-title">账号登录</h3>
-        <button id="user-close" type="button" class="btn ghost tiny" data-modal-close>关闭</button>
+    <div class="modal-card modal-size-sm auth-modal-card">
+      <div class="modal-head auth-modal-head">
+        <img src="/favicon.svg" alt="" width="40" height="40" class="auth-brand-logo" aria-hidden="true">
+        <h3 id="user-modal-title" class="auth-modal-title">欢迎回到 QuizSprint</h3>
+        <p id="user-modal-desc" class="muted-text auth-modal-desc">同步你的刷题进度、错题本与个人学习档案</p>
+        <button id="user-close" type="button" class="qs-btn qs-btn--ghost qs-btn--sm auth-modal-close" data-modal-close>关闭</button>
       </div>
-      <p id="user-modal-desc" class="muted-text">访客仅支持查看题库与搜题；登录后可刷题、考试与云端同步，管理员账号自动解锁建库、导题与发考权限。</p>
-      <form id="user-form" class="stack-form">
-        <label><span>用户名</span><input id="u-name" required placeholder="2-24位中英文或数字"></label>
-        <label><span>密码</span><input id="u-pass" type="password" required placeholder="至少 4 位"></label>
-        <label id="u-nick-wrap" hidden><span>昵称（可选）</span><input id="u-nick" placeholder="排行榜展示昵称"></label>
-        <label id="u-invite-wrap" hidden><span>注册邀请码</span><input id="u-invite" placeholder="请向管理员获取邀请码"></label>
-        <label id="u-totp-wrap" hidden><span>2FA 动态验证码（6 位）</span><input id="u-totp" inputmode="numeric" maxlength="6" placeholder="请输入验证器中的 6 位数字"></label>
-        <p id="u-reg-closed-tip" class="muted-text" style="font-size:0.75rem;margin:0;" hidden>当前站点已关闭自主注册，如需账号请联系管理员开通。</p>
-        <p id="u-reg-disclaimer" class="muted-text" style="font-size:0.75rem;margin:0;" hidden>注册即表示同意：本平台仅供个人学习与复习交流，严禁商用或作弊用途。<a href="#" class="js-open-disclaimer">查看完整免责声明</a></p>
-        <div class="modal-actions" style="justify-content:space-between;">
-          <button type="button" id="u-toggle-mode" class="btn ghost tiny">没有账号？去注册</button>
-          <button type="submit" class="btn primary" id="u-submit-btn">登录</button>
-        </div>
+      <form id="user-form" class="stack-form" style="gap:11px;">
+        <label>
+          <span>用户名</span>
+          <input id="u-name" autocomplete="username" required placeholder="请输入用户名">
+        </label>
+        <label>
+          <span class="auth-lbl-row">
+            <span>密码</span>
+            <button type="button" id="u-forgot-btn" class="auth-link-btn">忘记密码？</button>
+          </span>
+          <div class="auth-pwd-wrap">
+            <input id="u-pass" type="password" autocomplete="current-password" required placeholder="请输入密码（至少 4 位）">
+            <button type="button" id="u-pass-eye" class="qs-btn qs-btn--ghost qs-btn--sm auth-eye-btn" title="显示/隐藏密码" aria-label="显示或隐藏密码"></button>
+          </div>
+          <div id="u-pwd-strength" class="auth-pwd-strength" hidden>
+            <span class="auth-pwd-bar"><i></i><i></i><i></i></span>
+            <span id="u-pwd-strength-txt" class="muted-text">强度：弱</span>
+          </div>
+        </label>
+        <label id="u-pass2-wrap" hidden>
+          <span>确认密码</span>
+          <div class="auth-pwd-wrap">
+            <input id="u-pass2" type="password" autocomplete="new-password" placeholder="请再次输入密码以防输错">
+            <button type="button" id="u-pass2-eye" class="qs-btn qs-btn--ghost qs-btn--sm auth-eye-btn" title="显示/隐藏确认密码" aria-label="显示或隐藏确认密码"></button>
+          </div>
+        </label>
+        <label id="u-nick-wrap" hidden>
+          <span>昵称（选填）</span>
+          <input id="u-nick" autocomplete="nickname" placeholder="排行榜与学习档案展示昵称">
+        </label>
+        <label id="u-invite-wrap" hidden>
+          <span id="u-invite-lbl">班级邀请码（选填）</span>
+          <input id="u-invite" placeholder="有班级邀请码可填入自动入班">
+        </label>
+        <label id="u-totp-wrap" hidden>
+          <span>两步验证（2FA · 6 位动态码）</span>
+          <input id="u-totp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="text-align:center;letter-spacing:0.26em;font-weight:600;font-variant-numeric:tabular-nums;">
+        </label>
+        <p id="u-forgot-tip" class="auth-hint-box" hidden>若忘记密码，可使用已绑定的通行密钥 / 第三方账号快捷登录，或联系所在班级管理员、超级管理员在「组织与学员」中重置密码。</p>
+        <p id="u-reg-closed-tip" class="auth-hint-box" hidden>当前站点已关闭自主注册，如需开通账号请联系管理员。</p>
+        <div id="u-reg-agree-slot" hidden></div>
+        <button type="submit" class="qs-btn qs-btn--primary auth-submit-btn" id="u-submit-btn">登录</button>
       </form>
       <div id="u-alt-auth" class="auth-alt-wrap" hidden></div>
+      <div id="u-mode-foot" class="auth-mode-foot">
+        <span id="u-mode-foot-txt" class="muted-text">还没有账号？</span>
+        <button type="button" id="u-toggle-mode" class="auth-link-btn">立即注册</button>
+      </div>
     </div>
   </div>
 

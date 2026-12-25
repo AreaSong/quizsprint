@@ -1,9 +1,11 @@
 /**
- * 顶部账号登录 / 自助注册弹窗控制器（从 app.js 拆分的高内聚壳层模块）。
+ * 顶部账号登录 / 自助注册弹窗控制器（支持双段切换、密码显隐与强度、选填班级码、协议勾选、2FA、Passkey 与 OAuth）。
  */
 import { apiRequest, showToast } from "../../api.js";
 import { appState } from "../../core/store.js";
+import { renderCheckboxHtml } from "../../ui/controls.js";
 import { closeStaticModal, openStaticModal } from "../../ui/dialog.js";
+import { iconSvg } from "../../ui/icons.js";
 import {
   consumeOAuthHashNotice,
   isPasskeySupported,
@@ -12,15 +14,80 @@ import {
   startOAuthRedirect
 } from "./auth-methods-client.js";
 
-export const initAuthModal = ({
-  userModal,
-  onAfterLogin
-}) => {
+const evalPwdStrength = (pwd) => {
+  const s = String(pwd || "");
+  if (!s) return { lvl: 0, text: "" };
+  let score = 0;
+  if (s.length >= 6) score++;
+  if (s.length >= 10) score++;
+  if (/[a-z]/.test(s) && /[A-Z]/.test(s)) score++;
+  if (/\d/.test(s)) score++;
+  if (/[^a-zA-Z0-9]/.test(s)) score++;
+  if (s.length < 6 || score <= 1) return { lvl: 1, text: "强度：弱（建议 ≥ 8 位并混合字母数字）" };
+  if (score <= 3) return { lvl: 2, text: "强度：中" };
+  return { lvl: 3, text: "强度：强" };
+};
+
+export const initAuthModal = ({ userModal, onAfterLogin }) => {
   let userRegisterMode = false;
   let requireAdminPrompt = false;
   let cachedProviders = null;
 
   const altBox = document.getElementById("u-alt-auth");
+  const modeFoot = document.getElementById("u-mode-foot");
+  const modeFootTxt = document.getElementById("u-mode-foot-txt");
+  const toggleModeBtn = document.getElementById("u-toggle-mode");
+  const passInput = document.getElementById("u-pass");
+  const pass2Input = document.getElementById("u-pass2");
+  const passEyeBtn = document.getElementById("u-pass-eye");
+  const pass2EyeBtn = document.getElementById("u-pass2-eye");
+  const strengthBox = document.getElementById("u-pwd-strength");
+  const strengthTxt = document.getElementById("u-pwd-strength-txt");
+  const forgotBtn = document.getElementById("u-forgot-btn");
+  const forgotTip = document.getElementById("u-forgot-tip");
+  const agreeSlot = document.getElementById("u-reg-agree-slot");
+
+  const bindEyeToggle = (btn, input) => {
+    if (!btn || !input) return;
+    const syncIcon = () => {
+      const shown = input.type === "text";
+      btn.innerHTML = iconSvg(shown ? "eyeOff" : "eye", 15);
+      btn.title = shown ? "隐藏密码" : "显示密码";
+    };
+    syncIcon();
+    btn.addEventListener("click", () => {
+      input.type = input.type === "password" ? "text" : "password";
+      syncIcon();
+      input.focus();
+    });
+  };
+  bindEyeToggle(passEyeBtn, passInput);
+  bindEyeToggle(pass2EyeBtn, pass2Input);
+
+  if (agreeSlot) {
+    agreeSlot.innerHTML = `
+      <div class="auth-agree-row">
+        ${renderCheckboxHtml({ bare: true, id: "u-agree-chk", checked: false, ariaLabel: "同意用户协议与隐私政策" })}
+        <label for="u-agree-chk" style="cursor:pointer;">我已阅读并同意 <a href="#legal?tab=terms" class="js-auth-legal" data-legal="terms">《用户协议》</a> 与 <a href="#legal?tab=privacy" class="js-auth-legal" data-legal="privacy">《隐私政策》</a></label>
+      </div>
+    `;
+    agreeSlot.querySelectorAll(".js-auth-legal").forEach((a) => a.addEventListener("click", () => closeStaticModal(userModal)));
+  }
+
+  const updateStrength = () => {
+    if (!strengthBox || !strengthTxt) return;
+    const pwd = passInput?.value || "";
+    if (!userRegisterMode || !pwd) { strengthBox.hidden = true; return; }
+    const st = evalPwdStrength(pwd);
+    strengthBox.hidden = false;
+    strengthBox.dataset.lvl = String(st.lvl);
+    strengthTxt.textContent = st.text;
+  };
+  passInput?.addEventListener("input", updateStrength);
+
+  forgotBtn?.addEventListener("click", () => {
+    if (forgotTip) forgotTip.hidden = !forgotTip.hidden;
+  });
 
   const getProviders = async () => {
     if (appState.siteInfo?.authProviders) return appState.siteInfo.authProviders;
@@ -48,7 +115,7 @@ export const initAuthModal = ({
     altBox.hidden = false;
     altBox.innerHTML = `
       <div class="auth-alt-divider"><span>其他快捷登录方式</span></div>
-      ${showPasskey ? '<button type="button" id="u-passkey-login" class="qs-btn qs-btn--secondary auth-passkey-btn">使用通行密钥（指纹 / 面容）一键登录</button>' : ""}
+      ${showPasskey ? `<button type="button" id="u-passkey-login" class="qs-btn qs-btn--secondary auth-passkey-btn">${iconSvg("key", 15)}<span>通行密钥（指纹 / 面容）登录</span></button>` : ""}
       ${oauthList.length ? `<div class="auth-oauth-grid">${renderOAuthButtonsHtml(oauthList)}</div>` : ""}
     `;
     altBox.querySelector("#u-passkey-login")?.addEventListener("click", async (ev) => {
@@ -57,7 +124,8 @@ export const initAuthModal = ({
       btn.disabled = true;
       try {
         const username = document.getElementById("u-name")?.value.trim() || "";
-        await runPasskeyLogin(username);
+        const res = await runPasskeyLogin(username);
+        if (res?.deactivationCancelled) showToast("欢迎回来！您的账号注销申请已自动撤销，数据完整保留", "ok");
         closeStaticModal(userModal);
         await onAfterLogin();
       } catch (err) {
@@ -73,52 +141,98 @@ export const initAuthModal = ({
 
   const syncUserModalMode = () => {
     const regMode = appState.registrationMode || "open";
-    if (regMode === "closed") userRegisterMode = false;
+    const regClosed = regMode === "closed";
+    if (regClosed) userRegisterMode = false;
+    if (modeFoot) modeFoot.hidden = regClosed;
+    if (modeFootTxt) modeFootTxt.textContent = userRegisterMode ? "已有账号？" : "还没有账号？";
+    if (toggleModeBtn) toggleModeBtn.textContent = userRegisterMode ? "返回登录" : "立即注册";
     document.getElementById("user-modal-title").textContent = userRegisterMode
-      ? "注册学员账号"
-      : (requireAdminPrompt ? "管理员账号登录" : "账号登录");
-    document.getElementById("user-modal-desc").textContent = requireAdminPrompt && !userRegisterMode
-      ? "当前操作需要管理员权限，请使用管理员账号（如 admin）登录。"
-      : "访客仅支持查看题库与搜题；登录后可刷题、考试与云端同步，管理员账号自动解锁建库、导题与发考权限。";
+      ? "加入 QuizSprint"
+      : (requireAdminPrompt ? "管理员账号登录" : "欢迎回到 QuizSprint");
+    document.getElementById("user-modal-desc").textContent = userRegisterMode
+      ? "创建账号即享云端刷题同步、错题本与学习笔记"
+      : (requireAdminPrompt
+        ? "当前操作需要管理员权限，请使用管理员账号登录"
+        : "同步你的刷题进度、错题本与个人学习档案");
+
+    const nameInput = document.getElementById("u-name");
+    if (nameInput) {
+      nameInput.placeholder = userRegisterMode ? "2-24 位中英文、数字或下划线" : "请输入用户名";
+    }
+    if (passInput) {
+      passInput.autocomplete = userRegisterMode ? "new-password" : "current-password";
+      passInput.placeholder = userRegisterMode ? "设置登录密码（至少 4 位，建议字母+数字）" : "请输入密码";
+    }
+    if (forgotBtn) forgotBtn.hidden = userRegisterMode;
+    if (forgotTip) forgotTip.hidden = true;
+    document.getElementById("u-pass2-wrap").hidden = !userRegisterMode;
+    if (pass2Input) pass2Input.required = userRegisterMode;
     document.getElementById("u-nick-wrap").hidden = !userRegisterMode;
+
+    const showInvite = userRegisterMode && (regMode === "invite" || regMode === "open");
     const needInvite = userRegisterMode && regMode === "invite";
-    document.getElementById("u-invite-wrap").hidden = !needInvite;
-    document.getElementById("u-invite").required = needInvite;
-    document.getElementById("u-reg-closed-tip").hidden = regMode !== "closed";
-    document.getElementById("u-toggle-mode").hidden = regMode === "closed";
-    const regDisc = document.getElementById("u-reg-disclaimer");
-    if (regDisc) regDisc.hidden = !userRegisterMode;
+    document.getElementById("u-invite-wrap").hidden = !showInvite;
+    const invLbl = document.getElementById("u-invite-lbl");
+    const invInput = document.getElementById("u-invite");
+    if (invLbl) invLbl.textContent = needInvite ? "注册邀请码（必填）" : "班级邀请码（选填）";
+    if (invInput) {
+      invInput.required = needInvite;
+      invInput.placeholder = needInvite ? "请向管理员获取注册邀请码" : "如有班级邀请码可填入，注册即自动入班";
+    }
+    document.getElementById("u-reg-closed-tip").hidden = !regClosed;
+    if (agreeSlot) agreeSlot.hidden = !userRegisterMode;
     document.getElementById("u-submit-btn").textContent = userRegisterMode ? "注册并登录" : "登录";
-    document.getElementById("u-toggle-mode").textContent = userRegisterMode ? "已有账号？去登录" : "没有账号？去注册";
+    updateStrength();
     void renderAltAuth();
   };
+
+  toggleModeBtn?.addEventListener("click", () => {
+    userRegisterMode = !userRegisterMode;
+    if (userRegisterMode) requireAdminPrompt = false;
+    const totpWrap = document.getElementById("u-totp-wrap");
+    if (totpWrap) totpWrap.hidden = true;
+    syncUserModalMode();
+    document.getElementById("u-name")?.focus();
+  });
 
   const openAccountModal = (requireAdmin = false) => {
     userRegisterMode = false;
     requireAdminPrompt = requireAdmin;
-    syncUserModalMode();
-    document.getElementById("u-pass").value = "";
+    if (passInput) { passInput.value = ""; passInput.type = "password"; }
+    if (pass2Input) { pass2Input.value = ""; pass2Input.type = "password"; }
+    if (passEyeBtn) passEyeBtn.innerHTML = iconSvg("eye", 15);
+    if (pass2EyeBtn) pass2EyeBtn.innerHTML = iconSvg("eye", 15);
     document.getElementById("u-invite").value = "";
+    const agreeChk = document.getElementById("u-agree-chk");
+    if (agreeChk) agreeChk.checked = false;
     const totpWrap = document.getElementById("u-totp-wrap");
     if (totpWrap) { totpWrap.hidden = true; document.getElementById("u-totp").value = ""; }
+    syncUserModalMode();
     openStaticModal(userModal);
     document.getElementById("u-name").focus();
   };
 
   document.getElementById("user-close")?.addEventListener("click", () => closeStaticModal(userModal));
-  document.getElementById("u-toggle-mode")?.addEventListener("click", () => {
-    userRegisterMode = !userRegisterMode;
-    if (userRegisterMode) requireAdminPrompt = false;
-    syncUserModalMode();
-  });
 
   document.getElementById("user-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const submitBtn = document.getElementById("u-submit-btn");
     if (submitBtn?.disabled) return;
-    if (submitBtn) submitBtn.disabled = true;
     const username = document.getElementById("u-name").value.trim();
-    const password = document.getElementById("u-pass").value;
+    const password = passInput?.value || "";
+    if (userRegisterMode) {
+      if (password !== (pass2Input?.value || "")) {
+        pass2Input?.focus();
+        return showToast("两次输入的密码不一致，请核对", "bad");
+      }
+      if (!document.getElementById("u-agree-chk")?.checked) {
+        return showToast("请先阅读并勾选同意《用户协议》与《隐私政策》", "bad");
+      }
+    }
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = userRegisterMode ? "注册中..." : "登录中...";
+    }
     try {
       if (userRegisterMode) {
         await apiRequest("/api/user/register", {
@@ -158,11 +272,13 @@ export const initAuthModal = ({
     } catch (err) {
       showToast(err.message, "bad");
     } finally {
-      if (submitBtn) submitBtn.disabled = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = userRegisterMode ? "注册并登录" : "登录";
+      }
     }
   });
 
   setTimeout(() => { void consumeOAuthHashNotice({ onAfterLogin }); }, 260);
-
-  return { openAccountModal };
+  return { openAccountModal, syncUserModalMode };
 };
