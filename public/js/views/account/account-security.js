@@ -1,7 +1,7 @@
 import { apiRequest, escapeHtml, getFeaturePolicy, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { iconSvg } from "../../ui/icons.js";
-import { openConfirmDialog, openFormDialog, renderQrCodeSvg, renderSegmentedHtml } from "../../ui/index.js";
+import { bindModalBackdropClose, openConfirmDialog, openFormDialog, openStaticModal, renderQrCodeSvg, renderSegmentedHtml } from "../../ui/index.js";
 import { mountAccountAuthMethodsSection } from "./account-auth-methods.js";
 
 const fmtShort = (ts) => (formatShanghaiDateTime(ts) || "").slice(0, 16) || "-";
@@ -42,7 +42,7 @@ export const renderSecurityTabHtml = (user, ctx = {}) => {
   return `
     <div id="acct-sec-checkup" class="acct-checkup acct-span-full" hidden></div>
     <div id="acct-sec-alert" class="acct-sec-alert" hidden></div>
-    <div class="acct-section acct-section--first">
+    <div class="acct-section acct-section--first acct-span-full">
       <span class="acct-group-lbl">${iconSvg("lock", 14)}<span>账号安全</span></span>
       <div class="acct-row">
         <div class="acct-row-text">
@@ -66,9 +66,8 @@ export const renderSecurityTabHtml = (user, ctx = {}) => {
         </div>
         <div class="acct-row-ctrl" id="acct-2fa-ctrl"></div>
       </div>
-      <div id="acct-2fa-setup-slot" hidden></div>
     </div>
-    <div class="acct-section" id="acct-passkey-section"></div>
+    <div class="acct-section acct-span-full" id="acct-passkey-section"></div>
     <div class="acct-section acct-span-full" id="acct-oauth-section"></div>
   `;
 };
@@ -159,33 +158,77 @@ const renderLoginLogsTableHtml = (logs, filter, expanded) => {
 };
 
 const render2faSetupHtml = (res) => {
-  const qrSvg = renderQrCodeSvg(res.otpauthUri, { size: 168 });
+  const qrSvg = renderQrCodeSvg(res.otpauthUri, { size: 164 });
   return `
-    <div class="acct-2fa-box">
-      <div class="acct-qr-frame">${qrSvg}</div>
-      <div class="acct-2fa-steps">
-        <div><strong>1. 使用验证器 App 扫描左侧二维码</strong></div>
-        <div class="muted-text" style="font-size:0.75rem;">二维码完全在当前浏览器离线生成，密钥不会上传至任何第三方服务。</div>
-        <div class="acct-2fa-secret-row">
-          <span class="muted-text" style="font-size:0.75rem;">手动密钥：</span>
+    <div class="acct-2fa-modal-body">
+      <div class="acct-2fa-qr-wrap">
+        <div class="acct-qr-frame">${qrSvg}</div>
+        <div class="muted-text" style="font-size:0.76rem;text-align:center;">使用 Google / Microsoft Authenticator、Apple 密码或 1Password 扫描上方二维码</div>
+      </div>
+      <div class="acct-2fa-secret-row">
+        <div class="acct-2fa-secret-meta">
+          <span class="muted-text" style="font-size:0.7rem;">无法扫码？手动输入密钥（离线生成，绝不上传）</span>
           <code>${escapeHtml(res.secret)}</code>
-          <button type="button" id="acct-2fa-copy" class="qs-btn qs-btn--ghost qs-btn--sm">复制密钥</button>
         </div>
-        <div class="row-gap" style="gap:8px;flex-wrap:wrap;margin-top:4px;">
-          <input id="acct-2fa-code" inputmode="numeric" autocomplete="one-time-code" placeholder="2. 输入 6 位动态验证码" maxlength="6" style="width:190px;letter-spacing:0.14em;font-variant-numeric:tabular-nums;">
-          <button type="button" id="acct-2fa-confirm" class="qs-btn qs-btn--primary qs-btn--sm">验证并启用</button>
-          <button type="button" id="acct-2fa-cancel" class="qs-btn qs-btn--ghost qs-btn--sm">取消</button>
+        <button type="button" id="acct-2fa-copy" class="qs-btn qs-btn--secondary qs-btn--sm">复制</button>
+      </div>
+      <div class="acct-2fa-verify">
+        <label class="muted-text" for="acct-2fa-code" style="font-size:0.75rem;font-weight:600;">输入验证器中的 6 位动态验证码</label>
+        <div class="acct-2fa-verify-row">
+          <input id="acct-2fa-code" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" maxlength="6" class="acct-2fa-code-input">
+          <button type="button" id="acct-2fa-confirm" class="qs-btn qs-btn--primary">验证并启用</button>
         </div>
       </div>
     </div>
   `;
 };
 
+const open2faSetupModal = (res, signal, onBound) => {
+  const modalEl = document.getElementById("acct-modal");
+  if (!modalEl) return;
+  const mc = new AbortController();
+  modalEl.innerHTML = `
+    <div class="modal-card modal-size-sm" style="max-width:430px;width:min(94vw,430px);">
+      <div class="modal-head" style="margin-bottom:14px;">
+        <h3 style="margin:0;font-size:0.98rem;">开启两步验证（2FA / TOTP）</h3>
+        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-close-2fa">关闭</button>
+      </div>
+      ${render2faSetupHtml(res)}
+    </div>
+  `;
+  openStaticModal(modalEl);
+  const close = bindModalBackdropClose(modalEl, () => { mc.abort(); modalEl.hidden = true; modalEl.innerHTML = ""; }, { signal });
+  modalEl.querySelectorAll(".js-close-2fa").forEach((b) => b.addEventListener("click", close, { signal: mc.signal }));
+  const codeInput = modalEl.querySelector("#acct-2fa-code");
+  codeInput?.focus();
+  codeInput?.addEventListener("input", () => {
+    const digits = codeInput.value.replace(/\D+/g, "").slice(0, 6);
+    if (codeInput.value !== digits) codeInput.value = digits;
+  }, { signal: mc.signal });
+  modalEl.querySelector("#acct-2fa-copy")?.addEventListener("click", () => {
+    navigator.clipboard?.writeText(res.secret)
+      .then(() => showToast("密钥已复制", "ok"))
+      .catch(() => showToast("复制失败，请手动选中密钥", "bad"));
+  }, { signal: mc.signal });
+  const submitConfirm = async () => {
+    const code = codeInput?.value.trim() || "";
+    if (!code) return showToast("请输入 6 位动态验证码", "bad");
+    try {
+      await apiRequest("/api/user/2fa/confirm", { method: "POST", body: JSON.stringify({ code }) });
+      if (signal.aborted) return;
+      close();
+      showToast("2FA 双因素认证已启用", "ok");
+      await onBound?.();
+    } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
+  };
+  modalEl.querySelector("#acct-2fa-confirm")?.addEventListener("click", submitConfirm, { signal: mc.signal });
+  codeInput?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); submitConfirm(); } }, { signal: mc.signal });
+};
+
 const bindUser2fa = async (container, signal, onChanged) => {
   const row = container.querySelector("#acct-2fa-row");
   const badge = container.querySelector("#acct-2fa-badge");
   const ctrl = container.querySelector("#acct-2fa-ctrl");
-  const setupSlot = container.querySelector("#acct-2fa-setup-slot");
   if (!row) return;
 
   const reload2fa = async () => {
@@ -195,7 +238,6 @@ const bindUser2fa = async (container, signal, onChanged) => {
       const enabled = Boolean(info.enabled);
       const visible = Boolean(info.allowed || enabled);
       row.hidden = !visible;
-      if (setupSlot) { setupSlot.hidden = true; setupSlot.innerHTML = ""; }
       if (!visible) return;
       if (badge) {
         badge.textContent = enabled ? "已开启" : "未开启";
@@ -210,35 +252,8 @@ const bindUser2fa = async (container, signal, onChanged) => {
       ctrl.querySelector("#acct-2fa-enable")?.addEventListener("click", async () => {
         try {
           const res = await apiRequest("/api/user/2fa/setup", { method: "POST" });
-          if (signal.aborted || !setupSlot) return;
-          setupSlot.hidden = false;
-          setupSlot.innerHTML = render2faSetupHtml(res);
-          const codeInput = setupSlot.querySelector("#acct-2fa-code");
-          codeInput?.focus();
-          codeInput?.addEventListener("input", () => {
-            const digits = codeInput.value.replace(/\D+/g, "").slice(0, 6);
-            if (codeInput.value !== digits) codeInput.value = digits;
-          }, { signal });
-          setupSlot.querySelector("#acct-2fa-copy")?.addEventListener("click", () => {
-            navigator.clipboard?.writeText(res.secret)
-              .then(() => showToast("密钥已复制", "ok"))
-              .catch(() => showToast("复制失败，请手动选中密钥", "bad"));
-          }, { signal });
-          setupSlot.querySelector("#acct-2fa-cancel")?.addEventListener("click", () => {
-            setupSlot.hidden = true; setupSlot.innerHTML = "";
-          }, { signal });
-          const submitConfirm = async () => {
-            const code = codeInput?.value.trim() || "";
-            if (!code) return showToast("请输入 6 位动态验证码", "bad");
-            try {
-              await apiRequest("/api/user/2fa/confirm", { method: "POST", body: JSON.stringify({ code }) });
-              if (signal.aborted) return;
-              showToast("2FA 双因素认证已启用", "ok");
-              await reload2fa();
-            } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
-          };
-          setupSlot.querySelector("#acct-2fa-confirm")?.addEventListener("click", submitConfirm, { signal });
-          codeInput?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); submitConfirm(); } }, { signal });
+          if (signal.aborted) return;
+          open2faSetupModal(res, signal, reload2fa);
         } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
       }, { signal });
 

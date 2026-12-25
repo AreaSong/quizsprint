@@ -29,19 +29,19 @@ const renderPasskeysHtml = (passkeys, supported, maxPerUser = 3) => {
     ? `<span class="qs-tag ${reached ? "qs-tag--warn" : ""}">${passkeys.length} / ${limit} 台</span>`
     : `<span class="qs-tag">${passkeys.length} 台（不限）</span>`;
   const listHtml = passkeys.length
-    ? `<div class="auth-bind-list">${passkeys.map((k) => `
+    ? `<div class="acct-oa-grid">${passkeys.map((k) => `
         <div class="auth-bind-item">
           <div class="auth-bind-main">
             <strong>${escapeHtml(k.name || "通行密钥")}</strong>
-            <span class="muted-text">添加于 ${escapeHtml(fmtShort(k.createdAt))} · 最近使用：${escapeHtml(fmtShort(k.lastUsedAt))}</span>
+            <span class="muted-text">添加 ${escapeHtml(fmtShort(k.createdAt))} · 最近：${escapeHtml(fmtShort(k.lastUsedAt))}</span>
           </div>
-          <div class="row-gap" style="gap:6px;">
+          <div class="row-gap" style="gap:6px;flex:none;">
             <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-pk-rename" data-id="${escapeHtml(k.id)}" data-name="${escapeHtml(k.name || "")}">重命名</button>
             <button type="button" class="qs-btn qs-btn--sm acct-danger-btn js-pk-del" data-id="${escapeHtml(k.id)}" data-name="${escapeHtml(k.name || "通行密钥")}">删除</button>
           </div>
         </div>
       `).join("")}</div>`
-    : `<div class="muted-text" style="font-size:0.8125rem;margin-top:6px;">尚未绑定通行密钥；绑定后可直接使用指纹、面容或安全密钥一键免密登录。</div>`;
+    : `<div class="muted-text" style="font-size:0.8125rem;padding:12px 18px;">尚未绑定通行密钥；绑定后可直接使用指纹、面容或安全密钥一键免密登录。</div>`;
 
   const tipHtml = !supported
     ? `<div class="muted-text" style="font-size:0.75rem;margin-top:6px;">当前环境不支持通行密钥（需现代浏览器且使用 HTTPS 或 localhost 访问）。</div>`
@@ -88,12 +88,12 @@ const renderOAuthBindingsHtml = (providers, bindings) => {
         <div class="muted-text" style="font-size:0.75rem;margin-top:2px;">绑定后可直接用第三方账号快捷登录本站（至少需保留一种有效登录方式）</div>
       </div>
     </div>
-    <div class="auth-bind-list">
+    <div class="acct-oa-grid">
       ${merged.map((p) => {
         const b = bindMap.get(p.id);
         const detail = b
           ? `已绑定：${escapeHtml(b.providerName || b.providerUsername || b.providerEmail || b.providerUid)} · 最近登录：${escapeHtml(fmtShort(b.lastUsedAt))}`
-          : "未绑定";
+          : `绑定后可一键使用 ${escapeHtml(p.name)} 快捷登录，减少输密码操作`;
         const actionBtn = b
           ? `<button type="button" class="qs-btn qs-btn--sm acct-danger-btn js-oa-unbind" data-provider="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}">解绑</button>`
           : `<button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-oa-bind" data-provider="${escapeHtml(p.id)}">立即绑定</button>`;
