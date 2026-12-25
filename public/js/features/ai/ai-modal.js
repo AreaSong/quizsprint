@@ -43,7 +43,7 @@ export const initAiConfigModal = ({ aiModal, onUpdated } = {}) => {
     aiUrlInput.value = cfg.baseUrl || "https://api.openai.com/v1";
     aiKeyInput.value = cfg.apiKey || "";
     aiKeyInput.placeholder = "sk-...";
-    const curModel = cfg.model || "gpt-4o-mini";
+    const curModel = cfg.model || "gpt-6.3-astra";
     aiModelInput.value = curModel;
     const list = Array.isArray(cfg.models) ? cfg.models : [];
     syncModelPicker(list, curModel, list.length > 0 && curModel && !list.includes(curModel));

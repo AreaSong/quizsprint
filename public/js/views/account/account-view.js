@@ -4,7 +4,8 @@ import { EGG_DEFINITIONS, getEggSnapshot } from "../../features/easter/easter-ca
 import { renderAvatarCircle } from "../../features/shell/site-shell.js";
 import { iconSvg } from "../../ui/icons.js";
 import { openFormDialog, renderEmptyStateHtml, renderPaneHtml, triggerOneShotAnimation } from "../../ui/index.js";
-import { bindDataTab, bindFeedbackTab, bindIntegrationsTab, renderDataTabHtml, renderFeedbackTabHtml, renderIntegrationsTabHtml } from "./account-data.js";
+import { bindDataTab, bindIntegrationsTab, renderDataTabHtml, renderIntegrationsTabHtml } from "./account-data.js";
+import { bindFeedbackTab, renderFeedbackTabHtml } from "./account-feedback.js";
 import { bindIdentitySection, renderIdentitySectionHtml } from "./account-identity-card.js";
 import { bindAppearanceTab, bindPrefsTab, bindPrivacyTab, renderAppearanceTabHtml, renderPrefsTabHtml, renderPrivacyTabHtml } from "./account-prefs.js";
 import { bindAchievementsTab, renderAchievementsTabHtml } from "./account-profile-widgets.js";
@@ -22,7 +23,7 @@ const ACCT_GROUPS = [
   {
     label: "偏好与体验",
     tabs: [
-      { id: "prefs", label: "刷题偏好", icon: "sliders", desc: "自定义每日学习目标、刷题节奏、背题模式与错题移出规则" },
+      { id: "prefs", label: "刷题偏好", icon: "sliders", desc: "自定义每日学习目标、刷题节奏、背题模式、错题移出规则与键盘快捷键" },
       { id: "appearance", label: "外观与显示", icon: "sparkles", desc: "一键切换双色主题、字号档位、界面密度与无障碍精简动效" },
       { id: "privacy", label: "通知与隐私", icon: "bell", desc: "管理更新提醒、排行榜隐身设置、资料可见性与隐私权利" }
     ]
@@ -32,7 +33,7 @@ const ACCT_GROUPS = [
     tabs: [
       { id: "security", label: "密码与验证", icon: "lock", desc: "账号安全体检、登录密码、两步验证（2FA）、通行密钥与第三方绑定" },
       { id: "devices", label: "设备与记录", icon: "clock", desc: "管理当前在线设备、近期登录轨迹与个人数据导出留痕" },
-      { id: "integrations", label: "AI 与密钥", icon: "key", desc: "配置个人 AI 助教密钥、个人同步 API Key（PAT）与效率快捷键" }
+      { id: "integrations", label: "AI 与密钥", icon: "key", desc: "配置个人 AI 助教模型与个人数据同步 API 密钥（PAT）" }
     ]
   },
   {

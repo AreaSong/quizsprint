@@ -2,15 +2,16 @@ import {
   apiRequest,
   buildBankOptionsHtml,
   clearApiCache,
+  clearLocalAiConfig,
   escapeHtml,
   getFeaturePolicy,
   getLocalAiConfig,
   replaceLocalBankCache,
   saveGlobalSettings,
+  saveLocalAiConfig,
   showToast
 } from "../../api.js";
 import { sessionRemovePrefix } from "../../core/storage.js";
-import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
 import { applyAppearance } from "../../features/appearance/appearance.js";
 import { syncUpdateRedDots } from "../../features/shell/update-notice.js";
 import { exportMyProgressJson, triggerImportMyProgress } from "../../features/shell/site-shell.js";
@@ -33,9 +34,7 @@ const SHORTCUT_ITEMS = [
   ["Esc", "关闭弹窗、面板或退出专注模式"]
 ];
 
-const FB_STATUS_LABEL = { unread: ["待处理", "qs-tag--warn"], read: ["已阅", ""], resolved: ["已处理", "qs-tag--ok"] };
-
-const openShortcutsModal = (modalEl, signal) => {
+export const openShortcutsModal = (modalEl, signal) => {
   if (!modalEl) return;
   const mc = new AbortController();
   modalEl.innerHTML = `
@@ -61,7 +60,7 @@ const openResetBankModal = async (modalEl, banks, ctx, signal) => {
     <div class="modal-card" style="max-width:460px;width:min(92vw,460px);">
       <div class="modal-head" style="margin-bottom:10px;">
         <h3 style="margin:0;font-size:1rem;">重置单题库学习进度</h3>
-        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-close-rb">取消</button>
+        <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-close-rb">关闭</button>
       </div>
       <p class="muted-text" style="margin:0 0 12px;font-size:0.8125rem;">将清空所选题库的作答记录、错题标记与斩题状态，适合整库二刷。</p>
       <div style="display:flex;flex-direction:column;gap:10px;">
@@ -101,44 +100,89 @@ const openResetBankModal = async (modalEl, banks, ctx, signal) => {
   }, { signal: mc.signal });
 };
 
+const AI_PRESETS = [
+  { id: "deepseek", label: "DeepSeek", baseUrl: "https://api.deepseek.com", model: "deepseek-v4-pro" },
+  { id: "qwen", label: "通义千问", baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen4-max" },
+  { id: "zhipu", label: "智谱 GLM", baseUrl: "https://open.bigmodel.cn/api/paas/v4", model: "glm-5.4" },
+  { id: "kimi", label: "Kimi", baseUrl: "https://api.moonshot.cn/v1", model: "kimi-k3.1-pro" },
+  { id: "gemini", label: "Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-4-carbon" },
+  { id: "openai", label: "OpenAI", baseUrl: "https://api.openai.com/v1", model: "gpt-6.3-astra" },
+  { id: "ollama", label: "本地 Ollama", baseUrl: "http://127.0.0.1:11434/v1", model: "qwen3.8:27b" }
+];
+
+const parseBaseHost = (url) => {
+  try { return url ? new URL(url).host : ""; } catch { return ""; }
+};
+
+const formatAiState = (canAi, cfg) => {
+  const hasAi = Boolean(cfg?.apiKey);
+  const host = parseBaseHost(cfg?.baseUrl);
+  const modelsCount = Array.isArray(cfg?.models) ? cfg.models.length : 0;
+  if (!canAi) return { hasAi: false, tag: "组织已禁用", tagCls: "", model: "-", host: "-", modelsText: "-" };
+  if (hasAi) {
+    return {
+      hasAi: true, tag: "个人密钥已就绪", tagCls: "qs-tag--ok",
+      model: cfg.model || "未指定模型",
+      host: host || cfg.baseUrl || "未设置",
+      modelsText: modelsCount ? `已同步 ${modelsCount} 个模型` : "未拉取列表"
+    };
+  }
+  return { hasAi: false, tag: "未配置", tagCls: "", model: "-", host: "-", modelsText: "-" };
+};
+
 /** 独立子页「AI 与密钥」（#account?tab=integrations） */
 export const renderIntegrationsTabHtml = (ctx = {}) => {
   const canAi = Boolean(ctx.isAdmin || getFeaturePolicy().allowUserAi !== false);
-  const aiCfg = getLocalAiConfig();
-  const hasAi = Boolean(aiCfg.apiKey);
-  const aiDesc = !canAi
-    ? "管理员已关闭当前组织的 AI 助教使用权限。"
-    : (hasAi
-      ? `已配置个人独立模型${aiCfg.model ? `（${aiCfg.model}）` : ""}，仅保存在当前浏览器。`
-      : "未配置个人模型；可填入 OpenAI 兼容接口密钥，用于刷题解析与智能出题。");
+  const ai = formatAiState(canAi, getLocalAiConfig());
   return `
-    <div class="acct-section">
-      <span class="acct-group-lbl">${iconSvg("sparkles", 14)}<span>个人 AI 助教配置</span></span>
-      <div class="acct-row">
-        <div class="acct-row-text">
-          <div class="row-gap" style="gap:6px;">
-            <strong>OpenAI 兼容接口密钥</strong>
-            ${canAi ? `<span id="acct-ai-tag" class="qs-tag ${hasAi ? "qs-tag--ok" : ""}">${hasAi ? "已配置" : "未配置"}</span>` : '<span class="qs-tag">组织已禁用</span>'}
+    <div class="acct-section acct-section--first acct-span-full">
+      <div class="acct-sec-head">
+        <div>
+          <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+            <span class="acct-group-lbl">${iconSvg("sparkles", 14)}<span>个人 AI 助教配置</span></span>
+            <span id="acct-ai-tag" class="qs-tag ${ai.tagCls}">${escapeHtml(ai.tag)}</span>
           </div>
-          <span id="acct-ai-desc" class="muted-text">${escapeHtml(aiDesc)}</span>
+          <div class="muted-text" style="font-size:0.75rem;margin-top:2px;">API Key 仅保存在当前浏览器本地，支持 OpenAI 兼容接口，用于刷题解析、错因诊断与变式出题</div>
         </div>
-        <div class="acct-row-ctrl">
-          ${canAi ? '<button type="button" id="acct-ai" class="qs-btn qs-btn--secondary qs-btn--sm">AI 设置</button>' : ""}
+        ${canAi ? `
+          <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+            <button type="button" id="acct-ai-test" class="qs-btn qs-btn--secondary qs-btn--sm" ${ai.hasAi ? "" : "hidden"}>测试连通</button>
+            <button type="button" id="acct-ai-clear" class="qs-btn qs-btn--sm acct-danger-btn" ${ai.hasAi ? "" : "hidden"}>清空密钥</button>
+            <button type="button" id="acct-ai" class="qs-btn qs-btn--primary qs-btn--sm">${ai.hasAi ? "编辑配置" : "配置个人 AI"}</button>
+          </div>
+        ` : ""}
+      </div>
+      <div id="acct-ai-metrics" class="acct-hero-strip" style="border-top:0;grid-template-columns:repeat(3,minmax(0,1fr));" ${ai.hasAi ? "" : "hidden"}>
+        <div class="acct-hero-chip">
+          <span class="acct-hero-chip-lbl">当前模型</span>
+          <strong class="acct-hero-chip-val" id="acct-ai-model">${escapeHtml(ai.model)}</strong>
+        </div>
+        <div class="acct-hero-chip">
+          <span class="acct-hero-chip-lbl">接口域名</span>
+          <strong class="acct-hero-chip-val" id="acct-ai-host">${escapeHtml(ai.host)}</strong>
+        </div>
+        <div class="acct-hero-chip">
+          <span class="acct-hero-chip-lbl">模型列表状态</span>
+          <strong class="acct-hero-chip-val" id="acct-ai-models">${escapeHtml(ai.modelsText)}</strong>
         </div>
       </div>
-    </div>
-
-    <div class="acct-section">
-      <span class="acct-group-lbl">${iconSvg("list", 14)}<span>效率快捷键</span></span>
-      <div class="acct-row">
+      <div id="acct-ai-empty" class="acct-row" ${ai.hasAi ? "hidden" : ""}>
         <div class="acct-row-text">
-          <strong>键盘快捷键速查</strong>
-          <span class="muted-text">查看在线刷题、背题遮罩与主观题自评的全键盘快捷操作表。</span>
-        </div>
-        <div class="acct-row-ctrl">
-          <button type="button" id="acct-shortcuts" class="qs-btn qs-btn--secondary qs-btn--sm">查看快捷键</button>
+          <strong>${canAi ? "尚未配置个人 AI 密钥" : "当前组织已关闭 AI 助教权限"}</strong>
+          <span class="muted-text">${canAi ? "点击下方任意服务商预设一键填入官方接口与最新推荐模型，再填写你的 API Key 即可使用。" : "如需启用刷题 AI 解析，请联系组织管理员在安全中心开启权限。"}</span>
         </div>
       </div>
+      ${canAi ? `
+        <div class="acct-row" style="border-top:1px solid color-mix(in srgb, var(--line) 65%, transparent);">
+          <div class="acct-row-text">
+            <strong>常用服务商一键预设</strong>
+            <span class="muted-text">点击自动预填对应官方 Base URL 与推荐模型 ID，并打开配置窗填写 API Key。</span>
+          </div>
+          <div class="acct-accent-row">
+            ${AI_PRESETS.map((p) => `<button type="button" class="acct-accent-pill js-ai-preset" data-preset="${escapeHtml(p.id)}" title="${escapeHtml(p.baseUrl)} · ${escapeHtml(p.model)}">${escapeHtml(p.label)}</button>`).join("")}
+          </div>
+        </div>
+      ` : ""}
     </div>
 
     <div class="acct-section acct-span-full" id="acct-pat-section" hidden></div>
@@ -146,20 +190,75 @@ export const renderIntegrationsTabHtml = (ctx = {}) => {
 };
 
 export const bindIntegrationsTab = (container, ctx, signal) => {
-  const modalEl = container.querySelector("#acct-modal");
+  const canAi = Boolean(ctx.isAdmin || getFeaturePolicy().allowUserAi !== false);
   const syncAiSummary = () => {
+    const ai = formatAiState(canAi, getLocalAiConfig());
     const tagEl = container.querySelector("#acct-ai-tag");
-    const descEl = container.querySelector("#acct-ai-desc");
-    if (!tagEl || !descEl) return;
-    const cfg = getLocalAiConfig();
-    const hasAi = Boolean(cfg.apiKey);
-    tagEl.textContent = hasAi ? "已配置" : "未配置";
-    tagEl.className = `qs-tag ${hasAi ? "qs-tag--ok" : ""}`;
-    descEl.textContent = hasAi ? `已配置个人独立模型${cfg.model ? `（${cfg.model}）` : ""}，仅保存在当前浏览器。` : "未配置个人模型；可填入 OpenAI 兼容接口密钥，用于刷题解析与智能出题。";
+    const metricsEl = container.querySelector("#acct-ai-metrics");
+    const emptyEl = container.querySelector("#acct-ai-empty");
+    const modEl = container.querySelector("#acct-ai-model");
+    const hostEl = container.querySelector("#acct-ai-host");
+    const cntEl = container.querySelector("#acct-ai-models");
+    const testBtn = container.querySelector("#acct-ai-test");
+    const clearBtn = container.querySelector("#acct-ai-clear");
+    const editBtn = container.querySelector("#acct-ai");
+    if (tagEl) { tagEl.textContent = ai.tag; tagEl.className = `qs-tag ${ai.tagCls}`; }
+    if (metricsEl) metricsEl.hidden = !ai.hasAi;
+    if (emptyEl) emptyEl.hidden = ai.hasAi;
+    if (modEl) modEl.textContent = ai.model;
+    if (hostEl) hostEl.textContent = ai.host;
+    if (cntEl) cntEl.textContent = ai.modelsText;
+    if (testBtn) testBtn.hidden = !ai.hasAi;
+    if (clearBtn) clearBtn.hidden = !ai.hasAi;
+    if (editBtn) editBtn.textContent = ai.hasAi ? "编辑配置" : "配置个人 AI";
   };
   window.addEventListener("qs-ai-config-changed", syncAiSummary, { signal });
   container.querySelector("#acct-ai")?.addEventListener("click", () => ctx.onOpenAi?.(), { signal });
-  container.querySelector("#acct-shortcuts")?.addEventListener("click", () => openShortcutsModal(modalEl, signal), { signal });
+  container.querySelector("#acct-ai-test")?.addEventListener("click", async (e) => {
+    const cfg = getLocalAiConfig();
+    if (!cfg.apiKey) return showToast("请先配置个人 API Key", "bad");
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = "测试中...";
+    try {
+      const res = await apiRequest("/api/ai/models", {
+        method: "POST",
+        body: JSON.stringify({ aiConfig: { baseUrl: cfg.baseUrl, apiKey: cfg.apiKey } })
+      });
+      if (signal.aborted) return;
+      const models = res.models || [];
+      if (models.length) {
+        saveLocalAiConfig({ ...cfg, models });
+        window.dispatchEvent(new CustomEvent("qs-ai-config-changed"));
+      }
+      showToast(`连通正常，已拉取 ${models.length} 个可用模型`, "ok");
+    } catch (err) {
+      if (!signal.aborted) showToast(err.message || "AI 接口连通失败", "bad");
+    } finally {
+      if (!signal.aborted) { btn.disabled = false; btn.textContent = "测试连通"; }
+    }
+  }, { signal });
+  container.querySelector("#acct-ai-clear")?.addEventListener("click", async () => {
+    const ok = await openConfirmDialog({
+      title: "清空本地 AI 密钥",
+      message: "确定清除当前浏览器保存的个人 AI 接口地址与密钥吗？",
+      confirmText: "确认清空",
+      danger: true
+    });
+    if (!ok || signal.aborted) return;
+    clearLocalAiConfig();
+    window.dispatchEvent(new CustomEvent("qs-ai-config-changed"));
+    showToast("已清空本地 AI 密钥", "ok");
+  }, { signal });
+  container.querySelectorAll(".js-ai-preset").forEach((btn) => btn.addEventListener("click", () => {
+    const preset = AI_PRESETS.find((p) => p.id === btn.dataset.preset);
+    if (!preset) return;
+    const prev = getLocalAiConfig();
+    saveLocalAiConfig({ baseUrl: preset.baseUrl, apiKey: prev.apiKey || "", model: preset.model, models: [] });
+    window.dispatchEvent(new CustomEvent("qs-ai-config-changed"));
+    ctx.onOpenAi?.();
+    showToast(`已预填 ${preset.label}（${preset.model}），请填写 API Key 后保存`, "ok");
+  }, { signal }));
   return mountAccountApiKeysSection(container, signal);
 };
 
@@ -175,12 +274,33 @@ export const renderDataTabHtml = (ctx = {}) => {
       : "导出文件自动附带本账号防篡改签名，仅支持本账号跨设备恢复，防止跨账号代导入。");
   const hasBanks = Boolean(ctx.banks?.length);
   return `
+    <div class="acct-section acct-section--first acct-span-full">
+      <div class="acct-hero-strip" style="border-top:0;">
+        <button type="button" class="acct-hero-chip is-btn" id="acct-asset-mastered-btn" title="点击前往已斩题本">
+          <span class="acct-hero-chip-lbl">已斩题</span>
+          <strong class="acct-hero-chip-val" id="acct-asset-mastered">-</strong>
+        </button>
+        <button type="button" class="acct-hero-chip is-btn" id="acct-asset-wrong-btn" title="点击前往我的错题本">
+          <span class="acct-hero-chip-lbl">待攻克错题</span>
+          <strong class="acct-hero-chip-val" id="acct-asset-wrong">-</strong>
+        </button>
+        <button type="button" class="acct-hero-chip is-btn" id="acct-asset-notes-btn" title="点击前往笔记与复习讲义">
+          <span class="acct-hero-chip-lbl">个人笔记</span>
+          <strong class="acct-hero-chip-val" id="acct-asset-notes">-</strong>
+        </button>
+        <div class="acct-hero-chip">
+          <span class="acct-hero-chip-lbl">浏览器本地占用</span>
+          <strong class="acct-hero-chip-val" id="acct-asset-storage">-</strong>
+        </div>
+      </div>
+    </div>
+
     <div class="acct-section">
-      <span class="acct-group-lbl">${iconSvg("layers", 14)}<span>云端同步与学习资产</span></span>
+      <span class="acct-group-lbl">${iconSvg("layers", 14)}<span>云端同步与数据留痕</span></span>
       <div class="acct-row">
         <div class="acct-row-text">
           <strong>云端数据同步</strong>
-          <span class="muted-text">刷题进度、偏好设置与彩蛋成就默认自动同步；多设备切换后可手动拉取。</span>
+          <span class="muted-text">刷题进度、偏好设置与彩蛋成就默认自动同步；多设备切换后可手动拉取最新状态。</span>
         </div>
         <div class="acct-row-ctrl">
           <button type="button" id="acct-sync-now" class="qs-btn qs-btn--secondary qs-btn--sm">立即同步</button>
@@ -188,20 +308,21 @@ export const renderDataTabHtml = (ctx = {}) => {
       </div>
       <div class="acct-row">
         <div class="acct-row-text">
-          <strong>个人学习资产与存储</strong>
-          <span id="acct-assets-desc" class="muted-text">正在统计斩题、错题、笔记与本地存储占用...</span>
+          <strong>数据导出留痕与合规</strong>
+          <span class="muted-text">所有个人数据导出均记录东八区毫秒级留痕，支持随时核查或查阅《隐私政策》。</span>
         </div>
         <div class="acct-row-ctrl">
-          <button type="button" id="acct-go-notes" class="qs-btn qs-btn--secondary qs-btn--sm">笔记与讲义 →</button>
+          <button type="button" id="acct-go-traces" class="qs-btn qs-btn--secondary qs-btn--sm">导出留痕 →</button>
+          <button type="button" id="acct-privacy" class="qs-btn qs-btn--ghost qs-btn--sm">隐私政策 ↗</button>
         </div>
       </div>
     </div>
 
     <div class="acct-section">
-      <span class="acct-group-lbl">${iconSvg("copy", 14)}<span>防篡改备份与迁移</span></span>
+      <span class="acct-group-lbl">${iconSvg("copy", 14)}<span>防篡改备份与导出</span></span>
       <div class="acct-row">
         <div class="acct-row-text">
-          <div class="row-gap" style="gap:6px;">
+          <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
             <strong>学习进度备份（JSON）</strong>
             ${transferMode === "export_only" ? '<span class="qs-tag">仅允许导出</span>' : ""}
             ${transferMode === "off" ? '<span class="qs-tag">组织已禁用</span>' : ""}
@@ -215,11 +336,11 @@ export const renderDataTabHtml = (ctx = {}) => {
       </div>
       <div class="acct-row">
         <div class="acct-row-text">
-          <strong>数据权利与合规说明</strong>
-          <span class="muted-text">查阅《隐私政策》了解你的数据导出留痕、更正与账号注销流程。</span>
+          <strong>个人考试成绩单（Excel）</strong>
+          <span class="muted-text">将你在本平台提交过的全部正式/模拟考成绩导出为标准 .xlsx 表格留档。</span>
         </div>
         <div class="acct-row-ctrl">
-          <button type="button" id="acct-privacy" class="qs-btn qs-btn--ghost qs-btn--sm">隐私政策 ↗</button>
+          <button type="button" id="acct-exp-subs" class="qs-btn qs-btn--secondary qs-btn--sm">导出成绩单</button>
         </div>
       </div>
     </div>
@@ -243,7 +364,7 @@ export const renderDataTabHtml = (ctx = {}) => {
       <div class="acct-row">
         <div class="acct-row-text">
           <strong>清理缓存与恢复默认偏好</strong>
-          <span class="muted-text">清理本地临时缓存或将刷题与外观偏好还原为默认值，不会删除云端学习数据。</span>
+          <span class="muted-text">清理本地临时缓存或将刷题与外观偏好还原为默认值，不会删除云端学习数据与成就装扮。</span>
         </div>
         <div class="acct-row-ctrl">
           <button type="button" id="acct-clear-cache" class="qs-btn qs-btn--secondary qs-btn--sm">清理本地缓存</button>
@@ -260,10 +381,42 @@ export const bindDataTab = (container, ctx, signal) => {
     try { clearApiCache(); await ctx.onAuthChanged?.(); if (!signal.aborted) showToast("已从云端拉取最新进度与偏好", "ok"); }
     catch (err) { if (!signal.aborted) showToast(err.message || "同步失败", "bad"); }
   }, { signal });
-  container.querySelector("#acct-go-notes")?.addEventListener("click", () => ctx.onNavigate?.("learning", { tab: "notes" }), { signal });
+  container.querySelector("#acct-asset-mastered-btn")?.addEventListener("click", () => ctx.onNavigate?.("learning", { tab: "mastered" }), { signal });
+  container.querySelector("#acct-asset-wrong-btn")?.addEventListener("click", () => ctx.onNavigate?.("learning", { tab: "wrong" }), { signal });
+  container.querySelector("#acct-asset-notes-btn")?.addEventListener("click", () => ctx.onNavigate?.("learning", { tab: "notes" }), { signal });
+  container.querySelector("#acct-go-traces")?.addEventListener("click", () => {
+    container.querySelector('.acct-nav-btn[data-tab="devices"]')?.click();
+  }, { signal });
   container.querySelector("#acct-privacy")?.addEventListener("click", () => ctx.onNavigate?.("legal", { tab: "privacy" }), { signal });
   container.querySelector("#acct-exp")?.addEventListener("click", () => exportMyProgressJson(), { signal });
   container.querySelector("#acct-imp")?.addEventListener("click", () => triggerImportMyProgress(async () => { await ctx.onAuthChanged?.(); }), { signal });
+  container.querySelector("#acct-exp-subs")?.addEventListener("click", async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const res = await fetch("/api/user/submissions/export.xlsx", { credentials: "same-origin" });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.msg || "暂无可导出的考试成绩记录");
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const cd = res.headers.get("content-disposition") || "";
+      const m = cd.match(/filename\*=UTF-8''([^;]+)/i);
+      a.download = m ? decodeURIComponent(m[1]) : "QuizSprint-考试成绩单.xlsx";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast("个人考试成绩单 Excel 已开始下载", "ok");
+    } catch (err) {
+      if (!signal.aborted) showToast(err.message || "导出成绩单失败", "bad");
+    } finally {
+      if (!signal.aborted) btn.disabled = false;
+    }
+  }, { signal });
   container.querySelector("#acct-reset-bank")?.addEventListener("click", () => openResetBankModal(modalEl, ctx.banks || [], ctx, signal), { signal });
   container.querySelector("#acct-clear-cache")?.addEventListener("click", () => {
     clearApiCache();
@@ -273,82 +426,37 @@ export const bindDataTab = (container, ctx, signal) => {
   container.querySelector("#acct-reset-prefs")?.addEventListener("click", async () => {
     const ok = await openConfirmDialog({
       title: "恢复默认偏好",
-      message: "将重置刷题默认习惯、主题外观与更新提示设置为出厂默认值，不影响你的做题记录与错题本。",
+      message: "将重置刷题习惯、自动解析、背题遮罩、主题外观与更新提示设置为出厂默认值，不影响你的做题记录、错题本与成就装扮。",
       confirmText: "恢复默认",
       danger: true
     });
     if (!ok || signal.aborted) return;
     saveGlobalSettings({
-      reciteMode: false, autoNext: true, shuffleOptions: false, eyeCare: false, theme: "bay", accent: "theme",
-      ambient: "soft", fontScale: "normal", density: "normal", immersive: false, asideCollapsed: false,
-      notesCollapsed: null, strategy: "default", wrongClearStreak: 1, eggMode: "full",
+      reciteMode: false, reciteMask: false, showAnalysis: false, autoNext: true, shuffleOptions: false, eyeCare: false,
+      theme: "bay", accent: "theme", ambient: "soft", fontScale: "normal", density: "normal", immersive: false,
+      asideCollapsed: false, notesCollapsed: null, strategy: "default", wrongClearStreak: 1, eggMode: "full",
       autoPopupUpdates: false, showUpdateDot: false, reducedMotion: false
     });
     applyAppearance(false);
     syncUpdateRedDots();
-    showToast("已恢复默认偏好设置", "ok");
+    showToast("已恢复默认偏好设置并同步", "ok");
   }, { signal });
-  const assetsEl = container.querySelector("#acct-assets-desc");
-  if (assetsEl) {
-    Promise.all([apiRequest("/api/stats/detail", { signal }).catch(() => null), navigator.storage?.estimate?.().catch(() => null)]).then(([st, est]) => {
-      if (signal.aborted) return;
-      const banks = Array.isArray(st?.bankMastery) ? st.bankMastery : [];
-      const wrong = banks.reduce((s, b) => s + Number(b.wrongCount || 0), 0);
-      const notes = banks.reduce((s, b) => s + Number(b.notesCount || 0), 0);
-      const mastered = banks.reduce((s, b) => s + Number(b.masteredCount || 0), 0);
-      const kb = est?.usage ? `${(est.usage / 1024).toFixed(1)} KB` : "";
-      assetsEl.textContent = `已沉淀 ${mastered} 题斩题 · ${wrong} 题错题 · ${notes} 条个人笔记${kb ? ` · 浏览器存储占用约 ${kb}` : ""}`;
-    });
-  }
-};
 
-/** 独立子页「我的反馈」（#account?tab=feedback） */
-export const renderFeedbackTabHtml = () => `
-  <div class="acct-section acct-span-full">
-    <span class="acct-group-lbl">${iconSvg("note", 14)}<span>提交新反馈或功能建议</span></span>
-    <form id="acct-new-fb-form" class="acct-row" style="align-items:stretch;flex-wrap:wrap;gap:10px;">
-      <select id="acct-fb-kind" style="height:34px;font-size:0.82rem;min-width:120px;">
-        <option value="suggestion">功能建议</option>
-        <option value="bug">问题求助</option>
-        <option value="content">题库纠错</option>
-        <option value="docs">文档改进</option>
-      </select>
-      <input id="acct-fb-content" type="text" maxlength="500" placeholder="描述你遇到的问题、建议或想补充的题库/文档内容…" style="flex:1;min-width:220px;height:34px;font-size:0.82rem;" required>
-      <button type="submit" class="qs-btn qs-btn--primary qs-btn--sm">提交反馈</button>
-    </form>
-  </div>
-  <div class="acct-section acct-span-full">
-    <span class="acct-group-lbl">${iconSvg("bell", 14)}<span>历史反馈与管理员回复</span></span>
-    <div id="acct-fb-page-list" style="padding:14px 18px;"><div class="muted-text" style="font-size:0.82rem;">正在加载反馈记录...</div></div>
-  </div>
-`;
-
-export const bindFeedbackTab = (container, signal) => {
-  const listEl = container.querySelector("#acct-fb-page-list");
-  const reload = async () => {
-    if (!listEl) return;
-    try {
-      const res = await apiRequest("/api/user/feedback?limit=50", { fresh: true, signal });
-      if (signal.aborted) return;
-      const items = res.items || [];
-      listEl.innerHTML = items.length ? `<div class="acct-fb-list" style="max-height:none;">${items.map((it) => {
-        const [stTxt, stCls] = FB_STATUS_LABEL[it.status] || FB_STATUS_LABEL.unread;
-        return `<div class="acct-fb-card"><div class="row-gap" style="justify-content:space-between;gap:8px;margin-bottom:5px;"><span class="qs-tag ${stCls}">${stTxt}</span><span class="muted-text" style="font-size:0.74rem;">${escapeHtml(formatShanghaiDateTime(it.createdAt))}</span></div><div style="font-size:0.84rem;color:var(--ink);line-height:1.55;">${escapeHtml(it.content)}</div>${it.adminReply ? `<div class="acct-fb-reply"><strong>管理员回复</strong>：${escapeHtml(it.adminReply)}</div>` : ""}</div>`;
-      }).join("")}</div>` : '<div class="muted-text" style="padding:16px 0;text-align:center;">还没有提交过反馈；有想法随时可以在上方告诉我们。</div>';
-    } catch (err) { if (!signal.aborted) listEl.textContent = err.message || "加载失败"; }
-  };
-  container.querySelector("#acct-new-fb-form")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const kind = container.querySelector("#acct-fb-kind")?.value || "suggestion";
-    const inp = container.querySelector("#acct-fb-content");
-    const content = inp?.value.trim();
-    if (!content) return;
-    try {
-      await apiRequest("/api/feedback", { method: "POST", body: JSON.stringify({ kind, content, route: "#account?tab=feedback" }) });
-      if (inp) inp.value = "";
-      showToast("已提交给管理员，感谢反馈！", "ok");
-      await reload();
-    } catch (err) { showToast(err.message || "提交失败", "bad"); }
-  }, { signal });
-  return reload();
+  Promise.all([
+    apiRequest("/api/stats/detail", { signal }).catch(() => null),
+    navigator.storage?.estimate?.().catch(() => null)
+  ]).then(([st, est]) => {
+    if (signal.aborted) return;
+    const banks = Array.isArray(st?.bankMastery) ? st.bankMastery : [];
+    const wrong = banks.reduce((s, b) => s + Number(b.wrongCount || 0), 0);
+    const notes = banks.reduce((s, b) => s + Number(b.notesCount || 0), 0);
+    const mastered = banks.reduce((s, b) => s + Number(b.masteredCount || 0), 0);
+    const usage = Number(est?.usage || 0);
+    const kb = usage >= 1048576 ? `${(usage / 1048576).toFixed(2)} MB` : (usage ? `${(usage / 1024).toFixed(1)} KB` : "约 0 KB");
+    const setTxt = (id, v) => { const el = container.querySelector(id); if (el) el.textContent = v; };
+    setTxt("#acct-asset-mastered", `${mastered} 题`);
+    setTxt("#acct-asset-wrong", `${wrong} 题`);
+    setTxt("#acct-asset-notes", `${notes} 条`);
+    setTxt("#acct-asset-storage", kb);
+  });
 };

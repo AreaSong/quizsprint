@@ -1,17 +1,10 @@
-import {
-  apiRequest,
-  clearApiCache,
-  escapeHtml,
-  getFeaturePolicy,
-  getGlobalSettings,
-  saveGlobalSettings,
-  showToast
-} from "../../api.js";
+import { apiRequest, clearApiCache, escapeHtml, getFeaturePolicy, getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
 import { applyAppearance, resolveEffectiveTheme } from "../../features/appearance/appearance.js";
 import { ACCENT_OPTIONS, findThemeMeta, FONT_SCALES, THEME_OPTIONS } from "../../features/appearance/theme-presets.js";
 import { syncUpdateRedDots } from "../../features/shell/update-notice.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderSegmentedHtml, renderSwitchHtml } from "../../ui/index.js";
+import { openShortcutsModal } from "./account-data.js";
 
 const CLEAR_STREAKS = [[1, "连对 1 次"], [2, "连对 2 次"], [3, "连对 3 次"]];
 const STRATEGY_OPTS = [["default", "默认顺序"], ["unansweredFirst", "未做优先"], ["wrongFirst", "错题优先"]];
@@ -127,6 +120,12 @@ export const renderPrefsTabHtml = () => {
         className: "acct-pref-row"
       })}
     </div>
+    <div class="acct-section acct-span-full">
+      <div class="acct-row">
+        <div class="acct-row-text"><strong>${iconSvg("list", 14)} 刷题与背题键盘快捷键</strong><span class="muted-text">支持方向键切题、空格翻卡揭晓、F 收藏、M 斩题、I 呼出 AI 解析等 11 项全键盘操作。</span></div>
+        <div class="acct-row-ctrl"><button type="button" id="acct-prefs-shortcuts" class="qs-btn qs-btn--secondary qs-btn--sm">查看快捷键</button></div>
+      </div>
+    </div>
   `;
 };
 
@@ -212,6 +211,7 @@ export const bindPrefsTab = (container, _ctx, signal, preloadedGoal, onGoalSaved
     container.querySelectorAll("[data-clear-streak]").forEach((b) => b.classList.toggle("is-active", b === btn));
     patchSetting({ wrongClearStreak: val }, `错题移出阈值已设为连对 ${val} 次`);
   }, { signal }));
+  container.querySelector("#acct-prefs-shortcuts")?.addEventListener("click", () => openShortcutsModal(container.querySelector("#acct-modal"), signal), { signal });
   return hydrateDailyGoal(container, signal, preloadedGoal, onGoalSaved);
 };
 
