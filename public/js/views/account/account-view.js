@@ -418,7 +418,7 @@ export const renderAccountView = async (container, ctx = {}) => {
       bindAppearanceTab(shellWrap, ctx, tabSignal);
     } else if (tab === "privacy") {
       body.innerHTML = renderPrivacyTabHtml(user, ctx);
-      bindPrivacyTab(shellWrap, ctx, tabSignal);
+      bindPrivacyTab(shellWrap, ctx, tabSignal, switchTab);
     } else if (tab === "security") {
       body.innerHTML = renderSecurityTabHtml(user, ctx);
       await bindSecurityTab(shellWrap, user, ctx, tabSignal);

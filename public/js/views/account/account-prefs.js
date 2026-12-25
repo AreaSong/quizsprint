@@ -379,6 +379,7 @@ export const bindAppearanceTab = (container, ctx, signal) => {
 export const renderPrivacyTabHtml = (user, ctx = {}) => {
   const s = getGlobalSettings();
   const canHideRank = Boolean(ctx.isAdmin || getFeaturePolicy().allowUserHideLeaderboard !== false);
+  const dmOn = ctx.siteInfo?.siteConfig?.allowStudentDm !== false;
   return `
     <div class="acct-section">
       <span class="acct-group-lbl">${iconSvg("bell", 14)}<span>更新与站内提醒</span></span>
@@ -398,6 +399,18 @@ export const renderPrivacyTabHtml = (user, ctx = {}) => {
         variant: "row",
         className: "acct-pref-row"
       })}
+      <div class="acct-row">
+        <div class="acct-row-text">
+          <div class="row-gap" style="gap:6px;">
+            <strong>站内消息与同学私信</strong>
+            <span class="qs-tag ${dmOn ? "qs-tag--ok" : ""}">${dmOn ? "已开启" : "站点已关闭"}</span>
+          </div>
+          <span class="muted-text">集中接收系统公告、反馈回复、考务提醒与站内私信通知。</span>
+        </div>
+        <div class="acct-row-ctrl">
+          <button type="button" id="acct-priv-go-msg" class="qs-btn qs-btn--secondary qs-btn--sm">前往消息中心 →</button>
+        </div>
+      </div>
     </div>
 
     <div class="acct-section">
@@ -414,19 +427,50 @@ export const renderPrivacyTabHtml = (user, ctx = {}) => {
       })}
       <div class="acct-row">
         <div class="acct-row-text">
+          <strong>个人数据导出留痕</strong>
+          <span class="muted-text">本账号的成绩单、讲义、进度备份等导出操作均执行东八区毫秒级留痕。</span>
+        </div>
+        <div class="acct-row-ctrl">
+          <button type="button" id="acct-priv-go-dev" class="qs-btn qs-btn--ghost qs-btn--sm">查看导出记录 →</button>
+        </div>
+      </div>
+      <div class="acct-row">
+        <div class="acct-row-text">
           <strong>隐私政策与数据主权</strong>
-          <span class="muted-text">查阅《隐私政策》《用户协议》与《法律声明》，了解个人数据导出、更正与删除权利。</span>
+          <span class="muted-text">查阅平台协议，了解个人数据导出、更正与删除权利。</span>
         </div>
         <div class="acct-row-ctrl">
           <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-go-legal" data-ltab="privacy">隐私政策</button>
           <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-go-legal" data-ltab="terms">用户协议</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-go-legal" data-ltab="legal">法律声明</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="acct-section acct-span-full">
+      <div class="acct-sec-head">
+        <span class="acct-group-lbl">${iconSvg("lock", 14)}<span>隐私保护与数据透明度</span></span>
+        <button type="button" id="acct-priv-go-data" class="qs-btn qs-btn--ghost qs-btn--sm">去备份与导出数据 →</button>
+      </div>
+      <div class="acct-secret-grid">
+        <div class="acct-fb-card">
+          <strong style="font-size:0.84rem;display:block;margin-bottom:5px;">🔒 AI 密钥本地优先</strong>
+          <span class="muted-text" style="font-size:0.76rem;line-height:1.55;">个人配置的大模型 API Key 仅保存在当前浏览器本地存储，服务端绝不留存或向第三方透传。</span>
+        </div>
+        <div class="acct-fb-card">
+          <strong style="font-size:0.84rem;display:block;margin-bottom:5px;">📦 防篡改可携带备份</strong>
+          <span class="muted-text" style="font-size:0.76rem;line-height:1.55;">学习进度备份文件自动附带本账号专属签名，支持随时一键导出带走，严防跨账号冒用导入。</span>
+        </div>
+        <div class="acct-fb-card">
+          <strong style="font-size:0.84rem;display:block;margin-bottom:5px;">🛡️ 最小权限与角色隔离</strong>
+          <span class="muted-text" style="font-size:0.76rem;line-height:1.55;">公开排行榜不暴露登录名与学号；成绩单、笔记与登录轨迹仅本人及授权管辖管理员可见。</span>
         </div>
       </div>
     </div>
   `;
 };
 
-export const bindPrivacyTab = (container, ctx, signal) => {
+export const bindPrivacyTab = (container, ctx, signal, onSwitchTab) => {
   const patchSetting = (patch, msg) => { saveGlobalSettings({ ...getGlobalSettings(), ...patch }); if (msg) showToast(msg, "ok"); };
   container.querySelector("#acct-update-dot")?.addEventListener("change", (e) => {
     const on = Boolean(e.target.checked);
@@ -442,5 +486,8 @@ export const bindPrivacyTab = (container, ctx, signal) => {
       showToast(next ? "已在排行榜隐藏姓名" : "排行榜已恢复显示姓名", "ok");
     } catch (err) { e.target.checked = !next; showToast(err.message, "bad"); }
   }, { signal });
+  container.querySelector("#acct-priv-go-msg")?.addEventListener("click", () => ctx.onNavigate?.("messages", {}), { signal });
+  container.querySelector("#acct-priv-go-dev")?.addEventListener("click", () => onSwitchTab?.("devices"), { signal });
+  container.querySelector("#acct-priv-go-data")?.addEventListener("click", () => onSwitchTab?.("data"), { signal });
   container.querySelectorAll(".js-go-legal").forEach((b) => b.addEventListener("click", () => ctx.onNavigate?.("legal", { tab: b.dataset.ltab || "privacy" }), { signal }));
 };
