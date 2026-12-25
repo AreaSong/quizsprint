@@ -7,6 +7,7 @@ import {
   DUO_THEME_GROUPS, findThemeMeta, FONT_SCALES, LEGEND_THEME_OPTIONS, MOTIONS, SECRET_THEME_OPTIONS, THEME_IDS
 } from "./theme-presets.js";
 import { getGlobalSettings, saveGlobalSettings, showToast } from "../../api.js";
+import { storageGetJson, storageSetJson } from "../../core/storage.js";
 import { renderIconBtnHtml } from "../../ui/controls.js";
 import { animateOutAndHide, showAnimated } from "../../ui/motion.js";
 import { notifyPopoverOpen } from "../../ui/surfaces.js";
@@ -204,6 +205,14 @@ export const applyAppearance = (animate = false, hostEl = document.getElementByI
   }
   if (hostEl && !hostEl.hidden) syncMenuHighlight(hostEl, s);
   syncFaviconAndThemeColor(immediateFavicon);
+  const seen = new Set(Array.isArray(storageGetJson("qs_seen_themes", [])) ? storageGetJson("qs_seen_themes", []) : []);
+  if (effTheme && !seen.has(effTheme)) {
+    seen.add(effTheme);
+    storageSetJson("qs_seen_themes", [...seen].slice(-20));
+    if (seen.size >= 3) {
+      void import("../easter/easter-catalog.js").then((m) => m.unlockEgg("theme_explorer", { silent: (s.eggMode || "full") === "off" })).catch(() => {});
+    }
+  }
 };
 
 export const cycleTheme = () => {

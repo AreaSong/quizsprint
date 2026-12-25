@@ -47,7 +47,12 @@ export const EGG_DEFINITIONS = [
   { id: "konami_skin", icon: "🕹️", name: "经典秘籍", desc: "键盘输入 ↑↑↓↓←→←→BA 解锁隐藏皮肤", hint: "键盘敲出游戏史最著名的十键秘籍" },
   { id: "night_owl", icon: "🌙", name: "深夜陪伴", desc: "凌晨 0 点至 5 点仍在学习触发暖心关怀", hint: "凌晨零点到五点来刷题看看" },
   { id: "muyu_108", icon: "🪵", name: "虔诚祈福", desc: "电子木鱼累计敲满 108 下功德圆满", hint: "去把电子木鱼敲满 108 下吧" },
-  { id: "egg_collector", icon: "💎", name: "传奇收藏家", desc: "集齐其余全部 14 枚彩蛋达成全图鉴", hint: "集齐前面全部 14 枚彩蛋即可唤醒" }
+  { id: "early_bird", icon: "🌅", name: "早起卷王", desc: "清晨 5:00 至 7:30 坚持刷题打卡", hint: "清晨五点到七点半来刷一道题看看" },
+  { id: "streak_days_7", icon: "📅", name: "七日连胜", desc: "连续学习打卡满 7 天不断档", hint: "保持连续 7 天每天至少学习 1 题" },
+  { id: "notes_10", icon: "📝", name: "笔记达人", desc: "累计写下 10 条个人题目笔记", hint: "在刷题时沉淀 10 条属于自己的笔记" },
+  { id: "theme_explorer", icon: "🎨", name: "调色大师", desc: "体验并切换过 3 套不同主题外观", hint: "去「外观与显示」多换几套双色主题体验" },
+  { id: "kbd_master", icon: "⌨️", name: "键盘流派", desc: "在刷题页用键盘快捷键连续作答 10 次", hint: "刷题时用数字键 1-9 或字母键 A-I 快速作答 10 次" },
+  { id: "egg_collector", icon: "💎", name: "传奇收藏家", desc: "集齐其余全部 19 枚彩蛋达成全图鉴", hint: "集齐前面全部 19 枚彩蛋即可唤醒" }
 ];
 
 const BASE_EGG_IDS = EGG_DEFINITIONS.map((d) => d.id).filter((id) => id !== COLLECTOR_EGG_ID);

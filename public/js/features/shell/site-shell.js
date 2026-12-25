@@ -47,11 +47,12 @@ export const renderAvatarCircle = (user, { cls = "avatar-circle", size = 0, fall
   const name = String(fallbackName || user?.nickname || user?.username || "用").trim() || "用";
   const initial = name.slice(0, 1).toUpperCase();
   const avatar = SAFE_AVATAR_RE.test(String(user?.avatar || "")) ? user.avatar : "";
+  const frame = ["star", "jade", "gilded"].includes(user?.preferences?.avatarFrame) ? ` avatar-frame--${user.preferences.avatarFrame}` : "";
   const style = size > 0 ? ` style="width:${size}px;height:${size}px;font-size:${Math.max(11, Math.round(size * 0.44))}px;"` : "";
   if (avatar) {
-    return `<span class="${cls} has-img"${style}><img src="${escapeHtml(avatar)}" alt="${escapeHtml(name)}"${lazy ? ' loading="lazy"' : ""} decoding="async"></span>`;
+    return `<span class="${cls}${frame} has-img"${style}><img src="${escapeHtml(avatar)}" alt="${escapeHtml(name)}"${lazy ? ' loading="lazy"' : ""} decoding="async"></span>`;
   }
-  return `<span class="${cls}"${style}>${escapeHtml(initial)}</span>`;
+  return `<span class="${cls}${frame}"${style}>${escapeHtml(initial)}</span>`;
 };
 
 let latestSiteInfo = null;

@@ -10,7 +10,8 @@ export const COLLECTOR_EGG_ID = "egg_collector";
 export const ALL_EGG_IDS = Object.freeze([
   "streak_10", "streak_25", "streak_50", "perfect_exam", "wrong_5", "wrong_10",
   "comeback", "wrong_cleared", "score_60", "logo_tap", "search_cipher",
-  "konami_skin", "night_owl", "muyu_108", COLLECTOR_EGG_ID
+  "konami_skin", "night_owl", "muyu_108", "early_bird", "streak_days_7",
+  "notes_10", "theme_explorer", "kbd_master", COLLECTOR_EGG_ID
 ]);
 
 const migrateEggUnlockTimesToShanghai = (unlocked) => {

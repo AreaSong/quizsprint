@@ -1,5 +1,5 @@
 import { LETTERS, saveBankPracticeState } from "../../api.js";
-import { notifyPracticeAnswer, resetPracticeEggStreak } from "../../features/easter/easter-eggs.js";
+import { notifyPracticeAnswer, notifyPracticeKeyAnswer, resetPracticeEggStreak } from "../../features/easter/easter-eggs.js";
 export { createNotesController } from "./practice-note-items.js";
 
 export { resetPracticeEggStreak };
@@ -282,7 +282,7 @@ export const createPracticeKeydown = ({ container, getContext, onPrev, onNext, o
     const idx = LETTERS.indexOf(e.key.toUpperCase());
     const numIdx = /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : -1;
     const target = idx >= 0 && idx < opts.length ? idx : (numIdx >= 0 && numIdx < opts.length ? numIdx : -1);
-    if (target >= 0) { e.preventDefault(); container.querySelectorAll(".option-item")[target]?.click(); return; }
+    if (target >= 0) { e.preventDefault(); notifyPracticeKeyAnswer(); container.querySelectorAll(".option-item")[target]?.click(); return; }
   }
   const lower = e.key.toLowerCase();
   if (lower === "f" && onShortcut?.("fav")) { e.preventDefault(); return; }

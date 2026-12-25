@@ -152,6 +152,19 @@
 .acct-badge-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .acct-badge-name { font-size: 0.78rem; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .acct-badge-desc { font-size: 0.69rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acct-badge-date { font-size: 0.67rem; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 1px; }
+.acct-badge-date.is-ok { color: var(--ok); }
+.acct-secret-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 14px 18px; }
+.acct-theme-card.is-locked { opacity: 0.52; cursor: not-allowed; }
+.acct-toy-body { padding: 14px 18px; display: flex; flex-direction: column; justify-content: center; flex: 1; }
+.acct-muyu-inline { gap: 8px; }
+.acct-mile-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+.acct-mile-card { padding: 11px 16px; border-right: 1px solid color-mix(in srgb, var(--line) 70%, transparent); display: flex; flex-direction: column; gap: 4px; opacity: 0.68; }
+.acct-mile-card:last-child { border-right: 0; }
+.acct-mile-card.is-ok { opacity: 1; background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.acct-frame-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.acct-title-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; color: var(--accent-fg); background: color-mix(in srgb, var(--accent) 14%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); }
+@media (max-width: 960px) { .acct-secret-grid { grid-template-columns: 1fr; } .acct-mile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .acct-swatch-row { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .acct-swatch-btn { appearance: none; width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.22); background-origin: border-box; background-clip: border-box; cursor: pointer; padding: 0; flex: none; transition: transform 0.14s ease, box-shadow 0.14s ease; }
 .acct-swatch-btn:hover { transform: scale(1.14); }

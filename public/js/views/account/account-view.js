@@ -1,6 +1,6 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
 import { mountViewScope } from "../../core/view-host.js";
-import { getEggSnapshot } from "../../features/easter/easter-catalog.js";
+import { EGG_DEFINITIONS, getEggSnapshot } from "../../features/easter/easter-catalog.js";
 import { renderAvatarCircle } from "../../features/shell/site-shell.js";
 import { iconSvg } from "../../ui/icons.js";
 import { openFormDialog, renderEmptyStateHtml, renderPaneHtml, triggerOneShotAnimation } from "../../ui/index.js";
@@ -15,7 +15,7 @@ const ACCT_GROUPS = [
     label: "个人身份",
     tabs: [
       { id: "profile", label: "账号资料", icon: "user", desc: "管理个人头像、昵称、签名、学号、所在班级与邀请码" },
-      { id: "achievements", label: "成就与彩蛋", icon: "trophy", desc: "查看收藏家段位进度、隐藏皮肤与 15 枚平台成就徽章" }
+      { id: "achievements", label: "成就与彩蛋", icon: "trophy", desc: "每日运势签、电子木鱼、收藏家段位、限定皮肤与 20 枚平台成就徽章" }
     ]
   },
   {
@@ -67,6 +67,10 @@ const renderProfileMetaRowHtml = (user, ctx, snap) => {
   const bio = String(user.preferences?.bio || "").trim();
   const rank = snap.collector;
   const showBadge = rank.tier === "senior" || rank.tier === "legend";
+  const eqDef = user.preferences?.equippedTitle && snap.unlocked?.[user.preferences.equippedTitle]
+    ? EGG_DEFINITIONS.find((d) => d.id === user.preferences.equippedTitle)
+    : null;
+  const titlePill = eqDef ? `<span class="acct-title-pill">${eqDef.icon} ${escapeHtml(eqDef.name)}</span>` : "";
   return `
     <div class="acct-section">
       <span class="acct-group-lbl">${iconSvg("key", 14)}<span>账号基础档案</span></span>
@@ -106,6 +110,7 @@ const renderProfileMetaRowHtml = (user, ctx, snap) => {
           <div class="acct-row-text">
             <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
               <strong>${hideRank ? "匿名同学（仅自己可见真名）" : escapeHtml(user.nickname || user.username)}</strong>
+              ${titlePill}
               ${showBadge ? `<span class="egg-rank-pill is-${escapeHtml(rank.tier)}">${escapeHtml(rank.icon)} ${escapeHtml(rank.label)}</span>` : ""}
             </div>
             <span class="muted-text">${bio ? escapeHtml(bio) : "未设置个性签名"}</span>
@@ -137,6 +142,9 @@ const renderProfileTabHtml = (user, ctx) => {
   const snap = getEggSnapshot();
   const rank = snap.collector;
   const has2fa = Boolean(user.totpEnabled);
+  const eqDef = user.preferences?.equippedTitle && snap.unlocked?.[user.preferences.equippedTitle]
+    ? EGG_DEFINITIONS.find((d) => d.id === user.preferences.equippedTitle)
+    : null;
   return `
     <div class="acct-hero acct-span-full">
       <div class="acct-hero-top">
@@ -150,6 +158,7 @@ const renderProfileTabHtml = (user, ctx) => {
               <strong class="acct-profile-name">${escapeHtml(user.nickname || user.username)}</strong>
               <button type="button" id="acct-copy-uname" class="acct-copy-chip" title="点击复制用户名">@${escapeHtml(user.username)} ${iconSvg("copy", 12)}</button>
               <span class="qs-tag ${ctx.isAdmin ? "qs-tag--ok" : ""}">${escapeHtml(roleLabel)}</span>
+              ${eqDef ? `<span class="acct-title-pill">${eqDef.icon} ${escapeHtml(eqDef.name)}</span>` : ""}
               ${!ctx.isAdmin && user.isSubjectManager ? '<span class="qs-tag qs-tag--ok">学科管理员</span>' : ""}
             </div>
             <button type="button" id="acct-bio-inline" class="acct-bio-line is-clickable" title="点击编辑个人签名">${bio ? escapeHtml(bio) : '<span class="muted-text">点击添加个性签名，记录你的备考目标或专业方向…</span>'}</button>
@@ -399,8 +408,8 @@ export const renderAccountView = async (container, ctx = {}) => {
     const body = shellWrap.querySelector("#acct-tab-body");
     if (!body) return;
     if (tab === "achievements") {
-      body.innerHTML = renderAchievementsTabHtml();
-      bindAchievementsTab(shellWrap, tabSignal);
+      body.innerHTML = renderAchievementsTabHtml(user);
+      bindAchievementsTab(shellWrap, ctx, tabSignal);
     } else if (tab === "prefs") {
       body.innerHTML = renderPrefsTabHtml();
       await bindPrefsTab(shellWrap, ctx, tabSignal, cachedGoal, (g) => { cachedGoal = g; });
