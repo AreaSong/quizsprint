@@ -6,6 +6,7 @@ const KIND_META = {
   diagnostics: { label: "问题诊断", cls: "qs-tag--bad" },
   bug: { label: "问题求助", cls: "qs-tag--warn" },
   content: { label: "题库纠错", cls: "qs-tag--warn" },
+  docs: { label: "文档改进", cls: "qs-tag--ok" },
   suggestion: { label: "建议反馈", cls: "" },
   feedback: { label: "用户留言", cls: "" }
 };

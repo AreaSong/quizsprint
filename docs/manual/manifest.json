@@ -79,15 +79,15 @@
       "pages": [
         {
           "slug": "user/banks-center",
-          "title": "题库中心与选科工作台",
-          "summary": "复合选科浮层、6 项性质页签、加密题库解锁与 Excel/JSON/讲义导出。",
+          "title": "题库广场与三栏选科工作台",
+          "summary": "学院/专业逐级目录、多选批量加课、自动入课与进度解耦、加密题库解锁及多格式导出。",
           "file": "user/banks-center.md",
           "role": "public"
         },
         {
           "slug": "user/practice-modes",
-          "title": "在线刷题与 8 大练习模式",
-          "summary": "两栏专注工作台、8 大练习模式、独立背题遮罩、选题策略与沉浸专注态。",
+          "title": "在线刷题与 9 大练习模式",
+          "summary": "两栏专注工作台、9 大练习模式（含标签专练）、单题多笔记、独立字号、背题遮罩与沉浸专注态。",
           "file": "user/practice-modes.md",
           "role": "public"
         },

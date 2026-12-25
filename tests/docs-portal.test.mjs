@@ -9,7 +9,7 @@ import { buildUserCookie, createUserToken } from "../lib/services/auth.mjs";
 import { batchImportOrgPaths, setOrgManagers } from "../lib/stores/org-store.mjs";
 import { createUserStore } from "../lib/stores/user-store.mjs";
 
-const callDocs = async (urlPath, { userStore, dataDir, cookie = "", apiKey = "" }) => {
+const callDocs = async (urlPath, { userStore, dataDir, cookie = "", apiKey = "", method = "GET", body = null }) => {
   const url = new URL(`http://127.0.0.1:8787${urlPath}`);
   const headers = {};
   if (cookie) headers.cookie = cookie;
@@ -23,13 +23,20 @@ const callDocs = async (urlPath, { userStore, dataDir, cookie = "", apiKey = "" 
     end: (buf) => { rawBody = buf; }
   };
   const handled = await handleDocsRoutes(
-    { method: "GET", url: urlPath, headers, socket: { remoteAddress: "127.0.0.1" } },
+    { method, url: urlPath, headers, socket: { remoteAddress: "127.0.0.1" } },
     mockRes,
     url,
     {
       userStore,
       dataDir,
-      sendJson: (_res, code, body) => { status = code; payload = body; }
+      readBody: async () => body,
+      requireAdmin: (req, res) => {
+        if (req.headers["x-api-key"] === userStore.getApiKey()) return true;
+        status = 401;
+        payload = { code: 401, msg: "仅限管理员" };
+        return false;
+      },
+      sendJson: (_res, code, resBody) => { status = code; payload = resBody; }
     }
   );
   assert.equal(handled, true);
@@ -145,6 +152,26 @@ test("内置文档中心：三级最小权限隔离（public / scoped_admin / su
         assert.ok(Buffer.isBuffer(imgRes.rawBody) && imgRes.rawBody.length > 5000);
       }
     }
+
+    // 6. 文档满意度投票、管理端总览统计与重置全链路
+    const v1 = await callDocs("/api/docs/vote", { userStore, dataDir: tmpDir, cookie: stuCookie, method: "POST", body: { slug: "getting-started/intro", vote: "up" } });
+    assert.equal(v1.status, 200);
+    assert.equal(v1.payload.ok, true);
+    assert.equal(v1.payload.stats, undefined);
+    const v2 = await callDocs("/api/docs/vote", { userStore, dataDir: tmpDir, apiKey: superKey, method: "POST", body: { slug: "getting-started/intro", vote: "down" } });
+    assert.equal(v2.status, 200);
+    assert.deepEqual(v2.payload.stats, { up: 1, down: 1 });
+    assert.equal((await callDocs("/api/admin/docs/stats", { userStore, dataDir: tmpDir, cookie: stuCookie })).status, 401);
+    const statsRes = await callDocs("/api/admin/docs/stats", { userStore, dataDir: tmpDir, apiKey: superKey });
+    assert.equal(statsRes.status, 200);
+    assert.equal(statsRes.payload.summary.totalUp, 1);
+    assert.equal(statsRes.payload.summary.totalDown, 1);
+    assert.equal(statsRes.payload.summary.avgRate, 50);
+    const rstRes = await callDocs("/api/admin/docs/votes/reset", { userStore, dataDir: tmpDir, apiKey: superKey, method: "POST", body: { slug: "getting-started/intro" } });
+    assert.equal(rstRes.status, 200);
+    const afterRst = await callDocs("/api/admin/docs/stats", { userStore, dataDir: tmpDir, apiKey: superKey });
+    assert.equal(afterRst.payload.summary.totalUp, 0);
+    assert.equal(afterRst.payload.summary.totalDown, 0);
   } finally {
     closeAllDbs();
     fs.rmSync(tmpDir, { recursive: true, force: true });

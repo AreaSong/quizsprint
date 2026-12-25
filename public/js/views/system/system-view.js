@@ -14,8 +14,9 @@ import { bindAutoBackupCard, buildAutoBackupCardHtml, buildDbManualCardHtml, bui
 import { bindServiceControlCard, buildServiceControlCardHtml } from "./system-service-card.js";
 import { bindHostMetricsCard, buildHostMetricsCardHtml } from "./system-metrics-card.js";
 import { bindBenchCard, buildBenchCardHtml } from "./system-bench-card.js";
+import { bindDocsAdminView, buildDocsAdminViewHtml } from "./system-docs-card.js";
 
-const VALID_TABS = ["service", "ops", "site", "feedback", "api"];
+const VALID_TABS = ["service", "ops", "site", "feedback", "docs", "api"];
 
 export const renderSystemView = async (container, ctx) => {
   const { signal, onCleanup } = mountViewScope("system");
@@ -56,6 +57,9 @@ export const renderSystemView = async (container, ctx) => {
   let feedbackItems = [];
   let feedbackUnread = 0;
   let feedbackFilter = { status: "", kind: "", q: "" };
+  let docsStats = null;
+  let docsFbItems = [];
+  let docsFbFilter = { status: "", q: "" };
   let checkResult = null;
   let outputText = "";
   let maintainReport = "";
@@ -76,6 +80,17 @@ export const renderSystemView = async (container, ctx) => {
     if (signal.aborted) return;
     feedbackItems = res.items || [];
     feedbackUnread = Number(res.unreadCount || 0);
+  };
+
+  const loadDocsAdmin = async (filter = docsFbFilter) => {
+    const sp = new URLSearchParams({ limit: "80", kind: "docs" });
+    if (filter.status) sp.set("status", filter.status);
+    if (filter.q) sp.set("q", filter.q);
+    const [stRes, fbRes] = await Promise.all([apiRequest("/api/admin/docs/stats", { fresh: true, signal }), apiRequest(`/api/admin/feedback?${sp.toString()}`, { fresh: true, signal })]);
+    if (signal.aborted) return;
+    docsStats = stRes;
+    docsFbItems = fbRes.items || [];
+    if (typeof fbRes.unreadCount === "number") feedbackUnread = Number(fbRes.unreadCount);
   };
 
   const loadedTabs = new Set();
@@ -111,17 +126,13 @@ export const renderSystemView = async (container, ctx) => {
       featureOrgOverrides = fpolRes.orgOverrides || {};
       featureOrgNames = fpolRes.orgNames || {};
     } else if (tab === "feedback") {
-      const [errRes] = await Promise.all([
-        apiRequest("/api/admin/server-errors?limit=30", reqOpts),
-        loadFeedback(feedbackFilter)
-      ]);
+      const [errRes] = await Promise.all([apiRequest("/api/admin/server-errors?limit=30", reqOpts), loadFeedback(feedbackFilter)]);
       if (signal.aborted) return;
       serverErrors = errRes.errors || [];
+    } else if (tab === "docs") {
+      await loadDocsAdmin(docsFbFilter);
     } else if (tab === "api") {
-      const [keyRes, routesRes] = await Promise.all([
-        apiRequest("/api/admin/apikey", reqOpts),
-        apiRequest("/api/admin/routes", reqOpts).catch(() => ({ routes: [] }))
-      ]);
+      const [keyRes, routesRes] = await Promise.all([apiRequest("/api/admin/apikey", reqOpts), apiRequest("/api/admin/routes", reqOpts).catch(() => ({ routes: [] }))]);
       if (signal.aborted) return;
       apiKey = keyRes.apiKey || "";
       apiRoutes = Array.isArray(routesRes.routes) ? routesRes.routes : [];
@@ -214,6 +225,7 @@ export const renderSystemView = async (container, ctx) => {
       { value: "ops", label: "更新与灾备" },
       { value: "site", label: "站点与默认策略" },
       { value: "feedback", label: "反馈与诊断", count: feedbackUnread > 0 ? feedbackUnread : null },
+      { value: "docs", label: "文档反馈" },
       { value: "api", label: "API 集成" }
     ];
     const headHtml = `
@@ -232,6 +244,8 @@ export const renderSystemView = async (container, ctx) => {
       innerHtml = `<div class="sys-grid sys-site-grid">${buildSiteConfigCardHtml(siteConfig, siteMaintenance)}${buildFeaturePolicyCardHtml(featurePolicy, featureOrgOverrides, featureOrgNames)}</div>`;
     } else if (sysTab === "feedback") {
       innerHtml = `<div class="sys-grid sys-fb-grid">${buildFeedbackInboxCardHtml(feedbackItems, feedbackUnread, feedbackFilter)}${buildServerErrorsCardHtml(serverErrors, serverErrQuery)}</div>`;
+    } else if (sysTab === "docs") {
+      innerHtml = buildDocsAdminViewHtml(docsStats, docsFbItems, docsFbFilter);
     } else {
       innerHtml = buildApiKeyCardHtml(apiKey, location.origin, apiUi, apiRoutes);
     }
@@ -241,7 +255,7 @@ export const renderSystemView = async (container, ctx) => {
       headClass: "users-pane-head",
       headHtml,
       bodyClass: "users-pane-body",
-      bodyHtml: `<div class="view-scroll ${sysTab === "feedback" || sysTab === "api" ? "sys-fill-scroll" : ""}" style="flex:1;min-height:0;padding-right:2px;">${innerHtml}</div>`
+      bodyHtml: `<div class="view-scroll ${sysTab === "feedback" || sysTab === "docs" || sysTab === "api" ? "sys-fill-scroll" : ""}" style="flex:1;min-height:0;padding-right:2px;">${innerHtml}</div>`
     });
 
     const hasUnsavedForm = () => {
@@ -263,12 +277,7 @@ export const renderSystemView = async (container, ctx) => {
       const next = b.dataset.systab || "ops";
       if (!VALID_TABS.includes(next) || next === sysTab) return;
       if (hasUnsavedForm()) {
-        const ok = await openConfirmDialog({
-          title: "放弃未保存修改",
-          message: "当前页面存在尚未保存的配置修改，切换分栏将丢失这些改动，确定继续吗？",
-          confirmText: "放弃并切换",
-          danger: true
-        });
+        const ok = await openConfirmDialog({ title: "放弃未保存修改", message: "当前页面存在尚未保存的配置修改，切换分栏将丢失这些改动，确定继续吗？", confirmText: "放弃并切换", danger: true });
         if (!ok || signal.aborted) return;
       }
       const seq = ++tabSwitchSeq;
@@ -450,27 +459,20 @@ export const renderSystemView = async (container, ctx) => {
         if (!reqId) return;
         await activeSerrCtrl?.searchByReqId(reqId);
         const card = container.querySelector("#sys-serr-card");
-        if (card) {
-          card.classList.remove("is-flash");
-          void card.offsetWidth;
-          card.classList.add("is-flash");
-        }
+        if (card) { card.classList.remove("is-flash"); void card.offsetWidth; card.classList.add("is-flash"); }
         notify(`已在右侧检索错误编号 ${reqId}`, "ok");
       },
-      onFilter: async (nextFilter) => {
-        feedbackFilter = nextFilter;
-        try { await loadFeedback(nextFilter); renderPage(); } catch (err) { notify(err.message, "bad"); }
-      },
-      onRefresh: async () => {
-        try { await loadFeedback(feedbackFilter); renderPage(); } catch (err) { notify(err.message, "bad"); }
-      }
+      onFilter: async (nextFilter) => { feedbackFilter = nextFilter; try { await loadFeedback(nextFilter); renderPage(); } catch (err) { notify(err.message, "bad"); } },
+      onRefresh: async () => { try { await loadFeedback(feedbackFilter); renderPage(); } catch (err) { notify(err.message, "bad"); } }
+    });
+    bindDocsAdminView(container, {
+      filter: docsFbFilter, signal: pSig,
+      onNavigateDoc: (slug) => ctx.onNavigate?.("docs", slug ? { doc: slug } : {}),
+      onFilter: async (nextFilter) => { docsFbFilter = nextFilter; try { await loadDocsAdmin(nextFilter); renderPage(); } catch (err) { notify(err.message, "bad"); } },
+      onRefresh: async () => { try { await loadDocsAdmin(docsFbFilter); renderPage(); } catch (err) { notify(err.message, "bad"); } }
     });
     bindApiExamples(container, {
-      apiKey,
-      origin: location.origin,
-      ui: apiUi,
-      liveRoutes: apiRoutes,
-      signal: pSig,
+      apiKey, origin: location.origin, ui: apiUi, liveRoutes: apiRoutes, signal: pSig,
       onUiChange: (patch) => { apiUi = { ...apiUi, ...patch }; renderPage(); },
       onGoOrgs: () => ctx.onNavigate?.("users", { tab: "orgs" }),
       onCopied: (msg) => notify(msg || "已复制调用范例", "ok")

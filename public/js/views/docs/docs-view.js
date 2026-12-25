@@ -1,122 +1,13 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
+import { reportClientExport } from "../../api-ext.js";
 import { parseHashLocation } from "../../core/router-helper.js";
 import { VALID_ROUTES } from "../../core/route-registry.js";
+import { storageGet, storageSet } from "../../core/storage.js";
 import { mountViewScope } from "../../core/view-host.js";
-import { renderDisclosureHtml } from "../../ui/controls.js";
 import { openImageLightbox } from "../../ui/dialog.js";
-import { iconSvg } from "../../ui/icons.js";
 import { animateOutAndHide, showAnimated, triggerOneShotAnimation } from "../../ui/motion.js";
 import { renderDocsArticleSkeletonHtml } from "../../ui/skeleton.js";
-import { highlightDocsTerm, renderDocsMarkdown, searchDocsIndex } from "./docs-markdown.js";
-
-const ROLE_BADGE_MAP = Object.freeze({
-  public: { label: "", cls: "" },
-  scoped_admin: { label: "分级与超管", cls: "qs-tag--warn" },
-  super_admin: { label: "仅超管", cls: "qs-tag--bad" }
-});
-
-const TIER_LABEL = Object.freeze({
-  super_admin: { label: "全量文档（含超管）", cls: "qs-tag--ok" },
-  scoped_admin: { label: "含分级管理文档", cls: "qs-tag--warn" },
-  public: { label: "公开文档", cls: "" }
-});
-
-const buildTreeHtml = (sections = []) => sections.map((sec) => renderDisclosureHtml({
-  className: "docs-nav-group",
-  summaryClass: "docs-nav-group-head",
-  bodyClass: "docs-nav-list",
-  open: true,
-  summaryHtml: `
-    <span class="docs-nav-group-title">${escapeHtml(sec.title)}</span>
-    ${sec.badge ? `<span class="docs-sec-badge">${escapeHtml(sec.badge)}</span>` : ""}
-    <span class="docs-nav-chev">${iconSvg("chevronRight", 13)}</span>
-  `,
-  bodyHtml: (sec.pages || []).map((p) => `
-    <button type="button" class="docs-nav-item js-doc-nav" data-slug="${escapeHtml(p.slug)}">
-      <span class="docs-nav-txt">${escapeHtml(p.title)}</span>
-      ${p.role === "super_admin" ? '<span class="docs-role-dot is-super" title="仅超级管理员可见"></span>' : (p.role === "scoped_admin" ? '<span class="docs-role-dot is-scoped" title="分级与超级管理员可见"></span>' : "")}
-    </button>
-  `).join("")
-})).join("");
-
-const buildTocHtml = (toc = []) => {
-  if (!toc.length) return '<div class="muted-text" style="font-size:0.75rem;">本页无二级大纲</div>';
-  return toc.map((h) => `
-    <button type="button" class="docs-toc-item ${h.level === 3 ? "is-sub" : ""}" data-toc-id="${escapeHtml(h.id)}">
-      ${escapeHtml(h.text)}
-    </button>
-  `).join("");
-};
-
-const buildArticleHtml = (page, html) => {
-  const rb = ROLE_BADGE_MAP[page.role] || ROLE_BADGE_MAP.public;
-  return `
-    <div class="docs-article-wrap">
-      <div class="docs-breadcrumb-bar">
-        <div class="docs-breadcrumb">
-          <span>${escapeHtml(page.sectionTitle)}</span>
-          <span class="docs-bc-sep">/</span>
-          <strong>${escapeHtml(page.title)}</strong>
-          ${rb.label ? `<span class="qs-tag ${rb.cls}">${rb.label}</span>` : ""}
-        </div>
-        <div class="docs-meta-actions">
-          <span class="muted-text docs-read-meta">约 ${page.readMinutes || 1} 分钟 · ${page.wordCount || 0} 字</span>
-          <button type="button" id="docs-copy-link" class="qs-btn qs-btn--ghost qs-btn--sm">复制链接</button>
-        </div>
-      </div>
-      <article class="docs-prose" id="docs-prose">${html}</article>
-      <nav class="docs-pager" aria-label="上下篇文档导航">
-        ${page.prev
-          ? `<button type="button" class="docs-pager-card js-doc-nav" data-slug="${escapeHtml(page.prev.slug)}"><span class="docs-pager-dir">← 上一篇</span><strong>${escapeHtml(page.prev.title)}</strong><span class="docs-pager-sec">${escapeHtml(page.prev.sectionTitle)}</span></button>`
-          : '<div></div>'}
-        ${page.next
-          ? `<button type="button" class="docs-pager-card is-next js-doc-nav" data-slug="${escapeHtml(page.next.slug)}"><span class="docs-pager-dir">下一篇 →</span><strong>${escapeHtml(page.next.title)}</strong><span class="docs-pager-sec">${escapeHtml(page.next.sectionTitle)}</span></button>`
-          : '<div></div>'}
-      </nav>
-    </div>
-  `;
-};
-
-const buildShellHtml = (tree) => {
-  const tier = TIER_LABEL[tree.roleTier] || TIER_LABEL.public;
-  const totalDocs = (tree.sections || []).reduce((sum, s) => sum + (s.pages?.length || 0), 0);
-  return `
-    <section class="docs-shell" id="docs-shell">
-      <div class="docs-mobile-bar">
-        <button type="button" id="docs-drawer-btn" class="qs-btn qs-btn--ghost qs-btn--sm">☰ 文档目录</button>
-        <span id="docs-mobile-title" class="docs-mobile-title">使用文档</span>
-      </div>
-      <div class="docs-drawer-backdrop" id="docs-backdrop" hidden></div>
-      <aside class="docs-sidebar" id="docs-sidebar" aria-label="文档目录导航">
-        <div class="docs-sidebar-head">
-          <div class="row-gap" style="gap:6px;min-width:0;">
-            <strong>使用文档</strong>
-            <span class="qs-tag ${tier.cls}">${tier.label}</span>
-          </div>
-          <button type="button" id="docs-drawer-close" class="qs-btn qs-btn--ghost qs-btn--sm docs-mobile-only">关闭</button>
-        </div>
-        <div class="docs-search-box">
-          <input id="docs-search" type="text" autocomplete="off" placeholder="搜索文档内容… (⌘K)">
-          <button type="button" id="docs-search-clear" class="docs-search-clear" title="清空搜索" aria-label="清空搜索" hidden>×</button>
-        </div>
-        <div class="docs-sidebar-scroll">
-          <nav id="docs-tree" class="docs-tree">${buildTreeHtml(tree.sections)}</nav>
-          <div id="docs-search-res" class="docs-search-res" hidden></div>
-        </div>
-        <div class="docs-sidebar-foot">共 ${totalDocs} 篇文档 · 按角色权限隔离</div>
-      </aside>
-      <main class="docs-main" id="docs-main">
-        <div class="docs-article-scroll" id="docs-article-scroll">
-          ${renderDocsArticleSkeletonHtml()}
-        </div>
-      </main>
-      <aside class="docs-toc-rail" aria-label="本页大纲">
-        <div class="docs-toc-head">本页大纲</div>
-        <nav class="docs-toc-list" id="docs-toc-list"></nav>
-      </aside>
-    </section>
-  `;
-};
+import { buildDocsArticleHtml, buildDocsShellHtml, buildDocsTocHtml, formatDocsMarkdownForCopy, formatDocsVoteSummary, highlightDocsTerm, renderDocsMarkdown, searchDocsIndex } from "./docs-markdown.js";
 
 /** 内置三栏交互式使用文档中心（#docs） */
 export const renderDocsView = async (container, ctx) => {
@@ -152,9 +43,50 @@ export const renderDocsView = async (container, ctx) => {
   }
   if (signal.aborted) return;
 
-  container.innerHTML = buildShellHtml(tree);
+  container.innerHTML = buildDocsShellHtml(tree);
 
   const shell = container.querySelector("#docs-shell");
+  const clamp = (n, min, max) => Math.max(min, Math.min(max, Math.round(n)));
+  const applyWidths = (l, r) => {
+    shell?.style.setProperty("--docs-left-w", `${clamp(l, 236, 400)}px`);
+    shell?.style.setProperty("--docs-right-w", `${clamp(r, 180, 340)}px`);
+  };
+  let leftW = clamp(Number(storageGet("qs_docs_left_w", "264")) || 264, 236, 400);
+  let rightW = clamp(Number(storageGet("qs_docs_right_w", "216")) || 216, 180, 340);
+  applyWidths(leftW, rightW);
+  const bindResizer = (el, side) => {
+    if (!el) return;
+    el.addEventListener("dblclick", () => {
+      if (side === "left") { leftW = 264; storageSet("qs_docs_left_w", "264"); }
+      else { rightW = 216; storageSet("qs_docs_right_w", "216"); }
+      applyWidths(leftW, rightW);
+    }, { signal });
+    el.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const startX = e.clientX;
+      const startW = side === "left" ? leftW : rightW;
+      el.classList.add("is-dragging");
+      document.body.style.userSelect = "none";
+      const onMove = (ev) => {
+        const dx = ev.clientX - startX;
+        if (side === "left") leftW = clamp(startW + dx, 236, 400);
+        else rightW = clamp(startW - dx, 180, 340);
+        applyWidths(leftW, rightW);
+      };
+      const onUp = () => {
+        el.classList.remove("is-dragging");
+        document.body.style.userSelect = "";
+        storageSet(side === "left" ? "qs_docs_left_w" : "qs_docs_right_w", String(side === "left" ? leftW : rightW));
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+      };
+      window.addEventListener("pointermove", onMove, { signal });
+      window.addEventListener("pointerup", onUp, { signal });
+    }, { signal });
+  };
+  bindResizer(container.querySelector("#docs-resizer-left"), "left");
+  bindResizer(container.querySelector("#docs-resizer-right"), "right");
   const sidebar = container.querySelector("#docs-sidebar");
   const backdrop = container.querySelector("#docs-backdrop");
   const mobileTitleEl = container.querySelector("#docs-mobile-title");
@@ -166,6 +98,9 @@ export const renderDocsView = async (container, ctx) => {
   const tocEl = container.querySelector("#docs-toc-list");
   const navBtns = [...treeEl.querySelectorAll(".js-doc-nav")];
 
+  const readLocalVotes = () => { try { return JSON.parse(storageGet("qs_docs_votes", "{}") || "{}"); } catch { return {}; } };
+  const saveLocalVote = (slug, vote) => { const m = readLocalVotes(); m[slug] = vote; storageSet("qs_docs_votes", JSON.stringify(m)); };
+
   const pageCache = new Map();
   if (preloadedPage && preloadedSlug) pageCache.set(preloadedSlug, preloadedPage);
   let activeSlug = "";
@@ -174,6 +109,7 @@ export const renderDocsView = async (container, ctx) => {
   let composing = false;
   let rafId = 0;
   let currentTocIds = [];
+  let searchIdx = -1;
 
   const openShotLightbox = (shotEl) => {
     const id = shotEl?.dataset?.shotId;
@@ -199,19 +135,29 @@ export const renderDocsView = async (container, ctx) => {
   };
 
   const syncActiveNav = (slug) => {
-    navBtns.forEach((btn) => {
+    const sideScroll = container.querySelector(".docs-sidebar-scroll");
+    navBtns.forEach((btn, idx) => {
       const isAct = btn.dataset.slug === slug;
       btn.classList.toggle("is-active", isAct);
       if (isAct) {
         const group = btn.closest("details.docs-nav-group");
         if (group) group.open = true;
+        if (idx === 0 && sideScroll) sideScroll.scrollTop = 0;
+        else btn.scrollIntoView({ block: "nearest" });
       }
     });
   };
 
   const syncTocActive = () => {
     rafId = 0;
-    if (!currentTocIds.length || !scrollEl || !tocEl) return;
+    if (!scrollEl) return;
+    const maxScroll = Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight);
+    const pct = maxScroll > 0 ? Math.min(100, Math.round((scrollEl.scrollTop / maxScroll) * 100)) : 0;
+    const bar = container.querySelector("#docs-read-bar");
+    if (bar) bar.style.width = `${pct}%`;
+    const topBtn = container.querySelector("#docs-back-top");
+    if (topBtn) topBtn.hidden = scrollEl.scrollTop < 320;
+    if (!currentTocIds.length || !tocEl) return;
     const topEdge = scrollEl.getBoundingClientRect().top + 88;
     let activeId = currentTocIds[0];
     for (const id of currentTocIds) {
@@ -274,11 +220,11 @@ export const renderDocsView = async (container, ctx) => {
     }
 
     const { html, toc } = renderDocsMarkdown(page.content);
-    scrollEl.innerHTML = buildArticleHtml(page, html);
+    scrollEl.innerHTML = buildDocsArticleHtml(page, html, readLocalVotes()[targetSlug] || "");
     triggerOneShotAnimation(scrollEl.firstElementChild, "qs-subpanel-in", { timeoutMs: 160 });
     scrollEl.scrollTop = 0;
     if (mobileTitleEl) mobileTitleEl.textContent = page.title;
-    tocEl.innerHTML = buildTocHtml(toc);
+    tocEl.innerHTML = buildDocsTocHtml(toc);
     currentTocIds = toc.map((t) => t.id);
     syncTocActive();
   };
@@ -293,13 +239,14 @@ export const renderDocsView = async (container, ctx) => {
       return;
     }
     const hits = searchDocsIndex(tree.searchIndex || [], q);
+    searchIdx = hits.length ? 0 : -1;
     treeEl.hidden = true;
     searchResEl.hidden = false;
     searchResEl.innerHTML = hits.length
       ? `
-        <div class="docs-search-meta">命中 ${hits.length} 篇文档</div>
-        ${hits.map((h) => `
-          <button type="button" class="docs-hit-item js-doc-nav" data-slug="${escapeHtml(h.slug)}">
+        <div class="docs-search-meta">命中 ${hits.length} 篇 · ↑↓ 选择，回车打开</div>
+        ${hits.map((h, i) => `
+          <button type="button" class="docs-hit-item js-doc-nav ${i === 0 ? "is-selected" : ""}" data-slug="${escapeHtml(h.slug)}">
             <span class="docs-hit-sec">${escapeHtml(h.sectionTitle)}</span>
             <strong class="docs-hit-title">${highlightDocsTerm(h.title, q)}</strong>
             ${h.snippet ? `<span class="docs-hit-snip">${highlightDocsTerm(h.snippet, q)}</span>` : ""}
@@ -337,6 +284,75 @@ export const renderDocsView = async (container, ctx) => {
     if (tocBtn) {
       const targetEl = scrollEl.querySelector(`#${CSS.escape(tocBtn.dataset.tocId || "")}`);
       targetEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    if (e.target.closest("#docs-print-btn")) {
+      const cur = pageCache.get(activeSlug);
+      reportClientExport("export.docs_print", cur?.title || activeSlug, `打印/导出使用文档 (${activeSlug})`);
+      window.print();
+      return;
+    }
+    if (e.target.closest("#docs-copy-md")) {
+      const cur = pageCache.get(activeSlug);
+      if (cur?.content) {
+        const theme = document.documentElement.dataset.colorScheme === "dark" ? "dark" : "light";
+        const md = formatDocsMarkdownForCopy(cur.content, location.origin, theme);
+        navigator.clipboard?.writeText(md)
+          .then(() => showToast("已复制标准 Markdown（含图片链接）", "ok"))
+          .catch(() => showToast("复制失败，请检查剪贴板权限", "bad"));
+      }
+      return;
+    }
+    const copyShotBtn = e.target.closest(".js-docs-copy-shot");
+    if (copyShotBtn) {
+      e.stopPropagation();
+      const id = copyShotBtn.dataset.shotId || "";
+      const isDark = document.documentElement.dataset.colorScheme === "dark";
+      const imgUrl = `${location.origin}/api/docs/asset/${isDark ? "dark" : "light"}/${encodeURIComponent(id)}.webp`;
+      navigator.clipboard?.writeText(imgUrl)
+        .then(() => showToast(`已复制图片链接（${isDark ? "深色" : "浅色"}主题）`, "ok"))
+        .catch(() => showToast("复制失败", "bad"));
+      return;
+    }
+    const anchorBtn = e.target.closest(".js-docs-anchor");
+    if (anchorBtn) {
+      const secId = anchorBtn.dataset.anchorId || "";
+      const shareUrl = `${location.origin}${location.pathname}#docs?doc=${encodeURIComponent(activeSlug)}&sec=${encodeURIComponent(secId)}`;
+      navigator.clipboard?.writeText(shareUrl)
+        .then(() => showToast("已复制该章节直达链接", "ok"))
+        .catch(() => showToast("复制失败", "bad"));
+      return;
+    }
+    if (e.target.closest("#docs-back-top")) { scrollEl.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    const voteBtn = e.target.closest(".js-doc-vote");
+    if (voteBtn) {
+      const box = container.querySelector("#docs-helpful");
+      if (!box) return;
+      const vote = voteBtn.dataset.vote === "up" ? "up" : "down";
+      const prevVote = readLocalVotes()[activeSlug] || "";
+      apiRequest("/api/docs/vote", { method: "POST", body: JSON.stringify({ slug: activeSlug, vote, prevVote }) }).then((res) => {
+        saveLocalVote(activeSlug, vote);
+        const cur = pageCache.get(activeSlug);
+        if (cur && res?.stats) cur.voteStats = res.stats;
+        const statEl = box.querySelector(".docs-vote-stat");
+        if (statEl && res?.stats) statEl.outerHTML = formatDocsVoteSummary(res.stats);
+      }).catch((err) => { showToast(err?.message || "评价同步失败", "bad"); });
+      if (vote === "up") {
+        const cur = pageCache.get(activeSlug);
+        box.innerHTML = `<div class="docs-helpful-meta"><span style="font-size:0.8rem;color:var(--ok);">感谢反馈，已记录你的「有帮助」评价！</span>${formatDocsVoteSummary(cur?.voteStats)}</div>`;
+      } else {
+        box.innerHTML = `<form id="docs-fb-mini" class="row-gap" style="width:100%;gap:8px;"><input id="docs-fb-txt" type="text" maxlength="300" placeholder="已记入统计；告诉我们哪里没写清楚或需要补充（直达管理员收件箱）…" style="flex:1;min-width:160px;height:30px;font-size:0.8rem;" required><button type="submit" class="qs-btn qs-btn--primary qs-btn--sm">提交建议</button></form>`;
+        box.querySelector("#docs-fb-txt")?.focus();
+        box.querySelector("#docs-fb-mini")?.addEventListener("submit", async (ev) => {
+          ev.preventDefault();
+          const txt = box.querySelector("#docs-fb-txt")?.value.trim();
+          if (!txt) return;
+          try {
+            await apiRequest("/api/feedback", { method: "POST", body: JSON.stringify({ kind: "docs", content: `[文档反馈 ${activeSlug}] ${txt}`, route: `#docs?doc=${activeSlug}` }) });
+            box.innerHTML = '<span style="font-size:0.8rem;color:var(--ok);">已送达管理员收件箱，感谢帮助我们改进文档！</span>';
+          } catch (err) { showToast(err.message || "提交失败", "bad"); }
+        }, { signal });
+      }
       return;
     }
     if (e.target.closest("#docs-copy-link")) {
@@ -377,6 +393,21 @@ export const renderDocsView = async (container, ctx) => {
       e.stopPropagation();
       searchInput.value = "";
       renderSearch("");
+      return;
+    }
+    if (searchResEl.hidden) return;
+    const items = [...searchResEl.querySelectorAll(".docs-hit-item")];
+    if (!items.length) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      searchIdx = (searchIdx + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+      items.forEach((el, i) => el.classList.toggle("is-selected", i === searchIdx));
+      items[searchIdx]?.scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Enter" && searchIdx >= 0 && items[searchIdx]) {
+      e.preventDefault();
+      const target = items[searchIdx].dataset.slug;
+      if (target) loadPage(target, { pushHash: true });
+      searchInput.blur();
     }
   }, { signal });
   searchClearBtn?.addEventListener("click", () => {
@@ -399,4 +430,7 @@ export const renderDocsView = async (container, ctx) => {
 
   const initialSlug = ctx.routeParams?.doc || tree.defaultSlug;
   await loadPage(initialSlug, { pushHash: Boolean(ctx.routeParams?.doc) });
+  if (ctx.routeParams?.sec && !signal.aborted) {
+    scrollEl.querySelector(`#${CSS.escape(ctx.routeParams.sec)}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 };

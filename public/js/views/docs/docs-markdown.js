@@ -1,5 +1,8 @@
 import { escapeHtml } from "../../api.js";
+import { renderDisclosureHtml } from "../../ui/controls.js";
+import { iconSvg } from "../../ui/icons.js";
 import { prettifyMath } from "../../ui/markdown.js";
+import { renderDocsArticleSkeletonHtml } from "../../ui/skeleton.js";
 
 const CALLOUT_META = Object.freeze({
   TIP: { cls: "is-tip", label: "实用技巧" },
@@ -22,7 +25,10 @@ const renderDualShot = (id, caption) => {
       <div class="docs-shot-frame">
         <img class="docs-shot-img is-light" src="/api/docs/asset/light/${escapeHtml(id)}.webp" alt="${alt}（浅色主题）" width="2160" height="1350" loading="lazy" decoding="async">
         <img class="docs-shot-img is-dark" src="/api/docs/asset/dark/${escapeHtml(id)}.webp" alt="${alt}（深色主题）" width="2160" height="1350" loading="lazy" decoding="async">
-        <span class="docs-shot-zoom">点击放大</span>
+        <div class="docs-shot-actions">
+          <button type="button" class="docs-shot-act js-docs-copy-shot" data-shot-id="${escapeHtml(id)}" title="复制当前主题图片链接">复制图片链接</button>
+          <span class="docs-shot-act is-hint">点击放大</span>
+        </div>
       </div>
       ${cap ? `<figcaption class="docs-shot-cap">${cap}</figcaption>` : ""}
     </figure>
@@ -151,7 +157,10 @@ export const renderDocsMarkdown = (rawMd) => {
       const plainTitle = rawTitle.replace(/[`*]/g, "").trim();
       const id = `docs-h-${headingIdx++}`;
       if (level === 2 || level === 3) toc.push({ id, level, text: plainTitle });
-      out.push(`<h${level} id="${id}" class="docs-h docs-h${level}">${formatInline(rawTitle)}</h${level}>`);
+      const anchorHtml = (level === 2 || level === 3)
+        ? `<button type="button" class="docs-h-anchor js-docs-anchor" data-anchor-id="${id}" title="复制本节直达链接" aria-label="复制本节直达链接">#</button>`
+        : "";
+      out.push(`<h${level} id="${id}" class="docs-h docs-h${level}">${formatInline(rawTitle)}${anchorHtml}</h${level}>`);
       continue;
     }
 
@@ -215,4 +224,152 @@ export const searchDocsIndex = (searchIndex = [], query = "") => {
     results.push({ ...item, score, snippet });
   }
   return results.sort((a, b) => b.score - a.score);
+};
+
+const TIER_LABEL = Object.freeze({
+  super_admin: { label: "全量文档（含超管）", cls: "qs-tag--ok" },
+  scoped_admin: { label: "含分级管理文档", cls: "qs-tag--warn" },
+  public: { label: "公开文档", cls: "" }
+});
+
+const buildTreeHtml = (sections = []) => sections.map((sec) => renderDisclosureHtml({
+  className: "docs-nav-group",
+  summaryClass: "docs-nav-group-head",
+  bodyClass: "docs-nav-list",
+  open: true,
+  summaryHtml: `
+    <span class="docs-nav-group-title">${escapeHtml(sec.title)}</span>
+    ${sec.badge ? `<span class="docs-sec-badge">${escapeHtml(sec.badge)}</span>` : ""}
+    <span class="docs-nav-chev">${iconSvg("chevronRight", 13)}</span>
+  `,
+  bodyHtml: (sec.pages || []).map((p) => `
+    <button type="button" class="docs-nav-item js-doc-nav" data-slug="${escapeHtml(p.slug)}">
+      <span class="docs-nav-txt">${escapeHtml(p.title)}</span>
+      ${p.role === "super_admin" ? '<span class="docs-role-dot is-super" title="仅超级管理员可见"></span>' : (p.role === "scoped_admin" ? '<span class="docs-role-dot is-scoped" title="分级与超级管理员可见"></span>' : "")}
+    </button>
+  `).join("")
+})).join("");
+
+export const buildDocsShellHtml = (tree) => {
+  const tier = TIER_LABEL[tree.roleTier] || TIER_LABEL.public;
+  const totalDocs = (tree.sections || []).reduce((sum, s) => sum + (s.pages?.length || 0), 0);
+  return `
+    <section class="docs-shell" id="docs-shell">
+      <div class="docs-mobile-bar">
+        <button type="button" id="docs-drawer-btn" class="qs-btn qs-btn--ghost qs-btn--sm">☰ 文档目录</button>
+        <span id="docs-mobile-title" class="docs-mobile-title">使用文档</span>
+      </div>
+      <div class="docs-drawer-backdrop" id="docs-backdrop" hidden></div>
+      <aside class="docs-sidebar" id="docs-sidebar" aria-label="文档目录导航">
+        <div class="docs-sidebar-head">
+          <div class="row-gap" style="gap:6px;min-width:0;">
+            <strong>使用文档</strong>
+            <span class="qs-tag ${tier.cls}">${tier.label}</span>
+          </div>
+          <button type="button" id="docs-drawer-close" class="qs-btn qs-btn--ghost qs-btn--sm docs-mobile-only">关闭</button>
+        </div>
+        <div class="docs-search-box">
+          <input id="docs-search" type="text" autocomplete="off" placeholder="搜索文档内容… (⌘K)">
+          <button type="button" id="docs-search-clear" class="docs-search-clear" title="清空搜索" aria-label="清空搜索" hidden>×</button>
+        </div>
+        <div class="docs-sidebar-scroll">
+          <nav id="docs-tree" class="docs-tree">${buildTreeHtml(tree.sections)}</nav>
+          <div id="docs-search-res" class="docs-search-res" hidden></div>
+        </div>
+        <div class="docs-sidebar-foot">共 ${totalDocs} 篇文档 · 按角色权限隔离</div>
+      </aside>
+      <div class="docs-resizer is-left" id="docs-resizer-left" role="separator" aria-orientation="vertical" title="左右拖动调整目录宽度（双击恢复默认）"></div>
+      <main class="docs-main" id="docs-main">
+        <div class="docs-read-progress" aria-hidden="true"><span id="docs-read-bar"></span></div>
+        <div class="docs-article-scroll" id="docs-article-scroll">
+          ${renderDocsArticleSkeletonHtml()}
+        </div>
+      </main>
+      <div class="docs-resizer is-right" id="docs-resizer-right" role="separator" aria-orientation="vertical" title="左右拖动调整大纲宽度（双击恢复默认）"></div>
+      <aside class="docs-toc-rail" aria-label="本页大纲">
+        <div class="docs-toc-head">本页大纲</div>
+        <nav class="docs-toc-list" id="docs-toc-list"></nav>
+        <button type="button" id="docs-back-top" class="qs-btn qs-btn--ghost qs-btn--sm docs-back-top" hidden>↑ 回到顶部</button>
+      </aside>
+    </section>
+  `;
+};
+
+const ROLE_BADGE_MAP = Object.freeze({
+  public: { label: "", cls: "" },
+  scoped_admin: { label: "分级与超管", cls: "qs-tag--warn" },
+  super_admin: { label: "仅超管", cls: "qs-tag--bad" }
+});
+
+/** 将站内文档 Markdown 转为外部通用的标准 Markdown（::shot 转为完整图片链接，站内 # 锚点补全站点域名） */
+export const formatDocsMarkdownForCopy = (rawMd, origin = "", theme = "dark") => {
+  const base = String(origin || "").replace(/\/+$/, "");
+  const t = theme === "light" ? "light" : "dark";
+  return String(rawMd || "")
+    .replace(/^::shot\[([a-z0-9][a-z0-9_-]{0,80})(?:\|([^\]]*))?\]\s*$/gm, (_m, id, cap) => {
+      const alt = String(cap || id).trim();
+      return `![${alt}](${base}/api/docs/asset/${t}/${encodeURIComponent(id)}.webp)`;
+    })
+    .replace(/\[([^\]]+)\]\((#[a-z][a-zA-Z0-9_=&/%?-]*)\)/g, (_m, label, hash) => `[${label}](${base}/${hash})`);
+};
+
+export const buildDocsTocHtml = (toc = []) => {
+  if (!toc.length) return '<div class="muted-text" style="font-size:0.75rem;">本页无二级大纲</div>';
+  return toc.map((h) => `
+    <button type="button" class="docs-toc-item ${h.level === 3 ? "is-sub" : ""}" data-toc-id="${escapeHtml(h.id)}">
+      ${escapeHtml(h.text)}
+    </button>
+  `).join("");
+};
+
+export const formatDocsVoteSummary = (stats) => {
+  if (!stats || typeof stats !== "object") return "";
+  const up = Number(stats.up) || 0;
+  const down = Number(stats.down) || 0;
+  const total = up + down;
+  const text = total ? `有帮助 ${up} · 需改进 ${down}（帮助率 ${Math.round((up / total) * 100)}%）` : "暂无读者评价";
+  return `<span class="docs-vote-stat" title="仅管理员可见的本篇文档满意度统计">${text}</span>`;
+};
+
+export const buildDocsArticleHtml = (page, html, myVote = "") => {
+  const rb = ROLE_BADGE_MAP[page.role] || ROLE_BADGE_MAP.public;
+  const updatedDate = String(page.updatedAt || "").slice(0, 10);
+  const statHtml = formatDocsVoteSummary(page.voteStats);
+  return `
+    <div class="docs-article-wrap">
+      <div class="docs-breadcrumb-bar">
+        <div class="docs-breadcrumb">
+          <span>${escapeHtml(page.sectionTitle)}</span>
+          <span class="docs-bc-sep">/</span>
+          <strong>${escapeHtml(page.title)}</strong>
+          ${rb.label ? `<span class="qs-tag ${rb.cls}">${rb.label}</span>` : ""}
+        </div>
+        <div class="docs-meta-actions">
+          <span class="muted-text docs-read-meta">约 ${page.readMinutes || 1} 分钟 · ${page.wordCount || 0} 字</span>
+          <button type="button" id="docs-print-btn" class="qs-btn qs-btn--ghost qs-btn--sm" title="打印或另存为 PDF（自动隐藏侧边栏）">打印</button>
+          <button type="button" id="docs-copy-md" class="qs-btn qs-btn--ghost qs-btn--sm" title="复制本篇标准 Markdown（含图片链接）">复制 Markdown</button>
+          <button type="button" id="docs-copy-link" class="qs-btn qs-btn--ghost qs-btn--sm">复制链接</button>
+        </div>
+      </div>
+      <article class="docs-prose" id="docs-prose">${html}</article>
+      <div class="docs-helpful" id="docs-helpful">
+        <div class="docs-helpful-meta">
+          <span class="muted-text" style="font-size:0.78rem;">${updatedDate ? `最近更新于 ${escapeHtml(updatedDate)} · ` : ""}这篇文档对你有帮助吗？</span>
+          ${statHtml}
+        </div>
+        <div class="row-gap" style="gap:6px;">
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-doc-vote ${myVote === "up" ? "is-voted" : ""}" data-vote="up">👍 有帮助</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-doc-vote ${myVote === "down" ? "is-voted" : ""}" data-vote="down">👎 需改进</button>
+        </div>
+      </div>
+      <nav class="docs-pager" aria-label="上下篇文档导航">
+        ${page.prev
+          ? `<button type="button" class="docs-pager-card js-doc-nav" data-slug="${escapeHtml(page.prev.slug)}"><span class="docs-pager-dir">← 上一篇</span><strong>${escapeHtml(page.prev.title)}</strong><span class="docs-pager-sec">${escapeHtml(page.prev.sectionTitle)}</span></button>`
+          : '<div></div>'}
+        ${page.next
+          ? `<button type="button" class="docs-pager-card is-next js-doc-nav" data-slug="${escapeHtml(page.next.slug)}"><span class="docs-pager-dir">下一篇 →</span><strong>${escapeHtml(page.next.title)}</strong><span class="docs-pager-sec">${escapeHtml(page.next.sectionTitle)}</span></button>`
+          : '<div></div>'}
+      </nav>
+    </div>
+  `;
 };

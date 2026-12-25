@@ -1,15 +1,19 @@
 /* 内置三栏交互式使用文档中心 (#docs) */
 .docs-shell {
   display: grid;
-  grid-template-columns: 256px minmax(0, 1fr) 208px;
-  height: calc(100vh - 118px);
-  min-height: 520px;
+  grid-template-columns: var(--docs-left-w, 264px) 0px minmax(0, 1fr) 0px var(--docs-right-w, 216px);
+  flex: 1;
+  min-height: 0;
+  height: auto;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 14px;
   overflow: hidden;
   position: relative;
 }
+.docs-resizer { position: relative; width: 0; cursor: col-resize; z-index: 4; touch-action: none; }
+.docs-resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: -3px; width: 6px; background: transparent; transition: background-color 0.14s ease; }
+.docs-resizer:hover::after, .docs-resizer.is-dragging::after { background: color-mix(in srgb, var(--accent) 42%, transparent); }
 .docs-mobile-bar, .docs-mobile-only, .docs-drawer-backdrop { display: none; }
 
 /* 左栏：目录树与实时搜索 */
@@ -160,9 +164,11 @@
 .docs-mark { padding: 0 2px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 26%, transparent); color: var(--ink); }
 
 /* 中栏：正文阅读区 */
-.docs-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-.docs-article-scroll { flex: 1; min-height: 0; overflow-y: auto; scroll-behavior: smooth; padding: 20px 32px 36px; }
-.docs-article-wrap { max-width: 780px; margin: 0 auto; }
+.docs-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+.docs-read-progress { position: absolute; top: 0; left: 0; right: 0; height: 2px; background: transparent; z-index: 3; pointer-events: none; }
+.docs-read-progress > span { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.08s linear; }
+.docs-article-scroll { flex: 1; min-height: 0; overflow-y: auto; scroll-behavior: smooth; padding: 22px 36px 40px; }
+.docs-article-wrap { width: 100%; max-width: none; margin: 0; }
 .docs-loading, .docs-error-card { padding: 48px 20px; text-align: center; font-size: 0.86rem; }
 .docs-error-card { border: 1px dashed var(--line); border-radius: 12px; background: var(--surface-soft); }
 .docs-breadcrumb-bar {
@@ -185,6 +191,10 @@
 .docs-prose { font-size: 0.92rem; line-height: 1.76; color: var(--ink); word-break: break-word; }
 .docs-prose p { margin: 0 0 12px; }
 .docs-h { scroll-margin-top: 18px; color: var(--ink); font-weight: 700; line-height: 1.35; }
+.docs-h-anchor { appearance: none; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; margin-left: 6px; padding: 0 4px; border-radius: 4px; opacity: 0; cursor: pointer; transition: opacity 0.14s ease, color 0.14s ease; }
+.docs-h:hover .docs-h-anchor, .docs-h-anchor:focus-visible { opacity: 1; color: var(--accent-fg); }
+.docs-helpful { margin-top: 24px; min-height: 56px; box-sizing: border-box; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: color-mix(in srgb, var(--surface-soft) 55%, var(--surface)); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.docs-back-top { margin-top: auto; align-self: flex-start; font-size: 0.75rem; }
 .docs-h1 { font-size: 1.56rem; margin: 0 0 16px; letter-spacing: -0.01em; }
 .docs-h2 { font-size: 1.16rem; margin: 26px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .docs-h3 { font-size: 0.98rem; margin: 18px 0 8px; }
@@ -236,7 +246,7 @@
 .docs-callout-body p:last-child { margin-bottom: 0; }
 
 /* 深浅双主题自动联动实拍图与灯箱 */
-.docs-shot { margin: 16px 0 20px; cursor: zoom-in; outline: none; }
+.docs-shot { margin: 18px auto 22px; max-width: 960px; cursor: zoom-in; outline: none; }
 .docs-shot-frame {
   position: relative;
   display: grid;
@@ -259,21 +269,32 @@ html:not([data-color-scheme="dark"]) .docs-shot-frame:not([data-shot-ready="dark
 html:not([data-color-scheme="dark"]) .docs-shot-frame[data-shot-ready="dark"] .is-light {
   visibility: hidden;
 }
-.docs-shot-zoom {
+.docs-shot-actions {
   position: absolute;
   right: 10px;
   bottom: 10px;
-  padding: 3px 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.docs-shot:hover .docs-shot-actions, .docs-shot:focus-within .docs-shot-actions { opacity: 1; }
+.docs-shot-act {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  padding: 3px 10px;
   border-radius: 999px;
+  font: inherit;
   font-size: 0.7rem;
   font-weight: 600;
   color: #fff;
-  background: rgba(15, 23, 42, 0.72);
-  opacity: 0;
-  transition: opacity 0.16s ease;
-  pointer-events: none;
+  background: rgba(15, 23, 42, 0.78);
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
 }
-.docs-shot:hover .docs-shot-zoom { opacity: 1; }
+.docs-shot-act:hover { background: var(--accent); border-color: var(--accent); }
+.docs-shot-act.is-hint { pointer-events: none; cursor: default; }
 .docs-shot-cap { margin-top: 7px; text-align: center; font-size: 0.76rem; color: var(--muted); }
 /* 文档截图放大灯箱已单源头收敛至 ui/dialog.js openImageLightbox */
 
@@ -331,10 +352,11 @@ html:not([data-color-scheme="dark"]) .docs-shot-frame[data-shot-ready="dark"] .i
 
 /* 响应式适配 */
 @media (max-width: 1160px) {
-  .docs-shell { grid-template-columns: 244px minmax(0, 1fr); }
-  .docs-toc-rail { display: none; }
+  .docs-shell { grid-template-columns: var(--docs-left-w, 244px) 0px minmax(0, 1fr); }
+  .docs-toc-rail, .docs-resizer.is-right { display: none; }
 }
 @media (max-width: 860px) {
+  .docs-resizer { display: none; }
   .docs-shell {
     grid-template-columns: 1fr;
     grid-template-rows: auto minmax(0, 1fr);
@@ -399,4 +421,15 @@ html:not([data-color-scheme="dark"]) .docs-shot-frame[data-shot-ready="dark"] .i
   .legal-nav-item { flex: none; width: auto; }
   .legal-toc { display: none; }
   .legal-article { padding: 18px 16px 32px; }
+}
+.docs-hit-item.is-selected { border-color: var(--accent); background: var(--accent-soft); }
+.docs-helpful-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.docs-vote-stat { font-size: 0.72rem; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent-fg); font-variant-numeric: tabular-nums; }
+.js-doc-vote.is-voted { border-color: var(--accent); color: var(--accent-fg); background: var(--accent-soft); }
+@media print {
+  .topbar, .site-footer, .docs-sidebar, .docs-toc-rail, .docs-resizer, .docs-mobile-bar,
+  .docs-read-progress, .docs-meta-actions, .docs-helpful, .docs-pager, .docs-shot-actions, .docs-h-anchor { display: none !important; }
+  .docs-shell { display: block !important; height: auto !important; border: 0 !important; box-shadow: none !important; overflow: visible !important; }
+  .docs-main, .docs-article-scroll { height: auto !important; overflow: visible !important; padding: 0 !important; }
+  .docs-prose { color: #111 !important; }
 }
