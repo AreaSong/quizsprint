@@ -14,6 +14,7 @@ import { iconSvg } from "../../ui/icons.js";
 import { renderSegmentedHtml, renderSwitchHtml } from "../../ui/index.js";
 
 const CLEAR_STREAKS = [[1, "连对 1 次"], [2, "连对 2 次"], [3, "连对 3 次"]];
+const STRATEGY_OPTS = [["default", "默认顺序"], ["unansweredFirst", "未做优先"], ["wrongFirst", "错题优先"]];
 const DENSITY_OPTS = [["compact", "紧凑"], ["normal", "标准"], ["relaxed", "宽松"]];
 
 const getAppearanceSummaryText = (s) => {
@@ -27,9 +28,10 @@ const getAppearanceSummaryText = (s) => {
 export const renderPrefsTabHtml = () => {
   const s = getGlobalSettings();
   const streak = [1, 2, 3].includes(Number(s.wrongClearStreak)) ? Number(s.wrongClearStreak) : 1;
+  const strategy = STRATEGY_OPTS.some(([k]) => k === s.strategy) ? s.strategy : "default";
   return `
     <div class="acct-section">
-      <span class="acct-group-lbl">${iconSvg("trophy", 14)}<span>每日目标与错题机制（云端同步）</span></span>
+      <span class="acct-group-lbl">${iconSvg("trophy", 14)}<span>目标、出题与错题机制（云端同步）</span></span>
       <div class="acct-row" id="acct-goal-row">
         <div class="acct-row-text">
           <strong>每日学习目标</strong>
@@ -46,6 +48,16 @@ export const renderPrefsTabHtml = () => {
       </div>
       <div class="acct-row">
         <div class="acct-row-text">
+          <strong>默认出题策略</strong>
+          <span class="muted-text">进入顺序刷题时的默认排题优先级，与刷题页工具栏实时双向同步。</span>
+        </div>
+        ${renderSegmentedHtml({
+          items: STRATEGY_OPTS.map(([k, lbl]) => ({ value: k, label: lbl })),
+          activeValue: strategy, dataAttr: "prac-strategy", ariaLabel: "默认出题策略"
+        })}
+      </div>
+      <div class="acct-row">
+        <div class="acct-row-text">
           <strong>错题自动移出规则</strong>
           <span class="muted-text">在刷题或错题复习中连续答对达到指定次数后，自动移出错题本。</span>
         </div>
@@ -54,10 +66,26 @@ export const renderPrefsTabHtml = () => {
           activeValue: String(streak), dataAttr: "clear-streak", ariaLabel: "错题移出阈值"
         })}
       </div>
+      ${renderSwitchHtml({
+        id: "acct-show-analysis",
+        label: "自动展开答案解析",
+        desc: "作答提交或背题模式下自动展示题目详细解析与知识点提示。",
+        checked: s.showAnalysis !== false,
+        variant: "row",
+        className: "acct-pref-row"
+      })}
+      ${renderSwitchHtml({
+        id: "acct-immersive",
+        label: "默认进入沉浸专注模式",
+        desc: "打开在线刷题时自动收起左右侧栏，提供无干扰大屏做题视野。",
+        checked: Boolean(s.immersive),
+        variant: "row",
+        className: "acct-pref-row"
+      })}
     </div>
 
     <div class="acct-section">
-      <span class="acct-group-lbl">${iconSvg("sliders", 14)}<span>刷题交互习惯</span></span>
+      <span class="acct-group-lbl">${iconSvg("sliders", 14)}<span>刷题与背题交互习惯</span></span>
       ${renderSwitchHtml({
         id: "acct-auto-next",
         label: "答对自动切换下一题",
@@ -79,6 +107,22 @@ export const renderPrefsTabHtml = () => {
         label: "默认进入背题模式",
         desc: "打开题库练习时自动直接显示参考答案与解析，适合考前速记冲刺。",
         checked: Boolean(s.reciteMode),
+        variant: "row",
+        className: "acct-pref-row"
+      })}
+      ${renderSwitchHtml({
+        id: "acct-recite-mask",
+        label: "背题遮罩自测（Space 翻卡）",
+        desc: "背题模式下默认模糊遮住正确答案，先回忆再按空格键揭晓检验。",
+        checked: Boolean(s.reciteMask),
+        variant: "row",
+        className: "acct-pref-row"
+      })}
+      ${renderSwitchHtml({
+        id: "acct-notes-open",
+        label: "刷题页右侧笔记栏默认展开",
+        desc: "宽屏刷题时自动展开右侧个人笔记与 AI 助教面板，方便随手记思路。",
+        checked: s.notesCollapsed === false,
         variant: "row",
         className: "acct-pref-row"
       })}
@@ -154,6 +198,15 @@ export const bindPrefsTab = (container, _ctx, signal, preloadedGoal, onGoalSaved
   container.querySelector("#acct-auto-next")?.addEventListener("change", (e) => patchSetting({ autoNext: Boolean(e.target.checked) }, e.target.checked ? "已开启答对自动下一题" : "已关闭答对自动下一题"), { signal });
   container.querySelector("#acct-shuffle-opts")?.addEventListener("change", (e) => patchSetting({ shuffleOptions: Boolean(e.target.checked) }, e.target.checked ? "已开启默认乱序选项" : "已关闭默认乱序选项"), { signal });
   container.querySelector("#acct-recite-mode")?.addEventListener("change", (e) => patchSetting({ reciteMode: Boolean(e.target.checked) }, e.target.checked ? "已设为默认进入背题模式" : "已关闭默认背题模式"), { signal });
+  container.querySelector("#acct-recite-mask")?.addEventListener("change", (e) => patchSetting({ reciteMask: Boolean(e.target.checked) }, e.target.checked ? "已开启背题遮罩自测" : "已关闭背题遮罩自测"), { signal });
+  container.querySelector("#acct-show-analysis")?.addEventListener("change", (e) => patchSetting({ showAnalysis: Boolean(e.target.checked) }, e.target.checked ? "已开启自动展开解析" : "已关闭自动展开解析"), { signal });
+  container.querySelector("#acct-immersive")?.addEventListener("change", (e) => patchSetting({ immersive: Boolean(e.target.checked) }, e.target.checked ? "已设为默认沉浸专注模式" : "已关闭默认沉浸模式"), { signal });
+  container.querySelector("#acct-notes-open")?.addEventListener("change", (e) => patchSetting({ notesCollapsed: !e.target.checked }, e.target.checked ? "已设为默认展开右侧笔记栏" : "已设为默认折叠右侧笔记栏"), { signal });
+  container.querySelectorAll("[data-prac-strategy]").forEach((btn) => btn.addEventListener("click", () => {
+    const val = btn.dataset.pracStrategy || "default";
+    container.querySelectorAll("[data-prac-strategy]").forEach((b) => b.classList.toggle("is-active", b === btn));
+    patchSetting({ strategy: val }, `默认出题策略已切换为「${btn.textContent}」`);
+  }, { signal }));
   container.querySelectorAll("[data-clear-streak]").forEach((btn) => btn.addEventListener("click", () => {
     const val = Number(btn.dataset.clearStreak) || 1;
     container.querySelectorAll("[data-clear-streak]").forEach((b) => b.classList.toggle("is-active", b === btn));
