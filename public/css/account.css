@@ -222,7 +222,8 @@
 .acct-sec-head .acct-group-lbl { padding: 0; background: transparent; border-bottom: 0; }
 .acct-section > .table-wrap,
 .acct-section > #acct-ses-slot,
-.acct-section > #acct-log-slot { padding: 10px 18px 14px; }
+.acct-section > #acct-log-slot,
+.acct-section > #acct-activity-slot { padding: 10px 18px 14px; }
 .acct-section > #acct-courses-slot:empty,
 .acct-section > #acct-perm-slot:empty { display: none; }
 .acct-section > .muted-text { padding: 12px 18px; margin: 0 !important; }

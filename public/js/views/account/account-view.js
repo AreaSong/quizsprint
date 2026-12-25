@@ -8,7 +8,8 @@ import { bindDataTab, bindFeedbackTab, bindIntegrationsTab, renderDataTabHtml, r
 import { bindIdentitySection, renderIdentitySectionHtml } from "./account-identity-card.js";
 import { bindAppearanceTab, bindPrefsTab, bindPrivacyTab, renderAppearanceTabHtml, renderPrefsTabHtml, renderPrivacyTabHtml } from "./account-prefs.js";
 import { bindAchievementsTab, renderAchievementsTabHtml } from "./account-profile-widgets.js";
-import { bindDevicesTab, bindSecurityTab, renderDevicesTabHtml, renderSecurityTabHtml } from "./account-security.js";
+import { bindDevicesTab, renderDevicesTabHtml } from "./account-devices.js";
+import { bindSecurityTab, renderSecurityTabHtml } from "./account-security.js";
 
 const ACCT_GROUPS = [
   {
