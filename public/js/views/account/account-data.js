@@ -1,24 +1,11 @@
-import {
-  apiRequest,
-  buildBankOptionsHtml,
-  clearApiCache,
-  clearLocalAiConfig,
-  escapeHtml,
-  getFeaturePolicy,
-  getLocalAiConfig,
-  replaceLocalBankCache,
-  saveGlobalSettings,
-  saveLocalAiConfig,
-  showToast
-} from "../../api.js";
+import { apiRequest, buildBankOptionsHtml, clearApiCache, escapeHtml, getCloudUser, getFeaturePolicy, replaceLocalBankCache, saveGlobalSettings, showToast } from "../../api.js";
 import { sessionRemovePrefix } from "../../core/storage.js";
 import { applyAppearance } from "../../features/appearance/appearance.js";
 import { syncUpdateRedDots } from "../../features/shell/update-notice.js";
 import { exportMyProgressJson, triggerImportMyProgress } from "../../features/shell/site-shell.js";
 import { renderSwitchHtml } from "../../ui/controls.js";
-import { bindModalBackdropClose, openConfirmDialog, openStaticModal } from "../../ui/dialog.js";
+import { bindModalBackdropClose, openConfirmDialog, openFormDialog, openStaticModal } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
-import { mountAccountApiKeysSection } from "./account-api-keys.js";
 
 const SHORTCUT_ITEMS = [
   ["← / →", "切换上一题 / 下一题"],
@@ -100,168 +87,6 @@ const openResetBankModal = async (modalEl, banks, ctx, signal) => {
   }, { signal: mc.signal });
 };
 
-const AI_PRESETS = [
-  { id: "deepseek", label: "DeepSeek", baseUrl: "https://api.deepseek.com", model: "deepseek-v4-pro" },
-  { id: "qwen", label: "通义千问", baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen4-max" },
-  { id: "zhipu", label: "智谱 GLM", baseUrl: "https://open.bigmodel.cn/api/paas/v4", model: "glm-5.4" },
-  { id: "kimi", label: "Kimi", baseUrl: "https://api.moonshot.cn/v1", model: "kimi-k3.1-pro" },
-  { id: "gemini", label: "Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "gemini-4-carbon" },
-  { id: "openai", label: "OpenAI", baseUrl: "https://api.openai.com/v1", model: "gpt-6.3-astra" },
-  { id: "ollama", label: "本地 Ollama", baseUrl: "http://127.0.0.1:11434/v1", model: "qwen3.8:27b" }
-];
-
-const parseBaseHost = (url) => {
-  try { return url ? new URL(url).host : ""; } catch { return ""; }
-};
-
-const formatAiState = (canAi, cfg) => {
-  const hasAi = Boolean(cfg?.apiKey);
-  const host = parseBaseHost(cfg?.baseUrl);
-  const modelsCount = Array.isArray(cfg?.models) ? cfg.models.length : 0;
-  if (!canAi) return { hasAi: false, tag: "组织已禁用", tagCls: "", model: "-", host: "-", modelsText: "-" };
-  if (hasAi) {
-    return {
-      hasAi: true, tag: "个人密钥已就绪", tagCls: "qs-tag--ok",
-      model: cfg.model || "未指定模型",
-      host: host || cfg.baseUrl || "未设置",
-      modelsText: modelsCount ? `已同步 ${modelsCount} 个模型` : "未拉取列表"
-    };
-  }
-  return { hasAi: false, tag: "未配置", tagCls: "", model: "-", host: "-", modelsText: "-" };
-};
-
-/** 独立子页「AI 与密钥」（#account?tab=integrations） */
-export const renderIntegrationsTabHtml = (ctx = {}) => {
-  const canAi = Boolean(ctx.isAdmin || getFeaturePolicy().allowUserAi !== false);
-  const ai = formatAiState(canAi, getLocalAiConfig());
-  return `
-    <div class="acct-section acct-section--first acct-span-full">
-      <div class="acct-sec-head">
-        <div>
-          <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-            <span class="acct-group-lbl">${iconSvg("sparkles", 14)}<span>个人 AI 助教配置</span></span>
-            <span id="acct-ai-tag" class="qs-tag ${ai.tagCls}">${escapeHtml(ai.tag)}</span>
-          </div>
-          <div class="muted-text" style="font-size:0.75rem;margin-top:2px;">API Key 仅保存在当前浏览器本地，支持 OpenAI 兼容接口，用于刷题解析、错因诊断与变式出题</div>
-        </div>
-        ${canAi ? `
-          <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-            <button type="button" id="acct-ai-test" class="qs-btn qs-btn--secondary qs-btn--sm" ${ai.hasAi ? "" : "hidden"}>测试连通</button>
-            <button type="button" id="acct-ai-clear" class="qs-btn qs-btn--sm acct-danger-btn" ${ai.hasAi ? "" : "hidden"}>清空密钥</button>
-            <button type="button" id="acct-ai" class="qs-btn qs-btn--primary qs-btn--sm">${ai.hasAi ? "编辑配置" : "配置个人 AI"}</button>
-          </div>
-        ` : ""}
-      </div>
-      <div id="acct-ai-metrics" class="acct-hero-strip" style="border-top:0;grid-template-columns:repeat(3,minmax(0,1fr));" ${ai.hasAi ? "" : "hidden"}>
-        <div class="acct-hero-chip">
-          <span class="acct-hero-chip-lbl">当前模型</span>
-          <strong class="acct-hero-chip-val" id="acct-ai-model">${escapeHtml(ai.model)}</strong>
-        </div>
-        <div class="acct-hero-chip">
-          <span class="acct-hero-chip-lbl">接口域名</span>
-          <strong class="acct-hero-chip-val" id="acct-ai-host">${escapeHtml(ai.host)}</strong>
-        </div>
-        <div class="acct-hero-chip">
-          <span class="acct-hero-chip-lbl">模型列表状态</span>
-          <strong class="acct-hero-chip-val" id="acct-ai-models">${escapeHtml(ai.modelsText)}</strong>
-        </div>
-      </div>
-      <div id="acct-ai-empty" class="acct-row" ${ai.hasAi ? "hidden" : ""}>
-        <div class="acct-row-text">
-          <strong>${canAi ? "尚未配置个人 AI 密钥" : "当前组织已关闭 AI 助教权限"}</strong>
-          <span class="muted-text">${canAi ? "点击下方任意服务商预设一键填入官方接口与最新推荐模型，再填写你的 API Key 即可使用。" : "如需启用刷题 AI 解析，请联系组织管理员在安全中心开启权限。"}</span>
-        </div>
-      </div>
-      ${canAi ? `
-        <div class="acct-row" style="border-top:1px solid color-mix(in srgb, var(--line) 65%, transparent);">
-          <div class="acct-row-text">
-            <strong>常用服务商一键预设</strong>
-            <span class="muted-text">点击自动预填对应官方 Base URL 与推荐模型 ID，并打开配置窗填写 API Key。</span>
-          </div>
-          <div class="acct-accent-row">
-            ${AI_PRESETS.map((p) => `<button type="button" class="acct-accent-pill js-ai-preset" data-preset="${escapeHtml(p.id)}" title="${escapeHtml(p.baseUrl)} · ${escapeHtml(p.model)}">${escapeHtml(p.label)}</button>`).join("")}
-          </div>
-        </div>
-      ` : ""}
-    </div>
-
-    <div class="acct-section acct-span-full" id="acct-pat-section" hidden></div>
-  `;
-};
-
-export const bindIntegrationsTab = (container, ctx, signal) => {
-  const canAi = Boolean(ctx.isAdmin || getFeaturePolicy().allowUserAi !== false);
-  const syncAiSummary = () => {
-    const ai = formatAiState(canAi, getLocalAiConfig());
-    const tagEl = container.querySelector("#acct-ai-tag");
-    const metricsEl = container.querySelector("#acct-ai-metrics");
-    const emptyEl = container.querySelector("#acct-ai-empty");
-    const modEl = container.querySelector("#acct-ai-model");
-    const hostEl = container.querySelector("#acct-ai-host");
-    const cntEl = container.querySelector("#acct-ai-models");
-    const testBtn = container.querySelector("#acct-ai-test");
-    const clearBtn = container.querySelector("#acct-ai-clear");
-    const editBtn = container.querySelector("#acct-ai");
-    if (tagEl) { tagEl.textContent = ai.tag; tagEl.className = `qs-tag ${ai.tagCls}`; }
-    if (metricsEl) metricsEl.hidden = !ai.hasAi;
-    if (emptyEl) emptyEl.hidden = ai.hasAi;
-    if (modEl) modEl.textContent = ai.model;
-    if (hostEl) hostEl.textContent = ai.host;
-    if (cntEl) cntEl.textContent = ai.modelsText;
-    if (testBtn) testBtn.hidden = !ai.hasAi;
-    if (clearBtn) clearBtn.hidden = !ai.hasAi;
-    if (editBtn) editBtn.textContent = ai.hasAi ? "编辑配置" : "配置个人 AI";
-  };
-  window.addEventListener("qs-ai-config-changed", syncAiSummary, { signal });
-  container.querySelector("#acct-ai")?.addEventListener("click", () => ctx.onOpenAi?.(), { signal });
-  container.querySelector("#acct-ai-test")?.addEventListener("click", async (e) => {
-    const cfg = getLocalAiConfig();
-    if (!cfg.apiKey) return showToast("请先配置个人 API Key", "bad");
-    const btn = e.currentTarget;
-    btn.disabled = true;
-    btn.textContent = "测试中...";
-    try {
-      const res = await apiRequest("/api/ai/models", {
-        method: "POST",
-        body: JSON.stringify({ aiConfig: { baseUrl: cfg.baseUrl, apiKey: cfg.apiKey } })
-      });
-      if (signal.aborted) return;
-      const models = res.models || [];
-      if (models.length) {
-        saveLocalAiConfig({ ...cfg, models });
-        window.dispatchEvent(new CustomEvent("qs-ai-config-changed"));
-      }
-      showToast(`连通正常，已拉取 ${models.length} 个可用模型`, "ok");
-    } catch (err) {
-      if (!signal.aborted) showToast(err.message || "AI 接口连通失败", "bad");
-    } finally {
-      if (!signal.aborted) { btn.disabled = false; btn.textContent = "测试连通"; }
-    }
-  }, { signal });
-  container.querySelector("#acct-ai-clear")?.addEventListener("click", async () => {
-    const ok = await openConfirmDialog({
-      title: "清空本地 AI 密钥",
-      message: "确定清除当前浏览器保存的个人 AI 接口地址与密钥吗？",
-      confirmText: "确认清空",
-      danger: true
-    });
-    if (!ok || signal.aborted) return;
-    clearLocalAiConfig();
-    window.dispatchEvent(new CustomEvent("qs-ai-config-changed"));
-    showToast("已清空本地 AI 密钥", "ok");
-  }, { signal });
-  container.querySelectorAll(".js-ai-preset").forEach((btn) => btn.addEventListener("click", () => {
-    const preset = AI_PRESETS.find((p) => p.id === btn.dataset.preset);
-    if (!preset) return;
-    const prev = getLocalAiConfig();
-    saveLocalAiConfig({ baseUrl: preset.baseUrl, apiKey: prev.apiKey || "", model: preset.model, models: [] });
-    window.dispatchEvent(new CustomEvent("qs-ai-config-changed"));
-    ctx.onOpenAi?.();
-    showToast(`已预填 ${preset.label}（${preset.model}），请填写 API Key 后保存`, "ok");
-  }, { signal }));
-  return mountAccountApiKeysSection(container, signal);
-};
-
 /** 独立子页「数据与维护」（#account?tab=data） */
 export const renderDataTabHtml = (ctx = {}) => {
   const policy = getFeaturePolicy();
@@ -273,6 +98,7 @@ export const renderDataTabHtml = (ctx = {}) => {
       ? "当前组织策略仅允许导出个人离线留档，已关闭学习进度导入。"
       : "导出文件自动附带本账号防篡改签名，仅支持本账号跨设备恢复，防止跨账号代导入。");
   const hasBanks = Boolean(ctx.banks?.length);
+  const isBuiltInAdmin = String(getCloudUser()?.username || "").toLowerCase() === "admin";
   return `
     <div class="acct-section acct-section--first acct-span-full">
       <div class="acct-hero-strip" style="border-top:0;">
@@ -371,6 +197,19 @@ export const renderDataTabHtml = (ctx = {}) => {
           <button type="button" id="acct-reset-prefs" class="qs-btn qs-btn--sm acct-danger-btn">恢复默认偏好</button>
         </div>
       </div>
+      <div class="acct-row">
+        <div class="acct-row-text">
+          <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+            <strong>注销我的账号</strong>
+            <span id="acct-deact-cool-tag" class="qs-tag ${isBuiltInAdmin ? "" : "qs-tag--warn"}">${isBuiltInAdmin ? "系统保护" : "7 天冷静期"}</span>
+            <span id="acct-deact-cd-tag" class="qs-tag" ${isBuiltInAdmin ? "hidden" : ""}>注销后 30 天重注册冷却</span>
+          </div>
+          <span id="acct-deact-desc" class="muted-text">${isBuiltInAdmin ? "系统初始超级管理员（admin）受永久保护，不可注销账号。" : "申请后立即退出所有设备并进入 7 天冷静期，期间重新登录可自动撤销；期满彻底清除个人数据，原用户名 30 天内不可重注册。"}</span>
+        </div>
+        <div class="acct-row-ctrl">
+          <button type="button" id="acct-deactivate" class="qs-btn qs-btn--sm acct-danger-btn" ${isBuiltInAdmin ? 'disabled title="系统初始超级管理员（admin）受永久保护，不可注销账号"' : ""}>申请注销账号</button>
+        </div>
+      </div>
     </div>
   `;
 };
@@ -440,6 +279,81 @@ export const bindDataTab = (container, ctx, signal) => {
     applyAppearance(false);
     syncUpdateRedDots();
     showToast("已恢复默认偏好设置并同步", "ok");
+  }, { signal });
+  let deactPolicy = { coolingDays: 7, cooldownDays: 30, canDeactivate: true, blockReason: "" };
+  const syncDeactPolicyUi = () => {
+    const coolTag = container.querySelector("#acct-deact-cool-tag");
+    const cdTag = container.querySelector("#acct-deact-cd-tag");
+    const descEl = container.querySelector("#acct-deact-desc");
+    const btn = container.querySelector("#acct-deactivate");
+    const { coolingDays, cooldownDays, canDeactivate, blockReason } = deactPolicy;
+    if (!canDeactivate) {
+      if (coolTag) { coolTag.textContent = "系统保护"; coolTag.className = "qs-tag"; }
+      if (cdTag) cdTag.hidden = true;
+      if (descEl) descEl.textContent = blockReason || "当前超级管理员账号受系统保护，不可自助注销。";
+      if (btn) { btn.disabled = true; btn.title = blockReason || "不可注销"; }
+      return;
+    }
+    if (btn) { btn.disabled = false; btn.title = ""; }
+    if (coolTag) {
+      coolTag.textContent = coolingDays > 0 ? `${coolingDays} 天冷静期` : "立即彻底注销";
+      coolTag.className = coolingDays > 0 ? "qs-tag qs-tag--warn" : "qs-tag qs-tag--bad";
+    }
+    if (cdTag) {
+      cdTag.hidden = cooldownDays <= 0;
+      cdTag.textContent = `注销后 ${cooldownDays} 天重注册冷却`;
+    }
+    if (descEl) {
+      const coolPart = coolingDays > 0
+        ? `申请后立即退出所有设备并进入 ${coolingDays} 天冷静期，期间重新登录可自动撤销；期满彻底清除个人数据`
+        : "提交后将立即永久清除全部个人数据且不可撤销";
+      const cdPart = cooldownDays > 0 ? `，原用户名 ${cooldownDays} 天内不可重注册` : "";
+      descEl.textContent = `${coolPart}${cdPart}。`;
+    }
+  };
+  apiRequest("/api/user/deactivation-policy", { fresh: true, signal }).then((res) => {
+    if (signal.aborted || !res) return;
+    deactPolicy = {
+      coolingDays: Number(res.coolingDays ?? 7),
+      cooldownDays: Number(res.cooldownDays ?? 30),
+      canDeactivate: res.canDeactivate !== false,
+      blockReason: String(res.blockReason || "")
+    };
+    syncDeactPolicyUi();
+  }).catch(() => {});
+
+  container.querySelector("#acct-deactivate")?.addEventListener("click", async () => {
+    const me = getCloudUser();
+    const hasPwd = me?.hasPassword !== false;
+    const { coolingDays, cooldownDays } = deactPolicy;
+    const desc = coolingDays > 0
+      ? `提交后将立即下线全部设备并隐藏排行榜，${coolingDays} 天内重新登录可自动撤销注销并完整保留数据；满 ${coolingDays} 天后系统将彻底清除全部个人数据${cooldownDays > 0 ? `，且原用户名 ${cooldownDays} 天内不可重新注册` : ""}。建议先点击「导出进度」留档。`
+      : `当前站点策略为立即注销，提交后将永久清除你的个人资料、刷题进度、错题/收藏/笔记、通行密钥与 API 密钥且无法撤销${cooldownDays > 0 ? `（原用户名 ${cooldownDays} 天内不可重新注册）` : ""}。建议先点击「导出进度」留档。`;
+    const form = await openFormDialog({
+      title: coolingDays > 0 ? `申请注销我的账号（${coolingDays} 天冷静期）` : "永久注销我的账号",
+      description: desc,
+      fields: [
+        hasPwd
+          ? { name: "password", label: "当前登录密码", type: "password", placeholder: "输入当前登录密码完成身份核验", required: true }
+          : { name: "confirmUsername", label: `确认用户名（请输入 ${me?.username || ""}）`, placeholder: me?.username || "", required: true },
+        { name: "confirmText", label: "二次防误操作确认（请输入：确认注销）", placeholder: "确认注销", required: true }
+      ],
+      submitText: coolingDays > 0 ? `确认进入 ${coolingDays} 天冷静期` : "确认永久注销",
+      danger: true
+    });
+    if (!form || signal.aborted) return;
+    if (String(form.confirmText || "").trim() !== "确认注销") return showToast("请准确输入「确认注销」", "bad");
+    try {
+      const res = await apiRequest("/api/user/deactivate", { method: "POST", body: JSON.stringify(form) });
+      if (signal.aborted) return;
+      clearApiCache();
+      sessionRemovePrefix("qs_");
+      showToast(res.msg || "注销申请已提交，7 天内重新登录可随时撤销", "ok");
+      await ctx.onAuthChanged?.();
+      ctx.onNavigate?.("home");
+    } catch (err) {
+      if (!signal.aborted) showToast(err.message || "账号注销申请失败", "bad");
+    }
   }, { signal });
 
   Promise.all([

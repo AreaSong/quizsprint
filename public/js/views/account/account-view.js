@@ -4,7 +4,8 @@ import { EGG_DEFINITIONS, getEggSnapshot } from "../../features/easter/easter-ca
 import { renderAvatarCircle } from "../../features/shell/site-shell.js";
 import { iconSvg } from "../../ui/icons.js";
 import { openFormDialog, renderEmptyStateHtml, renderPaneHtml, triggerOneShotAnimation } from "../../ui/index.js";
-import { bindDataTab, bindIntegrationsTab, renderDataTabHtml, renderIntegrationsTabHtml } from "./account-data.js";
+import { bindDataTab, renderDataTabHtml } from "./account-data.js";
+import { bindIntegrationsTab, renderIntegrationsTabHtml } from "./account-integrations.js";
 import { bindFeedbackTab, renderFeedbackTabHtml } from "./account-feedback.js";
 import { bindIdentitySection, renderIdentitySectionHtml } from "./account-identity-card.js";
 import { bindAppearanceTab, bindPrefsTab, bindPrivacyTab, renderAppearanceTabHtml, renderPrefsTabHtml, renderPrivacyTabHtml } from "./account-prefs.js";

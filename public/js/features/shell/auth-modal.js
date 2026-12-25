@@ -133,10 +133,13 @@ export const initAuthModal = ({
       } else {
         const totpCode = document.getElementById("u-totp")?.value.trim() || "";
         try {
-          await apiRequest("/api/user/login", {
+          const loginRes = await apiRequest("/api/user/login", {
             method: "POST",
             body: JSON.stringify({ username, password, ...(totpCode ? { totpCode } : {}) })
           });
+          if (loginRes?.deactivationCancelled) {
+            showToast("欢迎回来！您的账号注销申请已自动撤销，数据完整保留", "ok");
+          }
         } catch (loginErr) {
           if (loginErr.data?.needTotp) {
             document.getElementById("u-totp-wrap").hidden = false;

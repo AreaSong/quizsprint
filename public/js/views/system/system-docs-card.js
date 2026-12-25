@@ -1,6 +1,6 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
-import { openConfirmDialog, renderEmptyStateHtml, renderSegmentedHtml } from "../../ui/index.js";
+import { openConfirmDialog, openImageLightbox, renderEmptyStateHtml, renderSegmentedHtml } from "../../ui/index.js";
 
 const STATUS_META = {
   unread: { label: "未读", cls: "qs-tag--warn" },
@@ -92,6 +92,7 @@ const buildDocFeedbackItemHtml = (item) => {
         <span class="muted-text sys-fb-time">${escapeHtml(formatShanghaiDateTime(item.createdAt))}</span>
       </div>
       <div class="sys-fb-body">${escapeHtml(item.content)}</div>
+      ${item.images?.length ? `<div class="row-gap" style="gap:6px;flex-wrap:wrap;margin-top:6px;">${item.images.map((u, i) => `<img src="${escapeHtml(u)}" alt="截图 ${i + 1}" class="js-doc-fb-zoom" data-url="${escapeHtml(u)}" style="width:74px;height:52px;object-fit:cover;border-radius:6px;border:1px solid var(--line);cursor:zoom-in;">`).join("")}</div>` : ""}
       ${item.adminReply ? `<div class="sys-fb-reply-box"><strong>已回复</strong>：${escapeHtml(item.adminReply)}</div>` : ""}
       <div class="sys-fb-actions">
         ${canReply ? `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-doc-fb-reply" data-id="${escapeHtml(item.id)}">${item.adminReply ? "修改回复" : "回复学员"}</button>` : ""}
@@ -218,7 +219,11 @@ export const bindDocsAdminView = (container, { filter, signal, onNavigateDoc, on
         showToast("已删除该条建议", "ok");
         onRefresh?.();
       } catch (err) { showToast(err.message || "删除失败", "bad"); }
+      return;
     }
+
+    const zoomImg = e.target.closest(".js-doc-fb-zoom");
+    if (zoomImg?.dataset.url) openImageLightbox(zoomImg.dataset.url, "文档反馈截图预览", { signal });
   }, { signal });
 
   root.addEventListener("submit", async (e) => {

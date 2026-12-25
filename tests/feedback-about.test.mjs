@@ -136,6 +136,24 @@ test("关于页简介配置、站内反馈留言、问题诊断一键上报与�
     assert.equal(guestBlocked.status, 401);
     const stuAllowed = await callSite("POST", "/api/feedback", { kind: "feedback", content: "登录后正常提交" }, { cookie: stuCookie });
     assert.equal(stuAllowed.status, 200);
+
+    // 8. 反馈截图上传（仅限登录用户 + 二进制魔数校验）与删除级联清理磁盘图片
+    const guestImgDeny = await callSite("POST", "/api/feedback/image", { dataUrl: "data:image/png;base64,iVBORw0KGgo=" });
+    assert.equal(guestImgDeny.status, 401);
+    const fakeImgDeny = await callSite("POST", "/api/feedback/image", { dataUrl: `data:image/png;base64,${Buffer.from("<svg>xss</svg>").toString("base64")}` }, { cookie: stuCookie });
+    assert.equal(fakeImgDeny.status, 400);
+    const png1x1 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==";
+    const upOk = await callSite("POST", "/api/feedback/image", { dataUrl: png1x1 }, { cookie: stuCookie });
+    assert.equal(upOk.status, 200);
+    assert.match(upOk.payload.file, /^fb_[a-f0-9]{12}\.png$/);
+    const fbWithImg = await callSite("POST", "/api/feedback", { kind: "bug", content: "附带截图测试", images: [upOk.payload.file] }, { cookie: stuCookie });
+    assert.equal(fbWithImg.status, 200);
+    assert.deepEqual(fbWithImg.payload.item.images, [upOk.payload.url]);
+    const assetDiskPath = path.join(tmpDir, "feedback-assets", upOk.payload.file);
+    assert.equal(fs.existsSync(assetDiskPath), true);
+    const delFb = await callSite("DELETE", `/api/admin/feedback/${fbWithImg.payload.item.id}`, {}, { admin: true });
+    assert.equal(delFb.status, 200);
+    assert.equal(fs.existsSync(assetDiskPath), false, "删除反馈后应级联清理对应磁盘截图");
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

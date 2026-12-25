@@ -1,6 +1,6 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
-import { attachSearchSuggest, createModalBackdrop, openConfirmDialog, renderDisclosureHtml, renderEmptyStateHtml, renderSegmentedHtml } from "../../ui/index.js";
+import { attachSearchSuggest, createModalBackdrop, openConfirmDialog, openImageLightbox, renderDisclosureHtml, renderEmptyStateHtml, renderSegmentedHtml } from "../../ui/index.js";
 
 const KIND_META = {
   diagnostics: { label: "问题诊断", cls: "qs-tag--bad" },
@@ -54,6 +54,7 @@ const buildRowHtml = (item) => {
         </span>
       </div>
       <div class="fb-inbox-msg">${escapeHtml(preview)}</div>
+      ${item.images?.length ? `<div class="row-gap" style="gap:6px;flex-wrap:wrap;margin-top:4px;">${item.images.map((u, i) => `<img src="${escapeHtml(u)}" alt="截图 ${i + 1}" class="js-fb-zoom-img" data-url="${escapeHtml(u)}" style="width:68px;height:48px;object-fit:cover;border-radius:6px;border:1px solid var(--line);cursor:zoom-in;">`).join("")}</div>` : ""}
       ${item.adminNote ? `<div class="muted-text" style="font-size:0.74rem;">内部备注：${escapeHtml(item.adminNote)}</div>` : ""}
       <div class="row-gap" style="justify-content:flex-end;gap:4px;">
         <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-fb-view" data-fb-id="${escapeHtml(item.id)}">${item.hasDiagnostics ? "查看诊断详情" : "查看详情"}</button>
@@ -167,6 +168,7 @@ const openFeedbackDetailModal = (item, { onSaved, onTraceRequestId }) => {
           ${item.ip ? `<span class="qs-tag">IP ${escapeHtml(item.ip)}</span>` : ""}
         </div>
         <div class="panel" style="padding:12px;background:var(--surface-soft);white-space:pre-wrap;word-break:break-word;font-size:0.85rem;line-height:1.68;">${escapeHtml(item.content || "")}</div>
+        ${item.images?.length ? `<div class="row-gap" style="gap:8px;flex-wrap:wrap;">${item.images.map((u, i) => `<img src="${escapeHtml(u)}" alt="截图 ${i + 1}" class="js-fb-zoom-img" data-url="${escapeHtml(u)}" style="width:110px;height:78px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;">`).join("")}</div>` : ""}
         ${buildDiagDetailHtml(item.diagnosticReport)}
         <div>
           <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:4px;margin-bottom:4px;">
@@ -198,6 +200,7 @@ const openFeedbackDetailModal = (item, { onSaved, onTraceRequestId }) => {
     onClose: () => ac.abort()
   });
   backdrop.querySelectorAll("[data-modal-close]").forEach((b) => b.addEventListener("click", close, { signal: ac.signal }));
+  backdrop.querySelectorAll(".js-fb-zoom-img").forEach((img) => img.addEventListener("click", () => openImageLightbox(img.dataset.url, "反馈截图预览", { signal: ac.signal }), { signal: ac.signal }));
   backdrop.querySelectorAll(".js-fb-qreply").forEach((b) => b.addEventListener("click", () => {
     const area = backdrop.querySelector("#fb-admin-reply");
     if (!area) return;
@@ -284,6 +287,7 @@ const openLocalDiagModal = (rep, filename, { onTraceRequestId }) => {
     onClose: () => ac.abort()
   });
   backdrop.querySelectorAll("[data-modal-close]").forEach((b) => b.addEventListener("click", close, { signal: ac.signal }));
+  backdrop.querySelectorAll(".js-fb-zoom-img").forEach((img) => img.addEventListener("click", () => openImageLightbox(img.dataset.url, "反馈截图预览", { signal: ac.signal }), { signal: ac.signal }));
   backdrop.querySelectorAll(".js-fb-trace-req").forEach((b) => b.addEventListener("click", () => {
     const rid = b.dataset.reqId;
     if (!rid) return;
@@ -384,7 +388,10 @@ export const bindFeedbackInboxCard = (container, { filter = {}, onFilter, onRefr
         await apiRequest(`/api/admin/feedback/${encodeURIComponent(delBtn.dataset.fbId)}`, { method: "DELETE", signal });
         if (!signal?.aborted) { showToast("已删除该条反馈", "ok"); await onRefresh?.(); }
       } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
+      return;
     }
+    const zoomImg = e.target.closest(".js-fb-zoom-img");
+    if (zoomImg?.dataset.url) openImageLightbox(zoomImg.dataset.url, "反馈截图预览", { signal });
   }, { signal });
 };
 

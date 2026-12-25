@@ -14,6 +14,7 @@ export const REG_MODE_LABELS = {
 };
 
 export const buildUsersSubbarActionsHtml = (isSuperAdmin = false) => `
+  ${isSuperAdmin ? '<button id="usr-deact-btn" type="button" class="qs-btn qs-btn--secondary qs-btn--sm" title="查看账号注销冷静期与历史注销台账（含重注册冷却期管理）">注销台账</button>' : ""}
   ${isSuperAdmin ? '<button id="usr-reset-avatars-btn" type="button" class="qs-btn qs-btn--secondary qs-btn--sm" title="将全站所有用户自定义头像恢复为默认主题色头像并清理旧文件">重置全员头像</button>' : ""}
   <button id="usr-batch-btn" type="button" class="qs-btn qs-btn--secondary qs-btn--sm">批量开号 / 花名册</button>
   <button id="usr-add-btn" type="button" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("plus", 14)}<span>新建账号</span></button>
@@ -205,6 +206,7 @@ export const buildUsersRowsHtml = (pageUsers, me, selectedIds, isSuperAdmin) => 
             ${u.totpEnabled ? '<span class="qs-tag qs-tag--ok">2FA</span>' : ""}
             ${buildAuthSummaryTagsHtml(u.authSummary)}
             ${u.mustChangePassword ? '<span class="qs-tag qs-tag--warn">待改密</span>' : ""}
+            ${u.deactivationScheduledAt ? `<span class="qs-tag qs-tag--warn" title="注销冷静期中，预计彻底注销：${escapeHtml(u.deactivationScheduledAt)}">待注销</span>` : ""}
             ${u.lockedUntil ? '<span class="qs-tag qs-tag--bad">已锁定</span>' : ""}
             ${u.disabled ? '<span class="qs-tag qs-tag--bad">已冻结</span>' : ""}
           </div>

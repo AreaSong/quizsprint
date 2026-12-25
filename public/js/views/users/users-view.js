@@ -11,6 +11,7 @@ import { attachSearchSuggest } from "../../ui/search-suggest.js";
 import { renderPaneHtml } from "../../ui/surfaces.js";
 import { mountOrgPanel } from "./org-panel.js";
 import { mountSecurityInvitesPanel } from "./security-invites-panel.js";
+import { openDeactivationsModal } from "./deactivations-modal.js";
 import { openUserHistoryModal } from "./user-history-modal.js";
 import { openBatchCreateUsersModal, renderAccountsReceiptModal } from "./users-batch-modal.js";
 import { bindResetAllAvatarsBtn, buildRegGateChipHtml, buildUsersRowsHtml, buildUsersShellHtml, buildUsersSubbarActionsHtml, openBatchSubjectsModal } from "./users-helpers.js";
@@ -356,6 +357,7 @@ export const renderUsersView = async (container, ctx) => {
     } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
   }, { signal });
 
+  actionHost.querySelector("#usr-deact-btn")?.addEventListener("click", () => openDeactivationsModal(signal), { signal });
   bindResetAllAvatarsBtn(actionHost, { onDone: async () => { await loadUsers(); if (!signal.aborted) renderListPart(); await ctx.onAuthChanged?.(); }, signal });
   actionHost.querySelector("#usr-batch-btn")?.addEventListener("click", () => openBatchCreateUsersModal({
     isSuperAdmin: isAdmin, orgUnits,
