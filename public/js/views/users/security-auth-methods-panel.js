@@ -128,6 +128,10 @@ const renderPanelHtml = (config, callbacks) => {
             <span>绑定域名 RP ID（留空自动跟随当前访问域名）</span>
             <input id="cfg-pk-rpid" value="${escapeHtml(pk.rpId || "")}" placeholder="如 quiz.example.com（多子域共享时填写）">
           </label>
+          <label class="auth-cfg-field">
+            <span>单账号最多绑定设备数（默认 3，填 0 表示解除限制）</span>
+            <input id="cfg-pk-max" type="number" min="0" max="20" value="${Number(pk.maxPerUser ?? 3)}">
+          </label>
         </div>
       </div>
 
@@ -153,7 +157,8 @@ const collectPayload = (container, clearedSecrets) => {
     passkey: {
       enabled: Boolean(container.querySelector("#cfg-pk-enabled")?.checked),
       rpName: container.querySelector("#cfg-pk-rpname")?.value.trim() || "QuizSprint",
-      rpId: container.querySelector("#cfg-pk-rpid")?.value.trim().toLowerCase() || ""
+      rpId: container.querySelector("#cfg-pk-rpid")?.value.trim().toLowerCase() || "",
+      maxPerUser: Math.max(0, Math.min(20, Math.trunc(Number(container.querySelector("#cfg-pk-max")?.value ?? 3) || 0)))
     },
     oauth
   };

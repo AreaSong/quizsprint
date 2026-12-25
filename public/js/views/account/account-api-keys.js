@@ -1,5 +1,6 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/dialog.js";
+import { iconSvg } from "../../ui/icons.js";
 
 /** 在个人中心「账号安全」渲染并绑定普通学员个人 API Key（PAT，受站点 allowUserApiKeys 开关控制） */
 export const mountAccountApiKeysSection = async (container, signal) => {
@@ -16,7 +17,7 @@ export const mountAccountApiKeysSection = async (container, signal) => {
     slot.innerHTML = `
       <div class="acct-sec-head">
         <div>
-          <span class="acct-group-lbl">个人 API 密钥（PAT · 仅限本人学习数据）</span>
+          <span class="acct-group-lbl">${iconSvg("key", 14)}<span>个人 API 密钥（PAT · 仅限本人学习数据）</span></span>
           <div class="muted-text" style="font-size:0.75rem;margin-top:2px;">用于 Obsidian / Anki / 个人脚本同步本人错题与笔记；严禁考场、刷学时或跨账号访问（每人最多 3 把，最长 90 天）。</div>
         </div>
         ${state.enabled ? '<button type="button" id="acct-pat-create" class="qs-btn qs-btn--secondary qs-btn--sm">+ 新建个人 Key</button>' : '<span class="qs-tag">站点已暂停新建</span>'}

@@ -3,6 +3,7 @@
  */
 import { apiRequest, clearApiCache, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
+import { iconSvg } from "../../ui/icons.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/index.js";
 
 const STATUS_TAG = {
@@ -17,7 +18,7 @@ export const renderIdentitySectionHtml = (user, ctx = {}) => {
   const canEditStu = Boolean(!stuNo || ctx.isAdmin);
   return `
     <div class="acct-section" id="acct-identity-section">
-      <span class="acct-group-lbl">身份与班级</span>
+      <span class="acct-group-lbl">${iconSvg("user", 14)}<span>身份与邀请码</span></span>
       <div class="acct-row">
         <div class="acct-row-text">
           <strong>加入班级 / 课程</strong>
@@ -31,15 +32,19 @@ export const renderIdentitySectionHtml = (user, ctx = {}) => {
         <div class="acct-row-text">
           <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
             <strong>学号 / 工号</strong>
-            ${stuNo ? `<code>${escapeHtml(stuNo)}</code>` : '<span class="muted-text" style="font-size:0.78rem;">选填（仅校内成绩核验需要）</span>'}
+            ${stuNo ? `<code>${escapeHtml(stuNo)}</code>` : '<span class="qs-tag">未绑定</span>'}
           </div>
+          <span class="muted-text">${stuNo ? (ctx.isAdmin ? "用于校内成绩核验与花名册匹配（管理员可直接修正）。" : "已绑定并锁定，用于校内考试成绩核验与花名册匹配。") : "选填；仅在需要参与校内成绩核验或花名册匹配时填写。"}</span>
         </div>
         <div class="acct-row-ctrl">
           ${canEditStu ? `<button type="button" id="acct-bind-stuno" class="qs-btn qs-btn--secondary qs-btn--sm">${stuNo ? "修改" : "绑定"}</button>` : '<span class="qs-tag qs-tag--ok">已锁定</span>'}
         </div>
       </div>
-      <div id="acct-courses-slot"></div>
       <div id="acct-perm-slot"></div>
+    </div>
+    <div class="acct-section" id="acct-org-section">
+      <span class="acct-group-lbl">${iconSvg("book", 14)}<span>班级与课程归属</span></span>
+      <div id="acct-courses-slot"><div class="muted-text" style="padding:14px 18px;font-size:0.8rem;">正在读取班级与课程归属...</div></div>
     </div>
   `;
 };
@@ -87,34 +92,50 @@ const renderPermissionItemsHtml = ({ incomingInvites = [], myApplications = [] }
   return parts.join("");
 };
 
-const renderCoursesSummaryHtml = ({ org = null, inheritedCourses = [], directCourses = [] }) => {
-  if (!org && !directCourses.length) return "";
-  return `
-    <div class="auth-bind-list" style="margin-top:8px;">
-      ${org ? `
-        <div class="auth-bind-item">
-          <div class="auth-bind-main">
-            <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-              <strong>当前所在组织 / 班级</strong>
-              <span class="qs-tag qs-tag--ok">${escapeHtml(org.pathLabel || org.name)}</span>
-            </div>
-            <span class="muted-text">${inheritedCourses.length ? `已自动继承 ${inheritedCourses.length} 门班级课程：${inheritedCourses.map((c) => escapeHtml(c.name)).join("、")}` : "当前班级未绑定专属课程包（全站公共课程正常可见）"}</span>
+const renderCoursesSummaryHtml = ({ org = null, inheritedCourses = [], directCourses = [] }, ctx = {}) => `
+  <div class="auth-bind-list">
+    ${org ? `
+      <div class="auth-bind-item">
+        <div class="auth-bind-main">
+          <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+            <strong>当前所在组织 / 班级</strong>
+            <span class="qs-tag qs-tag--ok">${escapeHtml(org.pathLabel || org.name)}</span>
           </div>
-          <button type="button" id="acct-leave-org" class="qs-btn qs-btn--danger-ghost qs-btn--sm">退出班级</button>
+          <span class="muted-text">${inheritedCourses.length ? `已自动继承 ${inheritedCourses.length} 门班级课程：${inheritedCourses.map((c) => escapeHtml(c.name)).join("、")}` : "当前班级未绑定专属课程包（全站公共课程正常可见）"}</span>
         </div>
-      ` : ""}
-      ${directCourses.length ? `
-        <div class="auth-bind-item">
-          <div class="auth-bind-main">
-            <strong>已自选加入 ${directCourses.length} 门课程</strong>
-            <span class="muted-text">课程进度查看、继续刷题与退课已统一收归至「我的学习 → 我的课程」。</span>
+        <button type="button" id="acct-leave-org" class="qs-btn qs-btn--danger-ghost qs-btn--sm">退出班级</button>
+      </div>
+    ` : `
+      <div class="auth-bind-item">
+        <div class="auth-bind-main">
+          <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+            <strong>当前所在组织 / 班级</strong>
+            <span class="qs-tag">${ctx.isAdmin ? "全站超级管理员" : "暂未加入班级"}</span>
           </div>
-          <button type="button" id="acct-go-my-courses" class="qs-btn qs-btn--ghost qs-btn--sm">去我的学习管理 →</button>
+          <span class="muted-text">${ctx.isAdmin ? "拥有全站课程、考务、组织架构与系统运维管理权限。" : "凭班级邀请码加入后可自动继承班级专属课程包并参与班级考场。"}</span>
         </div>
-      ` : ""}
-    </div>
-  `;
-};
+        ${ctx.isAdmin ? '<button type="button" id="acct-go-admin" class="qs-btn qs-btn--ghost qs-btn--sm">前往后台 →</button>' : '<button type="button" id="acct-join-org-shortcut" class="qs-btn qs-btn--secondary qs-btn--sm">加入班级</button>'}
+      </div>
+    `}
+    ${directCourses.length ? `
+      <div class="auth-bind-item">
+        <div class="auth-bind-main">
+          <strong>已自选加入 ${directCourses.length} 门课程</strong>
+          <span class="muted-text">课程进度查看、继续刷题与退课已统一收归至「我的学习 → 我的课程」。</span>
+        </div>
+        <button type="button" id="acct-go-my-courses" class="qs-btn qs-btn--ghost qs-btn--sm">去我的学习管理 →</button>
+      </div>
+    ` : `
+      <div class="auth-bind-item">
+        <div class="auth-bind-main">
+          <strong>自选课程</strong>
+          <span class="muted-text">尚未自选公开课程，可前往题库广场按学院与专业自由加入。</span>
+        </div>
+        <button type="button" id="acct-go-banks" class="qs-btn qs-btn--ghost qs-btn--sm">逛题库广场 →</button>
+      </div>
+    `}
+  </div>
+`;
 
 export const bindIdentitySection = (container, user, ctx, signal) => {
   const permSlot = container.querySelector("#acct-perm-slot");
@@ -125,7 +146,9 @@ export const bindIdentitySection = (container, user, ctx, signal) => {
     try {
       const res = await apiRequest("/api/user/courses", { fresh: true });
       if (signal.aborted) return;
-      coursesSlot.innerHTML = renderCoursesSummaryHtml(res);
+      coursesSlot.innerHTML = renderCoursesSummaryHtml(res, ctx);
+      coursesSlot.querySelector("#acct-go-admin")?.addEventListener("click", () => ctx.onNavigate?.("manage", {}), { signal });
+      coursesSlot.querySelector("#acct-join-org-shortcut")?.addEventListener("click", () => container.querySelector("#acct-redeem-invite")?.click(), { signal });
       coursesSlot.querySelector("#acct-leave-org")?.addEventListener("click", async () => {
         const ok = await openConfirmDialog({
           title: "退出当前班级",
@@ -144,6 +167,9 @@ export const bindIdentitySection = (container, user, ctx, signal) => {
       }, { signal });
       coursesSlot.querySelector("#acct-go-my-courses")?.addEventListener("click", () => {
         ctx.onNavigate?.("learning", { tab: "courses" });
+      }, { signal });
+      coursesSlot.querySelector("#acct-go-banks")?.addEventListener("click", () => {
+        ctx.onNavigate?.("banks", {});
       }, { signal });
     } catch { /* ignore */ }
   };

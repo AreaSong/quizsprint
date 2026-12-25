@@ -7,14 +7,14 @@ import {
   saveGlobalSettings,
   showToast
 } from "../../api.js";
-import { resolveEffectiveTheme } from "../../features/appearance/appearance.js";
-import { findThemeMeta, FONT_SCALES } from "../../features/appearance/theme-presets.js";
-import { getEggSnapshot, openEasterCatalogModal } from "../../features/easter/easter-catalog.js";
+import { applyAppearance, resolveEffectiveTheme } from "../../features/appearance/appearance.js";
+import { findThemeMeta, FONT_SCALES, THEME_OPTIONS } from "../../features/appearance/theme-presets.js";
 import { syncUpdateRedDots } from "../../features/shell/update-notice.js";
+import { iconSvg } from "../../ui/icons.js";
 import { renderSegmentedHtml, renderSwitchHtml } from "../../ui/index.js";
 
-const EGG_MODES = [["full", "完整"], ["visual", "静默"], ["off", "关闭"]];
 const CLEAR_STREAKS = [[1, "连对 1 次"], [2, "连对 2 次"], [3, "连对 3 次"]];
+const DENSITY_OPTS = [["compact", "紧凑"], ["normal", "标准"], ["relaxed", "宽松"]];
 
 const getAppearanceSummaryText = (s) => {
   const effMeta = findThemeMeta(resolveEffectiveTheme(s.theme));
@@ -23,17 +23,13 @@ const getAppearanceSummaryText = (s) => {
   return `当前主题：${themeText} ｜ 字号：${fontLabel}`;
 };
 
-export const renderPrefsTabHtml = (user, ctx = {}) => {
+/** 独立子页「刷题偏好」（#account?tab=prefs） */
+export const renderPrefsTabHtml = () => {
   const s = getGlobalSettings();
-  const snap = getEggSnapshot();
-  const rank = snap.collector;
-  const canHideRank = Boolean(ctx.isAdmin || getFeaturePolicy().allowUserHideLeaderboard !== false);
   const streak = [1, 2, 3].includes(Number(s.wrongClearStreak)) ? Number(s.wrongClearStreak) : 1;
-  const eggMode = EGG_MODES.some(([k]) => k === s.eggMode) ? s.eggMode : "full";
-
   return `
     <div class="acct-section">
-      <span class="acct-group-lbl">刷题节奏与目标（云端同步）</span>
+      <span class="acct-group-lbl">${iconSvg("trophy", 14)}<span>每日目标与错题机制（云端同步）</span></span>
       <div class="acct-row" id="acct-goal-row">
         <div class="acct-row-text">
           <strong>每日学习目标</strong>
@@ -48,6 +44,20 @@ export const renderPrefsTabHtml = (user, ctx = {}) => {
           ${renderSwitchHtml({ id: "acct-goal-enabled", title: "启用或关闭每日学习目标", variant: "inline" })}
         </div>
       </div>
+      <div class="acct-row">
+        <div class="acct-row-text">
+          <strong>错题自动移出规则</strong>
+          <span class="muted-text">在刷题或错题复习中连续答对达到指定次数后，自动移出错题本。</span>
+        </div>
+        ${renderSegmentedHtml({
+          items: CLEAR_STREAKS.map(([n, lbl]) => ({ value: String(n), label: lbl })),
+          activeValue: String(streak), dataAttr: "clear-streak", ariaLabel: "错题移出阈值"
+        })}
+      </div>
+    </div>
+
+    <div class="acct-section">
+      <span class="acct-group-lbl">${iconSvg("sliders", 14)}<span>刷题交互习惯</span></span>
       ${renderSwitchHtml({
         id: "acct-auto-next",
         label: "答对自动切换下一题",
@@ -64,71 +74,14 @@ export const renderPrefsTabHtml = (user, ctx = {}) => {
         variant: "row",
         className: "acct-pref-row"
       })}
-      <div class="acct-row">
-        <div class="acct-row-text">
-          <strong>错题自动移出规则</strong>
-          <span class="muted-text">在刷题或错题复习中连续答对达到指定次数后，自动移出错题本。</span>
-        </div>
-        ${renderSegmentedHtml({
-          items: CLEAR_STREAKS.map(([n, lbl]) => ({ value: String(n), label: lbl })),
-          activeValue: String(streak), dataAttr: "clear-streak", ariaLabel: "错题移出阈值"
-        })}
-      </div>
-    </div>
-
-    <div class="acct-section">
-      <span class="acct-group-lbl">外观、通知与隐私</span>
-      <div class="acct-row">
-        <div class="acct-row-text">
-          <strong>界面外观与主题</strong>
-          <span class="muted-text" id="acct-appearance-desc">${escapeHtml(getAppearanceSummaryText(s))}</span>
-        </div>
-        <div class="acct-row-ctrl">
-          <button type="button" id="acct-open-appearance" class="qs-btn qs-btn--secondary qs-btn--sm">调整外观</button>
-        </div>
-      </div>
       ${renderSwitchHtml({
-        id: "acct-update-dot",
-        label: "系统更新红点提示",
-        desc: "默认关闭；开启后，有新版本或题库更新时在页脚版本号旁显示红点提醒。",
-        checked: Boolean(s.showUpdateDot),
+        id: "acct-recite-mode",
+        label: "默认进入背题模式",
+        desc: "打开题库练习时自动直接显示参考答案与解析，适合考前速记冲刺。",
+        checked: Boolean(s.reciteMode),
         variant: "row",
         className: "acct-pref-row"
       })}
-      ${renderSwitchHtml({
-        id: "acct-auto-updates",
-        label: "有版本或题目更新时自动弹出提示",
-        desc: "默认关闭；开启后，有新版本或题库更新时自动弹出更新公告。",
-        checked: Boolean(s.autoPopupUpdates),
-        variant: "row",
-        className: "acct-pref-row"
-      })}
-      ${renderSwitchHtml({
-        id: "acct-hide",
-        label: "排行榜隐藏我的姓名",
-        renderLabel: (lbl) => `<span class="row-gap" style="gap:6px;"><span>${escapeHtml(lbl)}</span>${canHideRank ? "" : '<span class="qs-tag">组织要求实名</span>'}</span>`,
-        desc: canHideRank ? "开启后他人看到的为匿名代号，你自己的视角仍显示真名。" : "当前组织策略已要求排行榜实名展示，无法隐藏姓名。",
-        checked: Boolean(user.hideLeaderboard),
-        disabled: !canHideRank,
-        variant: "row",
-        className: "acct-pref-row"
-      })}
-      <div class="acct-row">
-        <div class="acct-row-text">
-          <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
-            <strong>彩蛋氛围模式</strong>
-            <span class="egg-rank-pill is-${escapeHtml(rank.tier)}">${escapeHtml(rank.icon)} ${escapeHtml(rank.label)} · ${snap.unlockedCount}/${snap.totalCount}</span>
-          </div>
-          <span class="muted-text">完整（连击音效 + 动效）/ 静默（仅提示无音效）/ 关闭（不触发彩蛋）。</span>
-        </div>
-        <div class="acct-row-ctrl">
-          ${renderSegmentedHtml({
-            items: EGG_MODES.map(([k, lbl]) => ({ value: k, label: lbl })),
-            activeValue: eggMode, dataAttr: "egg-mode", ariaLabel: "彩蛋氛围模式"
-          })}
-          <button type="button" id="acct-open-eggs" class="qs-btn qs-btn--ghost qs-btn--sm">图鉴</button>
-        </div>
-      </div>
     </div>
   `;
 };
@@ -196,15 +149,167 @@ const hydrateDailyGoal = async (container, signal, preloadedGoal, onGoalSaved) =
   saveBtn?.addEventListener("click", () => saveGoal("每日学习目标已保存"), { signal });
 };
 
-export const bindPrefsTab = (container, ctx, signal, preloadedGoal, onGoalSaved) => {
-  const patchSetting = (patch, msg) => {
-    saveGlobalSettings({ ...getGlobalSettings(), ...patch });
-    if (msg) showToast(msg, "ok");
-  };
-  container.querySelector("#acct-open-eggs")?.addEventListener("click", openEasterCatalogModal, { signal });
-  container.querySelector("#acct-open-appearance")?.addEventListener("click", (e) => { e.stopPropagation(); ctx.onToggleTheme?.(); }, { signal });
+export const bindPrefsTab = (container, _ctx, signal, preloadedGoal, onGoalSaved) => {
+  const patchSetting = (patch, msg) => { saveGlobalSettings({ ...getGlobalSettings(), ...patch }); if (msg) showToast(msg, "ok"); };
   container.querySelector("#acct-auto-next")?.addEventListener("change", (e) => patchSetting({ autoNext: Boolean(e.target.checked) }, e.target.checked ? "已开启答对自动下一题" : "已关闭答对自动下一题"), { signal });
   container.querySelector("#acct-shuffle-opts")?.addEventListener("change", (e) => patchSetting({ shuffleOptions: Boolean(e.target.checked) }, e.target.checked ? "已开启默认乱序选项" : "已关闭默认乱序选项"), { signal });
+  container.querySelector("#acct-recite-mode")?.addEventListener("change", (e) => patchSetting({ reciteMode: Boolean(e.target.checked) }, e.target.checked ? "已设为默认进入背题模式" : "已关闭默认背题模式"), { signal });
+  container.querySelectorAll("[data-clear-streak]").forEach((btn) => btn.addEventListener("click", () => {
+    const val = Number(btn.dataset.clearStreak) || 1;
+    container.querySelectorAll("[data-clear-streak]").forEach((b) => b.classList.toggle("is-active", b === btn));
+    patchSetting({ wrongClearStreak: val }, `错题移出阈值已设为连对 ${val} 次`);
+  }, { signal }));
+  return hydrateDailyGoal(container, signal, preloadedGoal, onGoalSaved);
+};
+
+/** 独立子页「外观与显示」（#account?tab=appearance） */
+export const renderAppearanceTabHtml = () => {
+  const s = getGlobalSettings();
+  return `
+    <div class="acct-section acct-span-full">
+      <div class="acct-sec-head">
+        <span class="acct-group-lbl">${iconSvg("sparkles", 14)}<span>双色主题预设（一键切换）</span></span>
+        <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
+          <span class="acct-theme-dot" aria-hidden="true"></span>
+          <span class="muted-text" id="acct-appearance-desc" style="font-size:0.75rem;">${escapeHtml(getAppearanceSummaryText(s))}</span>
+          <button type="button" id="acct-theme-auto" class="qs-btn ${s.theme === "auto" ? "qs-btn--primary" : "qs-btn--ghost"} qs-btn--sm">跟随系统</button>
+          <button type="button" id="acct-open-appearance" class="qs-btn qs-btn--secondary qs-btn--sm">360° 调色盘 →</button>
+        </div>
+      </div>
+      <div class="acct-theme-grid">
+        ${THEME_OPTIONS.map((t) => `
+          <button type="button" class="acct-theme-card ${s.theme === t.id ? "is-active" : ""}" data-quick-theme="${t.id}">
+            <span class="acct-swatch-btn ${s.theme === t.id ? "is-active" : ""}" style="background:linear-gradient(135deg,${t.left} 50%,${t.right} 50%);"></span>
+            <span class="acct-badge-meta">
+              <strong class="acct-badge-name">${escapeHtml(t.label)}</strong>
+              <span class="acct-badge-desc">${escapeHtml(t.desc)}</span>
+            </span>
+          </button>
+        `).join("")}
+      </div>
+    </div>
+
+    <div class="acct-section">
+      <span class="acct-group-lbl">${iconSvg("sliders", 14)}<span>排版与密度</span></span>
+      <div class="acct-row">
+        <div class="acct-row-text"><strong>全局字号</strong><span class="muted-text">控制正文、选项与表格的基准字号。</span></div>
+        ${renderSegmentedHtml({ items: FONT_SCALES.map(([k, lbl]) => ({ value: k, label: lbl })), activeValue: s.fontScale || "normal", dataAttr: "font-scale", ariaLabel: "字号档位" })}
+      </div>
+      <div class="acct-row">
+        <div class="acct-row-text"><strong>界面密度</strong><span class="muted-text">控制卡片留白与行高节奏。</span></div>
+        ${renderSegmentedHtml({ items: DENSITY_OPTS.map(([k, lbl]) => ({ value: k, label: lbl })), activeValue: s.density || "normal", dataAttr: "ui-density", ariaLabel: "界面密度" })}
+      </div>
+    </div>
+
+    <div class="acct-section">
+      <span class="acct-group-lbl">${iconSvg("eye", 14)}<span>无障碍与动效</span></span>
+      ${renderSwitchHtml({
+        id: "acct-reduced-motion",
+        label: "精简动效（无障碍降级）",
+        desc: "减少页面切换与浮层过渡动画，适合偏爱极速响应或对动态敏感的用户。",
+        checked: Boolean(s.reducedMotion),
+        variant: "row",
+        className: "acct-pref-row"
+      })}
+    </div>
+  `;
+};
+
+export const bindAppearanceTab = (container, ctx, signal) => {
+  const patchSetting = (patch, msg) => { saveGlobalSettings({ ...getGlobalSettings(), ...patch }); applyAppearance(false); if (msg) showToast(msg, "ok"); };
+  container.querySelector("#acct-open-appearance")?.addEventListener("click", (e) => { e.stopPropagation(); ctx.onToggleTheme?.(); }, { signal });
+  const syncAutoBtn = (isAuto) => {
+    const ab = container.querySelector("#acct-theme-auto");
+    if (!ab) return;
+    ab.classList.toggle("qs-btn--primary", isAuto);
+    ab.classList.toggle("qs-btn--ghost", !isAuto);
+  };
+  container.querySelector("#acct-theme-auto")?.addEventListener("click", () => {
+    container.querySelectorAll("[data-quick-theme]").forEach((b) => { b.classList.remove("is-active"); b.querySelector(".acct-swatch-btn")?.classList.remove("is-active"); });
+    syncAutoBtn(true);
+    patchSetting({ theme: "auto", eyeCare: false }, "已设为跟随系统浅/深主题");
+  }, { signal });
+  container.querySelectorAll("[data-quick-theme]").forEach((btn) => btn.addEventListener("click", () => {
+    const id = btn.dataset.quickTheme || "bay";
+    syncAutoBtn(false);
+    container.querySelectorAll("[data-quick-theme]").forEach((b) => {
+      const on = b === btn;
+      b.classList.toggle("is-active", on);
+      b.querySelector(".acct-swatch-btn")?.classList.toggle("is-active", on);
+    });
+    patchSetting({ theme: id, eyeCare: id === "leaf" }, `主题已切换为「${findThemeMeta(id).label}」`);
+  }, { signal }));
+  container.querySelectorAll("[data-font-scale]").forEach((btn) => btn.addEventListener("click", () => {
+    container.querySelectorAll("[data-font-scale]").forEach((b) => b.classList.toggle("is-active", b === btn));
+    patchSetting({ fontScale: btn.dataset.fontScale || "normal" }, `字号已切换为「${btn.textContent}」`);
+  }, { signal }));
+  container.querySelectorAll("[data-ui-density]").forEach((btn) => btn.addEventListener("click", () => {
+    container.querySelectorAll("[data-ui-density]").forEach((b) => b.classList.toggle("is-active", b === btn));
+    patchSetting({ density: btn.dataset.uiDensity || "normal" }, `界面密度已切换为「${btn.textContent}」`);
+  }, { signal }));
+  container.querySelector("#acct-reduced-motion")?.addEventListener("change", (e) => {
+    const on = Boolean(e.target.checked);
+    patchSetting({ reducedMotion: on }, on ? "已开启精简动效" : "已恢复标准微动效");
+  }, { signal });
+  window.addEventListener("qs-settings-saved", () => {
+    const el = container.querySelector("#acct-appearance-desc");
+    if (el) el.textContent = getAppearanceSummaryText(getGlobalSettings());
+  }, { signal });
+};
+
+/** 独立子页「通知与隐私」（#account?tab=privacy） */
+export const renderPrivacyTabHtml = (user, ctx = {}) => {
+  const s = getGlobalSettings();
+  const canHideRank = Boolean(ctx.isAdmin || getFeaturePolicy().allowUserHideLeaderboard !== false);
+  return `
+    <div class="acct-section">
+      <span class="acct-group-lbl">${iconSvg("bell", 14)}<span>更新与站内提醒</span></span>
+      ${renderSwitchHtml({
+        id: "acct-update-dot",
+        label: "系统更新红点提示",
+        desc: "默认关闭；开启后，有新版本或题库更新时在页脚版本号旁显示红点提醒。",
+        checked: Boolean(s.showUpdateDot),
+        variant: "row",
+        className: "acct-pref-row"
+      })}
+      ${renderSwitchHtml({
+        id: "acct-auto-updates",
+        label: "有版本或题目更新时自动弹出提示",
+        desc: "默认关闭；开启后，有新版本或题库更新时自动弹出更新公告。",
+        checked: Boolean(s.autoPopupUpdates),
+        variant: "row",
+        className: "acct-pref-row"
+      })}
+    </div>
+
+    <div class="acct-section">
+      <span class="acct-group-lbl">${iconSvg("eyeOff", 14)}<span>排行榜与资料可见性</span></span>
+      ${renderSwitchHtml({
+        id: "acct-hide",
+        label: "排行榜隐藏我的姓名",
+        renderLabel: (lbl) => `<span class="row-gap" style="gap:6px;"><span>${escapeHtml(lbl)}</span>${canHideRank ? "" : '<span class="qs-tag">组织要求实名</span>'}</span>`,
+        desc: canHideRank ? "开启后他人看到的为匿名代号，你自己的视角仍显示真名。" : "当前组织策略已要求排行榜实名展示，无法隐藏姓名。",
+        checked: Boolean(user.hideLeaderboard),
+        disabled: !canHideRank,
+        variant: "row",
+        className: "acct-pref-row"
+      })}
+      <div class="acct-row">
+        <div class="acct-row-text">
+          <strong>隐私政策与数据主权</strong>
+          <span class="muted-text">查阅《隐私政策》《用户协议》与《法律声明》，了解个人数据导出、更正与删除权利。</span>
+        </div>
+        <div class="acct-row-ctrl">
+          <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm js-go-legal" data-ltab="privacy">隐私政策</button>
+          <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-go-legal" data-ltab="terms">用户协议</button>
+        </div>
+      </div>
+    </div>
+  `;
+};
+
+export const bindPrivacyTab = (container, ctx, signal) => {
+  const patchSetting = (patch, msg) => { saveGlobalSettings({ ...getGlobalSettings(), ...patch }); if (msg) showToast(msg, "ok"); };
   container.querySelector("#acct-update-dot")?.addEventListener("change", (e) => {
     const on = Boolean(e.target.checked);
     patchSetting({ showUpdateDot: on }, on ? "已开启系统更新红点提示" : "已关闭系统更新红点提示");
@@ -217,26 +322,7 @@ export const bindPrefsTab = (container, ctx, signal, preloadedGoal, onGoalSaved)
       await apiRequest("/api/user/profile", { method: "PUT", body: JSON.stringify({ hideLeaderboard: next }) });
       await ctx.onAuthChanged?.();
       showToast(next ? "已在排行榜隐藏姓名" : "排行榜已恢复显示姓名", "ok");
-    } catch (err) {
-      e.target.checked = !next;
-      showToast(err.message, "bad");
-    }
+    } catch (err) { e.target.checked = !next; showToast(err.message, "bad"); }
   }, { signal });
-  container.querySelectorAll("[data-clear-streak]").forEach((btn) => btn.addEventListener("click", () => {
-    const val = Number(btn.dataset.clearStreak) || 1;
-    container.querySelectorAll("[data-clear-streak]").forEach((b) => b.classList.toggle("is-active", b === btn));
-    patchSetting({ wrongClearStreak: val }, `错题移出阈值已设为连对 ${val} 次`);
-  }, { signal }));
-  container.querySelectorAll("[data-egg-mode]").forEach((btn) => btn.addEventListener("click", () => {
-    const mode = btn.dataset.eggMode || "full";
-    container.querySelectorAll("[data-egg-mode]").forEach((b) => b.classList.toggle("is-active", b === btn));
-    patchSetting({ eggMode: mode }, `彩蛋氛围模式已切换为「${btn.textContent}」`);
-  }, { signal }));
-  window.addEventListener("qs-settings-saved", () => {
-    const cur = getGlobalSettings();
-    const el = container.querySelector("#acct-appearance-desc");
-    if (el) el.textContent = getAppearanceSummaryText(cur);
-  }, { signal });
-
-  return hydrateDailyGoal(container, signal, preloadedGoal, onGoalSaved);
+  container.querySelectorAll(".js-go-legal").forEach((b) => b.addEventListener("click", () => ctx.onNavigate?.("legal", { tab: b.dataset.ltab || "privacy" }), { signal }));
 };

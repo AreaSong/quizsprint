@@ -1,7 +1,7 @@
 import { apiRequest, escapeHtml, getFeaturePolicy, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
+import { iconSvg } from "../../ui/icons.js";
 import { openConfirmDialog, openFormDialog, renderQrCodeSvg, renderSegmentedHtml } from "../../ui/index.js";
-import { mountAccountApiKeysSection } from "./account-api-keys.js";
 import { mountAccountAuthMethodsSection } from "./account-auth-methods.js";
 
 const fmtShort = (ts) => (formatShanghaiDateTime(ts) || "").slice(0, 16) || "-";
@@ -40,9 +40,10 @@ export const renderSecurityTabHtml = (user, ctx = {}) => {
   const show2faRow = Boolean(ctx.isAdmin || policy.allowUser2fa);
   const hasPassword = user?.hasPassword !== false;
   return `
+    <div id="acct-sec-checkup" class="acct-checkup acct-span-full" hidden></div>
     <div id="acct-sec-alert" class="acct-sec-alert" hidden></div>
     <div class="acct-section acct-section--first">
-      <span class="acct-group-lbl">账号安全</span>
+      <span class="acct-group-lbl">${iconSvg("lock", 14)}<span>账号安全</span></span>
       <div class="acct-row">
         <div class="acct-row-text">
           <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
@@ -68,12 +69,17 @@ export const renderSecurityTabHtml = (user, ctx = {}) => {
       <div id="acct-2fa-setup-slot" hidden></div>
     </div>
     <div class="acct-section" id="acct-passkey-section"></div>
-    <div class="acct-section" id="acct-oauth-section"></div>
-    <div class="acct-section" id="acct-pat-section" hidden></div>
+    <div class="acct-section acct-span-full" id="acct-oauth-section"></div>
+  `;
+};
+
+/** 独立子页「设备与记录」（#account?tab=devices） */
+export const renderDevicesTabHtml = () => `
+    <div id="acct-sec-alert" class="acct-sec-alert" hidden></div>
     <div class="acct-section acct-span-full">
       <div class="acct-sec-head">
         <div>
-          <span class="acct-group-lbl">当前在线会话 <span id="acct-ses-count"></span></span>
+          <span class="acct-group-lbl">${iconSvg("layers", 14)}<span>当前在线会话 <span id="acct-ses-count"></span></span></span>
           <div class="muted-text" style="font-size:0.75rem;margin-top:2px;">发现陌生终端可立即强制下线</div>
         </div>
         <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
@@ -87,7 +93,7 @@ export const renderSecurityTabHtml = (user, ctx = {}) => {
     <div class="acct-section acct-span-full">
       <div class="acct-sec-head">
         <div>
-          <span class="acct-group-lbl">近期登录记录 <span id="acct-log-total"></span></span>
+          <span class="acct-group-lbl">${iconSvg("clock", 14)}<span>近期登录记录 <span id="acct-log-total"></span></span></span>
           <div class="muted-text" style="font-size:0.75rem;margin-top:2px;">保留最近 30 条登录轨迹（时间、状态、来源 IP 与终端环境）</div>
         </div>
         <div id="acct-log-filter-slot" hidden>
@@ -99,8 +105,16 @@ export const renderSecurityTabHtml = (user, ctx = {}) => {
       </div>
       <div id="acct-log-slot" class="muted-text" style="font-size:0.8125rem;">正在加载登录轨迹...</div>
     </div>
-  `;
-};
+    <div class="acct-section acct-span-full">
+      <div class="acct-sec-head">
+        <div>
+          <span class="acct-group-lbl">${iconSvg("copy", 14)}<span>我的数据导出与安全动态</span></span>
+          <div class="muted-text" style="font-size:0.75rem;margin-top:2px;">透明展示本账号最近 20 条数据导出与关键操作留痕（东八区时间）</div>
+        </div>
+      </div>
+      <div id="acct-activity-slot" class="muted-text" style="font-size:0.8125rem;">正在加载个人操作动态...</div>
+    </div>
+`;
 
 const renderSessionsTableHtml = (sessions) => `
   <div class="table-wrap">
@@ -167,7 +181,7 @@ const render2faSetupHtml = (res) => {
   `;
 };
 
-const bindUser2fa = async (container, signal) => {
+const bindUser2fa = async (container, signal, onChanged) => {
   const row = container.querySelector("#acct-2fa-row");
   const badge = container.querySelector("#acct-2fa-badge");
   const ctrl = container.querySelector("#acct-2fa-ctrl");
@@ -187,6 +201,7 @@ const bindUser2fa = async (container, signal) => {
         badge.textContent = enabled ? "已开启" : "未开启";
         badge.className = enabled ? "qs-tag qs-tag--ok" : "qs-tag";
       }
+      onChanged?.();
       if (!ctrl) return;
       ctrl.innerHTML = enabled
         ? '<button type="button" id="acct-2fa-disable" class="qs-btn qs-btn--danger-ghost qs-btn--sm">关闭 2FA</button>'
@@ -251,6 +266,40 @@ const bindUser2fa = async (container, signal) => {
 };
 
 export const bindSecurityTab = (container, _user, _ctx, signal) => {
+  const renderCheckup = () => {
+    const box = container.querySelector("#acct-sec-checkup");
+    if (!box) return;
+    const hasPwd = _user?.hasPassword !== false;
+    const has2fa = Boolean(container.querySelector("#acct-2fa-badge")?.classList.contains("qs-tag--ok") || _user?.totpEnabled);
+    const hasPk = Boolean(container.querySelector("#acct-passkey-section .js-pk-del"));
+    const checks = [
+      { ok: hasPwd, label: hasPwd ? "已设本地密码" : "未设本地密码", target: "#acct-pwd" },
+      { ok: has2fa, label: has2fa ? "2FA 已开启" : "未开启 2FA", target: "#acct-2fa-row" },
+      { ok: hasPk, label: hasPk ? "已绑通行密钥" : "未绑通行密钥", target: "#acct-passkey-section" }
+    ];
+    const done = checks.filter((c) => c.ok).length;
+    box.hidden = false;
+    box.innerHTML = `
+      <div class="row-gap" style="gap:8px;flex-wrap:wrap;">
+        <span class="acct-checkup-title">${iconSvg("lock", 14)} 账号安全体检</span>
+        <span class="qs-tag ${done === checks.length ? "qs-tag--ok" : (done >= 2 ? "qs-tag--warn" : "qs-tag--bad")}">${done}/${checks.length} 项就绪</span>
+      </div>
+      <div class="acct-checkup-items">
+        ${checks.map((c) => `<button type="button" class="acct-check-pill ${c.ok ? "is-ok" : "is-todo"}" data-sec-target="${c.target}">${c.ok ? "✓" : "!"} ${c.label}</button>`).join("")}
+      </div>
+    `;
+    box.querySelectorAll("[data-sec-target]").forEach((btn) => btn.addEventListener("click", () => {
+      container.querySelector(btn.dataset.secTarget)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, { signal }));
+  };
+  container.querySelector("#acct-pwd")?.addEventListener("click", () => openChangePwdDialog(_user, signal, async () => { await _ctx?.onAuthChanged?.(); }), { signal });
+  return Promise.all([
+    bindUser2fa(container, signal, renderCheckup),
+    mountAccountAuthMethodsSection(container, signal, renderCheckup)
+  ]).then(() => { if (!signal.aborted) renderCheckup(); });
+};
+
+export const bindDevicesTab = (container, _user, _ctx, signal) => {
   let cachedLogs = [];
   let logFilter = "all";
   let logsExpanded = false;
@@ -332,14 +381,10 @@ export const bindSecurityTab = (container, _user, _ctx, signal) => {
       renderSecurityAlert(sessions, cachedLogs);
       renderLogs();
     } catch (err) {
-      if (!signal.aborted) {
-        sesSlot.textContent = err.message || "加载失败";
-        logSlot.textContent = "";
-      }
+      if (!signal.aborted) { sesSlot.textContent = err.message || "加载失败"; logSlot.textContent = ""; }
     }
   };
 
-  container.querySelector("#acct-pwd")?.addEventListener("click", () => openChangePwdDialog(_user, signal, loadSecurityData), { signal });
   container.querySelector("#acct-sec-refresh")?.addEventListener("click", async () => {
     await loadSecurityData();
     if (!signal.aborted) showToast("已刷新设备与登录记录", "ok");
@@ -366,10 +411,25 @@ export const bindSecurityTab = (container, _user, _ctx, signal) => {
     renderLogs();
   }, { signal }));
 
-  return Promise.all([
-    loadSecurityData(),
-    bindUser2fa(container, signal),
-    mountAccountAuthMethodsSection(container, signal),
-    mountAccountApiKeysSection(container, signal)
-  ]);
+  const ACT_LABELS = {
+    "export.study_print": "打印/导出复习讲义 PDF", "export.study_md": "导出复习讲义 Markdown", "export.legal_pdf": "下载法务合规 PDF",
+    "export.docs_print": "打印/导出使用文档 PDF", "export.submissions_xlsx": "导出个人成绩单 Excel", "export.progress_json": "导出个人学习进度备份",
+    "export.bank_xlsx": "导出题库 Excel", "export.bank_json": "导出题库 JSON", "export.exam_xlsx": "导出考场成绩矩阵 Excel",
+    "export.exam_csv": "导出考场成绩单 CSV", "export.audit_csv": "导出操作审计日志 CSV",
+    "security.2fa_enable": "开启两步验证（2FA）", "security.2fa_disable": "关闭两步验证（2FA）",
+    "user.auth_unbind": "解绑登录验证方式", "session.revoke": "强制踢出在线设备"
+  };
+
+  const loadMyActivity = async () => {
+    const slot = container.querySelector("#acct-activity-slot");
+    if (!slot) return;
+    try {
+      const res = await apiRequest("/api/user/activity-logs?limit=20", { fresh: true, signal });
+      if (signal.aborted) return;
+      const list = res.logs || [];
+      slot.innerHTML = list.length ? `<div class="table-wrap"><table class="data-table acct-sec-table mobile-card-table" style="margin-top:0;"><thead><tr><th style="width:154px;">时间</th><th style="width:168px;">操作</th><th>对象与说明</th><th style="width:116px;">来源 IP</th></tr></thead><tbody>${list.map((it) => `<tr><td data-label="时间" class="muted-text" style="white-space:nowrap;">${escapeHtml(fmtFull(it.createdAt))}</td><td data-label="操作"><strong>${escapeHtml(ACT_LABELS[it.action] || it.action)}</strong></td><td data-label="对象与说明" class="muted-text">${escapeHtml([it.target, it.detail].filter(Boolean).join(" · ") || "-")}</td><td data-label="来源 IP"><code>${escapeHtml(it.ip || "-")}</code></td></tr>`).join("")}</tbody></table></div>` : '<div class="muted-text" style="padding:10px 0;">暂无敏感操作或数据导出记录。</div>';
+    } catch { if (!signal.aborted) slot.textContent = "加载个人操作动态失败"; }
+  };
+
+  return Promise.all([loadSecurityData(), loadMyActivity()]);
 };

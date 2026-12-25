@@ -8,6 +8,7 @@ import {
   runPasskeyRegister,
   startOAuthRedirect
 } from "../../features/shell/auth-methods-client.js";
+import { iconSvg } from "../../ui/icons.js";
 import { openConfirmDialog, openFormDialog } from "../../ui/index.js";
 
 const fmtShort = (ts) => (ts ? (formatShanghaiDateTime(ts) || "").slice(0, 16) : "尚未使用");
@@ -21,7 +22,12 @@ const defaultDeviceLabel = () => {
   return "本机通行密钥";
 };
 
-const renderPasskeysHtml = (passkeys, supported) => {
+const renderPasskeysHtml = (passkeys, supported, maxPerUser = 3) => {
+  const limit = Number.isFinite(Number(maxPerUser)) ? Number(maxPerUser) : 3;
+  const reached = limit > 0 && passkeys.length >= limit;
+  const quotaTag = limit > 0
+    ? `<span class="qs-tag ${reached ? "qs-tag--warn" : ""}">${passkeys.length} / ${limit} 台</span>`
+    : `<span class="qs-tag">${passkeys.length} 台（不限）</span>`;
   const listHtml = passkeys.length
     ? `<div class="auth-bind-list">${passkeys.map((k) => `
         <div class="auth-bind-item">
@@ -37,17 +43,20 @@ const renderPasskeysHtml = (passkeys, supported) => {
       `).join("")}</div>`
     : `<div class="muted-text" style="font-size:0.8125rem;margin-top:6px;">尚未绑定通行密钥；绑定后可直接使用指纹、面容或安全密钥一键免密登录。</div>`;
 
-  const tipHtml = supported
-    ? ""
-    : `<div class="muted-text" style="font-size:0.75rem;margin-top:6px;">当前环境不支持通行密钥（需现代浏览器且使用 HTTPS 或 localhost 访问）。</div>`;
+  const tipHtml = !supported
+    ? `<div class="muted-text" style="font-size:0.75rem;margin-top:6px;">当前环境不支持通行密钥（需现代浏览器且使用 HTTPS 或 localhost 访问）。</div>`
+    : (reached ? `<div class="muted-text" style="font-size:0.75rem;padding:8px 18px 12px;">已达当前上限（最多 ${limit} 台设备）；如需绑定新设备，请先删除旧设备或联系管理员在安全中心解除限制。</div>` : "");
 
   return `
     <div class="acct-sec-head">
       <div>
-        <span class="acct-group-lbl">通行密钥（Passkey / 生物识别）</span>
-        <div class="muted-text" style="font-size:0.75rem;margin-top:2px;">支持多设备绑定，验证通过后自动免输用户名、密码与 2FA 动态码</div>
+        <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+          <span class="acct-group-lbl">${iconSvg("key", 14)}<span>通行密钥（Passkey / 生物识别）</span></span>
+          ${quotaTag}
+        </div>
+        <div class="muted-text" style="font-size:0.75rem;margin-top:2px;">${limit > 0 ? `默认最多绑定 ${limit} 台设备` : "管理员已解除数量限制"}，验证通过后自动免输用户名、密码与 2FA 动态码</div>
       </div>
-      <button type="button" id="acct-pk-add" class="qs-btn qs-btn--secondary qs-btn--sm" ${supported ? "" : "disabled"}>添加通行密钥</button>
+      <button type="button" id="acct-pk-add" class="qs-btn qs-btn--secondary qs-btn--sm" ${supported && !reached ? "" : "disabled"}>${reached ? `已达上限 (${limit}/${limit})` : "添加通行密钥"}</button>
     </div>
     ${listHtml}${tipHtml}
   `;
@@ -65,7 +74,7 @@ const renderOAuthBindingsHtml = (providers, bindings) => {
     return `
       <div class="acct-sec-head">
         <div>
-          <span class="acct-group-lbl">第三方账号绑定</span>
+          <span class="acct-group-lbl">${iconSvg("link", 14)}<span>第三方账号绑定</span></span>
           <div class="muted-text" style="font-size:0.75rem;margin-top:2px;">管理员暂未开启任何第三方 OAuth 登录方式</div>
         </div>
       </div>
@@ -75,7 +84,7 @@ const renderOAuthBindingsHtml = (providers, bindings) => {
   return `
     <div class="acct-sec-head">
       <div>
-        <span class="acct-group-lbl">第三方账号绑定</span>
+        <span class="acct-group-lbl">${iconSvg("link", 14)}<span>第三方账号绑定</span></span>
         <div class="muted-text" style="font-size:0.75rem;margin-top:2px;">绑定后可直接用第三方账号快捷登录本站（至少需保留一种有效登录方式）</div>
       </div>
     </div>
@@ -105,7 +114,7 @@ const renderOAuthBindingsHtml = (providers, bindings) => {
   `;
 };
 
-export const mountAccountAuthMethodsSection = async (container, signal) => {
+export const mountAccountAuthMethodsSection = async (container, signal, onChanged) => {
   const pkSlot = container.querySelector("#acct-passkey-section");
   const oaSlot = container.querySelector("#acct-oauth-section");
   if (!pkSlot || !oaSlot) return;
@@ -119,9 +128,10 @@ export const mountAccountAuthMethodsSection = async (container, signal) => {
         apiRequest("/api/user/oauth-bindings", { fresh: true })
       ]);
       if (signal.aborted) return;
-      pkSlot.innerHTML = renderPasskeysHtml(pkRes.passkeys || [], supported);
+      pkSlot.innerHTML = renderPasskeysHtml(pkRes.passkeys || [], supported, pkRes.maxPerUser ?? 3);
       oaSlot.innerHTML = renderOAuthBindingsHtml(oaRes.providers || [], oaRes.bindings || []);
       bindEvents();
+      onChanged?.();
     } catch {
       if (!signal.aborted) {
         pkSlot.innerHTML = '<span class="muted-text" style="font-size:0.8125rem;">通行密钥信息加载失败</span>';
