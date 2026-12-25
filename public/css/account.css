@@ -162,7 +162,10 @@
 .acct-mile-card { padding: 11px 16px; border-right: 1px solid color-mix(in srgb, var(--line) 70%, transparent); display: flex; flex-direction: column; gap: 4px; opacity: 0.68; }
 .acct-mile-card:last-child { border-right: 0; }
 .acct-mile-card.is-ok { opacity: 1; background: color-mix(in srgb, var(--accent) 5%, transparent); }
-.acct-frame-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.acct-frame-row, .acct-accent-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.acct-accent-pill { appearance: none; display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-soft); color: var(--ink); font: inherit; font-size: 0.76rem; font-weight: 500; cursor: pointer; transition: border-color 0.14s ease, background-color 0.14s ease; }
+.acct-accent-pill:hover, .acct-accent-pill.is-active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-fg); font-weight: 600; }
+.acct-accent-dot { width: 11px; height: 11px; border-radius: 50%; flex: none; }
 .acct-title-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; color: var(--accent-fg); background: color-mix(in srgb, var(--accent) 14%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); }
 @media (max-width: 960px) { .acct-secret-grid { grid-template-columns: 1fr; } .acct-mile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .acct-swatch-row { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }

@@ -8,7 +8,7 @@ import {
   showToast
 } from "../../api.js";
 import { applyAppearance, resolveEffectiveTheme } from "../../features/appearance/appearance.js";
-import { findThemeMeta, FONT_SCALES, THEME_OPTIONS } from "../../features/appearance/theme-presets.js";
+import { ACCENT_OPTIONS, findThemeMeta, FONT_SCALES, THEME_OPTIONS } from "../../features/appearance/theme-presets.js";
 import { syncUpdateRedDots } from "../../features/shell/update-notice.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderSegmentedHtml, renderSwitchHtml } from "../../ui/index.js";
@@ -255,7 +255,7 @@ export const renderAppearanceTabHtml = () => {
     </div>
 
     <div class="acct-section">
-      <span class="acct-group-lbl">${iconSvg("eye", 14)}<span>无障碍与动效</span></span>
+      <span class="acct-group-lbl">${iconSvg("eye", 14)}<span>动效与背景氛围</span></span>
       ${renderSwitchHtml({
         id: "acct-reduced-motion",
         label: "精简动效（无障碍降级）",
@@ -264,6 +264,40 @@ export const renderAppearanceTabHtml = () => {
         variant: "row",
         className: "acct-pref-row"
       })}
+      <div class="acct-row">
+        <div class="acct-row-text"><strong>背景光晕氛围</strong><span class="muted-text">切换页面底部的柔和主题光晕或极简纯净平铺背景。</span></div>
+        ${renderSegmentedHtml({ items: [{ value: "soft", label: "柔和光晕" }, { value: "flat", label: "纯净平铺" }], activeValue: s.ambient === "flat" ? "flat" : "soft", dataAttr: "ui-ambient", ariaLabel: "背景光晕氛围" })}
+      </div>
+    </div>
+
+    <div class="acct-section acct-span-full">
+      <div class="acct-sec-head">
+        <span class="acct-group-lbl">${iconSvg("sparkles", 14)}<span>全局强调色与 360° 色相微调</span></span>
+        <span class="muted-text" style="font-size:0.75rem;">实时联动全站按钮、选中态、进度条与顶部 Logo 配色</span>
+      </div>
+      <div class="acct-row">
+        <div class="acct-row-text">
+          <strong>预设强调色</strong>
+          <span class="muted-text">默认跟随当前双色主题，也可自由锁定 8 套独立渐变主色。</span>
+        </div>
+        <div class="acct-accent-row">
+          <button type="button" class="qs-btn ${(s.accent || "theme") === "theme" ? "qs-btn--primary" : "qs-btn--secondary"} qs-btn--sm js-acct-accent" data-accent="theme">跟随主题</button>
+          ${ACCENT_OPTIONS.map((a) => `<button type="button" class="acct-accent-pill ${s.accent === a.id ? "is-active" : ""} js-acct-accent" data-accent="${a.id}" title="${escapeHtml(a.label)}"><span class="acct-accent-dot" style="background:${a.grad};"></span><span>${escapeHtml(a.label)}</span></button>`).join("")}
+        </div>
+      </div>
+      <div class="acct-row">
+        <div class="acct-row-text">
+          <div class="row-gap" style="gap:6px;">
+            <strong>360° 自定义色相</strong>
+            <code id="acct-hue-val">${Math.round(Number(s.customHue ?? 224))}°</code>
+          </div>
+          <span class="muted-text">拖动滑块可调出任意主色，实时预览无卡顿。</span>
+        </div>
+        <div class="acct-row-ctrl" style="min-width:240px;">
+          <input id="acct-hue-range" type="range" min="0" max="359" value="${Math.round(Number(s.customHue ?? 224))}" aria-label="自定义强调色色相" style="width:180px;">
+          <button type="button" id="acct-hue-reset" class="qs-btn qs-btn--ghost qs-btn--sm">恢复默认</button>
+        </div>
+      </div>
     </div>
   `;
 };
@@ -303,6 +337,37 @@ export const bindAppearanceTab = (container, ctx, signal) => {
   container.querySelector("#acct-reduced-motion")?.addEventListener("change", (e) => {
     const on = Boolean(e.target.checked);
     patchSetting({ reducedMotion: on }, on ? "已开启精简动效" : "已恢复标准微动效");
+  }, { signal });
+  container.querySelectorAll("[data-ui-ambient]").forEach((btn) => btn.addEventListener("click", () => {
+    container.querySelectorAll("[data-ui-ambient]").forEach((b) => b.classList.toggle("is-active", b === btn));
+    patchSetting({ ambient: btn.dataset.uiAmbient === "flat" ? "flat" : "soft" }, `背景氛围已切换为「${btn.textContent}」`);
+  }, { signal }));
+  const syncAccentUi = (acc) => {
+    container.querySelectorAll(".js-acct-accent").forEach((b) => {
+      const on = b.dataset.accent === acc;
+      if (b.dataset.accent === "theme") { b.classList.toggle("qs-btn--primary", on); b.classList.toggle("qs-btn--secondary", !on); }
+      else b.classList.toggle("is-active", on);
+    });
+  };
+  container.querySelectorAll(".js-acct-accent").forEach((btn) => btn.addEventListener("click", () => {
+    const acc = btn.dataset.accent || "theme";
+    syncAccentUi(acc);
+    patchSetting({ accent: acc }, acc === "theme" ? "强调色已恢复跟随主题" : `强调色已切换为「${btn.textContent.trim()}」`);
+  }, { signal }));
+  const hueRange = container.querySelector("#acct-hue-range");
+  const hueVal = container.querySelector("#acct-hue-val");
+  hueRange?.addEventListener("input", () => {
+    const h = Math.round(Number(hueRange.value) || 0);
+    if (hueVal) hueVal.textContent = `${h}°`;
+    syncAccentUi("custom");
+    saveGlobalSettings({ ...getGlobalSettings(), accent: "custom", customHue: h });
+    applyAppearance(false);
+  }, { signal });
+  container.querySelector("#acct-hue-reset")?.addEventListener("click", () => {
+    if (hueRange) hueRange.value = "224";
+    if (hueVal) hueVal.textContent = "224°";
+    syncAccentUi("theme");
+    patchSetting({ accent: "theme", customHue: 224 }, "已恢复主题默认强调色");
   }, { signal });
   window.addEventListener("qs-settings-saved", () => {
     const el = container.querySelector("#acct-appearance-desc");
