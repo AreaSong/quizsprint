@@ -180,7 +180,7 @@ export const renderDataTabHtml = (ctx = {}) => {
               <strong>重置单个题库进度</strong>
               ${canBankReset ? "" : '<span class="qs-tag">组织已禁用</span>'}
             </div>
-            <span class="muted-text">${canBankReset ? "清空指定题库的作答、错题与斩题记录以重新二刷（可选择保留收藏与笔记）。" : "管理员已关闭当前组织的题库进度重置权限。"}</span>
+            <span class="muted-text">${canBankReset ? "清空指定题库的作答、错题与斩题记录以重新二刷（重置前自动存 30 天快照进回收站，可随时反悔恢复）。" : "管理员已关闭当前组织的题库进度重置权限。"}</span>
           </div>
           <div class="acct-row-ctrl">
             ${canBankReset ? '<button type="button" id="acct-reset-bank" class="qs-btn qs-btn--sm acct-danger-btn">选择题库重置</button>' : ""}

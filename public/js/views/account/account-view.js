@@ -7,6 +7,7 @@ import { openFormDialog, renderEmptyStateHtml, renderPaneHtml, triggerOneShotAni
 import { bindDataTab, renderDataTabHtml } from "./account-data.js";
 import { bindIntegrationsTab, renderIntegrationsTabHtml } from "./account-integrations.js";
 import { bindFeedbackTab, renderFeedbackTabHtml } from "./account-feedback.js";
+import { bindTrashTab, renderTrashTabHtml } from "./account-trash.js";
 import { bindIdentitySection, renderIdentitySectionHtml } from "./account-identity-card.js";
 import { bindAppearanceTab, bindPrefsTab, bindPrivacyTab, renderAppearanceTabHtml, renderPrefsTabHtml, renderPrivacyTabHtml } from "./account-prefs.js";
 import { bindAchievementsTab, renderAchievementsTabHtml } from "./account-profile-widgets.js";
@@ -41,7 +42,8 @@ const ACCT_GROUPS = [
     label: "数据与支持",
     tabs: [
       { id: "data", label: "数据与维护", icon: "layers", desc: "云端同步、防篡改学习进度备份、本地存储占用与题库重置" },
-      { id: "feedback", label: "我的反馈", icon: "note", desc: "提交功能建议与问题反馈，集中查看管理员回复进度" }
+      { id: "feedback", label: "我的反馈", icon: "note", desc: "提交功能建议与问题反馈，集中查看管理员回复进度" },
+      { id: "trash", label: "回收站", icon: "trash", desc: "自动收纳 30 天内误删的个人笔记与单题库重置前快照，支持一键恢复" }
     ]
   }
 ];
@@ -436,6 +438,9 @@ export const renderAccountView = async (container, ctx = {}) => {
       ensureMounted();
       body.innerHTML = renderDataTabHtml(ctx);
       bindDataTab(container, ctx, tabSignal);
+    } else if (tab === "trash") {
+      body.innerHTML = renderTrashTabHtml();
+      await bindTrashTab(shellWrap, ctx, tabSignal);
     } else if (tab === "feedback") {
       body.innerHTML = renderFeedbackTabHtml();
       await bindFeedbackTab(shellWrap, tabSignal);
