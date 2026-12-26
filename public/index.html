@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="/css/security.css">
   <link rel="stylesheet" href="/css/device-profiles.css">
   <link rel="stylesheet" href="/css/security-ops.css">
+  <link rel="stylesheet" href="/css/recovery.css">
   <link rel="stylesheet" href="/css/org-graph.css">
   <link rel="stylesheet" href="/css/easter.css">
   <link rel="stylesheet" href="/css/home.css">
@@ -272,11 +273,14 @@
           </label>
         </div>
         <label id="u-totp-wrap" hidden>
-          <span>两步验证（2FA · 6 位动态码）</span>
-          <input id="u-totp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="text-align:center;letter-spacing:0.26em;font-weight:600;font-variant-numeric:tabular-nums;">
+          <span class="auth-lbl-row">
+            <span>两步验证（动态码 / 备用恢复码）</span>
+            <button type="button" id="u-totp-lost-btn" class="auth-link-btn">2FA 丢失？</button>
+          </span>
+          <input id="u-totp" autocomplete="one-time-code" maxlength="10" placeholder="6 位动态码或 XXXX-XXXX 恢复码" style="text-align:center;letter-spacing:0.14em;font-weight:600;font-variant-numeric:tabular-nums;">
         </label>
-        <p id="u-forgot-tip" class="auth-hint-box" hidden>若忘记密码，可使用已绑定的通行密钥 / 第三方账号快捷登录，或联系所在班级管理员、超级管理员在「组织与学员」中重置密码。</p>
         <p id="u-reg-closed-tip" class="auth-hint-box" hidden>当前站点已关闭自主注册，如需开通账号请联系管理员。</p>
+        <div id="u-captcha-slot" hidden></div>
         <div id="u-reg-agree-slot" hidden></div>
         <button type="submit" class="qs-btn qs-btn--primary auth-submit-btn" id="u-submit-btn">登录</button>
       </form>

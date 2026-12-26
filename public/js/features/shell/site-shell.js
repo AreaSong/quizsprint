@@ -1,6 +1,7 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
 import { parseVersionStage } from "../../core/version-stage.js";
 import { bindModalBackdropClose, closeStaticModal, openStaticModal } from "../../ui/dialog.js";
+import { iconSvg } from "../../ui/icons.js";
 import { notifyPopoverOpen } from "../../ui/surfaces.js";
 import { syncUpdateRedDots } from "./update-notice.js";
 
@@ -271,12 +272,30 @@ const buildForceChangePwdHtml = (user) => `
       <h3>首次登录请修改初始密码</h3>
       <span class="badge warn">必须完成</span>
     </div>
-    <form id="fcp-form" class="stack-form">
+    <form id="fcp-form" class="stack-form" novalidate>
       <div class="modal-body stack-form">
         <p class="muted-text" style="margin:0;line-height:1.6;">账号 <strong>${escapeHtml(user.username)}</strong> 当前仍在使用管理员分配的初始密码，请立即修改为您的个人密码后继续使用。</p>
-        <label><span>当前初始密码</span><input id="fcp-old" type="password" required autocomplete="current-password" placeholder="请输入管理员分配的初始密码"></label>
-        <label><span>新密码（至少 4 位，不能与初始密码相同）</span><input id="fcp-new" type="password" required autocomplete="new-password" placeholder="请输入新的个人密码"></label>
-        <label><span>确认新密码</span><input id="fcp-confirm" type="password" required autocomplete="new-password" placeholder="再次输入新密码"></label>
+        <label>
+          <span>当前初始密码</span>
+          <div class="auth-pwd-wrap">
+            <input id="fcp-old" type="password" required autocomplete="current-password" placeholder="请输入管理员分配的初始密码">
+            <button type="button" id="fcp-old-eye" class="qs-btn qs-btn--ghost qs-btn--sm auth-eye-btn" title="显示/隐藏密码" aria-label="显示或隐藏密码"></button>
+          </div>
+        </label>
+        <label>
+          <span>新密码（至少 4 位，不能与初始密码相同）</span>
+          <div class="auth-pwd-wrap">
+            <input id="fcp-new" type="password" required autocomplete="new-password" placeholder="请输入新的个人密码">
+            <button type="button" id="fcp-new-eye" class="qs-btn qs-btn--ghost qs-btn--sm auth-eye-btn" title="显示/隐藏密码" aria-label="显示或隐藏密码"></button>
+          </div>
+        </label>
+        <label>
+          <span>确认新密码</span>
+          <div class="auth-pwd-wrap">
+            <input id="fcp-confirm" type="password" required autocomplete="new-password" placeholder="再次输入新密码">
+            <button type="button" id="fcp-confirm-eye" class="qs-btn qs-btn--ghost qs-btn--sm auth-eye-btn" title="显示/隐藏密码" aria-label="显示或隐藏密码"></button>
+          </div>
+        </label>
       </div>
       <div class="modal-foot" style="justify-content:space-between;">
         <button type="button" id="fcp-logout" class="btn ghost tiny">退出登录</button>
@@ -295,6 +314,15 @@ export const ensureForceChangePasswordModal = (user, { onChanged, onLogout } = {
   openStaticModal(modal);
   modal.innerHTML = buildForceChangePwdHtml(user);
 
+  for (const [btnSel, inpSel] of [["#fcp-old-eye", "#fcp-old"], ["#fcp-new-eye", "#fcp-new"], ["#fcp-confirm-eye", "#fcp-confirm"]]) {
+    const b = modal.querySelector(btnSel);
+    const inp = modal.querySelector(inpSel);
+    if (!b || !inp) continue;
+    const sync = () => { const s = inp.type === "text"; b.innerHTML = iconSvg(s ? "eyeOff" : "eye", 15); b.title = s ? "隐藏密码" : "显示密码"; };
+    sync();
+    b.addEventListener("click", () => { inp.type = inp.type === "password" ? "text" : "password"; sync(); inp.focus(); });
+  }
+
   const cleanup = () => { delete modal.dataset.lockDismiss; closeStaticModal(modal, () => { modal.innerHTML = ""; }); };
   modal.querySelector("#fcp-logout").addEventListener("click", async () => { cleanup(); await onLogout?.(); });
   modal.querySelector("#fcp-form").addEventListener("submit", async (e) => {
@@ -302,6 +330,7 @@ export const ensureForceChangePasswordModal = (user, { onChanged, onLogout } = {
     const oldPassword = modal.querySelector("#fcp-old").value;
     const newPassword = modal.querySelector("#fcp-new").value;
     const confirmPwd = modal.querySelector("#fcp-confirm").value;
+    if (!oldPassword) { modal.querySelector("#fcp-old")?.focus(); return showToast("请输入当前初始密码", "bad"); }
     if (newPassword.length < 4) return showToast("新密码至少需要 4 位", "bad");
     if (newPassword !== confirmPwd) return showToast("两次输入的新密码不一致", "bad");
     if (newPassword === oldPassword) return showToast("新密码不能与初始密码相同", "bad");

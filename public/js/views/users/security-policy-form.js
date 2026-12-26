@@ -28,6 +28,8 @@ const EVENT_LABELS = {
   brute_force_ban: "防爆破封 IP",
   account_locked: "账号临时锁定",
   ip_blocked: "IP 规则拦截",
+  recovery_auto_reset: "高分申诉自助改密",
+  recovery_low_score: "低分找回申诉预警",
   device_blocked: "设备准入拦截",
   rate_limited: "接口限流触发",
   exam_risk: "考场异常风险",
@@ -102,8 +104,17 @@ export const buildPolicyCardsHtml = (p, totpState) => {
           ${chip({ id: "sp-acc-priv", label: "站点仅限内网/私网", checked: p.access.privateNetOnly })}
           ${chip({ id: "sp-acc-proxy", label: "拦截机房/代理 IP", checked: p.access.blockProxyIp })}
           ${chip({ id: "sp-acc-bot", label: "拦截脚本/无头登录", checked: p.access.blockBots })}
+          ${chip({ id: "sp-acc-recauto", label: "允许可信老设备高分申诉自助改密", checked: p.access.allowTrustedRecoveryReset !== false })}
         </div>
         <div>
+          <label style="display:block;margin-bottom:8px;">
+            <span class="muted-text" style="font-size:0.75rem;">人机图形验证码策略（本地离线 SVG）</span>
+            <select id="sp-acc-captcha" style="margin-top:4px;width:100%;">
+              <option value="smart" ${(p.access.captchaMode || "smart") === "smart" ? "selected" : ""}>智能模式（推荐：注册/找回必验，登录连续输错 2 次触发）</option>
+              <option value="always" ${p.access.captchaMode === "always" ? "selected" : ""}>严格模式（注册、找回与每次登录均需图形验证）</option>
+              <option value="off" ${p.access.captchaMode === "off" ? "selected" : ""}>关闭人机图形验证</option>
+            </select>
+          </label>
           <div class="muted-text" style="font-size:0.75rem;margin-bottom:6px;">学员允许登录的设备形态（全不选表示不限）：</div>
           <div class="sec-check-row">
             ${chip({ inputClass: "js-sp-dev", value: "pc", label: "PC 桌面端", checked: hasDev("pc") })}
@@ -218,6 +229,8 @@ export const collectPolicyPayload = (host) => ({
     privateNetOnly: host.querySelector("#sp-acc-priv").checked,
     blockProxyIp: host.querySelector("#sp-acc-proxy").checked,
     blockBots: host.querySelector("#sp-acc-bot").checked,
+    allowTrustedRecoveryReset: host.querySelector("#sp-acc-recauto")?.checked !== false,
+    captchaMode: host.querySelector("#sp-acc-captcha")?.value || "smart",
     allowedDeviceTypes: [...host.querySelectorAll(".js-sp-dev:checked")].map((i) => i.value)
   },
   sessions: {

@@ -295,3 +295,55 @@
 .auth-cfg-field--full { grid-column: 1 / -1; }
 .auth-cfg-field > span { font-weight: 600; color: var(--ink); }
 .auth-cfg-field > input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { width: 100%; }
+
+/* 账号找回提示与 2FA 备用恢复码网格 */
+.recovery-tip-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+.recovery-tip-box strong {
+  display: block;
+  font-size: 0.82rem;
+  margin-bottom: 4px;
+}
+.recovery-tip-box ul {
+  margin: 0;
+  padding-left: 16px;
+  color: var(--muted);
+}
+.recovery-tip-box li + li { margin-top: 3px; }
+.acct-recovery-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.acct-recovery-code {
+  display: block;
+  text-align: center;
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  user-select: all;
+}
+.acct-rk-box {
+  display: block;
+  text-align: center;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  user-select: all;
+}

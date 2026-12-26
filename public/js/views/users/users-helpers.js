@@ -14,6 +14,7 @@ export const REG_MODE_LABELS = {
 };
 
 export const buildUsersSubbarActionsHtml = (isSuperAdmin = false) => `
+  ${isSuperAdmin ? '<button id="usr-recovery-btn" type="button" class="qs-btn qs-btn--secondary qs-btn--sm" title="审核用户提交的忘记密码与 2FA 丢失找回申请">找回申请</button>' : ""}
   ${isSuperAdmin ? '<button id="usr-deact-btn" type="button" class="qs-btn qs-btn--secondary qs-btn--sm" title="查看账号注销冷静期与历史注销台账（含重注册冷却期管理）">注销台账</button>' : ""}
   ${isSuperAdmin ? '<button id="usr-reset-avatars-btn" type="button" class="qs-btn qs-btn--secondary qs-btn--sm" title="将全站所有用户自定义头像恢复为默认主题色头像并清理旧文件">重置全员头像</button>' : ""}
   <button id="usr-batch-btn" type="button" class="qs-btn qs-btn--secondary qs-btn--sm">批量开号 / 花名册</button>
@@ -179,6 +180,7 @@ export const buildUsersRowsHtml = (pageUsers, me, selectedIds, isSuperAdmin) => 
     const mgrPills = (u.managedOrgs || []).map((m) => `<span class="qs-tag qs-tag--ok" title="${escapeHtml(m.pathLabel)}">管·${escapeHtml(m.name)}</span>`).join(" ");
     const menuItems = [
       { value: "pwd", label: "重置密码", icon: "lock" },
+      ...(isSuperAdmin && !isMe && u.totpEnabled ? [{ value: "reset_2fa", label: "强制解绑 2FA", icon: "key", danger: true }] : []),
       ...(isSuperAdmin ? [{ value: "hist", label: "登录轨迹与设备", icon: "eye" }] : []),
       ...(isSuperAdmin && !isMe ? [{ value: "kick", label: "强制踢下线", icon: "rotate" }] : []),
       ...(isSuperAdmin && !isMe ? [{ value: "role", label: u.role === "admin" ? "降级为学员" : "设为超级管理员", icon: "settings" }] : []),

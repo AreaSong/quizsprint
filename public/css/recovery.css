@@ -1,0 +1,313 @@
+/* 账号安全找回中心（左右双栏居中卡片）与离线图形人机验证码样式 */
+
+.rec-page-shell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 136px);
+  padding: 28px 20px 44px;
+}
+
+.rec-page-card {
+  display: grid;
+  grid-template-columns: 296px minmax(0, 1fr);
+  width: min(100%, 820px);
+  height: 472px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 34px rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+
+.rec-aside {
+  background: var(--surface-soft);
+  border-right: 1px solid var(--line);
+  padding: 32px 26px 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.rec-aside-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent-fg);
+  background: var(--accent-soft);
+}
+
+.rec-aside-title {
+  margin: 14px 0 6px;
+  font-size: 1.28rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.rec-aside-desc {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.rec-vsteps {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-top: 22px;
+}
+
+.rec-vstep {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  position: relative;
+  padding-bottom: 18px;
+}
+
+.rec-vstep:last-child { padding-bottom: 0; }
+
+.rec-vstep:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 11px;
+  top: 25px;
+  bottom: 2px;
+  width: 1px;
+  background: var(--line);
+}
+
+.rec-vstep.is-done:not(:last-child)::after {
+  background: color-mix(in srgb, var(--ok) 45%, var(--line));
+}
+
+.rec-vstep-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  font-style: normal;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  flex: none;
+  margin-top: 1px;
+}
+
+.rec-vstep.is-active .rec-vstep-dot {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.rec-vstep.is-done .rec-vstep-dot {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #fff;
+}
+
+.rec-vstep-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rec-vstep-title { font-size: 0.86rem; font-weight: 600; color: var(--muted); }
+.rec-vstep.is-active .rec-vstep-title { color: var(--ink); }
+.rec-vstep.is-done .rec-vstep-title { color: var(--ok); }
+.rec-vstep-sub { font-size: 0.74rem; color: var(--muted); line-height: 1.45; }
+
+.rec-aside-foot {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rec-main {
+  padding: 32px 36px 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-width: 0;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.rec-stage {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.rec-stage > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.rec-form-foot {
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.rec-main-title {
+  margin: 0 0 6px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.rec-lead { margin: 0 0 16px; font-size: 0.81rem; line-height: 1.55; }
+
+.rec-main input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.rec-main select {
+  height: 41px;
+}
+
+.rec-main .qs-btn--primary:not(.qs-btn--sm) {
+  height: 42px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.rec-choice-list { display: flex; flex-direction: column; gap: 10px; }
+
+.rec-choice-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 15px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--qs-dur-fast) var(--ease-smooth), background var(--qs-dur-fast) var(--ease-smooth);
+}
+
+.rec-choice-card:hover { border-color: var(--accent); background: var(--surface); }
+
+.rec-choice-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--accent);
+  flex: none;
+}
+
+.rec-choice-body { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.rec-choice-body strong { font-size: 0.88rem; }
+.rec-choice-body .muted-text { font-size: 0.76rem; line-height: 1.4; }
+.rec-choice-arrow { font-size: 1.15rem; color: var(--muted); flex: none; }
+
+.rec-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.rec-done-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  flex: 1;
+  gap: 10px;
+  padding: 18px 8px;
+}
+
+.rec-done-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--surface-soft);
+  border: 1px solid var(--ok);
+  color: var(--ok);
+}
+
+.rec-done-box p { margin: 0; font-size: 0.84rem; line-height: 1.6; max-width: 360px; }
+
+.rec-fallback-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  margin-top: 16px;
+}
+
+.rec-fallback-btns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* 离线 SVG 图形人机验证码（登录、注册、找回共用） */
+.qs-captcha-row { display: flex; align-items: stretch; gap: 8px; }
+.qs-captcha-row .qs-captcha-input {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.16em;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.qs-captcha-img-btn {
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #f1f5f9;
+  cursor: pointer;
+  line-height: 0;
+  overflow: hidden;
+  flex: none;
+  transition: border-color var(--qs-dur-fast) var(--ease-smooth);
+}
+.qs-captcha-img-btn:hover { border-color: var(--accent); }
+.qs-captcha-img { display: block; width: 120px; height: 100%; min-height: 38px; object-fit: cover; }
+:root[data-color-scheme="dark"] .qs-captcha-img-btn {
+  background: var(--surface-soft);
+}
+:root[data-color-scheme="dark"] .qs-captcha-img {
+  filter: invert(0.88) hue-rotate(180deg) brightness(0.95) contrast(1.08);
+}
+
+@media (max-width: 780px) {
+  .rec-page-shell { align-items: flex-start; padding: 16px 12px 32px; min-height: auto; }
+  .rec-page-card { grid-template-columns: 1fr; height: auto; min-height: 0; }
+  .rec-aside { border-right: 0; border-bottom: 1px solid var(--line); padding: 20px 18px 16px; gap: 14px; }
+  .rec-vsteps { flex-direction: row; gap: 10px; margin-top: 12px; }
+  .rec-vstep { padding-bottom: 0; flex: 1; }
+  .rec-vstep:not(:last-child)::after, .rec-vstep-sub { display: none; }
+  .rec-main { padding: 22px 18px 24px; }
+}

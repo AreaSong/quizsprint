@@ -12,6 +12,7 @@ import { renderPaneHtml } from "../../ui/surfaces.js";
 import { mountOrgPanel } from "./org-panel.js";
 import { mountSecurityInvitesPanel } from "./security-invites-panel.js";
 import { openDeactivationsModal } from "./deactivations-modal.js";
+import { bindRecoveryBtn, runAdminReset2fa } from "./recovery-requests-modal.js";
 import { openUserHistoryModal } from "./user-history-modal.js";
 import { openBatchCreateUsersModal, renderAccountsReceiptModal } from "./users-batch-modal.js";
 import { bindResetAllAvatarsBtn, buildRegGateChipHtml, buildUsersRowsHtml, buildUsersShellHtml, buildUsersSubbarActionsHtml, openBatchSubjectsModal } from "./users-helpers.js";
@@ -21,9 +22,9 @@ const showResetReceipt = (res) => {
   renderAccountsReceiptModal(backdrop, res, close, "批量重置密码回执（请及时保存）");
 };
 
-const randomPwd6 = () => {
+const randomPwd8 = () => {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
-  return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+  return Array.from({ length: 8 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
 };
 
 export const renderUsersView = async (container, ctx) => {
@@ -357,6 +358,7 @@ export const renderUsersView = async (container, ctx) => {
     } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
   }, { signal });
 
+  bindRecoveryBtn(actionHost, signal, { onUserChanged: async () => { await loadUsers(); if (!signal.aborted) renderListPart(); } });
   actionHost.querySelector("#usr-deact-btn")?.addEventListener("click", () => openDeactivationsModal(signal), { signal });
   bindResetAllAvatarsBtn(actionHost, { onDone: async () => { await loadUsers(); if (!signal.aborted) renderListPart(); await ctx.onAuthChanged?.(); }, signal });
   actionHost.querySelector("#usr-batch-btn")?.addEventListener("click", () => openBatchCreateUsersModal({
@@ -391,6 +393,9 @@ export const renderUsersView = async (container, ctx) => {
     if (!targetUser) return;
     if (act === "hist" && isAdmin) {
       return openUserHistoryModal(targetUser, { onChanged: async () => { await loadUsers(); if (!signal.aborted) renderListPart(); } });
+    }
+    if (act === "reset_2fa" && isAdmin) {
+      return runAdminReset2fa(targetUser, { signal, onDone: async () => { await loadUsers(); if (!signal.aborted) renderListPart(); } });
     }
     if (act === "kick" && isAdmin) {
       if (!(await openConfirmDialog({ title: "强制下线", message: `确定强制踢出「${targetUser.username}」的全部在线设备吗？`, confirmText: "确认下线", danger: true })) || signal.aborted) return;
@@ -432,7 +437,7 @@ export const renderUsersView = async (container, ctx) => {
       const form = await openFormDialog({
         title: `重置密码 · ${targetUser.username || ""}`,
         fields: [
-          { name: "newPassword", label: "新密码（已预填 6 位随机密码，可自行修改）", value: randomPwd6(), required: true },
+          { name: "newPassword", label: "新密码（已预填 8 位随机密码，可自行修改）", value: randomPwd8(), required: true },
           { name: "mustChangePassword", label: "要求下次登录时强制改密", type: "checkbox", value: true }
         ],
         submitText: "保存新密码"
@@ -441,8 +446,9 @@ export const renderUsersView = async (container, ctx) => {
       try {
         await apiRequest(`/api/admin/users/${encodeURIComponent(uid)}/password`, { method: "POST", body: JSON.stringify({ newPassword: form.newPassword, mustChangePassword: Boolean(form.mustChangePassword) }), signal });
         if (signal.aborted) return;
-        navigator.clipboard?.writeText(`${targetUser.username || ""}\t${form.newPassword}`).catch(() => {});
-        showToast(`密码已重置为 ${form.newPassword}（已尝试复制）`, "ok");
+        const replyText = `您的 QuizSprint 账号「${targetUser.username || ""}」密码已重置为临时密码：${form.newPassword}，请尽快登录并按提示修改为新密码。`;
+        navigator.clipboard?.writeText(replyText).catch(() => {});
+        showToast(`密码已重置为 ${form.newPassword}，已复制完整答复话术可直接发送给用户`, "ok");
         await loadUsers(); if (!signal.aborted) renderListPart();
       } catch (err) { if (!signal.aborted) showToast(err.message, "bad"); }
       return;

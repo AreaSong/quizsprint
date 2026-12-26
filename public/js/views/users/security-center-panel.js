@@ -7,6 +7,7 @@ import { renderNetPillHtml, quickBanIpDialog } from "./login-logs-panel.js";
 import { buildIpRuleSuggestItems, buildSecurityEventSuggestItems } from "./security-search-helpers.js";
 import { renderBaselineItemsHtml } from "./security-posture-bar.js";
 import { openSecurityRelationModal } from "./security-relation-modal.js";
+import { openRecoveryCodesModal } from "../account/account-security.js";
 import {
   buildPolicyCardsHtml,
   collectPolicyPayload,
@@ -363,16 +364,22 @@ export const mountSecurityCenterPanel = async (host, { signal, onNavigate, prese
     if (e.target.closest("#sec-2fa-confirm")) {
       try {
         const code = host.querySelector("#sec-2fa-code")?.value.trim() || "";
-        await apiRequest("/api/admin/2fa/confirm", { method: "POST", body: JSON.stringify({ code }), signal });
-        if (!signal?.aborted) { showToast("2FA 双因素认证已启用", "ok"); mountSecurityCenterPanel(host, { signal }); }
+        const out = await apiRequest("/api/admin/2fa/confirm", { method: "POST", body: JSON.stringify({ code }), signal });
+        if (!signal?.aborted) {
+          showToast("2FA 双因素认证已启用", "ok");
+          mountSecurityCenterPanel(host, { signal });
+          if (Array.isArray(out?.recoveryCodes) && out.recoveryCodes.length) {
+            openRecoveryCodesModal(out.recoveryCodes, signal, data?.totpRes?.username || "admin");
+          }
+        }
       } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
       return;
     }
     if (e.target.closest("#sec-2fa-disable")) {
       const form = await openFormDialog({
         title: "关闭 2FA 双因素认证",
-        description: "关闭后登录该管理员账号将不再校验动态验证码，请输入当前 6 位 2FA 动态验证码以确认关闭：",
-        fields: [{ name: "code", label: "6 位动态验证码", placeholder: "输入 6 位动态验证码", required: true }],
+        description: "关闭后登录该管理员账号将不再校验动态验证码，请输入当前 6 位动态验证码（或 8 位备用恢复码）以确认关闭：",
+        fields: [{ name: "code", label: "6 位动态验证码或备用恢复码", placeholder: "输入 6 位数字或 XXXX-XXXX", required: true }],
         submitText: "验证并关闭"
       });
       const code = String(form?.code || "").trim();
