@@ -7,6 +7,24 @@
 ## [1.0.0-beta.1] - 2026-12-17 01:29:10
 
 ### 公测里程碑与版本阶段体系
+- **[2026-12-27 13:42:00] [仅管理] 管理后台四层 IDE 工作台全面定稿与全 19 页深度巡检收官**：
+  - [仅管理] **四层 IDE 后台工作台与管理总览（`#dashboard`）**：
+    - `index.html`、`admin.css`、`dashboard.css`、`topbar-shell.js`、`admin-tabs.js`、`route-registry.js` 落地「左侧 56px 五域图标栏（总览 / 教务 / 人员 / 安全 / 运维）+ 168px 固定宽二级功能菜单（切域零水平跳动、按域记忆上次页面）+ 右侧 34px 路由级多标签页（上限 10 个、支持固定/拖拽排序/右键关闭其他与右侧/滚轮横滚）+ 业务工作区」四层架构，进入后台自动淡化前台顶栏导航。
+    - 新增 `GET /api/admin/dashboard`（`admin-dashboard.mjs`、`admin-crud-routes.mjs`、`route-catalog.mjs`）与 `dashboard-view.js` / `dashboard-charts.js`，一屏聚合 4 项核心 KPI、按风险优先排序的待办预警中心（安全基线过低与零备份自动升红预警）、6 项高频快捷入口（含一键生成 `.qsbak`）、近 7 天登录/刷题趋势与题型分布纯 SVG 图表、中文化近期审计动态与主机健康水位。
+  - [仅管理] **教务、人员与规划域逐页精修**：
+    - `#todo`（`todo-board.js`、`todo-view-shell.js`）修复看板状态模式下左侧筛选范围未生效缺陷并移除已完成列冗余快捷添加；
+    - `#manage?tab=catalog`（`catalog-manage-panel.js`）修复刷新缓存滞后、空根节点默认折叠、整行点击展开、左右 44px 表头齐平与空态居中；`manage-view.js` / `import-view.js` 补齐学科管理员权限与全局 `/` 快捷键防冲突；`ranking-view.js` 后台模式隐藏学员个人排名条并补充屏蔽统计；
+    - `users-view.js` / `users-helpers.js` / `org-panel.js` / `security-invites-panel.js` 统一统计胶囊左置、低频动作收口至「更多 ▾」菜单、新建邀请码表单默认折叠；`system-view.js` / `system-ops-actions.js` 合并用户反馈与文档反馈至「反馈与工单」并隐藏无关版本元数据。
+  - [仅管理] **安全中心（5/5）与审计修复**：
+    - `security-posture-bar.js` / `security-view.js` / `security-sessions-panel.js` 精简顶部态势条为 3 项核心指标 +「安全工具 ▾」，隐藏 0 计数快筛并将高危批量操作收口进「更多 ▾」；
+    - `login-logs-panel.js` / `device-profile-helpers.js` 将 7 颗状态胶囊收敛为带计数下拉框、合并「IP 与归属地」列释放终端环境列宽并截断超长昵称；
+    - `security-auth-methods-panel.js` / `security-ops.css` 重构为「左 260px 渠道清单 + 中间双列配置表单 + 右 320px 1:1 真实前台登录弹窗实时预览与接入自检」三栏工作台，支持可撤销清空密钥与未保存更改提醒；
+    - 修复 `catalog-routes.mjs`（`catalog.create/update/delete`）将对象误传给 `rc.audit` 导致对象列出现 `[object Object]` 的后端缺陷；`audit-logs-panel.js` 同步修正 2FA 动作中文名、补全 `catalog.`/`subject.` 分组与 `auth_methods` 语义提示，并对操作人超长昵称单行省略。
+  - [仅管理] **系统与运维（4/4）与全量灾备补齐**：
+    - `system-view.js` / `system-metrics-card.js` / `system-bench-card.js` / `system.css` 将「运行与性能监控」拆分为 `主机监控 / 极限压测 / 服务维护 / 前端监控 / 服务端异常` 5 个独立子页签，移除驾驶舱重复胶囊并将极限压测改为左右双栏工作台；
+    - `db-restore.mjs` / `feedback-store.mjs` / `auto-backup.mjs` 将 `data/feedback-assets/` 用户反馈截图纳入 `.qsbak` 全量备份与原子热恢复（向后兼容旧包）并加入备份目录防误选护栏；
+    - `system-extra-cards.js` / `system-announcement-modal.js` / `subjects.css` 将「站点与默认策略」重构为左右对称双栏（左栏独立「站点通告」+「品牌与考试日程」，右栏「学员功能策略」+「站点访问与拓展权限」整齐开关行），修复考试日程 `↑ ↓ ×` 按钮竖排折行问题；
+    - `system-api-examples.js` / `system.css` 将「API 集成」左栏收窄至 `368px` 释放右侧路由文档区，收口低频操作进「更多 ▾」菜单并修正分组数文案与展开重复标题。
 - **[2026-12-25 00:17:00] 桌面端二期全套精修收官（「搜索试题」与「我的学习」全 10 子页、考后三档保密、原生 `.xlsx` 成绩单与前后台彻底分离）**：
   - **搜题中心 Master-Detail 与题目短编号**：`search-view.js` 升级为左右分栏详情工作台，支持 `QS-XXXXXXXX` 题目短编号一键复制与检索。
   - **我的考试前后台彻底分离、三档考后保密与原生 Excel 导出**：

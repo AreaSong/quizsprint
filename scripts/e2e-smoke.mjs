@@ -247,10 +247,14 @@ const run = async () => {
 
     // 2. 在 UI 中切换「组织架构」-> 批量建树 -> 签发分级 API Key -> 校验成员弹窗
     await cdp.evalJs(`document.querySelector(".js-usr-tab[data-tab='orgs']").click()`);
-    await cdp.waitSelector("#org-batch-btn");
-    await cdp.evalJs(`document.querySelector("#org-batch-btn").click()`);
+    await cdp.waitSelector("[data-qs-menu-id='org-more-acts'] .js-qs-menu-trigger");
+    await cdp.evalJs(`
+      document.querySelector("[data-qs-menu-id='org-more-acts'] .js-qs-menu-trigger").click();
+      document.querySelector("[data-qs-menu-id='org-more-acts'] [data-qs-menu-value='batch']").click();
+    `);
     await cdp.waitSelector("#ob-paths");
     await cdp.evalJs(`
+      document.querySelector(".js-ob-mode[data-ob-mode='paths']")?.click();
       document.querySelector("#ob-paths").value = "计算机学院/软件工程/2024级/1班\\n计算机学院/软件工程/2024级/2班";
       document.querySelector("#ob-submit").click();
     `);
@@ -259,7 +263,10 @@ const run = async () => {
     const orgRowsText = await cdp.evalJs(`document.querySelector("#org-tbody").innerText`);
     assert.ok(orgRowsText.includes("计算机学院") && orgRowsText.includes("1班"));
 
-    await cdp.evalJs(`document.querySelector("#org-scoped-keys-btn").click()`);
+    await cdp.evalJs(`
+      document.querySelector("[data-qs-menu-id='org-more-acts'] .js-qs-menu-trigger").click();
+      document.querySelector("[data-qs-menu-id='org-more-acts'] [data-qs-menu-value='keys']").click();
+    `);
     await cdp.waitSelector("#sk-org-picker .js-org-pick");
     await cdp.evalJs(`
       document.querySelector("#sk-new-name").value = "E2E学院Key";
@@ -375,12 +382,13 @@ const run = async () => {
 
     await cdp.evalJs(`location.hash = "#ranking"`);
     await cdp.waitSelector(".js-org-lvl");
-    await cdp.evalJs(`location.hash = "#account?tab=prefs"`);
-    await cdp.waitSelector("#acct-open-eggs");
+    await cdp.evalJs(`location.hash = "#account?tab=achievements"`);
+    await cdp.waitSelector(".js-acct-badge");
 
-    // 4.5 验证偏好设置与 15 枚收藏家彩蛋云端同步：写入云端后清空 localStorage 刷新，应自动恢复主题与「传奇收藏家」
+    // 4.5 验证偏好设置与全部基础彩蛋云端同步：写入云端后清空 localStorage 刷新，应自动恢复主题与「传奇收藏家」
+    const { BASE_EGG_IDS } = await import("../lib/stores/user-eggs.mjs");
     await cdp.evalJs(`(async () => {
-      const ids = ["streak_10","streak_25","streak_50","perfect_exam","wrong_5","wrong_10","comeback","wrong_cleared","score_60","logo_tap","search_cipher","konami_skin","night_owl","muyu_108"];
+      const ids = ${JSON.stringify(BASE_EGG_IDS)};
       const unlocked = {};
       for (const id of ids) unlocked[id] = "2026-12-04 10:30";
       await fetch("/api/user/eggs/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ unlocked, muyuCount: 108 }) });
@@ -388,7 +396,7 @@ const run = async () => {
       localStorage.clear();
       location.reload();
     })()`);
-    await cdp.waitSelector("#acct-open-eggs");
+    await cdp.waitSelector(".js-acct-badge");
     await sleep(300);
     const restored = await cdp.evalJs(`({
       theme: document.documentElement.dataset.theme,

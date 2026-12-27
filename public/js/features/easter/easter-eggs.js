@@ -29,9 +29,9 @@ const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
 /** 正式防作弊在线考场期间绝对静默，避免任何动效或快捷键彩蛋干扰考试 */
 export const isOfficialExamActive = () => {
   if (typeof document === "undefined") return true;
-  if (document.body.classList.contains("focus-mode")) return true;
-  if (document.querySelector(".exam-room-shell")) return true;
-  return /^#exams\/.+/.test(location.hash || "");
+  if (document.body?.classList?.contains("focus-mode")) return true;
+  if (document.querySelector?.(".exam-room-shell")) return true;
+  return /^#exams\/.+/.test(globalThis.location?.hash || "");
 };
 
 export const isEggsEnabled = () => {

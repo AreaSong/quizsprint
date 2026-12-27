@@ -110,11 +110,11 @@ test("用户偏好云端保存、彩蛋只增不减并集、15枚传奇收藏家
     assert.equal(sync2.payload.eggs.unlocked.streak_10, "2026-12-04 09:00");
     assert.ok(sync2.payload.eggs.unlocked.muyu_108);
 
-    // 4. 集齐全部 14 枚普通彩蛋后，服务端自动唤醒第 15 枚「传奇收藏家」并解锁全套限定皮肤
+    // 4. 集齐全部普通彩蛋后，服务端自动唤醒「传奇收藏家」并解锁全套限定皮肤
     const allBase = {};
     for (const id of BASE_EGG_IDS) allBase[id] = "2026-12-04 10:15";
     const syncAll = await call("POST", "/api/user/eggs/sync", { unlocked: allBase }, { cookie });
-    assert.equal(syncAll.payload.eggs.unlockedCount, 15);
+    assert.equal(syncAll.payload.eggs.unlockedCount, BASE_EGG_IDS.length + 1);
     assert.ok(syncAll.payload.eggs.unlocked[COLLECTOR_EGG_ID]);
     assert.equal(syncAll.payload.eggs.legendSkinUnlocked, true);
     assert.equal(syncAll.payload.eggs.collector.tier, "legend");
