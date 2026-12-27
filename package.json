@@ -1,11 +1,11 @@
 {
   "name": "quizsprint",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.2",
   "description": "QuizSprint · 自托管在线刷题、背题与防作弊考试学习平台（兼容油猴脚本本地题库）",
   "private": true,
   "type": "module",
   "engines": {
-    "node": "^22.13.0 || >=24.0.0"
+    "node": "^22.19.0 || >=24.0.0"
   },
   "scripts": {
     "start": "TZ=Asia/Shanghai node cluster.mjs",

@@ -19,13 +19,21 @@ jobs:
           node-version: "24"
           cache: "npm"
 
-      - name: Verify tag matches package.json version
+      - name: Verify tag matches package.json version & detect stage
+        id: meta
         run: |
           TAG_VER="${GITHUB_REF_NAME#v}"
           PKG_VER="$(node -p "require('./package.json').version")"
           if [ "$TAG_VER" != "$PKG_VER" ]; then
             echo "Tag v${TAG_VER} does not match package.json version ${PKG_VER}"
             exit 1
+          fi
+          if [[ "$TAG_VER" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+            echo "make_latest=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+            echo "make_latest=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Install dependencies
@@ -43,12 +51,23 @@ jobs:
           npm test
           npm run e2e
 
-      - name: Extract public release notes from CHANGELOG.md
-        run: node scripts/release-notes.mjs > release-notes.md
+      - name: Extract and validate public release notes from CHANGELOG.md
+        run: |
+          node scripts/release-notes.mjs > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "release-notes.md is empty for ${GITHUB_REF_NAME}"
+            exit 1
+          fi
+          if grep -q "待补充" release-notes.md; then
+            echo "release-notes.md still contains unfilled placeholder text"
+            exit 1
+          fi
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
           name: "QuizSprint ${{ github.ref_name }}"
           body_path: release-notes.md
+          prerelease: ${{ steps.meta.outputs.prerelease }}
+          make_latest: ${{ steps.meta.outputs.make_latest }}
           generate_release_notes: false

@@ -3,6 +3,7 @@ import test from "node:test";
 import { parseBenchProgressLine, parseBenchStepLine } from "../lib/services/bench-runner.mjs";
 import { normalizeBaselineEntry } from "../lib/services/host-metrics.mjs";
 import { APP_VERSION, APP_VERSION_META, parseVersionStage, readChangelogPreview, SEMVER_STAGE_RE } from "../lib/core/version.mjs";
+import { computeNextVersion, detectBumpKindFromCommits } from "../scripts/bump-version.mjs";
 
 test("bench parser and baseline normalizer support mixed load and ultra steady verify", () => {
   const step = parseBenchStepLine("  综合   1200 人 | RPS  1420.5 | 错误  0.0% | P50   120ms | P95   340ms | 出网  4.2Mbps | PASS [稳态复核] | 集群CPU 165.0% 整机CPU 82.0% 内存 54.0% Lag 18.0ms");
@@ -86,4 +87,21 @@ test("backend and frontend parseVersionStage stay consistent across stages", () 
   assert.match(renderVersionStageBadgeHtml("2.0.0-alpha"), /内测/);
   assert.equal(renderVersionStageBadgeHtml("1.0.0"), "");
   assert.match(renderVersionStageBadgeHtml("1.0.0", { showStable: true }), /正式/);
+});
+
+test("bump-version computes full 4-stage lifecycle transitions and auto commit detection", () => {
+  assert.equal(computeNextVersion("1.0.0-alpha.1", "patch").nextVer, "1.0.0-alpha.2");
+  assert.equal(computeNextVersion("1.0.0-alpha.2", "promote").nextVer, "1.0.0-beta.1");
+  assert.equal(computeNextVersion("1.0.0-beta.1", "auto", { commits: ["新增管理总览看板"] }).nextVer, "1.0.0-beta.2");
+  assert.equal(computeNextVersion("1.0.0-beta.2", "promote").nextVer, "1.0.0-rc.1");
+  assert.equal(computeNextVersion("1.0.0-rc.1", "patch").nextVer, "1.0.0-rc.2");
+  assert.equal(computeNextVersion("1.0.0-rc.2", "promote").nextVer, "1.0.0");
+  assert.equal(computeNextVersion("1.0.0", "patch").nextVer, "1.0.1");
+  assert.equal(computeNextVersion("1.0.0", "minor").nextVer, "1.1.0");
+  assert.equal(computeNextVersion("1.0.0", "major").nextVer, "2.0.0");
+  assert.equal(computeNextVersion("1.0.0", "minor-beta").nextVer, "1.1.0-beta.1");
+  assert.equal(computeNextVersion("1.0.0", "major-alpha").nextVer, "2.0.0-alpha.1");
+  assert.equal(computeNextVersion("1.0.0", "auto", { commits: ["修复分页样式"] }).nextVer, "1.0.1");
+  assert.equal(computeNextVersion("1.0.0", "auto", { commits: ["feat: 新增题库导出"] }).nextVer, "1.1.0");
+  assert.equal(detectBumpKindFromCommits(["feat!: 不兼容协议升级"]).kind, "major");
 });

@@ -4,9 +4,12 @@
 > 约定：每次版本迭代、功能变更、问题修复或题库内容调整，均在本文档或平台「题库与内容更新动态」中同步体现；内部管理与安全运维类条目按权限自动隔离展示。
 > 归档说明：公测前的早期研发版本（原 `1.0.0` ～ `2.0.0`）已统一归档为内测阶段（`1.0.0-alpha` ～ `2.0.0-alpha`），自 `1.0.0-beta.1` 起正式进入公开测试阶段。
 
-## [1.0.0-beta.1] - 2026-12-17 01:29:10
+## [1.0.0-beta.2] - 2026-12-27 14:03:54
 
-### 公测里程碑与版本阶段体系
+### 公测版管理、运维与架构变更
+- **[2026-12-27 14:03:54] [仅管理] 智能全链路版本管理与 GitHub CI/Release 自动化加固**：
+  - [仅管理] `scripts/bump-version.mjs` 升级支持全 4 阶段（`alpha → beta → rc → stable`）智能递增：`auto`（自动分析上次 Tag 以来提交记录并支持 `--dry-run` 预览）、`patch / minor / major / promote / minor-beta / major-alpha` 快捷档位，并补齐 `tests/version-stage.test.mjs` 回归单测。
+  - [仅管理] `.github/workflows/release.yml` 补齐预发布 Tag 自动标记 `prerelease: true` / `make_latest: false`（防止公测/候选版覆盖正式 `Latest`）及发布说明非空与「待补充」占位符拦截；`.github/workflows/ci.yml` 增加同分支 `concurrency` 自动取消过时队列；同步更新 `docs/RELEASE_LIFECYCLE.md` 与 `quizsprint-release` 技能。
 - **[2026-12-27 13:42:00] [仅管理] 管理后台四层 IDE 工作台全面定稿与全 19 页深度巡检收官**：
   - [仅管理] **四层 IDE 后台工作台与管理总览（`#dashboard`）**：
     - `index.html`、`admin.css`、`dashboard.css`、`topbar-shell.js`、`admin-tabs.js`、`route-registry.js` 落地「左侧 56px 五域图标栏（总览 / 教务 / 人员 / 安全 / 运维）+ 168px 固定宽二级功能菜单（切域零水平跳动、按域记忆上次页面）+ 右侧 34px 路由级多标签页（上限 10 个、支持固定/拖拽排序/右键关闭其他与右侧/滚轮横滚）+ 业务工作区」四层架构，进入后台自动淡化前台顶栏导航。
@@ -25,6 +28,10 @@
     - `db-restore.mjs` / `feedback-store.mjs` / `auto-backup.mjs` 将 `data/feedback-assets/` 用户反馈截图纳入 `.qsbak` 全量备份与原子热恢复（向后兼容旧包）并加入备份目录防误选护栏；
     - `system-extra-cards.js` / `system-announcement-modal.js` / `subjects.css` 将「站点与默认策略」重构为左右对称双栏（左栏独立「站点通告」+「品牌与考试日程」，右栏「学员功能策略」+「站点访问与拓展权限」整齐开关行），修复考试日程 `↑ ↓ ×` 按钮竖排折行问题；
     - `system-api-examples.js` / `system.css` 将「API 集成」左栏收窄至 `368px` 释放右侧路由文档区，收口低频操作进「更多 ▾」菜单并修正分组数文案与展开重复标题。
+
+## [1.0.0-beta.1] - 2026-12-17 01:29:10
+
+### 公测里程碑与版本阶段体系
 - **[2026-12-25 00:17:00] 桌面端二期全套精修收官（「搜索试题」与「我的学习」全 10 子页、考后三档保密、原生 `.xlsx` 成绩单与前后台彻底分离）**：
   - **搜题中心 Master-Detail 与题目短编号**：`search-view.js` 升级为左右分栏详情工作台，支持 `QS-XXXXXXXX` 题目短编号一键复制与检索。
   - **我的考试前后台彻底分离、三档考后保密与原生 Excel 导出**：

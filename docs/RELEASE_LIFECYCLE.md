@@ -96,11 +96,14 @@ QuizSprint 在正式进入公开测试前，经历了密集的内部架构搭建
 
 ---
 
-## 七、标准发版操作速查
+## 七、标准发版与 GitHub 自动化速查
 
-1. **一键同步全站版本号与双日志**（严禁手工漏改）：
+1. **一键智能或手动同步全站版本号与双日志**（严禁手工漏改）：
    ```bash
-   npm run version:bump -- 1.0.0-beta.2
+   npm run version:bump -- auto --dry-run   # 预览自动识别结果
+   npm run version:bump -- auto             # 按上次 Tag 以来提交自动递增（预发布期自动 N+1）
+   npm run version:bump -- promote          # 阶段晋级：alpha → beta.1 → rc.1 → stable
+   npm run version:bump -- 1.0.0-beta.2     # 手动指定精确版本号
    ```
    脚本会自动校验阶段版本号格式，同步更新 `package.json`、`README.md`、`docs/USER_GUIDE.md`、`CHANGELOG.md`、`docs/CHANGELOG_ADMIN.md`、`lib/core/version.mjs`、`public/index.html`、`site-shell.js`、`system-view.js`、`about-view.js` 等全部版本引用，并在两份更新日志顶部自动生成带东八区时间戳的新版本段。
 2. **补充更新日志并完成全栈验证**：
@@ -110,4 +113,4 @@ QuizSprint 在正式进入公开测试前，经历了密集的内部架构搭建
    npm run e2e
    node scripts/release-notes.mjs
    ```
-3. **打 Tag 与推送**：详见 [.agents/skills/quizsprint-release/SKILL.md](../.agents/skills/quizsprint-release/SKILL.md)。
+3. **打 Tag 与 GitHub 自动发布**：推送 `v<版本号>` Tag 后，`.github/workflows/release.yml` 会自动执行全栈门禁、校验 `release-notes.md` 非空且无「待补充」占位符，并按阶段自动标记 `Pre-release`（不覆盖 `Latest`）或正式版 `Latest`；详见 [.agents/skills/quizsprint-release/SKILL.md](../.agents/skills/quizsprint-release/SKILL.md)。

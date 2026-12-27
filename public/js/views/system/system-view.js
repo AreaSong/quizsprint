@@ -173,7 +173,7 @@ export const renderSystemView = async (container, ctx) => {
     if (sysTab === "feedback") {
       return `<button type="button" id="sys-refresh-btn" class="qs-btn qs-btn--secondary qs-btn--sm">${iconSvg("rotate", 14)}<span>刷新</span></button>`;
     }
-    const ver = statusData.appVersion || "1.0.0-beta.1";
+    const ver = statusData.appVersion || "1.0.0-beta.2";
     return `
       <span id="sys-sub-ver" class="qs-tag qs-tag--ok">v${escapeHtml(ver)}</span>
       <span id="sys-sub-stage">${renderVersionStageBadgeHtml(ver)}</span>
@@ -189,7 +189,7 @@ export const renderSystemView = async (container, ctx) => {
     const vEl = document.querySelector("#sys-sub-ver");
     const stEl = document.querySelector("#sys-sub-stage");
     const uEl = document.querySelector("#sys-sub-up-text");
-    const ver = statusData.appVersion || "1.0.0-beta.1";
+    const ver = statusData.appVersion || "1.0.0-beta.2";
     if (vEl) vEl.textContent = `v${ver}`;
     if (stEl) stEl.innerHTML = renderVersionStageBadgeHtml(ver);
     if (uEl) uEl.textContent = `运行 ${formatLiveUptime(currentUptimeSeconds())}`;

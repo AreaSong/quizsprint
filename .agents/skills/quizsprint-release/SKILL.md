@@ -9,10 +9,18 @@ description: 在 QuizSprint 升级版本号、整理发布更新日志、同步�
 QuizSprint 采用四阶段发布生命周期（`alpha` 内测 → `beta` 公测 → `rc` 候选 → `stable` 正式，详见 [docs/RELEASE_LIFECYCLE.md](../../../docs/RELEASE_LIFECYCLE.md)）。使用仓库自带的一键脚本同步更新全站版本号引用与双更新日志（`package.json`、`README.md`、`docs/USER_GUIDE.md`、`CHANGELOG.md`、`docs/CHANGELOG_ADMIN.md`、`lib/core/version.mjs`、`public/index.html`、`public/js/features/shell/site-shell.js`、`public/js/views/system/system-view.js`、`public/js/views/account/about-view.js` 及配套文档清单）：
 
 ```bash
+# 智能识别（读取上次 Tag 以来提交记录，支持 --dry-run 先预览）
+npm run version:bump -- auto --dry-run
+npm run version:bump -- auto
+
+# 语义快捷递增 / 阶段晋级（alpha → beta.1 → rc.1 → stable）
+npm run version:bump -- patch | minor | major | promote | minor-beta | major-alpha
+
+# 手动指定精确版本号
 npm run version:bump -- <新版本号，例如 1.0.0-beta.2 | 1.0.0-rc.1 | 1.0.0>
 ```
 
-> 脚本会自动校验语义化阶段版本号格式（`x.y.z` 或 `x.y.z-(alpha|beta|rc).N`），用东八区当前时间同时在 `CHANGELOG.md`（纯净用户版）与 `docs/CHANGELOG_ADMIN.md`（管理详版）顶部插入新版本区块，并同步全部回退版本号。
+> 脚本会自动校验语义化阶段版本号格式（`x.y.z` 或 `x.y.z-(alpha|beta|rc).N`），在预发布期自动递增尾部序号避免跳空正式版，用东八区当前时间同时在 `CHANGELOG.md`（纯净用户版）与 `docs/CHANGELOG_ADMIN.md`（管理详版）顶部插入新版本区块，并同步全部回退版本号。GitHub `release.yml` 会自动将预发布 Tag 标记为 `Pre-release`（不覆盖 `Latest`），并拦截空说明或残留「待补充」占位符。
 
 ## 2. 审查双更新日志合规性
 1. 每条变更带东八区时间戳 `[YYYY-MM-DD HH:MM:SS]`。

@@ -320,7 +320,7 @@ export const renderChangelogRailHtml = (versions, totalItems, updatesCount) => {
 };
 
 export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount, autoPopup, { audience = "admin", hasAudienceToggle = false } = {}) => {
-  const curVer = info?.version || "1.0.0-beta.1";
+  const curVer = info?.version || "1.0.0-beta.2";
   const audienceSegHtml = hasAudienceToggle
     ? renderSegmentedHtml({
       ariaLabel: "切换更新日志视角",

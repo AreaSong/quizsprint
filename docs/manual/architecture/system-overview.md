@@ -5,7 +5,7 @@
 
 ## 零构建全栈技术栈
 
-- **运行环境**：Node.js `^22.13.0 || >=24.0.0`（原生内置嵌入式存储引擎 + 零打包前端原生 ES Modules SPA）；
+- **运行环境**：Node.js `^22.19.0 || >=24.0.0`（原生内置嵌入式存储引擎 + 零打包前端原生 ES Modules SPA）；
 - **时间唯一基准**：全站前后端业务时间统一通过 `lib/core/shanghai-time.mjs` 与 `public/js/core/shanghai-time.js` 按 **东八区（`Asia/Shanghai` / `UTC+08:00`）** 换算；
 - **全仓质量门禁**：`npm run check`（`scripts/check-repo.mjs`）递归强制校验全部源码语法、相对导入零断链、单文件 `≤ 500` 行上限、9 处版本号同步、204 条后端路由与 `route-catalog.mjs` 1:1 双射、文档内链真实性及更新日志脱敏。
 

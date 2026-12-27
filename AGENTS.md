@@ -11,7 +11,7 @@
 - **多 Agent 入口**：根目录 [CLAUDE.md](./CLAUDE.md) 统一指向本文件与上述技能，确保不同 AI 工具遵循同一套工程规范。
 
 ## 技术栈与分层目录结构
-- **运行环境**：Node.js `^22.13.0 || >=24.0.0`（使用内置 `node:sqlite`，零构建工具链，前端为原生 ES Modules SPA）。
+- **运行环境**：Node.js `^22.19.0 || >=24.0.0`（使用内置 `node:sqlite`，零构建工具链，前端为原生 ES Modules SPA）。
 - **后端分层（`server.mjs` + `lib/`）**：
   - [server.mjs](./server.mjs)：纯启动、HTTP 安全管道、静态资源与优雅退出装配入口。
   - `lib/core/`：基础设施底座（`db.mjs`、`router.mjs`、`route-guards.mjs`、`http-guard.mjs`、`http-etag.mjs`、`static-server.mjs`、`static-cache.mjs`、`shanghai-time.mjs`、`fs-utils.mjs`、`version.mjs`、`error-tracker.mjs`、`load-env.mjs`）。

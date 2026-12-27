@@ -3,7 +3,7 @@
 > 本文件是高频开发与 AI 协作的浓缩参考地图；开发纪律与强制门禁见 [AGENTS.md](../AGENTS.md)。
 
 ## 1. 运行时与零构建架构
-- **后端**：Node.js `^22.13.0 || >=24.0.0` 原生 HTTP 服务 + 内置 `node:sqlite`（WAL 模式 + 并发 PRAGMA 调优，文档和表格解析使用 `mammoth` / `xlsx`，应用出站请求使用 `undici` 绑定已验证的连接地址）。
+- **后端**：Node.js `^22.19.0 || >=24.0.0` 原生 HTTP 服务 + 内置 `node:sqlite`（WAL 模式 + 并发 PRAGMA 调优，文档和表格解析使用 `mammoth` / `xlsx`，应用出站请求使用 `undici` 绑定已验证的连接地址）。
 - **前端**：原生 ES Modules 单页应用（零打包），17 个视图经由 `public/js/core/route-registry.js` 的 `VIEW_LOADERS` 按需动态 `import()`；首屏经 `theme-boot.js`（内容哈希 `immutable` 缓存）0ms 壳层预同步与早于模块下载的预挂载骨架 + `GET /api/bootstrap` 单次精简聚合启动（完整历史更新日志按需走 `GET /api/site/changelog`）+ `public/js/ui/skeleton.js` 逐页专属骨架屏平滑衔接；静态资源由 `lib/core/static-server.mjs` + `lib/core/static-cache.mjs` 提供 320 项 LRU 内存压缩缓存、核心模块 `<link rel="modulepreload">` 自动注入与弱 `ETag` + `304 Not Modified` 协商缓存。
 - **时间基准**：前后端统一东八区 `UTC+08:00`（`lib/core/shanghai-time.mjs` / `public/js/core/shanghai-time.js`）。
 

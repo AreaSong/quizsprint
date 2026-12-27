@@ -264,7 +264,7 @@ export const renderAboutView = (container, ctx) => {
   const cfg = info.siteConfig || {};
   const name = cfg.siteName || "QuizSprint";
   const sub = cfg.subtitle || "Question Bank";
-  const version = info.version || "1.0.0-beta.1";
+  const version = info.version || "1.0.0-beta.2";
   const introText = String(cfg.aboutIntro || "").trim() || DEFAULT_ABOUT_INTRO;
   const user = getCloudUser();
   const guestBlocked = cfg.allowGuestBrowse === false && !user && !ctx.isAdmin;
