@@ -1,5 +1,8 @@
 import { escapeHtml } from "../api.js";
 
+/** 前端兜底版本号单源头常量（服务端 /api/site/info 返回前或离线时使用，由 scripts/bump-version.mjs 自动同步） */
+export const FALLBACK_APP_VERSION = "1.0.0-beta.2";
+
 const STAGE_META = {
   alpha: { stage: "alpha", stageLabel: "内测版", shortLabel: "内测", tone: "warn", isPrerelease: true },
   beta: { stage: "beta", stageLabel: "公测版", shortLabel: "公测", tone: "accent", isPrerelease: true },

@@ -140,11 +140,7 @@ const runCli = () => {
   replaceAllInFile("docs/USER_GUIDE.md", (s) => s.replace(prevVRe, `v${nextVer}`));
   replaceAllInFile("lib/core/version.mjs", (s) => s.replace(prevQuotedRe, `"${nextVer}"`));
   replaceAllInFile("public/index.html", (s) => s.replace(`>v${prevVer}<`, `>v${nextVer}<`));
-  replaceAllInFile("public/js/features/shell/site-shell.js", (s) => s.replace(prevQuotedRe, `"${nextVer}"`));
-  replaceAllInFile("public/js/views/system/system-view.js", (s) => s.replace(prevQuotedRe, `"${nextVer}"`));
-  replaceAllInFile("public/js/views/account/about-view.js", (s) => s.replace(prevQuotedRe, `"${nextVer}"`));
-  replaceAllInFile("public/js/features/shell/changelog-render.js", (s) => s.replace(prevQuotedRe, `"${nextVer}"`), { optional: true });
-  replaceAllInFile("public/js/features/shell/diagnostics.js", (s) => s.replace(`"v${prevVer}"`, `"v${nextVer}"`), { optional: true });
+  replaceAllInFile("public/js/core/version-stage.js", (s) => s.replace(prevQuotedRe, `"${nextVer}"`));
   replaceAllInFile("docs/manual/manifest.json", (s) => s.replace(`"version": "${prevVer}"`, `"version": "${nextVer}"`), { optional: true });
 
   const now = formatShanghaiDateTime(new Date());

@@ -1,5 +1,5 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
-import { parseVersionStage } from "../../core/version-stage.js";
+import { FALLBACK_APP_VERSION, parseVersionStage } from "../../core/version-stage.js";
 import { bindModalBackdropClose, closeStaticModal, openStaticModal } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { notifyPopoverOpen } from "../../ui/surfaces.js";
@@ -155,7 +155,7 @@ export const applySiteInfo = (info, isAdmin, { preloadedUnread } = {}) => {
 
   const verBtn = document.getElementById("app-version-btn");
   if (verBtn) {
-    const ver = info.version || "1.0.0-beta.2";
+    const ver = info.version || FALLBACK_APP_VERSION;
     const stageMeta = parseVersionStage(ver);
     verBtn.textContent = `v${ver}`;
     verBtn.title = `当前${stageMeta.stageLabel} v${ver} · 查看版本更新日志与题库动态`;

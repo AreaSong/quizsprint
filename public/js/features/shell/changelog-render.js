@@ -1,6 +1,6 @@
 import { escapeHtml } from "../../api.js";
 import { shanghaiDayOfWeek, shanghaiToday } from "../../core/shanghai-time.js";
-import { parseVersionStage, renderVersionStageBadgeHtml } from "../../core/version-stage.js";
+import { FALLBACK_APP_VERSION, parseVersionStage, renderVersionStageBadgeHtml } from "../../core/version-stage.js";
 import { renderSwitchHtml } from "../../ui/controls.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderSegmentedHtml } from "../../ui/primitives.js";
@@ -320,7 +320,7 @@ export const renderChangelogRailHtml = (versions, totalItems, updatesCount) => {
 };
 
 export const buildChangelogShellHtml = (info, versions, totalItems, updatesCount, autoPopup, { audience = "admin", hasAudienceToggle = false } = {}) => {
-  const curVer = info?.version || "1.0.0-beta.2";
+  const curVer = info?.version || FALLBACK_APP_VERSION;
   const audienceSegHtml = hasAudienceToggle
     ? renderSegmentedHtml({
       ariaLabel: "切换更新日志视角",

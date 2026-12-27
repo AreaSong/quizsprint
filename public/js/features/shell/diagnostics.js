@@ -1,5 +1,6 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
 import { formatShanghaiDateTime, shanghaiNowIso } from "../../core/shanghai-time.js";
+import { FALLBACK_APP_VERSION } from "../../core/version-stage.js";
 import { createModalBackdrop } from "../../ui/dialog.js";
 
 const MAX_RING = 100;
@@ -100,7 +101,7 @@ const summarizeClickTarget = (target) => {
 
 export const buildDiagnosticReport = ({ note = "", mode = "snapshot", events = ringEvents, durationSec = 0 } = {}) => {
   const user = getCloudUser();
-  const verText = document.getElementById("app-version-btn")?.textContent?.trim() || "v1.0.0-beta.2";
+  const verText = document.getElementById("app-version-btn")?.textContent?.trim() || `v${FALLBACK_APP_VERSION}`;
   const reqIds = [...new Set(events.map((e) => e.requestId).filter(Boolean))].slice(-10);
   const errCount = events.filter((e) => e.kind !== "route" && e.kind !== "click" && e.kind !== "http").length;
   return {

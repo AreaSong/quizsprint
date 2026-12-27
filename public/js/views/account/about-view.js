@@ -1,6 +1,6 @@
 import { apiRequest, escapeHtml, getCloudUser, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
-import { renderVersionStageBadgeHtml } from "../../core/version-stage.js";
+import { FALLBACK_APP_VERSION, renderVersionStageBadgeHtml } from "../../core/version-stage.js";
 import { mountViewScope } from "../../core/view-host.js";
 import { openDiagnosticsModal } from "../../features/shell/diagnostics.js";
 import { openChangelogModal } from "../../features/shell/site-shell.js";
@@ -264,7 +264,7 @@ export const renderAboutView = (container, ctx) => {
   const cfg = info.siteConfig || {};
   const name = cfg.siteName || "QuizSprint";
   const sub = cfg.subtitle || "Question Bank";
-  const version = info.version || "1.0.0-beta.2";
+  const version = info.version || FALLBACK_APP_VERSION;
   const introText = String(cfg.aboutIntro || "").trim() || DEFAULT_ABOUT_INTRO;
   const user = getCloudUser();
   const guestBlocked = cfg.allowGuestBrowse === false && !user && !ctx.isAdmin;

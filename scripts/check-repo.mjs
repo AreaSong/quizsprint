@@ -144,11 +144,31 @@ for (const file of cssFiles) {
 }
 errors.push(...checkUiConventions(ROOT, cssFiles, frontendFiles));
 
-// 5. 版本号全站 9 处一致性、CHANGELOG 公网脱敏与文档内链校验
+// 5. 版本号单源头一致性、Node 最低版本对齐、CHANGELOG 公网脱敏与文档内链校验
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
-const lockedRoot = JSON.parse(fs.readFileSync(path.join(ROOT, "package-lock.json"), "utf8")).packages[""];
+const lockJson = JSON.parse(fs.readFileSync(path.join(ROOT, "package-lock.json"), "utf8"));
+const lockedRoot = lockJson.packages[""];
 if (!pkg.engines?.node || pkg.engines.node !== lockedRoot?.engines?.node) {
   errors.push("[NODE_ENGINE] package.json and package-lock.json must declare the same Node.js range");
+}
+const parseTriplet = (s) => {
+  const m = String(s || "").match(/(\d+)\.(\d+)\.(\d+)/);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+};
+const cmpTriplet = (a, b) => (a[0] - b[0]) || (a[1] - b[1]) || (a[2] - b[2]);
+const minEngine = parseTriplet(pkg.engines?.node);
+const ciYmlPath = path.join(ROOT, ".github/workflows/ci.yml");
+if (minEngine && fs.existsSync(ciYmlPath)) {
+  const ciText = fs.readFileSync(ciYmlPath, "utf8");
+  const ciMinMatch = ciText.match(/minimum-node:[\s\S]*?node-version:\s*"([^"]+)"/);
+  const ciMin = parseTriplet(ciMinMatch?.[1]);
+  if (!ciMin || cmpTriplet(ciMin, minEngine) !== 0) {
+    errors.push(`[NODE_ENGINE_CI] .github/workflows/ci.yml minimum-node (${ciMinMatch?.[1] || "missing"}) must match package.json engines.node (${minEngine.join(".")})`);
+  }
+  const undiciMin = parseTriplet(lockJson.packages?.["node_modules/undici"]?.engines?.node);
+  if (undiciMin && cmpTriplet(minEngine, undiciMin) < 0) {
+    errors.push(`[NODE_ENGINE_DEP] package.json engines.node (${minEngine.join(".")}) is lower than undici requirement (${undiciMin.join(".")})`);
+  }
 }
 const ver = String(pkg.version || "").trim();
 if (!/^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/.test(ver)) {
@@ -161,9 +181,7 @@ if (!/^\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?$/.test(ver)) {
     ["docs/CHANGELOG_ADMIN.md", `## [${ver}]`],
     ["lib/core/version.mjs", `"${ver}"`],
     ["public/index.html", `>v${ver}<`],
-    ["public/js/features/shell/site-shell.js", `"${ver}"`],
-    ["public/js/views/system/system-view.js", `"${ver}"`],
-    ["public/js/views/account/about-view.js", `"${ver}"`]
+    ["public/js/core/version-stage.js", `"${ver}"`]
   ];
   for (const [rel, needle] of versionFiles) {
     const abs = path.join(ROOT, rel);

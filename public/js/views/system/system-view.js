@@ -1,7 +1,7 @@
 import { apiRequest, clearApiCache, escapeHtml, showToast } from "../../api.js";
 import { buildHashForRoute } from "../../core/router-helper.js";
 import { mountViewScope } from "../../core/view-host.js";
-import { renderVersionStageBadgeHtml } from "../../core/version-stage.js";
+import { FALLBACK_APP_VERSION, renderVersionStageBadgeHtml } from "../../core/version-stage.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
 import { renderEmptyStateHtml, renderSegmentedHtml } from "../../ui/primitives.js";
@@ -173,7 +173,7 @@ export const renderSystemView = async (container, ctx) => {
     if (sysTab === "feedback") {
       return `<button type="button" id="sys-refresh-btn" class="qs-btn qs-btn--secondary qs-btn--sm">${iconSvg("rotate", 14)}<span>刷新</span></button>`;
     }
-    const ver = statusData.appVersion || "1.0.0-beta.2";
+    const ver = statusData.appVersion || FALLBACK_APP_VERSION;
     return `
       <span id="sys-sub-ver" class="qs-tag qs-tag--ok">v${escapeHtml(ver)}</span>
       <span id="sys-sub-stage">${renderVersionStageBadgeHtml(ver)}</span>
@@ -189,7 +189,7 @@ export const renderSystemView = async (container, ctx) => {
     const vEl = document.querySelector("#sys-sub-ver");
     const stEl = document.querySelector("#sys-sub-stage");
     const uEl = document.querySelector("#sys-sub-up-text");
-    const ver = statusData.appVersion || "1.0.0-beta.2";
+    const ver = statusData.appVersion || FALLBACK_APP_VERSION;
     if (vEl) vEl.textContent = `v${ver}`;
     if (stEl) stEl.innerHTML = renderVersionStageBadgeHtml(ver);
     if (uEl) uEl.textContent = `运行 ${formatLiveUptime(currentUptimeSeconds())}`;
