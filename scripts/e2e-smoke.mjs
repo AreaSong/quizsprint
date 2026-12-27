@@ -411,9 +411,9 @@ const run = async () => {
     await cdp.waitSelector(".stats-tab-btn");
     await checkDocsThemeImages(cdp);
 
-    // 5. 移动端视口 390x844 无横向溢出检查
+    // 5. 移动端视口 390x844 无横向溢出检查（覆盖核心前台、账号找回与个人中心）
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-    for (const h of ["#banks", "#ranking", "#stats"]) {
+    for (const h of ["#home", "#banks", "#ranking", "#stats", "#account", "#recovery"]) {
       await cdp.evalJs(`location.hash = ${JSON.stringify(h)}`);
       await sleep(220);
       const overflow = await cdp.evalJs(`document.documentElement.scrollWidth - window.innerWidth`);
