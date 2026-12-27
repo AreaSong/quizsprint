@@ -1,3 +1,83 @@
+/* 管理后台双栏联动导航（左侧 56px 4 大域图标条 + 右侧 168px 当前域专属子菜单） */
+.admin-sidebar {
+  width: 224px; flex: none; margin: var(--qs-page-py) 0 var(--qs-page-py) var(--qs-page-px);
+  border: 1px solid var(--qs-surface-border); border-radius: var(--radius); background: var(--surface);
+  display: flex; flex-direction: row; overflow: hidden;
+  transition: width var(--qs-dur-base) var(--ease-smooth);
+}
+.admin-sidebar[hidden] { display: none; }
+@media (min-width: 901px) {
+  .qs-admin-shell .app-main { padding-left: 14px; }
+  .admin-mobile-only-nav { display: none !important; }
+  .qs-admin-shell #admin-subbar .admin-subbar-inner { justify-content: flex-end; }
+  .qs-admin-shell #admin-subbar:has(#admin-subbar-actions:empty) { display: none !important; }
+}
+@media (max-width: 900px) { .admin-sidebar { display: none !important; } }
+.admin-rail {
+  width: 56px; flex: none; display: flex; flex-direction: column; align-items: center;
+  padding: 12px 6px; gap: 6px; border-right: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface-soft) 52%, var(--surface));
+}
+.admin-rail[hidden] { display: none; }
+.admin-rail-btn {
+  position: relative; width: 44px; height: 48px; padding: 0; border: 0; border-radius: 10px;
+  background: transparent; color: var(--muted); font: inherit; cursor: pointer; outline: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.admin-rail-btn span { font-size: 0.68rem; font-weight: 500; line-height: 1; }
+.admin-rail-btn:hover { background: var(--surface-soft); color: var(--ink); }
+.admin-rail-btn.active { background: var(--accent-soft); color: var(--accent-fg); }
+.admin-rail-btn.active span { font-weight: 700; }
+.admin-rail-dot { position: absolute; top: 7px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--bad); }
+.admin-rail-dot[hidden] { display: none; }
+.admin-rail-sep { width: 24px; height: 1px; background: var(--line); margin: 2px 0; flex: none; }
+.admin-rail-toggle {
+  position: relative; margin-top: auto; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px;
+  background: transparent; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.admin-rail-toggle::before { content: ""; position: absolute; top: -8px; left: 5px; right: 5px; height: 1px; background: var(--line); pointer-events: none; }
+.admin-rail-toggle:hover { background: var(--surface-soft); color: var(--ink); }
+.admin-subpanel { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 14px 10px 10px; gap: 10px; overflow-y: auto; }
+.admin-subpanel-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 6px 10px 8px; border-bottom: 1px solid var(--line); }
+.admin-subpanel-head strong { font-size: 0.88rem; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.admin-subpanel-foot { margin-top: auto; padding: 9px 8px 2px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 7px; font-size: 0.74rem; font-weight: 500; color: var(--muted); }
+.admin-side-live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
+.admin-side-nav { flex: 1; display: flex; flex-direction: column; }
+.admin-domain-pane { display: flex; flex-direction: column; gap: 4px; }
+.admin-domain-pane[hidden] { display: none; }
+.admin-side-btn {
+  display: flex; align-items: center; gap: 9px; width: 100%; height: 36px; padding: 0 10px;
+  border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 0.83rem;
+  font-weight: 500; text-align: left; cursor: pointer; outline: none; transition: background-color 0.12s ease, color 0.12s ease;
+}
+.admin-side-ico { flex: none; opacity: 0.82; }
+.admin-side-btn:hover { background: var(--surface-soft); color: var(--ink); }
+.admin-side-btn:hover .admin-side-ico { opacity: 1; }
+.admin-side-btn.active { background: var(--accent-soft); color: var(--accent-fg); font-weight: 600; }
+.admin-side-btn.active .admin-side-ico { opacity: 1; }
+.admin-side-badge { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 0.68rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+.admin-side-badge[hidden] { display: none; }
+.admin-sidebar.is-collapsed { width: 58px; }
+.admin-sidebar.is-collapsed .admin-rail { border-right: 0; width: 100%; }
+.admin-sidebar.is-collapsed .admin-subpanel { display: none; }
+.admin-sidebar.is-single-role { width: 192px; }
+.admin-pane-head-title { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
+.admin-pane-head-title h2 { margin: 0; font-size: 0.96rem; font-weight: 700; color: var(--ink); white-space: nowrap; }
+@media (min-width: 901px) {
+  .admin-mobile-tabs { display: none !important; }
+  .qs-admin-shell .app-main { padding-top: 10px; }
+}
+.cat-mgr-split .cat-col-head { height: 44px; padding: 0 14px; display: flex; align-items: center; }
+.cat-col-head-row { justify-content: space-between; gap: 10px; }
+.cat-mgr-right .cat-sub-list { flex: 1; display: flex; flex-direction: column; }
+.cat-mgr-right .cat-sub-list > .empty-state { margin: auto; }
+.cat-kw-input { width: 200px; height: 28px; padding: 0 9px; border-radius: 7px; font-size: 0.76rem; }
+.cat-tree-chev { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex: none; transition: transform 0.14s ease; }
+.cat-tree-chev.is-closed { transform: rotate(-90deg); }
+.cat-tree-chev-pad { width: 18px; flex: none; }
+
 /* 管理后台共享样式（低噪危险按钮、吸顶表头、分栏工作台、系统维护卡片） */
 .btn.ghost-danger { background: transparent; border-color: var(--line); color: var(--muted); }
 .btn.ghost-danger:hover:not(:disabled) { border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }

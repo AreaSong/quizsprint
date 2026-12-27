@@ -7,7 +7,7 @@ import { filterWorkspaceItems } from "./todo-board.js";
 
 const PREF_KEY = "qs_todo_workspace_pref";
 const MAX_PENDING_SHOTS = 6;
-export const DEFAULT_SIDE_W = 228;
+export const DEFAULT_SIDE_W = 192;
 export const DEFAULT_INSP_W = 430;
 
 export const SCOPE_LABELS = {

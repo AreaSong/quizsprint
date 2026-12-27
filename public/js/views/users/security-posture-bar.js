@@ -74,14 +74,9 @@ export const mountSecurityPostureBar = (host, { signal, onSwitchTab, onNavigate,
     host.innerHTML = `
       <div class="sec-posture-bar">
         <div class="sec-posture-pills">
-          <button type="button" class="sec-posture-pill js-spb-tab" data-tab="sessions" title="查看在线会话">在线 <strong>${s.onlineUsers || 0}</strong> 人 / ${s.onlineSessions || 0} 端</button>
           <button type="button" class="sec-posture-pill ${s.riskLogins24h ? "is-warn" : ""} js-spb-tab" data-tab="logs" data-preset="risk24" title="直达登录轨迹并自动勾选「风险 + 近24小时」">24h 风险 <strong>${s.riskLogins24h || 0}</strong></button>
-          <button type="button" class="sec-posture-pill ${s.unprofiledDevices24h ? "is-warn" : ""} js-spb-tab" data-tab="logs" data-preset="unprof24" title="直达登录轨迹并自动勾选「未建档 + 近24小时」">未建档 <strong>${s.unprofiledDevices24h || 0}</strong></button>
-          <button type="button" class="sec-posture-pill ${s.highEvents24h || s.examRiskEvents24h ? "is-bad" : ""} js-spb-tab" data-tab="policy" data-preset="events" title="直达「IP 与策略 → 拦截事件」查看近24h拦截与考场预警">拦截/考场 <strong>${s.securityEvents24h || 0}</strong>${s.examRiskEvents24h ? `(${s.examRiskEvents24h})` : ""}</button>
-          <button type="button" class="sec-posture-pill ${s.frontendErrors ? "is-warn" : ""} js-spb-tab" data-tab="telemetry" title="查看前端静默异常与性能监控">前端异常 <strong>${s.frontendErrors || 0}</strong></button>
+          <button type="button" class="sec-posture-pill ${s.highEvents24h || s.examRiskEvents24h ? "is-bad" : ""} js-spb-tab" data-tab="policy" data-preset="events" title="直达「防护与 IP 策略 → 拦截事件」查看近24h拦截与考场预警">拦截 <strong>${s.securityEvents24h || 0}</strong>${s.examRiskEvents24h ? `(${s.examRiskEvents24h})` : ""}</button>
           ${s.highRiskDevices ? `<button type="button" class="sec-posture-pill is-bad js-spb-tab" data-tab="logs" data-preset="high_risk_dev" title="直达「按设备聚合」置顶查看高危关注设备">高危设备 <strong>${s.highRiskDevices}</strong></button>` : ""}
-          <span class="sec-posture-sep" aria-hidden="true"></span>
-          <button type="button" id="spb-relation-btn" class="sec-posture-pill" title="输入任意账号 / 设备 ID / IP 执行 2 跳关系反查与一键处置">关联反查</button>
           <button type="button" id="spb-baseline-btn" class="sec-posture-pill ${scoreCls}" title="点击查看 6 项站点安全基线自检报告">安全基线 <strong>${b.score}分</strong></button>
         </div>
       </div>`;

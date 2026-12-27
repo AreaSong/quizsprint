@@ -49,14 +49,17 @@ const renderNoBankHtml = () => renderPaneHtml({
 
 export const renderImportView = (container, ctx) => {
   const { signal, onCleanup } = mountViewScope("import");
-  const { banks, activeBankId, isAdmin, onRequireLogin, onRefreshBanks, onSelectBank, onNavigate, adminSubbarActions } = ctx;
-  const targetBank = banks.find((b) => b.id === activeBankId) || banks[0];
+  const { banks, activeBankId, isAdmin, isSubjectManager, managedSubjectIds = [], onRequireLogin, onRefreshBanks, onSelectBank, onNavigate, adminSubbarActions } = ctx;
+  const managedSet = new Set(managedSubjectIds);
+  const visibleBanks = isAdmin ? banks : (isSubjectManager ? banks.filter((b) => b.subjectId && managedSet.has(b.subjectId)) : banks);
+  const canImport = Boolean(isAdmin || (isSubjectManager && visibleBanks.length > 0));
+  const targetBank = visibleBanks.find((b) => b.id === activeBankId) || visibleBanks[0];
   if (!targetBank) return void (container.innerHTML = renderNoBankHtml());
 
   const hasSubbarSlot = Boolean(adminSubbarActions);
-  container.innerHTML = buildImportShellHtml(banks, targetBank, isAdmin, hasSubbarSlot);
+  container.innerHTML = buildImportShellHtml(visibleBanks, targetBank, canImport, hasSubbarSlot);
   if (hasSubbarSlot) {
-    adminSubbarActions.innerHTML = buildImportSubbarActionsHtml(banks, targetBank, isAdmin);
+    adminSubbarActions.innerHTML = buildImportSubbarActionsHtml(visibleBanks, targetBank, canImport);
     onCleanup(() => { adminSubbarActions.innerHTML = ""; });
   }
   const actionHost = hasSubbarSlot ? adminSubbarActions : container;
@@ -112,8 +115,8 @@ export const renderImportView = (container, ctx) => {
     const cnt = parsed.questions.length;
     if (dryBtn) dryBtn.disabled = busy || cnt === 0;
     if (submitBtn) {
-      submitBtn.disabled = isAdmin && (busy || cnt === 0);
-      submitBtn.textContent = isAdmin ? (busy ? "导入中..." : `确认导入 (${cnt})`) : "登录后导入";
+      submitBtn.disabled = canImport && (busy || cnt === 0);
+      submitBtn.textContent = canImport ? (busy ? "导入中..." : `确认导入 (${cnt})`) : "登录后导入";
     }
   };
 
@@ -402,7 +405,7 @@ export const renderImportView = (container, ctx) => {
   }, { signal });
 
   container.querySelector("#imp-ai-parse")?.addEventListener("click", async () => {
-    if (!isAdmin) return onRequireLogin();
+    if (!canImport) return onRequireLogin();
     if (!textarea.value.trim()) return showToast("请先在左侧粘贴文本", "bad");
     hideResultBar();
     showToast("AI 正在智能解析文本...");
@@ -415,7 +418,7 @@ export const renderImportView = (container, ctx) => {
   }, { signal });
 
   container.querySelector("#imp-ai-gen")?.addEventListener("click", async () => {
-    if (!isAdmin) return onRequireLogin();
+    if (!canImport) return onRequireLogin();
     const form = await openFormDialog({
       title: "AI 一键智能出题",
       fields: [
@@ -442,7 +445,7 @@ export const renderImportView = (container, ctx) => {
   }, { signal });
 
   submitBtn?.addEventListener("click", async () => {
-    if (!isAdmin) return onRequireLogin();
+    if (!canImport) return onRequireLogin();
     flushPendingPreview();
     if (!parsed.questions.length || busy) return showToast("没有可导入的有效题目", "bad");
     busy = true; syncActionButtons();
@@ -467,8 +470,10 @@ export const renderImportView = (container, ctx) => {
           </div>
         `;
       }
-      if (ctx.onRefreshBanksDataOnly) await ctx.onRefreshBanksDataOnly();
-      else await onRefreshBanks?.();
+      if (ctx.onRefreshBanksDataOnly) {
+        const latest = await ctx.onRefreshBanksDataOnly();
+        if (latest?.banks) ctx.banks = latest.banks;
+      } else await onRefreshBanks?.();
     } catch (err) {
       if (!signal.aborted) showToast(err.message, "bad");
     } finally {

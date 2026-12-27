@@ -35,7 +35,7 @@ export const buildWorkspaceSidebarHtml = (todoDoc, state, meta, trashCount = 0) 
 
   return `
     <div class="qtp-side-head">
-      <div class="qtp-side-title"><strong>项目规划</strong><span class="qs-tag qs-tag--ok">超管</span></div>
+      <div class="qtp-side-title"><strong>项目规划</strong></div>
       <div class="qtp-prog-meta"><span>已完成 ${todoDoc.doneCount} / ${todoDoc.totalCount}</span><strong>${pct}%</strong></div>
       <div class="qtp-prog-track"><span class="qtp-prog-fill" style="width:${pct}%"></span></div>
     </div>
@@ -70,7 +70,6 @@ export const buildWorkspaceSidebarHtml = (todoDoc, state, meta, trashCount = 0) 
     <div class="qtp-side-foot">
       ${syncBlock}
       <div class="qtp-foot-grid">
-        <button type="button" id="qtp-to-float" class="qtp-foot-btn">切回浮窗</button>
         <button type="button" id="qtp-copy-md" class="qtp-foot-btn">复制 MD</button>
         <button type="button" id="qtp-edit-raw" class="qtp-foot-btn">编辑原文</button>
       </div>
@@ -158,17 +157,16 @@ const isColCollapsed = (colKey, count, state) => {
 const renderBoardColumnsHtml = (todoDoc, list, state, { q, voteCounts }) => {
   const today = shanghaiToday();
   if (state.boardBy === "status") {
-    let base = todoDoc.items;
-    if (state.group) base = base.filter((it) => it.group === state.group);
-    if (state.label) base = base.filter((it) => (it.labels || []).includes(state.label));
-    if (state.milestone) base = base.filter((it) => it.milestone === state.milestone);
-    if (q) base = base.filter((it) => matchesTodoQuery(it, q.toLowerCase()));
+    const base = list;
+    const hideDoneCol = !state.group && (state.scope === "open" || state.scope === "starred" || state.scope === "priority");
+    const onlyDoneCol = !state.group && state.scope === "done";
+    const cols = TODO_STATUS_META.filter((c) => (onlyDoneCol ? c.key === "done" : !(hideDoneCol && c.key === "done")));
 
     return {
       count: base.length,
       html: `
         <div class="qtb-board">
-          ${TODO_STATUS_META.map((col) => {
+          ${cols.map((col) => {
             const items = base.filter((it) => it.status === col.key);
             const colKey = `st:${col.key}`;
             const collapsed = isColCollapsed(colKey, items.length, state);
@@ -194,7 +192,7 @@ const renderBoardColumnsHtml = (todoDoc, list, state, { q, voteCounts }) => {
                     ? items.map((it) => renderBoardCardHtml(it, { q, selectedId: state.selectedId, voteCount: voteCounts?.[it.key] || 0, today, compactDone: col.key === "done" })).join("")
                     : '<div class="qtb-col-empty">拖入卡片至此列</div>'}
                 </div>
-                ${renderColQuickAddHtml({ colGroup: state.group || (col.key === "backlog" ? "产品演进想法池" : "工程治理与发布收口"), colStatus: col.key })}
+                ${col.key === "done" ? "" : renderColQuickAddHtml({ colGroup: state.group || (col.key === "backlog" ? "产品演进想法池" : "工程治理与发布收口"), colStatus: col.key })}
               </section>
             `;
           }).join("")}

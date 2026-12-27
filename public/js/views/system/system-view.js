@@ -4,19 +4,22 @@ import { mountViewScope } from "../../core/view-host.js";
 import { renderVersionStageBadgeHtml } from "../../core/version-stage.js";
 import { openConfirmDialog } from "../../ui/dialog.js";
 import { iconSvg } from "../../ui/icons.js";
-import { renderEmptyStateHtml } from "../../ui/primitives.js";
+import { renderEmptyStateHtml, renderSegmentedHtml } from "../../ui/primitives.js";
 import { triggerOneShotAnimation } from "../../ui/motion.js";
 import { renderPaneHtml, renderTabsHtml } from "../../ui/surfaces.js";
+import { mountTelemetryMonitorPanel } from "../users/telemetry-monitor-panel.js";
 import { bindApiExamples, buildApiKeyCardHtml } from "./system-api-examples.js";
-import { bindFeaturePolicyCard, bindSiteConfigCard, buildFeaturePolicyCardHtml, buildSiteConfigCardHtml } from "./system-extra-cards.js";
+import { bindFeaturePolicyCard, bindSiteConfigCard, buildFeaturePolicyCardHtml, buildSiteAccessPolicyCardHtml, buildSiteConfigCardHtml } from "./system-extra-cards.js";
 import { bindFeedbackInboxCard, bindServerErrorsCard, buildFeedbackInboxCardHtml, buildServerErrorsCardHtml } from "./system-feedback-card.js";
-import { bindAutoBackupCard, buildAutoBackupCardHtml, buildDbManualCardHtml, buildUpdateCardHtml, formatBytes, formatLiveUptime, pollUntilReady } from "./system-ops-cards.js";
+import { bindAutoBackupCard, buildAutoBackupCardHtml, buildDbManualCardHtml, buildUpdateCardHtml, formatLiveUptime } from "./system-ops-cards.js";
+import { bindSystemOpsActions } from "./system-ops-actions.js";
 import { bindServiceControlCard, buildServiceControlCardHtml } from "./system-service-card.js";
 import { bindHostMetricsCard, buildHostMetricsCardHtml } from "./system-metrics-card.js";
 import { bindBenchCard, buildBenchCardHtml } from "./system-bench-card.js";
 import { bindDocsAdminView, buildDocsAdminViewHtml } from "./system-docs-card.js";
 
-const VALID_TABS = ["service", "ops", "site", "feedback", "docs", "api"];
+const VALID_TABS = ["service", "ops", "site", "feedback", "api"];
+const TAB_TITLES = { service: "运行与性能监控", ops: "更新与灾备", site: "站点与默认策略", feedback: "反馈与工单", api: "API 集成" };
 
 export const renderSystemView = async (container, ctx) => {
   const { signal, onCleanup } = mountViewScope("system");
@@ -63,7 +66,13 @@ export const renderSystemView = async (container, ctx) => {
   let checkResult = null;
   let outputText = "";
   let maintainReport = "";
-  let sysTab = VALID_TABS.includes(routeParams?.tab) ? routeParams.tab : "service";
+  const rawTab = routeParams?.tab;
+  let sysTab = rawTab === "docs" ? "feedback" : (VALID_TABS.includes(rawTab) ? rawTab : "service");
+  let svcSub = ["host", "bench", "maintenance", "telemetry", "errors"].includes(routeParams?.sub) ? routeParams.sub : "host";
+  let fbSub = (rawTab === "docs" || routeParams?.sub === "docs") ? "docs" : "inbox";
+  const syncFbBadge = () => {
+    window.dispatchEvent(new CustomEvent("qs:admin-badges-sync", { detail: { unreadFeedbackCount: feedbackUnread } }));
+  };
 
   const syncUptimeAnchor = (uptimeSeconds) => {
     const sec = Number(uptimeSeconds);
@@ -100,11 +109,12 @@ export const renderSystemView = async (container, ctx) => {
     if (!fresh && loadedTabs.has(tab)) return;
     const reqOpts = { fresh, signal };
     if (tab === "service") {
-      const [siteRes, metRes, benchRes] = await Promise.all([apiRequest("/api/site/info", reqOpts).catch(() => null), apiRequest("/api/admin/system/metrics", reqOpts).catch(() => null), apiRequest("/api/admin/system/bench", reqOpts).catch(() => null)]);
+      const [siteRes, metRes, benchRes, errRes] = await Promise.all([apiRequest("/api/site/info", reqOpts).catch(() => null), apiRequest("/api/admin/system/metrics", reqOpts).catch(() => null), apiRequest("/api/admin/system/bench", reqOpts).catch(() => null), apiRequest("/api/admin/server-errors?limit=30", reqOpts).catch(() => ({ errors: [] }))]);
       if (signal.aborted) return;
       if (siteRes?.securityPublic?.maintenance) siteMaintenance = siteRes.securityPublic.maintenance;
       if (metRes?.current) hostMetrics = metRes;
       if (benchRes?.bench) benchState = benchRes.bench;
+      serverErrors = errRes?.errors || [];
     } else if (tab === "ops") {
       const [st, db, bakRes] = await Promise.all([apiRequest("/api/admin/system/status", reqOpts), apiRequest("/api/admin/db/stats", reqOpts), apiRequest("/api/admin/backups", reqOpts)]);
       if (signal.aborted) return;
@@ -126,11 +136,9 @@ export const renderSystemView = async (container, ctx) => {
       featureOrgOverrides = fpolRes.orgOverrides || {};
       featureOrgNames = fpolRes.orgNames || {};
     } else if (tab === "feedback") {
-      const [errRes] = await Promise.all([apiRequest("/api/admin/server-errors?limit=30", reqOpts), loadFeedback(feedbackFilter)]);
+      await Promise.all([loadFeedback(feedbackFilter), loadDocsAdmin(docsFbFilter)]);
       if (signal.aborted) return;
-      serverErrors = errRes.errors || [];
-    } else if (tab === "docs") {
-      await loadDocsAdmin(docsFbFilter);
+      syncFbBadge();
     } else if (tab === "api") {
       const [keyRes, routesRes] = await Promise.all([apiRequest("/api/admin/apikey", reqOpts), apiRequest("/api/admin/routes", reqOpts).catch(() => ({ routes: [] }))]);
       if (signal.aborted) return;
@@ -162,6 +170,9 @@ export const renderSystemView = async (container, ctx) => {
 
   const hasSubbarSlot = Boolean(adminSubbarActions);
   const buildSubbarHtml = () => {
+    if (sysTab === "feedback") {
+      return `<button type="button" id="sys-refresh-btn" class="qs-btn qs-btn--secondary qs-btn--sm">${iconSvg("rotate", 14)}<span>刷新</span></button>`;
+    }
     const ver = statusData.appVersion || "1.0.0-beta.1";
     return `
       <span id="sys-sub-ver" class="qs-tag qs-tag--ok">v${escapeHtml(ver)}</span>
@@ -221,31 +232,53 @@ export const renderSystemView = async (container, ctx) => {
     const bind = (sel, ev, fn) => container.querySelector(sel)?.addEventListener(ev, fn, { signal: pSig });
 
     const tabs = [
-      { value: "service", label: "服务与监控" },
+      { value: "service", label: "运行与监控" },
       { value: "ops", label: "更新与灾备" },
-      { value: "site", label: "站点与默认策略" },
-      { value: "feedback", label: "反馈与诊断", count: feedbackUnread > 0 ? feedbackUnread : null },
-      { value: "docs", label: "文档反馈" },
+      { value: "site", label: "站点与策略" },
+      { value: "feedback", label: "反馈与工单", count: feedbackUnread > 0 ? feedbackUnread : null },
       { value: "api", label: "API 集成" }
     ];
+    const subSegHtml = sysTab === "service"
+      ? renderSegmentedHtml({
+          items: [
+            { value: "host", label: "主机监控" },
+            { value: "bench", label: benchState?.running ? `极限压测 · ${Math.round(benchState.progressPct || 0)}%` : "极限压测" },
+            { value: "maintenance", label: siteMaintenance?.enabled ? "服务维护 · 停服中" : (siteMaintenance?.readonly ? "服务维护 · 只读" : "服务维护") },
+            { value: "telemetry", label: "前端监控" },
+            { value: "errors", label: `服务端异常${serverErrors.length ? ` (${serverErrors.length})` : ""}` }
+          ],
+          activeValue: svcSub,
+          dataAttr: "svcsub",
+          ariaLabel: "监控子模块"
+        })
+      : (sysTab === "feedback"
+        ? renderSegmentedHtml({ items: [{ value: "inbox", label: `用户意见反馈${feedbackUnread ? ` (${feedbackUnread})` : ""}` }, { value: "docs", label: "文档反馈与统计" }], activeValue: fbSub, dataAttr: "fbsub", ariaLabel: "反馈工单子模块" })
+        : "");
     const headHtml = `
       <div class="users-head-row">
-        ${renderTabsHtml({ items: tabs, activeValue: sysTab, dataAttr: "systab", ariaLabel: "系统维护子模块" })}
+        <div class="admin-pane-head-title">
+          <h2>${TAB_TITLES[sysTab] || "系统与运维"}</h2>
+          ${subSegHtml}
+          <div class="admin-mobile-tabs">${renderTabsHtml({ items: tabs, activeValue: sysTab, dataAttr: "systab", ariaLabel: "系统运维子模块" })}</div>
+        </div>
         ${hasSubbarSlot ? "" : `<div class="row-gap" style="gap:6px;flex:none;">${buildSubbarHtml()}</div>`}
       </div>
     `;
 
     let innerHtml = "";
+    const isFill = (sysTab === "service" && (svcSub === "telemetry" || svcSub === "errors")) || sysTab === "feedback" || sysTab === "api";
     if (sysTab === "service") {
-      innerHtml = `${buildHostMetricsCardHtml(hostMetrics)}<div class="sys-grid sys-svc-grid">${buildBenchCardHtml(benchState, hostMetrics)}${buildServiceControlCardHtml(siteMaintenance)}</div>`;
+      if (svcSub === "telemetry") innerHtml = '<div id="sys-telemetry-host" class="users-tab-pane"></div>';
+      else if (svcSub === "errors") innerHtml = buildServerErrorsCardHtml(serverErrors, serverErrQuery);
+      else if (svcSub === "bench") innerHtml = buildBenchCardHtml(benchState, hostMetrics);
+      else if (svcSub === "maintenance") innerHtml = buildServiceControlCardHtml(siteMaintenance);
+      else innerHtml = buildHostMetricsCardHtml(hostMetrics);
     } else if (sysTab === "ops") {
       innerHtml = `<div class="sys-grid sys-ops-grid"><div class="sys-col-stack">${buildUpdateCardHtml(statusData, checkResult, outputText)}${buildDbManualCardHtml(dbStats, maintainReport)}</div>${buildAutoBackupCardHtml(backupOverview, backupUi)}</div>`;
     } else if (sysTab === "site") {
-      innerHtml = `<div class="sys-grid sys-site-grid">${buildSiteConfigCardHtml(siteConfig, siteMaintenance)}${buildFeaturePolicyCardHtml(featurePolicy, featureOrgOverrides, featureOrgNames)}</div>`;
+      innerHtml = `<div class="sys-grid sys-site-grid">${buildSiteConfigCardHtml(siteConfig, siteMaintenance)}<div class="sys-col-stack">${buildFeaturePolicyCardHtml(featurePolicy, featureOrgOverrides, featureOrgNames)}${buildSiteAccessPolicyCardHtml(siteConfig)}</div></div>`;
     } else if (sysTab === "feedback") {
-      innerHtml = `<div class="sys-grid sys-fb-grid">${buildFeedbackInboxCardHtml(feedbackItems, feedbackUnread, feedbackFilter)}${buildServerErrorsCardHtml(serverErrors, serverErrQuery)}</div>`;
-    } else if (sysTab === "docs") {
-      innerHtml = buildDocsAdminViewHtml(docsStats, docsFbItems, docsFbFilter);
+      innerHtml = fbSub === "docs" ? buildDocsAdminViewHtml(docsStats, docsFbItems, docsFbFilter) : buildFeedbackInboxCardHtml(feedbackItems, feedbackUnread, feedbackFilter);
     } else {
       innerHtml = buildApiKeyCardHtml(apiKey, location.origin, apiUi, apiRoutes);
     }
@@ -255,14 +288,34 @@ export const renderSystemView = async (container, ctx) => {
       headClass: "users-pane-head",
       headHtml,
       bodyClass: "users-pane-body",
-      bodyHtml: `<div class="view-scroll ${sysTab === "feedback" || sysTab === "docs" || sysTab === "api" ? "sys-fill-scroll" : ""}" style="flex:1;min-height:0;padding-right:2px;">${innerHtml}</div>`
+      bodyHtml: `<div class="view-scroll ${isFill ? "sys-fill-scroll" : ""}" style="flex:1;min-height:0;padding-right:2px;">${innerHtml}</div>`
     });
+    if (sysTab === "service" && svcSub === "telemetry") {
+      void mountTelemetryMonitorPanel(container.querySelector("#sys-telemetry-host"), { signal: pSig });
+    }
+    container.querySelectorAll("button[data-svcsub]").forEach((b) => b.addEventListener("click", () => {
+      const next = b.dataset.svcsub;
+      if (!next || next === svcSub) return;
+      svcSub = next;
+      const h = buildHashForRoute("system", next === "host" ? {} : { tab: "service", sub: next });
+      if (location.hash !== h) history.replaceState(null, "", h);
+      renderPage();
+    }, { signal: pSig }));
+    container.querySelectorAll("button[data-fbsub]").forEach((b) => b.addEventListener("click", () => {
+      const next = b.dataset.fbsub;
+      if (!next || next === fbSub) return;
+      fbSub = next;
+      const h = buildHashForRoute("system", next === "inbox" ? { tab: "feedback" } : { tab: "feedback", sub: "docs" });
+      if (location.hash !== h) history.replaceState(null, "", h);
+      renderPage();
+    }, { signal: pSig }));
 
     const hasUnsavedForm = () => {
       const siteReset = container.querySelector("#site-cfg-reset");
+      const accReset = container.querySelector("#site-acc-reset");
       const fpolReset = container.querySelector("#sys-fpol-reset");
       const bakSave = container.querySelector("#sys-bak-cfg-save");
-      return Boolean((siteReset && !siteReset.hidden) || (fpolReset && !fpolReset.hidden) || (bakSave && bakSave.textContent.includes("*")));
+      return Boolean((siteReset && !siteReset.hidden) || (accReset && !accReset.hidden) || (fpolReset && !fpolReset.hidden) || (bakSave && bakSave.textContent.includes("*")));
     };
 
     if (!hasSubbarSlot) bind("#sys-refresh-btn", "click", handleRefresh);
@@ -295,113 +348,16 @@ export const renderSystemView = async (container, ctx) => {
       triggerOneShotAnimation(container.querySelector(".qs-pane-body"), "qs-subpanel-in", { timeoutMs: 160 });
     }, { signal: pSig }));
 
-    bind("#sys-check-btn", "click", async (e) => {
-      const btn = e.currentTarget;
-      btn.disabled = true;
-      btn.textContent = "探测中...";
-      try {
-        const result = await apiRequest("/api/admin/system/check-update", { method: "POST", signal: pSig });
-        if (signal.aborted) return;
-        checkResult = result;
-        statusData = result;
-        syncUptimeAnchor(result.uptimeSeconds);
-        syncSubbarMeta();
-        ctx.onUpdateProbeChanged?.(result.updateProbe || { behindCount: result.behindCount, commits: result.commits });
-        notify(result.behindCount > 0 ? `发现 ${result.behindCount} 个待拉取提交` : "当前已是最新版本", "ok");
-        renderPage();
-      } catch (err) {
-        notify(err.message, "bad");
-        if (!signal.aborted && !pSig.aborted) { btn.disabled = false; btn.textContent = "立即探测"; }
+    bindSystemOpsActions(container, {
+      signal, pSig, ctx, notify, syncUptimeAnchor, syncSubbarMeta, loadAll, renderPage,
+      patchState: (patch) => {
+        if ("checkResult" in patch) checkResult = patch.checkResult;
+        if ("statusData" in patch) statusData = patch.statusData;
+        if ("outputText" in patch) outputText = patch.outputText;
+        if ("dbStats" in patch) dbStats = patch.dbStats;
+        if ("maintainReport" in patch) maintainReport = patch.maintainReport;
+        if ("backupOverview" in patch) backupOverview = patch.backupOverview;
       }
-    });
-    bind("#sys-pull-btn", "click", async () => {
-      const ok = await openConfirmDialog({ title: "更新并重启服务", message: "确认拉取远端最新代码（git pull --ff-only）吗？若有新提交，系统将自动重启服务并刷新页面。", confirmText: "立即更新" });
-      if (!ok || signal.aborted) return;
-      try {
-        notify("正在拉取最新补丁...");
-        const res = await apiRequest("/api/admin/system/update", { method: "POST", body: JSON.stringify({ autoRestart: true }), signal: pSig });
-        if (signal.aborted) return;
-        statusData = res.status;
-        syncUptimeAnchor(res.status?.uptimeSeconds);
-        checkResult = null;
-        if (res.updated) ctx.onUpdateProbeChanged?.({ behindCount: 0, commits: [] });
-        outputText = `${res.updated ? `已更新：${res.beforeCommit} -> ${res.afterCommit}` : "已是最新提交"}${res.depsInstalled ? "\n已自动更新 npm 依赖" : ""}\n${res.output}`;
-        renderPage();
-        if (res.restarting) { notify("更新成功，正在自动重启服务...", "ok"); await pollUntilReady(container.querySelector("#sys-output"), signal); }
-        else notify(res.updated ? "更新成功" : "当前已是最新版本", "ok");
-      } catch (err) { notify(err.message, "bad"); }
-    });
-    bind("#sys-restart-btn", "click", async () => {
-      const ok = await openConfirmDialog({ title: "重启服务", message: "确认重启服务吗？需搭配 pm2 / systemd / Docker 重启策略才会自动拉起。", confirmText: "确认重启", danger: true });
-      if (!ok || signal.aborted) return;
-      try { await apiRequest("/api/admin/system/restart", { method: "POST", signal: pSig }); await pollUntilReady(container.querySelector("#sys-output"), signal); }
-      catch (err) { notify(err.message, "bad"); }
-    });
-    bind("#db-restore-file", "change", async (e) => {
-      const file = e.target.files?.[0];
-      e.target.value = "";
-      if (!file) return;
-      const ok = await openConfirmDialog({ title: "恢复数据库备份", message: `确定使用「${file.name}」覆盖恢复全部题库、用户与考试数据吗？系统会在恢复前自动保留一份 question-bank.pre-restore.db 快照。`, confirmText: "确认覆盖恢复", danger: true });
-      if (!ok || signal.aborted) return;
-      try {
-        notify("正在校验并恢复数据库...");
-        const rawRes = await fetch("/api/admin/db/restore", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/octet-stream" }, body: file });
-        const res = await rawRes.json().catch(() => ({}));
-        if (signal.aborted) return;
-        if (!rawRes.ok) throw new Error(res.msg || `恢复失败 (${rawRes.status})`);
-        dbStats = res.stats;
-        maintainReport = `备份恢复成功（已保留 pre-restore 快照）：题库 ${res.stats?.counts?.banks ?? 0} 个 · 试题 ${res.stats?.counts?.questions ?? 0} 道${res.restoredUploads ? ` · 还原图片 ${res.restoredUploads} 张` : ""}`;
-        notify("数据库恢复完成", "ok");
-        clearApiCache();
-        if (ctx.onRefreshBanksDataOnly) await ctx.onRefreshBanksDataOnly();
-        else await ctx.onRefreshBanks?.();
-        await loadAll(true);
-        renderPage();
-      } catch (err) { notify(err.message, "bad"); }
-    });
-    bind("#sys-auto-backup-btn", "click", async (e) => {
-      const btn = e.currentTarget;
-      btn.disabled = true;
-      btn.textContent = "生成中...";
-      try {
-        const res = await apiRequest("/api/admin/backups/run", { method: "POST", signal: pSig });
-        if (!signal.aborted) notify(`已生成全量快照：${res.name}`, "ok");
-      } catch (err) { notify(err.message, "bad"); }
-      if (signal.aborted) return;
-      try { backupOverview = await apiRequest("/api/admin/backups", { fresh: true, signal: pSig }); renderPage(); }
-      catch (err) { notify(err.message, "bad"); }
-    });
-    bind("#db-maintain-btn", "click", async (e) => {
-      const btn = e.currentTarget;
-      btn.disabled = true;
-      try {
-        const res = await apiRequest("/api/admin/db/maintain", { method: "POST", signal: pSig });
-        if (signal.aborted) return;
-        dbStats = res.stats;
-        maintainReport = `整理完成：清理孤立进度 ${res.removedProgress} 条、孤立错题 ${res.removedWrongStats} 条、孤立图片 ${res.removedImages} 张；体积 ${formatBytes(res.beforeSizeBytes)} → ${formatBytes(res.afterSizeBytes)}`;
-        notify("数据库整理压缩完成", "ok");
-        renderPage();
-      } catch (err) { notify(err.message, "bad"); if (!signal.aborted && !pSig.aborted) btn.disabled = false; }
-    });
-    bind("#db-orphan-btn", "click", async () => {
-      try {
-        const scan = await apiRequest("/api/admin/maintenance/orphan-assets", { fresh: true, signal: pSig });
-        if (signal.aborted) return;
-        if (!scan.totalCount) return notify("未发现无引用孤儿图片，存储很干净", "ok");
-        const ok = await openConfirmDialog({
-          title: `清理 ${scan.totalCount} 张孤儿图片`,
-          message: `检测到 uploads/ 孤儿图片 ${scan.uploadsCount} 张、规划截图孤儿 ${scan.todoAssetsCount} 张，共占用 ${formatBytes(scan.totalBytes)}。清理后可显著缩减 .qsbak 备份体积，确定清理吗？`,
-          confirmText: "安全清理",
-          danger: true
-        });
-        if (!ok || signal.aborted) return;
-        const done = await apiRequest("/api/admin/maintenance/orphan-assets/clean", { method: "POST", signal: pSig });
-        if (!signal.aborted) {
-          maintainReport = `已清理孤儿附件 ${done.removedCount} 张，释放空间 ${formatBytes(done.freedBytes)}`;
-          notify(maintainReport, "ok");
-          renderPage();
-        }
-      } catch (err) { notify(err.message, "bad"); }
     });
     bindAutoBackupCard(container, {
       signal: pSig,
@@ -457,13 +413,17 @@ export const renderSystemView = async (container, ctx) => {
       signal: pSig,
       onTraceRequestId: async (reqId) => {
         if (!reqId) return;
+        sysTab = "service"; svcSub = "errors"; serverErrQuery = reqId;
+        if (!loadedTabs.has("service")) await loadTabData("service", false).catch(() => {});
+        const h = buildHashForRoute("system", { tab: "service", sub: "errors" });
+        if (location.hash !== h) history.replaceState(null, "", h);
+        window.dispatchEvent(new CustomEvent("qs:admin-nav-sync", { detail: { navKey: "system:service" } }));
+        renderPage();
         await activeSerrCtrl?.searchByReqId(reqId);
-        const card = container.querySelector("#sys-serr-card");
-        if (card) { card.classList.remove("is-flash"); void card.offsetWidth; card.classList.add("is-flash"); }
-        notify(`已在右侧检索错误编号 ${reqId}`, "ok");
+        notify(`已定位至服务端异常日志并检索 ${reqId}`, "ok");
       },
-      onFilter: async (nextFilter) => { feedbackFilter = nextFilter; try { await loadFeedback(nextFilter); renderPage(); } catch (err) { notify(err.message, "bad"); } },
-      onRefresh: async () => { try { await loadFeedback(feedbackFilter); renderPage(); } catch (err) { notify(err.message, "bad"); } }
+      onFilter: async (nextFilter) => { feedbackFilter = nextFilter; try { await loadFeedback(nextFilter); syncFbBadge(); renderPage(); } catch (err) { notify(err.message, "bad"); } },
+      onRefresh: async () => { try { await loadFeedback(feedbackFilter); syncFbBadge(); renderPage(); } catch (err) { notify(err.message, "bad"); } }
     });
     bindDocsAdminView(container, {
       filter: docsFbFilter, signal: pSig,

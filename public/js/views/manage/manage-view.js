@@ -47,9 +47,9 @@ export const renderManageView = async (container, ctx) => {
 
   const state = { type: "", chapter: "", quality: "", keyword: "", dupOnly: false, expandedAll: false, page: 1, pageSize: 30, selectedIds: new Set(), brokenImageIds: new Set() };
   const hasSubbarSlot = Boolean(adminSubbarActions);
-  container.innerHTML = buildManageShellHtml(bank, banks, canEditBank, hasSubbarSlot);
+  container.innerHTML = buildManageShellHtml(bank, banks, canEditBank, hasSubbarSlot, isAdmin);
   if (hasSubbarSlot) {
-    adminSubbarActions.innerHTML = buildManageSubbarActionsHtml(bank, banks, canEditBank);
+    adminSubbarActions.innerHTML = buildManageSubbarActionsHtml(bank, banks, canEditBank, isAdmin);
     onCleanup(() => { adminSubbarActions.innerHTML = ""; });
   }
   const actionHost = hasSubbarSlot ? adminSubbarActions : container;
@@ -92,7 +92,7 @@ export const renderManageView = async (container, ctx) => {
       chkAll.checked = currentPageItems.length > 0 && selOnPage === currentPageItems.length;
       chkAll.indeterminate = selOnPage > 0 && selOnPage < currentPageItems.length;
     }
-    const showBatch = Boolean(isAdmin && state.selectedIds.size > 0);
+    const showBatch = Boolean(canEditBank && state.selectedIds.size > 0);
     if (batchBar) {
       if (showBatch) showAnimated(batchBar);
       else animateOutAndHide(batchBar, { timeoutMs: 120 });
@@ -140,7 +140,7 @@ export const renderManageView = async (container, ctx) => {
 
     listController?.abort();
     listController = new AbortController();
-    listEl.innerHTML = buildQuestionListHtml(currentPageItems, state.selectedIds, isAdmin, state.keyword, state.expandedAll, questions.length);
+    listEl.innerHTML = buildQuestionListHtml(currentPageItems, state.selectedIds, canEditBank, state.keyword, state.expandedAll, questions.length);
     listEl.querySelectorAll(".manage-chk-hit").forEach((el) => {
       el.addEventListener("click", (e) => e.stopPropagation(), { signal: listController.signal });
     });
@@ -154,7 +154,9 @@ export const renderManageView = async (container, ctx) => {
   const reloadQuestions = async () => {
     questions = (await fetchBankQuestionsSafe(bank.id, { fresh: true })).questions || [];
     if (signal.aborted) return;
-    if (ctx.onRefreshBanksDataOnly) await ctx.onRefreshBanksDataOnly();
+    const latest = await ctx.onRefreshBanksDataOnly?.();
+    if (latest?.banks) ctx.banks = latest.banks;
+    if (latest?.subjects) ctx.subjects = latest.subjects;
     if (signal.aborted) return;
     renderListPart();
   };
@@ -306,6 +308,7 @@ export const renderManageView = async (container, ctx) => {
     const tag = e.target?.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.target?.isContentEditable) return;
     e.preventDefault();
+    e.stopPropagation();
     kwInput?.focus();
   }, { signal });
 
@@ -331,7 +334,7 @@ export const renderManageView = async (container, ctx) => {
     const qid = detailsEl.dataset.qid;
     const target = cachedMetrics?.byId?.get(qid) || questions.find((q) => q.id === qid);
     if (!target) return;
-    slot.outerHTML = renderManageDetailBodyHtml(target, state.keyword, isAdmin);
+    slot.outerHTML = renderManageDetailBodyHtml(target, state.keyword, canEditBank);
   };
   listEl?.addEventListener("toggle", (e) => {
     const detailsEl = e.target;
@@ -376,7 +379,7 @@ export const renderManageView = async (container, ctx) => {
   container.querySelector("#pg-prev")?.addEventListener("click", () => { if (state.page > 1) { state.page -= 1; renderListPart(); } }, { signal });
   container.querySelector("#pg-next")?.addEventListener("click", () => { state.page += 1; renderListPart(); }, { signal });
   actionHost.querySelector("#btn-add-one")?.addEventListener("click", () => {
-    if (!isAdmin) return onRequireLogin();
+    if (!canEditBank) return onRequireLogin();
     openQuestionEditorModal(modal, { bankId: bank.id, item: null, chapters: getBankChapters(), onSaved: reloadQuestions, viewSignal: signal });
   }, { signal });
 
@@ -394,7 +397,7 @@ export const renderManageView = async (container, ctx) => {
   }, { signal });
   listEl?.addEventListener("click", async (e) => {
     if (e.target.closest("#m-empty-add")) {
-      if (!isAdmin) return onRequireLogin();
+      if (!canEditBank) return onRequireLogin();
       return openQuestionEditorModal(modal, { bankId: bank.id, item: null, chapters: getBankChapters(), onSaved: reloadQuestions, viewSignal: signal });
     }
     if (e.target.closest("#m-empty-reset")) return resetBtn?.click();
@@ -450,8 +453,8 @@ export const renderManageView = async (container, ctx) => {
   }, { signal });
 
   const runTransfer = async (mode) => {
-    const others = banks.filter((b) => b.id !== bank.id);
-    if (!others.length) return showToast("没有其他可选目标题库", "bad");
+    const others = banks.filter((b) => b.id !== bank.id && (isAdmin || (b.subjectId && managedSubjectIds.includes(b.subjectId))));
+    if (!others.length) return showToast("没有其他有权维护的可选目标题库", "bad");
     const form = await openFormDialog({
       title: `批量${mode === "move" ? "移动" : "复制"}试题（已选 ${state.selectedIds.size} 题）`,
       fields: [{ name: "targetBankId", label: "目标题库", type: "select", value: others[0].id, options: others.map((b) => ({ value: b.id, label: b.name })) }],

@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="/css/practice-extra.css">
   <link rel="stylesheet" href="/css/se-lab.css">
   <link rel="stylesheet" href="/css/admin.css">
+  <link rel="stylesheet" href="/css/dashboard.css">
   <link rel="stylesheet" href="/css/system.css">
   <link rel="stylesheet" href="/css/appearance-drawer.css">
   <link rel="stylesheet" href="/css/motion.css">
@@ -126,48 +127,106 @@
 
     <div class="app-body-frame">
       <aside id="admin-sidebar" class="admin-sidebar" aria-label="管理后台导航" hidden>
-        <div class="admin-side-brand">
-          <strong>管理后台</strong>
-          <span class="admin-side-role" id="admin-side-role">超级管理员</span>
+        <div class="admin-rail" data-super-only="1" role="tablist" aria-label="管理后台功能域">
+          <button type="button" class="admin-rail-btn" data-domain="dashboard" title="管理总览" aria-label="管理总览">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+            <span>总览</span>
+          </button>
+          <span class="admin-rail-sep" aria-hidden="true"></span>
+          <button type="button" class="admin-rail-btn" data-domain="content" title="教务与内容" aria-label="教务与内容">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+            <span>教务</span>
+          </button>
+          <button type="button" class="admin-rail-btn" data-domain="people" title="人员与工单" aria-label="人员与工单">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>人员</span>
+            <span id="admin-rail-fb-dot" class="admin-rail-dot" hidden></span>
+          </button>
+          <button type="button" class="admin-rail-btn" data-domain="security" title="安全中心" aria-label="安全中心">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span>安全</span>
+          </button>
+          <button type="button" class="admin-rail-btn" data-domain="system" title="系统与运维" aria-label="系统与运维">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>运维</span>
+          </button>
+          <button type="button" id="admin-side-collapse" class="admin-rail-toggle" title="收起子菜单" aria-label="收起或展开子菜单">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+          </button>
         </div>
-        <nav class="admin-side-nav">
-          <div class="admin-side-group" data-super-only="1">
-            <span class="admin-side-grp-lbl">教务与内容</span>
-            <button type="button" data-admin-catalog="1" class="admin-side-btn">课程与目录</button>
-            <button type="button" data-route="manage" class="admin-side-btn">试题管理</button>
-            <button type="button" data-route="import" class="admin-side-btn">批量导题</button>
-            <button type="button" data-admin-exams="1" class="admin-side-btn">考试管理</button>
-            <button type="button" data-admin-ranking="1" class="admin-side-btn">榜单管理</button>
+
+        <div class="admin-subpanel">
+          <div class="admin-subpanel-head">
+            <strong id="admin-domain-title">教务与内容</strong>
           </div>
-          <div class="admin-side-group" data-super-only="1">
-            <span class="admin-side-grp-lbl">人员与系统</span>
-            <button type="button" data-route="users" class="admin-side-btn">组织与学员</button>
-            <button type="button" data-route="security" class="admin-side-btn">安全中心</button>
-            <button type="button" data-route="system" class="admin-side-btn">站点设置</button>
-            <button type="button" data-route="todo" class="admin-side-btn">项目规划</button>
+          <nav class="admin-side-nav">
+            <div class="admin-domain-pane" data-super-only="1" data-domain-pane="dashboard">
+              <button type="button" data-route="dashboard" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>全局概览</span></button>
+              <button type="button" data-route="todo" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>项目规划</span></button>
+            </div>
+            <div class="admin-domain-pane" data-super-only="1" data-domain-pane="content" hidden>
+              <button type="button" data-admin-catalog="1" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg><span>课程与目录</span></button>
+              <button type="button" data-route="manage" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg><span>试题管理</span></button>
+              <button type="button" data-route="import" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>批量导题</span></button>
+              <button type="button" data-admin-exams="1" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg><span>考试管理</span></button>
+              <button type="button" data-admin-ranking="1" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg><span>榜单管理</span></button>
+            </div>
+            <div class="admin-domain-pane" data-super-only="1" data-domain-pane="people" hidden>
+              <button type="button" data-admin-nav="users:accounts" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>账号管理</span><span id="admin-side-rec-badge" class="admin-side-badge" hidden>0</span></button>
+              <button type="button" data-admin-nav="users:orgs" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M5 17v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 7v6"/></svg><span>组织架构</span></button>
+              <button type="button" data-admin-nav="users:invites" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/><path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/></svg><span>邀请码与门禁</span></button>
+              <button type="button" data-admin-nav="system:feedback" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>反馈与工单</span><span id="admin-side-fb-badge" class="admin-side-badge" hidden>0</span></button>
+            </div>
+            <div class="admin-domain-pane" data-super-only="1" data-domain-pane="security" hidden>
+              <button type="button" data-admin-nav="security:sessions" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span>在线会话</span></button>
+              <button type="button" data-admin-nav="security:logs" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span>登录轨迹</span></button>
+              <button type="button" data-admin-nav="security:policy" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>防护与 IP 策略</span></button>
+              <button type="button" data-admin-nav="security:auth" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg><span>登录方式</span></button>
+              <button type="button" data-admin-nav="security:audit" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span>审计日志</span></button>
+            </div>
+            <div class="admin-domain-pane" data-super-only="1" data-domain-pane="system" hidden>
+              <button type="button" data-admin-nav="system:service" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>运行与性能监控</span></button>
+              <button type="button" data-admin-nav="system:ops" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg><span>更新与灾备</span></button>
+              <button type="button" data-admin-nav="system:site" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>站点与默认策略</span></button>
+              <button type="button" data-admin-nav="system:api" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg><span>API 集成</span></button>
+            </div>
+            <div class="admin-domain-pane" data-scoped-only="1" hidden>
+              <button type="button" data-route="users" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>组织与学员</span></button>
+              <button type="button" data-admin-exams="1" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg><span>考试管理</span></button>
+              <button type="button" data-admin-ranking="1" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg><span>榜单管理</span></button>
+            </div>
+            <div class="admin-domain-pane" data-subject-only="1" hidden>
+              <button type="button" data-route="manage" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg><span>试题管理</span></button>
+              <button type="button" data-route="import" class="admin-side-btn"><svg class="admin-side-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg><span>批量导题</span></button>
+            </div>
+          </nav>
+          <div class="admin-subpanel-foot">
+            <span class="admin-side-live-dot" aria-hidden="true"></span>
+            <span id="admin-side-role">超级管理员</span>
           </div>
-          <div class="admin-side-group" data-scoped-only="1" hidden>
-            <span class="admin-side-grp-lbl">班组管理</span>
-            <button type="button" data-route="users" class="admin-side-btn">组织与学员</button>
-            <button type="button" data-admin-exams="1" class="admin-side-btn">考试管理</button>
-            <button type="button" data-admin-ranking="1" class="admin-side-btn">榜单管理</button>
-          </div>
-        </nav>
+        </div>
       </aside>
 
       <div class="app-content-col">
+        <div id="admin-workbench-tabs" class="admin-wb-tabs" role="tablist" aria-label="已打开后台页面" hidden></div>
         <nav id="admin-subbar" class="admin-subbar" aria-label="后台工具栏" hidden>
           <div class="admin-subbar-inner">
             <div class="admin-subbar-left row-gap admin-mobile-only-nav">
+              <button type="button" data-route="dashboard" data-super-only="1" class="admin-sub-btn">总览</button>
               <button type="button" data-admin-catalog="1" data-super-only="1" class="admin-sub-btn">课程目录</button>
               <button type="button" data-route="manage" data-super-only="1" class="admin-sub-btn">试题管理</button>
               <button type="button" data-route="import" data-super-only="1" class="admin-sub-btn">批量导题</button>
-              <button type="button" data-route="exams" data-super-only="1" class="admin-sub-btn">考试管理</button>
+              <button type="button" data-admin-exams="1" data-super-only="1" class="admin-sub-btn">考试管理</button>
+              <button type="button" data-admin-ranking="1" data-super-only="1" class="admin-sub-btn">榜单管理</button>
               <button type="button" data-route="users" data-super-only="1" class="admin-sub-btn">组织与学员</button>
+              <button type="button" data-admin-nav="system:feedback" data-super-only="1" class="admin-sub-btn">反馈与工单</button>
               <button type="button" data-route="security" data-super-only="1" class="admin-sub-btn">安全中心</button>
-              <button type="button" data-route="system" data-super-only="1" class="admin-sub-btn">站点设置</button>
+              <button type="button" data-route="system" data-super-only="1" class="admin-sub-btn">系统与运维</button>
               <button type="button" data-route="users" data-scoped-only="1" class="admin-sub-btn" hidden>组织与学员</button>
-              <button type="button" data-route="exams" data-scoped-only="1" class="admin-sub-btn" hidden>考试管理</button>
+              <button type="button" data-admin-exams="1" data-scoped-only="1" class="admin-sub-btn" hidden>考试管理</button>
+              <button type="button" data-admin-ranking="1" data-scoped-only="1" class="admin-sub-btn" hidden>榜单管理</button>
+              <button type="button" data-route="manage" data-subject-only="1" class="admin-sub-btn" hidden>试题管理</button>
+              <button type="button" data-route="import" data-subject-only="1" class="admin-sub-btn" hidden>批量导题</button>
             </div>
             <div id="admin-subbar-actions" class="admin-subbar-right"></div>
           </div>

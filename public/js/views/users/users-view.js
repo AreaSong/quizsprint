@@ -15,17 +15,10 @@ import { openDeactivationsModal } from "./deactivations-modal.js";
 import { bindRecoveryBtn, runAdminReset2fa } from "./recovery-requests-modal.js";
 import { openUserHistoryModal } from "./user-history-modal.js";
 import { openBatchCreateUsersModal, renderAccountsReceiptModal } from "./users-batch-modal.js";
-import { bindResetAllAvatarsBtn, buildRegGateChipHtml, buildUsersRowsHtml, buildUsersShellHtml, buildUsersSubbarActionsHtml, openBatchSubjectsModal } from "./users-helpers.js";
+import { buildRegGateChipHtml, buildUsersRowsHtml, buildUsersShellHtml, buildUsersSubbarActionsHtml, openBatchSubjectsModal, runResetAllAvatars } from "./users-helpers.js";
 
-const showResetReceipt = (res) => {
-  const { backdrop, close } = createModalBackdrop();
-  renderAccountsReceiptModal(backdrop, res, close, "批量重置密码回执（请及时保存）");
-};
-
-const randomPwd8 = () => {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
-  return Array.from({ length: 8 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
-};
+const showResetReceipt = (res) => { const { backdrop, close } = createModalBackdrop(); renderAccountsReceiptModal(backdrop, res, close, "批量重置密码回执（请及时保存）"); };
+const randomPwd8 = () => Array.from({ length: 8 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"[Math.floor(Math.random() * 57)]).join("");
 
 export const renderUsersView = async (container, ctx) => {
   const { signal, onCleanup } = mountViewScope("users");
@@ -120,11 +113,12 @@ export const renderUsersView = async (container, ctx) => {
     onCleanup(() => { adminSubbarActions.innerHTML = ""; adminSubbarActions.hidden = false; });
   }
   const actionHost = hasSubbarSlot ? adminSubbarActions : stage;
-  const statsEl = stage.querySelector("#usr-stats"); const tabToolbarEl = stage.querySelector("#usr-tab-toolbar");
+  const statsEl = stage.querySelector("#usr-stats"); const orgStatsEl = stage.querySelector("#usr-org-stats"); const tabToolbarEl = stage.querySelector("#usr-tab-toolbar");
   const inlineActEl = stage.querySelector("#usr-inline-actions");
   const syncTabChrome = (tab) => {
     const isAcct = tab === "accounts";
     if (statsEl) statsEl.hidden = !isAcct;
+    if (orgStatsEl) { orgStatsEl.hidden = tab !== "orgs"; if (tab !== "orgs") orgStatsEl.innerHTML = ""; }
     if (tabToolbarEl) { tabToolbarEl.hidden = tab !== "orgs"; if (tab !== "orgs") tabToolbarEl.innerHTML = ""; }
     if (hasSubbarSlot) adminSubbarActions.hidden = !isAcct;
     if (inlineActEl) inlineActEl.hidden = !isAcct;
@@ -204,7 +198,7 @@ export const renderUsersView = async (container, ctx) => {
 
   const tabMount = {
     orgs: (el, tabSignal, preloadedOrgs = null) => mountOrgPanel(el, {
-      signal: tabSignal, toolbarHost: tabToolbarEl, preloadedUnits: preloadedOrgs, isSuperAdmin: isAdmin,
+      signal: tabSignal, toolbarHost: tabToolbarEl, statsHost: orgStatsEl, preloadedUnits: preloadedOrgs, isSuperAdmin: isAdmin,
       onOrgChanged: async () => { await loadUsers(); if (!signal.aborted) { accountsLoaded = true; syncOrgFilterMount(); renderListPart(); } }
     }),
     invites: (el, tabSignal, preloadedOrgs = null) => mountSecurityInvitesPanel(el, {
@@ -219,6 +213,8 @@ export const renderUsersView = async (container, ctx) => {
     subTabAc = new AbortController();
     activeTab = next;
     const scopeRoot = stage.isConnected ? stage : container;
+    const titleEl = scopeRoot.querySelector("#usr-page-title");
+    if (titleEl) titleEl.textContent = next === "orgs" ? "组织架构" : (next === "invites" ? "邀请码与门禁" : "账号管理");
     scopeRoot.querySelectorAll(".js-usr-tab").forEach((b) => {
       const on = b.dataset.tab === next;
       b.classList.toggle("is-active", on);
@@ -231,6 +227,7 @@ export const renderUsersView = async (container, ctx) => {
     if (updateHash) {
       const h = buildHashForRoute("users", next === "accounts" ? {} : { tab: next });
       if (location.hash !== h) history.replaceState(null, "", h);
+      window.dispatchEvent(new CustomEvent("qs:admin-nav-sync", { detail: { navKey: `users:${next}` } }));
     }
     if (next === "accounts" && !accountsLoaded) {
       await loadUsers({ withMeta: false }).catch(() => {});
@@ -359,8 +356,13 @@ export const renderUsersView = async (container, ctx) => {
   }, { signal });
 
   bindRecoveryBtn(actionHost, signal, { onUserChanged: async () => { await loadUsers(); if (!signal.aborted) renderListPart(); } });
-  actionHost.querySelector("#usr-deact-btn")?.addEventListener("click", () => openDeactivationsModal(signal), { signal });
-  bindResetAllAvatarsBtn(actionHost, { onDone: async () => { await loadUsers(); if (!signal.aborted) renderListPart(); await ctx.onAuthChanged?.(); }, signal });
+  bindActionMenus(actionHost, {
+    signal,
+    onSelect: ({ menuId, value }) => {
+      if (menuId === "usr-more-acts" && value === "deact") openDeactivationsModal(signal);
+      if (menuId === "usr-more-acts" && value === "reset-avatars") void runResetAllAvatars({ onDone: async () => { await loadUsers(); if (!signal.aborted) renderListPart(); await ctx.onAuthChanged?.(); }, signal });
+    }
+  });
   actionHost.querySelector("#usr-batch-btn")?.addEventListener("click", () => openBatchCreateUsersModal({
     isSuperAdmin: isAdmin, orgUnits,
     onCreated: async () => { await loadUsers(); if (!signal.aborted) { syncOrgFilterMount(); renderListPart(); } }
@@ -473,12 +475,7 @@ export const renderUsersView = async (container, ctx) => {
     }
   };
 
-  bindActionMenus(tbodyEl, {
-    signal,
-    onSelect: ({ menuId, value }) => {
-      if (menuId.startsWith("usr-act:")) runUserAction(menuId.slice(8), value);
-    }
-  });
+  bindActionMenus(tbodyEl, { signal, onSelect: ({ menuId, value }) => { if (menuId.startsWith("usr-act:")) runUserAction(menuId.slice(8), value); } });
 
   tbodyEl.addEventListener("click", (e) => {
     const uid = e.target.closest("tr")?.dataset.uid;

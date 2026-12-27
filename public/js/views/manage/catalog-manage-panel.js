@@ -62,6 +62,8 @@ const openCatalogNodeDialog = async ({ node = null, parentNode = null, roots = [
 export const renderCatalogManagePanel = async (container, ctx, { signal, onSwitchToQuestions }) => {
   let nodes = [];
   let selectedId = "__all__";
+  let kw = "";
+  const collapsedRoots = new Set();
 
   const loadCatalog = async () => {
     const res = await apiRequest("/api/catalog", { fresh: true, signal });
@@ -74,17 +76,74 @@ export const renderCatalogManagePanel = async (container, ctx, { signal, onSwitc
 
   try {
     await loadCatalog();
+    nodes.filter((n) => !n.parentId && Number(n.subjectCount || 0) === 0).forEach((n) => collapsedRoots.add(n.id));
   } catch (err) {
     if (!signal.aborted) showToast(err.message || "加载分类目录失败", "bad");
   }
   if (signal.aborted) return;
 
-  const getFilteredSubjects = () => {
+  const getFilteredSubjects = (banksBySub) => {
     const subjects = ctx.subjects || [];
-    if (selectedId === "__all__") return subjects;
-    if (selectedId === "__public__") return subjects.filter((s) => !s.catalogNodeId);
-    const childIds = new Set(nodes.filter((n) => n.parentId === selectedId).map((n) => n.id));
-    return subjects.filter((s) => s.catalogNodeId === selectedId || childIds.has(s.catalogNodeId));
+    let list = subjects;
+    if (selectedId === "__public__") list = subjects.filter((s) => !s.catalogNodeId);
+    else if (selectedId !== "__all__") {
+      const childIds = new Set(nodes.filter((n) => n.parentId === selectedId).map((n) => n.id));
+      list = subjects.filter((s) => s.catalogNodeId === selectedId || childIds.has(s.catalogNodeId));
+    }
+    const q = kw.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((s) => {
+      if (`${s.name || ""} ${s.code || ""} ${s.description || ""}`.toLowerCase().includes(q)) return true;
+      return (banksBySub.get(s.id) || []).some((b) => String(b.name || "").toLowerCase().includes(q));
+    });
+  };
+
+  const renderCoursesListHtml = (visibleSubs, banksBySub) => {
+    if (!visibleSubs.length) {
+      return renderEmptyStateHtml({
+        icon: "book",
+        title: kw.trim() ? "未找到匹配的课程或题库" : "当前分类下暂无课程",
+        desc: kw.trim() ? "请尝试更换关键词，或清空搜索框查看全部课程。" : "新建课程即可直接归类到当前目录，并自动分配链式课程编号。",
+        actionHtml: kw.trim() ? "" : `<button type="button" class="qs-btn qs-btn--primary qs-btn--sm" data-cat-empty-add="1">${iconSvg("plus", 13)}<span>在此分类新建课程</span></button>`
+      });
+    }
+    return visibleSubs.map((sub) => {
+      const subBanks = banksBySub.get(sub.id) || [];
+      const isOrgOnly = sub.visibility === "org" || sub.isExclusive;
+      const catPath = [sub.collegeName, sub.majorName].filter(Boolean).join(" / ") || "公共与通识";
+      return `
+        <div class="cat-sub-card">
+          <div class="cat-sub-head">
+            <div class="cat-sub-main">
+              <div class="cat-sub-title-line">
+                <strong>${escapeHtml(sub.name)}</strong>
+                ${sub.code ? `<span class="cat-sub-code">${escapeHtml(sub.code)}</span>` : ""}
+                <span class="qs-tag ${isOrgOnly ? "qs-tag--warn" : "qs-tag--ok"}">${isOrgOnly ? "仅限组织" : "广场公开"}</span>
+              </div>
+              <div class="cat-sub-meta">${escapeHtml(catPath)} · ${subBanks.length} 套题库 · ${sub.questionCount || 0} 题${sub.description ? ` · ${escapeHtml(sub.description)}` : ""}</div>
+            </div>
+            <div class="cat-sub-ops">
+              <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm" data-sub-act="add-bank" data-sid="${escapeHtml(sub.id)}">+ 题库</button>
+              <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-sub-act="edit" data-sid="${escapeHtml(sub.id)}">编辑</button>
+              <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-sub-act="mgr" data-sid="${escapeHtml(sub.id)}">管理员</button>
+              <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm" data-sub-act="del" data-sid="${escapeHtml(sub.id)}">删除</button>
+            </div>
+          </div>
+          ${subBanks.length ? `
+            <div class="cat-sub-banks">
+              ${subBanks.map((b, idx) => `
+                <div class="cat-bank-chip">
+                  <span class="cat-bank-name">${escapeHtml(b.name)}${sub.code ? ` <small>${escapeHtml(sub.code)}-${idx + 1}</small>` : ""}${(b.locked || b.hasPassword) ? ' <span class="qs-tag qs-tag--warn" style="margin-left:5px;font-size:0.68rem;">已加密</span>' : ""}</span>
+                  <span class="cat-bank-cnt">${b.questionCount || 0} 题</span>
+                  <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-bank-act="questions" data-bid="${escapeHtml(b.id)}">管试题</button>
+                  <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-bank-act="config" data-bid="${escapeHtml(b.id)}">设置</button>
+                </div>
+              `).join("")}
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }).join("");
   };
 
   const render = () => {
@@ -99,7 +158,7 @@ export const renderCatalogManagePanel = async (container, ctx, { signal, onSwitc
     }
     const uncatCount = subjects.filter((s) => !s.catalogNodeId).length;
     const selNode = nodes.find((n) => n.id === selectedId) || null;
-    const visibleSubs = getFilteredSubjects();
+    const visibleSubs = getFilteredSubjects(banksBySub);
     const headTitle = selectedId === "__all__"
       ? `全部课程 (${visibleSubs.length})`
       : (selectedId === "__public__" ? `公共与通识 (${visibleSubs.length})` : `${selNode?.pathLabel || ""} (${visibleSubs.length})`);
@@ -110,9 +169,16 @@ export const renderCatalogManagePanel = async (container, ctx, { signal, onSwitc
           <span class="cat-tree-name">全部课程</span>
           <span class="cat-tree-cnt">${subjects.length}</span>
         </button>
-        ${tree.map((r) => `
+        <button type="button" class="cat-tree-row ${selectedId === "__public__" ? "is-active" : ""}" data-cat-sel="__public__">
+          <span class="cat-tree-name">公共与通识（未归类）</span>
+          <span class="cat-tree-cnt">${uncatCount}</span>
+        </button>
+        ${tree.map((r) => {
+          const isCollapsed = collapsedRoots.has(r.id);
+          return `
           <div class="cat-tree-group">
             <div class="cat-tree-row ${selectedId === r.id ? "is-active" : ""}" data-cat-sel="${escapeHtml(r.id)}">
+              ${r.children.length ? `<button type="button" class="cat-tree-chev ${isCollapsed ? "is-closed" : ""}" data-cat-toggle="${escapeHtml(r.id)}" title="${isCollapsed ? "展开子分类" : "收起子分类"}" aria-label="${isCollapsed ? "展开" : "收起"}">${iconSvg("chevronDown", 12)}</button>` : '<span class="cat-tree-chev-pad"></span>'}
               <span class="cat-tree-name" title="${escapeHtml(r.name)}">${escapeHtml(r.name)}</span>
               ${r.code ? `<span class="cat-tree-code">${escapeHtml(r.code)}</span>` : ""}
               <span class="cat-tree-cnt">${r.subjectCount}</span>
@@ -122,7 +188,7 @@ export const renderCatalogManagePanel = async (container, ctx, { signal, onSwitc
                 <button type="button" class="cat-op-btn is-danger" data-cat-act="del" data-id="${escapeHtml(r.id)}" title="删除分类">${iconSvg("x", 12)}</button>
               </span>
             </div>
-            ${r.children.map((ch) => `
+            ${isCollapsed ? "" : r.children.map((ch) => `
               <div class="cat-tree-row is-child ${selectedId === ch.id ? "is-active" : ""}" data-cat-sel="${escapeHtml(ch.id)}">
                 <span class="cat-tree-name" title="${escapeHtml(ch.name)}">${escapeHtml(ch.name)}</span>
                 ${ch.code ? `<span class="cat-tree-code">${escapeHtml(ch.code)}</span>` : ""}
@@ -133,58 +199,12 @@ export const renderCatalogManagePanel = async (container, ctx, { signal, onSwitc
                 </span>
               </div>
             `).join("")}
-          </div>
-        `).join("")}
-        <button type="button" class="cat-tree-row ${selectedId === "__public__" ? "is-active" : ""}" data-cat-sel="__public__">
-          <span class="cat-tree-name">公共与通识（未归类）</span>
-          <span class="cat-tree-cnt">${uncatCount}</span>
-        </button>
+          </div>`;
+        }).join("")}
       </div>
     `;
 
-    const coursesHtml = visibleSubs.length
-      ? visibleSubs.map((sub) => {
-        const subBanks = banksBySub.get(sub.id) || [];
-        const isOrgOnly = sub.visibility === "org" || sub.isExclusive;
-        const catPath = [sub.collegeName, sub.majorName].filter(Boolean).join(" / ") || "公共与通识";
-        return `
-          <div class="cat-sub-card">
-            <div class="cat-sub-head">
-              <div class="cat-sub-main">
-                <div class="cat-sub-title-line">
-                  <strong>${escapeHtml(sub.name)}</strong>
-                  ${sub.code ? `<span class="cat-sub-code">${escapeHtml(sub.code)}</span>` : ""}
-                  <span class="qs-tag ${isOrgOnly ? "qs-tag--warn" : "qs-tag--ok"}">${isOrgOnly ? "仅限组织" : "广场公开"}</span>
-                </div>
-                <div class="cat-sub-meta">${escapeHtml(catPath)} · ${subBanks.length} 套题库 · ${sub.questionCount || 0} 题${sub.description ? ` · ${escapeHtml(sub.description)}` : ""}</div>
-              </div>
-              <div class="cat-sub-ops">
-                <button type="button" class="qs-btn qs-btn--secondary qs-btn--sm" data-sub-act="add-bank" data-sid="${escapeHtml(sub.id)}">+ 题库</button>
-                <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-sub-act="edit" data-sid="${escapeHtml(sub.id)}">编辑</button>
-                <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-sub-act="mgr" data-sid="${escapeHtml(sub.id)}">管理员</button>
-                <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm" data-sub-act="del" data-sid="${escapeHtml(sub.id)}">删除</button>
-              </div>
-            </div>
-            ${subBanks.length ? `
-              <div class="cat-sub-banks">
-                ${subBanks.map((b, idx) => `
-                  <div class="cat-bank-chip">
-                    <span class="cat-bank-name">${escapeHtml(b.name)}${sub.code ? ` <small>${escapeHtml(sub.code)}-${idx + 1}</small>` : ""}</span>
-                    <span class="cat-bank-cnt">${b.questionCount || 0} 题</span>
-                    <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-bank-act="questions" data-bid="${escapeHtml(b.id)}">管试题</button>
-                    <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-bank-act="config" data-bid="${escapeHtml(b.id)}">设置</button>
-                  </div>
-                `).join("")}
-              </div>
-            ` : ""}
-          </div>
-        `;
-      }).join("")
-      : renderEmptyStateHtml({
-        icon: "book",
-        title: "当前分类下暂无课程",
-        desc: "点击右上角「+ 新建课程」即可直接归类到当前目录，并自动分配链式课程编号。"
-      });
+    const coursesHtml = renderCoursesListHtml(visibleSubs, banksBySub);
 
     container.innerHTML = `
       <div class="view-frame">
@@ -207,8 +227,11 @@ export const renderCatalogManagePanel = async (container, ctx, { signal, onSwitc
                 ${treeHtml}
               </aside>
               <section class="cat-mgr-right">
-                <div class="cat-col-head"><span>${escapeHtml(headTitle)}</span></div>
-                <div class="cat-sub-list">${coursesHtml}</div>
+                <div class="cat-col-head cat-col-head-row">
+                  <span id="cat-right-title">${escapeHtml(headTitle)}</span>
+                  <input id="cat-kw" type="search" class="cat-kw-input" value="${escapeHtml(kw)}" placeholder="搜课程或题库名称…" aria-label="搜索课程或题库">
+                </div>
+                <div class="cat-sub-list" id="cat-sub-list">${coursesHtml}</div>
               </section>
             </div>
           `
@@ -218,17 +241,40 @@ export const renderCatalogManagePanel = async (container, ctx, { signal, onSwitc
   };
 
   const refreshAll = async () => {
-    await ctx.onRefreshBanksDataOnly?.();
+    const latest = await ctx.onRefreshBanksDataOnly?.();
+    if (latest?.banks) ctx.banks = latest.banks;
+    if (latest?.subjects) ctx.subjects = latest.subjects;
     await loadCatalog();
     if (!signal.aborted) render();
   };
+
+  container.addEventListener("input", (e) => {
+    if (e.target?.id !== "cat-kw") return;
+    kw = e.target.value || "";
+    const banksBySub = new Map();
+    for (const b of (ctx.banks || [])) {
+      const k = b.subjectId || "";
+      if (!banksBySub.has(k)) banksBySub.set(k, []);
+      banksBySub.get(k).push(b);
+    }
+    const visibleSubs = getFilteredSubjects(banksBySub);
+    const listEl = container.querySelector("#cat-sub-list");
+    const titleEl = container.querySelector("#cat-right-title");
+    const selNode = nodes.find((n) => n.id === selectedId) || null;
+    if (titleEl) {
+      titleEl.textContent = selectedId === "__all__"
+        ? `全部课程 (${visibleSubs.length})`
+        : (selectedId === "__public__" ? `公共与通识 (${visibleSubs.length})` : `${selNode?.pathLabel || ""} (${visibleSubs.length})`);
+    }
+    if (listEl) listEl.innerHTML = renderCoursesListHtml(visibleSubs, banksBySub);
+  }, { signal });
 
   container.addEventListener("click", async (e) => {
     if (e.target.closest("#cat-back-questions")) return onSwitchToQuestions?.();
     if (e.target.closest("#cat-add-root")) {
       return openCatalogNodeDialog({ onSaved: refreshAll });
     }
-    if (e.target.closest("#cat-add-sub")) {
+    if (e.target.closest("#cat-add-sub") || e.target.closest("[data-cat-empty-add]")) {
       const defCat = (selectedId !== "__all__" && selectedId !== "__public__") ? selectedId : "";
       return openSubjectModal({ defaultCatalogNodeId: defCat, onSaved: refreshAll });
     }
@@ -259,9 +305,25 @@ export const renderCatalogManagePanel = async (container, ctx, { signal, onSwitc
       return;
     }
 
+    const toggleBtn = e.target.closest("[data-cat-toggle]");
+    if (toggleBtn) {
+      e.stopPropagation();
+      const id = toggleBtn.dataset.catToggle;
+      if (collapsedRoots.has(id)) collapsedRoots.delete(id);
+      else collapsedRoots.add(id);
+      render();
+      return;
+    }
+
     const selRow = e.target.closest("[data-cat-sel]");
     if (selRow) {
-      selectedId = selRow.dataset.catSel;
+      const nextId = selRow.dataset.catSel;
+      const hasChildren = nodes.some((n) => n.parentId === nextId);
+      if (hasChildren) {
+        if (collapsedRoots.has(nextId)) collapsedRoots.delete(nextId);
+        else if (selectedId === nextId) collapsedRoots.add(nextId);
+      }
+      selectedId = nextId;
       render();
       return;
     }

@@ -88,41 +88,41 @@ export const buildBenchCardHtml = (bench = null, metrics = null) => {
   const suiteVal = bench?.suite === "mixed" ? "mixed" : "full";
 
   return `
-    <section class="panel sys-card" id="sys-bench-card">
-      <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
-        <div>
-          <h3 style="margin:0;font-size:0.95rem;">本机极限压测工作台</h3>
-          <span class="muted-text" style="font-size:0.75rem;">指数定界 + 双边界二分精测，精准测出「绝对流畅 / 轻微卡顿 / 绝对红线」三段区间</span>
-        </div>
-        <div id="sys-bench-tag-slot">${buildStatusTagHtml(bench)}</div>
-      </div>
-
-      <form id="sys-bench-form" class="stack-form" style="gap:10px;">
-        <div class="row-gap" style="flex-wrap:wrap;">
-          <label style="flex:1.25;min-width:150px;">
-            <span>本次压测备注（方便对比新增服务前后）</span>
-            <input id="sys-bench-label" maxlength="60" value="${escapeHtml(bench?.label || "")}" placeholder="如：初始单服务 / 新增博客后" ${running ? "disabled" : ""}>
-          </label>
-          <label style="flex:0.65;min-width:105px;">
-            <span>出口带宽 (Mbps)</span>
-            <input id="sys-bench-bw" type="number" min="1" max="10000" step="0.5" value="${escapeHtml(bwVal)}" ${running ? "disabled" : ""}>
-          </label>
-          <label style="flex:0.65;min-width:115px;" title="强制为宿主机保留的最低 CPU/内存冗余比例（最低 5%），触及即自动熔断防主机卡死">
-            <span>主机安全冗余 (%)</span>
-            <input id="sys-bench-reserve" type="number" min="5" max="30" step="1" value="${escapeHtml(reserveVal)}" ${running ? "disabled" : ""}>
-          </label>
-        </div>
-        ${renderSwitchHtml({
-          id: "sys-bench-multicore",
-          label: "多核集群压测（与生产多核启动一致）",
-          desc: "默认拉起真实多核集群（node:cluster 共享单端口）吃满主机多核算力；关闭后仅启动 1 核进程用于单核基线对比",
-          checked: bench?.multiCore !== false,
-          disabled: running,
-          variant: "row",
-          size: "sm"
-        })}
+    <section class="panel sys-card sys-bench-split" id="sys-bench-card">
+      <div class="sys-bench-main">
         <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
-          <div class="row-gap" style="flex-wrap:wrap;gap:6px;">
+          <div>
+            <h3 style="margin:0;font-size:0.95rem;">本机极限压测工作台</h3>
+            <span class="muted-text" style="font-size:0.75rem;">指数定界 + 双边界二分精测，精准测出「绝对流畅 / 轻微卡顿 / 绝对红线」三段区间</span>
+          </div>
+          <div id="sys-bench-tag-slot">${buildStatusTagHtml(bench)}</div>
+        </div>
+
+        <form id="sys-bench-form" class="stack-form" style="gap:10px;">
+          <div class="row-gap" style="flex-wrap:wrap;">
+            <label style="flex:1.25;min-width:150px;">
+              <span>本次压测备注（方便对比新增服务前后）</span>
+              <input id="sys-bench-label" maxlength="60" value="${escapeHtml(bench?.label || "")}" placeholder="如：初始单服务 / 新增博客后" ${running ? "disabled" : ""}>
+            </label>
+            <label style="flex:0.65;min-width:105px;">
+              <span>出口带宽 (Mbps)</span>
+              <input id="sys-bench-bw" type="number" min="1" max="10000" step="0.5" value="${escapeHtml(bwVal)}" ${running ? "disabled" : ""}>
+            </label>
+            <label style="flex:0.65;min-width:115px;" title="强制为宿主机保留的最低 CPU/内存冗余比例（最低 5%），触及即自动熔断防主机卡死">
+              <span>主机安全冗余 (%)</span>
+              <input id="sys-bench-reserve" type="number" min="5" max="30" step="1" value="${escapeHtml(reserveVal)}" ${running ? "disabled" : ""}>
+            </label>
+          </div>
+          ${renderSwitchHtml({
+            id: "sys-bench-multicore",
+            label: "多核集群压测（与生产多核启动一致）",
+            desc: "默认拉起真实多核集群（node:cluster 共享单端口）吃满主机多核算力；关闭后仅启动 1 核进程用于单核基线对比",
+            checked: bench?.multiCore !== false,
+            disabled: running,
+            variant: "row",
+            size: "sm"
+          })}
+          <div class="row-gap" style="flex-wrap:wrap;gap:8px;">
             ${renderSegmentedHtml({
               id: "sys-bench-mode-seg",
               dataAttr: "bmode",
@@ -145,20 +145,20 @@ export const buildBenchCardHtml = (bench = null, metrics = null) => {
               ]
             })}
           </div>
-          <div class="row-gap" style="gap:6px;">
+          <div class="row-gap" style="justify-content:flex-end;gap:8px;padding-top:4px;border-top:1px solid color-mix(in srgb, var(--line) 75%, transparent);">
             <button type="button" id="sys-bench-manual" class="qs-btn qs-btn--ghost qs-btn--sm" ${running ? "disabled" : ""}>${iconSvg("sliders", 14)}<span>手动校准</span></button>
             ${running
               ? '<button type="button" id="sys-bench-stop" class="qs-btn qs-btn--danger qs-btn--sm">停止压测</button>'
               : '<button type="submit" id="sys-bench-start" class="qs-btn qs-btn--primary qs-btn--sm">一键开始极限压测</button>'}
           </div>
-        </div>
-      </form>
+        </form>
 
-      <div id="sys-bench-live-slot">${buildLiveBoxHtml(bench)}</div>
+        <div id="sys-bench-live-slot">${buildLiveBoxHtml(bench)}</div>
+      </div>
 
       <div class="sys-bench-hist-wrap">
-        <div class="row-gap" style="justify-content:space-between;margin-bottom:6px;">
-          <strong style="font-size:0.8rem;">扩容容量对比历史（最近 ${hist.length} / 12 次）</strong>
+        <div class="row-gap" style="justify-content:space-between;margin-bottom:8px;">
+          <strong style="font-size:0.84rem;">扩容容量对比历史（最近 ${hist.length} / 12 次）</strong>
           <span class="muted-text" style="font-size:0.71rem;">实色 = 流畅上限 · 浅色 = 崩盘死线</span>
         </div>
         <div id="sys-bench-hist-slot">${buildHistoryListHtml(hist, curBase?.id)}</div>

@@ -1,6 +1,6 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { storageGet, storageSet } from "../../core/storage.js";
-import { attachSearchSuggest, openFormDialog, renderSegmentedHtml, renderSwitchHtml } from "../../ui/index.js";
+import { attachSearchSuggest, bindActionMenus, openFormDialog, renderActionMenuHtml, renderSegmentedHtml, renderSwitchHtml } from "../../ui/index.js";
 import { buildSessionSuggestItems } from "./security-search-helpers.js";
 import { formatDetailedDeviceHtml, quickBanIpDialog, renderNetPillHtml } from "./login-logs-panel.js";
 import {
@@ -140,10 +140,20 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
       </div>
       <div class="row-gap" style="flex-wrap:wrap;gap:6px;">
         <input id="ses-kw" type="search" placeholder="筛选账号 / IP / 机型 / 设备ID…" style="min-width:210px;height:32px;font-size:0.8125rem;">
-        <button type="button" id="ses-batch-btn" class="qs-btn qs-btn--secondary qs-btn--sm" title="一键批量研判当前在线的未建档设备">批量研判</button>
         ${renderSwitchHtml({ id: "ses-auto", label: "15秒自动刷新", variant: "chip", title: "每 15 秒自动静默刷新在线会话", className: "tm-switch-chip" })}
         <button type="button" id="ses-refresh" class="qs-btn qs-btn--secondary qs-btn--sm">刷新</button>
-        <button type="button" id="ses-kick-all" class="qs-btn qs-btn--danger-ghost qs-btn--sm">全员应急下线</button>
+        ${renderActionMenuHtml({
+          menuId: "ses-more-acts",
+          label: "更多",
+          variant: "secondary",
+          size: "sm",
+          align: "right",
+          items: [
+            { value: "batch-id", label: "批量研判未建档设备", icon: "sparkles" },
+            { type: "sep" },
+            { value: "kick-all", label: "全员应急下线", icon: "logout", danger: true }
+          ]
+        })}
       </div>
     </div>
     <div class="admin-table-wrap view-scroll" style="flex:1;min-height:0;">
@@ -214,10 +224,10 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
 
     statsEl.innerHTML = `
       <button type="button" class="ll-stat-btn is-ok ${quickFilter === "all" ? "is-active" : ""}" data-sf="all">在线 ${allSessions.length}（${allGroups.length} 人）</button>
-      <button type="button" class="ll-stat-btn ${multiUsers ? "is-warn" : ""} ${quickFilter === "multi" ? "is-active" : ""}" data-sf="multi">多端账号 ${multiUsers}</button>
-      <button type="button" class="ll-stat-btn ${quickFilter === "mobile" ? "is-active" : ""}" data-sf="mobile">移动端 ${mobileCnt}</button>
-      <button type="button" class="ll-stat-btn ${quickFilter === "admin" ? "is-active" : ""}" data-sf="admin">管理员 ${adminCnt}</button>
-      <button type="button" class="ll-stat-btn ${unprofCnt ? "is-warn" : ""} ${quickFilter === "unprofiled" ? "is-active" : ""}" data-sf="unprofiled">未建档 ${unprofCnt}</button>
+      ${(multiUsers > 0 || quickFilter === "multi") ? `<button type="button" class="ll-stat-btn ${multiUsers ? "is-warn" : ""} ${quickFilter === "multi" ? "is-active" : ""}" data-sf="multi">多端 ${multiUsers}</button>` : ""}
+      ${(mobileCnt > 0 || quickFilter === "mobile") ? `<button type="button" class="ll-stat-btn ${quickFilter === "mobile" ? "is-active" : ""}" data-sf="mobile">移动端 ${mobileCnt}</button>` : ""}
+      ${(adminCnt > 0 || quickFilter === "admin") ? `<button type="button" class="ll-stat-btn ${quickFilter === "admin" ? "is-active" : ""}" data-sf="admin">管理员 ${adminCnt}</button>` : ""}
+      ${(unprofCnt > 0 || quickFilter === "unprofiled") ? `<button type="button" class="ll-stat-btn ${unprofCnt ? "is-warn" : ""} ${quickFilter === "unprofiled" ? "is-active" : ""}" data-sf="unprofiled">未建档 ${unprofCnt}</button>` : ""}
       <span class="qs-tag">独立 IP ${uniqIps}</span>
     `;
 
@@ -283,12 +293,13 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
       showToast("已开启每 15 秒自动刷新", "ok");
     }
   }, { signal });
-  batchBtn?.addEventListener("click", () => openBatchIdentifyModal(allSessions, { onSaved: () => reload(false) }), { signal });
   host.querySelector("#ses-refresh").addEventListener("click", () => reload(false), { signal });
-  host.querySelector("#ses-kick-all").addEventListener("click", async () => {
+  const runKickAll = async () => {
+    const otherCnt = allSessions.filter((s) => !s.isCurrent).length;
+    if (!otherCnt) return showToast("当前仅有本机在线，无其他会话可下线");
     const vals = await openFormDialog({
       title: "全员应急下线",
-      description: "将立即强制下线除你当前本机会话以外的所有在线用户，其他用户均需重新登录。",
+      description: `将立即强制下线除你当前本机会话以外的全部 ${otherCnt} 个在线会话，其他用户均需重新登录。`,
       submitText: "确认全员下线",
       danger: true,
       fields: [
@@ -309,7 +320,15 @@ export const mountSecuritySessionsPanel = async (host, { signal } = {}) => {
       });
       if (!signal?.aborted) { showToast(res.msg || "已完成全员下线", "ok"); await reload(false); }
     } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
-  }, { signal });
+  };
+  bindActionMenus(host, {
+    signal,
+    onSelect: ({ menuId, value }) => {
+      if (menuId !== "ses-more-acts") return;
+      if (value === "batch-id") openBatchIdentifyModal(allSessions, { onSaved: () => reload(false) });
+      else if (value === "kick-all") void runKickAll();
+    }
+  });
 
   tbody.addEventListener("click", async (e) => {
     const viewBtn = e.target.closest(".js-dp-view");

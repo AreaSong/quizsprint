@@ -292,6 +292,7 @@ export const bindRecoveryBtn = (actionHost, signal, { onUserChanged } = {}) => {
     btn.innerHTML = cnt > 0
       ? `<span>找回申请</span><span class="qs-tag qs-tag--bad" style="margin-left:4px;padding:0 5px;min-width:18px;font-size:0.7rem;">${cnt}</span>`
       : "找回申请";
+    window.dispatchEvent(new CustomEvent("qs:admin-badges-sync", { detail: { pendingRecoveryCount: cnt } }));
   };
   btn.addEventListener("click", () => openRecoveryRequestsModal(signal, { onUserChanged, onCountChange: paintCount }), { signal });
   apiRequest("/api/admin/recovery-requests?status=pending", { fresh: true, signal })

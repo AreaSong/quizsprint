@@ -15,30 +15,38 @@ export const REG_MODE_LABELS = {
 
 export const buildUsersSubbarActionsHtml = (isSuperAdmin = false) => `
   ${isSuperAdmin ? '<button id="usr-recovery-btn" type="button" class="qs-btn qs-btn--secondary qs-btn--sm" title="审核用户提交的忘记密码与 2FA 丢失找回申请">找回申请</button>' : ""}
-  ${isSuperAdmin ? '<button id="usr-deact-btn" type="button" class="qs-btn qs-btn--secondary qs-btn--sm" title="查看账号注销冷静期与历史注销台账（含重注册冷却期管理）">注销台账</button>' : ""}
-  ${isSuperAdmin ? '<button id="usr-reset-avatars-btn" type="button" class="qs-btn qs-btn--secondary qs-btn--sm" title="将全站所有用户自定义头像恢复为默认主题色头像并清理旧文件">重置全员头像</button>' : ""}
   <button id="usr-batch-btn" type="button" class="qs-btn qs-btn--secondary qs-btn--sm">批量开号 / 花名册</button>
+  ${isSuperAdmin ? renderActionMenuHtml({
+    menuId: "usr-more-acts",
+    label: "更多",
+    variant: "secondary",
+    size: "sm",
+    align: "right",
+    items: [
+      { value: "deact", label: "注销台账与冷却期", icon: "clock" },
+      { type: "sep" },
+      { value: "reset-avatars", label: "重置全员头像", icon: "rotate", danger: true }
+    ]
+  }) : ""}
   <button id="usr-add-btn" type="button" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("plus", 14)}<span>新建账号</span></button>
 `;
 
-export const bindResetAllAvatarsBtn = (root, { onDone, signal } = {}) => {
-  root?.querySelector("#usr-reset-avatars-btn")?.addEventListener("click", async () => {
-    const ok = await openConfirmDialog({
-      title: "重置全员头像",
-      message: "确定将全站所有用户（含管理员）的自定义头像恢复为默认主题色字母头像，并永久删除已上传的旧头像文件吗？",
-      confirmText: "确认全部重置",
-      danger: true
-    });
-    if (!ok || signal?.aborted) return;
-    try {
-      const res = await apiRequest("/api/admin/users/avatars/reset-all", { method: "POST", signal });
-      if (signal?.aborted) return;
-      showToast(res.msg || `已重置 ${res.clearedUsers || 0} 名用户头像`, "ok");
-      await onDone?.(res);
-    } catch (err) {
-      if (!signal?.aborted) showToast(err.message, "bad");
-    }
-  }, { signal });
+export const runResetAllAvatars = async ({ onDone, signal } = {}) => {
+  const ok = await openConfirmDialog({
+    title: "重置全员头像",
+    message: "确定将全站所有用户（含管理员）的自定义头像恢复为默认主题色字母头像，并永久删除已上传的旧头像文件吗？",
+    confirmText: "确认全部重置",
+    danger: true
+  });
+  if (!ok || signal?.aborted) return;
+  try {
+    const res = await apiRequest("/api/admin/users/avatars/reset-all", { method: "POST", signal });
+    if (signal?.aborted) return;
+    showToast(res.msg || `已重置 ${res.clearedUsers || 0} 名用户头像`, "ok");
+    await onDone?.(res);
+  } catch (err) {
+    if (!signal?.aborted) showToast(err.message, "bad");
+  }
 };
 
 export const buildRegGateChipHtml = (regPolicy) => {
@@ -58,12 +66,17 @@ export const buildUsersShellHtml = (regPolicy, isSuperAdmin, activeTab = "accoun
     { value: "orgs", label: "组织架构" },
     { value: "invites", label: isSuperAdmin ? "邀请码与门禁" : "邀请码" }
   ];
+  const curTitle = tabs.find((t) => t.value === activeTab)?.label || "账号管理";
   const inlineActions = useSubbarSlot ? "" : `<div id="usr-inline-actions" class="row-gap" style="gap:6px;flex:none;">${buildUsersSubbarActionsHtml(isSuperAdmin)}</div>`;
+  const tabsHtml = renderTabsHtml({ items: tabs, activeValue: activeTab, dataAttr: "tab", btnClass: "js-usr-tab", ariaLabel: "组织与学员子模块切换" });
   const headHtml = `
     <div class="users-head-row">
-      ${renderTabsHtml({ items: tabs, activeValue: activeTab, dataAttr: "tab", btnClass: "js-usr-tab", ariaLabel: "组织与学员子模块切换" })}
-      <div class="row-gap" style="gap:8px;flex:none;flex-wrap:wrap;">
+      <div class="admin-pane-head-title">
+        ${isSuperAdmin ? `<h2 id="usr-page-title">${curTitle}</h2><div class="admin-mobile-tabs">${tabsHtml}</div>` : tabsHtml}
         <div id="usr-stats" class="row-gap" style="gap:5px;flex-wrap:wrap;"></div>
+        <div id="usr-org-stats" class="row-gap" style="gap:5px;flex-wrap:wrap;" hidden></div>
+      </div>
+      <div class="row-gap" style="gap:6px;flex:none;flex-wrap:wrap;">
         <div id="usr-tab-toolbar" class="row-gap" style="gap:6px;flex-wrap:wrap;" hidden></div>
         ${inlineActions}
       </div>

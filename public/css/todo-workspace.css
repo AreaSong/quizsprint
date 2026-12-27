@@ -1,7 +1,7 @@
 /* 独立全页规划工作台 (#todo) — 极简单顶栏 + 可折叠列看板 + 全宽清单 + 全宽工具页 + 零原生控件 */
 .qtp-shell {
   flex: 1; min-height: 0; width: 100%; display: grid;
-  grid-template-columns: var(--qtp-side-w, 228px) 5px minmax(0, 1fr);
+  grid-template-columns: var(--qtp-side-w, 192px) 5px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   border-radius: 14px; border: 1px solid var(--line); background: var(--surface); overflow: hidden;
 }
@@ -54,7 +54,7 @@
 .qtp-sync-clean { font-size: 0.71rem; color: var(--muted); text-align: center; }
 .qtp-sync-clean code { font-size: 0.68rem; padding: 1px 4px; border-radius: 4px; background: var(--surface); border: 1px solid var(--line); }
 .qtp-foot-row { display: flex; align-items: center; gap: 6px; }
-.qtp-foot-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.qtp-foot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .qtp-foot-btn { appearance: none; height: 27px; padding: 0 5px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: 0.71rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .qtp-foot-btn:hover { color: var(--ink); border-color: var(--line-strong); background: var(--surface-soft); }
 

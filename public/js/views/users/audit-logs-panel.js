@@ -9,7 +9,7 @@ const formatAuditPreciseTime = (input) => {
   return iso ? `${iso.slice(0, 10)} ${iso.slice(11, 23)}` : (formatShanghaiDateTime(input) || "-");
 };
 
-const AUDIT_ACTIONS = {
+export const AUDIT_ACTIONS = {
   "apikey.rotate": ["轮换系统 API Key", "warn"],
   "auth_methods.update": ["更新多登录方式配置", "warn"],
   "backup.auto_run": ["执行定时备份", "ok"],
@@ -94,8 +94,8 @@ const AUDIT_ACTIONS = {
   "scoped_key.delete": ["删除分级 API Key", "danger"],
   "scoped_key.rotate": ["轮换分级 API Key", "warn"],
   "security.2fa_admin_reset": ["超管强制解绑 2FA", "danger"],
-  "security.2fa_disable": ["关闭管理员 2FA", "warn"],
-  "security.2fa_enable": ["启用管理员 2FA", "ok"],
+  "security.2fa_disable": ["关闭 2FA 双因素认证", "warn"],
+  "security.2fa_enable": ["启用 2FA 双因素认证", "ok"],
   "security.2fa_recovery_regen": ["重置 2FA 备用恢复码", "warn"],
   "security.events_clear": ["清空安全拦截日志", "danger"],
   "security.kick_all": ["全员应急强制下线", "danger"],
@@ -151,6 +151,7 @@ const TARGET_HINTS = {
   users: "指定学员",
   security_policy: "全局安全策略",
   site_feature_policy: "全站默认功能策略",
+  auth_methods: "多方式登录配置",
   ALL: "全量数据"
 };
 
@@ -161,7 +162,7 @@ const ACTION_GROUPS = [
   { value: "invite", label: "邀请码与门禁", prefixes: ["invite.", "registration."] },
   { value: "security", label: "IP 与安全风控", prefixes: ["security.", "ip_rule.", "login_logs.", "device_profile.", "telemetry.", "auth_methods."] },
   { value: "session", label: "在线会话", prefixes: ["session."] },
-  { value: "bank", label: "题库与试题", prefixes: ["bank.", "question.", "wrong_stats."] },
+  { value: "bank", label: "题库与试题", prefixes: ["bank.", "catalog.", "subject.", "question.", "wrong_stats."] },
   { value: "exam", label: "考试管理", prefixes: ["exam."] },
   { value: "export", label: "数据导出留痕", prefixes: ["export."] },
   { value: "system", label: "系统与灾备", prefixes: ["system.", "site.", "service.", "backup.", "db.", "apikey.", "feedback.", "content_update.", "todo.", "maintenance.", "message."] }
@@ -178,6 +179,7 @@ const describeAuditAction = (action = "") => {
 const formatTargetHtml = (target = "") => {
   const raw = String(target || "").trim();
   if (!raw) return '<span class="muted-text">-</span>';
+  if (raw === "[object Object]") return '<span class="muted-text">分类节点（历史记录）</span>';
   const hint = TARGET_HINTS[raw];
   if (hint) {
     return `<button type="button" class="ll-pick-link js-aud-pick" data-q="${escapeHtml(raw)}" title="点击筛选此对象"><code>${escapeHtml(raw)}</code></button> <span class="muted-text" style="font-size:0.74rem;">(${escapeHtml(hint)})</span>`;
@@ -205,7 +207,7 @@ const renderAuditRowsHtml = (logs, totalAll) => {
       <tr class="${rowCls}" style="cursor:default;">
         <td data-label="时间" class="muted-text" style="white-space:nowrap;font-variant-numeric:tabular-nums;" title="东八区精确到毫秒：${escapeHtml(formatAuditPreciseTime(l.createdAt))}">${escapeHtml(formatAuditPreciseTime(l.createdAt))}</td>
         <td data-label="操作人">
-          <button type="button" class="ll-pick-link js-aud-pick" data-q="${escapeHtml(l.actor || "")}" title="点击筛选此操作人">${escapeHtml(l.actor || "admin")}</button>
+          <button type="button" class="ll-pick-link js-aud-pick" data-q="${escapeHtml(l.actor || "")}" title="${escapeHtml(l.actor || "admin")}（点击筛选此操作人）" style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;">${escapeHtml(l.actor || "admin")}</button>
         </td>
         <td data-label="动作">
           <button type="button" class="ll-pick-link js-aud-pick-act" data-act="${escapeHtml(l.action || "")}" title="原码：${escapeHtml(l.action || "-")}（点击筛选此类动作）">

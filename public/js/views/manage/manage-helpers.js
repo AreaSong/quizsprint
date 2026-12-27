@@ -70,8 +70,15 @@ export const filterManageQuestions = (questions, state, dupMap, metrics = null) 
   return filtered;
 };
 
-export const buildManageSubbarActionsHtml = (bank, banks, isAdmin) => {
-  const toolsMenuHtml = isAdmin ? renderActionMenuHtml({
+export const buildManageSubbarActionsHtml = (bank, banks, canEditBank, isSuperAdmin = canEditBank) => {
+  const superItems = isSuperAdmin ? [
+    { value: "quality-check", label: "题库质量一键体检", icon: "shield" },
+    { value: "dedup", label: "一键智能去重", icon: "layers" },
+    { value: "merge-bank", label: "合并多个题库", icon: "shuffle" },
+    { value: "ai-fill", label: "AI 补全缺失解析", icon: "sparkles" },
+    { type: "sep" }
+  ] : [];
+  const toolsMenuHtml = canEditBank ? renderActionMenuHtml({
     menuId: "manage-tools",
     label: "题库工具",
     title: "题库工具",
@@ -80,11 +87,7 @@ export const buildManageSubbarActionsHtml = (bank, banks, isAdmin) => {
     size: "sm",
     align: "right",
     items: [
-      { value: "quality-check", label: "题库质量一键体检", icon: "shield" },
-      { value: "dedup", label: "一键智能去重", icon: "layers" },
-      { value: "merge-bank", label: "合并多个题库", icon: "shuffle" },
-      { value: "ai-fill", label: "AI 补全缺失解析", icon: "sparkles" },
-      { type: "sep" },
+      ...superItems,
       { value: "export-xlsx", label: "导出本题库 Excel", icon: "book" },
       { value: "export-json", label: "导出本题库 JSON", icon: "copy" },
       { type: "sep" },
@@ -96,12 +99,12 @@ export const buildManageSubbarActionsHtml = (bank, banks, isAdmin) => {
       ${buildBankOptionsHtml(banks, bank.id, { showCount: true })}
     </select>
     ${toolsMenuHtml}
-    <button id="btn-add-one" type="button" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("plus", 14)}<span>${isAdmin ? "单题录入" : "登录管理"}</span></button>
+    <button id="btn-add-one" type="button" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("plus", 14)}<span>${canEditBank ? "单题录入" : "登录管理"}</span></button>
   `;
 };
 
-export const buildManageShellHtml = (bank, banks, isAdmin, useSubbarSlot = true) => {
-  const inlineActionsHtml = useSubbarSlot ? "" : buildManageSubbarActionsHtml(bank, banks, isAdmin);
+export const buildManageShellHtml = (bank, banks, canEditBank, useSubbarSlot = true, isSuperAdmin = canEditBank) => {
+  const inlineActionsHtml = useSubbarSlot ? "" : buildManageSubbarActionsHtml(bank, banks, canEditBank, isSuperAdmin);
   const headHtml = `
     <div class="manage-toolbar-row">
       <div class="manage-filters-group">
@@ -133,7 +136,7 @@ export const buildManageShellHtml = (bank, banks, isAdmin, useSubbarSlot = true)
     </div>
   `;
   const bodyHtml = `<div id="m-list" class="search-list manage-list"></div>`;
-  const batchInlineHtml = isAdmin ? `
+  const batchInlineHtml = canEditBank ? `
     <div id="m-batch-bar" class="manage-foot-batch" role="region" aria-label="批量操作" hidden>
       <span class="manage-batch-count">已选 <strong id="m-sel-cnt">0</strong> 题</span>
       <span class="manage-batch-sep" aria-hidden="true"></span>
@@ -151,7 +154,7 @@ export const buildManageShellHtml = (bank, banks, isAdmin, useSubbarSlot = true)
   ` : "";
   const footHtml = `
     <div class="manage-foot-left">
-      ${isAdmin ? `${renderCheckboxHtml({ id: "chk-all", label: "全选本页", className: "manage-foot-chk", inputClass: "manage-chk" })}<button id="btn-sel-all-filtered" type="button" class="qs-btn qs-btn--ghost qs-btn--sm">全选匹配</button>` : ""}
+      ${canEditBank ? `${renderCheckboxHtml({ id: "chk-all", label: "全选本页", className: "manage-foot-chk", inputClass: "manage-chk" })}<button id="btn-sel-all-filtered" type="button" class="qs-btn qs-btn--ghost qs-btn--sm">全选匹配</button>` : ""}
       <div class="manage-foot-pager">
         <span id="m-page-info" class="muted-text" style="font-size:0.7813rem;"></span>
         <label class="search-psize-wrap">

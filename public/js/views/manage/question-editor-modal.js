@@ -60,7 +60,7 @@ const buildEditorShellHtml = (seed, isNew, isClone, imageCount, ansImgCount, cha
         <button id="ed-close" type="button" class="qs-btn qs-btn--ghost qs-btn--sm" data-modal-close>关闭</button>
       </div>
     </div>
-    <form id="ed-form">
+    <form id="ed-form" novalidate>
       <div class="modal-body stack-form">
         <div id="ed-preview-box" class="panel" style="padding:12px;background:var(--surface-soft);" hidden></div>
         <div id="ed-edit-fields" class="stack-form">

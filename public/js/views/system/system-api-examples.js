@@ -1,6 +1,6 @@
 import { escapeHtml } from "../../api.js";
 import { shanghaiNowParts } from "../../core/shanghai-time.js";
-import { attachSearchSuggest, iconSvg, renderSegmentedHtml } from "../../ui/index.js";
+import { attachSearchSuggest, bindActionMenus, iconSvg, renderActionMenuHtml, renderSegmentedHtml } from "../../ui/index.js";
 
 const SAMPLE_Q = '{"title":"示例题目","type":"0","options":["A1","B1"],"answers":["A1"]}';
 
@@ -131,7 +131,7 @@ const buildExampleItemHtml = (item, lang, open) => {
       </summary>
       <div class="api-ex-body">
         <div class="api-ex-toolbar">
-          <span class="muted-text" style="font-size:0.74rem;min-width:0;">${escapeHtml(item.title || item.path)}${item.auth ? ` · 权限：${escapeHtml(item.auth)}` : ""}</span>
+          <span class="muted-text" style="font-size:0.74rem;min-width:0;">${item.auth ? `鉴权级别：${escapeHtml(item.auth)}` : `${escapeHtml(lang === "fetch" ? "JS fetch" : "cURL")} 调用示例`}</span>
           <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-copy-api-ex" data-ex-id="${escapeHtml(item.id)}">${iconSvg("copy", 13)}<span>复制代码</span></button>
         </div>
         <pre class="api-ex-pre">${escapeHtml(snippet)}</pre>
@@ -241,21 +241,30 @@ export const buildApiKeyCardHtml = (apiKey, origin = "", ui = {}, liveRoutes = [
               items: [{ value: "curated", label: `精选范例 (${curatedItems.length})` }, { value: "all", label: `全量路由 (${liveItems.length})` }],
               activeValue: mode, dataAttr: "mode", className: "sys-fpol-seg", btnClass: "js-api-mode", ariaLabel: "接口目录模式"
             })}
-            <span class="qs-tag">显示 ${visible.length}</span>
+            ${visible.length !== pool.length ? `<span class="qs-tag">命中 ${visible.length}</span>` : ""}
           </div>
           <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
             ${renderSegmentedHtml({
               items: [{ value: "curl", label: "cURL" }, { value: "fetch", label: "JS fetch" }],
               activeValue: lang, dataAttr: "lang", className: "sys-fpol-seg", btnClass: "js-api-lang", ariaLabel: "代码语言"
             })}
-            <button type="button" id="api-ex-toggle-all" class="qs-btn qs-btn--ghost qs-btn--sm">${openAll ? "全部收起" : "展开全部"}</button>
-            <button type="button" id="api-copy-all" class="qs-btn qs-btn--ghost qs-btn--sm" title="复制当前显示的 ${visible.length} 条接口代码与说明"${visible.length ? "" : " disabled"}>${iconSvg("copy", 13)}<span>全部复制</span></button>
-            <button type="button" id="api-export-json" class="qs-btn qs-btn--ghost qs-btn--sm" title="导出全量 ${liveItems.length} 条路由与中文注释清单 JSON">导出清单</button>
+            ${renderActionMenuHtml({
+              menuId: "api-docs-more",
+              label: "更多",
+              variant: "secondary",
+              size: "sm",
+              align: "right",
+              items: [
+                { value: "toggle_all", label: openAll ? "全部收起" : "展开全部" },
+                { value: "copy_all", label: `复制当前 ${visible.length} 条代码`, disabled: !visible.length },
+                { value: "export_json", label: `导出全量清单 JSON (${liveItems.length})` }
+              ]
+            })}
           </div>
         </div>
         <div class="sys-fb-toolbar">
           <select id="api-grp-sel" class="manage-select-sm" style="height:28px;max-width:168px;font-size:0.76rem;" aria-label="业务模块分组">
-            <option value="all" ${activeGroup === "all" ? "selected" : ""}>全部分组 (${pool.length})</option>
+            <option value="all" ${activeGroup === "all" ? "selected" : ""}>全部分组（${groupNames.length} 组）</option>
             ${groupNames.map((gn) => `<option value="${escapeHtml(gn)}" ${activeGroup === gn ? "selected" : ""}>${escapeHtml(gn)} (${pool.filter((x) => x.group === gn).length})</option>`).join("")}
           </select>
           <div class="row-gap" style="gap:3px;flex-wrap:wrap;">
@@ -277,7 +286,6 @@ export const bindApiExamples = (container, { apiKey = "", origin = "", ui = {}, 
   const realMap = new Map(realPool.map((it) => [it.id, it]));
 
   container.querySelector("#apikey-toggle-vis")?.addEventListener("click", () => onUiChange?.({ revealKey: !ui.revealKey }), { signal });
-  container.querySelector("#api-ex-toggle-all")?.addEventListener("click", () => onUiChange?.({ openAll: !ui.openAll }), { signal });
   container.querySelector("#api-go-orgs")?.addEventListener("click", () => onGoOrgs?.(), { signal });
   container.querySelector("#api-grp-sel")?.addEventListener("change", (e) => onUiChange?.({ group: e.currentTarget.value || "all" }), { signal });
   container.querySelectorAll(".js-api-mode").forEach((b) => b.addEventListener("click", () => {
@@ -317,7 +325,7 @@ export const bindApiExamples = (container, { apiKey = "", origin = "", ui = {}, 
   }, { signal });
   qEl?.addEventListener("search", () => { if (qEl.value.trim() !== (ui.q || "")) onUiChange?.({ q: qEl.value.trim() }); }, { signal });
 
-  container.querySelector("#api-copy-all")?.addEventListener("click", () => {
+  const copyAllVisible = () => {
     const { visible } = filterApiExamples(realPool, ui);
     if (!visible.length) return;
     const isFetch = ui.lang === "fetch";
@@ -329,9 +337,9 @@ export const bindApiExamples = (container, { apiKey = "", origin = "", ui = {}, 
     navigator.clipboard?.writeText(text).then(() => {
       onCopied?.(`已复制当前 ${visible.length} 条接口代码（${isFetch ? "JS fetch" : "cURL"}）`);
     }).catch(() => {});
-  }, { signal });
+  };
 
-  container.querySelector("#api-export-json")?.addEventListener("click", () => {
+  const exportRoutesJson = () => {
     const now = shanghaiNowParts();
     const payload = {
       exportedAt: now.iso,
@@ -346,7 +354,16 @@ export const bindApiExamples = (container, { apiKey = "", origin = "", ui = {}, 
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1500);
     onCopied?.(`已导出 ${liveRoutes.length} 条全量接口清单 JSON`);
-  }, { signal });
+  };
+
+  bindActionMenus(container.querySelector("#sys-api-docs-card"), {
+    signal,
+    onSelect: ({ value }) => {
+      if (value === "toggle_all") onUiChange?.({ openAll: !ui.openAll });
+      else if (value === "copy_all") copyAllVisible();
+      else if (value === "export_json") exportRoutesJson();
+    }
+  });
 
   container.querySelector("#apikey-logs-btn")?.addEventListener("click", async () => {
     const { openApiKeyLogsModal } = await import("../users/api-key-logs-modal.js");

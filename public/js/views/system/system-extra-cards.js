@@ -1,6 +1,6 @@
 import { apiRequest, escapeHtml, showToast } from "../../api.js";
 import { formatShanghaiDateTime } from "../../core/shanghai-time.js";
-import { animateOutAndHide, openConfirmDialog, renderCheckChipHtml, renderDisclosureHtml, renderSegmentedHtml, showAnimated } from "../../ui/index.js";
+import { animateOutAndHide, openConfirmDialog, renderDisclosureHtml, renderSegmentedHtml, renderSwitchHtml, showAnimated } from "../../ui/index.js";
 import { FEATURE_POLICY_ITEMS, formatFeaturePolicyVal } from "../users/org-policy-modal.js";
 import { bindAnnouncementsSection, buildAnnouncementsSectionHtml } from "./system-announcement-modal.js";
 
@@ -190,7 +190,7 @@ const buildExamNoticeRowHtml = (item = {}) => `
     <input class="js-en-time" value="${escapeHtml(item.timeText || "")}" placeholder="考试时间（如：2026-12-20 14:00）" maxlength="60">
     <input class="js-en-dur" value="${escapeHtml(item.duration || "")}" placeholder="时长（如：90 分钟）" maxlength="40">
     <input class="js-en-note" value="${escapeHtml(item.note || "")}" placeholder="考场/备注（可选）" maxlength="160">
-    <div class="row-gap" style="gap:2px;flex:none;">
+    <div class="row-gap" style="gap:2px;flex:none;flex-wrap:nowrap;">
       <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-en-up" title="上移" aria-label="上移考试安排">↑</button>
       <button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-en-down" title="下移" aria-label="下移考试安排">↓</button>
       <button type="button" class="qs-btn qs-btn--danger-ghost qs-btn--sm js-del-exam-notice" title="移除" aria-label="移除考试安排">×</button>
@@ -200,64 +200,80 @@ const buildExamNoticeRowHtml = (item = {}) => `
 
 const EN_EMPTY_HINT = '<div class="muted-text js-en-empty" style="font-size:0.75rem;">暂无考试安排，点击右侧「+ 添加」或「从在线考试导入」即可在题库首页顶部展示</div>';
 
+export const buildSiteAccessPolicyCardHtml = (cfg = {}) => `
+  <section class="panel sys-card" id="sys-site-access-card">
+    <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+      <div>
+        <h3 style="margin:0;font-size:0.95rem;">站点访问与拓展权限</h3>
+        <span class="muted-text" style="font-size:0.76rem;">访客门禁、学情自助清空、个人 PAT 密钥与同学站内私信开关</span>
+      </div>
+      <span id="site-cfg-guest-tag" class="qs-tag ${cfg.allowGuestBrowse === false ? "qs-tag--warn" : "qs-tag--ok"}">${cfg.allowGuestBrowse === false ? "仅登录可见" : "允许访客浏览"}</span>
+    </div>
+    <form id="sys-site-access-form" class="stack-form" style="gap:8px;">
+      ${renderSwitchHtml({ id: "site-cfg-guest", label: "允许未登录访客浏览公开题库与搜题", checked: cfg.allowGuestBrowse !== false, variant: "row", size: "sm" })}
+      ${renderSwitchHtml({ id: "site-cfg-clear-stats", label: "允许学员自行清空学情统计与学习时长", checked: Boolean(cfg.allowUserClearStats), variant: "row", size: "sm" })}
+      ${renderSwitchHtml({ id: "site-cfg-user-pat", label: "允许普通学员创建个人 API 密钥（PAT）", desc: "仅限本人学习资产同步，禁止考场与刷学时", checked: Boolean(cfg.allowUserApiKeys), variant: "row", size: "sm" })}
+      ${renderSwitchHtml({ id: "site-cfg-student-dm", label: "允许同学使用站内私信", desc: "正式考场作答期间自动静默防作弊", checked: cfg.allowStudentDm !== false, variant: "row", size: "sm" })}
+      <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:8px;padding:4px 2px 0;">
+        <label class="row-gap" style="gap:8px;font-size:0.8rem;">
+          <span class="muted-text">同学私信范围</span>
+          <select id="site-cfg-dm-scope" style="width:190px;">
+            <option value="org" ${(cfg.studentDmScope || "org") === "org" ? "selected" : ""}>仅限同班 / 同组织成员</option>
+            <option value="all" ${cfg.studentDmScope === "all" ? "selected" : ""}>全站同学均可互聊</option>
+          </select>
+        </label>
+        <div class="row-gap" style="gap:6px;">
+          <button type="button" id="site-acc-reset" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>撤销改动</button>
+          <button type="submit" id="site-acc-save" class="qs-btn qs-btn--secondary qs-btn--sm">权限已同步</button>
+        </div>
+      </div>
+    </form>
+  </section>
+`;
+
 export const buildSiteConfigCardHtml = (cfg = {}, maintenance = null) => {
   const notices = Array.isArray(cfg.examNotices) ? cfg.examNotices : [];
   const anns = Array.isArray(cfg.announcements) ? cfg.announcements : [];
   const hasAnn = Boolean(anns.some((a) => a.enabled !== false) || String(cfg.announcement || "").trim());
   const maintLabel = maintenance?.enabled ? "维护模式开启中 ↗" : (maintenance?.readonly ? "全站只读中 ↗" : "");
   return `
-    <section class="panel sys-card" id="sys-site-card">
-      <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+    <div class="sys-col-stack">
+      <section class="panel sys-card" id="sys-ann-card">
+        ${maintLabel ? `<div class="row-gap" style="justify-content:flex-end;"><button type="button" id="site-cfg-maint-btn" class="qs-tag qs-tag--bad" style="cursor:pointer;border:0;" title="点击前往服务维护调整维护模式">${maintLabel}</button></div>` : ""}
+        ${buildAnnouncementsSectionHtml(anns, cfg.announcement)}
+      </section>
+      <section class="panel sys-card" id="sys-site-card">
         <div>
-          <h3 style="margin:0;font-size:0.95rem;">站点基础设置与通告</h3>
-          <span class="muted-text" style="font-size:0.76rem;">品牌标题、多级优先级通告、首页考试日程、访客门禁与关于页简介</span>
+          <h3 style="margin:0;font-size:0.95rem;">品牌信息与首页考试日程</h3>
+          <span class="muted-text" style="font-size:0.76rem;">站点名称、副标题、页脚备注、关于我们简介与首页考试倒计时日程</span>
         </div>
-        <div class="row-gap" style="gap:6px;flex:none;flex-wrap:wrap;">
-          ${maintLabel ? `<button type="button" id="site-cfg-maint-btn" class="qs-tag qs-tag--bad" style="cursor:pointer;border:0;" title="点击前往安全中心调整维护模式">${maintLabel}</button>` : ""}
-          <span id="site-cfg-ann-tag" class="qs-tag qs-tag--warn" ${hasAnn ? "" : "hidden"}>通告展示中</span>
-          <span id="site-cfg-guest-tag" class="qs-tag ${cfg.allowGuestBrowse === false ? "qs-tag--warn" : "qs-tag--ok"}">${cfg.allowGuestBrowse === false ? "仅登录可见" : "允许访客浏览"}</span>
-        </div>
-      </div>
-      ${buildAnnouncementsSectionHtml(anns, cfg.announcement)}
-      <form id="sys-site-form" class="stack-form">
-        <div class="row-gap" style="flex-wrap:wrap;">
-          <label style="flex:1;min-width:140px;"><span>站点名称</span><input id="site-cfg-name" value="${escapeHtml(cfg.siteName || "QuizSprint")}" required maxlength="40"></label>
-          <label style="flex:1;min-width:140px;"><span>副标题</span><input id="site-cfg-sub" value="${escapeHtml(cfg.subtitle ?? "Question Bank")}" maxlength="60"></label>
-          <label style="flex:1.2;min-width:160px;"><span>页脚自定义备注（留空默认）</span><input id="site-cfg-footer" value="${escapeHtml(cfg.footerNote || "")}" placeholder="如：计科学院内部共学题库" maxlength="120"></label>
-        </div>
-        <label><span>关于我们页自定义简介（留空则展示默认介绍）</span><textarea id="site-cfg-about" rows="2" maxlength="1200" placeholder="例如：把笔记、题库与经验收集起来，让大家一起用、一起学习、一起进步...">${escapeHtml(cfg.aboutIntro || "")}</textarea></label>
-        <div class="exam-notice-editor">
-          <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
-            <span style="font-size:0.8125rem;font-weight:600;">考试时间与通知信息（展示在题库首页顶部）</span>
-            <div class="row-gap" style="gap:4px;">
-              <button type="button" id="site-import-exams" class="qs-btn qs-btn--ghost qs-btn--sm">从在线考试导入</button>
-              <button type="button" id="site-add-exam-notice" class="qs-btn qs-btn--ghost qs-btn--sm">+ 添加考试信息</button>
+        <form id="sys-site-form" class="stack-form">
+          <div class="row-gap" style="flex-wrap:wrap;">
+            <label style="flex:1;min-width:140px;"><span>站点名称</span><input id="site-cfg-name" value="${escapeHtml(cfg.siteName || "QuizSprint")}" required maxlength="40"></label>
+            <label style="flex:1;min-width:140px;"><span>副标题</span><input id="site-cfg-sub" value="${escapeHtml(cfg.subtitle ?? "Question Bank")}" maxlength="60"></label>
+            <label style="flex:1.2;min-width:160px;"><span>页脚自定义备注（留空默认）</span><input id="site-cfg-footer" value="${escapeHtml(cfg.footerNote || "")}" placeholder="如：计科学院内部共学题库" maxlength="120"></label>
+          </div>
+          <label><span>关于我们页自定义简介（留空则展示默认介绍）</span><textarea id="site-cfg-about" rows="2" maxlength="1200" placeholder="例如：把笔记、题库与经验收集起来，让大家一起用、一起学习、一起进步...">${escapeHtml(cfg.aboutIntro || "")}</textarea></label>
+          <div class="exam-notice-editor">
+            <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+              <span style="font-size:0.8125rem;font-weight:600;">考试时间与通知信息（展示在题库首页顶部）</span>
+              <div class="row-gap" style="gap:4px;">
+                <button type="button" id="site-import-exams" class="qs-btn qs-btn--ghost qs-btn--sm">从在线考试导入</button>
+                <button type="button" id="site-add-exam-notice" class="qs-btn qs-btn--ghost qs-btn--sm">+ 添加考试信息</button>
+              </div>
+            </div>
+            <div id="site-exam-picker" class="sys-exam-picker" hidden></div>
+            <div id="site-exam-notices-list" class="stack-form" style="gap:6px;">
+              ${notices.length ? notices.map(buildExamNoticeRowHtml).join("") : EN_EMPTY_HINT}
             </div>
           </div>
-          <div id="site-exam-picker" class="sys-exam-picker" hidden></div>
-          <div id="site-exam-notices-list" class="stack-form" style="gap:6px;">
-            ${notices.length ? notices.map(buildExamNoticeRowHtml).join("") : EN_EMPTY_HINT}
+          <div class="row-gap" style="justify-content:flex-end;gap:6px;">
+            <button type="button" id="site-cfg-reset" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>撤销改动</button>
+            <button type="submit" id="site-cfg-save" class="qs-btn qs-btn--secondary qs-btn--sm">设置已同步</button>
           </div>
-        </div>
-        <div class="sec-check-row">
-          ${renderCheckChipHtml({ id: "site-cfg-guest", label: "允许未登录访客浏览公开题库与搜题", checked: cfg.allowGuestBrowse !== false, className: "sec-check-chip" })}
-          ${renderCheckChipHtml({ id: "site-cfg-clear-stats", label: "允许学员在「学习中心」自行清空学情统计与学习时长", checked: Boolean(cfg.allowUserClearStats), className: "sec-check-chip" })}
-          ${renderCheckChipHtml({ id: "site-cfg-user-pat", label: "允许普通学员创建个人 API 密钥（PAT，仅本人学习资产同步，禁考场与刷学时）", checked: Boolean(cfg.allowUserApiKeys), className: "sec-check-chip" })}
-          ${renderCheckChipHtml({ id: "site-cfg-student-dm", label: "允许同学使用站内私信（正式考场作答期间自动静默防作弊）", checked: cfg.allowStudentDm !== false, className: "sec-check-chip" })}
-          <label class="row-gap" style="gap:8px;font-size:0.8rem;margin-top:4px;">
-            <span class="muted-text">同学私信范围：</span>
-            <select id="site-cfg-dm-scope" style="width:180px;">
-              <option value="org" ${(cfg.studentDmScope || "org") === "org" ? "selected" : ""}>仅限同班 / 同组织成员</option>
-              <option value="all" ${cfg.studentDmScope === "all" ? "selected" : ""}>全站同学均可互聊</option>
-            </select>
-          </label>
-        </div>
-        <div class="row-gap" style="justify-content:flex-end;gap:6px;">
-          <button type="button" id="site-cfg-reset" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>撤销改动</button>
-          <button type="submit" id="site-cfg-save" class="qs-btn qs-btn--secondary qs-btn--sm">设置已同步</button>
-        </div>
-      </form>
-    </section>
+        </form>
+      </section>
+    </div>
   `;
 };
 
@@ -295,11 +311,6 @@ export const bindSiteConfigCard = (container, onUpdated, { announcements = [], o
     subtitle: form.querySelector("#site-cfg-sub").value.trim(),
     footerNote: form.querySelector("#site-cfg-footer")?.value.trim() || "",
     aboutIntro: form.querySelector("#site-cfg-about")?.value.trim() || "",
-    allowGuestBrowse: form.querySelector("#site-cfg-guest").checked,
-    allowUserClearStats: Boolean(form.querySelector("#site-cfg-clear-stats")?.checked),
-    allowUserApiKeys: Boolean(form.querySelector("#site-cfg-user-pat")?.checked),
-    allowStudentDm: Boolean(form.querySelector("#site-cfg-student-dm")?.checked),
-    studentDmScope: form.querySelector("#site-cfg-dm-scope")?.value === "all" ? "all" : "org",
     examNotices: [...(listEl?.querySelectorAll(".exam-notice-edit-row") || [])].map((row) => ({
       title: row.querySelector(".js-en-title").value.trim(),
       timeText: row.querySelector(".js-en-time").value.trim(),
@@ -311,17 +322,12 @@ export const bindSiteConfigCard = (container, onUpdated, { announcements = [], o
   let initialSnap = JSON.stringify(initialObj);
 
   const syncDirty = () => {
-    const cur = readState();
-    const dirty = JSON.stringify(cur) !== initialSnap;
+    const dirty = JSON.stringify(readState()) !== initialSnap;
     if (saveBtn) {
       saveBtn.className = `qs-btn ${dirty ? "qs-btn--primary" : "qs-btn--secondary"} qs-btn--sm`;
       saveBtn.textContent = dirty ? "保存站点设置 *" : "设置已同步";
     }
     if (resetBtn) resetBtn.hidden = !dirty;
-    if (guestTag) {
-      guestTag.className = `qs-tag ${cur.allowGuestBrowse ? "qs-tag--ok" : "qs-tag--warn"}`;
-      guestTag.textContent = cur.allowGuestBrowse ? "允许访客浏览" : "仅登录可见";
-    }
   };
 
   form.querySelector("#site-import-exams")?.addEventListener("click", async () => {
@@ -385,11 +391,6 @@ export const bindSiteConfigCard = (container, onUpdated, { announcements = [], o
     form.querySelector("#site-cfg-sub").value = initialObj.subtitle;
     if (form.querySelector("#site-cfg-footer")) form.querySelector("#site-cfg-footer").value = initialObj.footerNote;
     if (form.querySelector("#site-cfg-about")) form.querySelector("#site-cfg-about").value = initialObj.aboutIntro;
-    form.querySelector("#site-cfg-guest").checked = initialObj.allowGuestBrowse;
-    if (form.querySelector("#site-cfg-clear-stats")) form.querySelector("#site-cfg-clear-stats").checked = initialObj.allowUserClearStats;
-    if (form.querySelector("#site-cfg-user-pat")) form.querySelector("#site-cfg-user-pat").checked = initialObj.allowUserApiKeys;
-    if (form.querySelector("#site-cfg-student-dm")) form.querySelector("#site-cfg-student-dm").checked = initialObj.allowStudentDm !== false;
-    if (form.querySelector("#site-cfg-dm-scope")) form.querySelector("#site-cfg-dm-scope").value = initialObj.studentDmScope || "org";
     if (listEl) {
       listEl.innerHTML = initialObj.examNotices.length ? initialObj.examNotices.map(buildExamNoticeRowHtml).join("") : EN_EMPTY_HINT;
     }
@@ -441,4 +442,47 @@ export const bindSiteConfigCard = (container, onUpdated, { announcements = [], o
       }
     } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
   }, { signal });
+
+  const accForm = container.querySelector("#sys-site-access-form");
+  if (accForm) {
+    const accSave = accForm.querySelector("#site-acc-save");
+    const accReset = accForm.querySelector("#site-acc-reset");
+    const readAcc = () => ({
+      allowGuestBrowse: Boolean(accForm.querySelector("#site-cfg-guest")?.checked),
+      allowUserClearStats: Boolean(accForm.querySelector("#site-cfg-clear-stats")?.checked),
+      allowUserApiKeys: Boolean(accForm.querySelector("#site-cfg-user-pat")?.checked),
+      allowStudentDm: Boolean(accForm.querySelector("#site-cfg-student-dm")?.checked),
+      studentDmScope: accForm.querySelector("#site-cfg-dm-scope")?.value === "all" ? "all" : "org"
+    });
+    let initAcc = readAcc();
+    let initAccSnap = JSON.stringify(initAcc);
+    const syncAcc = () => {
+      const cur = readAcc();
+      const dirty = JSON.stringify(cur) !== initAccSnap;
+      if (accSave) { accSave.className = `qs-btn ${dirty ? "qs-btn--primary" : "qs-btn--secondary"} qs-btn--sm`; accSave.textContent = dirty ? "保存访问权限 *" : "权限已同步"; }
+      if (accReset) accReset.hidden = !dirty;
+      if (guestTag) { guestTag.className = `qs-tag ${cur.allowGuestBrowse ? "qs-tag--ok" : "qs-tag--warn"}`; guestTag.textContent = cur.allowGuestBrowse ? "允许访客浏览" : "仅登录可见"; }
+    };
+    accForm.addEventListener("change", syncAcc, { signal });
+    accReset?.addEventListener("click", () => {
+      accForm.querySelector("#site-cfg-guest").checked = initAcc.allowGuestBrowse;
+      accForm.querySelector("#site-cfg-clear-stats").checked = initAcc.allowUserClearStats;
+      accForm.querySelector("#site-cfg-user-pat").checked = initAcc.allowUserApiKeys;
+      accForm.querySelector("#site-cfg-student-dm").checked = initAcc.allowStudentDm;
+      accForm.querySelector("#site-cfg-dm-scope").value = initAcc.studentDmScope;
+      syncAcc();
+    }, { signal });
+    accForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const res = await apiRequest("/api/admin/site", { method: "PUT", body: JSON.stringify(readAcc()), signal });
+        if (!signal?.aborted) {
+          initAcc = readAcc(); initAccSnap = JSON.stringify(initAcc); syncAcc();
+          window.dispatchEvent(new CustomEvent("qs-site-info-refresh"));
+          showToast("站点访问与拓展权限已保存生效", "ok");
+          await onUpdated?.(res.siteConfig);
+        }
+      } catch (err) { if (!signal?.aborted) showToast(err.message, "bad"); }
+    }, { signal });
+  }
 };

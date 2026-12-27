@@ -58,11 +58,12 @@ const renderMyRankStrip = (sorted, user, period, sortBy = "composite", adminSumm
   const excluded = showManage ? (adminSummary?.excludedUsers || []) : [];
   const excludedHtml = excluded.length ? `
     <div class="rank-excluded-strip">
-      <span class="muted-text" style="font-size:0.75rem;">已移出榜单：</span>
+      <span class="muted-text" style="font-size:0.75rem;">已移出榜单（${excluded.length}）：</span>
       ${excluded.map((u) => `<button type="button" class="qs-btn qs-btn--ghost qs-btn--sm js-rk-restore" data-uid="${escapeHtml(u.id)}" data-name="${escapeHtml(u.nickname)}">恢复 ${escapeHtml(u.nickname)}</button>`).join("")}
     </div>
   ` : "";
 
+  if (showManage) return excludedHtml;
   if (!user) {
     return `
       <div class="rank-strip">
@@ -337,7 +338,8 @@ export const renderRankingView = async (container, ctx = {}) => {
     if (tableEl) tableEl.innerHTML = renderRankingTableHtml({ rows: activeRows, user, revealNames: inAdminView && revealNames, sortBy, sortDir, query: searchQuery, canManage: inAdminView });
     if (sumEl) {
       const act = adminSummary?.activeWeek ? ` · 本周活跃 ${adminSummary.activeWeek}` : "";
-      sumEl.textContent = `${sorted.length} 人上榜${act}`;
+      const exCnt = inAdminView ? (adminSummary?.excludedUsers?.length || 0) : 0;
+      sumEl.textContent = `${sorted.length} 人上榜${act}${exCnt ? ` · 已屏蔽 ${exCnt} 人` : ""}`;
     }
     container.querySelector("#rank-go-login")?.addEventListener("click", () => ctx.onRequireUserLogin?.(), { signal });
     container.querySelectorAll(".js-rk-th-sort").forEach((b) => b.addEventListener("click", () => applySortBy(b.dataset.sort), { signal }));

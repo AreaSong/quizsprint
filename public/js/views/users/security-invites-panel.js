@@ -152,13 +152,24 @@ export const mountSecurityInvitesPanel = async (host, { isSuperAdmin = false, re
   host.innerHTML = `
     ${isSuper ? buildRegGateCardHtml(curRegPolicy) : ""}
     <div id="inv-approvals-slot"></div>
-    <form id="inv-create-form" class="sec-bar-card stack-form" style="margin-bottom:10px;gap:8px;">
+    <div class="ll-toolbar">
+      <div id="inv-stats" class="row-gap" style="gap:5px;flex-wrap:wrap;"></div>
+      <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
+        <input id="inv-kw" type="search" placeholder="筛选邀请码 / 绑定班级 / 备注…" style="min-width:210px;height:30px;font-size:0.8125rem;">
+        <button type="button" id="inv-refresh" class="qs-btn qs-btn--ghost qs-btn--sm">刷新</button>
+        <button type="button" id="inv-toggle-create" class="qs-btn qs-btn--primary qs-btn--sm" aria-expanded="false">${iconSvg("plus", 14)}<span>新建邀请码</span></button>
+      </div>
+    </div>
+    <form id="inv-create-form" class="sec-bar-card stack-form" style="margin-bottom:10px;gap:8px;" novalidate hidden>
       <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;">
         <div>
           <strong>新建万能邀请码</strong>
           <span class="muted-text" style="font-size:0.75rem;margin-left:8px;">支持新老账号入班或申请组织管理权限（管理权限强制走管理员审批生效）</span>
         </div>
-        <button type="submit" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("plus", 14)}<span>生成邀请码</span></button>
+        <div class="row-gap" style="gap:6px;">
+          <button type="button" id="inv-close-create" class="qs-btn qs-btn--ghost qs-btn--sm">收起</button>
+          <button type="submit" class="qs-btn qs-btn--primary qs-btn--sm">${iconSvg("plus", 14)}<span>生成邀请码</span></button>
+        </div>
       </div>
       <div class="row-gap" style="flex-wrap:wrap;align-items:flex-end;">
         <label style="flex:1;min-width:128px;"><span>邀请码（留空随机）</span><input id="inv-code" placeholder="如：CS2026"></label>
@@ -174,13 +185,13 @@ export const mountSecurityInvitesPanel = async (host, { isSuperAdmin = false, re
         </label>
         <div style="display:flex;flex-direction:column;gap:4px;">
           <span style="font-size:0.78rem;color:var(--muted);">附加/纯课程包（可选）</span>
-          <button type="button" id="inv-pick-courses" class="qs-btn qs-btn--secondary qs-btn--sm">选择课程 (0)</button>
+          <button type="button" id="inv-pick-courses" class="qs-btn qs-btn--secondary" style="height:36px;padding:0 12px;font-size:0.8125rem;">选择课程 (0)</button>
         </div>
-        <label style="flex:0.65;min-width:96px;"><span>次数上限（0不限）</span><input id="inv-max" type="number" min="0" value="50"></label>
-        <div style="flex:1.25;min-width:190px;display:flex;flex-direction:column;gap:4px;">
-          <div class="row-gap" style="justify-content:space-between;gap:4px;">
-            <span style="font-size:0.78rem;color:var(--muted);">过期时间（东八区）</span>
-            <span class="inv-exp-presets">
+        <label style="flex:0.65;min-width:104px;"><span>次数上限（0不限）</span><input id="inv-max" type="number" min="0" value="50"></label>
+        <div style="flex:1.4;min-width:228px;display:flex;flex-direction:column;gap:4px;">
+          <div class="row-gap" style="justify-content:space-between;gap:6px;flex-wrap:nowrap;">
+            <span style="font-size:0.78rem;color:var(--muted);white-space:nowrap;">过期时间</span>
+            <span class="inv-exp-presets" style="white-space:nowrap;">
               <button type="button" class="inv-preset-btn" data-hours="0">长期</button>
               <button type="button" class="inv-preset-btn" data-hours="24">24时</button>
               <button type="button" class="inv-preset-btn" data-hours="168">7天</button>
@@ -192,13 +203,6 @@ export const mountSecurityInvitesPanel = async (host, { isSuperAdmin = false, re
         <label style="flex:1;min-width:128px;"><span>备注（可选）</span><input id="inv-note" placeholder="如：秋季班新生"></label>
       </div>
     </form>
-    <div class="ll-toolbar">
-      <div id="inv-stats" class="row-gap" style="gap:5px;flex-wrap:wrap;"></div>
-      <div class="row-gap" style="gap:6px;flex-wrap:wrap;">
-        <input id="inv-kw" type="search" placeholder="筛选邀请码 / 绑定班级 / 备注…" style="min-width:210px;height:30px;font-size:0.8125rem;">
-        <button type="button" id="inv-refresh" class="qs-btn qs-btn--ghost qs-btn--sm">刷新</button>
-      </div>
-    </div>
     <div class="admin-table-wrap view-scroll" style="flex:1;min-height:0;">
       <table class="data-table mobile-card-table" style="margin-top:0;">
         <thead><tr><th>邀请码</th><th>自动绑定组织/班级</th><th>已用 / 上限</th><th>状态与有效期</th><th>备注</th><th>操作</th></tr></thead>
@@ -361,7 +365,17 @@ export const mountSecurityInvitesPanel = async (host, { isSuperAdmin = false, re
     if (btn) btn.textContent = `选择课程 (${pickedSubjectIds.length})`;
   }, { signal });
 
-  host.querySelector("#inv-create-form").addEventListener("submit", async (e) => {
+  const createFormEl = host.querySelector("#inv-create-form");
+  const toggleCreateBtn = host.querySelector("#inv-toggle-create");
+  const setCreateOpen = (open) => {
+    if (!createFormEl) return;
+    createFormEl.hidden = !open;
+    toggleCreateBtn?.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+  toggleCreateBtn?.addEventListener("click", () => setCreateOpen(createFormEl?.hidden), { signal });
+  host.querySelector("#inv-close-create")?.addEventListener("click", () => setCreateOpen(false), { signal });
+
+  createFormEl?.addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
       const purpose = host.querySelector("#inv-purpose")?.value || "member_auto";

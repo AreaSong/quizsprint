@@ -56,10 +56,10 @@ export const buildAnnouncementsSectionHtml = (announcements = [], legacyText = "
   const list = Array.isArray(announcements) ? announcements : [];
   const activeCount = list.filter((x) => getAnnLifecycle(x).label === "生效中").length;
   return `
-    <div class="exam-notice-editor" id="sys-ann-section">
-      <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+    <div id="sys-ann-section">
+      <div class="row-gap" style="justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
         <div class="row-gap" style="gap:6px;">
-          <span style="font-size:0.8125rem;font-weight:600;">站点通告与优先级管理</span>
+          <h3 style="margin:0;font-size:0.95rem;">站点通告与优先级管理</h3>
           <span class="qs-tag ${activeCount ? "qs-tag--ok" : ""}">${activeCount ? `${activeCount} 条生效` : `${list.length} 条`}</span>
         </div>
         <button type="button" id="site-add-ann-btn" class="qs-btn qs-btn--secondary qs-btn--sm">+ 发布通告</button>

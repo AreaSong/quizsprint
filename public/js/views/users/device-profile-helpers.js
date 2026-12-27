@@ -341,7 +341,7 @@ const renderCompactProfileBarHtml = (l) => {
 /** 渲染登录轨迹极简展开行（硬件摘要 + 单行机型结论条 + 账号/IP 快捷操作，完整报告点进弹窗查看） */
 export const renderEnhancedLogExpandRowHtml = (l) => `
   <tr class="ll-detail-row" data-detail-for="${escapeHtml(l.id)}">
-    <td colspan="6">
+    <td colspan="5">
       <div class="ll-detail-box">
         ${renderHardwareDetailHtml(l)}
         ${renderCompactProfileBarHtml(l)}

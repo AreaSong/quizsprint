@@ -6,7 +6,7 @@ import { formatDetailedDeviceHtml, quickBanIpDialog, renderDeviceGovBadgeHtml, r
 export { formatDetailedDeviceHtml, quickBanIpDialog, renderNetPillHtml, renderRiskPillsHtml };
 import { openSecurityRelationModal } from "./security-relation-modal.js";
 import { copyAiPromptForRecord, openDeviceProfileLibraryModal, openImportProfileModal, openProfileReportForRecord, runBuiltinAiIdentify, syncProfileSignatureForRecord } from "./device-profile-modal.js";
-import { dedupeUnprofiledLogs, openBatchIdentifyModal } from "./device-profile-batch-modal.js";
+import { openBatchIdentifyModal } from "./device-profile-batch-modal.js";
 import { openCurrentClientTelemetryModal, openHardwareInspectorModal } from "./device-hardware-modal.js";
 import { attachDeviceProfileHoverCard } from "./device-profile-report-modal.js";
 import { renderDeviceAggRowsHtml, renderIpAggRowsHtml } from "./login-logs-agg.js";
@@ -18,7 +18,7 @@ const formatCompactDevice = (item) => {
 };
 
 const renderDetailRowsHtml = (logs, expandedId) => {
-  if (!logs.length) return '<tr><td colspan="6" class="muted-text">暂无匹配的登录记录</td></tr>';
+  if (!logs.length) return '<tr><td colspan="5" class="muted-text">暂无匹配的登录记录</td></tr>';
   return logs.map((l) => {
     const isFail = l.status !== "success";
     const hasRisk = (l.riskFlags || []).length > 0;
@@ -26,13 +26,16 @@ const renderDetailRowsHtml = (logs, expandedId) => {
     const rowCls = ["ll-row", isFail ? "is-fail" : (hasRisk ? "is-risk" : ""), isOpen ? "is-open" : ""].filter(Boolean).join(" ");
     const badgeHtml = renderProfileBadgeHtml(l, { clickable: true, compact: true });
     const shortEnv = [l.osDetail, l.browserDetail].filter(Boolean).join(" · ") || formatCompactDevice(l);
+    const locText = l.location && l.location !== "本机回环" ? l.location : "";
     return `
       <tr class="${rowCls}" data-lid="${escapeHtml(l.id)}">
         <td data-label="登录时间" class="muted-text" style="white-space:nowrap;">${escapeHtml(formatShanghaiDateTime(l.createdAt) || "-")}</td>
         <td data-label="账号与角色">
-          <button type="button" class="ll-pick-link js-ll-pick" data-q="${escapeHtml(l.username || "")}" title="点击钻取此账号登录记录"><code>${escapeHtml(l.username || "-")}</code></button>
-          ${l.nickname ? `<span class="muted-text" style="margin-left:4px;">(${escapeHtml(l.nickname)})</span>` : ""}
-          ${l.role === "admin" ? '<span class="qs-tag qs-tag--warn" style="margin-left:4px;">管理</span>' : ""}
+          <div class="row-gap" style="gap:4px;flex-wrap:nowrap;min-width:0;">
+            <button type="button" class="ll-pick-link js-ll-pick" data-q="${escapeHtml(l.username || "")}" title="点击钻取此账号登录记录"><code>${escapeHtml(l.username || "-")}</code></button>
+            ${l.nickname ? `<span class="muted-text" style="max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(l.nickname)}">(${escapeHtml(l.nickname)})</span>` : ""}
+            ${l.role === "admin" ? '<span class="qs-tag qs-tag--warn" style="flex:none;">管理</span>' : ""}
+          </div>
         </td>
         <td data-label="状态与风险">
           <div class="row-gap" style="gap:4px;flex-wrap:wrap;">
@@ -41,13 +44,13 @@ const renderDetailRowsHtml = (logs, expandedId) => {
           </div>
           ${l.reason ? `<div class="dev-meta-line">${escapeHtml(l.reason)}</div>` : ""}
         </td>
-        <td data-label="IP 与网络">
+        <td data-label="IP 与归属地">
           <div class="row-gap" style="gap:4px;flex-wrap:wrap;">
             <button type="button" class="ll-pick-link js-ll-pick" data-q="${escapeHtml(l.ip || "")}" title="点击钻取此 IP 登录记录"><code>${escapeHtml(l.ip || "-")}</code></button>
             ${renderNetPillHtml(l.netType, l.ipVersion, l.ip)}
           </div>
+          ${locText ? `<div class="dev-meta-line">${escapeHtml(locText)}</div>` : ""}
         </td>
-        <td data-label="归属地 / 运营商">${escapeHtml(l.location || "未知")}</td>
         <td data-label="终端环境">
           <div class="dp-dev-cell">
             ${badgeHtml
@@ -90,32 +93,31 @@ export const mountLoginLogsPanel = async (host, { signal, preset = "" } = {}) =>
           items: [{ value: "detail", label: "明细轨迹" }, { value: "agg", label: "按 IP 聚合" }, { value: "dev", label: "按设备聚合" }],
           activeValue: mode, dataAttr: "mode", btnClass: "js-ll-mode", ariaLabel: "登录轨迹展示模式"
         })}
-        <div id="ll-stats" class="row-gap" style="gap:5px;flex-wrap:wrap;"></div>
-      </div>
-      <div class="row-gap" style="flex-wrap:wrap;gap:6px;">
-        <select id="ll-agg-sort" class="manage-select-sm js-ll-agg-only" aria-label="IP 聚合排序方式" hidden>
-          <option value="users">按关联账号数</option>
-          <option value="fails">按失败次数</option>
-          <option value="recent">按最近活跃</option>
-        </select>
+        <select id="ll-status-filter" class="manage-select-sm" style="max-width:154px;" aria-label="按状态筛选"><option value="all">全部状态</option></select>
         <select id="ll-hours" class="manage-select-sm" aria-label="按时间范围筛选">
           <option value="0">全部时间</option>
           <option value="24">近 24 小时</option>
           <option value="168">近 7 天</option>
           <option value="720">近 30 天</option>
         </select>
+        <select id="ll-agg-sort" class="manage-select-sm js-ll-agg-only" aria-label="IP 聚合排序方式" hidden>
+          <option value="users">按关联账号数</option>
+          <option value="fails">按失败次数</option>
+          <option value="recent">按最近活跃</option>
+        </select>
+      </div>
+      <div class="row-gap" style="flex-wrap:wrap;gap:6px;">
         <input id="ll-kw" type="search" placeholder="搜账号 / IP / 机型 / GPU…" style="min-width:215px;height:32px;font-size:0.8125rem;">
-        <button type="button" id="ll-batch-btn" class="qs-btn qs-btn--secondary qs-btn--sm" title="按硬件签名去重，一键复制全部未建档设备给 AI 并批量建档">批量研判</button>
         <button type="button" id="ll-reset" class="qs-btn qs-btn--ghost qs-btn--sm" hidden>重置筛选</button>
         <button type="button" id="ll-refresh" class="qs-btn qs-btn--secondary qs-btn--sm">刷新</button>
         ${renderActionMenuHtml({
           id: "ll-more",
           label: "更多",
-          buttonClass: "qs-btn qs-btn--ghost qs-btn--sm",
+          buttonClass: "qs-btn qs-btn--secondary qs-btn--sm",
           items: [
-            { value: "self_probe", label: "查看本机实时采样指纹" },
             { value: "batch", label: "批量研判未建档设备" },
             { value: "profiles", label: "管理已建档机型库" },
+            { value: "self_probe", label: "查看本机实时采样指纹" },
             { value: "backfill", label: "补查未知 IP 归属地" },
             { value: "export", label: "导出当前列表 CSV" },
             { value: "clear", label: "清空历史登录日志", danger: true }
@@ -125,8 +127,8 @@ export const mountLoginLogsPanel = async (host, { signal, preset = "" } = {}) =>
     </div>
     <div class="admin-table-wrap view-scroll" style="flex:1;min-height:0;">
       <table class="data-table mobile-card-table ll-fixed-table" style="margin-top:0;">
-        <thead id="ll-thead"><tr><th style="width:162px;">登录时间</th><th style="width:18%;">账号与角色</th><th style="width:17%;">状态与风险</th><th style="width:18%;">IP 与网络</th><th style="width:13%;">归属地 / 运营商</th><th>终端环境（点行展开）</th></tr></thead>
-        <tbody id="ll-tbody"><tr><td colspan="6" class="muted-text">加载中...</td></tr></tbody>
+        <thead id="ll-thead"><tr><th style="width:158px;">登录时间</th><th style="width:18%;">账号与角色</th><th style="width:16%;">状态与风险</th><th style="width:19%;">IP 与归属地</th><th>终端环境（点行展开）</th></tr></thead>
+        <tbody id="ll-tbody"><tr><td colspan="5" class="muted-text">加载中...</td></tr></tbody>
       </table>
     </div>
   `;
@@ -140,14 +142,13 @@ export const mountLoginLogsPanel = async (host, { signal, preset = "" } = {}) =>
   let visibleGroups = [];
 
   const aggSortSel = host.querySelector("#ll-agg-sort");
+  const statusSel = host.querySelector("#ll-status-filter");
   const hoursSel = host.querySelector("#ll-hours");
   if (preset === "risk24" || preset === "unprof24") hoursSel.value = "24";
   const kwInput = host.querySelector("#ll-kw");
-  const batchBtn = host.querySelector("#ll-batch-btn");
   const resetBtn = host.querySelector("#ll-reset");
   const thead = host.querySelector("#ll-thead");
   const tbody = host.querySelector("#ll-tbody");
-  const statsEl = host.querySelector("#ll-stats");
   let kwSuggest = null;
 
   attachDeviceProfileHoverCard(tbody, (key) => (
@@ -158,7 +159,6 @@ export const mountLoginLogsPanel = async (host, { signal, preset = "" } = {}) =>
   const syncControls = () => {
     host.querySelectorAll(".js-ll-detail-only").forEach((el) => { el.hidden = mode !== "detail"; });
     host.querySelectorAll(".js-ll-agg-only").forEach((el) => { el.hidden = mode === "detail"; });
-    if (batchBtn) batchBtn.hidden = mode === "agg";
     resetBtn.hidden = !(kwInput.value.trim() || hoursSel.value !== "0" || detailFilter !== "all" || aggFilter !== "all");
     kwSuggest?.syncClear();
   };
@@ -169,11 +169,6 @@ export const mountLoginLogsPanel = async (host, { signal, preset = "" } = {}) =>
     const riskCnt = allDetailLogs.filter((l) => (l.riskFlags || []).length > 0).length;
     const unprofCnt = allDetailLogs.filter((l) => !l.deviceProfile).length;
     const profCnt = allDetailLogs.length - unprofCnt;
-    const uniqUnprofDevs = dedupeUnprofiledLogs(allDetailLogs).length;
-    if (batchBtn) {
-      batchBtn.textContent = uniqUnprofDevs ? `批量研判 (${uniqUnprofDevs}台)` : "批量研判";
-    }
-    const uniqIps = new Set(allDetailLogs.map((l) => l.ip).filter(Boolean)).size;
     visibleLogs = allDetailLogs.filter((l) => {
       if (detailFilter === "success") return l.status === "success";
       if (detailFilter === "failed") return l.status !== "success";
@@ -183,15 +178,16 @@ export const mountLoginLogsPanel = async (host, { signal, preset = "" } = {}) =>
       return true;
     });
     if (expandedId && !visibleLogs.some((l) => l.id === expandedId)) expandedId = "";
-    statsEl.innerHTML = `
-      <button type="button" class="ll-stat-btn ${detailFilter === "all" ? "is-active" : ""}" data-df="all">全部 ${allDetailLogs.length}</button>
-      <button type="button" class="ll-stat-btn is-ok ${detailFilter === "success" ? "is-active" : ""}" data-df="success">成功 ${okCnt}</button>
-      <button type="button" class="ll-stat-btn ${failCnt ? "is-bad" : ""} ${detailFilter === "failed" ? "is-active" : ""}" data-df="failed">失败 ${failCnt}</button>
-      <button type="button" class="ll-stat-btn ${riskCnt ? "is-warn" : ""} ${detailFilter === "risk" ? "is-active" : ""}" data-df="risk">风险 ${riskCnt}</button>
-      <button type="button" class="ll-stat-btn ${unprofCnt ? "is-warn" : ""} ${detailFilter === "unprofiled" ? "is-active" : ""}" data-df="unprofiled" title="筛选尚未查询建档的主机设备（不含同硬件精确复用）">未建档 ${unprofCnt}</button>
-      <button type="button" class="ll-stat-btn is-ok ${detailFilter === "profiled" ? "is-active" : ""}" data-df="profiled">已建档 ${profCnt}</button>
-      <span class="qs-tag">独立 IP ${uniqIps}</span>
-    `;
+    if (statusSel) {
+      statusSel.innerHTML = `
+        <option value="all" ${detailFilter === "all" ? "selected" : ""}>全部状态 (${allDetailLogs.length})</option>
+        <option value="success" ${detailFilter === "success" ? "selected" : ""}>成功 (${okCnt})</option>
+        <option value="failed" ${detailFilter === "failed" ? "selected" : ""}>失败 (${failCnt})</option>
+        <option value="risk" ${detailFilter === "risk" ? "selected" : ""}>风险 (${riskCnt})</option>
+        <option value="unprofiled" ${detailFilter === "unprofiled" ? "selected" : ""}>未建档 (${unprofCnt})</option>
+        <option value="profiled" ${detailFilter === "profiled" ? "selected" : ""}>已建档 (${profCnt})</option>
+      `;
+    }
     tbody.innerHTML = renderDetailRowsHtml(visibleLogs, expandedId);
     syncControls();
   };
@@ -222,16 +218,14 @@ export const mountLoginLogsPanel = async (host, { signal, preset = "" } = {}) =>
     const multiCnt = lastGroups.filter((g) => g.uniqueUsers >= 2).length;
     const failCnt = lastGroups.filter((g) => g.failCount > 0).length;
     const unprofDevCnt = isDev ? lastGroups.filter((g) => !g.deviceProfile).length : 0;
-    if (isDev && batchBtn) {
-      const uniq = dedupeUnprofiledLogs(lastGroups).length;
-      batchBtn.textContent = uniq ? `批量研判 (${uniq}台)` : "批量研判";
+    if (statusSel) {
+      statusSel.innerHTML = `
+        <option value="all" ${aggFilter === "all" ? "selected" : ""}>${isDev ? "全部设备" : "全部 IP"} (${lastGroups.length})</option>
+        <option value="multi" ${aggFilter === "multi" ? "selected" : ""}>${isDev ? "同设备多号" : "同 IP 多号"} (${multiCnt})</option>
+        <option value="fail" ${aggFilter === "fail" ? "selected" : ""}>含失败 (${failCnt})</option>
+        ${isDev ? `<option value="unprofiled" ${aggFilter === "unprofiled" ? "selected" : ""}>未建档 (${unprofDevCnt})</option>` : ""}
+      `;
     }
-    statsEl.innerHTML = `
-      <button type="button" class="ll-stat-btn ${aggFilter === "all" ? "is-active" : ""}" data-af="all">${isDev ? "独立设备" : "独立 IP"} ${lastGroups.length}</button>
-      <button type="button" class="ll-stat-btn ${multiCnt ? "is-warn" : ""} ${aggFilter === "multi" ? "is-active" : ""}" data-af="multi">${isDev ? "同设备多号" : "同 IP 多号"} ${multiCnt}</button>
-      <button type="button" class="ll-stat-btn ${failCnt ? "is-bad" : ""} ${aggFilter === "fail" ? "is-active" : ""}" data-af="fail">含失败 ${failCnt}</button>
-      ${isDev ? `<button type="button" class="ll-stat-btn ${unprofDevCnt ? "is-warn" : ""} ${aggFilter === "unprofiled" ? "is-active" : ""}" data-af="unprofiled">未建档 ${unprofDevCnt}</button>` : ""}
-    `;
     tbody.innerHTML = isDev ? renderDeviceAggRowsHtml(visibleGroups) : renderIpAggRowsHtml(visibleGroups);
     syncControls();
   };
@@ -250,7 +244,7 @@ export const mountLoginLogsPanel = async (host, { signal, preset = "" } = {}) =>
         renderAggLocal();
         return;
       }
-      thead.innerHTML = '<tr><th style="width:162px;">登录时间</th><th style="width:18%;">账号与角色</th><th style="width:17%;">状态与风险</th><th style="width:18%;">IP 与网络</th><th style="width:13%;">归属地 / 运营商</th><th>终端环境（点行展开）</th></tr>';
+      thead.innerHTML = '<tr><th style="width:158px;">登录时间</th><th style="width:18%;">账号与角色</th><th style="width:16%;">状态与风险</th><th style="width:19%;">IP 与归属地</th><th>终端环境（点行展开）</th></tr>';
       const url = `/api/admin/login-logs?hours=${encodeURIComponent(hoursSel.value)}&q=${encodeURIComponent(kwInput.value.trim())}&limit=300`;
       const res = await apiRequest(url, { fresh: Boolean(fresh), signal });
       if (signal?.aborted) return;
@@ -268,11 +262,9 @@ export const mountLoginLogsPanel = async (host, { signal, preset = "" } = {}) =>
     reload(true);
   }, { signal }));
 
-  statsEl.addEventListener("click", (e) => {
-    const dfBtn = e.target.closest("[data-df]");
-    if (dfBtn) { detailFilter = dfBtn.dataset.df; renderDetailLocal(); return; }
-    const afBtn = e.target.closest("[data-af]");
-    if (afBtn) { aggFilter = afBtn.dataset.af; renderAggLocal(); }
+  statusSel?.addEventListener("change", () => {
+    if (mode === "detail") { detailFilter = statusSel.value || "all"; renderDetailLocal(); }
+    else { aggFilter = statusSel.value || "all"; renderAggLocal(); }
   }, { signal });
 
   const confirmDeleteProfile = async (devId) => {
@@ -405,7 +397,6 @@ export const mountLoginLogsPanel = async (host, { signal, preset = "" } = {}) =>
     kwInput.value = ""; kwSuggest?.syncClear(); detailFilter = "all"; aggFilter = "all"; hoursSel.value = "0";
     applyKwNow();
   }, { signal });
-  batchBtn?.addEventListener("click", () => openBatchIdentifyModal(mode === "dev" ? lastGroups : allDetailLogs, { onSaved: () => reload(true) }), { signal });
   host.querySelector("#ll-refresh").addEventListener("click", () => reload(true), { signal });
 
   bindActionMenus(host, {

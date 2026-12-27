@@ -95,9 +95,7 @@ const buildMetricsInnerHtml = (m, trendMode = "sys") => {
         </span>
       </div>
       <div class="row-gap" style="gap:5px;flex-wrap:wrap;">
-        <span class="qs-tag qs-tag--ok">业务 ${Math.round(bizPct)}%</span>
-        <span class="qs-tag ${levelCls}">${levelLbl} ${Math.round(hwPct)}%</span>
-        ${g.diskWarn ? `<span class="qs-tag qs-tag--bad" title="静态磁盘占比独立提示，不计入实时算力负载">磁盘 ${Math.round(g.diskPct || 0)}%</span>` : ""}
+        <span class="qs-tag ${levelCls}" title="综合硬件实时负载评级">${levelLbl}</span>
       </div>
     </div>
 

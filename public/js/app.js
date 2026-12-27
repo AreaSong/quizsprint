@@ -181,6 +181,7 @@ const syncShellMode = (nextRoute, params = {}) => {
       adminSidebar,
       isAdmin: appState.isAdmin,
       isOrgManager: appState.isOrgManager,
+      isSubjectManager: appState.isSubjectManager,
       nextRoute,
       routeParams: params
     });
